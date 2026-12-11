@@ -1436,6 +1436,17 @@ pub struct MessageView {
     /// report's address (`undelivered`), which its mark opens; the window fills it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub undelivered: String,
+    /// Pictures of the network, as Settings ▸ Mail says (`config::MailSettings::images`):
+    /// "ask", "always" or "never"; the window fills it.
+    pub images: &'static str,
+    /// Its pictures of the network are brought without asking: "always", or
+    /// "always for this sender", for a message that may be trusted with it
+    /// (`images_trusted`); the window fills it.
+    pub images_auto: bool,
+    /// The message may have its pictures brought without asking: its sender
+    /// can be judged (`sender_judgeable`), and it lies neither in the junk nor
+    /// in the trash, nor set aside. Spam and forged mail ask, whatever the setting.
+    pub images_trusted: bool,
 }
 
 /// One person a header names, as the reader shows and copies them: the
@@ -1500,13 +1511,18 @@ pub struct AttachmentView {
 /// A message laid out for reading. `own` holds your addresses, to tell whether
 /// anyone else would get a reply to all.
 pub fn message(path: &std::path::Path, triaged: &Triaged, own: &[String], tr: &Translator) -> Option<MessageView> {
-    message_from(&crate::files::read(path).ok()?, path, triaged, own, tr, None)
+    message_from(&crate::files::read(path).ok()?, path, triaged, own, tr, None, Some(std::collections::HashMap::new()))
 }
 
 /// The same from the message's bytes (decrypted, they live only in memory),
-/// with what OpenPGP found when it was protected.
-pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: &[String], tr: &Translator, pgp: Option<crate::pgp::PgpView>) -> Option<MessageView> {
-    let mut reading = reading::read_bytes(raw)?;
+/// with what OpenPGP found when it was protected, and the pictures of the
+/// network brought for it (`reading::read_bytes_with`: its own pictures show
+/// too; `None`, no picture at all).
+pub fn message_from(
+    raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: &[String], tr: &Translator, pgp: Option<crate::pgp::PgpView>,
+    fetched: Option<std::collections::HashMap<String, Vec<u8>>>,
+) -> Option<MessageView> {
+    let mut reading = reading::read_bytes_with(raw, fetched)?;
     // A signature, or the encrypted payload, is not something to open.
     reading.attachments.retain(|a| !matches!(a.mime.to_ascii_lowercase().as_str(), "application/pgp-signature" | "application/pgp-encrypted" | "application/pgp-keys"));
     let mut people: Vec<String> = reading
@@ -1564,6 +1580,9 @@ pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: 
         protection: pgp.map(|p| protection_line(&p, tr)),
         unsubscribe: None,
         undelivered: String::new(),
+        images: "ask",
+        images_auto: false,
+        images_trusted: triaged.trust != Trust::Forged && triaged.lane != Lane::SetAside && !triaged.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
     })
 }
 

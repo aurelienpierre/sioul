@@ -6,9 +6,14 @@
 //! headers of the messages it forwards, and the signature.
 //!
 //! HTML mail is shown formatted once made safe (`safe_html`): only text,
-//! structure and links survive; images, styles, scripts and anything that
+//! structure, links and pictures survive; styles, scripts and anything that
 //! would load from the network are dropped, so nothing remote loads and
-//! nothing runs. Plain text keeps its parts, its links made clickable.
+//! nothing runs. The reader's pictures (`read_bytes_with`) are those the
+//! message carries (`cid:`, `data:`) and those of the network that the
+//! window brought on request, each written in as a `data:` address: the
+//! window never asks the network itself. A picture hidden or a pixel or two
+//! wide (a tracking picture) never shows, nor counts. Plain text keeps its
+//! parts, its links made clickable.
 
 use mail_parser::{Address, MessageParser, MimeHeaders, PartType};
 use serde::Serialize;
@@ -68,8 +73,49 @@ pub struct Html {
     pub main: String,
     /// The messages it answers or forwards, to fold.
     pub quoted: Option<String>,
-    /// It had images: none is shown.
-    pub images_hidden: bool,
+    /// The pictures of the network it shows, by address, each once, in its
+    /// order, that were not brought (`Pictures::fetched`): not shown. A
+    /// tracking picture is never among them.
+    pub remote: Vec<String>,
+}
+
+/// The pictures a message's HTML may show (`safe_html_with`).
+#[derive(Debug, Default)]
+pub struct Pictures {
+    /// Pictures are shown at all: off, every one is left out (a reply's quote,
+    /// the command line), the network's still counted in `Html::remote`.
+    pub shown: bool,
+    /// The message's own, by Content-ID, without its `<>` and in lower case.
+    pub carried: HashMap<String, Vec<u8>>,
+    /// Pictures of the network brought on request, by their address as the
+    /// message writes it.
+    pub fetched: HashMap<String, Vec<u8>>,
+    /// The network's pictures not brought, as found (`Html::remote`).
+    remote: Vec<String>,
+}
+
+/// The largest picture a message's HTML shows, carried or brought.
+pub const LARGEST_PICTURE: usize = 8 * 1024 * 1024;
+
+impl Pictures {
+    /// No picture shown: a message's text alone.
+    pub fn none() -> Pictures {
+        Pictures::default()
+    }
+
+    /// The pictures a parsed message carries, by Content-ID, and those of the network brought.
+    pub fn of(message: &mail_parser::Message<'_>, fetched: HashMap<String, Vec<u8>>) -> Pictures {
+        let carried = message
+            .parts
+            .iter()
+            .filter_map(|part| {
+                let id = part.content_id()?.trim().trim_start_matches('<').trim_end_matches('>').to_ascii_lowercase();
+                let bytes = part.contents();
+                (!id.is_empty() && bytes.len() <= LARGEST_PICTURE && crate::notes::picture_type(bytes).is_some()).then(|| (id, bytes.to_vec()))
+            })
+            .collect();
+        Pictures { shown: true, carried, fetched, remote: Vec::new() }
+    }
 }
 
 /// Reads a message file for the reading pane.
@@ -77,9 +123,20 @@ pub fn read(path: &Path) -> Option<Reading> {
     read_bytes(&crate::files::read(path).ok()?)
 }
 
-/// A message laid out for reading, from its bytes (a decrypted message lives only in memory).
+/// A message laid out for reading, from its bytes (a decrypted message lives
+/// only in memory), its HTML without pictures.
 pub fn read_bytes(raw: &[u8]) -> Option<Reading> {
+    read_bytes_with(raw, None)
+}
+
+/// `read_bytes` for the reader: the pictures the message carries shown, and
+/// those of the network in `fetched` (by address); `None` for no picture at all.
+pub fn read_bytes_with(raw: &[u8], fetched: Option<HashMap<String, Vec<u8>>>) -> Option<Reading> {
     let message = MessageParser::default().parse(raw)?;
+    let mut pictures = match fetched {
+        Some(fetched) => Pictures::of(&message, fetched),
+        None => Pictures::none(),
+    };
     let text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
     // An invitation's calendar beside its text, and the same attached by name (Sioul's, Thunderbird's,
     // Google's): listed once, by that name (`part_name`).
@@ -102,7 +159,7 @@ pub fn read_bytes(raw: &[u8]) -> Option<Reading> {
             .collect(),
         parts: parts(&text),
         html: message.html_part(0).and_then(|part| match &part.body {
-            PartType::Html(html) => Some(safe_html(html)),
+            PartType::Html(html) => Some(safe_html_with(html, &mut pictures)),
             _ => None,
         }),
     })
@@ -121,8 +178,14 @@ const QUOTE_MARKERS: &[&str] = &[
     "border-top:solid #b5c4df",
 ];
 
-/// A message's HTML, made safe: the quoted history split off, then each part cleaned.
+/// A message's HTML, made safe, without pictures.
 pub fn safe_html(html: &str) -> Html {
+    safe_html_with(html, &mut Pictures::none())
+}
+
+/// A message's HTML, made safe: the quoted history split off, then each part
+/// cleaned, its pictures as `pictures` allows.
+pub fn safe_html_with(html: &str, pictures: &mut Pictures) -> Html {
     // ASCII lowercase keeps every byte where it was, so positions hold in `html`.
     let lower = html.to_ascii_lowercase();
     // A marker that is a tag splits where it starts; a style splits at the start of its tag.
@@ -138,26 +201,29 @@ pub fn safe_html(html: &str) -> Html {
         Some(at) if at > 0 => (&html[..at], Some(&html[at..])),
         _ => (html, None),
     };
-    Html {
-        main: clean_html(main),
-        quoted: quoted.map(clean_html).filter(|q| !q.trim().is_empty()),
-        images_hidden: lower.contains("<img"),
-    }
+    let main = clean_html(main, pictures);
+    let quoted = quoted.map(|q| clean_html(q, pictures)).filter(|q| !q.trim().is_empty());
+    Html { main, quoted, remote: std::mem::take(&mut pictures.remote) }
 }
 
-/// Only text, structure and links: no images, styles, scripts, forms or frames,
-/// no attribute but a link's address, and only web and mail links. Layout
-/// tables become plain blocks, headings bold paragraphs, empty blocks go.
-fn clean_html(html: &str) -> String {
+/// Only text, structure, links and pictures: no styles, scripts, forms or
+/// frames, no attribute but a link's address and a picture's, its size and
+/// its words, only web and mail links, and pictures from the web, the message
+/// itself (`cid:`) or written in (`data:image/…`), each then as `pictures`
+/// allows (`picture`). Layout tables become plain blocks, headings bold
+/// paragraphs, empty blocks go.
+fn clean_html(html: &str, pictures: &mut Pictures) -> String {
     let tags: HashSet<&str> = [
         "a", "b", "strong", "i", "em", "u", "p", "br", "div", "span", "ul", "ol", "li", "blockquote", "pre", "code",
         "hr", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "small", "sup", "sub", "dl", "dt", "dd", "h1", "h2",
-        "h3", "h4", "h5", "h6",
+        "h3", "h4", "h5", "h6", "img",
     ]
     .into_iter()
     .collect();
     let removed: HashSet<&str> = ["style", "script", "head", "title"].into_iter().collect();
-    let attributes: HashMap<&str, HashSet<&str>> = [("a", ["href"].into_iter().collect())].into_iter().collect();
+    // A picture's style is read only to tell a hidden one (`picture`), then dropped.
+    let attributes: HashMap<&str, HashSet<&str>> =
+        [("a", ["href"].into_iter().collect()), ("img", ["src", "width", "height", "alt", "style"].into_iter().collect())].into_iter().collect();
     // Outlook's paragraphs, which are its lines (`spacing`), by their one class.
     let classes: HashMap<&str, HashSet<&str>> = [("p", ["MsoNormal"].into_iter().collect())].into_iter().collect();
     let cleaned = ammonia::Builder::empty()
@@ -167,7 +233,17 @@ fn clean_html(html: &str) -> String {
         .allowed_classes(classes)
         // ammonia keeps "lang" and "title" everywhere unless told otherwise.
         .generic_attributes(HashSet::new())
-        .url_schemes(["http", "https", "mailto"].into_iter().collect())
+        .url_schemes(["http", "https", "mailto", "cid", "data"].into_iter().collect())
+        // A link only to the web or an address; a picture only from the web, the message or written in.
+        .attribute_filter(|element, attribute, value| {
+            let starts = |prefix: &str| value.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(prefix));
+            let fits = match (element, attribute) {
+                ("a", "href") => starts("http:") || starts("https:") || starts("mailto:"),
+                ("img", "src") => starts("http:") || starts("https:") || starts("cid:") || starts("data:image/"),
+                _ => true,
+            };
+            fits.then_some(std::borrow::Cow::Borrowed(value))
+        })
         // A relative link has no page to be relative to in a mail: opened, it would
         // name a file of this computer ("../Downloads/x") or a share ("//host/x").
         .url_relative(ammonia::UrlRelative::Deny)
@@ -187,7 +263,102 @@ fn clean_html(html: &str) -> String {
     for level in 1..=6 {
         out = out.replace(&format!("<h{level}>"), "<p><b>").replace(&format!("</h{level}>"), "</b></p>");
     }
-    spacing(&out).trim().to_string()
+    spacing(&out, pictures).trim().to_string()
+}
+
+/// A tag's attributes, as ammonia writes them (`name="value"`), their values
+/// read back (`&amp;`, `&quot;`, `&lt;`, `&gt;`, `&nbsp;`).
+fn attributes(tag: &str) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    let mut rest = tag.trim_start_matches('<').trim_end_matches('>').trim_end_matches('/');
+    rest = rest.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+    while let Some(eq) = rest.find("=\"") {
+        let name = rest[..eq].trim().to_ascii_lowercase();
+        let after = &rest[eq + 2..];
+        let Some(end) = after.find('"') else { break };
+        let value = after[..end].replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", "\u{a0}").replace("&amp;", "&");
+        found.push((name, value));
+        rest = &after[end + 1..];
+    }
+    found
+}
+
+/// A length as an attribute or a style says it ("1", "1px", "100%" is none).
+fn pixels(value: &str) -> Option<u32> {
+    let value = value.trim();
+    let digits: String = value.chars().take_while(char::is_ascii_digit).collect();
+    let unit = value[digits.len()..].trim();
+    (!digits.is_empty() && (unit.is_empty() || unit.starts_with("px") || unit.starts_with('.'))).then(|| digits.parse().ok()).flatten()
+}
+
+/// A picture written so that nobody sees it: hidden by its style, or a pixel
+/// or two wide or tall. Such pictures only tell their sender that the message
+/// was opened (a tracking picture): never shown, never counted, never asked for.
+fn tracking(width: Option<u32>, height: Option<u32>, style: &str) -> bool {
+    let style: String = style.to_ascii_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
+    let said = |name: &str| style.split(';').find_map(|d| d.strip_prefix(name).and_then(|v| v.strip_prefix(':')).and_then(pixels));
+    let tiny = |n: Option<u32>| n.is_some_and(|n| n <= 2);
+    tiny(width) || tiny(height) || tiny(said("width")) || tiny(said("height")) || tiny(said("max-width")) || tiny(said("max-height"))
+        || style.contains("display:none") || style.contains("visibility:hidden") || style.split(';').any(|d| d == "opacity:0")
+}
+
+/// One picture of a message's HTML as the reader shows it, or `None`: the
+/// message's own (`cid:`), one written in (`data:image/…`), or one of the
+/// network brought on request, each as a `data:` address with its size; one
+/// of the network not brought goes in `pictures.remote`, a tracking picture
+/// nowhere. The size the message gives wins, the other side kept in
+/// proportion; the window fits it to its width (Reader.qml, `fitted`).
+fn picture(tag: &str, pictures: &mut Pictures) -> Option<String> {
+    use base64::Engine as _;
+    let attributes = attributes(tag);
+    let get = |name: &str| attributes.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str());
+    let src = get("src")?.trim();
+    let (width, height) = (get("width").and_then(pixels), get("height").and_then(pixels));
+    if tracking(width, height, get("style").unwrap_or_default()) {
+        return None;
+    }
+    let lower = src.to_ascii_lowercase();
+    let decoded;
+    let bytes: &[u8] = if lower.starts_with("http:") || lower.starts_with("https:") {
+        match pictures.fetched.get(src) {
+            Some(bytes) if pictures.shown => bytes,
+            _ => {
+                if !pictures.remote.iter().any(|r| r == src) {
+                    pictures.remote.push(src.to_string());
+                }
+                return None;
+            }
+        }
+    } else if !pictures.shown {
+        return None;
+    } else if let Some(id) = lower.strip_prefix("cid:") {
+        pictures.carried.get(id.trim_start_matches('<').trim_end_matches('>'))?
+    } else {
+        let (head, data) = src.split_once(',')?;
+        if !head.to_ascii_lowercase().ends_with(";base64") {
+            return None;
+        }
+        let data: String = data.chars().filter(|c| !c.is_whitespace()).collect();
+        decoded = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
+        &decoded
+    };
+    if bytes.len() > LARGEST_PICTURE {
+        return None;
+    }
+    let kind = crate::notes::picture_type(bytes)?;
+    let (natural_width, natural_height) = crate::notes::picture_size(bytes).filter(|&(w, h)| w > 0 && h > 0)?;
+    // A pixel brought from the network is a tracking picture too.
+    if natural_width <= 2 || natural_height <= 2 {
+        return None;
+    }
+    let scale = |n: u32, by: u32, of: u32| u32::try_from(u64::from(n) * u64::from(by) / u64::from(of).max(1)).unwrap_or(u32::MAX);
+    let (width, height) = match (width.filter(|w| *w > 0), height.filter(|h| *h > 0)) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (w, scale(natural_height, w, natural_width)),
+        (None, Some(h)) => (scale(natural_width, h, natural_height), h),
+        (None, None) => (natural_width, natural_height),
+    };
+    Some(format!("<img src=\"data:{kind};base64,{}\" width=\"{width}\" height=\"{height}\">", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 /// How deep elements may stand in one another in a message's HTML before the
@@ -364,7 +535,7 @@ struct Open {
 /// work grew with the square of the nesting (8,000 empty blocks in one
 /// another took seconds): here each element is taken out at most once, as it
 /// ends, and a paragraph break is written once, before the next words.
-fn spacing(html: &str) -> String {
+fn spacing(html: &str, pictures: &mut Pictures) -> String {
     let mut out = String::with_capacity(html.len());
     let mut open: Vec<Open> = Vec::new();
     // Words were written already: a break before the first words is no break.
@@ -456,6 +627,9 @@ fn spacing(html: &str) -> String {
                 }
             }
             "hr" | "img" => {
+                // A picture as the reader shows it, or nothing (`picture`).
+                let shown = if name == "img" { picture(tag, pictures) } else { Some(tag.to_string()) };
+                let Some(shown) = shown else { continue };
                 // A rule parts what is around it already.
                 if name == "hr" {
                     breaks = 0;
@@ -468,7 +642,7 @@ fn spacing(html: &str) -> String {
                 if let Some(top) = open.last_mut() {
                     top.shown = true;
                 }
-                out.push_str(tag);
+                out.push_str(&shown);
             }
             _ if VOID.contains(&name.as_str()) || tag.ends_with("/>") => out.push_str(tag),
             _ => {
@@ -919,6 +1093,11 @@ fn take_previous_line_into_attribution(q: &crate::words::Quotes, parts: &mut Vec
 mod tests {
     use super::*;
 
+    /// `spacing` with no picture.
+    fn spaced(html: &str) -> String {
+        spacing(html, &mut Pictures::none())
+    }
+
     /// A text's links, clickable and shown whole; nothing else becomes markup (25 October 2026).
     #[test]
     fn a_texts_links_are_shown_whole() {
@@ -982,7 +1161,7 @@ mod tests {
             <img src=\"https://tracker.example/pixel.gif\"><script>alert(1)</script><form><input></form></td></tr></table>\
             <div class=\"gmail_quote\">On Thu, Jane wrote:<blockquote>Old text</blockquote></div></body></html>";
         let safe = safe_html(html);
-        assert!(safe.images_hidden);
+        assert_eq!(safe.remote, ["https://tracker.example/pixel.gif"], "a picture of the network, not brought: counted, not shown");
         for gone in ["<img", "tracker", "<script", "alert", "style", "onclick", "<form", "<input", "<table", "<td", "<h1", "color"] {
             assert!(!safe.main.contains(gone), "{gone} in {}", safe.main);
         }
@@ -990,12 +1169,61 @@ mod tests {
         assert!(safe.main.contains("<a href=\"https://shop.example/x?t=1\">this</a>"), "{}", safe.main);
         let quoted = safe.quoted.unwrap();
         assert!(quoted.contains("Old text") && !safe.main.contains("Old text"));
-        assert!(!clean_html("<a href=\"javascript:alert(1)\">x</a>").contains("javascript"));
+        assert!(!clean_html("<a href=\"javascript:alert(1)\">x</a>", &mut Pictures::none()).contains("javascript"));
         // No link to a file or a share of this computer, no attribute but the address.
         for relative in ["../../Downloads/run.desktop", "//host.example/share/x", "x.sh"] {
-            assert!(!clean_html(&format!("<a href=\"{relative}\">x</a>")).contains("href"), "{relative}");
+            assert!(!clean_html(&format!("<a href=\"{relative}\">x</a>"), &mut Pictures::none()).contains("href"), "{relative}");
         }
-        assert_eq!(clean_html("<table title=\"t\" lang=\"fr\"><tr><td>x</td></tr></table>"), "<div><div><div>x</div></div></div>");
+        assert_eq!(clean_html("<table title=\"t\" lang=\"fr\"><tr><td>x</td></tr></table>", &mut Pictures::none()), "<div><div><div>x</div></div></div>");
+    }
+
+    /// A PNG's first bytes, enough for its type and size.
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        bytes.extend(width.to_be_bytes());
+        bytes.extend(height.to_be_bytes());
+        bytes.extend([8, 6, 0, 0, 0]);
+        bytes
+    }
+
+    /// Pictures on request (11 December 2026): those of the network are
+    /// counted and shown only once brought; the message's own (`cid:`) and
+    /// those written in (`data:`) show; a tracking picture never shows, nor
+    /// counts, even brought; a link never leads to `data:` or `cid:`.
+    #[test]
+    fn pictures_show_as_asked_and_trackers_never() {
+        use base64::Engine as _;
+        let html = "<p>Hi<img src=\"https://news.example.org/a.png?u=1&amp;v=2\" width=\"300\"></p>\
+            <img src=\"https://t.example.org/o.gif\" width=\"1\" height=\"1\"><img src=\"https://t.example.org/p.gif\" style=\"display: none\">\
+            <img src=\"https://t.example.org/q.gif\" style=\"width:0px;height:0px\"><img src=\"https://news.example.org/a.png?u=1&amp;v=2\">\
+            <img src=\"https://news.example.org/b.png\"><a href=\"data:text/html,x\">x</a><a href=\"cid:y\">y</a>";
+        let none = safe_html(html);
+        assert_eq!(none.remote, ["https://news.example.org/a.png?u=1&v=2", "https://news.example.org/b.png"], "each once, trackers out");
+        assert!(!none.main.contains("<img") && !none.main.contains("href"), "{}", none.main);
+        // Brought: written in, at the size the message gives, the other side in proportion.
+        let mut pictures = Pictures { shown: true, ..Pictures::default() };
+        pictures.fetched.insert("https://news.example.org/a.png?u=1&v=2".into(), png(600, 200));
+        pictures.fetched.insert("https://t.example.org/o.gif".into(), png(40, 40));
+        pictures.fetched.insert("https://news.example.org/b.png".into(), png(1, 1));
+        let shown = safe_html_with(html, &mut pictures);
+        assert!(shown.remote.is_empty(), "{:?}", shown.remote);
+        let data = base64::engine::general_purpose::STANDARD.encode(png(600, 200));
+        assert_eq!(shown.main.matches("<img").count(), 2, "{}", shown.main);
+        assert!(shown.main.contains(&format!("<img src=\"data:image/png;base64,{data}\" width=\"300\" height=\"100\">")), "{}", shown.main);
+        assert!(shown.main.contains(&format!("<img src=\"data:image/png;base64,{data}\" width=\"600\" height=\"200\">")), "{}", shown.main);
+        // Carried in the message, and written in.
+        let raw = format!(
+            "From: a@example.org\r\nTo: b@example.org\r\nSubject: hi\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"b\"\r\n\r\n\
+             --b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Logo <img src=\"cid:Logo@Example.org\"> and <img src=\"data:image/png;base64,{}\"></p>\r\n\
+             --b\r\nContent-Type: image/png\r\nContent-ID: <logo@example.org>\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n--b--\r\n",
+            base64::engine::general_purpose::STANDARD.encode(png(20, 10)),
+            base64::engine::general_purpose::STANDARD.encode(png(64, 32))
+        );
+        let read = read_bytes_with(raw.as_bytes(), Some(HashMap::new())).unwrap().html.unwrap();
+        assert!(read.main.contains("width=\"64\" height=\"32\"") && read.main.contains("width=\"20\" height=\"10\""), "{}", read.main);
+        assert!(read.remote.is_empty());
+        // A reply's quote and the command line read no picture at all.
+        assert!(!read_bytes(raw.as_bytes()).unwrap().html.unwrap().main.contains("<img"));
     }
 
     #[test]
@@ -1090,22 +1318,22 @@ mod tests {
 
     #[test]
     fn spacers_go_in_one_pass() {
-        assert_eq!(spacing("<div><p></p><span></span> </div>x"), "x");
-        assert_eq!(spacing("<div><div>&nbsp;</div></div><p>&nbsp;</p>"), "");
-        assert_eq!(spacing("a<br><br><br><br><br>b"), "a<br><br>b");
-        assert_eq!(spacing("<br><div></div><br><br>"), "");
-        assert_eq!(spacing("<div><br><br><br></div>"), "");
-        assert_eq!(spacing("x<span></span>y"), "xy");
+        assert_eq!(spaced("<div><p></p><span></span> </div>x"), "x");
+        assert_eq!(spaced("<div><div>&nbsp;</div></div><p>&nbsp;</p>"), "");
+        assert_eq!(spaced("a<br><br><br><br><br>b"), "a<br><br>b");
+        assert_eq!(spaced("<br><div></div><br><br>"), "");
+        assert_eq!(spaced("<div><br><br><br></div>"), "");
+        assert_eq!(spaced("x<span></span>y"), "xy");
         // A break at a block's end goes; two are an empty line, which the next block's space says.
-        assert_eq!(spacing("<div>a<br></div><div>b</div>"), "<div>a</div><div>b</div>");
-        assert_eq!(spacing("<div>a<br><br></div><div>b</div>"), "<div>a</div><div class=\"gap\">b</div>");
+        assert_eq!(spaced("<div>a<br></div><div>b</div>"), "<div>a</div><div>b</div>");
+        assert_eq!(spaced("<div>a<br><br></div><div>b</div>"), "<div>a</div><div class=\"gap\">b</div>");
         // After a paragraph, its own space is the break.
-        assert_eq!(spacing("<p>x</p><div>  </div><div><br></div><p>y</p>"), "<p>x</p><p>y</p>");
-        assert_eq!(spacing("<div>x</div><div>  </div><p>y</p>"), "<div>x</div><p class=\"gap\">y</p>");
+        assert_eq!(spaced("<p>x</p><div>  </div><div><br></div><p>y</p>"), "<p>x</p><p>y</p>");
+        assert_eq!(spaced("<div>x</div><div>  </div><p>y</p>"), "<div>x</div><p class=\"gap\">y</p>");
         // Between words, one empty line, said empty so that Qt draws it one line high.
-        assert_eq!(spacing("<div>a<div><br></div>b</div>"), format!("<div>a{EMPTY_LINE}b</div>"));
+        assert_eq!(spaced("<div>a<div><br></div>b</div>"), format!("<div>a{EMPTY_LINE}b</div>"));
         // Invisible fill is no text; a rule is something to show.
-        assert_eq!(spacing("<div>\u{200c}&nbsp;\u{a0}</div><hr><div>a</div>"), "<hr><div>a</div>");
+        assert_eq!(spaced("<div>\u{200c}&nbsp;\u{a0}</div><hr><div>a</div>"), "<hr><div>a</div>");
     }
 
     /// Mail's own shapes (11 December 2026): Outlook's paragraphs, a layout

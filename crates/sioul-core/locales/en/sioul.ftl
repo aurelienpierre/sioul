@@ -942,7 +942,17 @@ scan-not-checked = It was not checked.
 scan-error = The attachment { $name } could not be checked ({ $detail }).
 
 ## Reading.
-ui-images-hidden = Images are not shown: nothing loads from the network.
+images-remote = { $n ->
+        [one] This message has one picture from the network.
+       *[other] This message has { $count } pictures from the network.
+    }
+images-load = { $n ->
+        [one] Load it
+       *[other] Load them
+    }
+images-always-sender = Always for this sender
+images-loading = Loading the pictures…
+images-never = None loads, as Mail ⚙ ▸ Pictures inside messages says.
 ui-link = Link: { $url }
 ui-quote-history = Show the earlier messages
 
@@ -2707,6 +2717,11 @@ set-ai-key-forget = Forget the key
 set-mail-threads = By conversation
 set-mail-threads-help = A message and its answers together, under the newest, yours among them; the small arrow on its left unfolds them. Each list keeps its own choice, on this device.
 set-pictures-group = Pictures
+set-mail-images = Pictures inside messages
+set-mail-images-help = A picture from the network tells its sender when, and from where, a message is read. Ask: a quiet line above the message's text says how many there are, and loads them for that message, or always for its sender. Always: they load as a message opens, except in forged mail, mail whose sender is not proven, mail set aside, the Junk and the Trash, which ask. Never: none loads, and the line says how many there are. The pictures a message carries itself always show. A tracking picture (a pixel, or a hidden one) never loads, whatever the choice.
+set-mail-images-ask = Ask, message by message
+set-mail-images-always = Always load them
+set-mail-images-never = Never load them
 set-mail-gravatar = Pictures from Gravatar beside the people who write
 set-mail-gravatar-help = Gravatar learns the fingerprint (hash) of each address asked about, and sees your connection (its address, the time), never what the messages say. Your contacts' photos come first.
 set-mail-pictures-network = Pictures from the web

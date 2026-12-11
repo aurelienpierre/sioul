@@ -73,6 +73,7 @@
 //! - [`google_tasks`]: Google Tasks, over its REST API.
 //! - [`bitwarden`]: a Bitwarden vault, read only: logins and their one-time codes, to fill a site's form.
 //! - [`favicon`]: a site's own icon, asked of the site itself.
+//! - [`mailpictures`]: the pictures of the network a message shows, brought when its reader asks.
 //! - [`geocode`]: where an address is, asked of OpenStreetMap's geocoder.
 //! - [`weather`]: the weather, asked of Open-Meteo.
 //! - [`ocr`]: a scan's text, read by the system's own programs.
@@ -130,6 +131,7 @@ pub mod dispatch;
 pub mod draftserver;
 pub mod discover;
 pub mod favicon;
+pub mod mailpictures;
 // A calendar fetched by its web address, held to what a calendar needs (sioul-core's `subscribed`).
 pub mod feeds;
 pub mod disk;

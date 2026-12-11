@@ -433,6 +433,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // "By conversation" is each list's own, in its title's menu (MailPage.qml, 9 December 2026).
             // The people's pictures (`faces`): Gravatar, and the networks the web's pictures come over.
             b.group = tr.text("set-pictures-group", None);
+            // The pictures of the network inside a message (docs/client.md, "Pictures"): ask, always or never,
+            // each said in the help; the senders said "always" for are kept with it (`mail.images_from`).
+            let s = b.push("mail.images", "mail-images", Kind::Choice, SettingValue::Text(config.mail.images().to_string()));
+            s.choices = ["ask", "always", "never"].iter().map(|v| Choice { value: SettingValue::Text((*v).to_string()), label: tr.text(&format!("set-mail-images-{v}"), None) }).collect();
             b.push("mail.gravatar", "mail-gravatar", Kind::Bool, SettingValue::Bool(config.mail.gravatar()));
             let s = b.push("mail.pictures_network", "mail-pictures-network", Kind::Choice, SettingValue::Text(if config.mail.pictures_on(true) { "any" } else { "unmetered" }.to_string()));
             s.choices = ["unmetered", "any"].iter().map(|v| Choice { value: SettingValue::Text((*v).to_string()), label: tr.text(&format!("set-mail-pictures-network-{v}"), None) }).collect();
@@ -1843,7 +1847,7 @@ mod tests {
         // first name: `the_projects_file_is_renamed_on_demand`), then where new notes go.
         assert_eq!(keys("notes"), vec!["case_store", "notes_folder", "looks.note"]);
         // Mail's own: how often mail is fetched is Accounts', how text reads Settings ▸ Display's.
-        assert_eq!(keys("mail"), vec!["mail.gravatar", "mail.pictures_network", "mail.filter", "spam.actions", "spam.proven", "mail.leave_on_spam", "spam.threshold_spam", "spam.threshold_unsure", "spam.filter", "topics.list", "mail.leave_spam"]);
+        assert_eq!(keys("mail"), vec!["mail.images", "mail.gravatar", "mail.pictures_network", "mail.filter", "spam.actions", "spam.proven", "mail.leave_on_spam", "spam.threshold_spam", "spam.threshold_unsure", "spam.filter", "topics.list", "mail.leave_spam"]);
         // An address's own, on its card in Accounts; what all share, at the top (how often,
         // beside how far back) and under them (the AI's key).
         assert_eq!(keys("account:a"), vec!["account.a.area", "account.a.history_weeks", "account.a.fetch_minutes", "account.a.shield", "account.a.shield_ai"]);

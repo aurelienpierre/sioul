@@ -334,7 +334,27 @@ fn relative(from_folder: &str, to: &str) -> String {
 
 /// A picture's width and height from its first bytes: PNG, GIF, JPEG, WebP.
 pub fn image_size(path: &Path) -> Option<(u32, u32)> {
-    let head = crate::files::read_head(path, 256 * 1024).ok()?;
+    picture_size(&crate::files::read_head(path, 256 * 1024).ok()?)
+}
+
+/// A picture's type ("image/png") by its first bytes, for the four kinds
+/// `picture_size` reads; `None` for any other (an SVG, which may load more).
+pub fn picture_type(head: &[u8]) -> Option<&'static str> {
+    if head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if head.starts_with(b"GIF8") {
+        Some("image/gif")
+    } else if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP") {
+        Some("image/webp")
+    } else if head.starts_with(&[0xff, 0xd8]) {
+        Some("image/jpeg")
+    } else {
+        None
+    }
+}
+
+/// `image_size` of bytes in memory (a message's picture never touches the disk).
+pub fn picture_size(head: &[u8]) -> Option<(u32, u32)> {
     let be16 = |b: &[u8], at: usize| b.get(at..at + 2).map(|x| u32::from(u16::from_be_bytes([x[0], x[1]])));
     let le16 = |b: &[u8], at: usize| b.get(at..at + 2).map(|x| u32::from(u16::from_le_bytes([x[0], x[1]])));
     let be32 = |b: &[u8], at: usize| b.get(at..at + 4).map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]));

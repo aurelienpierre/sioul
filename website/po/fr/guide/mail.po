@@ -54,8 +54,8 @@ msgstr "**Chaque courriel est vérifié à son arrivée.** Vous voyez s’il est
 
 #. item
 #: docs/guide/mail.md:21
-msgid "**Nothing in a message loads or runs**, so nobody learns that you opened it, and every link shows where it goes before it opens ([Reading](#reading))."
-msgstr "**Rien dans un courriel ne se charge ni ne s’exécute** : personne n’apprend que vous l’avez ouvert, et chaque lien montre où il mène avant de s’ouvrir ([Lire](#reading))."
+msgid "**Nothing in a message runs, and nothing loads from the network until you ask**, so nobody learns that you opened it, and every link shows where it goes before it opens ([Reading](#reading))."
+msgstr "**Rien dans un courriel ne s’exécute, et rien ne se charge depuis le réseau sans que vous le demandiez** : personne n’apprend que vous l’avez ouvert, et chaque lien montre où il mène avant de s’ouvrir ([Lire](#reading))."
 
 #. item
 #: docs/guide/mail.md:22
@@ -253,8 +253,8 @@ msgstr "Un courriel qui emprunte le nom d’une banque, d’un service public ou
 
 #. paragraph
 #: docs/guide/mail.md:78
-msgid "**Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text and links, and nothing else: no pictures, no styles, no scripts. Nothing loads from the network and nothing runs, so no tracking picture learns that you opened the message. It reads with Sioul's own spacing, the lines a little closer than in a note you edit: the sender's line heights, empty lines and spacer blocks are left out, never a word, so a bank's notice and a friend's message look alike and the text starts at the top. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed."
-msgstr "**Puis son texte, affiché sans risque.** Les courriels HTML gardent leurs paragraphes, leurs listes, leur texte en gras et leurs liens, et rien d’autre : pas d’images, pas de styles, pas de scripts. Rien ne se charge depuis le réseau et rien ne s’exécute : aucune image de pistage n’apprend que vous avez ouvert le courriel. Il se lit avec l’espacement de Sioul, les lignes un peu plus serrées que dans une note que vous modifiez : les hauteurs de ligne de l’expéditeur, ses lignes vides et ses blocs d’espacement sont laissés de côté, jamais un mot, si bien que l’avis d’une banque et le message d’un ami se ressemblent et que le texte commence en haut. Les courriels précédents qu’une réponse cite sont repliés sous **Afficher les courriels précédents** ; une signature est estompée."
+msgid "**Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text, links and pictures, and nothing else: no styles, no scripts. The pictures the message carries show at once. Those it would fetch from the network wait: a quiet line above the text says \"This message has 3 pictures from the network.\", with **Load them**, for this time, and **Always for this sender**. Nothing runs, and nothing loads until you ask, so no sender learns that you opened the message; the tiny or hidden pictures that report it (tracking pictures) are never fetched, whatever you choose. It reads with Sioul's own spacing, the lines a little closer than in a note you edit: the sender's line heights, empty lines and spacer blocks are left out, never a word, so a bank's notice and a friend's message look alike and the text starts at the top. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed."
+msgstr "**Puis son texte, affiché sans risque.** Les courriels HTML gardent leurs paragraphes, leurs listes, leur texte en gras, leurs liens et leurs images, et rien d’autre : pas de styles, pas de scripts. Les images que le courriel porte s’affichent tout de suite. Celles qu’il irait chercher sur le réseau attendent : une ligne discrète au-dessus du texte dit « Ce courriel a 3 images du réseau. », avec **Les charger**, pour cette fois, et **Toujours pour cet expéditeur**. Rien ne s’exécute, et rien ne se charge sans que vous le demandiez : aucun expéditeur n’apprend que vous avez ouvert le courriel ; les images minuscules ou cachées qui le lui diraient (les images de pistage) ne sont jamais chargées, quel que soit votre choix. Il se lit avec l’espacement de Sioul, les lignes un peu plus serrées que dans une note que vous modifiez : les hauteurs de ligne de l’expéditeur, ses lignes vides et ses blocs d’espacement sont laissés de côté, jamais un mot, si bien que l’avis d’une banque et le message d’un ami se ressemblent et que le texte commence en haut. Les courriels précédents qu’une réponse cite sont repliés sous **Afficher les courriels précédents** ; une signature est estompée."
 
 #. paragraph
 #: docs/guide/mail.md:80
@@ -868,51 +868,56 @@ msgstr "**Photos venues du web** : seulement en Wi-Fi ou sur un autre réseau 
 
 #. item
 #: docs/guide/mail.md:283
+msgid "**Pictures inside messages**: ask first (as it comes), always load them, or never. *Ask* shows the line above a message's text and loads its pictures when you say so, or at once for a sender you chose **Always for this sender** for. *Always* loads them as the message opens. Forged mail, mail whose sender is not proven, mail set aside and mail in Junk or Trash still ask, whatever the setting or the sender. *Never* says how many there are and loads none. The pictures a message carries show in every case, and tracking pictures never load."
+msgstr "**Images dans les courriels** : demander d’abord (tel quel), toujours les charger, ou jamais. *Demander* montre la ligne au-dessus du texte d’un courriel et charge ses images quand vous le dites, ou tout de suite pour un expéditeur pour qui vous avez choisi **Toujours pour cet expéditeur**. *Toujours* les charge à l’ouverture du courriel. Le courrier falsifié, le courrier dont l’expéditeur n’est pas prouvé, le courrier mis de côté et celui des Indésirables ou de la Corbeille demandent quand même, quels que soient le réglage et l’expéditeur. *Jamais* dit combien il y en a et n’en charge aucune. Les images qu’un courriel porte s’affichent dans tous les cas, et les images de pistage ne se chargent jamais."
+
+#. item
+#: docs/guide/mail.md:284
 msgid "**Topics**: your topics, to rename or remove, the topics Sioul knows, and the groups Sioul noticed ([above](#topics))."
 msgstr "**Thèmes** : vos thèmes, à renommer ou retirer, les thèmes que Sioul connaît, et les groupes remarqués par Sioul ([plus haut](#topics))."
 
 #. item
-#: docs/guide/mail.md:284
+#: docs/guide/mail.md:285
 msgid "**Lists you left**: each list you left from a message, when and how, once there is one; and the row that leaves the lists of the mail you called spam, when there are some ([above](#unsubscribing))."
 msgstr "**Listes quittées** : chaque liste quittée depuis un courriel, quand et comment, dès qu’il y en a une ; et la ligne qui quitte les listes des courriels que vous dites indésirables, quand il y en a ([plus haut](#unsubscribing))."
 
 #. item
-#: docs/guide/mail.md:285
+#: docs/guide/mail.md:286
 msgid "**When you say Spam, also leave its list if it offers one click**, under Your own spam filter: on unless you switch it off ([above](#unsubscribing))."
 msgstr "**Quand vous dites Indésirable, quitter aussi sa liste si elle propose le désabonnement en un clic**, sous Votre filtre à indésirables : activé tant que vous ne le décochez pas ([plus haut](#unsubscribing))."
 
 #. item
-#: docs/guide/mail.md:286
+#: docs/guide/mail.md:287
 msgid "**Filters**: what is done to new mail on its server, by conditions ([above](#filters))."
 msgstr "**Filtres** : ce qui est fait aux courriels qui arrivent, sur leur serveur, selon des conditions ([plus haut](#filters))."
 
 #. item
-#: docs/guide/mail.md:287
+#: docs/guide/mail.md:288
 msgid "**Your own spam filter**: below."
 msgstr "**Votre filtre à indésirables** : plus bas."
 
 #. paragraph
-#: docs/guide/mail.md:289
+#: docs/guide/mail.md:290
 msgid "How often mail is fetched (for every address, at the top of Your accounts, and for each on its card) and each address's own settings (what it is for, how far back, its protection) are in [Accounts](accounts.md#your-accounts); how messages read (font, size, line spacing), in [Settings ▸ Display](settings.md#display)."
 msgstr "Le rythme auquel le courrier est relevé (pour toutes les adresses, en haut de Vos comptes, et pour chacune sur sa fiche) et les réglages propres à chaque adresse (à quoi elle sert, jusqu’où elle remonte, sa protection) sont dans [Comptes](accounts.md#your-accounts) ; la lecture des courriels (police, taille, interligne), dans [Paramètres ▸ Affichage](settings.md#display)."
 
 #. paragraph
-#: docs/guide/mail.md:291
+#: docs/guide/mail.md:292
 msgid "**Mail every minute**, in the card What reaches you now (the button at the end of the status line), fetches every folder of every address each minute, and opens the Porch as **Show all mail now** does, for a code or a password you are waiting for, until the hours you ticked it in end (an hour, ticked at night) ([Real time](porch.md#real-time))."
 msgstr "**Le courrier chaque minute**, dans la carte Ce qui vous joint maintenant (le bouton au bout de la ligne d’état), relève chaque dossier de chaque adresse toutes les minutes, et ouvre le Porche comme le fait **Montrer tous les courriels maintenant**, pour un code ou un mot de passe que vous attendez, jusqu’à la fin des heures où vous l’avez coché (une heure, coché la nuit) ([Temps réel](porch.md#real-time))."
 
 #. heading
-#: docs/guide/mail.md:293
+#: docs/guide/mail.md:294
 msgid "Your own spam filter"
 msgstr "Votre filtre à indésirables"
 
 #. paragraph
-#: docs/guide/mail.md:295
+#: docs/guide/mail.md:296
 msgid "Under **Your own spam filter**, in the Mail page's ⚙. It judges strangers' mail only, never that of someone you know, a code you asked for, a project's mail or your own. What it does on the Porch: [Spam, and your own filter](porch.md#spam-and-your-own-filter)."
 msgstr "Sous **Votre filtre à indésirables**, dans le ⚙ de la page Courriels. Il ne juge que les courriels des inconnus, jamais ceux de quelqu’un que vous connaissez, un code que vous avez demandé, les courriels d’un projet ni les vôtres. Ce qu’il fait sur le Porche : [Les indésirables, et votre propre filtre](porch.md#spam-and-your-own-filter)."
 
 #. paragraph
-#: docs/guide/mail.md:298
+#: docs/guide/mail.md:299
 msgid ""
 "  [![The Mail page's settings, \"Your own spam filter\": What it does with each verdict, three rows of round buttons, Probably spam, Maybe spam and Probably not spam, each with Move to spam, Flag only and Do nothing; What it does with proven mail, one row, Proven mail your provider called spam, with Bring back, Mark only and Do nothing; the switch When you say Spam, also leave its list if it offers one click; Spam from, a slider at 95%; Maybe spam from, at 50%; Its training: \"In use: trained by noa-desk on Tuesday 6 October, from 4,210 wanted messages and 655 spam\", what it measured then, Train now and what it does, then the switch Train here, once a week, while this device charges and is idle, and its two networks.](../assets/screens/settings-spam.png){ loading=lazy }](../assets/screens/settings-spam.png \"Open the picture at full size\")\n"
 "  <figcaption>What it does with each verdict, its two thresholds, and its training.</figcaption>"
@@ -921,1879 +926,1887 @@ msgstr ""
 "  <figcaption>Ce qu’il fait de chaque avis, ses deux seuils, et son apprentissage.</figcaption>"
 
 #. item
-#: docs/guide/mail.md:302
+#: docs/guide/mail.md:303
 msgid "**What it does with each verdict**: for what it finds **probably spam**, **maybe spam** and **probably not spam**, one of three:"
 msgstr "**Ce qu’il fait de chaque avis** : pour ce qu’il trouve **probablement indésirable**, **peut-être indésirable** et **probablement pas indésirable**, l’un des trois :"
 
 #. item
-#: docs/guide/mail.md:303
+#: docs/guide/mail.md:304
 msgid "**Move to spam**: as it arrives, the message goes into its address's Junk folder, **on the server**, where your other mail apps see it too; it waits on the Porch, in **Caught by your own spam filter**, where **Not spam** brings it back to the inbox. Only mail as it arrives: what is in the inbox already stays there, flagged;"
 msgstr "**Déplacer dans les indésirables** : à son arrivée, le courriel va dans le dossier Indésirables de son adresse, **sur le serveur**, où vos autres logiciels de courriel le voient aussi ; il attend sur le Porche, dans **Retenu par votre filtre à indésirables**, où **Pas indésirable** le ramène dans la boîte de réception. Seulement les courriels qui arrivent : ce qui est déjà dans la boîte de réception y reste, signalé ;"
 
 #. item
-#: docs/guide/mail.md:304
+#: docs/guide/mail.md:305
 msgid "**Flag only**: it stays where it is, marked, and waits there too. Its mark shows in Mail as well: beside its subject in its folder, and in All addresses, where probably spam and maybe spam are under **Spam** and probably not spam stays in the list, marked;"
 msgstr "**Signaler seulement** : il reste où il est, signalé, et y attend aussi. Sa marque se voit aussi dans Courriels : à côté de son objet dans son dossier, et dans Toutes les adresses, où le probablement et le peut-être indésirable sont sous **Indésirables** et le probablement pas indésirable reste dans la liste, marqué ;"
 
 #. item
-#: docs/guide/mail.md:305
+#: docs/guide/mail.md:306
 msgid "**Do nothing**: it goes to its lane, as any message."
 msgstr "**Ne rien faire** : il va dans sa file, comme tout courriel."
 
 #. paragraph
-#: docs/guide/mail.md:307
+#: docs/guide/mail.md:308
 msgid "Until you choose: probable spam and doubts flagged, nothing done with the rest. Nothing it flags or moves is ever notified, on any device."
 msgstr "Tant que vous n’avez pas choisi : le probablement indésirable et le douteux signalés, rien pour le reste. Rien de ce qu’il signale ou déplace ne donne jamais de notification, sur aucun appareil."
 
 #. item
-#: docs/guide/mail.md:308
+#: docs/guide/mail.md:309
 msgid "**What it does with proven mail**: mail whose sender Sioul proved, from a domain you deal with (you wrote to it; it is in your address books, your Sites or your contracts; you kept its mail, or said **Not spam** to it; at a mailbox provider millions use, such as Gmail, the very address you dealt with), is never set aside on your provider's word alone: on the Porch it takes its own lane, marked \"Your provider marked it as spam.\", and no filter moves it into a junk folder by itself (yours flags it, at most). Proof alone says little, since most unwanted mail passes the checks too: it takes the dealing as well. For **Proven mail your provider called spam**, lying in your provider's junk folder, one of three:"
 msgstr "**Ce qu’il fait du courriel prouvé** : le courriel dont Sioul a prouvé l’expéditeur, d’un domaine avec lequel vous avez affaire (vous lui avez écrit ; il est dans vos carnets d’adresses, vos sites ou vos contrats ; vous avez gardé de ses courriels, ou dit **Pas indésirable** à l’un d’eux ; chez un fournisseur de boîtes que des millions utilisent, comme Gmail, l’adresse même avec laquelle vous avez eu affaire), n’est jamais mis de côté sur le seul avis de votre fournisseur : sur le Porche, il va dans sa propre file, marqué « Votre fournisseur l’a marqué comme indésirable. », et aucun filtre ne le déplace de lui-même dans les indésirables (le vôtre le signale, tout au plus). La preuve seule dit peu, car la plupart des indésirables passent aussi les vérifications : il faut aussi avoir affaire au domaine. Pour **Courriel prouvé que votre fournisseur dit indésirable**, qui attend dans le dossier des indésirables de votre fournisseur, l’un des trois :"
 
 #. item
-#: docs/guide/mail.md:309
+#: docs/guide/mail.md:310
 msgid "**Bring back** (until you choose another): as it arrives, it goes back into the inbox, with **Undo** for ten seconds; **Undo** leaves it in the junk folder for good, on every device. While something you did waits for its own **Undo**, it is brought back at once instead, without taking that **Undo**. Only mail that came in the last two weeks, and never one you put back in the junk folder yourself or said is spam;"
 msgstr "**Ramener** (tant que vous n’en choisissez pas un autre) : à son arrivée, il revient dans la boîte de réception, avec **Annuler** pendant dix secondes ; **Annuler** le laisse dans les indésirables pour de bon, sur chaque appareil. Pendant que quelque chose que vous avez fait attend son propre **Annuler**, il est ramené tout de suite, sans prendre cet **Annuler**. Seulement le courriel venu dans les deux dernières semaines, et jamais celui que vous avez remis vous-même dans les indésirables ou dit indésirable ;"
 
 #. item
-#: docs/guide/mail.md:310
+#: docs/guide/mail.md:311
 msgid "**Mark only**: it stays in the junk folder, and shows in All addresses among your mail, marked \"Your provider put it in Spam.\";"
 msgstr "**Signaler seulement** : il reste dans les indésirables, et se voit dans Toutes les adresses parmi vos courriels, marqué « Votre fournisseur l’a mis dans les indésirables. » ;"
 
 #. item
-#: docs/guide/mail.md:311
+#: docs/guide/mail.md:312
 msgid "**Do nothing**: it stays where your provider put it."
 msgstr "**Ne rien faire** : il reste où votre fournisseur l’a mis."
 
 #. paragraph
-#: docs/guide/mail.md:313
+#: docs/guide/mail.md:314
 msgid "**Not spam** on proven mail makes its domain one you deal with: with **Bring back**, the other proven mail from there waiting in a junk folder comes back too, under the same **Undo**, and one line says how many. Your newest word wins: say **Spam** to a domain's mail, and it is no longer one you deal with until you say **Not spam** again. Your filter does not learn proven mail in a junk folder as spam until you say so."
 msgstr "**Pas indésirable** sur un courriel prouvé fait de son domaine un domaine avec lequel vous avez affaire : avec **Ramener**, les autres courriels prouvés de ce domaine qui attendent dans un dossier des indésirables reviennent aussi, sous le même **Annuler**, et une ligne dit combien. Votre dernier mot l’emporte : dites **Indésirable** au courriel d’un domaine, et vous n’avez plus affaire à lui jusqu’à ce que vous disiez de nouveau **Pas indésirable**. Votre filtre n’apprend pas comme indésirable le courriel prouvé d’un dossier des indésirables tant que vous ne l’avez pas dit."
 
 #. item
-#: docs/guide/mail.md:314
+#: docs/guide/mail.md:315
 msgid "**Spam from**: how sure it must be to call a stranger's message probably spam, 95% unless you change it. Higher: fewer of your messages taken for spam, more spam let through."
 msgstr "**Indésirable à partir de** : à quel point il doit être sûr pour dire probablement indésirable le courriel d’un inconnu, 95 % sauf si vous le changez. Plus haut : moins de vos courriels pris pour indésirables, plus d’indésirables laissés passer."
 
 #. item
-#: docs/guide/mail.md:315
+#: docs/guide/mail.md:316
 msgid "**Maybe spam from**: from here up to the other, a stranger's message is maybe spam; below, probably not; 50% unless you change it. Each slider stops short of the other: \"maybe\" stays below \"spam\"."
 msgstr "**Peut-être indésirable à partir de** : de là jusqu’à l’autre, le courriel d’un inconnu est peut-être indésirable ; en dessous, probablement pas ; 50 % sauf si vous le changez. Chaque curseur s’arrête avant l’autre : « peut-être » reste sous « indésirable »."
 
 #. item
-#: docs/guide/mail.md:316
+#: docs/guide/mail.md:317
 msgid "**Its training**, on each of your devices, your phone too: by hand with **Train now**, and by itself once a week (below). Each device learns from its own download of your mail, and keeps its table to itself. **Train now** names the addresses it learns from, and pressing it is your consent to it, for each (Microsoft's terms ask it for a Microsoft address): Sioul keeps the list of the addresses named at your last press, and training again by itself, or for an AI agent, learns from a Microsoft address only when it is on that list. It never learns from a work or school Microsoft address, which the sentence names apart. It downloads what training needs from every folder of every address but the trash, drafts and sent mail (the headers, the names of attachments and the start of each text, never the attachments themselves), without changing anything on the server, then learns from your mail: your junk folders teach it most; what it caught itself counts as it is (what it moved or found probably spam, as spam; a maybe spam, only once you say); and what you said is spam or not, on any of your devices, always wins. The first time takes long. While it runs, it says where it is (\"Messages fetched: 1,200 of about 15,000\", then each step), and Sioul stays usable; **Stop** keeps what came, and the next time goes on from there. Its new table replaces the one in use only if it takes no more of your messages for spam. Below, the last training: when, whether its table replaced the one in use and why, from how many messages, and on your newest mail how much of it was taken for spam and how much spam was caught, each with its margin; then what it learns from, the room left on the disk, and the outside material you imported, if any, with what the filter measured on it."
 msgstr "**Son apprentissage**, sur chacun de vos appareils, votre téléphone aussi : à la main avec **Entraîner maintenant**, et de lui-même une fois par semaine (plus bas). Chaque appareil apprend de son propre téléchargement de vos courriels, et garde sa table pour lui. **Entraîner maintenant** nomme les adresses dont il apprend, et l’appuyer est votre accord, pour chacune (les conditions de Microsoft le demandent pour une adresse Microsoft) : Sioul garde la liste des adresses nommées lors de votre dernier appui, et le réentraînement de lui-même, comme celui que lance un agent d’IA, n’apprend d’une adresse Microsoft que si elle y figure. Il n’apprend jamais d’une adresse Microsoft professionnelle ou scolaire, que la phrase nomme à part. Il télécharge ce dont l’apprentissage a besoin, de chaque dossier de chaque adresse sauf la corbeille, les brouillons et les envoyés (les en-têtes, le nom des pièces jointes et le début de chaque texte, jamais les pièces jointes elles-mêmes), sans rien changer sur le serveur, puis apprend de vos courriels : vos dossiers des indésirables lui apprennent le plus ; ce qu’il a retenu lui-même compte tel quel (ce qu’il a déplacé ou trouvé probablement indésirable, comme indésirable ; un peut-être indésirable, seulement une fois que vous l’avez dit) ; et ce que vous avez dit indésirable ou pas, sur chacun de vos appareils, l’emporte toujours. La première fois est longue. Pendant ce temps, il dit où il en est (« Courriels téléchargés : 1 200 sur environ 15 000 », puis chaque étape), et Sioul reste utilisable ; **Arrêter** garde ce qui est venu, et la fois suivante reprend de là. Sa nouvelle table ne remplace celle en service que si elle ne prend pas plus de vos courriels pour indésirables. Dessous, le dernier apprentissage : quand, si sa table a remplacé celle en service et pourquoi, sur combien de courriels, et sur vos courriels les plus récents, quelle part en a été prise pour indésirable et quelle part des indésirables a été repérée, chacune avec sa marge ; puis ce dont il apprend, la place qui reste sur le disque, et l’apport extérieur que vous avez importé, s’il y en a, avec ce que le filtre y a mesuré."
 
 #. item
-#: docs/guide/mail.md:317
+#: docs/guide/mail.md:318
 msgid "**Train here, once a week, while this device charges and is idle**: on unless you switch it off, on each device, your phone too; this device's own switch, which never travels. Once a week at most after the last training, by hand or by itself; never on battery nor while saving power, only when nobody is at it (a computer: 15 minutes without anyone, or its session locked; Android: its screen off), never during a focus session, never while the battery is above 40 °C. It runs at the lowest priority, on half the processor, and learns the spam filter, then your topics. Unplugged, saving power or warmer than 40 °C while it runs, it stops and tries again at the next chance, without a word for the heat. A training that runs past 30 minutes stops, and that device then uses the tables of your devices that learn; the switch stays on, and it tries again once your mail has changed a lot, or when you ask: the Porch says so once, with **Try again**. Switching it off, or **Stop**, stops a training under way, an Android device's in the background too. The first training on a device that has no table says once on the Porch that it is learning, then how long it took. Otherwise it never tells you: one line under the switch says when it last trained by itself, and whether its table replaced the one in use. On a computer it took about a minute on a real mailbox; on a slow phone, four and a half. On Android it runs in Sioul's background service: **Keep this phone in step in the background**, in Settings ▸ Devices, this phone's card, **Do not disturb on this phone** ([A phone's card](settings.md#this-phone)), must be on."
 msgstr "**Apprendre ici, une fois par semaine, pendant que cet appareil charge et reste inactif** : actif tant que vous ne le désactivez pas, sur chaque appareil, votre téléphone aussi ; l’interrupteur propre à cet appareil, qui ne voyage jamais. Une fois par semaine au plus après le dernier apprentissage, à la main ou de lui-même ; jamais sur batterie ni en économie d’énergie, seulement quand personne ne s’en sert (un ordinateur : 15 minutes sans personne, ou sa session verrouillée ; Android : son écran éteint), jamais pendant une session de concentration, jamais quand la batterie dépasse 40 °C. Il tourne à la priorité la plus basse, sur la moitié du processeur, et apprend le filtre à indésirables, puis vos thèmes. Débranché, en économie d’énergie ou plus chaud que 40 °C pendant qu’il tourne, il s’arrête et réessaie à la prochaine occasion, sans rien dire pour la chaleur. Un apprentissage qui dure plus de 30 minutes s’arrête, et cet appareil se sert alors des tables de vos appareils qui apprennent ; l’interrupteur reste actif, et il réessaie quand votre courrier a beaucoup changé, ou quand vous le demandez : le Porche le dit une fois, avec **Réessayer**. Le désactiver, ou **Arrêter**, arrête un apprentissage en cours, celui d’un appareil Android en arrière-plan aussi. Le premier apprentissage sur un appareil qui n’a pas de table dit une fois sur le Porche qu’il apprend, puis combien de temps il a pris. Sinon il ne vous le dit jamais : une ligne sous l’interrupteur dit quand il a appris de lui-même la dernière fois, et si sa table a remplacé celle en service. Sur un ordinateur, il a pris environ une minute sur une vraie boîte ; sur un téléphone lent, quatre minutes et demie. Sur Android, il tourne dans le service d’arrière-plan de Sioul : **Garder ce téléphone à jour en arrière-plan**, dans Paramètres ▸ Appareils, la carte de ce téléphone, **« Ne pas déranger » sur ce téléphone** ([La carte d’un téléphone](settings.md#this-phone)), doit être actif."
 
 #. item
-#: docs/guide/mail.md:318
+#: docs/guide/mail.md:319
 msgid "**Download its mail on any network**, or **Only on Wi-Fi or another unmetered network**: this device's own choice, any network unless you change it. Kept to unmetered networks, training by itself waits on a metered one (mobile data, a phone's hotspot), and **Train now** there learns from what it has. Where the system does not say whether a network is metered (Windows, macOS), it counts as unmetered."
 msgstr "**Télécharger ses courriels sur tout réseau**, ou **Seulement en Wi-Fi ou sur un autre réseau non limité** : le choix propre à cet appareil, tout réseau sauf si vous le changez. Limité aux réseaux non limités, l’apprentissage de lui-même attend sur un réseau limité (données mobiles, partage de connexion d’un téléphone), et **Entraîner maintenant** y apprend de ce qu’il a. Là où le système ne dit pas si un réseau est limité (Windows, macOS), il compte comme non limité."
 
 #. item
-#: docs/guide/mail.md:319
+#: docs/guide/mail.md:320
 msgid "**Outside material**: mail labelled elsewhere (an older filter's archive), imported once on that computer with `sioul spam import <file>`, gives the filter more words to learn and a baseline to measure it against; it stays on that computer, apart from your mail, and `sioul spam import --remove <name>` takes it away. Its format: [the developers' notes, \"Outside material\"](../dev/spam-filter.md#outside-material)."
 msgstr "**L’apport extérieur** : des courriels étiquetés ailleurs (les archives d’un ancien filtre), importés une fois sur cet ordinateur avec `sioul spam import <fichier>`, donnent au filtre plus de mots à apprendre et une référence pour le mesurer ; ils restent sur cet ordinateur, à part de vos courriels, et `sioul spam import --remove <nom>` les retire. Son format : [les notes des développeurs, « Outside material » (en anglais)](../dev/spam-filter.md#outside-material)."
 
 #. paragraph
-#: docs/guide/mail.md:321
+#: docs/guide/mail.md:322
 msgid "What it does with each verdict and the thresholds travel to your other devices with your settings; **Train here** and its networks stay each device's own. What training reads, and what it keeps: [Privacy and security](privacy-security.md#your-own-spam-filter)."
 msgstr "Ce qu’il fait de chaque avis et les seuils voyagent vers vos autres appareils avec vos réglages ; **Apprendre ici** et ses réseaux restent propres à chaque appareil. Ce que l’apprentissage lit, et ce qu’il garde : [Vie privée et sécurité](privacy-security.md#your-own-spam-filter)."
 
 #. heading
-#: docs/guide/mail.md:323
+#: docs/guide/mail.md:324
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/mail.md:325
+#: docs/guide/mail.md:326
 msgid "**Topics are words on your mail, never places it goes.** Filing by hand costs and fails: in personal Gmail accounts, about half the labels people make end with fewer than three conversations (Grevet et al. 2014), and finding a message through folders took longer than searching for it, without heavy filers finding more (Whittaker et al. 2011). So a topic is a filter over the one mailbox, a word on the row and a search condition: a wrong word costs nothing while the message stays where it was, and a conversation stays whole."
 msgstr "**Les thèmes sont des mots sur votre courrier, jamais des endroits où il va.** Classer à la main coûte et échoue : dans les comptes Gmail personnels, environ la moitié des libellés créés finissent avec moins de trois conversations (Grevet et al. 2014), et retrouver un courriel par les dossiers prenait plus de temps que le chercher, sans que les grands classeurs en retrouvent davantage (Whittaker et al. 2011). Un thème est donc un filtre sur la même boîte, un mot sur la ligne et une condition de recherche : un mot erroné ne coûte rien tant que le courriel reste où il était, et une conversation reste entière."
 
 #. paragraph
-#: docs/guide/mail.md:327
+#: docs/guide/mail.md:328
 msgid "**A topic is its name first; colour stays a choice.** By default a topic is its name, in the text's colour. An icon helps whoever reads shapes faster than words, and never stands alone; a colour is yours to add, so that the colours that already mean something (an address's, a calendar's) keep their meaning."
 msgstr "**Un thème est d’abord son nom ; la couleur reste un choix.** Par défaut, un thème est son nom, de la couleur du texte. Une icône aide qui lit les formes plus vite que les mots, et n’est jamais seule ; une couleur, c’est à vous de l’ajouter, pour que les couleurs qui veulent déjà dire quelque chose (celle d’une adresse, d’un calendrier) gardent leur sens."
 
 #. paragraph
-#: docs/guide/mail.md:329
+#: docs/guide/mail.md:330
 msgid "**They start from what you already have.** Your folders and your contacts' categories are the best record of the topics you keep, and the senders Sioul can prove carry most of a topic: a sorter of web mail placed most messages by their sender alone (Grbovic et al. 2014). So the first topics come from your folders, your categories and the senders of a bank, a tax office or a health insurer that Sioul knows; your word on a message or a sender comes first, and nothing asks you to review anything."
 msgstr "**Ils partent de ce que vous avez déjà.** Vos dossiers et les catégories de vos contacts disent le mieux quels thèmes vous tenez, et les expéditeurs que Sioul peut prouver portent l’essentiel d’un thème : un tri du courrier en ligne plaçait la plupart des messages d’après leur seul expéditeur (Grbovic et al. 2014). Les premiers thèmes viennent donc de vos dossiers, de vos catégories et des expéditeurs d’une banque, des impôts ou d’une mutuelle que Sioul connaît ; votre mot sur un courriel ou un expéditeur passe d’abord, et rien ne vous demande de vérifier quoi que ce soit."
 
 #. paragraph
-#: docs/guide/mail.md:331
+#: docs/guide/mail.md:332
 msgid "**The model waits for mail, and never moves what you see.** A topic is learned once it has 20 messages from 3 senders, or 50 from one office; below that, your words and its rules sort it. Each week a new table replaces the one in use only when it does no worse on the newest mail, topic by topic, and changes fewer than 2 % of the topics already shown, so that nothing moves under your eyes. A doubt is shown only under its topic's filter, as \"Perhaps\", and never counts as a label; Sioul's own sure guesses count at half weight, never more than a topic's other examples, as its spam filter's own verdicts count until you correct them."
 msgstr "**Le modèle attend le courrier, et ne bouge jamais ce que vous voyez.** Un thème est appris une fois qu’il a 20 courriels de 3 expéditeurs, ou 50 d’un seul organisme ; en deçà, vos mots et ses règles le rangent. Chaque semaine, une nouvelle table ne remplace celle en service que si elle ne fait pas moins bien sur le courrier le plus récent, thème par thème, et change moins de 2 % des thèmes déjà affichés : rien ne bouge sous vos yeux. Un doute ne s’affiche que sous le filtre de son thème, en « Peut-être », et ne compte jamais comme étiquette ; les avis sûrs de Sioul comptent pour moitié, jamais plus que les autres exemples d’un thème, comme les verdicts de son filtre anti-spam comptent tant que vous ne les corrigez pas."
 
 #. paragraph
-#: docs/guide/mail.md:333
+#: docs/guide/mail.md:334
 msgid "**Mail waits for its hours, and nothing is counted.** Checking mail at a few set times lowered daily stress in a randomised trial (Kushlev & Dunn 2015), and the mere expectation of checking work mail in the evening harms, read or not (Becker et al. 2021). So **All addresses** shows what your hours bring, work's addresses rest outside working hours, and no count or preview pulls at you."
 msgstr "**Le courrier attend ses heures, et rien n’est compté.** Relever ses courriels à quelques moments fixes a fait baisser le stress quotidien dans un essai randomisé (Kushlev et Dunn 2015), et la seule attente de devoir lire ses courriels de travail le soir nuit, qu’on les lise ou non (Becker et al. 2021). **Toutes les adresses** montre donc ce que vos heures apportent, les adresses du travail se reposent en dehors des heures de travail, et aucun compte ni aperçu ne vous tire vers elles."
 
 #. paragraph
-#: docs/guide/mail.md:335
+#: docs/guide/mail.md:336
 msgid "**Your own filter.** Filters learning inside one mailbox did about a hundred times better than filters trained on other people's mail (Cormack 2008; Sculley & Wachman 2007), and 89 % of unwanted mail passes SPF, DKIM or DMARC (Cloudflare 2023). So your filter learns on each of your devices, from your mail and your word, moves nothing until you choose, and a proven sender alone never brings mail back from the junk folder: it takes your dealing with that domain as well."
 msgstr "**Votre propre filtre.** Les filtres qui apprennent dans une seule boîte ont fait environ cent fois mieux que ceux entraînés sur le courrier d’autres personnes (Cormack 2008 ; Sculley et Wachman 2007), et 89 % du courrier indésirable passe SPF, DKIM ou DMARC (Cloudflare 2023). Votre filtre apprend donc sur chacun de vos appareils, de votre courrier et de votre mot, ne déplace rien tant que vous n’avez pas choisi, et un expéditeur prouvé ne suffit jamais à faire revenir un courriel des indésirables : il y faut aussi vos échanges avec ce domaine."
 
 #. paragraph
-#: docs/guide/mail.md:337
+#: docs/guide/mail.md:338
 msgid "**Each device learns on its own.** A week's training took 67.5 seconds on a computer and 4.5 minutes on a slow phone (Sioul's own measure, 7 November 2026), so no device has to wait for another to learn, and your phone learns when it is the only device you use. Only your words travel, so every device learns from the same truth; your topics are learned the same way everywhere, so two devices with the same mail guess the same topics. A guard rather than a test beforehand: a training past 30 minutes stops, and that device uses the tables of the devices that learn, as a new device does until its first training; a phone of 2025 trains about 12,000 messages in that time. Your topics learn only from your words and rules, never from their own guesses, so they stay alike on every device. While one of your devices does not learn (switched off, new, an older Sioul), the newest table goes to it; it never loses the table it has."
 msgstr "**Chaque appareil apprend de son côté.** Un apprentissage de la semaine a pris 67,5 secondes sur un ordinateur et 4,5 minutes sur un téléphone lent (mesure de Sioul, 7 novembre 2026) : aucun appareil n’attend qu’un autre apprenne, et votre téléphone apprend quand il est le seul appareil dont vous vous servez. Seuls vos mots voyagent, pour que chaque appareil apprenne de la même vérité ; vos thèmes s’apprennent de la même façon partout, pour que deux appareils qui ont les mêmes courriels devinent les mêmes thèmes. Une garde plutôt qu’un test préalable : un apprentissage de plus de 30 minutes s’arrête, et cet appareil se sert des tables des appareils qui apprennent, comme un nouvel appareil le fait jusqu’à son premier apprentissage ; un téléphone de 2025 apprend environ 12 000 courriels dans ce temps. Vos thèmes n’apprennent que de vos mots et de vos règles, jamais de leurs propres suppositions, et restent ainsi pareils sur chaque appareil. Tant qu’un de vos appareils n’apprend pas (désactivé, nouveau, un Sioul plus ancien), la table la plus récente va vers lui ; il ne perd jamais celle qu’il a."
 
 #. paragraph
-#: docs/guide/mail.md:339
+#: docs/guide/mail.md:340
+msgid "**Pictures from the network wait for you.** A picture fetched from the sender's server tells that server when the message was opened, from which network address, and often by which person, since its address can carry yours; that is what a tracking picture is for. So the pictures a message would fetch wait until you ask, for that message or for a sender you trust, and the choice is a setting, explained, rather than a lock. The tiny or hidden pictures (one or two pixels across, or hidden by the message's own style) exist only to report the opening, and are never fetched, even when you load every picture; one that turns out to be that small once fetched is not shown. Pictures are fetched over an encrypted connection, at most 48 per message, and never on their own for forged mail or for mail in Junk or Trash: there you ask for that message."
+msgstr "**Les images du réseau vous attendent.** Une image chargée depuis le serveur de l’expéditeur dit à ce serveur quand le courriel a été ouvert, depuis quelle adresse réseau, et souvent par qui, puisque son adresse peut porter la vôtre : c’est à cela que sert une image de pistage. Les images qu’un courriel irait chercher attendent donc que vous le demandiez, pour ce courriel ou pour un expéditeur en qui vous avez confiance, et ce choix est un réglage, expliqué, plutôt qu’un verrou. Les images minuscules ou cachées (un ou deux pixels de côté, ou cachées par le style du courriel lui-même) ne servent qu’à signaler l’ouverture, et ne sont jamais chargées, même quand vous chargez toutes les images ; celle qui se révèle aussi petite une fois chargée n’est pas affichée. Les images sont chargées par une connexion chiffrée, 48 au plus par courriel, et jamais d’elles-mêmes pour le courrier falsifié ni pour celui des Indésirables ou de la Corbeille : là, vous les demandez pour ce courriel."
+
+#. paragraph
+#: docs/guide/mail.md:342
 msgid "**Encryption, so that letters come back.** Portals moved the work of following official mail onto people, and their stores were breached (Défenseur des droits 2022; CNIL 2025). Mail encrypted to your key, kept in your keyring or on a security key, is what lets those letters come back to your mailbox ([why](privacy-security.md#why-sioul-encrypts-mail))."
 msgstr "**Chiffrer, pour que les lettres reviennent.** Les portails ont reporté sur les personnes le travail de suivre le courrier officiel, et leurs bases ont été piratées (Défenseur des droits 2022 ; CNIL 2025). Le courrier chiffré pour votre clé, gardée dans votre trousseau ou sur une clé de sécurité, est ce qui permet à ces lettres de revenir dans votre boîte ([pourquoi](privacy-security.md#why-sioul-encrypts-mail))."
 
 #. paragraph
-#: docs/guide/mail.md:341
+#: docs/guide/mail.md:344
 msgid "More in [what the research says](../dev/research.md), findings 1, 21, 35, 37, 61 and 74."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 1, 21, 35, 37, 61 et 74."
 
 #. heading
-#: docs/guide/mail.md:343
+#: docs/guide/mail.md:346
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/mail.md:345
+#: docs/guide/mail.md:348
 msgid "As of October 2026, from each app's own documentation; the two rows on one list of all your addresses, as of November."
 msgstr "En octobre 2026, d’après la documentation de chaque application ; les deux lignes sur une seule liste de toutes vos adresses, en novembre."
 
 #. paragraph
-#: docs/guide/mail.md:347
+#: docs/guide/mail.md:350
 msgid "✓ documented · partly, with a note · ✗ not found in the app's own documentation (for Sioul: not built) · ? not confirmed · — not applicable."
 msgstr "✓ documenté · en partie, avec une note · ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) · ? pas confirmé · — sans objet."
 
 #. paragraph
-#: docs/guide/mail.md:349
+#: docs/guide/mail.md:352
 msgid "Thunderbird is the free-software mail program for computers, with an Android app; Gmail, Outlook and Apple Mail are the most used; Proton Mail is the reference for encrypted mail; FairEmail, a free-software Android app that shows each message's checks, joins the technical table."
 msgstr "Thunderbird est le logiciel libre de courriel pour ordinateur, avec une application Android ; Gmail, Outlook et Apple Mail sont les plus utilisés ; Proton Mail est la référence des courriels chiffrés ; FairEmail, une application Android libre qui montre les vérifications de chaque courriel, rejoint le tableau technique."
 
 #. paragraph
-#: docs/guide/mail.md:351
+#: docs/guide/mail.md:354
 msgid "=== \"Everyday\""
 msgstr "=== \"Au quotidien\""
 
 #. cell
-#: docs/guide/mail.md:353 docs/guide/mail.md:444
+#: docs/guide/mail.md:356 docs/guide/mail.md:447
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/mail.md:353 docs/guide/mail.md:444
+#: docs/guide/mail.md:356 docs/guide/mail.md:447
 msgctxt "table: "
 msgid "Thunderbird"
 msgstr "Thunderbird"
 
 #. cell
-#: docs/guide/mail.md:353 docs/guide/mail.md:444
+#: docs/guide/mail.md:356 docs/guide/mail.md:447
 msgctxt "table: "
 msgid "Gmail"
 msgstr "Gmail"
 
 #. cell
-#: docs/guide/mail.md:353 docs/guide/mail.md:444
+#: docs/guide/mail.md:356 docs/guide/mail.md:447
 msgctxt "table: "
 msgid "Outlook"
 msgstr "Outlook"
 
 #. cell
-#: docs/guide/mail.md:353
+#: docs/guide/mail.md:356
 msgctxt "table: "
 msgid "Apple Mail"
 msgstr "Apple Mail"
 
 #. cell
-#: docs/guide/mail.md:353 docs/guide/mail.md:444
+#: docs/guide/mail.md:356 docs/guide/mail.md:447
 msgctxt "table: "
 msgid "Proton Mail"
 msgstr "Proton Mail"
 
 #. cell
-#: docs/guide/mail.md:355
+#: docs/guide/mail.md:358
 msgid "Says on each message whether it really comes from its sender"
 msgstr "Dit sur chaque courriel s’il vient vraiment de son expéditeur"
 
 #. cell
-#: docs/guide/mail.md:355
+#: docs/guide/mail.md:358
 msgctxt "column: Gmail"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/mail.md:355
+#: docs/guide/mail.md:358
 msgctxt "column: Outlook"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/mail.md:355
+#: docs/guide/mail.md:358
 msgctxt "column: Proton Mail"
 msgid "partly⁵"
 msgstr "en partie⁵"
 
 #. cell
-#: docs/guide/mail.md:356
+#: docs/guide/mail.md:359
 msgid "Sets aside a sender borrowing a bank's or a brand's name"
 msgstr "Met de côté un expéditeur qui emprunte le nom d’une banque ou d’une marque"
 
 #. cell
-#: docs/guide/mail.md:356
+#: docs/guide/mail.md:359
 msgctxt "column: Gmail"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/mail.md:356
+#: docs/guide/mail.md:359
 msgctxt "column: Outlook"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/mail.md:356 docs/guide/mail.md:448
+#: docs/guide/mail.md:359 docs/guide/mail.md:451
 msgctxt "column: Proton Mail"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
 
 #. cell
-#: docs/guide/mail.md:357
+#: docs/guide/mail.md:360
 msgid "Pictures and other remote content not loaded until you ask"
 msgstr "Images et autres contenus distants pas chargés tant que vous ne le demandez pas"
 
 #. cell
-#: docs/guide/mail.md:357
+#: docs/guide/mail.md:360
 msgctxt "column: Gmail"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/mail.md:357
+#: docs/guide/mail.md:360
 msgctxt "column: Outlook"
 msgid "partly¹³"
 msgstr "en partie¹³"
 
 #. cell
-#: docs/guide/mail.md:357
+#: docs/guide/mail.md:360
 msgctxt "column: Apple Mail"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/mail.md:357
+#: docs/guide/mail.md:360
 msgctxt "column: Proton Mail"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/mail.md:358
+#: docs/guide/mail.md:361
 msgid "Attachments checked for viruses"
 msgstr "Pièces jointes analysées contre les virus"
 
 #. cell
-#: docs/guide/mail.md:358
+#: docs/guide/mail.md:361
 msgctxt "column: Thunderbird"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/mail.md:358
+#: docs/guide/mail.md:361
 msgctxt "column: Proton Mail"
 msgid "partly²⁰"
 msgstr "en partie²⁰"
 
 #. cell
-#: docs/guide/mail.md:359
+#: docs/guide/mail.md:362
 msgid "A spam filter that learns from your mail, on your device"
 msgstr "Un filtre à indésirables qui apprend de vos courriels, sur votre appareil"
 
 #. cell
-#: docs/guide/mail.md:359
+#: docs/guide/mail.md:362
 msgctxt "column: Apple Mail"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/mail.md:360
+#: docs/guide/mail.md:363
 msgid "Mail filters"
 msgstr "Filtres de courriels"
 
 #. cell
-#: docs/guide/mail.md:360
+#: docs/guide/mail.md:363
 msgctxt "column: Outlook"
 msgid "partly²⁵"
 msgstr "en partie²⁵"
 
 #. cell
-#: docs/guide/mail.md:360
+#: docs/guide/mail.md:363
 msgctxt "column: Apple Mail"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/mail.md:361
+#: docs/guide/mail.md:364
 msgid "Searches every folder, and the server for mail not on the device"
 msgstr "Cherche dans chaque dossier, et sur le serveur les courriels absents de l’appareil"
 
 #. cell
-#: docs/guide/mail.md:361
+#: docs/guide/mail.md:364
 msgctxt "column: Apple Mail"
 msgid "partly²⁸"
 msgstr "en partie²⁸"
 
 #. cell
-#: docs/guide/mail.md:361
+#: docs/guide/mail.md:364
 msgctxt "column: Proton Mail"
 msgid "partly²⁹"
 msgstr "en partie²⁹"
 
 #. cell
-#: docs/guide/mail.md:362
+#: docs/guide/mail.md:365
 msgid "Unsubscribe in one click"
 msgstr "Se désabonner en un clic"
 
 #. cell
-#: docs/guide/mail.md:362
+#: docs/guide/mail.md:365
 msgctxt "column: Thunderbird"
 msgid "partly³¹"
 msgstr "en partie³¹"
 
 #. cell
-#: docs/guide/mail.md:362
+#: docs/guide/mail.md:365
 msgctxt "column: Outlook"
 msgid "partly³²"
 msgstr "en partie³²"
 
 #. cell
-#: docs/guide/mail.md:362
+#: docs/guide/mail.md:365
 msgctxt "column: Apple Mail"
 msgid "partly³³"
 msgstr "en partie³³"
 
 #. cell
-#: docs/guide/mail.md:363
+#: docs/guide/mail.md:366
 msgid "Undo send"
 msgstr "Annuler l’envoi"
 
 #. cell
-#: docs/guide/mail.md:364
+#: docs/guide/mail.md:367
 msgid "Send later, snooze"
 msgstr "Envoi programmé, rappel plus tard"
 
 #. cell
-#: docs/guide/mail.md:364
+#: docs/guide/mail.md:367
 msgctxt "column: Thunderbird"
 msgid "partly⁴⁰"
 msgstr "en partie⁴⁰"
 
 #. cell
-#: docs/guide/mail.md:365
+#: docs/guide/mail.md:368
 msgid "Signed and encrypted mail"
 msgstr "Courriels signés et chiffrés"
 
 #. cell
-#: docs/guide/mail.md:365
+#: docs/guide/mail.md:368
 msgctxt "column: Gmail"
 msgid "partly⁴⁵"
 msgstr "en partie⁴⁵"
 
 #. cell
-#: docs/guide/mail.md:365
+#: docs/guide/mail.md:368
 msgctxt "column: Outlook"
 msgid "partly⁴⁶"
 msgstr "en partie⁴⁶"
 
 #. cell
-#: docs/guide/mail.md:365
+#: docs/guide/mail.md:368
 msgctxt "column: Apple Mail"
 msgid "partly⁴⁷"
 msgstr "en partie⁴⁷"
 
 #. cell
-#: docs/guide/mail.md:366
+#: docs/guide/mail.md:369
 msgid "Outlook.com, Hotmail and Microsoft 365 addresses"
 msgstr "Adresses Outlook.com, Hotmail et Microsoft 365"
 
 #. cell
-#: docs/guide/mail.md:366
+#: docs/guide/mail.md:369
 msgctxt "column: Sioul"
 msgid "partly⁴⁹"
 msgstr "en partie⁴⁹"
 
 #. cell
-#: docs/guide/mail.md:366
+#: docs/guide/mail.md:369
 msgctxt "column: Gmail"
 msgid "partly⁵⁰"
 msgstr "en partie⁵⁰"
 
 #. cell
-#: docs/guide/mail.md:367
+#: docs/guide/mail.md:370
 msgid "Topics you name, as quiet words on your mail, never a folder"
 msgstr "Des thèmes que vous nommez, mots discrets sur votre courrier, jamais un dossier"
 
 #. cell
-#: docs/guide/mail.md:367
+#: docs/guide/mail.md:370
 msgctxt "column: Thunderbird"
 msgid "partly⁵³"
 msgstr "en partie⁵³"
 
 #. cell
-#: docs/guide/mail.md:367
+#: docs/guide/mail.md:370
 msgctxt "column: Gmail"
 msgid "partly⁵⁴"
 msgstr "en partie⁵⁴"
 
 #. cell
-#: docs/guide/mail.md:367
+#: docs/guide/mail.md:370
 msgctxt "column: Outlook"
 msgid "partly⁵⁵"
 msgstr "en partie⁵⁵"
 
 #. cell
-#: docs/guide/mail.md:367 docs/guide/mail.md:368
+#: docs/guide/mail.md:370 docs/guide/mail.md:371
 msgctxt "column: Apple Mail"
 msgid "partly⁵⁶"
 msgstr "en partie⁵⁶"
 
 #. cell
-#: docs/guide/mail.md:368
+#: docs/guide/mail.md:371
 msgid "Learns them from your mail, on your devices"
 msgstr "Les apprend de votre courrier, sur vos appareils"
 
 #. cell
-#: docs/guide/mail.md:369
+#: docs/guide/mail.md:372
 msgid "One list of all your addresses' mail, on a computer"
 msgstr "Une seule liste du courrier de toutes vos adresses, sur un ordinateur"
 
 #. cell
-#: docs/guide/mail.md:369
+#: docs/guide/mail.md:372
 msgctxt "column: Gmail"
 msgid "partly⁶⁰"
 msgstr "en partie⁶⁰"
 
 #. cell
-#: docs/guide/mail.md:369
+#: docs/guide/mail.md:372
 msgctxt "column: Outlook"
 msgid "partly⁶¹"
 msgstr "en partie⁶¹"
 
 #. cell
-#: docs/guide/mail.md:370
+#: docs/guide/mail.md:373
 msgid "The same list on a phone"
 msgstr "La même liste sur un téléphone"
 
 #. cell
-#: docs/guide/mail.md:370
+#: docs/guide/mail.md:373
 msgctxt "column: Thunderbird"
 msgid "partly⁶⁴"
 msgstr "en partie⁶⁴"
 
 #. item
-#: docs/guide/mail.md:372
+#: docs/guide/mail.md:375
 msgid "Thunderbird: only through an add-on (DKIM Verifier); nothing on Android."
 msgstr "Thunderbird : seulement par une extension (DKIM Verifier) ; rien sur Android."
 
 #. item
-#: docs/guide/mail.md:373
+#: docs/guide/mail.md:376
 msgid "Gmail: a question mark on a message that is not authenticated, and \"Mailed by\" and \"Signed by\" in its details, on a computer and on Android; not on an iPhone or iPad."
 msgstr "Gmail : un point d’interrogation sur un courriel qui n’est pas authentifié, et « Envoyé par » et « Signé par » dans ses détails, sur un ordinateur et sur Android ; pas sur un iPhone ni un iPad."
 
 #. item
-#: docs/guide/mail.md:374
+#: docs/guide/mail.md:377
 msgid "Outlook: a \"?\" in the sender's picture when it cannot verify the sender, and \"via\" when the real sender differs."
 msgstr "Outlook : un « ? » dans l’image de l’expéditeur quand il ne peut pas le vérifier, et « via » quand l’expéditeur réel est un autre."
 
 #. item
-#: docs/guide/mail.md:375
+#: docs/guide/mail.md:378
 msgid "Apple Mail shows nothing; iCloud Mail checks SPF and DKIM, and applies DMARC, on Apple's servers."
 msgstr "Apple Mail n’affiche rien ; iCloud Mail vérifie SPF et DKIM, et applique DMARC, sur les serveurs d’Apple."
 
 #. item
-#: docs/guide/mail.md:376
+#: docs/guide/mail.md:379
 msgid "Proton Mail: a warning when a message fails its domain's checks; nothing is said when it passes."
 msgstr "Proton Mail : un avertissement quand un courriel échoue aux vérifications de son domaine ; rien n’est dit quand il les passe."
 
 #. item
-#: docs/guide/mail.md:377
+#: docs/guide/mail.md:380
 msgid "Sioul: about fifty brands and public services, most of them French, and your own domains, compared through their lookalike letters; lookalike domain names are not checked yet."
 msgstr "Sioul : une cinquantaine de marques et de services publics, français pour la plupart, et vos propres domaines, comparés à travers leurs lettres qui se ressemblent ; les noms de domaine qui en imitent d’autres ne sont pas encore vérifiés."
 
 #. item
-#: docs/guide/mail.md:378
+#: docs/guide/mail.md:381
 msgid "Thunderbird's scam detection checks links (a text naming another site than the link's), not names."
 msgstr "La détection des escroqueries de Thunderbird vérifie les liens (un texte qui nomme un autre site que celui du lien), pas les noms."
 
 #. item
-#: docs/guide/mail.md:379
+#: docs/guide/mail.md:382
 msgid "Gmail: an address \"very similar to the email address of a known sender\" is one reason for spam; a banner warns of a scam sent from one of your contacts."
 msgstr "Gmail : une adresse « très semblable à celle d’un expéditeur connu » est l’une des raisons d’un indésirable ; un bandeau avertit d’une escroquerie envoyée depuis l’un de vos contacts."
 
 #. item
-#: docs/guide/mail.md:380
+#: docs/guide/mail.md:383
 msgid "Outlook: only with Defender for Office 365, for businesses."
 msgstr "Outlook : seulement avec Defender pour Office 365, pour les entreprises."
 
 #. item
-#: docs/guide/mail.md:381
+#: docs/guide/mail.md:384
 msgid "Proton Mail: PhishGuard flags \"potentially spoofed email addresses\"; link confirmation warns of lookalike letters in links."
 msgstr "Proton Mail : PhishGuard signale les « adresses peut-être usurpées » ; la confirmation des liens avertit des lettres qui se ressemblent dans les liens."
 
 #. item
-#: docs/guide/mail.md:382
-msgid "Sioul never shows a picture inside a message, even when you ask."
-msgstr "Sioul n’affiche jamais une image à l’intérieur d’un courriel, même si vous le demandez."
+#: docs/guide/mail.md:385
+msgid "Sioul: asks first, for the message or for its sender (a setting can load them always, or never); tracking pictures never load. Sioul fetches them itself, with no proxy, so the sender's server sees your network address once you ask."
+msgstr "Sioul : demande d’abord, pour le courriel ou pour son expéditeur (un réglage peut les charger toujours, ou jamais) ; les images de pistage ne se chargent jamais. Sioul les charge lui-même, sans intermédiaire, si bien que le serveur de l’expéditeur voit votre adresse réseau une fois que vous les demandez."
 
 #. item
-#: docs/guide/mail.md:383
+#: docs/guide/mail.md:386
 msgid "Gmail shows pictures at once, through Google's servers, which hide your device and location; a setting makes it ask first."
 msgstr "Gmail affiche les images tout de suite, par les serveurs de Google, qui cachent votre appareil et l’endroit où vous êtes ; un réglage le fait demander d’abord."
 
 #. item
-#: docs/guide/mail.md:384
+#: docs/guide/mail.md:387
 msgid "Outlook: Outlook.com loads them through Microsoft's proxy; classic Outlook and the phone apps can block them."
 msgstr "Outlook : Outlook.com les charge par le relais de Microsoft ; Outlook classique et les applications pour téléphone peuvent les bloquer."
 
 #. item
-#: docs/guide/mail.md:385
+#: docs/guide/mail.md:388
 msgid "Apple Mail loads them privately, through two relays (Mail Privacy Protection), or, on a Mac, blocks them if you choose."
 msgstr "Apple Mail les charge de façon privée, par deux relais (Protection de la confidentialité dans Mail), ou, sur un Mac, les bloque si vous le choisissez."
 
 #. item
-#: docs/guide/mail.md:386
+#: docs/guide/mail.md:389
 msgid "Proton Mail loads them through its proxy and removes known trackers."
 msgstr "Proton Mail les charge par son relais et retire les traqueurs connus."
 
 #. item
-#: docs/guide/mail.md:387
+#: docs/guide/mail.md:390
 msgid "Sioul: your computer's own antivirus (Microsoft Defender on Windows; ClamAV on Linux and macOS, when installed); Android has none, and Sioul says the file was not checked."
 msgstr "Sioul : l’antivirus de votre ordinateur (Microsoft Defender sous Windows ; ClamAV sous Linux et macOS, s’il est installé) ; Android n’en a pas, et Sioul dit que le fichier n’a pas été vérifié."
 
 #. item
-#: docs/guide/mail.md:388
+#: docs/guide/mail.md:391
 msgid "Thunderbird leaves this to the computer's antivirus, which it lets quarantine a single message."
 msgstr "Thunderbird laisse cela à l’antivirus de l’ordinateur, à qui il permet de mettre un courriel en quarantaine."
 
 #. item
-#: docs/guide/mail.md:389
+#: docs/guide/mail.md:392
 msgid "On the provider's servers."
 msgstr "Sur les serveurs du fournisseur."
 
 #. item
-#: docs/guide/mail.md:390
+#: docs/guide/mail.md:393
 msgid "macOS checks a program when it is first opened."
 msgstr "macOS vérifie un programme la première fois qu’il est ouvert."
 
 #. item
-#: docs/guide/mail.md:391
+#: docs/guide/mail.md:394
 msgid "Proton Mail: on its servers, for mail that is not end-to-end encrypted."
 msgstr "Proton Mail : sur ses serveurs, pour les courriels qui ne sont pas chiffrés de bout en bout."
 
 #. item
-#: docs/guide/mail.md:392
+#: docs/guide/mail.md:395
 msgid "Sioul trains on each device, the phone too, when you ask and by itself once a week while it charges, the first time included."
 msgstr "Sioul apprend sur chaque appareil, le téléphone aussi, quand vous le demandez et de lui-même une fois par semaine pendant qu’il charge, la première fois comprise."
 
 #. item
-#: docs/guide/mail.md:393
+#: docs/guide/mail.md:396
 msgid "Apple Mail on a Mac learns from what you mark as junk or not; on an iPhone, iCloud's servers filter iCloud mail."
 msgstr "Apple Mail sur un Mac apprend de ce que vous marquez comme indésirable ou non ; sur un iPhone, les serveurs d’iCloud filtrent les courriels iCloud."
 
 #. item
-#: docs/guide/mail.md:394
+#: docs/guide/mail.md:397
 msgid "Sioul's filters do not forward or answer mail."
 msgstr "Les filtres de Sioul ne transfèrent pas les courriels et n’y répondent pas."
 
 #. item
-#: docs/guide/mail.md:395
+#: docs/guide/mail.md:398
 msgid "Gmail's filters are made on a computer."
 msgstr "Les filtres de Gmail se créent sur un ordinateur."
 
 #. item
-#: docs/guide/mail.md:396
+#: docs/guide/mail.md:399
 msgid "New Outlook runs no rules for Gmail, Yahoo or iCloud accounts."
 msgstr "Le nouvel Outlook n’applique aucune règle aux comptes Gmail, Yahoo ou iCloud."
 
 #. item
-#: docs/guide/mail.md:397
+#: docs/guide/mail.md:400
 msgid "Apple Mail: rules on a Mac; on an iPhone, only iCloud's own rules, for iCloud addresses."
 msgstr "Apple Mail : des règles sur un Mac ; sur un iPhone, seulement les règles d’iCloud, pour les adresses iCloud."
 
 #. item
-#: docs/guide/mail.md:398
+#: docs/guide/mail.md:401
 msgid "Proton Mail: one active filter on the free plan; Sieve filters too."
 msgstr "Proton Mail : un seul filtre actif avec l’offre gratuite ; des filtres Sieve aussi."
 
 #. item
-#: docs/guide/mail.md:399
+#: docs/guide/mail.md:402
 msgid "Apple Mail searches every mailbox; searching on the server is not in its documentation."
 msgstr "Apple Mail cherche dans chaque boîte ; la recherche sur le serveur n’est pas dans sa documentation."
 
 #. item
-#: docs/guide/mail.md:400
+#: docs/guide/mail.md:403
 msgid "Proton Mail searches the text of messages only after building a local index, in a browser."
 msgstr "Proton Mail ne cherche dans le texte des courriels qu’après avoir construit un index local, dans un navigateur."
 
 #. item
-#: docs/guide/mail.md:401
+#: docs/guide/mail.md:404
 msgid "Sioul refuses it for forged mail, spam and borrowed names, so that it never confirms your address to a sender who lies."
 msgstr "Sioul le refuse pour les courriels falsifiés, les indésirables et les noms empruntés, pour ne jamais confirmer votre adresse à un expéditeur qui ment."
 
 #. item
-#: docs/guide/mail.md:402
+#: docs/guide/mail.md:405
 msgid "Thunderbird: a menu entry writes the message the list asks for; no one click."
 msgstr "Thunderbird : une entrée de menu écrit le courriel que demande la liste ; pas de « en un clic »."
 
 #. item
-#: docs/guide/mail.md:403
+#: docs/guide/mail.md:406
 msgid "Outlook: the Subscriptions page of Outlook.com."
 msgstr "Outlook : la page Abonnements d’Outlook.com."
 
 #. item
-#: docs/guide/mail.md:404
+#: docs/guide/mail.md:407
 msgid "Apple Mail: a banner on a Mac; on an iPhone, iCloud Mail Cleanup, for iCloud addresses."
 msgstr "Apple Mail : un bandeau sur un Mac ; sur un iPhone, le nettoyage d’iCloud Mail, pour les adresses iCloud."
 
 #. item
-#: docs/guide/mail.md:405
+#: docs/guide/mail.md:408
 msgid "Sioul: ten seconds, not adjustable."
 msgstr "Sioul : dix secondes, non réglables."
 
 #. item
-#: docs/guide/mail.md:406
+#: docs/guide/mail.md:409
 msgid "Gmail: 5 to 30 seconds."
 msgstr "Gmail : de 5 à 30 secondes."
 
 #. item
-#: docs/guide/mail.md:407
+#: docs/guide/mail.md:410
 msgid "Outlook: up to 30 seconds; up to 120 on a Mac."
 msgstr "Outlook : jusqu’à 30 secondes ; jusqu’à 120 sur un Mac."
 
 #. item
-#: docs/guide/mail.md:408
+#: docs/guide/mail.md:411
 msgid "Apple Mail: 10 seconds by default, up to 30, or off."
 msgstr "Apple Mail : 10 secondes par défaut, jusqu’à 30, ou désactivé."
 
 #. item
-#: docs/guide/mail.md:409
+#: docs/guide/mail.md:412
 msgid "Proton Mail: 0 to 20 seconds, 10 by default."
 msgstr "Proton Mail : de 0 à 20 secondes, 10 par défaut."
 
 #. item
-#: docs/guide/mail.md:410 docs/guide/mail.md:485
+#: docs/guide/mail.md:413 docs/guide/mail.md:488
 msgid "Sioul: planned."
 msgstr "Sioul : prévu."
 
 #. item
-#: docs/guide/mail.md:411
+#: docs/guide/mail.md:414
 msgid "Thunderbird: Send Later keeps the message in the Outbox until you send it; no snooze."
 msgstr "Thunderbird : « Envoyer plus tard » garde le courriel dans la boîte d’envoi jusqu’à ce que vous l’envoyiez ; pas de rappel plus tard."
 
 #. item
-#: docs/guide/mail.md:412
+#: docs/guide/mail.md:415
 msgid "Outlook: scheduled sending does not work for IMAP or POP accounts."
 msgstr "Outlook : l’envoi programmé ne fonctionne pas pour les comptes IMAP ou POP."
 
 #. item
-#: docs/guide/mail.md:413
+#: docs/guide/mail.md:416
 msgid "Proton Mail: times of your own on paid plans."
 msgstr "Proton Mail : des heures de votre choix avec les offres payantes."
 
 #. item
-#: docs/guide/mail.md:414
+#: docs/guide/mail.md:417
 msgid "Sioul: OpenPGP, your key in your keyring or on a security key; the subject stays readable."
 msgstr "Sioul : OpenPGP, votre clé dans votre trousseau ou sur une clé de sécurité ; l’objet reste lisible."
 
 #. item
-#: docs/guide/mail.md:415
+#: docs/guide/mail.md:418
 msgid "Thunderbird: OpenPGP and S/MIME."
 msgstr "Thunderbird : OpenPGP et S/MIME."
 
 #. item
-#: docs/guide/mail.md:416
+#: docs/guide/mail.md:419
 msgid "Gmail: S/MIME and client-side encryption on some Workspace plans; no OpenPGP."
 msgstr "Gmail : S/MIME et chiffrement côté client avec certaines offres Workspace ; pas d’OpenPGP."
 
 #. item
-#: docs/guide/mail.md:417
+#: docs/guide/mail.md:420
 msgid "Outlook: S/MIME with a certificate, usually from your organisation, and \"Encrypt\" for Microsoft 365 Personal and Family subscribers; no OpenPGP."
 msgstr "Outlook : S/MIME avec un certificat, en général fourni par votre organisation, et « Chiffrer » pour les abonnés Microsoft 365 Personnel et Famille ; pas d’OpenPGP."
 
 #. item
-#: docs/guide/mail.md:418
+#: docs/guide/mail.md:421
 msgid "Apple Mail: S/MIME, on a Mac and on an iPhone or iPad that an organisation manages; no OpenPGP."
 msgstr "Apple Mail : S/MIME, sur un Mac et sur un iPhone ou un iPad géré par une organisation ; pas d’OpenPGP."
 
 #. item
-#: docs/guide/mail.md:419
+#: docs/guide/mail.md:422
 msgid "Proton Mail: end to end between Proton addresses; OpenPGP or a password with others."
 msgstr "Proton Mail : de bout en bout entre adresses Proton ; OpenPGP ou un mot de passe avec les autres."
 
 #. item
-#: docs/guide/mail.md:420
+#: docs/guide/mail.md:423
 msgid "Sioul: signed in on Microsoft's own page; not yet tried with a real Microsoft account. A work or school address may need its organisation's approval."
 msgstr "Sioul : connecté sur la page de Microsoft elle-même ; pas encore essayé avec un vrai compte Microsoft. Une adresse professionnelle ou scolaire peut demander l’approbation de son organisation."
 
 #. item
-#: docs/guide/mail.md:421
+#: docs/guide/mail.md:424
 msgid "Gmail: in its phone apps; Gmail on the web stops reading other accounts in January 2027."
 msgstr "Gmail : dans ses applications pour téléphone ; Gmail sur le web cesse de relever les autres comptes en janvier 2027."
 
 #. item
-#: docs/guide/mail.md:422
+#: docs/guide/mail.md:425
 msgid "Proton Mail: Proton addresses; a Gmail account can be connected."
 msgstr "Proton Mail : les adresses Proton ; un compte Gmail peut s’y relier."
 
 #. item
-#: docs/guide/mail.md:423
+#: docs/guide/mail.md:426
 msgid "Sioul: one topic per message, from your folders, your contacts' categories, the senders of a bank, a tax office or a health insurer it knows, and your own word on a message or a sender; a filter, a word on the row and a search condition."
 msgstr "Sioul : un thème par courriel, d’après vos dossiers, les catégories de vos contacts, les expéditeurs d’une banque, des impôts ou d’une mutuelle qu’il connaît, et votre propre mot sur un courriel ou un expéditeur ; un filtre, un mot sur la ligne et une condition de recherche."
 
 #. item
-#: docs/guide/mail.md:424
+#: docs/guide/mail.md:427
 msgid "Thunderbird: tags you give by hand, on a computer; they reach your other devices as IMAP keywords only where the server keeps them; none on Android."
 msgstr "Thunderbird : des étiquettes données à la main, sur un ordinateur ; elles n’atteignent vos autres appareils, en mots-clés IMAP, que si le serveur les garde ; aucune sur Android."
 
 #. item
-#: docs/guide/mail.md:425
+#: docs/guide/mail.md:428
 msgid "Gmail: five fixed tabs (Primary, Promotions, Social, Updates, Forums), sorted on Google's servers (\"You can't create custom categories\"); labels by hand or by filter."
 msgstr "Gmail : cinq onglets fixes (Principale, Promotions, Réseaux sociaux, Notifications, Forums), triés sur les serveurs de Google (« You can't create custom categories ») ; des libellés à la main ou par filtre."
 
 #. item
-#: docs/guide/mail.md:426
+#: docs/guide/mail.md:429
 msgid "Outlook: Focused and Other, sorted on Microsoft's servers; categories by hand, for Exchange accounts."
 msgstr "Outlook : Prioritaire et Autres, triés sur les serveurs de Microsoft ; des catégories à la main, pour les comptes Exchange."
 
 #. item
-#: docs/guide/mail.md:427
+#: docs/guide/mail.md:430
 msgid "Apple Mail: four fixed categories since iOS 18.2 (Primary, Transactions, Updates, Promotions), sorted on the device and corrected per sender; none you name."
 msgstr "Apple Mail : quatre catégories fixes depuis iOS 18.2 (Principal, Transactions, Mises à jour, Promotions), triées sur l’appareil et corrigées par expéditeur ; aucune que vous nommez."
 
 #. item
-#: docs/guide/mail.md:428
+#: docs/guide/mail.md:431
 msgid "Sioul: learned once a week on each device, from its own download of your mail, for each topic with 20 messages from 3 senders or more; two devices with the same mail make the same table."
 msgstr "Sioul : appris une fois par semaine sur chaque appareil, à partir de son propre téléchargement de vos courriels, pour chaque thème de 20 courriels de 3 expéditeurs ou plus ; deux appareils qui ont les mêmes courriels font la même table."
 
 #. item
-#: docs/guide/mail.md:429
+#: docs/guide/mail.md:432
 msgid "Sioul: every address and what you sent, newest first, each message once ([All addresses](#all-addresses))."
 msgstr "Sioul : chaque adresse et ce que vous avez envoyé, le plus récent d’abord, chaque courriel une fois ([Toutes les adresses](#all-addresses))."
 
 #. item
-#: docs/guide/mail.md:430
+#: docs/guide/mail.md:433
 msgid "Thunderbird: the Unified Folders mode, where the inboxes of all accounts come first, then drafts, sent and trash. The default mode is All Folders, so it has to be chosen."
 msgstr "Thunderbird : le mode Dossiers unifiés, où les boîtes de réception de tous les comptes viennent d’abord, puis les brouillons, les envoyés et la corbeille. Le mode par défaut est Tous les dossiers : il faut donc le choisir."
 
 #. item
-#: docs/guide/mail.md:431
+#: docs/guide/mail.md:434
 msgid "Gmail: on the web, checking another account by POP takes no new users since the first quarter of 2026, and ends for the others in January 2027. \"All inboxes\" is documented for its phone apps."
 msgstr "Gmail : sur le web, relever un autre compte par POP n’accepte plus de nouveaux utilisateurs depuis le premier trimestre 2026, et cesse pour les autres en janvier 2027. « Toutes les boîtes de réception » est documenté pour ses applications pour téléphone."
 
 #. item
-#: docs/guide/mail.md:432
+#: docs/guide/mail.md:435
 msgid "Outlook: on a Mac, Inbox under All Accounts. Outlook on Windows and on the web were not checked."
 msgstr "Outlook : sur un Mac, la boîte de réception sous Tous les comptes. Outlook sur Windows et sur le web n’ont pas été vérifiés."
 
 #. item
-#: docs/guide/mail.md:433
+#: docs/guide/mail.md:436
 msgid "Apple Mail on a Mac: the All Inboxes mailbox, added to Favorites."
 msgstr "Apple Mail sur un Mac : la boîte Toutes les boîtes de réception, ajoutée aux Favoris."
 
 #. item
-#: docs/guide/mail.md:434
+#: docs/guide/mail.md:437
 msgid "Proton Mail: the apps switch between accounts' inboxes. To gather accounts in one inbox, the others are merged into a paid account and permanently deleted."
 msgstr "Proton Mail : les applications passent d’une boîte de compte à l’autre. Pour réunir des comptes dans une seule boîte, les autres sont fusionnés dans un compte payant et supprimés pour toujours."
 
 #. item
-#: docs/guide/mail.md:435
+#: docs/guide/mail.md:438
 msgid "Thunderbird: one unified inbox on Android. The iOS app had no release date in the team's report of September 2025."
 msgstr "Thunderbird : une seule boîte de réception sur Android. L’application iOS n’avait pas de date de sortie dans le rapport de l’équipe de septembre 2025."
 
 #. item
-#: docs/guide/mail.md:436
+#: docs/guide/mail.md:439
 msgid "Gmail: \"All inboxes\" in the app, on Android, iPhone and iPad."
 msgstr "Gmail : « Toutes les boîtes de réception » dans l’application, sur Android, iPhone et iPad."
 
 #. item
-#: docs/guide/mail.md:437
+#: docs/guide/mail.md:440
 msgid "Outlook: one unified inbox in the apps for Android and iOS."
 msgstr "Outlook : une seule boîte de réception dans les applications pour Android et iOS."
 
 #. item
-#: docs/guide/mail.md:438
+#: docs/guide/mail.md:441
 msgid "Apple Mail on an iPhone: not in the Apple page that could be read."
 msgstr "Apple Mail sur un iPhone : absent de la page d’Apple qui a pu être lue."
 
 #. paragraph
-#: docs/guide/mail.md:440
+#: docs/guide/mail.md:443
 msgid "Spark offers one unified inbox for all accounts, sorted into personal mail, newsletters and notifications, with people at the top. Canary's is optional: one list, or one account at a time. K-9 Mail lists a unified inbox, and its site points to Thunderbird for Android as its future."
 msgstr "Spark offre une seule boîte de réception pour tous les comptes, triée en courrier personnel, infolettres et notifications, les personnes en haut. Celle de Canary est facultative : une seule liste, ou un compte à la fois. K-9 Mail annonce une boîte unifiée, et son site désigne Thunderbird pour Android comme son avenir."
 
 #. paragraph
-#: docs/guide/mail.md:442
+#: docs/guide/mail.md:445
 msgid "=== \"Technical\""
 msgstr "=== \"Technique\""
 
 #. cell
-#: docs/guide/mail.md:444
+#: docs/guide/mail.md:447
 msgctxt "table: "
 msgid "FairEmail"
 msgstr "FairEmail"
 
 #. cell
-#: docs/guide/mail.md:446
+#: docs/guide/mail.md:449
 msgid "SPF, DKIM and DMARC checked by the app itself"
 msgstr "SPF, DKIM et DMARC vérifiés par l’application elle-même"
 
 #. cell
-#: docs/guide/mail.md:446
+#: docs/guide/mail.md:449
 msgctxt "column: FairEmail"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/mail.md:447
+#: docs/guide/mail.md:450
 msgid "Each check's result shown on the message"
 msgstr "Le résultat de chaque vérification affiché sur le courriel"
 
 #. cell
-#: docs/guide/mail.md:447
+#: docs/guide/mail.md:450
 msgctxt "column: Gmail"
 msgid "partly⁷"
 msgstr "en partie⁷"
 
 #. cell
-#: docs/guide/mail.md:448
+#: docs/guide/mail.md:451
 msgid "Lookalike domain names flagged"
 msgstr "Noms de domaine qui en imitent d’autres signalés"
 
 #. cell
-#: docs/guide/mail.md:448
+#: docs/guide/mail.md:451
 msgctxt "column: Gmail"
 msgid "partly¹¹"
 msgstr "en partie¹¹"
 
 #. cell
-#: docs/guide/mail.md:448
+#: docs/guide/mail.md:451
 msgctxt "column: Outlook"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/mail.md:449
+#: docs/guide/mail.md:452
 msgid "OpenPGP built in"
 msgstr "OpenPGP intégré"
 
 #. cell
-#: docs/guide/mail.md:449
+#: docs/guide/mail.md:452
 msgctxt "column: FairEmail"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/mail.md:450
+#: docs/guide/mail.md:453
 msgid "Autocrypt"
 msgstr "Autocrypt"
 
 #. cell
-#: docs/guide/mail.md:450
+#: docs/guide/mail.md:453
 msgctxt "column: Thunderbird"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/mail.md:450
+#: docs/guide/mail.md:453
 msgctxt "column: FairEmail"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/mail.md:451
+#: docs/guide/mail.md:454
 msgid "Others' keys from their domain (Web Key Directory)"
 msgstr "Les clés des autres prises sur leur domaine (Web Key Directory)"
 
 #. cell
-#: docs/guide/mail.md:452
+#: docs/guide/mail.md:455
 msgid "Your OpenPGP key on a security key"
 msgstr "Votre clé OpenPGP sur une clé de sécurité"
 
 #. cell
-#: docs/guide/mail.md:452
+#: docs/guide/mail.md:455
 msgctxt "column: Sioul"
 msgid "partly²⁴"
 msgstr "en partie²⁴"
 
 #. cell
-#: docs/guide/mail.md:452
+#: docs/guide/mail.md:455
 msgctxt "column: Thunderbird"
 msgid "partly²⁵"
 msgstr "en partie²⁵"
 
 #. cell
-#: docs/guide/mail.md:452
+#: docs/guide/mail.md:455
 msgctxt "column: FairEmail"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/mail.md:453
+#: docs/guide/mail.md:456
 msgid "The subject encrypted too"
 msgstr "L’objet chiffré aussi"
 
 #. cell
-#: docs/guide/mail.md:454
+#: docs/guide/mail.md:457
 msgid "S/MIME"
 msgstr "S/MIME"
 
 #. cell
-#: docs/guide/mail.md:454
+#: docs/guide/mail.md:457
 msgctxt "column: Gmail"
 msgid "partly³²"
 msgstr "en partie³²"
 
 #. cell
-#: docs/guide/mail.md:455
+#: docs/guide/mail.md:458
 msgid "Google and Microsoft accounts signed in on their own page (OAuth)"
 msgstr "Comptes Google et Microsoft connectés sur leur propre page (OAuth)"
 
 #. cell
-#: docs/guide/mail.md:455
+#: docs/guide/mail.md:458
 msgctxt "column: Sioul"
 msgid "partly³⁴"
 msgstr "en partie³⁴"
 
 #. cell
-#: docs/guide/mail.md:456
+#: docs/guide/mail.md:459
 msgid "No server of the app's maker between you and your provider"
 msgstr "Aucun serveur de l’éditeur entre vous et votre fournisseur"
 
 #. cell
-#: docs/guide/mail.md:457
+#: docs/guide/mail.md:460
 msgid "Free software"
 msgstr "Logiciel libre"
 
 #. cell
-#: docs/guide/mail.md:457
+#: docs/guide/mail.md:460
 msgctxt "column: Proton Mail"
 msgid "partly⁴³"
 msgstr "en partie⁴³"
 
 #. item
-#: docs/guide/mail.md:459
+#: docs/guide/mail.md:462
 msgid "Sioul also checks ARC and the sending server's reverse DNS, as each message arrives, through your system's DNS (Stalwart's `mail-auth`)."
 msgstr "Sioul vérifie aussi ARC et le DNS inverse du serveur d’envoi, à l’arrivée de chaque courriel, par le DNS de votre système (`mail-auth`, de Stalwart)."
 
 #. item
-#: docs/guide/mail.md:460
+#: docs/guide/mail.md:463
 msgid "Thunderbird: only through an add-on (DKIM Verifier)."
 msgstr "Thunderbird : seulement par une extension (DKIM Verifier)."
 
 #. item
-#: docs/guide/mail.md:461
+#: docs/guide/mail.md:464
 msgid "FairEmail shows what your server recorded; it checks DKIM itself only through a debugging option, and adds MX and block-list checks."
 msgstr "FairEmail affiche ce que votre serveur a noté ; il ne vérifie DKIM lui-même que par une option de débogage, et ajoute des vérifications de MX et de listes de blocage."
 
 #. item
-#: docs/guide/mail.md:462
+#: docs/guide/mail.md:465
 msgid "The provider checks on its own servers."
 msgstr "Le fournisseur vérifie sur ses propres serveurs."
 
 #. item
-#: docs/guide/mail.md:463
+#: docs/guide/mail.md:466
 msgid "FairEmail: a shield, and a coloured stripe when a check failed."
 msgstr "FairEmail : un bouclier, et une bande colorée quand une vérification a échoué."
 
 #. item
-#: docs/guide/mail.md:464
+#: docs/guide/mail.md:467
 msgid "Proton Mail: a warning only when a message fails."
 msgstr "Proton Mail : un avertissement seulement quand un courriel échoue."
 
 #. item
-#: docs/guide/mail.md:465
+#: docs/guide/mail.md:468
 msgid "Gmail: \"Mailed by\" and \"Signed by\" in the message's details; the full header under **Show original**."
 msgstr "Gmail : « Envoyé par » et « Signé par » dans les détails du courriel ; l’en-tête complet sous **Afficher l’original**."
 
 #. item
-#: docs/guide/mail.md:466
+#: docs/guide/mail.md:469
 msgid "Outlook: a \"?\" when the sender cannot be verified."
 msgstr "Outlook : un « ? » quand l’expéditeur ne peut pas être vérifié."
 
 #. item
-#: docs/guide/mail.md:467
+#: docs/guide/mail.md:470
 msgid "Sioul: planned; names borrowed with lookalike letters are checked (the other tab)."
 msgstr "Sioul : prévu ; les noms empruntés avec des lettres qui se ressemblent sont vérifiés (l’autre onglet)."
 
 #. item
-#: docs/guide/mail.md:468
+#: docs/guide/mail.md:471
 msgid "Proton Mail warns of lookalike letters in links."
 msgstr "Proton Mail avertit des lettres qui se ressemblent dans les liens."
 
 #. item
-#: docs/guide/mail.md:469
+#: docs/guide/mail.md:472
 msgid "Gmail: a lookalike of a known sender's address is one reason for spam; lookalike domains are an administrator's setting on business accounts."
 msgstr "Gmail : une adresse qui imite celle d’un expéditeur connu est l’une des raisons d’un indésirable ; les domaines qui en imitent d’autres sont un réglage d’administrateur des comptes d’entreprise."
 
 #. item
-#: docs/guide/mail.md:470
+#: docs/guide/mail.md:473
 msgid "Outlook: in Defender for Office 365, for businesses."
 msgstr "Outlook : dans Defender pour Office 365, pour les entreprises."
 
 #. item
-#: docs/guide/mail.md:471
+#: docs/guide/mail.md:474
 msgid "Sioul: Sequoia (RFC 9580), PGP/MIME (RFC 3156)."
 msgstr "Sioul : Sequoia (RFC 9580), PGP/MIME (RFC 3156)."
 
 #. item
-#: docs/guide/mail.md:472
+#: docs/guide/mail.md:475
 msgid "Thunderbird: built in since version 78."
 msgstr "Thunderbird : intégré depuis la version 78."
 
 #. item
-#: docs/guide/mail.md:473
+#: docs/guide/mail.md:476
 msgid "FairEmail: through the OpenKeychain app."
 msgstr "FairEmail : par l’application OpenKeychain."
 
 #. item
-#: docs/guide/mail.md:474
+#: docs/guide/mail.md:477
 msgid "Google says Gmail cannot read the content of PGP-encrypted mail."
 msgstr "Google dit que Gmail ne peut pas lire le contenu d’un courriel chiffré avec PGP."
 
 #. item
-#: docs/guide/mail.md:475
+#: docs/guide/mail.md:478
 msgid "Sioul: sent with each message once you have a key; read only from mail that is not forged."
 msgstr "Sioul : envoyé avec chaque courriel dès que vous avez une clé ; lu seulement dans les courriels qui ne sont pas falsifiés."
 
 #. item
-#: docs/guide/mail.md:476
+#: docs/guide/mail.md:479
 msgid "Thunderbird: sent when your key is attached, or always if you choose; keys can be imported from it; Autocrypt Gossip since 115.7."
 msgstr "Thunderbird : envoyé quand votre clé est jointe, ou toujours si vous le choisissez ; les clés peuvent en être importées ; Autocrypt Gossip depuis la 115.7."
 
 #. item
-#: docs/guide/mail.md:477
+#: docs/guide/mail.md:480
 msgid "FairEmail: sent with signed or encrypted mail; the keys it reads go to OpenKeychain."
 msgstr "FairEmail : envoyé avec les courriels signés ou chiffrés ; les clés qu’il lit vont à OpenKeychain."
 
 #. item
-#: docs/guide/mail.md:478
+#: docs/guide/mail.md:481
 msgid "Sioul: when you press **Look for their keys**, then keys.openpgp.org."
 msgstr "Sioul : quand vous appuyez sur **Chercher leurs clés**, puis keys.openpgp.org."
 
 #. item
-#: docs/guide/mail.md:479
+#: docs/guide/mail.md:482
 msgid "Thunderbird: and keys.openpgp.org."
 msgstr "Thunderbird : et keys.openpgp.org."
 
 #. item
-#: docs/guide/mail.md:480
+#: docs/guide/mail.md:483
 msgid "FairEmail: left to OpenKeychain."
 msgstr "FairEmail : laissé à OpenKeychain."
 
 #. item
-#: docs/guide/mail.md:481
+#: docs/guide/mail.md:484
 msgid "Proton Mail: its servers look the keys up."
 msgstr "Proton Mail : ses serveurs cherchent les clés."
 
 #. item
-#: docs/guide/mail.md:482
+#: docs/guide/mail.md:485
 msgid "Sioul: an OpenPGP card (YubiKey, Nitrokey), through the system's smart card service on a computer, held against a phone or a tablet (NFC) or plugged into it (USB-C); tried with a real key, a YubiKey 5, on Linux (8 October 2026), on Android against a stand-in card only."
 msgstr "Sioul : une carte OpenPGP (YubiKey, Nitrokey), par le service de cartes à puce du système sur un ordinateur, tenue contre un téléphone ou une tablette (NFC) ou branchée dessus (USB-C) ; essayée avec une vraie clé, une YubiKey 5, sous Linux (8 octobre 2026), sur Android avec une carte de remplacement seulement."
 
 #. item
-#: docs/guide/mail.md:483
+#: docs/guide/mail.md:486
 msgid "Thunderbird: through GnuPG, installed and set up separately; signing and decrypting only."
 msgstr "Thunderbird : par GnuPG, installé et réglé à part ; signer et déchiffrer seulement."
 
 #. item
-#: docs/guide/mail.md:484
+#: docs/guide/mail.md:487
 msgid "Proton Mail: its security keys sign you in to the account."
 msgstr "Proton Mail : ses clés de sécurité servent à se connecter au compte."
 
 #. item
-#: docs/guide/mail.md:486
+#: docs/guide/mail.md:489
 msgid "Thunderbird: by default since version 91; it can be turned off."
 msgstr "Thunderbird : par défaut depuis la version 91 ; on peut le désactiver."
 
 #. item
-#: docs/guide/mail.md:487
+#: docs/guide/mail.md:490
 msgid "Proton Mail: \"Subject lines in Proton Mail messages are not end-to-end encrypted\"."
 msgstr "Proton Mail : « l’objet des messages Proton Mail n’est pas chiffré de bout en bout »."
 
 #. item
-#: docs/guide/mail.md:488
+#: docs/guide/mail.md:491
 msgid "Gmail: client-side encryption leaves the subject, the recipients and the times."
 msgstr "Gmail : le chiffrement côté client laisse l’objet, les destinataires et les heures."
 
 #. item
-#: docs/guide/mail.md:489
+#: docs/guide/mail.md:492
 msgid "FairEmail: signing and encrypting are paid features."
 msgstr "FairEmail : signer et chiffrer sont des fonctions payantes."
 
 #. item
-#: docs/guide/mail.md:490
+#: docs/guide/mail.md:493
 msgid "Gmail: hosted S/MIME, on some Workspace plans."
 msgstr "Gmail : S/MIME hébergé, avec certaines offres Workspace."
 
 #. item
-#: docs/guide/mail.md:491
+#: docs/guide/mail.md:494
 msgid "Outlook: with a certificate, usually from your organisation."
 msgstr "Outlook : avec un certificat, en général fourni par votre organisation."
 
 #. item
-#: docs/guide/mail.md:492
+#: docs/guide/mail.md:495
 msgid "Sioul: Google, with a Google key of your own; Microsoft, with Sioul's application or yours, not yet tried with a real Microsoft account."
 msgstr "Sioul : Google, avec une clé Google à vous ; Microsoft, avec l’application de Sioul ou la vôtre, pas encore essayé avec un vrai compte Microsoft."
 
 #. item
-#: docs/guide/mail.md:493
+#: docs/guide/mail.md:496
 msgid "FairEmail: not in the F-Droid build."
 msgstr "FairEmail : pas dans la version de F-Droid."
 
 #. item
-#: docs/guide/mail.md:494
+#: docs/guide/mail.md:497
 msgid "Thunderbird: mail goes straight to your provider; Mozilla learns your address's domain when you set it up, and receives telemetry unless you turn it off."
 msgstr "Thunderbird : les courriels vont directement à votre fournisseur ; Mozilla apprend le domaine de votre adresse quand vous l’ajoutez, et reçoit de la télémétrie tant que vous ne la désactivez pas."
 
 #. item
-#: docs/guide/mail.md:495
+#: docs/guide/mail.md:498
 msgid "FairEmail: a FairEmail page may relay the OAuth sign-in when Android cannot."
 msgstr "FairEmail : une page de FairEmail peut relayer la connexion OAuth quand Android ne le peut pas."
 
 #. item
-#: docs/guide/mail.md:496
+#: docs/guide/mail.md:499
 msgid "It is your provider."
 msgstr "C’est votre fournisseur."
 
 #. item
-#: docs/guide/mail.md:497
+#: docs/guide/mail.md:500
 msgid "Outlook: your other accounts can be synced through Microsoft's cloud, which keeps a copy of their mail (the phone apps, new Outlook for Mac, and Gmail and Yahoo accounts in new Outlook for Windows)."
 msgstr "Outlook : vos autres comptes peuvent être synchronisés par le cloud de Microsoft, qui garde une copie de leurs courriels (les applications pour téléphone, le nouvel Outlook pour Mac, et les comptes Gmail et Yahoo dans le nouvel Outlook pour Windows)."
 
 #. item
-#: docs/guide/mail.md:498
+#: docs/guide/mail.md:501
 msgid "Sioul: GPL-3.0-or-later."
 msgstr "Sioul : GPL-3.0-or-later."
 
 #. item
-#: docs/guide/mail.md:499
+#: docs/guide/mail.md:502
 msgid "Thunderbird: MPL 2.0; Apache 2.0 on Android."
 msgstr "Thunderbird : MPL 2.0 ; Apache 2.0 sur Android."
 
 #. item
-#: docs/guide/mail.md:500
+#: docs/guide/mail.md:503
 msgid "FairEmail: GPL-3.0-or-later, some features paid."
 msgstr "FairEmail : GPL-3.0-or-later, certaines fonctions payantes."
 
 #. item
-#: docs/guide/mail.md:501
+#: docs/guide/mail.md:504
 msgid "Proton Mail: its apps are open source; its servers are not."
 msgstr "Proton Mail : ses applications sont libres ; ses serveurs ne le sont pas."
 
 #. item
-#: docs/guide/mail.md:502
+#: docs/guide/mail.md:505
 msgid "Gmail: Google licenses its software for personal use, not to pass on."
 msgstr "Gmail : Google concède ses logiciels pour un usage personnel, pas pour les transmettre."
 
 #. item
-#: docs/guide/mail.md:503
+#: docs/guide/mail.md:506
 msgid "Outlook: Microsoft forbids copying or distributing its software."
 msgstr "Outlook : Microsoft interdit de copier ou de distribuer ses logiciels."
 
 #. title
-#: docs/guide/mail.md:505
+#: docs/guide/mail.md:508
 msgid "Sources"
 msgstr "Sources (en anglais)"
 
 #. paragraph
-#: docs/guide/mail.md:506
+#: docs/guide/mail.md:509
 msgid "Mozilla's help articles were read in the Internet Archive's copies, since support.mozilla.org refused automated reading that day."
 msgstr "Les articles d’aide de Mozilla ont été lus dans les copies de l’Internet Archive, support.mozilla.org refusant ce jour-là la lecture automatique."
 
 #. item
-#: docs/guide/mail.md:508
+#: docs/guide/mail.md:511
 msgid "Thunderbird, remote content in messages: <https://support.mozilla.org/en-US/kb/remote-content-in-messages>, read 8 October 2026."
 msgstr "Thunderbird, contenu distant dans les courriels : <https://support.mozilla.org/en-US/kb/remote-content-in-messages>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:509
+#: docs/guide/mail.md:512
 msgid "Thunderbird, junk and spam messages: <https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages>, read 8 October 2026."
 msgstr "Thunderbird, courriels indésirables : <https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:510
+#: docs/guide/mail.md:513
 msgid "Thunderbird, scam detection: <https://support.mozilla.org/en-US/kb/thunderbirds-scam-detection>, read 8 October 2026."
 msgstr "Thunderbird, détection des escroqueries : <https://support.mozilla.org/en-US/kb/thunderbirds-scam-detection>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:511
+#: docs/guide/mail.md:514
 msgid "Thunderbird, privacy panel settings (antivirus): <https://support.mozilla.org/en-US/kb/privacy-panel-settings-in-thunderbird>, read 8 October 2026."
 msgstr "Thunderbird, réglages de vie privée (antivirus) : <https://support.mozilla.org/en-US/kb/privacy-panel-settings-in-thunderbird>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:512
+#: docs/guide/mail.md:515
 msgid "Thunderbird, filters: <https://support.mozilla.org/en-US/kb/organize-your-messages-using-filters>, read 8 October 2026."
 msgstr "Thunderbird, filtres : <https://support.mozilla.org/en-US/kb/organize-your-messages-using-filters>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:513
+#: docs/guide/mail.md:516
 msgid "Thunderbird, saved searches: <https://support.mozilla.org/en-US/kb/using-saved-searches>, read 8 October 2026."
 msgstr "Thunderbird, recherches enregistrées : <https://support.mozilla.org/en-US/kb/using-saved-searches>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:514
+#: docs/guide/mail.md:517
 msgid "Thunderbird, OpenPGP how-to and FAQ (OpenPGP, Autocrypt, WKD, encrypted subjects): <https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq>, read 8 October 2026."
 msgstr "Thunderbird, OpenPGP, mode d’emploi et questions (OpenPGP, Autocrypt, WKD, objets chiffrés) : <https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:515
+#: docs/guide/mail.md:518
 msgid "Thunderbird, smart cards: <https://wiki.mozilla.org/Thunderbird:OpenPGP:Smartcards>, read 8 October 2026."
 msgstr "Thunderbird, cartes à puce : <https://wiki.mozilla.org/Thunderbird:OpenPGP:Smartcards>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:516
+#: docs/guide/mail.md:519
 msgid "Thunderbird, keyboard shortcuts (Send Later): <https://support.mozilla.org/en-US/kb/keyboard-shortcuts-thunderbird>, read 8 October 2026."
 msgstr "Thunderbird, raccourcis clavier (Envoyer plus tard) : <https://support.mozilla.org/en-US/kb/keyboard-shortcuts-thunderbird>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:517
+#: docs/guide/mail.md:520
 msgid "Thunderbird, release notes 115.0, 115.7.0, 142.0 and 145.0: <https://www.thunderbird.net/en-US/thunderbird/releases/>, read 8 October 2026."
 msgstr "Thunderbird, notes de version 115.0, 115.7.0, 142.0 et 145.0 : <https://www.thunderbird.net/en-US/thunderbird/releases/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:518
+#: docs/guide/mail.md:521
 msgid "Thunderbird, privacy notice: <https://www.mozilla.org/en-US/privacy/thunderbird/>, read 8 October 2026."
 msgstr "Thunderbird, avis de confidentialité : <https://www.mozilla.org/en-US/privacy/thunderbird/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:519
+#: docs/guide/mail.md:522
 msgid "Thunderbird, about (licence): <https://www.thunderbird.net/en-US/about/>, read 8 October 2026."
 msgstr "Thunderbird, à propos (licence) : <https://www.thunderbird.net/en-US/about/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:520
+#: docs/guide/mail.md:523
 msgid "Thunderbird, DKIM Verifier add-on: <https://addons.thunderbird.net/en-US/thunderbird/addon/dkim-verifier/>, read 8 October 2026."
 msgstr "Thunderbird, extension DKIM Verifier : <https://addons.thunderbird.net/en-US/thunderbird/addon/dkim-verifier/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:521
+#: docs/guide/mail.md:524
 msgid "Thunderbird for Android, OpenPGP: <https://support.mozilla.org/en-US/kb/openpgp-thunderbird-android-howto>, read 8 October 2026."
 msgstr "Thunderbird pour Android, OpenPGP : <https://support.mozilla.org/en-US/kb/openpgp-thunderbird-android-howto>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:522
+#: docs/guide/mail.md:525
 msgid "Gmail, authentication: <https://support.google.com/mail/answer/180707>, read 8 October 2026."
 msgstr "Gmail, authentification : <https://support.google.com/mail/answer/180707>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:523
+#: docs/guide/mail.md:526
 msgid "Gmail, spam and the reasons shown: <https://support.google.com/mail/answer/1366858>, read 8 October 2026."
 msgstr "Gmail, indésirables et raisons affichées : <https://support.google.com/mail/answer/1366858>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:524
+#: docs/guide/mail.md:527
 msgid "Gmail, \"This message could be a scam\": <https://support.google.com/mail/answer/1074268>, read 8 October 2026."
 msgstr "Gmail, « Ce message pourrait être une escroquerie » : <https://support.google.com/mail/answer/1074268>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:525
+#: docs/guide/mail.md:528
 msgid "Gmail, images: <https://support.google.com/mail/answer/145919>, read 8 October 2026."
 msgstr "Gmail, images : <https://support.google.com/mail/answer/145919>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:526
+#: docs/guide/mail.md:529
 msgid "Gmail, antivirus: <https://support.google.com/mail/answer/25760>, read 8 October 2026."
 msgstr "Gmail, antivirus : <https://support.google.com/mail/answer/25760>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:527
+#: docs/guide/mail.md:530
 msgid "Gmail, filters: <https://support.google.com/mail/answer/6579>, read 8 October 2026."
 msgstr "Gmail, filtres : <https://support.google.com/mail/answer/6579>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:528
+#: docs/guide/mail.md:531
 msgid "Gmail, search: <https://support.google.com/mail/answer/7190> and <https://support.google.com/mail/answer/6593>, read 8 October 2026."
 msgstr "Gmail, recherche : <https://support.google.com/mail/answer/7190> et <https://support.google.com/mail/answer/6593>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:529
+#: docs/guide/mail.md:532
 msgid "Gmail, unsubscribe: <https://support.google.com/mail/answer/15433283>, read 8 October 2026."
 msgstr "Gmail, désabonnement : <https://support.google.com/mail/answer/15433283>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:530
+#: docs/guide/mail.md:533
 msgid "Gmail, undo send: <https://support.google.com/mail/answer/2819488>, read 8 October 2026."
 msgstr "Gmail, annuler l’envoi : <https://support.google.com/mail/answer/2819488>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:531
+#: docs/guide/mail.md:534
 msgid "Gmail, scheduled send: <https://support.google.com/mail/answer/9214606>, read 8 October 2026."
 msgstr "Gmail, envoi programmé : <https://support.google.com/mail/answer/9214606>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:532
+#: docs/guide/mail.md:535
 msgid "Gmail, snooze: <https://support.google.com/mail/answer/7622010>, read 8 October 2026."
 msgstr "Gmail, rappel plus tard : <https://support.google.com/mail/answer/7622010>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:533
+#: docs/guide/mail.md:536
 msgid "Gmail, S/MIME: <https://support.google.com/mail/answer/6330403>, read 8 October 2026."
 msgstr "Gmail, S/MIME : <https://support.google.com/mail/answer/6330403>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:534
+#: docs/guide/mail.md:537
 msgid "Gmail, client-side encryption: <https://support.google.com/mail/answer/13317990>, read 8 October 2026."
 msgstr "Gmail, chiffrement côté client : <https://support.google.com/mail/answer/13317990>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:535
+#: docs/guide/mail.md:538
 msgid "Gmail, PGP: <https://support.google.com/transparencyreport/answer/7381230>, read 8 October 2026."
 msgstr "Gmail, PGP : <https://support.google.com/transparencyreport/answer/7381230>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:536
+#: docs/guide/mail.md:539
 msgid "Gmail, other accounts: <https://support.google.com/mail/answer/16604719> and <https://support.google.com/mail/answer/17101213>, read 8 October 2026."
 msgstr "Gmail, autres comptes : <https://support.google.com/mail/answer/16604719> et <https://support.google.com/mail/answer/17101213>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:537
+#: docs/guide/mail.md:540
 msgid "Google, Terms of Service (software licence): <https://policies.google.com/terms>, read 8 October 2026."
 msgstr "Google, conditions d’utilisation (licence des logiciels) : <https://policies.google.com/terms>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:538
+#: docs/guide/mail.md:541
 msgid "Outlook, phishing and suspicious behaviour: <https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook>, read 8 October 2026."
 msgstr "Outlook, hameçonnage et comportements suspects : <https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:539
+#: docs/guide/mail.md:542
 msgid "Outlook, anti-phishing policies in Defender for Office 365: <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about>, read 8 October 2026."
 msgstr "Outlook, politiques anti-hameçonnage de Defender pour Office 365 : <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:540
+#: docs/guide/mail.md:543
 msgid "Outlook, external image protection in Outlook.com: <https://support.microsoft.com/en-us/office/external-image-protection-in-outlook-com-43c0c17e-8fd1-41c6-93fe-ffe54638e82b>, read 8 October 2026."
 msgstr "Outlook, protection des images externes dans Outlook.com : <https://support.microsoft.com/en-us/office/external-image-protection-in-outlook-com-43c0c17e-8fd1-41c6-93fe-ffe54638e82b>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:541
+#: docs/guide/mail.md:544
 msgid "Outlook, blocking external images: <https://support.microsoft.com/en-us/outlook/what-is-block-external-images-in-my-settings>, read 8 October 2026."
 msgstr "Outlook, bloquer les images externes : <https://support.microsoft.com/en-us/outlook/what-is-block-external-images-in-my-settings>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:542
+#: docs/guide/mail.md:545
 msgid "Outlook, picture downloads in classic Outlook: <https://support.microsoft.com/en-us/office/block-or-unblock-automatic-picture-downloads-in-email-messages-15e08854-6808-49b1-9a0a-50b81f2d617a>, read 8 October 2026."
 msgstr "Outlook, téléchargement des images dans Outlook classique : <https://support.microsoft.com/en-us/office/block-or-unblock-automatic-picture-downloads-in-email-messages-15e08854-6808-49b1-9a0a-50b81f2d617a>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:543
+#: docs/guide/mail.md:546
 msgid "Outlook, advanced Outlook.com security (attachments): <https://support.microsoft.com/en-us/office/advanced-outlook-com-security-for-microsoft-365-subscribers-882d2243-eab9-4545-a58a-b36fee4a46e2>, read 8 October 2026."
 msgstr "Outlook, sécurité avancée d’Outlook.com (pièces jointes) : <https://support.microsoft.com/en-us/office/advanced-outlook-com-security-for-microsoft-365-subscribers-882d2243-eab9-4545-a58a-b36fee4a46e2>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:544
+#: docs/guide/mail.md:547
 msgid "Outlook, junk filter: <https://support.microsoft.com/en-us/outlook/filter-junk-email-and-spam-in-outlook>, read 8 October 2026."
 msgstr "Outlook, filtre des courriels indésirables : <https://support.microsoft.com/en-us/outlook/filter-junk-email-and-spam-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:545
+#: docs/guide/mail.md:548
 msgid "Outlook, rules: <https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook>, read 8 October 2026."
 msgstr "Outlook, règles : <https://support.microsoft.com/en-us/outlook/mail/manage-email-messages-by-using-rules-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:546
+#: docs/guide/mail.md:549
 msgid "Outlook, search: <https://support.microsoft.com/en-us/outlook/getstarted/how-to-search-in-outlook>, read 8 October 2026."
 msgstr "Outlook, recherche : <https://support.microsoft.com/en-us/outlook/getstarted/how-to-search-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:547
+#: docs/guide/mail.md:550
 msgid "Outlook, subscriptions: <https://support.microsoft.com/en-us/outlook/how-to-manage-email-subscriptions-in-outlook-com>, read 8 October 2026."
 msgstr "Outlook, abonnements : <https://support.microsoft.com/en-us/outlook/how-to-manage-email-subscriptions-in-outlook-com>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:548
+#: docs/guide/mail.md:551
 msgid "Outlook, undo send: <https://support.microsoft.com/en-us/outlook/mail/how-to-recall-an-email-in-outlook-requirements-limitations-steps>, read 8 October 2026."
 msgstr "Outlook, annuler l’envoi : <https://support.microsoft.com/en-us/outlook/mail/how-to-recall-an-email-in-outlook-requirements-limitations-steps>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:549
+#: docs/guide/mail.md:552
 msgid "Outlook for Mac, undo send: <https://support.microsoft.com/en-us/outlook/undo-send-in-outlook-for-mac>, read 8 October 2026."
 msgstr "Outlook pour Mac, annuler l’envoi : <https://support.microsoft.com/en-us/outlook/undo-send-in-outlook-for-mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:550
+#: docs/guide/mail.md:553
 msgid "Outlook, scheduled send: <https://support.microsoft.com/en-us/outlook/mail/delay-or-schedule-sending-email-messages-in-outlook>, read 8 October 2026."
 msgstr "Outlook, envoi programmé : <https://support.microsoft.com/en-us/outlook/mail/delay-or-schedule-sending-email-messages-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:551
+#: docs/guide/mail.md:554
 msgid "Outlook, snooze: <https://support.microsoft.com/en-us/outlook/officeweb/organize-your-inbox>, read 8 October 2026."
 msgstr "Outlook, rappel plus tard : <https://support.microsoft.com/en-us/outlook/officeweb/organize-your-inbox>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:552
+#: docs/guide/mail.md:555
 msgid "Outlook, S/MIME: <https://support.microsoft.com/en-us/outlook/mail/set-up-outlook-to-use-s-mime-encryption>, read 8 October 2026."
 msgstr "Outlook, S/MIME : <https://support.microsoft.com/en-us/outlook/mail/set-up-outlook-to-use-s-mime-encryption>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:553
+#: docs/guide/mail.md:556
 msgid "Outlook, Encrypt for Personal and Family: <https://support.microsoft.com/en-us/outlook/send-encrypted-messages-with-a-microsoft-365-personal-or-family-subscription>, read 8 October 2026."
 msgstr "Outlook, « Chiffrer » pour Personnel et Famille : <https://support.microsoft.com/en-us/outlook/send-encrypted-messages-with-a-microsoft-365-personal-or-family-subscription>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:554
+#: docs/guide/mail.md:557
 msgid "Outlook, adding accounts: <https://support.microsoft.com/en-us/outlook/getstarted/add-an-email-account-to-outlook-for-windows>, read 8 October 2026."
 msgstr "Outlook, ajouter des comptes : <https://support.microsoft.com/en-us/outlook/getstarted/add-an-email-account-to-outlook-for-windows>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:555
+#: docs/guide/mail.md:558
 msgid "Outlook, adding a Gmail account: <https://support.microsoft.com/en-us/outlook/getstarted/add-a-gmail-account-to-outlook-for-windows>, read 8 October 2026."
 msgstr "Outlook, ajouter un compte Gmail : <https://support.microsoft.com/en-us/outlook/getstarted/add-a-gmail-account-to-outlook-for-windows>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:556
+#: docs/guide/mail.md:559
 msgid "Outlook, syncing other accounts through the Microsoft Cloud: <https://support.microsoft.com/en-us/outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud>, read 8 October 2026."
 msgstr "Outlook, synchroniser d’autres comptes par le cloud de Microsoft : <https://support.microsoft.com/en-us/outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:557
+#: docs/guide/mail.md:560
 msgid "Microsoft Services Agreement (software licence): <https://www.microsoft.com/en-us/servicesagreement>, read 8 October 2026."
 msgstr "Contrat de services Microsoft (licence des logiciels) : <https://www.microsoft.com/en-us/servicesagreement>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:558
+#: docs/guide/mail.md:561
 msgid "Apple Mail, iCloud Mail's checks: <https://support.apple.com/en-us/102322>, read 8 October 2026."
 msgstr "Apple Mail, vérifications d’iCloud Mail : <https://support.apple.com/en-us/102322>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:559
+#: docs/guide/mail.md:562
 msgid "Apple Mail, protecting email privacy on a Mac: <https://support.apple.com/guide/mail/protect-email-privacy-mlhlp1205/mac>, read 8 October 2026."
 msgstr "Apple Mail, protéger la confidentialité des courriels sur un Mac : <https://support.apple.com/guide/mail/protect-email-privacy-mlhlp1205/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:560
+#: docs/guide/mail.md:563
 msgid "Apple, Mail Privacy Protection's relays: <https://www.apple.com/legal/privacy/data/en/mail-privacy-protection/>, read 8 October 2026."
 msgstr "Apple, les relais de la Protection de la confidentialité dans Mail : <https://www.apple.com/legal/privacy/data/en/mail-privacy-protection/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:561
+#: docs/guide/mail.md:564
 msgid "Apple, malware protection in macOS: <https://support.apple.com/guide/security/protecting-against-malware-sec469d47bd8/web>, read 8 October 2026."
 msgstr "Apple, protection contre les logiciels malveillants dans macOS : <https://support.apple.com/guide/security/protecting-against-malware-sec469d47bd8/web>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:562
+#: docs/guide/mail.md:565
 msgid "Apple Mail, junk mail on a Mac: <https://support.apple.com/guide/mail/reduce-junk-mail-mlhlp1065/mac>, read 8 October 2026."
 msgstr "Apple Mail, courriels indésirables sur un Mac : <https://support.apple.com/guide/mail/reduce-junk-mail-mlhlp1065/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:563
+#: docs/guide/mail.md:566
 msgid "Apple, junk mail in iCloud: <https://support.apple.com/guide/icloud/manage-junk-mail-mm6b1a2ced/icloud>, read 8 October 2026."
 msgstr "Apple, courriels indésirables dans iCloud : <https://support.apple.com/guide/icloud/manage-junk-mail-mm6b1a2ced/icloud>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:564
+#: docs/guide/mail.md:567
 msgid "Apple Mail, rules and Smart Mailboxes on a Mac: <https://support.apple.com/guide/mail/automatically-sort-incoming-emails-mlhlp1190/mac>, read 8 October 2026."
 msgstr "Apple Mail, règles et boîtes aux lettres intelligentes sur un Mac : <https://support.apple.com/guide/mail/automatically-sort-incoming-emails-mlhlp1190/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:565
+#: docs/guide/mail.md:568
 msgid "Apple, iCloud Mail rules on an iPhone: <https://support.apple.com/guide/iphone/icloud-mail-rules-automatically-apply-iph02be4f1c8/ios>, read 8 October 2026."
 msgstr "Apple, règles d’iCloud Mail sur un iPhone : <https://support.apple.com/guide/iphone/icloud-mail-rules-automatically-apply-iph02be4f1c8/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:566
+#: docs/guide/mail.md:569
 msgid "Apple Mail, search: <https://support.apple.com/guide/iphone/search-for-email-iphb2eab8035/ios> and <https://support.apple.com/guide/mail/search-for-emails-mlhlp1003/mac>, read 8 October 2026."
 msgstr "Apple Mail, recherche : <https://support.apple.com/guide/iphone/search-for-email-iphb2eab8035/ios> et <https://support.apple.com/guide/mail/search-for-emails-mlhlp1003/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:567
+#: docs/guide/mail.md:570
 msgid "Apple, iCloud Mail Cleanup: <https://support.apple.com/guide/iphone/automatically-clean-up-icloud-mail-iphb48813489/ios>, read 8 October 2026."
 msgstr "Apple, nettoyage d’iCloud Mail : <https://support.apple.com/guide/iphone/automatically-clean-up-icloud-mail-iphb48813489/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:568
+#: docs/guide/mail.md:571
 msgid "Apple Mail, Undo Send: <https://support.apple.com/guide/iphone/unsend-email-with-undo-send-iph0e7288015/ios>, read 8 October 2026."
 msgstr "Apple Mail, annuler l’envoi : <https://support.apple.com/guide/iphone/unsend-email-with-undo-send-iph0e7288015/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:569
+#: docs/guide/mail.md:572
 msgid "Apple Mail, Send Later: <https://support.apple.com/guide/iphone/send-email-iph742b6abb1/ios>, read 8 October 2026."
 msgstr "Apple Mail, envoyer plus tard : <https://support.apple.com/guide/iphone/send-email-iph742b6abb1/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:570
+#: docs/guide/mail.md:573
 msgid "Apple Mail, Remind Me: <https://support.apple.com/guide/iphone/check-your-email-iph461684497/ios>, read 8 October 2026."
 msgstr "Apple Mail, rappel plus tard : <https://support.apple.com/guide/iphone/check-your-email-iph461684497/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:571
+#: docs/guide/mail.md:574
 msgid "Apple, S/MIME on managed devices: <https://support.apple.com/guide/deployment/mail-payload-settings-dep9c14bfc5/web>, read 8 October 2026."
 msgstr "Apple, S/MIME sur les appareils gérés : <https://support.apple.com/guide/deployment/mail-payload-settings-dep9c14bfc5/web>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:572
+#: docs/guide/mail.md:575
 msgid "Apple, mail accounts on an iPhone: <https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios>, read 8 October 2026."
 msgstr "Apple, comptes de courriel sur un iPhone : <https://support.apple.com/guide/iphone/set-up-mail-contacts-and-calendar-accounts-ipha0d932e96/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:573
+#: docs/guide/mail.md:576
 msgid "Proton Mail, failed authentication warning: <https://proton.me/support/email-has-failed-its-domains-authentication-requirements-warning>, read 8 October 2026."
 msgstr "Proton Mail, avertissement d’échec d’authentification : <https://proton.me/support/email-has-failed-its-domains-authentication-requirements-warning>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:574
+#: docs/guide/mail.md:577
 msgid "Proton Mail, security features (PhishGuard): <https://proton.me/mail/security>, read 8 October 2026."
 msgstr "Proton Mail, fonctions de sécurité (PhishGuard) : <https://proton.me/mail/security>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:575
+#: docs/guide/mail.md:578
 msgid "Proton Mail, homograph links: <https://proton.me/support/homograph-attacks>, read 8 October 2026."
 msgstr "Proton Mail, liens homographes : <https://proton.me/support/homograph-attacks>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:576
+#: docs/guide/mail.md:579
 msgid "Proton Mail, tracker protection: <https://proton.me/support/email-tracker-protection>, read 8 October 2026."
 msgstr "Proton Mail, protection contre les traqueurs : <https://proton.me/support/email-tracker-protection>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:577
+#: docs/guide/mail.md:580
 msgid "Proton Mail, images: <https://proton.me/support/protonmail-images>, read 8 October 2026."
 msgstr "Proton Mail, images : <https://proton.me/support/protonmail-images>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:578
+#: docs/guide/mail.md:581
 msgid "Proton Mail, privacy policy (virus scanning): <https://proton.me/mail/privacy-policy>, read 8 October 2026."
 msgstr "Proton Mail, politique de confidentialité (analyse antivirus) : <https://proton.me/mail/privacy-policy>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:579
+#: docs/guide/mail.md:582
 msgid "Proton Mail, spam filtering: <https://proton.me/support/spam-filtering>, read 8 October 2026."
 msgstr "Proton Mail, filtrage des indésirables : <https://proton.me/support/spam-filtering>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:580
+#: docs/guide/mail.md:583
 msgid "Proton Mail, filters: <https://proton.me/support/email-inbox-filters>, read 8 October 2026."
 msgstr "Proton Mail, filtres : <https://proton.me/support/email-inbox-filters>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:581
+#: docs/guide/mail.md:584
 msgid "Proton Mail, Sieve filters: <https://proton.me/support/sieve-advanced-custom-filters>, read 8 October 2026."
 msgstr "Proton Mail, filtres Sieve : <https://proton.me/support/sieve-advanced-custom-filters>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:582
+#: docs/guide/mail.md:585
 msgid "Proton Mail, search: <https://proton.me/support/search> and <https://proton.me/support/search-message-content>, read 8 October 2026."
 msgstr "Proton Mail, recherche : <https://proton.me/support/search> et <https://proton.me/support/search-message-content>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:583
+#: docs/guide/mail.md:586
 msgid "Proton Mail, unsubscribe: <https://proton.me/support/auto-unsubscribe>, read 8 October 2026."
 msgstr "Proton Mail, désabonnement : <https://proton.me/support/auto-unsubscribe>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:584
+#: docs/guide/mail.md:587
 msgid "Proton Mail, undo send: <https://proton.me/support/undo-send>, read 8 October 2026."
 msgstr "Proton Mail, annuler l’envoi : <https://proton.me/support/undo-send>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:585
+#: docs/guide/mail.md:588
 msgid "Proton Mail, scheduled send: <https://proton.me/support/schedule-email-send>, read 8 October 2026."
 msgstr "Proton Mail, envoi programmé : <https://proton.me/support/schedule-email-send>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:586
+#: docs/guide/mail.md:589
 msgid "Proton Mail, snooze: <https://proton.me/support/snooze-emails>, read 8 October 2026."
 msgstr "Proton Mail, rappel plus tard : <https://proton.me/support/snooze-emails>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:587
+#: docs/guide/mail.md:590
 msgid "Proton Mail, encryption and subjects: <https://proton.me/support/proton-mail-encryption-explained>, read 8 October 2026."
 msgstr "Proton Mail, chiffrement et objets : <https://proton.me/support/proton-mail-encryption-explained>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:588
+#: docs/guide/mail.md:591
 msgid "Proton Mail, PGP with others: <https://proton.me/support/how-to-use-pgp>, read 8 October 2026."
 msgstr "Proton Mail, PGP avec les autres : <https://proton.me/support/how-to-use-pgp>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:589
+#: docs/guide/mail.md:592
 msgid "Proton Mail, WKD: <https://proton.me/blog/security-updates-2019>, read 8 October 2026."
 msgstr "Proton Mail, WKD : <https://proton.me/blog/security-updates-2019>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:590
+#: docs/guide/mail.md:593
 msgid "Proton Mail, password-protected mail: <https://proton.me/support/password-protected-emails>, read 8 October 2026."
 msgstr "Proton Mail, courriels protégés par un mot de passe : <https://proton.me/support/password-protected-emails>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:591
+#: docs/guide/mail.md:594
 msgid "Proton, security keys: <https://proton.me/support/2fa-security-key>, read 8 October 2026."
 msgstr "Proton, clés de sécurité : <https://proton.me/support/2fa-security-key>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:592
+#: docs/guide/mail.md:595
 msgid "Proton Mail, connecting Gmail: <https://proton.me/blog/proton-mail-connect-gmail>, read 8 October 2026."
 msgstr "Proton Mail, relier Gmail : <https://proton.me/blog/proton-mail-connect-gmail>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:593
+#: docs/guide/mail.md:596
 msgid "Proton, open source: <https://proton.me/community/open-source>, read 8 October 2026."
 msgstr "Proton, code ouvert : <https://proton.me/community/open-source>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:594
+#: docs/guide/mail.md:597
 msgid "Proton Mail, apps: <https://proton.me/mail/download>, read 8 October 2026."
 msgstr "Proton Mail, applications : <https://proton.me/mail/download>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:595
+#: docs/guide/mail.md:598
 msgid "FairEmail, FAQ (sections 12, 92, 111, 163 and 181), README, PRIVACY and CHANGELOG: <https://github.com/M66B/FairEmail>, read 8 October 2026."
 msgstr "FairEmail, FAQ (sections 12, 92, 111, 163 et 181), README, PRIVACY et CHANGELOG : <https://github.com/M66B/FairEmail>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/mail.md:596
+#: docs/guide/mail.md:599
 msgid "Thunderbird, folder modes (its developers' documentation): <https://source-docs.thunderbird.net/en/latest/frontend/mail_display.html>, read 6 November 2026."
 msgstr "Thunderbird, modes de dossiers (documentation de ses développeurs) : <https://source-docs.thunderbird.net/en/latest/frontend/mail_display.html>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:597
+#: docs/guide/mail.md:600
 msgid "Thunderbird on a phone: <https://www.thunderbird.net/en-US/mobile/>, read 6 November 2026."
 msgstr "Thunderbird sur un téléphone : <https://www.thunderbird.net/en-US/mobile/>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:598
+#: docs/guide/mail.md:601
 msgid "Thunderbird, mobile progress report of September 2025: <https://blog.thunderbird.net/2025/09/mobile-progress-report-july-august-2025/>, read 6 November 2026."
 msgstr "Thunderbird, rapport d’avancement mobile de septembre 2025 : <https://blog.thunderbird.net/2025/09/mobile-progress-report-july-august-2025/>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:599
+#: docs/guide/mail.md:602
 msgid "K-9 Mail: <https://k9mail.app/>, read 6 November 2026."
 msgstr "K-9 Mail : <https://k9mail.app/>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:600
+#: docs/guide/mail.md:603
 msgid "Gmail, all your mail in one place in the app: <https://support.google.com/mail/answer/6078445?hl=en&co=GENIE.Platform%3DAndroid>, read 6 November 2026."
 msgstr "Gmail, tout votre courrier au même endroit dans l’application : <https://support.google.com/mail/answer/6078445?hl=en&co=GENIE.Platform%3DAndroid>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:601
+#: docs/guide/mail.md:604
 msgid "Gmail, the end of checking other accounts by POP: <https://support.google.com/mail/answer/16604719?hl=en>, read 6 November 2026."
 msgstr "Gmail, la fin de la relève d’autres comptes par POP : <https://support.google.com/mail/answer/16604719?hl=en>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:602
+#: docs/guide/mail.md:605
 msgid "Outlook for Mac, the unified inbox: <https://support.microsoft.com/en-US/Outlook/unified-inbox-in-outlook-for-mac>, read 6 November 2026."
 msgstr "Outlook pour Mac, la boîte unifiée : <https://support.microsoft.com/en-US/Outlook/unified-inbox-in-outlook-for-mac>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:603
+#: docs/guide/mail.md:606
 msgid "Outlook for Android and iOS, the unified inbox (Czech edition): <https://support.microsoft.com/cs-cz/outlook/how-do-i-consolidate-unify-my-email-accounts-in-my-inbox>, read 6 November 2026."
 msgstr "Outlook pour Android et iOS, la boîte unifiée (édition tchèque) : <https://support.microsoft.com/cs-cz/outlook/how-do-i-consolidate-unify-my-email-accounts-in-my-inbox>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:604
+#: docs/guide/mail.md:607
 msgid "Apple Mail on a Mac, All Inboxes: <https://support.apple.com/guide/mail/switch-to-mail-mlhle2e8ce37/mac>, read 6 November 2026."
 msgstr "Apple Mail sur un Mac, Toutes les boîtes : <https://support.apple.com/guide/mail/switch-to-mail-mlhle2e8ce37/mac>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:605
+#: docs/guide/mail.md:608
 msgid "Apple Mail on an iPhone, its categories: <https://support.apple.com/en-us/104971>, read 6 November 2026."
 msgstr "Apple Mail sur un iPhone, ses catégories : <https://support.apple.com/en-us/104971>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:606
+#: docs/guide/mail.md:609
 msgid "Proton Mail, merging accounts: <https://proton.me/support/combine-accounts>, read 6 November 2026."
 msgstr "Proton Mail, fusionner des comptes : <https://proton.me/support/combine-accounts>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:607
+#: docs/guide/mail.md:610
 msgid "Proton Mail, several accounts on Android (2019): <https://proton.me/blog/android-multi-account-support>, read 6 November 2026."
 msgstr "Proton Mail, plusieurs comptes sur Android (2019) : <https://proton.me/blog/android-multi-account-support>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:608
+#: docs/guide/mail.md:611
 msgid "Spark, its Smart Inbox: <https://sparkmailapp.com/features/smart_inbox>, read 6 November 2026."
 msgstr "Spark, sa boîte intelligente : <https://sparkmailapp.com/features/smart_inbox>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/mail.md:609
+#: docs/guide/mail.md:612
 msgid "Canary Mail, its blog on several accounts: <https://canarymail.io/blog/best-email-app-multiple-accounts>, read 6 November 2026."
 msgstr "Canary Mail, son blogue sur plusieurs comptes : <https://canarymail.io/blog/best-email-app-multiple-accounts>, lu le 6 novembre 2026."
 
 #. heading
-#: docs/guide/mail.md:611
+#: docs/guide/mail.md:614
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. heading
-#: docs/guide/mail.md:613
+#: docs/guide/mail.md:616
 msgid "Which addresses work"
 msgstr "Les adresses qui fonctionnent"
 
 #. paragraph
-#: docs/guide/mail.md:615
+#: docs/guide/mail.md:618
 msgid "Any IMAP and SMTP server that takes a password over an encrypted connection: TLS from the first byte (ports 993 and 465, as RFC 8314 prefers) or STARTTLS (143 and 587), never a plain connection; a server that does not offer STARTTLS is refused. Certificates are checked against your system's (rustls, TLS 1.2 and 1.3). IMAP4rev2 (RFC 9051) and IMAP4rev1, with IDLE (RFC 2177, renewed every five minutes), MOVE, UIDPLUS and SPECIAL-USE; each address is kept as a Maildir, whose files only you can read on Linux and macOS."
 msgstr "Tout serveur IMAP et SMTP qui accepte un mot de passe par une connexion chiffrée : TLS dès le premier octet (ports 993 et 465, comme le préfère la RFC 8314) ou STARTTLS (143 et 587), jamais une connexion en clair ; un serveur qui ne propose pas STARTTLS est refusé. Les certificats sont vérifiés avec ceux de votre système (rustls, TLS 1.2 et 1.3). IMAP4rev2 (RFC 9051) et IMAP4rev1, avec IDLE (RFC 2177, renouvelé toutes les cinq minutes), MOVE, UIDPLUS et SPECIAL-USE ; chaque adresse est gardée en Maildir, dont vous seul pouvez lire les fichiers sous Linux et macOS."
 
 #. paragraph
-#: docs/guide/mail.md:617
+#: docs/guide/mail.md:620
 msgid "Gmail takes an app password, or **Sign in with Google** with a Google key of your own (OAuth 2.0 for native apps, PKCE, SASL XOAUTH2); for a Google Workspace address the sign-in is the dependable way, since Google may not offer an organisation's accounts app passwords and, since 1 May 2025, no longer lets other apps sign in to Workspace with a user name and a password, office devices apart. App passwords need 2-Step Verification, may be missing with security keys as the only second step or with Advanced Protection, and a password change revokes them all. Not yet tried against Google itself ([Gmail and Google Workspace](first-steps.md#gmail-and-google-workspace)). Yahoo Mail (yahoo.com and its country domains, ymail.com, myyahoo.com, rocketmail.com) takes an app password, made on the Yahoo account's security page, and never the account's own password: Sioul has no sign-in on Yahoo's page. Its servers come from Thunderbird's list of providers (`imap.mail.yahoo.com`, port 993, and `smtp.mail.yahoo.com`, port 465, both encrypted from the first byte); the form says where to make the app password before any password is typed, and a password Yahoo refuses, when receiving or when sending, is answered with the same page. Tried with a real Yahoo account; when Yahoo offers an account no app password, Sioul cannot sign in to it ([Yahoo Mail](first-steps.md#yahoo-mail)). Outlook.com, Hotmail, Live, MSN and Microsoft 365 addresses sign in on Microsoft's page the same way, with no secret at all (Sioul is a public client), not yet tried against Microsoft itself ([Outlook.com, Hotmail and Microsoft 365](first-steps.md#outlook-and-microsoft-365)). An address at a domain of your own kept at a host is found by the host's entry in Thunderbird's list, asked by the names of the servers that receive the domain's mail, or by the domain's SRV records (RFC 6186, RFC 8314), each said as something to check; a name that is only an alias of the host's server, whose certificate names the host, is never offered, and a refusal for such a certificate says so ([Your own domain at a host](first-steps.md#your-own-domain-at-a-host)). JMAP, POP3 and Exchange's own protocols are not supported. More in [Works with](compatibility.md#mail)."
 msgstr "Gmail accepte un mot de passe d’application, ou **Se connecter avec Google** avec une clé Google à vous (OAuth 2.0 pour les applications natives, PKCE, SASL XOAUTH2) ; pour une adresse Google Workspace, cette connexion est la façon fiable, car Google peut ne pas proposer de mots de passe d’application aux comptes d’une organisation et, depuis le 1er mai 2025, ne laisse plus d’autres applications se connecter à Workspace avec un nom d’utilisateur et un mot de passe, appareils de bureau à part. Les mots de passe d’application demandent la validation en deux étapes, peuvent manquer avec des clés de sécurité pour seule seconde étape ou avec la Protection Avancée, et un changement de mot de passe les révoque tous. Pas encore essayé avec Google lui-même ([Gmail et Google Workspace](first-steps.md#gmail-and-google-workspace)). Yahoo Mail (yahoo.com et ses domaines par pays, ymail.com, myyahoo.com, rocketmail.com) accepte un mot de passe d’application, créé sur la page de sécurité du compte Yahoo, et jamais le mot de passe du compte : Sioul n’a pas de connexion sur la page de Yahoo. Ses serveurs viennent de la liste des fournisseurs de Thunderbird (`imap.mail.yahoo.com`, port 993, et `smtp.mail.yahoo.com`, port 465, tous deux chiffrés dès le premier octet) ; le formulaire dit où créer le mot de passe d’application avant qu’un mot de passe ne soit tapé, et un mot de passe que Yahoo refuse, à la réception ou à l’envoi, reçoit pour réponse la même page. Essayé avec un vrai compte Yahoo ; quand Yahoo ne propose aucun mot de passe d’application à un compte, Sioul ne peut pas s’y connecter ([Yahoo Mail](first-steps.md#yahoo-mail)). Les adresses Outlook.com, Hotmail, Live, MSN et Microsoft 365 se connectent sur la page de Microsoft de la même façon, sans aucun secret (Sioul est un client public), pas encore essayé contre Microsoft lui-même ([Outlook.com, Hotmail et Microsoft 365](first-steps.md#outlook-and-microsoft-365)). Une adresse à un domaine à vous gardé chez un hébergeur se trouve par l’entrée de l’hébergeur dans la liste de Thunderbird, interrogée d’après les noms des serveurs qui reçoivent les courriels du domaine, ou par les enregistrements SRV du domaine (RFC 6186, RFC 8314), chacun dit comme à vérifier ; un nom qui n’est qu’un alias du serveur de l’hébergeur, dont le certificat nomme l’hébergeur, n’est jamais proposé, et un refus pour un tel certificat le dit ([Votre propre domaine chez un hébergeur](first-steps.md#your-own-domain-at-a-host)). JMAP, POP3 et les protocoles propres à Exchange ne sont pas pris en charge. Plus de détails dans [Fonctionne avec](compatibility.md#mail)."
 
 #. heading
-#: docs/guide/mail.md:619
+#: docs/guide/mail.md:622
 msgid "How a sender is checked"
 msgstr "Comment un expéditeur est vérifié"
 
 #. paragraph
-#: docs/guide/mail.md:621
+#: docs/guide/mail.md:624
 msgid "When a message is fetched, Sioul checks it itself, through your system's DNS (Stalwart's `mail-auth`), within twenty seconds:"
 msgstr "Quand un courriel est relevé, Sioul le vérifie lui-même, par le DNS de votre système (`mail-auth`, de Stalwart), en vingt secondes au plus :"
 
 #. item
-#: docs/guide/mail.md:623
+#: docs/guide/mail.md:626
 msgid "**SPF** (RFC 7208), on the server that handed the message to your provider: the first public address from the top of the `Received` lines, since every line below it could be written by anyone;"
 msgstr "**SPF** (RFC 7208), sur le serveur qui a remis le courriel à votre fournisseur : la première adresse publique en partant du haut des lignes `Received`, puisque chaque ligne en dessous pourrait être écrite par n’importe qui ;"
 
 #. item
-#: docs/guide/mail.md:624
+#: docs/guide/mail.md:627
 msgid "**DKIM** (RFC 6376), each signature against the key its domain publishes, at arrival, since keys change and some signatures expire within days;"
 msgstr "**DKIM** (RFC 6376), chaque signature contre la clé que publie son domaine, à l’arrivée, puisque les clés changent et que certaines signatures expirent en quelques jours ;"
 
 #. item
-#: docs/guide/mail.md:625
+#: docs/guide/mail.md:628
 msgid "**DMARC** (RFC 7489), with the domain's own policy;"
 msgstr "**DMARC** (RFC 7489), avec la politique du domaine lui-même ;"
 
 #. item
-#: docs/guide/mail.md:626
+#: docs/guide/mail.md:629
 msgid "**ARC** (RFC 8617), for forwarded mail, and the sending server's **reverse DNS**."
 msgstr "**ARC** (RFC 8617), pour les courriels transférés, et le **DNS inverse** du serveur d’envoi."
 
 #. paragraph
-#: docs/guide/mail.md:628
+#: docs/guide/mail.md:631
 msgid "The results are written on top of the stored message as an `Authentication-Results` header (RFC 8601), under a name only your copy of Sioul uses, ending in `.invalid`, so that no sender can write results that pass for Sioul's. Sioul trusts them first, then your provider's own header, whose name it learns from your mail. A message too large to fetch whole is checked on its headers: DKIM and ARC are then left unsaid, and DMARC is said only when it passes."
 msgstr "Les résultats sont écrits en tête du courriel gardé, dans un en-tête `Authentication-Results` (RFC 8601), sous un nom que seule votre copie de Sioul utilise, terminé par `.invalid`, pour qu’aucun expéditeur ne puisse écrire des résultats qui passeraient pour ceux de Sioul. Sioul se fie d’abord à eux, puis à l’en-tête de votre fournisseur, dont il apprend le nom dans vos courriels. Un courriel trop gros pour être relevé en entier est vérifié sur ses en-têtes : DKIM et ARC ne sont alors pas dits, et DMARC ne l’est que s’il passe."
 
 #. item
-#: docs/guide/mail.md:630
+#: docs/guide/mail.md:633
 msgid "**Verified**: DMARC passes for the domain shown in From, or a valid DKIM signature of that same domain. A signature of another domain proves nothing about the sender."
 msgstr "**Vérifié** : DMARC passe pour le domaine affiché dans De, ou une signature DKIM valide de ce même domaine. La signature d’un autre domaine ne prouve rien de l’expéditeur."
 
 #. item
-#: docs/guide/mail.md:631
+#: docs/guide/mail.md:634
 msgid "**Forged**: DMARC fails, and the domain asks receivers to act on it (`p=quarantine` or `p=reject`). With `p=none`, or through a mailing list, which rewrites what it relays, the sender is only not verified; a list counts only when someone answers for it: a seal of your provider's or of one of your own domains, put on the way before your provider received it (your provider's own seal on arrival answers for nothing), or the list's own signature, since anyone can write list headers. The reason line says who answered: \"lists.example.org signed it\". No list relays your codes: a code that fails DMARC under a policy is forged, list headers or not."
 msgstr "**Falsifié** : DMARC échoue, et le domaine demande aux destinataires d’en tenir compte (`p=quarantine` ou `p=reject`). Avec `p=none`, ou par une liste de diffusion, qui réécrit ce qu’elle relaie, l’expéditeur est seulement non vérifié ; une liste ne compte que si quelqu’un en répond : un sceau de votre fournisseur ou d’un de vos propres domaines, posé en chemin avant que votre fournisseur ne le reçoive (son propre sceau à l’arrivée ne répond de rien), ou la signature de la liste elle-même, puisque n’importe qui peut écrire des en-têtes de liste. La ligne de raison dit qui en a répondu : « lists.example.org l’a signé ». Aucune liste ne relaie vos codes : un code qui échoue à DMARC sous une politique est falsifié, en-têtes de liste ou non."
 
 #. item
-#: docs/guide/mail.md:632
+#: docs/guide/mail.md:635
 msgid "**Not authenticated**: SPF and DKIM both failed, and neither DMARC nor an ARC chain sealed by your provider or one of your domains vouches for it. Nothing proves it comes from the address it shows, so its sender counts as a stranger for every rule of the Porch: screened, judged by spam filters, no project lane by address."
 msgstr "**Non authentifié** : SPF et DKIM ont tous deux échoué, et ni DMARC ni une chaîne ARC scellée par votre fournisseur ou l’un de vos domaines ne s’en porte garant. Rien ne prouve qu’il vient de l’adresse qu’il affiche : son expéditeur compte comme un inconnu pour chaque règle du Porche (filtre d’accueil, jugement des filtres à indésirables, aucune file de projet par l’adresse)."
 
 #. paragraph
-#: docs/guide/mail.md:634
+#: docs/guide/mail.md:637
 msgid "Hovering over the shield shows each check, its result, the domain it was for, and who made it: Sioul at arrival, or your provider. Your provider's spam verdict (SpamAssassin's or rspamd's headers) is read only from the lines it wrote itself, above the one where the message came in."
 msgstr "Survoler le bouclier montre chaque vérification, son résultat, le domaine concerné, et qui l’a faite : Sioul à l’arrivée, ou votre fournisseur. L’avis de votre fournisseur sur les indésirables (les en-têtes de SpamAssassin ou de rspamd) n’est lu que dans les lignes qu’il a écrites lui-même, au-dessus de celle où le courriel est entré."
 
 #. paragraph
-#: docs/guide/mail.md:636
+#: docs/guide/mail.md:639
 msgid "**Your provider's mark in the subject**: a provider's spam filter that writes its mark at the start of the subject (\"\\*\\*\\*SPAM\\*\\*\\*\", \"[SPAM]\") breaks the sender's signature. When a filter of your provider's marked a message and its signature fails, Sioul takes the mark off, found by its shape (between stars, brackets, braces or parentheses, or a word before a colon), and checks again: if the signature then holds, the sender is verified, DMARC is judged again from it, and you see the subject as the sender wrote it, with one quiet mark, \"Your provider marked it as spam.\" Otherwise the check fails, as it should. When your provider attaches the original to its own report, Sioul checks the original. Mail stored before this was checked again once, in the background."
 msgstr "**La marque de votre fournisseur dans l’objet** : le filtre d’un fournisseur qui écrit sa marque au début de l’objet (« \\*\\*\\*SPAM\\*\\*\\* », « [SPAM] ») casse la signature de l’expéditeur. Quand un filtre de votre fournisseur a marqué un courriel et que sa signature échoue, Sioul ôte la marque, trouvée par sa forme (entre étoiles, crochets, accolades ou parenthèses, ou un mot suivi de deux-points), et vérifie de nouveau : si la signature tient alors, l’expéditeur est vérifié, DMARC est jugé de nouveau à partir d’elle, et vous voyez l’objet tel que l’expéditeur l’a écrit, avec une marque discrète, « Votre fournisseur l’a marqué comme indésirable. » Sinon la vérification échoue, comme il se doit. Quand votre fournisseur joint l’original à son propre rapport, Sioul vérifie l’original. Les courriels gardés avant cela ont été vérifiés de nouveau une fois, en arrière-plan."
 
 #. heading
-#: docs/guide/mail.md:638
+#: docs/guide/mail.md:641
 msgid "Borrowed names"
 msgstr "Les noms empruntés"
 
 #. paragraph
-#: docs/guide/mail.md:640
+#: docs/guide/mail.md:643
 msgid "A signature proves a domain, not the name written before the address. Sioul compares the name shown with about fifty brands and public services, most of them French (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is set aside; a sender you know, or let in, keeps the name they use. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet."
 msgstr "Une signature prouve un domaine, pas le nom écrit devant l’adresse. Sioul compare le nom affiché avec une cinquantaine de marques et de services publics, français pour la plupart (les impôts, l’assurance maladie, la CAF, l’ANTAI, France Travail, La Poste et les transporteurs de colis, les fournisseurs d’énergie, les opérateurs de téléphone, les banques) à côté de grandes plateformes (Amazon, PayPal, Netflix, Apple, Google, Microsoft), et avec vos propres domaines, après avoir réduit les deux à un squelette de lettres qui se ressemblent (la détection des confusables d’Unicode, UTS #39 : l pour I, 0 pour O, rn pour m, les lettres cyrilliques). Un nom qui en revendique un depuis une adresse hors de ses domaines est mis de côté ; un expéditeur que vous connaissez, ou que vous avez laissé entrer, garde le nom qu’il utilise. Les grands fournisseurs partagés, comme gmail.com, ne sont le domaine de personne. Les noms de domaine qui en imitent d’autres ne sont pas encore vérifiés."
 
 #. heading
-#: docs/guide/mail.md:642
+#: docs/guide/mail.md:645
 msgid "Mail shown safely"
 msgstr "Les courriels affichés sans risque"
 
 #. paragraph
-#: docs/guide/mail.md:644
-msgid "HTML is cleaned with an allowlist (`ammonia`): text structure and links only; styles, scripts and the page's head removed with their content, comments too; no attribute but a link's address; only `http`, `https` and `mailto` links; relative links refused, since they would name a file or a share of your computer. Pictures are never loaded, and there is no setting to load them. A link's site is read after any `name@` put before it to mislead (`https://bank.example@other.example` shows other.example), and a `mailto:` link opens a draft to its address alone, without the subject or text it would fill in."
-msgstr "Le HTML est nettoyé avec une liste de ce qui est permis (`ammonia`) : la structure du texte et les liens seulement ; les styles, les scripts et l’en-tête de la page retirés avec leur contenu, les commentaires aussi ; aucun attribut sauf l’adresse d’un lien ; seulement les liens `http`, `https` et `mailto` ; les liens relatifs refusés, puisqu’ils nommeraient un fichier ou un partage de votre ordinateur. Les images ne sont jamais chargées, et aucun réglage ne les charge. Le site d’un lien est lu après tout `nom@` placé devant pour tromper (`https://banque.example@autre.example` affiche autre.example), et un lien `mailto:` ouvre un brouillon vers sa seule adresse, sans l’objet ni le texte qu’il remplirait."
+#: docs/guide/mail.md:647
+msgid "HTML is cleaned with an allowlist (`ammonia`): text structure and links only; styles, scripts and the page's head removed with their content, comments too; no attribute but a link's address and a picture's (below); only `http`, `https` and `mailto` links; relative links refused, since they would name a file or a share of your computer. Pictures (`img`) keep their address, size and description only: a message's own (`cid:`) and those written into it (`data:image/…`) show at once, read from the message, at most 8 MB each and only when their bytes are a PNG, JPEG, GIF or WebP picture; those of the network (`http`, `https`) are fetched only when you ask or your setting says so, over HTTPS alone (an `http` address is asked over `https`), at most 48 a message and 32 MB in all, without cookies or referrer, then shown from memory as `data:` pictures; nothing else is ever fetched. A picture marked one or two pixels wide or high, or hidden by its style (`display:none`, `visibility:hidden`, `opacity:0`), is a tracking picture and never fetched. A link's site is read after any `name@` put before it to mislead (`https://bank.example@other.example` shows other.example), and a `mailto:` link opens a draft to its address alone, without the subject or text it would fill in."
+msgstr "Le HTML est nettoyé avec une liste de ce qui est permis (`ammonia`) : la structure du texte et les liens seulement ; les styles, les scripts et l’en-tête de la page retirés avec leur contenu, les commentaires aussi ; aucun attribut sauf l’adresse d’un lien et ceux d’une image (plus bas) ; seulement les liens `http`, `https` et `mailto` ; les liens relatifs refusés, puisqu’ils nommeraient un fichier ou un partage de votre ordinateur. Les images (`img`) ne gardent que leur adresse, leur taille et leur description : celles du courriel lui-même (`cid:`) et celles écrites dedans (`data:image/…`) s’affichent tout de suite, lues dans le courriel, 8 Mo au plus chacune et seulement quand leurs octets sont une image PNG, JPEG, GIF ou WebP ; celles du réseau (`http`, `https`) ne sont chargées que quand vous le demandez ou que votre réglage le dit, en HTTPS seulement (une adresse `http` est demandée en `https`), 48 au plus par courriel et 32 Mo en tout, sans cookie ni référent, puis affichées depuis la mémoire comme images `data:` ; rien d’autre n’est jamais chargé. Une image marquée large ou haute d’un ou deux pixels, ou cachée par son style (`display:none`, `visibility:hidden`, `opacity:0`), est une image de pistage et n’est jamais chargée. Le site d’un lien est lu après tout `nom@` placé devant pour tromper (`https://banque.example@autre.example` affiche autre.example), et un lien `mailto:` ouvre un brouillon vers sa seule adresse, sans l’objet ni le texte qu’il remplirait."
 
 #. heading
-#: docs/guide/mail.md:646
+#: docs/guide/mail.md:649
 msgid "The antivirus"
 msgstr "L’antivirus"
 
 #. paragraph
-#: docs/guide/mail.md:648
+#: docs/guide/mail.md:651
 msgid "On Windows, Sioul asks the antivirus Windows runs (Microsoft Defender by default, or the one installed) by each door Windows has, newest first: the Antimalware Scan Interface (AMSI, Windows 10 and 11), which gives a verdict, then Windows' attachment service, which mail programs use and which may pass the file to the antivirus but gives no verdict: a file it refuses, removes or changes is refused, one it lets through is said not checked, never clean. Which antivirus is there, and its name, is what Windows Security Center says; when it cannot say, Sioul says it does not know and asks anyway. Neither door is needed for Sioul to start. This follows Microsoft's documentation and is built by the project's automatic builds, but has not yet run on a Windows computer. On Linux and macOS, ClamAV when the system has it: its daemon (`clamdscan --fdpass`), else its scanner with the system's signatures, else with signatures Sioul keeps current once a day with the system's `freshclam`. Nothing of ClamAV ships with Sioul. A Flatpak cannot reach the system's ClamAV, and asks. Programs (`.exe`, `.js`, `.lnk`, `.desktop`, `.iso`…) are only ever saved. An attachment's name is cleaned before it is written: no folder in it, and on Windows no device name or hidden stream. Files opened or saved carry Windows' Mark of the Web (`Zone.Identifier`, zone 3) or macOS's quarantine flag (`com.apple.quarantine`). On Android nothing is scanned: Android offers no way to have another app scan a file, and ClamAV does not run there. The attachment goes to the app you choose by a `content://` address lent to read only, for that one file; its type comes from its name, never from the message, and is never Android's installer."
 msgstr "Sous Windows, Sioul demande à l’antivirus que Windows fait tourner (Microsoft Defender par défaut, ou celui qui est installé) par chaque porte que Windows a, la plus récente d’abord : l’Antimalware Scan Interface (AMSI, Windows 10 et 11), qui donne un verdict, puis le service des pièces jointes de Windows, qu’utilisent les logiciels de courriel, qui peut passer le fichier à l’antivirus mais ne donne pas de verdict : un fichier qu’il refuse, supprime ou modifie est refusé, celui qu’il laisse passer est dit non vérifié, jamais sain. Quel antivirus est là, et son nom, c’est ce que dit le Centre de sécurité Windows ; quand il ne peut pas le dire, Sioul dit qu’il ne sait pas et demande quand même. Aucune des deux portes n’est nécessaire pour que Sioul démarre. Cela suit la documentation de Microsoft et est construit par les compilations automatiques du projet, mais n’a pas encore tourné sur un ordinateur Windows. Sous Linux et macOS, ClamAV quand le système l’a : son démon (`clamdscan --fdpass`), sinon son analyseur avec les signatures du système, sinon avec des signatures que Sioul tient à jour une fois par jour avec le `freshclam` du système. Rien de ClamAV n’est fourni avec Sioul. Un Flatpak ne peut pas joindre le ClamAV du système, et demande. Les programmes (`.exe`, `.js`, `.lnk`, `.desktop`, `.iso`…) ne sont jamais qu’enregistrés. Le nom d’une pièce jointe est nettoyé avant d’être écrit : aucun dossier dedans, et sous Windows aucun nom de périphérique ni flux caché. Les fichiers ouverts ou enregistrés portent la Mark of the Web de Windows (`Zone.Identifier`, zone 3) ou l’attribut de quarantaine de macOS (`com.apple.quarantine`). Sur Android, rien n’est analysé : Android n’offre aucun moyen de faire analyser un fichier par une autre application, et ClamAV n’y tourne pas. La pièce jointe va à l’application que vous choisissez par une adresse `content://` prêtée en lecture seule, pour ce seul fichier ; son type vient de son nom, jamais du courriel, et n’est jamais celui de l’installateur d’Android."
 
 #. heading
-#: docs/guide/mail.md:650
+#: docs/guide/mail.md:653
 msgid "OpenPGP"
 msgstr "OpenPGP"
 
 #. paragraph
-#: docs/guide/mail.md:652
+#: docs/guide/mail.md:655
 msgid "Sioul uses Sequoia (OpenPGP, RFC 9580) with its pure-Rust cryptography and standard policy, the same on every system. Messages go out as PGP/MIME (RFC 3156): signed alone as `multipart/signed`, otherwise `multipart/encrypted` with the signature inside, encrypted to each recipient and to you, so that you can read it again in Sent. Inline PGP is read too. A decrypted message lives only in memory. A key made in Sioul is Curve25519 (EdDSA to sign, ECDH to encrypt), valid three years, its passphrase made at random and kept in your keyring. Its revocation certificate, which declares the key no longer to be used if it is ever lost or stolen, is kept beside it, in `pgp/own/` of Sioul's data folder (`~/.local/share/sioul/` on Linux), readable by you alone; **Save the revocation certificate**, beside the key in Accounts, puts a copy in your downloads, to keep somewhere safe, apart from your device. Anyone who has it can revoke your key. Sioul cannot revoke a key yet: the certificate waits for that day. Others' keys come from their messages (Autocrypt, never from forged mail, so that a forged message cannot slip in a key for someone you write to), from a file, or, when you ask, from their domain's Web Key Directory, then keys.openpgp.org, over HTTPS. Your own keys stay on the device they were made or imported on; others' public keys travel to your other devices, sealed. Not yet: protected headers (the subject stays readable), revoking or extending a key, S/MIME."
 msgstr "Sioul utilise Sequoia (OpenPGP, RFC 9580) avec sa cryptographie en pur Rust et sa politique standard, la même sur chaque système. Les courriels partent en PGP/MIME (RFC 3156) : signés seuls en `multipart/signed`, sinon en `multipart/encrypted` avec la signature à l’intérieur, chiffrés pour chaque destinataire et pour vous, pour que vous puissiez les relire dans Envoyés. Le PGP en ligne est lu aussi. Un courriel déchiffré ne vit qu’en mémoire. Une clé créée dans Sioul est en Curve25519 (EdDSA pour signer, ECDH pour chiffrer), valable trois ans, sa phrase de passe tirée au hasard et gardée dans votre trousseau. Son certificat de révocation, qui déclare la clé hors d’usage si elle est un jour perdue ou volée, est gardé à côté d’elle, dans `pgp/own/` du dossier de données de Sioul (`~/.local/share/sioul/` sous Linux), lisible par vous seulement ; **Enregistrer le certificat de révocation**, à côté de la clé dans Comptes, en met une copie dans vos téléchargements, à garder en lieu sûr, ailleurs que sur votre appareil. Qui le détient peut révoquer votre clé. Sioul ne sait pas encore révoquer une clé : le certificat attend ce jour-là. Les clés des autres viennent de leurs courriels (Autocrypt, jamais d’un courriel falsifié, pour qu’un courriel falsifié ne puisse pas glisser une clé pour quelqu’un à qui vous écrivez), d’un fichier, ou, quand vous le demandez, du Web Key Directory de leur domaine, puis de keys.openpgp.org, en HTTPS. Vos propres clés restent sur l’appareil où elles ont été créées ou importées ; les clés publiques des autres voyagent vers vos autres appareils, scellées. Pas encore : les en-têtes protégés (l’objet reste lisible), révoquer ou prolonger une clé, S/MIME."
 
 #. heading
-#: docs/guide/mail.md:654
+#: docs/guide/mail.md:657
 msgid "Security keys"
 msgstr "Les clés de sécurité"
 
 #. paragraph
-#: docs/guide/mail.md:656
+#: docs/guide/mail.md:659
 msgid "An OpenPGP card (specification 3.4: a YubiKey, a Nitrokey), reached through the system's smart card service (PC/SC: pcscd on Linux, the Smart Card service on Windows, CryptoTokenKit on macOS). The card signs a digest or opens a session key itself; its private keys never leave it, and each signature it makes is checked against your certificate before use. The PIN is typed in Sioul, held encrypted in memory, forgotten fifteen minutes after its last use, when the key is pulled out or Sioul closes, and never written or logged: Sioul installs no logger, and caps logging as it starts, since the card library's traces would include the PIN. The card is reset after each operation, so that no other program finds it unlocked. Sioul never asks for the Admin PIN and never makes or loads keys on the card. Tested against a software card, and with a real YubiKey 5 on Linux on 8 October 2026: set up, renewed through GnuPG, signing and encrypting at Send, opening encrypted mail; not yet with a real key on Windows or macOS. On Android, the same card, held against it (NFC, Android's IsoDep) or plugged into its USB-C port (CCID over Android's USB host API, its smart card interface alone): the PIN first, typed for each use and never kept, then one visit that reads the key, checks it, gives the PIN, signs or opens, and locks it again (VERIFY reset, OpenPGP card 3.4.1 §7.2.2); tested against a stand-in card, not yet with a real key. A key with one PIN try left is given the PIN only once you typed it again, told. The limit: Sioul gives the PIN only to a key that shows the identity and fingerprints of yours, but these are public, so a counterfeit card made to copy them, within reach of the phone or plugged in, would receive the PIN (never a private key)."
 msgstr "Une carte OpenPGP (spécification 3.4 : une YubiKey, une Nitrokey), jointe par le service de cartes à puce du système (PC/SC : pcscd sous Linux, le service Carte à puce sous Windows, CryptoTokenKit sous macOS). La carte signe une empreinte ou ouvre une clé de session elle-même ; ses clés privées ne la quittent jamais, et chaque signature qu’elle fait est vérifiée avec votre certificat avant usage. Le code PIN est tapé dans Sioul, gardé chiffré en mémoire, oublié quinze minutes après son dernier usage, quand la clé est retirée ou que Sioul se ferme, et jamais écrit ni journalisé : Sioul n’installe aucun journal, et plafonne la journalisation dès son démarrage, puisque les traces de la bibliothèque de la carte contiendraient le code PIN. La carte est remise à zéro après chaque opération, pour qu’aucun autre programme ne la trouve déverrouillée. Sioul ne demande jamais le code PIN d’administration et ne crée ni ne charge jamais de clés sur la carte. Essayé avec une carte logicielle, et avec une vraie YubiKey 5 sous Linux le 8 octobre 2026 : mise en place, renouvelée par GnuPG, signature et chiffrement à l’envoi, ouverture de courriels chiffrés ; pas encore avec une vraie clé sous Windows ni macOS. Sur Android, la même carte, tenue contre lui (NFC, IsoDep d’Android) ou branchée sur son port USB-C (CCID par l’API hôte USB d’Android, sa seule interface carte à puce) : le code PIN d’abord, tapé à chaque usage et jamais gardé, puis une seule visite qui lit la clé, la vérifie, lui donne le code PIN, signe ou ouvre, et la verrouille de nouveau (VERIFY de remise à zéro, carte OpenPGP 3.4.1 §7.2.2) ; testé avec une carte de remplacement, pas encore avec une vraie clé. Une clé à qui il ne reste qu’un essai de code PIN ne reçoit le code PIN qu’une fois que vous l’avez retapé, prévenu. La limite : Sioul ne donne le code PIN qu’à une clé qui montre l’identité et les empreintes de la vôtre, mais elles sont publiques : une fausse carte faite pour les copier, à portée du téléphone ou branchée, recevrait le code PIN (jamais une clé privée)."
 
 #. heading
-#: docs/guide/mail.md:658
+#: docs/guide/mail.md:661
 msgid "The spam filter"
 msgstr "Le filtre à indésirables"
 
 #. paragraph
-#: docs/guide/mail.md:660
+#: docs/guide/mail.md:663
 msgid "A fastText classifier, trained on each of your devices on your own mail: the words, and facts from the headers, among them Sioul's own SPF, DKIM, DMARC, ARC and reverse-DNS results. It is calibrated (Platt), then folded into a small table of hashed words, with no word in plain text, which stays on the device that made it. A new table replaces the one in use only when it takes no more good mail for spam on your newest mail. Its training reads your mail without changing anything on the server, and keeps what it read on that device. More: [Privacy and security](privacy-security.md#your-own-spam-filter) and [the developers' notes](../dev/spam-filter.md)."
 msgstr "Un classifieur fastText, entraîné sur chacun de vos appareils à partir de vos propres courriels : les mots, et des faits tirés des en-têtes, dont les résultats SPF, DKIM, DMARC, ARC et DNS inverse de Sioul lui-même. Il est calibré (Platt), puis réduit en une petite table de mots sous forme d’empreintes, sans aucun mot en clair, qui reste sur l’appareil qui l’a faite. Une nouvelle table ne remplace celle en service que si elle ne prend pas plus de bons courriels pour indésirables sur vos courriels les plus récents. Son apprentissage lit vos courriels sans rien changer sur le serveur, et garde ce qu’il a lu sur cet appareil. Plus de détails : [Vie privée et sécurité](privacy-security.md#your-own-spam-filter) et [les notes des développeurs (en anglais)](../dev/spam-filter.md)."
 
 #. heading
-#: docs/guide/mail.md:662
+#: docs/guide/mail.md:665
 msgid "Unsubscribing in one click"
 msgstr "Se désabonner en un clic"
 
 #. paragraph
-#: docs/guide/mail.md:664
+#: docs/guide/mail.md:667
 msgid "One click (RFC 8058) is used only when a DKIM signature that passed covers both `List-Unsubscribe` and `List-Unsubscribe-Post`, and belongs to the domain in From or to the address's own; it posts the form alone over HTTPS, to a name on the Internet, without cookies or anything of yours, follows redirects only within the same site, and gives up after fifteen seconds. Otherwise Sioul sends the message the list asks for (RFC 2369), from your address, or opens the list's page. Two `List-Unsubscribe` headers, or an address it cannot use, and it does nothing."
 msgstr "Le « en un clic » (RFC 8058) ne sert que si une signature DKIM valide couvre à la fois `List-Unsubscribe` et `List-Unsubscribe-Post`, et appartient au domaine de De ou à celui de l’adresse elle-même ; il envoie le seul formulaire en HTTPS, vers un nom sur Internet, sans cookie ni rien de vous, ne suit les redirections qu’au sein du même site, et abandonne au bout de quinze secondes. Sinon, Sioul envoie le courriel que la liste demande (RFC 2369), depuis votre adresse, ou ouvre la page de la liste. Deux en-têtes `List-Unsubscribe`, ou une adresse inutilisable, et il ne fait rien."
 
 #. paragraph
-#: docs/guide/mail.md:666
+#: docs/guide/mail.md:669
 msgid "Leaving the lists of the mail you called spam uses that one click alone, never the message or the page, and sends it only when every device's label log has Spam as your newest word on the message, every copy here gets one click from a sender with `Trust::Verified`, and the list is neither left already nor has a message you said is not spam. One POST goes to each list, at its newest such message's address; only a 2xx answer writes the list as left."
 msgstr "Quitter les listes des courriels que vous dites indésirables n’utilise que ce clic, jamais le courriel ni la page, et ne l’envoie que si le journal des étiquettes de chaque appareil donne Indésirable comme votre dernier mot sur le courriel, si chaque copie ici obtient le clic d’un expéditeur en `Trust::Verified`, et si la liste n’est ni déjà quittée ni porteuse d’un courriel que vous avez dit pas indésirable. Un seul POST part vers chaque liste, à l’adresse de son plus récent courriel retenu ; seule une réponse 2xx inscrit la liste comme quittée."
 
 #. heading
-#: docs/guide/mail.md:668
+#: docs/guide/mail.md:671
 msgid "Search and filters on the server"
 msgstr "La recherche et les filtres sur le serveur"
 
 #. paragraph
-#: docs/guide/mail.md:670
+#: docs/guide/mail.md:673
 msgid "A search asks the servers with `UID SEARCH` for the folders and days this device does not hold, checks what they find on its headers here, and never marks anything read (`BODY.PEEK`). On Gmail, attachments are found with Gmail's own search. Before a filter acts, the device marks the message with the keyword `$SioulFiltered`, with CONDSTORE (RFC 7162) when the server offers it, so that two of your devices never act on the same message. Servers without keywords (Exchange, Outlook.com) cannot carry the mark; there, what a filter does twice leaves the message as once."
 msgstr "Une recherche interroge les serveurs avec `UID SEARCH` pour les dossiers et les jours que cet appareil n’a pas, vérifie ici ce qu’ils trouvent sur ses en-têtes, et ne marque jamais rien comme lu (`BODY.PEEK`). Chez Gmail, les pièces jointes sont trouvées avec la recherche propre à Gmail. Avant qu’un filtre agisse, l’appareil marque le courriel du mot-clé `$SioulFiltered`, avec CONDSTORE (RFC 7162) quand le serveur le propose, pour que deux de vos appareils n’agissent jamais sur le même courriel. Les serveurs sans mots-clés (Exchange, Outlook.com) ne peuvent pas porter la marque ; là, ce qu’un filtre fait deux fois laisse le courriel comme une fois."
 
 #. heading
-#: docs/guide/mail.md:672
+#: docs/guide/mail.md:675
 msgid "What Sioul writes, and what it sends"
 msgstr "Ce que Sioul écrit, et ce qu’il envoie"
 
 #. paragraph
-#: docs/guide/mail.md:674
+#: docs/guide/mail.md:677
 msgid "Fetching changes nothing on the server (`EXAMINE`, `BODY.PEEK`). Sioul writes there only when you act, or when your filters and your spam filter do what you set them to do: a read mark when you open a message on a device that is for its address, a move ten seconds after you asked, a copy in Sent, a keyword (`$Junk`, `$NotJunk`, `$SioulFiltered`). When it sends, it introduces itself as `[127.0.0.1]`, so that your device's name does not enter the message's `Received` lines; it writes no `X-Mailer`, and makes the Message-ID under your own address's domain. It never sends a read receipt."
 msgstr "Relever ne change rien sur le serveur (`EXAMINE`, `BODY.PEEK`). Sioul n’y écrit que quand vous agissez, ou quand vos filtres et votre filtre à indésirables font ce que vous leur avez demandé : une marque de lecture quand vous ouvrez un courriel sur un appareil fait pour son adresse, un déplacement dix secondes après votre demande, une copie dans Envoyés, un mot-clé (`$Junk`, `$NotJunk`, `$SioulFiltered`). Quand il envoie, il se présente comme `[127.0.0.1]`, pour que le nom de votre appareil n’entre pas dans les lignes `Received` du courriel ; il n’écrit pas de `X-Mailer`, et crée le Message-ID sous le domaine de votre propre adresse. Il n’envoie jamais d’accusé de lecture."
+
+#~ msgid "Sioul never shows a picture inside a message, even when you ask."
+#~ msgstr "Sioul n’affiche jamais une image à l’intérieur d’un courriel, même si vous le demandez."

@@ -24,7 +24,7 @@ use sioul_core::{maildir, reading, view};
 use crate::{crypto, gmail, mail, outlook, pim, securitykey, work};
 use sioul_sync::antivirus::{self, Verdict};
 use sioul_sync::{Control, Learned, Report, SyncError, secret};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -184,6 +184,13 @@ pub mod qobject {
         /// doses' reminders with it): `message_read` brings it.
         #[qinvokable]
         fn read_message(self: Pin<&mut Sioul>, key: &QString);
+
+        /// Brings the pictures of the network a message shows, off the
+        /// window's thread, and reads it again with them (`message_read`);
+        /// `always` also keeps its sender among those whose pictures come
+        /// without asking (`[mail] images_from`), when the sender can be judged.
+        #[qinvokable]
+        fn load_images(self: Pin<&mut Sioul>, key: &QString, always: bool);
 
         /// Finds a message for the window's one opener (`window.openMail`,
         /// openmail.rs) off the window's thread, by its reference as JSON
@@ -6085,9 +6092,35 @@ fn with_sender_contact(reading: String) -> String {
     }
 }
 
+/// The pictures of the network at `remote` brought (`mailpictures`), and the
+/// message read again with them, said as `message_read` says a message read:
+/// its text is the same, its pictures come in. Off the window's thread.
+fn pictures_brought(qt: &QtThread, shared: &Arc<Shared>, key: String, invitation: String, remote: &[String]) {
+    let fetched = sioul_sync::mailpictures::fetch(remote);
+    let reading = std::panic::catch_unwind(|| with_sender_contact(message_json(&key, fetched))).unwrap_or_default();
+    if reading.is_empty() {
+        return;
+    }
+    let reading = crate::faces::with_face(&reading, shared);
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
+}
+
 /// A message laid out for reading, as JSON (`view::MessageView`); empty if it
-/// cannot be read. Read on a thread of its own (`read_message`).
-fn message_json(key: &str) -> String {
+/// cannot be read. Read on a thread of its own (`read_message`), with the
+/// pictures of the network brought for it (`fetched`, by address).
+fn message_json(key: &str, fetched: HashMap<String, Vec<u8>>) -> String {
+    message_view(key, fetched).map_or_else(String::new, |m| json(&m))
+}
+
+/// The pictures of the network a message read shows and none brought yet,
+/// and whether they come without asking (`view::MessageView::images_auto`).
+fn remote_pictures(shown: &view::MessageView) -> (Vec<String>, bool) {
+    let remote = shown.html.as_ref().map(|h| h.remote.clone()).unwrap_or_default();
+    (remote, shown.images_auto)
+}
+
+/// `message_json`, before it is JSON.
+fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::MessageView> {
     let world = World::load();
     let own = mail::own_addresses(&world.config);
     let shown = world.judge(key).and_then(|(path, triaged)| {
@@ -6097,8 +6130,13 @@ fn message_json(key: &str) -> String {
             Some((opened, protection)) => (opened, Some(protection)),
             None => (None, None),
         };
-        let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection)?;
+        let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection, Some(fetched))?;
         shown.role = mail::locate(key).and_then(|(account, file)| sioul_sync::mailbox::folder_of(&account, &file)).map(|f| f.role);
+        // Pictures of the network (docs/client.md, "Pictures"): as Mail's settings say; without
+        // asking only for mail that may be trusted with it, never from the junk or the trash.
+        shown.images = world.config.mail.images();
+        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash));
+        shown.images_auto = shown.images_trusted && (shown.images == "always" || (shown.images == "ask" && world.config.mail.images_always_from(&shown.from_address)));
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
@@ -6106,7 +6144,7 @@ fn message_json(key: &str) -> String {
         }
         Some(shown)
     });
-    shown.map_or_else(String::new, |m| json(&m))
+    shown
 }
 
 impl qobject::Sioul {
@@ -6315,11 +6353,41 @@ impl qobject::Sioul {
         let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
         std::thread::spawn(move || {
             // A message that makes the reading fail is one that cannot be read: the pane says so, never waits.
-            let reading = std::panic::catch_unwind(|| with_sender_contact(message_json(&key))).unwrap_or_default();
+            let view = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).unwrap_or_default();
+            let (remote, auto) = view.as_ref().map(remote_pictures).unwrap_or_default();
+            let reading = with_sender_contact(view.map_or_else(String::new, |m| json(&m)));
             // Its sender's picture, as the list's row found it (nothing asked of the web here).
             let reading = crate::faces::with_face(&reading, &shared);
             let invitation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pim::invitation(&shared, &key))).unwrap_or_default();
+            let said = (key.clone(), invitation.clone());
             let _ = qt.queue(move |mut sioul| sioul.as_mut().message_read(QString::from(&key), QString::from(&reading), QString::from(&invitation)));
+            // Its pictures of the network, when they come without asking: the text first, then them.
+            if auto && !remote.is_empty() {
+                pictures_brought(&qt, &shared, said.0, said.1, &remote);
+            }
+        });
+    }
+
+    fn load_images(self: Pin<&mut Self>, key: &QString, always: bool) {
+        let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
+        std::thread::spawn(move || {
+            let Some(view) = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).ok().flatten() else { return };
+            // "Always for this sender": kept for a sender that can be judged, never for a forged one.
+            if always && view.sender_judgeable && !view.from_address.is_empty() {
+                let config = World::load().config;
+                if !config.mail.images_always_from(&view.from_address) {
+                    // Set over the list as read: a sender another device added meanwhile stays.
+                    let before = config::SettingValue::Texts(config.mail.images_from.clone());
+                    let mut senders = config.mail.images_from.clone();
+                    senders.push(view.from_address.to_ascii_lowercase());
+                    if let Err(e) = sioul_core::settings::change(&config_path(), "mail.images_from", Some(&before), &config::SettingValue::Texts(senders)) {
+                        eprintln!("{e}");
+                    }
+                }
+            }
+            let (remote, _) = remote_pictures(&view);
+            let invitation = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pim::invitation(&shared, &key))).unwrap_or_default();
+            pictures_brought(&qt, &shared, key, invitation, &remote);
         });
     }
 

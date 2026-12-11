@@ -691,6 +691,16 @@ pub struct MailSettings {
     /// not call metered) or "any".
     #[serde(default)]
     pub pictures_network: Option<String>,
+    /// The pictures of the network a message shows (docs/client.md,
+    /// "Pictures"): "ask" (unsaid), "always" or "never". A tracking picture
+    /// never shows; spam and forged mail ask under "always". An older Sioul
+    /// ignores the key and shows no picture.
+    #[serde(default)]
+    pub images: Option<String>,
+    /// The senders whose pictures come without asking ("Always for this
+    /// sender"), by address, in lower case.
+    #[serde(default)]
+    pub images_from: Vec<String>,
 }
 
 impl TaskSettings {
@@ -709,6 +719,21 @@ impl MailSettings {
     /// Whether Gravatar is asked for people's pictures: on unless you said otherwise.
     pub fn gravatar(&self) -> bool {
         self.gravatar.unwrap_or(true)
+    }
+
+    /// The pictures of the network a message shows: "ask", "always" or "never".
+    pub fn images(&self) -> &'static str {
+        match self.images.as_deref().map(str::trim) {
+            Some(v) if v.eq_ignore_ascii_case("always") => "always",
+            Some(v) if v.eq_ignore_ascii_case("never") => "never",
+            _ => "ask",
+        }
+    }
+
+    /// Whether a sender's pictures come without asking, said for them alone.
+    pub fn images_always_from(&self, address: &str) -> bool {
+        let address = address.trim();
+        !address.is_empty() && self.images_from.iter().any(|a| a.trim().eq_ignore_ascii_case(address))
     }
 
     /// Whether pictures from the web may come now, the network metered or not.

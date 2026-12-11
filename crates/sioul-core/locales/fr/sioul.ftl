@@ -966,7 +966,17 @@ scan-not-checked = Il n’a pas été vérifié.
 scan-error = La pièce jointe { $name } n’a pas pu être vérifiée ({ $detail }).
 
 ## La lecture.
-ui-images-hidden = Les images ne sont pas affichées : rien ne se charge depuis le réseau.
+images-remote = { $n ->
+        [one] Ce courriel a une image du réseau.
+       *[other] Ce courriel a { $count } images du réseau.
+    }
+images-load = { $n ->
+        [one] La charger
+       *[other] Les charger
+    }
+images-always-sender = Toujours pour cet expéditeur
+images-loading = Chargement des images…
+images-never = Aucune ne se charge, comme le dit Courriels ⚙ ▸ Images dans les courriels.
 ui-link = Lien : { $url }
 ui-quote-history = Afficher les courriels précédents
 
@@ -2738,6 +2748,11 @@ set-ai-key-forget = Oublier la clé
 set-mail-threads = Par conversation
 set-mail-threads-help = Un courriel et ses réponses ensemble, sous le plus récent, les vôtres comprises ; la petite flèche à sa gauche les déplie. Chaque liste garde son propre choix, sur cet appareil.
 set-pictures-group = Photos
+set-mail-images = Images dans les courriels
+set-mail-images-help = Une image du réseau dit à son expéditeur quand, et d’où, un courriel est lu. Demander : une ligne discrète au-dessus du texte du courriel dit combien il y en a, et les charge pour ce courriel, ou toujours pour son expéditeur. Toujours : elles se chargent à l’ouverture d’un courriel, sauf dans le courrier falsifié, le courrier dont l’expéditeur n’est pas prouvé, le courrier mis de côté, les Indésirables et la Corbeille, qui demandent. Jamais : aucune ne se charge, et la ligne dit combien il y en a. Les images qu’un courriel porte lui-même s’affichent toujours. Une image de pistage (un pixel, ou une image cachée) ne se charge jamais, quel que soit le choix.
+set-mail-images-ask = Demander, courriel par courriel
+set-mail-images-always = Toujours les charger
+set-mail-images-never = Ne jamais les charger
 set-mail-gravatar = Photos de Gravatar à côté des personnes qui écrivent
 set-mail-gravatar-help = Gravatar apprend l’empreinte (hachage) de chaque adresse demandée, et voit votre connexion (son adresse, l’heure), jamais ce que disent les courriels. Les photos de vos contacts passent avant.
 set-mail-pictures-network = Photos venues du web

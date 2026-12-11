@@ -86,7 +86,7 @@ Row {
         leftPadding: 6
         rightPadding: 6
         font.pixelSize: line.pixelSize
-        text: "+" + line.others
+        text: line.theme.plain("+" + line.others)
         Accessible.name: line.sioul.textCounted("people-more", line.others)
         ToolTip.visible: more.hovered
         ToolTip.text: line.sioul.textCounted("people-more", line.others)

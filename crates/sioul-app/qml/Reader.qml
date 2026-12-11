@@ -133,6 +133,12 @@ Panel {
     property bool historyShown: false
     // The link under the pointer, said in full before anyone clicks it.
     property string hoveredLink: ""
+    // Its pictures of the network are being brought (`loadImages`), until the message is read again with them.
+    property bool imagesLoading: false
+    // Its pictures of the network not shown: each address once, tracking pictures never among them (reading.rs).
+    readonly property var remoteImages: reader.reading && reader.reading.html ? reader.reading.html.remote || [] : []
+    // Settings ▸ Mail says none loads: the line says how many, and offers nothing.
+    readonly property bool imagesNever: reader.reading !== null && reader.reading.images === "never"
     // What the message is tied to (tasks made from it, notes), read when it opens.
     // A message set aside as hostile shows nothing of itself until you choose to read it.
     property bool revealed: false
@@ -171,6 +177,21 @@ Panel {
     // The icon of a sender's check, by its level.
     function trustIcon(level) {
         return level === "verified" ? "security-high" : level === "forged" ? "security-low" : "security-medium"
+    }
+
+    // Its pictures brought (docs/client.md, "Pictures"): this message's, or always its sender's too.
+    function loadImages(always) {
+        reader.imagesLoading = true
+        reader.sioul.loadImages(reader.key, always)
+    }
+
+    // A message's pictures (reading.rs writes each `<img src="data:…" width="W" height="H">`)
+    // never wider than `room`, their height in proportion.
+    function fitted(html, room) {
+        return html.replace(/<img src="([^"]*)" width="(\d+)" height="(\d+)">/g, (all, src, width, height) => {
+            const shown = Math.min(Number(width), Math.max(40, Math.floor(room)))
+            return '<img src="' + src + '" width="' + shown + '" height="' + Math.round(Number(height) * shown / Math.max(1, Number(width))) + '">'
+        })
     }
 
     // Links in the theme's colour: rich text would draw them pure blue, unreadable on a dark theme.
@@ -254,6 +275,7 @@ Panel {
         reader.attachmentsShown = false
         reader.historyShown = false
         reader.hoveredLink = ""
+        reader.imagesLoading = false
         // Read off the window's thread, so that a large or hostile message
         // never holds the window: `messageRead` brings it.
         reader.reading = null
@@ -281,6 +303,8 @@ Panel {
             reader.reading = JSON.parse(reading || "null")
             reader.missing = reader.reading === null
             reader.invite = JSON.parse(invitation || "null")
+            // Read again with its pictures, or opened with them coming by themselves (`images_auto`).
+            reader.imagesLoading = first && reader.reading !== null && reader.reading.images_auto === true && reader.remoteImages.length > 0
             if (!first)
                 return
             // Found with the message, off the window's thread (every address book is read for it).
@@ -1340,13 +1364,66 @@ Panel {
                     }
                 }
 
+                // Its pictures of the network, not loaded until asked (docs/client.md, "Pictures"): how
+                // many, then Load them (this message) and Always for this sender (one that can be
+                // judged); with Settings ▸ Mail's "never", how many alone. A tracking picture is never counted.
+                ColumnLayout {
+                    objectName: "readerImages"
+                    visible: reader.remoteImages.length > 0
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Icon {
+                            iconName: "image-x-generic"
+                            size: 16
+                        }
+                        Label {
+                            objectName: "readerImagesSaid"
+                            Layout.fillWidth: true
+                            text: reader.imagesLoading ? reader.sioul.text("images-loading") : reader.sioul.textCounted("images-remote", reader.remoteImages.length) + (reader.imagesNever ? " " + reader.sioul.text("images-never") : "")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: reader.theme.muted
+                            font.pixelSize: 13
+                        }
+                    }
+                    Flow {
+                        visible: !reader.imagesNever && !reader.imagesLoading
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 24
+                        spacing: 4
+
+                        Button {
+                            objectName: "readerImagesLoad"
+                            flat: true
+                            font.pixelSize: 13
+                            text: reader.sioul.textCounted("images-load", reader.remoteImages.length)
+                            onClicked: reader.loadImages(false)
+                        }
+                        Button {
+                            objectName: "readerImagesAlways"
+                            visible: reader.reading !== null && reader.reading.sender_judgeable === true && !!reader.reading.from_address
+                            flat: true
+                            font.pixelSize: 13
+                            text: reader.sioul.text("images-always-sender")
+                            onClicked: reader.loadImages(true)
+                        }
+                    }
+                }
+
                 // HTML mail, made safe: formatted, its history folded.
                 TextEdit {
+                    id: htmlBody
+
                     visible: reader.reading !== null && reader.reading.html !== null
                     Layout.fillWidth: true
                     Layout.topMargin: 4
-                    // rich on purpose: the message's HTML made safe in Rust (reading::safe_html): no picture, style or script, links to the web or to an address only.
-                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.reading.html.main)) : ""
+                    // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote (nothing is asked of the network here).
+                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, htmlBody.width))) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
                     // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
@@ -1360,23 +1437,6 @@ Panel {
                     font.pixelSize: reader.theme.readingSize
                     onLinkActivated: link => reader.follow(link)
                     onLinkHovered: link => reader.hoveredLink = link
-                }
-                RowLayout {
-                    visible: reader.reading !== null && reader.reading.html !== null && reader.reading.html.images_hidden
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Icon {
-                        iconName: "image-x-generic"
-                        size: 16
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: reader.sioul.text("ui-images-hidden")
-                        wrapMode: Text.Wrap
-                        color: reader.theme.muted
-                        font.pixelSize: 13
-                    }
                 }
                 BareButton {
                     visible: reader.reading !== null && reader.reading.html !== null && !!reader.reading.html.quoted
@@ -1396,9 +1456,11 @@ Panel {
                         color: reader.theme.accent
                     }
                     TextEdit {
+                        id: historyBody
+
                         Layout.fillWidth: true
-                        // rich on purpose: the message's HTML made safe in Rust (reading::safe_html): no picture, style or script, links to the web or to an address only.
-                        text: reader.historyShown && reader.reading && reader.reading.html && reader.reading.html.quoted ? reader.theme.spaced(reader.withLinks(reader.reading.html.quoted)) : ""
+                        // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote.
+                        text: reader.historyShown && reader.reading && reader.reading.html && reader.reading.html.quoted ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.quoted, historyBody.width))) : ""
                         textFormat: TextEdit.RichText
                         readOnly: true
                         // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
