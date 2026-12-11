@@ -702,6 +702,13 @@ Item {
             compare(tab.shown.map(r => r.id).join(","), "r2,r1,r4", "open while the search lasts")
             compare(tab.head("message").matched, 3)
             compare(find(tab.head("message"), "rulesSectionCount").text, "rules-head-matched  ·  rules-head-off 1")
+            // Folded during the search: for its time only.
+            tab.toggleSection("message")
+            verify(!tab.isOpen("message"), "closed while the search lasts")
+            compare(tab.shown.length, 0)
+            tab.toggleSection("message")
+            verify(tab.isOpen("message"))
+            tab.openOnly("message")
             tab.query = ""
             verify(tab.opened.message === false && tab.opened.call === false, "what was open comes back")
             compare(tab.head("message").matched, -1)

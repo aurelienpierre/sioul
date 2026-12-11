@@ -118,6 +118,10 @@ ColumnLayout {
     // closed), else open the first time when it holds a rule of yours (`settleSections`).
     readonly property var sectionsAll: (tab.view.sections || []).slice().sort((a, b) => a.order - b.order)
     property var opened: ({})
+    // While the words or the filter narrow the rows, the sections closed by hand among those
+    // that match: forgotten when the search is cleared, never remembered.
+    property var narrowClosed: ({})
+    onNarrowedChanged: tab.narrowClosed = ({})
     // The sections on the page: the first two always, a type's while it holds a row; while the
     // words or the filter narrow the rows, those with a match alone.
     readonly property var sectionsShown: tab.sectionsAll.filter(s => tab.narrowed ? tab.matching.some(r => r.section === s.id) : s.id === "sioul" || s.id === "reach" || (tab.view.rows || []).some(r => r.section === s.id))
@@ -126,10 +130,10 @@ ColumnLayout {
         const words = tab.folded(tab.query.trim())
         return (tab.view.rows || []).filter(r => (tab.thenFilter === "" || r.thenKey === tab.thenFilter) && (words === "" || tab.folded([r.sentence, r.when, r.conditions, r.then, r.markText].join(" ")).includes(words)))
     }
-    // A section open now: while narrowed, whenever it holds a match (what was open comes back
-    // after); else as this device left it.
+    // A section open now: while narrowed, whenever it holds a match and was not closed during the
+    // search (what was open comes back after); else as this device left it.
     function isOpen(id) {
-        return tab.narrowed ? tab.matching.some(r => r.section === id) : tab.opened[id] === true
+        return tab.narrowed ? tab.narrowClosed[id] !== true && tab.matching.some(r => r.section === id) : tab.opened[id] === true
     }
     // The rows shown: those kept in the sections open, section by section, in the order chosen
     // inside each (the sections keep their order whatever column sorts).
@@ -185,11 +189,19 @@ ColumnLayout {
         if (changed)
             tab.opened = next
     }
-    // A section opened or closed, remembered on this device (never shared).
+    // A section opened or closed, remembered on this device (never shared); while a search
+    // narrows the rows, only for as long as it lasts.
     function setOpen(id, open) {
         tab.setOpenMany([id], open)
     }
     function setOpenMany(ids, open) {
+        if (tab.narrowed) {
+            const closed = Object.assign({}, tab.narrowClosed)
+            for (const id of ids)
+                closed[id] = !open
+            tab.narrowClosed = closed
+            return
+        }
         const next = Object.assign({}, tab.opened)
         for (const id of ids) {
             next[id] = open
@@ -197,8 +209,19 @@ ColumnLayout {
         }
         tab.opened = next
     }
+    // A section Sioul opens for you (a door, a rule landed after its save): remembered open, and
+    // open in the search too.
+    function keepOpen(id) {
+        const closed = Object.assign({}, tab.narrowClosed)
+        delete closed[id]
+        tab.narrowClosed = closed
+        const next = Object.assign({}, tab.opened)
+        next[id] = true
+        tab.sioul.setViewNumber("rules-open." + id, 1)
+        tab.opened = next
+    }
     function toggleSection(id) {
-        tab.setOpen(id, tab.opened[id] !== true)
+        tab.setOpen(id, !tab.isOpen(id))
     }
     // Only this one open, the others closed (Shift+click, Shift+Enter, "Open only this one").
     function openOnly(id) {
@@ -522,7 +545,7 @@ ColumnLayout {
         tab.askedRule = ""
         tab.search("")
         tab.thenFilter = ""
-        tab.setOpen(row.section, true)
+        tab.keepOpen(row.section)
         const at = tab.shown.findIndex(r => r.id === row.id)
         if (at >= 0)
             table.goTo(tab.lines.findIndex(l => !l.head && l.at === at))
@@ -533,7 +556,7 @@ ColumnLayout {
             return
         const id = tab.askedSection
         tab.askedSection = ""
-        tab.setOpen(id, true)
+        tab.keepOpen(id)
         Qt.callLater(() => tab.reveal(rowsRepeater.itemAt(tab.lines.findIndex(l => l.head && l.section.id === id))))
     }
     function search(words) {
@@ -556,7 +579,7 @@ ColumnLayout {
         if (!row)
             return
         tab.landing = null
-        tab.setOpen(row.section, true)
+        tab.keepOpen(row.section)
         if (tab.matching.some(r => r.id === row.id)) {
             tab.showOn(row.id)
             return
