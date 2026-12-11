@@ -779,7 +779,10 @@ mod tests {
 pub(crate) fn fold_mail_rules_when_ready(config: &sioul_core::config::Config) -> Option<String> {
     let root = config.records_root()?;
     let ledger = sioul_core::budget::Ledger::load(&root).ok()?;
-    if ledger.mail_rules.is_empty() || !crate::share::mail_rules_as_rules() {
+    // Only what the fold would take asks the sharing: a mail rule without a
+    // condition stays in the file for good, and must not make every fetch
+    // read every device's entry.
+    if sioul_core::wiring::readers::of_mail_rules(&ledger).is_empty() || !crate::share::mail_rules_as_rules() {
         return None;
     }
     match sioul_core::wiring::migrate::fold_mail_rules(&root, &sioul_core::wiring::store::path(), true, jiff::Timestamp::now().as_second()) {
