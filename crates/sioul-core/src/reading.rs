@@ -81,6 +81,9 @@ pub fn read(path: &Path) -> Option<Reading> {
 pub fn read_bytes(raw: &[u8]) -> Option<Reading> {
     let message = MessageParser::default().parse(raw)?;
     let text = message.body_text(0).map(|b| b.into_owned()).unwrap_or_default();
+    // An invitation's calendar beside its text, and the same attached by name (Sioul's, Thunderbird's,
+    // Google's): listed once, by that name (`part_name`).
+    let named_calendar = message.attachments().any(|part| is_calendar(part) && part.attachment_name().is_some_and(|n| !n.trim().is_empty()));
     Some(Reading {
         from: people(message.from()),
         to: people(message.to()),
@@ -89,9 +92,10 @@ pub fn read_bytes(raw: &[u8]) -> Option<Reading> {
         attachments: message
             .attachments()
             .enumerate()
+            .filter(|(_, part)| !(named_calendar && is_calendar(part) && part.attachment_name().is_none_or(|n| n.trim().is_empty())))
             .map(|(i, part)| Attachment {
                 index: i as u32,
-                name: file_name(part.attachment_name(), i),
+                name: part_name(part, i),
                 mime: part.content_type().map_or_else(String::new, |t| format!("{}/{}", t.ctype(), t.subtype().unwrap_or("octet-stream"))),
                 size: part.contents().len(),
             })
@@ -413,12 +417,7 @@ pub fn calendar_in(message: &mail_parser::Message<'_>) -> Option<String> {
     let mut found: Vec<String> = message
         .parts
         .iter()
-        .filter(|part| {
-            part.content_type().is_some_and(|t| {
-                let kind = format!("{}/{}", t.ctype(), t.subtype().unwrap_or("")).to_ascii_lowercase();
-                kind == "text/calendar" || kind == "application/ics"
-            })
-        })
+        .filter(|part| is_calendar(part))
         .filter_map(|part| match &part.body {
             mail_parser::PartType::Text(text) => Some(text.to_string()),
             mail_parser::PartType::Binary(bytes) | mail_parser::PartType::InlineBinary(bytes) => String::from_utf8(bytes.to_vec()).ok(),
@@ -430,6 +429,15 @@ pub fn calendar_in(message: &mail_parser::Message<'_>) -> Option<String> {
     found.into_iter().next()
 }
 
+/// Whether a part is an iCalendar object, by its type: `text/calendar`, or
+/// `application/ics` as Google Calendar and Outlook attach theirs.
+fn is_calendar(part: &mail_parser::MessagePart<'_>) -> bool {
+    part.content_type().is_some_and(|t| {
+        let kind = format!("{}/{}", t.ctype(), t.subtype().unwrap_or("")).to_ascii_lowercase();
+        kind == "text/calendar" || kind == "application/ics"
+    })
+}
+
 pub fn attachment(path: &Path, index: u32) -> Option<(String, Vec<u8>)> {
     attachment_from(&crate::files::read(path).ok()?, index)
 }
@@ -438,13 +446,25 @@ pub fn attachment(path: &Path, index: u32) -> Option<(String, Vec<u8>)> {
 pub fn attachment_from(raw: &[u8], index: u32) -> Option<(String, Vec<u8>)> {
     let message = MessageParser::default().parse(raw)?;
     let part = message.attachments().nth(index as usize)?;
-    Some((file_name(part.attachment_name(), index as usize), part.contents().to_vec()))
+    Some((part_name(part, index as usize), part.contents().to_vec()))
 }
 
 fn people(address: Option<&Address>) -> Vec<Person> {
     address.map_or_else(Vec::new, |a| {
         a.iter().map(|p| Person { name: p.name().map(str::to_string), address: p.address().map(str::to_string) }).collect()
     })
+}
+
+/// An attachment's name, as the reader lists it and saves it (`file_name`):
+/// a calendar part sent with no name of its own (an invitation's or an
+/// answer's `text/calendar` beside the text, RFC 6047 §2.4) is
+/// "invite.ics", as Thunderbird and Google Calendar name theirs, never
+/// "attachment-1"; another nameless part keeps its number.
+fn part_name(part: &mail_parser::MessagePart<'_>, index: usize) -> String {
+    match part.attachment_name().filter(|name| !name.trim().is_empty()) {
+        None if is_calendar(part) => "invite.ics".to_string(),
+        name => file_name(name, index),
+    }
 }
 
 /// A name safe to write in a folder, on every system, since what is saved may
@@ -758,6 +778,65 @@ mod tests {
             "See <a href=\"https://www.example.org/very/long?tracking=1\">www.example.org/…</a>, then &lt;reply&gt;.<br>Thanks"
         );
         assert_eq!(linkify("https://example.org/"), "<a href=\"https://example.org/\">example.org</a>");
+    }
+
+    /// An iMIP message as Nextcloud sends it (its shape read from a real one,
+    /// 10 December 2026; addresses and words invented): multipart/mixed, the
+    /// text and the HTML as alternatives, then the calendar as its own part,
+    /// `text/calendar; method=REQUEST; name=event.ics`, base64, with
+    /// `Content-Disposition: inline`; its zone's first change after the
+    /// meeting. Its calendar is found and read as an invitation, listed by
+    /// its name. And an answer as Sioul sent them until 11 December 2026
+    /// (the text and a nameless `text/calendar; method=REPLY`, quoted-printable,
+    /// as alternatives): its calendar found, listed as "invite.ics", never
+    /// "attachment-1".
+    #[test]
+    fn a_nextcloud_invitation_and_a_nameless_answer_are_read() {
+        use base64::Engine as _;
+        let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sabre//Sabre VObject 4.5.6//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:REQUEST\r\n\
+                   BEGIN:VTIMEZONE\r\nTZID:Europe/Paris\r\nBEGIN:DAYLIGHT\r\nDTSTART:20270328T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\nTZNAME:CEST\r\nEND:DAYLIGHT\r\n\
+                   BEGIN:STANDARD\r\nDTSTART:20271031T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:+0100\r\nTZNAME:CET\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n\
+                   BEGIN:VEVENT\r\nUID:nextcloud-shape-1\r\nCREATED:20261210T132919Z\r\nDTSTART;TZID=Europe/Paris:20270115T100000\r\nDTEND;TZID=Europe/Paris:20270115T103000\r\n\
+                   SUMMARY:Planning — team\r\nORGANIZER:mailto:ana@example.org\r\n\
+                   ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:sam.exemple@example.n\r\n et\r\n\
+                   LAST-MODIFIED:20261210T132920Z\r\nLOCATION:https://cloud.example.org/call/abc\r\nDTSTAMP:20261210T132924Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(ics);
+        let wrapped: Vec<&str> = encoded.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect();
+        let request = format!(
+            "From: Ana via Cloud <noreply@cloud.example.org>\r\nReply-To: ana@example.org\r\nTo: sam.exemple@example.net\r\nSubject: Invitation: Planning\r\nDate: Thu, 10 Dec 2026 13:29:24 +0000\r\n\
+             Message-ID: <shape-1@cloud.example.org>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=krbQbkp-\r\n\r\n\
+             --krbQbkp-\r\nContent-Type: multipart/alternative; boundary=f2R5pMf1\r\n\r\n\
+             --f2R5pMf1\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nAna has invited you to =C2=BBPlanning=C2=AB\r\n\
+             --f2R5pMf1\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p>Ana has invited you to Planning</p>\r\n\
+             --f2R5pMf1--\r\n\r\n\
+             --krbQbkp-\r\nContent-Type: text/calendar; method=REQUEST; charset=\"utf-8\"; name=event.ics\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: inline; name=event.ics; filename=event.ics\r\n\r\n{}\r\n\
+             --krbQbkp---\r\n",
+            wrapped.join("\r\n")
+        );
+        let message = MessageParser::default().parse(request.as_bytes()).unwrap();
+        let found = calendar_in(&message).expect("its calendar found");
+        assert!(found.contains("METHOD:REQUEST") && found.contains("UID:nextcloud-shape-1"), "{found}");
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let asked = crate::agenda::invitation(&found, &zone).expect("read as an invitation");
+        assert_eq!((asked.method.as_str(), asked.uid.as_str(), asked.summary.as_str()), ("REQUEST", "nextcloud-shape-1", "Planning — team"));
+        assert_eq!(asked.organizer_address, "ana@example.org");
+        let at = jiff::civil::date(2027, 1, 15).at(10, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        assert_eq!(asked.start, at, "10:00 in Paris, though the zone's first change comes after it");
+        let names: Vec<String> = read_bytes(request.as_bytes()).unwrap().attachments.into_iter().map(|a| a.name).collect();
+        assert_eq!(names, ["event.ics"]);
+        let reply = "From: <sam.exemple@example.net>\r\nTo: <ana@example.org>\r\nSubject: Maybe: Planning\r\nMIME-Version: 1.0\r\n\
+                     Content-Type: multipart/alternative;\r\n boundary=\"18efe8127a20c20f\"\r\n\r\n\
+                     --18efe8127a20c20f\r\nContent-Type: text/plain; charset=\"utf-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nsam.exemple@example.net may come: Planning.\r\n\
+                     --18efe8127a20c20f\r\nContent-Type: text/calendar; method=\"REPLY\"; charset=\"utf-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n\
+                     BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//Sioul//EN\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:nextcloud-shape-1\r\nSUMMARY:Planning\r\nORGANIZER:mailto:ana@example.org\r\n\
+                     ATTENDEE;ROLE=3DREQ-PARTICIPANT;PARTSTAT=3DTENTATIVE:mailto:sam.exemple@example.n=\r\net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n\
+                     --18efe8127a20c20f--\r\n";
+        let message = MessageParser::default().parse(reply.as_bytes()).unwrap();
+        let found = calendar_in(&message).expect("the answer's calendar found");
+        assert!(found.contains("METHOD:REPLY") && found.contains("PARTSTAT=TENTATIVE"), "{found}");
+        let names: Vec<String> = read_bytes(reply.as_bytes()).unwrap().attachments.into_iter().map(|a| a.name).collect();
+        assert_eq!(names, ["invite.ics"], "a nameless calendar part named as mail programs name theirs");
+        assert_eq!(attachment_from(reply.as_bytes(), 0).map(|(name, _)| name).as_deref(), Some("invite.ics"), "saved by the same name");
     }
 
     #[test]

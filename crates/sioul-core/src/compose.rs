@@ -1208,15 +1208,19 @@ pub fn sender<'x>(from: (&'x str, &'x str)) -> mail_builder::headers::address::A
     Address::Address(EmailAddress { name: (!name.is_empty()).then(|| name.into()), email: from.1.trim().into() })
 }
 
-/// An answer to an invitation (iMIP, RFC 6047 §2.4): a sentence for people,
-/// and the iTIP REPLY for their calendar, as two versions of one message.
+/// An answer to an invitation (iMIP, RFC 6047 §2.4): a sentence for people
+/// and the iTIP REPLY for their calendar, as two versions of one message
+/// (`text/calendar; method=REPLY`), and the same REPLY attached as
+/// `invite.ics`, the shape of Sioul's invitations (`invitation_parts`) and
+/// of Thunderbird's and Google Calendar's answers: a mail program without a
+/// calendar lists it by that name, never as a nameless "attachment-1" (the
+/// invitations run of 10 December 2026).
 pub fn invitation_answer(from: (&str, &str), to: &str, subject: &str, text: &str, ics: &str, date: i64) -> Result<Outgoing, String> {
-    use mail_builder::headers::content_type::ContentType;
     use mail_builder::mime::MimePart;
     let domain = from.1.rsplit_once('@').map_or("localhost", |(_, d)| d);
     let message_id = format!("{}@{domain}", new_id());
-    let calendar = ContentType::new("text/calendar").attribute("method", "REPLY").attribute("charset", "utf-8");
-    let body = MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", text), MimePart::new(calendar, ics)]);
+    let (calendar, copy) = invitation_parts(ics);
+    let body = MimePart::new("multipart/mixed", vec![MimePart::new("multipart/alternative", vec![MimePart::new("text/plain", text), calendar]), copy]);
     let raw = MessageBuilder::new()
         .from(sender(from))
         .to(to)
@@ -1397,6 +1401,19 @@ mod tests {
         assert_eq!(from(""), "From: <me@example.org>");
         assert_eq!(from("  "), "From: <me@example.org>", "a name of spaces is none");
         assert_eq!(from("Ana Example"), "From: \"Ana Example\" <me@example.org>");
+        // Its shape: the sentence and the REPLY as two versions, the REPLY attached as invite.ics.
+        use mail_parser::MimeHeaders;
+        let sent = invitation_answer(("", "me@example.org"), "boss@example.org", "Accepted: Review", "Accepted.", "BEGIN:VCALENDAR\nVERSION:2.0\nMETHOD:REPLY\nBEGIN:VEVENT\nUID:answer-1\nEND:VEVENT\nEND:VCALENDAR\n", 1_790_000_000).unwrap();
+        let parsed = MessageParser::default().parse(&sent.raw).unwrap();
+        let types: Vec<String> = parsed.parts.iter().filter_map(|p| p.content_type()).map(|c| format!("{}/{}", c.ctype(), c.subtype().unwrap_or_default()).to_ascii_lowercase()).collect();
+        assert_eq!(types, ["multipart/mixed", "multipart/alternative", "text/plain", "text/calendar", "application/ics"], "{types:?}");
+        let calendar = parsed.parts.iter().find(|p| p.content_type().is_some_and(|c| c.subtype().is_some_and(|s| s.eq_ignore_ascii_case("calendar")))).unwrap();
+        assert_eq!(calendar.content_type().and_then(|c| c.attribute("method")), Some("REPLY"));
+        assert!(calendar.text_contents().unwrap().contains("UID:answer-1\r\n"), "its lines end in CRLF");
+        assert_eq!(parsed.parts.last().unwrap().attachment_name(), Some("invite.ics"));
+        assert!(parsed.body_text(0).is_some_and(|t| t.contains("Accepted.")));
+        let names: Vec<String> = crate::reading::read_bytes(&sent.raw).unwrap().attachments.into_iter().map(|a| a.name).collect();
+        assert_eq!(names, ["invite.ics"], "the reader lists the REPLY once, by its name");
         let auto = automatic_reply(("", "me@example.org"), "them@example.net", "Away", "Back on Monday.", None, &[], 1_790_000_000).unwrap();
         assert!(String::from_utf8(auto.raw).unwrap().contains("From: <me@example.org>"), "an automatic reply too");
     }
