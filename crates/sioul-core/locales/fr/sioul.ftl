@@ -11705,6 +11705,7 @@ rules-problem-param = Il manque quelque chose dont l’action a besoin.
 rules-problem-everywhere = Sioul tient cela sur tous vos appareils par son préréglage seul pour l’instant ; une règle à vous ne peut pas encore le demander.
 rules-problem-screening = Refuser un appel est décidé par le filtrage des appels de chaque téléphone, avant qu’il ne sonne : réglez-le dans Réglages, Appareils, sur la fiche du téléphone, sous Appels.
 rules-problem-pair = Cela ne peut pas se faire quand cela arrive : choisissez ce qui va avec.
+rules-problem-propose = Seule une règle pour un message qui arrive, ses conditions parmi les mots de son objet, de son texte ou du nom d’une pièce jointe et le domaine ou l’adresse de l’expéditeur, toutes vraies, peut le proposer parmi les courriels d’argent : changez les conditions, ou décochez « Le proposer ».
 rules-newer-format = Vos règles ont été écrites par un Sioul plus récent : elles sont montrées ici et se changent sur les appareils qui l’ont.
 rules-tell-title = Un courriel pour l’une de vos règles
 rules-tell-body = { $from } : { $subject }

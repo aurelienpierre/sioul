@@ -255,6 +255,8 @@ fn a_proposed_movement_is_never_written() {
     let bill = invoice("2026-013", "2026-11-23", "Fernwood Studio", false);
     let items = vec![super::of_invoice(&bill, &[])];
     let plan = rule("r-propose", "invoice", "is-issued", Vec::new(), ("movement", "plan"), vec![("budget", text("work")), ("direction", text("credit")), ("amount", Param::From { from: "total".into() }), ("propose", Param::Flag(true))]);
+    // The money mail reads only a message's rule: this one would do nothing, and says so.
+    assert_eq!(plan.problem(), Some("rules-problem-propose"));
     let mut memory = Memory::load(&dir.join("memory.json"));
     let done = pass(&engine(&dir, "desk", vec![plan]), &items, "invoice", &mut memory);
     assert!(done.done.iter().all(|d| !d.act.wrote), "{:?}", done.done);

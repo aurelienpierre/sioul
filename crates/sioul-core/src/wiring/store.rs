@@ -901,6 +901,12 @@ impl Rule {
                 return Some("rules-problem-param");
             }
         }
+        // Proposed among the money mail: only a message's rule whose
+        // conditions the money mail reads (`budget::proposal_of`); any
+        // other would neither propose nor plan.
+        if declare::proposes(&self.then.kind, &self.then.action, &self.then.with) && crate::budget::proposal_of(self).is_none() {
+            return Some("rules-problem-propose");
+        }
         None
     }
 }

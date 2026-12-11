@@ -192,6 +192,7 @@ fn budgets_mail_rules_fold_into_rules_that_propose() {
         assert!(declare::proposes(&rule.then.kind, &rule.then.action, &rule.then.with), "{rule:?}");
         assert_eq!(rule.needs, declare::PROPOSES, "kept and never run by a Sioul of phase 9");
         assert!(rule.on && rule.origin.starts_with("budget/mail-rule/"));
+        assert_eq!(rule.problem(), None, "the money mail reads it");
     }
     assert_eq!(rules.rules[0].then.with.get("preset").and_then(Param::text).as_deref(), Some("phone"));
     // Read by the money mail as the file's were, in the same order.

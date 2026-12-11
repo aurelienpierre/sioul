@@ -469,13 +469,19 @@ pub fn mail_rule_origin(at: usize, rule: &MailRule) -> String {
 /// A rule of the list that proposes a budget's line (`declare::proposes`),
 /// as the budgets' money mail reads a mail rule: a message arrives, every
 /// condition among a route's five lists, each once. None for any other rule,
-/// one switched off, or one this Sioul cannot run: the Rules page says it,
-/// and it proposes nothing.
+/// one switched off, or one this Sioul cannot run: it proposes nothing.
 pub fn mail_rule_of(rule: &crate::wiring::store::Rule) -> Option<MailRule> {
-    use crate::wiring::store::{Join, Param};
     if !rule.on || !rule.unknown.is_empty() || !crate::wiring::declare::available(rule.needs) {
         return None;
     }
+    proposal_of(rule)
+}
+
+/// What a rule that proposes says, as a mail rule, whether it is on or not:
+/// none for a rule of another shape, which the money mail cannot read
+/// (`Rule::problem` says so: `rules-problem-propose`).
+pub fn proposal_of(rule: &crate::wiring::store::Rule) -> Option<MailRule> {
+    use crate::wiring::store::{Join, Param};
     if (rule.when.kind.as_str(), rule.when.event.as_str()) != ("message", "arrives") || !crate::wiring::declare::proposes(&rule.then.kind, &rule.then.action, &rule.then.with) {
         return None;
     }

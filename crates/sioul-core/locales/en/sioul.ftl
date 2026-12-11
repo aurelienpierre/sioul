@@ -11257,6 +11257,7 @@ rules-problem-param = Something the action needs is missing.
 rules-problem-everywhere = Sioul keeps this on every device by its preset alone for now; a rule of yours cannot ask for it yet.
 rules-problem-screening = Declining a call is decided by each phone's call screening, before it rings: set it in Settings, Devices, on the phone's card, under Calls.
 rules-problem-pair = This cannot be done when this happens: choose what fits it.
+rules-problem-propose = Only a rule for a message that arrives, its conditions among the words of its subject, of its text or of an attachment's name and the sender's domain or address, all of them true, can propose it among the money mail: change the conditions, or untick "Propose it".
 rules-newer-format = Your rules were written by a newer Sioul: they are shown here, and change on the devices that run it.
 rules-tell-title = A message for one of your rules
 rules-tell-body = { $from }: { $subject }
