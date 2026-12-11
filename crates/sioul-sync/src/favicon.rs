@@ -34,7 +34,7 @@ const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Fi
 
 /// Where a site's icon is kept: `<dir>/<host>.<png|ico|svg|…>`, if it is.
 pub fn cached(dir: &Path, host: &str) -> Option<PathBuf> {
-    ["png", "ico", "svg", "gif", "jpg", "webp"].iter().map(|ext| dir.join(format!("{}.{ext}", safe(host)))).find(|p| p.present_file())
+    ["png", "ico", "svg", "gif", "jpg", "webp", "bmp"].iter().map(|ext| dir.join(format!("{}.{ext}", safe(host)))).find(|p| p.present_file())
 }
 
 /// Whether the icon kept for `host` is missing or older than a week.
@@ -278,11 +278,21 @@ fn kind_of(bytes: &[u8]) -> Option<&'static str> {
         Some("jpg")
     } else if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP") {
         Some("webp")
+    } else if is_bmp(bytes) {
+        // A bitmap served as /favicon.ico (a bank's, 11 December 2026).
+        Some("bmp")
     } else {
         // An error page drawing its logo in SVG is still a page, not an icon.
         let text = String::from_utf8_lossy(head).to_ascii_lowercase();
         (text.contains("<svg") && !text.contains("<html") && !text.contains("<!doctype html")).then_some("svg")
     }
+}
+
+/// A Windows bitmap: "BM", its own length as its header says, and one of
+/// the known header sizes, so that a text starting with "BM" is none.
+fn is_bmp(bytes: &[u8]) -> bool {
+    let word = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    bytes.starts_with(b"BM") && word(2) == u32::try_from(bytes.len()).ok() && matches!(word(14), Some(12 | 40 | 52 | 56 | 108 | 124))
 }
 
 /// The icons a page names as addresses, raster first, then SVG.
@@ -431,6 +441,13 @@ mod tests {
         assert_eq!(kind_of(b"\x89PNG\r\n"), Some("png"));
         assert_eq!(kind_of(b"<?xml version=\"1.0\"?><svg xmlns"), Some("svg"));
         assert_eq!(kind_of(b"<html>not found</html>"), None, "an error page is no icon");
+        // A bitmap served as /favicon.ico: its length and header size as a bank's (11 December 2026).
+        let mut bmp = vec![0u8; 2102];
+        bmp[..2].copy_from_slice(b"BM");
+        bmp[2..6].copy_from_slice(&2102u32.to_le_bytes());
+        bmp[14..18].copy_from_slice(&40u32.to_le_bytes());
+        assert_eq!(kind_of(&bmp), Some("bmp"));
+        assert_eq!(kind_of(b"BMW owners' club: our new page"), None, "a text starting with BM is none");
         assert_eq!(kind_of(b"<!DOCTYPE html><body><svg viewBox=\"0 0 9 9\"></svg>Not found</body>"), None, "nor one with a drawing in it");
         assert_eq!(attribute(r#"<link data-rel="x" rel="icon""#, "rel").as_deref(), Some("icon"), "a whole attribute name");
         // About 32 to 64 pixels first, then larger, then smaller; a list of sizes read whole.

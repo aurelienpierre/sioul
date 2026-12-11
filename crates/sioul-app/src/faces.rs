@@ -32,7 +32,7 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
     }
     let config = load_config();
     let words = sioul_core::words::Words::of(&config);
-    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), words.brands.shared.clone(), sioul_core::reach::region(&config)).with_words(&words));
+    let faces = Arc::new(Faces::new(&sioul_core::contacts::all(), config.mail.gravatar(), words.brands.shared.clone(), sioul_core::reach::region(&config)).with_words(&words).with_sites(&sioul_core::sites::sites(&config)));
     *kept = Some((Instant::now(), faces.clone()));
     faces
 }

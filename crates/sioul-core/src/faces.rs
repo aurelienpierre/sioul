@@ -46,7 +46,7 @@ pub const NONE_FRESH: Duration = Duration::from_secs(7 * 24 * 3600);
 /// A site's icon is asked again after this long (`sioul_sync::favicon::FRESH`).
 pub const ICON_FRESH: Duration = Duration::from_secs(7 * 24 * 3600);
 /// The kinds of picture kept, by file extension.
-const KINDS: [&str; 6] = ["png", "jpg", "gif", "webp", "ico", "svg"];
+const KINDS: [&str; 7] = ["png", "jpg", "gif", "webp", "ico", "bmp", "svg"];
 
 /// The largest picture given to the window as its bytes (a sealed profile's).
 const LARGEST_SHOWN: usize = 256 * 1024;
@@ -283,6 +283,9 @@ pub struct Faces {
     pub brands: crate::words::Named,
     /// The pictures of a sealed profile as `data:` URLs, by file, read once.
     pub shown: Arc<Mutex<BTreeMap<PathBuf, String>>>,
+    /// Your sites, as `site_of` matches a sender to one: each one's name,
+    /// its registrable domain and the domains whose mail announces it.
+    pub sites: Vec<(String, String, Vec<String>)>,
 }
 
 impl Faces {
@@ -305,6 +308,40 @@ impl Faces {
     /// The same, knowing the automatic senders' words and the brands' domains (`words::Words`).
     pub fn with_words(self, words: &crate::words::Words) -> Faces {
         Faces { automatic: words.senders.automatic.clone(), brands: words.brands.brands.clone(), ..self }
+    }
+
+    /// The same, knowing your sites (`crate::sites::sites`): a sender whose
+    /// own domain gives no icon gets its site's (`site_of`).
+    pub fn with_sites(self, sites: &[crate::sites::Site]) -> Faces {
+        let sites = sites
+            .iter()
+            .map(|site| (site.name.clone(), crate::spam::tokenize::registrable(&crate::sites::host_of(&site.url)), site.announced_by.clone()))
+            .filter(|(_, domain, _)| plain_name(domain))
+            .collect();
+        Faces { sites, ..self }
+    }
+
+    /// The registrable domain of your site that `address` stands for, when
+    /// neither its host nor its domain gives an icon: the site whose mail
+    /// it announces, else the one whose name or domain reads as the
+    /// sender's domain, letters alone ("mutualone.example" and the site
+    /// "Mutual One" at la-mutual-one.example; a mailing
+    /// service's host whose links all go through itself). Never for a shared
+    /// provider's address, nor a name shorter than five letters.
+    pub fn site_of(&self, address: &str) -> Option<String> {
+        let host = normal(address).rsplit_once('@')?.1.to_string();
+        let domain = crate::spam::tokenize::registrable(&host);
+        if self.shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) {
+            return None;
+        }
+        let announced = self.sites.iter().find(|(_, _, by)| by.iter().any(|b| crate::spam::tokenize::registrable(&b.trim_start_matches('@').to_ascii_lowercase()) == domain));
+        let letters = |text: &str| -> String {
+            crate::text::fold(text).into_iter().filter(char::is_ascii_alphanumeric).collect::<String>()
+        };
+        let label = |domain: &str| letters(domain.split('.').next().unwrap_or_default());
+        let own = label(&domain);
+        let named = || (own.len() >= 5).then(|| self.sites.iter().find(|(name, site, _)| letters(name) == own || label(site) == own)).flatten();
+        announced.or_else(named).map(|(_, site, _)| site.clone()).filter(|site| *site != domain)
     }
 
     /// The sites asked for `address`'s icon (`icon_domains`), as these words say.
@@ -355,7 +392,7 @@ impl Faces {
         {
             return self.url_of(&kept);
         }
-        self.domains(&address).into_iter().chain(self.linked(&address)).find_map(|d| kept(&self.folder, &d)).map(|p| self.url_of(&p)).unwrap_or_default()
+        self.domains(&address).into_iter().chain(self.site_of(&address)).chain(self.linked(&address)).find_map(|d| kept(&self.folder, &d)).map(|p| self.url_of(&p)).unwrap_or_default()
     }
 
     /// What to ask the web for `address`, first what would be shown first;
@@ -382,7 +419,13 @@ impl Faces {
                 return wanted;
             }
         }
-        // Neither gave an icon: the site its links point to, chosen once.
+        // Neither gave an icon: your site it stands for (`site_of`), then the
+        // site its links point to, chosen once.
+        if let Some(site) = self.site_of(&address)
+            && let Some(wanted) = self.icon_wanted(&site)
+        {
+            return wanted;
+        }
         let domain = domains.last()?;
         match linked_site(&self.folder, domain) {
             None => Some(Wanted::Links(domain.clone())),
@@ -411,6 +454,7 @@ fn data_url(path: &Path, bytes: &[u8]) -> String {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
         "svg" => "image/svg+xml",
         _ => "image/png",
     };
@@ -430,12 +474,14 @@ pub fn said_none(folder: &Path, name: &str) -> bool {
 
 /// The mark kept when the web said `name` has no picture.
 pub fn none_mark(folder: &Path, name: &str) -> PathBuf {
-    // ".none3" since 11 December 2026: the icons' search then learned to read
-    // an HTML answer as a page, to try "www." and plain HTTP, and a shared
-    // provider's own service mail got its icon, so every "none" written
-    // before (".none", ".none2") is asked again, once. (".none2" came on
-    // 10 December, when it learned to follow a refusing page's redirects.)
-    folder.join(format!("{name}.none3"))
+    // ".none4" since the evening of 11 December 2026: the icons' search then
+    // learned to keep a BMP served as /favicon.ico (a bank's), so every
+    // "none" written before is asked again, once. (".none3" came that
+    // morning, when it learned to read an HTML answer as a page, to try
+    // "www." and plain HTTP, and a shared provider's own service mail got its
+    // icon; ".none2" on 10 December, when it learned to follow a refusing
+    // page's redirects.)
+    folder.join(format!("{name}.none4"))
 }
 
 fn older_than(path: &Path, age: Duration) -> bool {
@@ -454,6 +500,31 @@ mod tests {
         assert_eq!(hash, "84059b07d4be67b806386c0aad8070a23f18836bbaae342275dc0a83414c32ee");
         assert_eq!(hash, gravatar_hash("myemailaddress@example.com"));
         assert_eq!(gravatar_url(&hash), format!("https://gravatar.com/avatar/{hash}?s=96&d=404"));
+    }
+
+    /// A sender whose own domain gives no icon gets the icon of your site
+    /// it stands for: the site its mail announces, else the one whose name
+    /// or domain reads as its domain, letters alone (a mutual insurer's
+    /// mailing host; 11 December 2026). Never a shared provider's, nor a
+    /// name of fewer than five letters, nor its own domain again.
+    #[test]
+    fn a_sender_gets_the_icon_of_your_site_it_stands_for() {
+        let faces = Faces {
+            sites: vec![
+                ("Mutual One".into(), "la-mutual-one.example".into(), vec![]),
+                ("Bank".into(), "bank.example".into(), vec!["@notify-bank.example".into()]),
+                ("ABC".into(), "abc-portal.example".into(), vec![]),
+                ("Gmail".into(), "google.example".into(), vec![]),
+            ],
+            shared: vec!["gmail.com".into()],
+            ..Faces::default()
+        };
+        assert_eq!(faces.site_of("noreply@info.mutualone.example").as_deref(), Some("la-mutual-one.example"));
+        assert_eq!(faces.site_of("x@notify-bank.example").as_deref(), Some("bank.example"));
+        assert_eq!(faces.site_of("jane@gmail.com"), None, "a shared provider's address");
+        assert_eq!(faces.site_of("a@abc.example"), None, "too short a name");
+        assert_eq!(faces.site_of("x@la-mutual-one.example"), None, "its own domain, asked already");
+        assert_eq!(faces.site_of("x@other.example"), None);
     }
 
     /// A provider millions share gives no icon; a company's own domain does, by its registrable part.
