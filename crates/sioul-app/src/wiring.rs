@@ -1656,6 +1656,13 @@ struct PresetStart {
     /// It is done already: Sioul runs it now (its row is on), or one of your
     /// rules has exactly its "when" and "then".
     star: bool,
+    /// The type of what happens ("call"), the group it is listed under (the
+    /// Rules page's section of that type: "Calls") and the group's place.
+    #[serde(rename = "type")]
+    kind: String,
+    group: String,
+    #[serde(rename = "groupOrder")]
+    group_order: usize,
 }
 
 /// The presets a rule can start from now (`Preset::offered`), each named,
@@ -1664,6 +1671,7 @@ struct PresetStart {
 /// your rules (`list`) has exactly its "when" and "then". Picking a starred
 /// one makes a twin.
 fn preset_starts(presets: &[declare::Preset], list: &Rules, running: &dyn Fn(&str) -> bool, names: &words::Names) -> Vec<PresetStart> {
+    let groups = sections();
     presets
         .iter()
         .filter(|p| p.offered)
@@ -1678,6 +1686,9 @@ fn preset_starts(presets: &[declare::Preset], list: &Rules, running: &dyn Fn(&st
                 then: words::then_part(rule, names, tr()),
                 sentence: tr().own(&format!("rule-preset-{}", p.id)).unwrap_or_default(),
                 star: (p.runs == "engine" && running(p.id)) || list.rules.iter().any(|r| r.when == rule.when && r.then == rule.then),
+                kind: rule.when.kind.clone(),
+                group: groups.iter().find(|g| g.id == rule.when.kind).map(|g| g.name.clone()).unwrap_or_default(),
+                group_order: groups.iter().position(|g| g.id == rule.when.kind).unwrap_or(usize::MAX),
             }
         })
         .collect()
@@ -1829,6 +1840,15 @@ mod tests {
         let every = |_: &str| true;
         let lines = preset_starts(&presets, &Rules::default(), &every, &words::Names::default());
         assert!(lines.iter().all(|l| l.star == (presets.iter().find(|p| p.id == l.id).unwrap().runs == "engine")), "{lines:?}");
+        // Each grouped under its type of trigger, as the page's sections name and order them (part 7).
+        let groups = sections();
+        for line in &lines {
+            let preset = presets.iter().find(|p| p.id == line.id).unwrap();
+            assert_eq!(line.kind, preset.rule.when.kind);
+            let group = groups.iter().find(|g| g.id == line.kind).unwrap_or_else(|| panic!("no section for {}", line.kind));
+            assert_eq!((line.group.as_str(), line.group_order), (group.name.as_str(), group.order), "{line:?}");
+        }
+        assert!(lines.iter().any(|l| l.kind != lines[0].kind), "presets of more than one type: {lines:?}");
     }
 
     /// Every door of the Rules page opens a place (design of 11 December

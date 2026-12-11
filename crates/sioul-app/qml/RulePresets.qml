@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The presets a new rule can start from (docs/rules.md, "Presets"), at the
-// top of a new rule's first step (RuleEditor.qml): on a computer a table,
+// The presets a new rule can start from (docs/rules.md, "Presets"), in the
+// fold at the foot of a new rule's first step (RuleEditor.qml), grouped by the
+// type of what happens, in the names and order of the Rules page's sections,
+// a quiet line above each group's first: on a computer a table,
 // one row per preset and four columns, its name, what happens, what it does,
 // and ★ when one of your rules already does exactly what it says; a click on
 // a column's head sorts by it, a second click the other way round. The
 // keyboard browses it without a letter (BÉPO): Tab to the heads and the
 // rows, Up and Down, Home and End, Enter on a head sorts, on a row picks.
-// On a phone, a drop-down of their names, ★ first where it applies. Picking
+// On a phone, a drop-down of their names under the same groups, ★ first where it applies. Picking
 // one says `picked(id)`: the card is filled from the preset, every field
 // left to change before saving. Each preset is a read-only template here.
 
@@ -25,7 +27,7 @@ ColumnLayout {
 
     required property var sioul
     required property var theme
-    // [{id, name, when, then, sentence, star}], as `rulesStartsFound` gives them.
+    // [{id, name, when, then, sentence, star, type, group, groupOrder}], as `rulesStartsFound` gives them.
     property var presets: []
     // A phone's width: the drop-down.
     property bool narrow: false
@@ -33,13 +35,21 @@ ColumnLayout {
     property string sortKey: "name"
     property bool sortUp: true
     readonly property var columns: [{ id: "name", text: "rules-presets-col-name" }, { id: "when", text: "rules-col-when" }, { id: "then", text: "rules-col-then" }, { id: "star", text: "rules-presets-col-star" }]
-    // The presets in the order chosen; ties by name, then by id.
+    // The presets by group, then in the order chosen; ties by name, then by id.
     readonly property var sorted: {
         const key = presets.sortKey
         const way = presets.sortUp ? 1 : -1
         const text = (a, b) => String(a).localeCompare(String(b))
         const by = (a, b) => key === "star" ? (a.star === b.star ? 0 : a.star ? -1 : 1) : text(a[key], b[key])
-        return (presets.presets || []).slice().sort((a, b) => way * by(a, b) || text(a.name, b.name) || text(a.id, b.id))
+        const group = p => typeof p.groupOrder === "number" ? p.groupOrder : 1e9
+        return (presets.presets || []).slice().sort((a, b) => group(a) - group(b) || way * by(a, b) || text(a.name, b.name) || text(a.id, b.id))
+    }
+    // More than one group: each named above its first preset.
+    readonly property bool grouped: presets.sorted.some(p => p.group !== presets.sorted[0].group)
+    // The group's name above the preset at `index` when it is its group's first, else "".
+    function groupAbove(index) {
+        const p = presets.sorted[index]
+        return presets.grouped && p && (index === 0 || presets.sorted[index - 1].group !== p.group) ? p.group || "" : ""
     }
 
     signal picked(string id)
@@ -94,7 +104,7 @@ ColumnLayout {
         Layout.fillWidth: true
         sioul: presets.sioul
         theme: presets.theme
-        things: presets.sorted.map(p => ({ id: p.id, name: (p.star ? "★ " : "") + p.name, available: true }))
+        things: presets.sorted.map(p => ({ id: p.id, name: (p.star ? "★ " : "") + p.name, available: true, section: presets.grouped ? p.group || "" : "" }))
         chosen: ""
         placeholder: presets.sioul.text("rules-presets-choose")
         Accessible.name: presets.sioul.text("rules-presets-choose")
@@ -193,90 +203,114 @@ ColumnLayout {
             Repeater {
                 model: presets.sorted
 
-                delegate: Rectangle {
-                    id: line
+                delegate: ColumnLayout {
+                    id: entry
 
                     required property var modelData
                     required property int index
-                    readonly property bool isCurrent: table.current === line.index
 
-                    objectName: "rulePreset:" + line.modelData.id
                     Layout.fillWidth: true
-                    implicitHeight: cells.implicitHeight + 2 * presets.theme.labelGap
-                    radius: presets.theme.radius
-                    color: line.isCurrent && table.activeFocus ? presets.theme.chosenTint : hover.hovered ? presets.theme.hover : "transparent"
-                    border.width: line.isCurrent && table.activeFocus ? 1 : 0
-                    border.color: presets.theme.focusEdge
-                    Accessible.role: Accessible.Row
-                    Accessible.name: line.modelData.sentence + (line.modelData.star ? ". " + presets.sioul.text("rules-presets-star") : "")
+                    spacing: 0
 
-                    HoverHandler {
-                        id: hover
-
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        onTapped: {
-                            table.current = line.index
-                            presets.picked(line.modelData.id)
-                        }
+                    // The group's quiet line above its first preset: read, never chosen.
+                    Label {
+                        objectName: "rulePresetsGroup"
+                        visible: text !== ""
+                        Layout.fillWidth: true
+                        Layout.topMargin: entry.index === 0 ? 0 : presets.theme.labelGap
+                        text: presets.groupAbove(entry.index)
+                        textFormat: Text.PlainText
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        font.capitalization: Font.AllUppercase
+                        color: presets.theme.muted
+                        Accessible.role: Accessible.Heading
                     }
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: presets.theme.line
-                    }
+                        id: line
 
-                    RowLayout {
-                        id: cells
+                        readonly property var modelData: entry.modelData
+                        readonly property int index: entry.index
+                        readonly property bool isCurrent: table.current === line.index
 
-                        x: 0
-                        y: presets.theme.labelGap
-                        width: line.width
-                        spacing: presets.theme.labelGap
+                        objectName: "rulePreset:" + line.modelData.id
+                        Layout.fillWidth: true
+                        implicitHeight: cells.implicitHeight + 2 * presets.theme.labelGap
+                        radius: presets.theme.radius
+                        color: line.isCurrent && table.activeFocus ? presets.theme.chosenTint : hover.hovered ? presets.theme.hover : "transparent"
+                        border.width: line.isCurrent && table.activeFocus ? 1 : 0
+                        border.color: presets.theme.focusEdge
+                        Accessible.role: Accessible.Row
+                        Accessible.name: line.modelData.sentence + (line.modelData.star ? ". " + presets.sioul.text("rules-presets-star") : "")
 
-                        Label {
-                            objectName: "rulePresetName"
-                            Layout.preferredWidth: presets.widthOf("name")
-                            Layout.alignment: Qt.AlignTop
-                            text: line.modelData.name
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            font.weight: Font.DemiBold
-                            color: presets.theme.text
+                        HoverHandler {
+                            id: hover
+
+                            cursorShape: Qt.PointingHandCursor
                         }
-                        Label {
-                            Layout.preferredWidth: presets.widthOf("when")
-                            Layout.alignment: Qt.AlignTop
-                            text: line.modelData.when
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: presets.theme.text
+                        TapHandler {
+                            onTapped: {
+                                table.current = line.index
+                                presets.picked(line.modelData.id)
+                            }
                         }
-                        Label {
-                            Layout.preferredWidth: presets.widthOf("then")
-                            Layout.alignment: Qt.AlignTop
-                            text: line.modelData.then
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: presets.theme.text
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: presets.theme.line
                         }
-                        Label {
-                            objectName: "rulePresetStar"
-                            Layout.preferredWidth: presets.widthOf("star")
-                            Layout.alignment: Qt.AlignTop
-                            horizontalAlignment: Text.AlignHCenter
-                            text: line.modelData.star ? "★" : ""
-                            textFormat: Text.PlainText
-                            color: presets.theme.accent
-                            ToolTip.visible: starHover.hovered && text !== ""
-                            ToolTip.text: presets.sioul.text("rules-presets-star")
-                            ToolTip.delay: 300
 
-                            HoverHandler {
-                                id: starHover
+                        RowLayout {
+                            id: cells
+
+                            x: 0
+                            y: presets.theme.labelGap
+                            width: line.width
+                            spacing: presets.theme.labelGap
+
+                            Label {
+                                objectName: "rulePresetName"
+                                Layout.preferredWidth: presets.widthOf("name")
+                                Layout.alignment: Qt.AlignTop
+                                text: line.modelData.name
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                font.weight: Font.DemiBold
+                                color: presets.theme.text
+                            }
+                            Label {
+                                Layout.preferredWidth: presets.widthOf("when")
+                                Layout.alignment: Qt.AlignTop
+                                text: line.modelData.when
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: presets.theme.text
+                            }
+                            Label {
+                                Layout.preferredWidth: presets.widthOf("then")
+                                Layout.alignment: Qt.AlignTop
+                                text: line.modelData.then
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: presets.theme.text
+                            }
+                            Label {
+                                objectName: "rulePresetStar"
+                                Layout.preferredWidth: presets.widthOf("star")
+                                Layout.alignment: Qt.AlignTop
+                                horizontalAlignment: Text.AlignHCenter
+                                text: line.modelData.star ? "★" : ""
+                                textFormat: Text.PlainText
+                                color: presets.theme.accent
+                                ToolTip.visible: starHover.hovered && text !== ""
+                                ToolTip.text: presets.sioul.text("rules-presets-star")
+                                ToolTip.delay: 300
+
+                                HoverHandler {
+                                    id: starHover
+                                }
                             }
                         }
                     }

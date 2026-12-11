@@ -218,8 +218,8 @@ Item {
         }
         // The presets a new rule can start from, as `rulesStartsFound` gives them.
         property var presets: [
-            { id: "payment-refused-task", name: "A refused payment to make again", when: "When a message arrives, saying a payment was refused", then: "make a task from a model", sentence: "When a message says a payment was refused, a task to pay again is made.", star: true },
-            { id: "missed-call-task", name: "A missed call to return", when: "When a call is missed", then: "make a task to call them back", sentence: "When a call is missed, a task to call them back is made.", star: false }
+            { id: "payment-refused-task", name: "A refused payment to make again", when: "When a message arrives, saying a payment was refused", then: "make a task from a model", sentence: "When a message says a payment was refused, a task to pay again is made.", star: true, type: "message", group: "Mail", groupOrder: 2 },
+            { id: "missed-call-task", name: "A missed call to return", when: "When a call is missed", then: "make a task to call them back", sentence: "When a call is missed, a task to call them back is made.", star: false, type: "call", group: "Calls", groupOrder: 4 }
         ]
         function reminderOpened(kind, uri, key) {
             mock.calls.push({ what: "reminderOpened", kind: kind, uri: uri, key: key })
@@ -1836,32 +1836,40 @@ Item {
             menu.close()
         }
             // The presets when adding, on a computer: a table of their name, what happens, what it does and
-        // ★ (one of yours already is it), sorted by a column's head and again the other way round; a
-        // click or Enter on a row fills the card from it, every field left to change.
+        // ★ (one of yours already is it), grouped by the type of what happens as the page's sections,
+        // sorted by a column's head inside each group and again the other way round; a click or Enter
+        // on a row fills the card from it, every field left to change.
         function test_the_presets_table() {
             tab.add()
             const form = editor()
             tryVerify(() => form !== null && form.opened)
             const part = find(form.contentItem, "ruleStartPresets")
             verify(part.visible)
-            verify(!find(form.contentItem, "ruleStartPresetsLater").visible)
+            part.want(true)
             const presets = find(part, "rulePresets")
             // The card is as wide as this test's window (a phone's): the computer's table asked for here.
             presets.narrow = false
             verify(find(presets, "rulePresetsTable").visible && !find(presets, "rulePresetsChoice").visible)
-            compare(presets.sorted.map(p => p.id).join(","), "missed-call-task,payment-refused-task", "by name")
+            compare(presets.sorted.map(p => p.id).join(","), "payment-refused-task,missed-call-task", "Mail's group before Calls'")
+            compare([presets.groupAbove(0), presets.groupAbove(1)].join("|"), "Mail|Calls", "each group named above its first")
             compare(find(presets, "rulePreset:payment-refused-task") !== null, true)
             compare(find(find(presets, "rulePreset:payment-refused-task"), "rulePresetStar").text, "★")
             compare(find(find(presets, "rulePreset:missed-call-task"), "rulePresetStar").text, "")
+            const grouped = presets.presets
+            presets.presets = grouped.map(p => Object.assign({}, p, { group: "Mail", groupOrder: 2 }))
+            compare(presets.groupAbove(0), "", "one group: no line")
+            compare(presets.sorted.map(p => p.id).join(","), "missed-call-task,payment-refused-task", "by name")
             presets.sortBy("star")
             compare(presets.sorted[0].id, "payment-refused-task", "★ first")
             presets.sortBy("star")
             compare(presets.sorted[0].id, "missed-call-task", "pressed again: the other way round")
             presets.sortBy("when")
             compare(presets.sorted[0].id, "missed-call-task", "When a call… before When a message…")
+            presets.presets = Qt.binding(() => form.presetsHere)
+            presets.sortBy("name")
             const table = find(presets, "rulePresetsTable")
             table.forceActiveFocus()
-            keyClick(Qt.Key_End)
+            keyClick(Qt.Key_Home)
             keyClick(Qt.Key_Return)
             compare(calls("ruleFromPreset").map(c => c.id).join(","), "payment-refused-task")
             compare(form.step, "rule", "the card filled from it")
@@ -1872,17 +1880,77 @@ Item {
             form.close()
         }
 
+        // A new rule opens on what happens alone: the presets wait in one closed fold at the card's
+        // foot, "Start from a preset · 2", closed again each time the card opens.
+        function test_a_new_rule_opens_generic() {
+            tab.add()
+            const form = editor()
+            tryVerify(() => form !== null && form.opened)
+            const fold = find(form.contentItem, "ruleStartPresets")
+            verify(fold.visible && !fold.open, "folded")
+            compare(fold.title, "rules-presets-fold 2")
+            const what = find(form.contentItem, "ruleWhat")
+            verify(fold.mapToItem(form.contentItem, 0, 0).y > what.mapToItem(form.contentItem, 0, 0).y, "at the foot, under what happens")
+            fold.want(true)
+            form.close()
+            tab.add()
+            tryVerify(() => form.opened)
+            verify(!fold.open, "closed each time the card opens")
+            form.close()
+        }
+
+        // Once a type is chosen, the fold holds its presets alone ("Presets under Mail · 1"); a type
+        // with none has no fold.
+        function test_presets_fold_grouped_then_narrowed() {
+            tab.add()
+            const form = editor()
+            tryVerify(() => form !== null && form.opened)
+            const fold = find(form.contentItem, "ruleStartPresets")
+            compare(form.presetsHere.map(p => p.id).join(","), "payment-refused-task,missed-call-task")
+            form.pickType("message")
+            compare(form.pickedType, "message")
+            compare(form.presetsHere.map(p => p.id).join(","), "payment-refused-task", "narrowed to mail")
+            compare(fold.title, "rules-presets-fold-under")
+            fold.want(true)
+            const presets = find(fold, "rulePresets")
+            verify(!presets.grouped, "one group: no line above it")
+            form.pickedType = "task"
+            verify(!fold.visible, "no preset about tasks: no fold")
+            form.close()
+        }
+
+        // "Add a rule under Mail…" in a section's menu: the card with mail chosen, its presets one
+        // press away.
+        function test_a_section_s_menu_adds_a_rule_about_its_type() {
+            mouseClick(tab.head("message"), 10, 10, Qt.RightButton)
+            const menu = tab.headsMenu
+            tryVerify(() => menu.opened)
+            compare(menu.itemAt(3).objectName, "rulesHeadAdd")
+            menu.itemAt(3).triggered()
+            menu.close()
+            const form = editor()
+            tryVerify(() => form !== null && form.opened)
+            compare(form.pickedType, "message")
+            compare(form.step, "start")
+            const fold = find(form.contentItem, "ruleStartPresets")
+            verify(fold.visible && !fold.open)
+            compare(form.presetsHere.map(p => p.id).join(","), "payment-refused-task")
+            form.close()
+        }
+
         // On a phone, the presets are a drop-down, ★ before the name of one that is already yours.
         function test_the_presets_drop_down_on_a_phone() {
             tab.add()
             const form = editor()
             tryVerify(() => form !== null && form.opened)
+            find(form.contentItem, "ruleStartPresets").want(true)
             const presets = find(form.contentItem, "rulePresets")
             const choice = find(presets, "rulePresetsChoice")
             verify(choice.visible && !find(presets, "rulePresetsTable").visible)
             compare(choice.displayText, "rules-presets-choose")
-            compare(choice.model.map(m => m.text).join("|"), "A missed call to return|★ A refused payment to make again")
-            choice.activated(1)
+            compare(choice.model.map(m => m.text).join("|"), "★ A refused payment to make again|A missed call to return")
+            compare(choice.model.map(m => m.section).join("|"), "Mail|Calls", "under the same groups")
+            choice.activated(0)
             compare(calls("ruleFromPreset").map(c => c.id).join(","), "payment-refused-task")
             compare(form.step, "rule")
             form.close()

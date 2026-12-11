@@ -9,12 +9,14 @@
 // and a value whose control follows the value's kind (words, addresses,
 // domains, a choice, a project, a topic, days, a time, a date, a size…).
 // A new rule starts generic (docs/rules.md, "Making a rule"): its first step
-// offers the presets as templates (RulePresets.qml: a sortable table on a
-// computer, a drop-down on a phone), each filling the whole card, then asks
-// only what happens, the objects listed under the groups they declare
+// asks only what happens, the objects listed under the groups they declare
 // (what others send you, what you keep, money, the moments; a type not built
 // yet greyed with "later"), then what can happen to the one chosen; nothing
-// about mail shows until mail is chosen. Once a message is the thing chosen,
+// about mail shows until mail is chosen. The presets wait in one closed fold
+// at its foot, grouped by the type of what happens as the Rules page's
+// sections are, narrowed to one type once it is chosen, and gone when that
+// type has none (RulePresets.qml: a sortable table on a computer, a drop-down
+// on a phone), each filling the whole card. Once a message is the thing chosen,
 // a folded line offers to start from a message of the last 30 days instead
 // (the same draft as its menu's "Make a rule from this…"). Once what happens is chosen, the card is the rule's:
 // one condition offered at once on that object's first field, then what it
@@ -76,6 +78,8 @@ SafeDialog {
     property string pickedType: ""
     // What a new rule can start from, found off the window's thread: {messages: [{key, subject, from, day}], presets}.
     property var offered: ({ messages: [], presets: [] })
+    // The presets the fold offers: all of them, or those of the type chosen.
+    readonly property var presetsHere: (form.offered.presets || []).filter(p => form.pickedType === "" || p.type === form.pickedType)
     property bool startsLooking: false
     // A few words to find a message by, and the messages they find (a dozen at most).
     property string find: ""
@@ -151,6 +155,8 @@ SafeDialog {
         form.draft = rule ? form.copy(rule) : form.blank()
         form.pickedType = ""
         form.find = ""
+        // The presets' fold, closed each time the card opens.
+        presetsFold.open = false
         // A new rule from nothing: what it may start from, looked for off the window's thread.
         if (!rule) {
             form.offered = { messages: [], presets: [] }
@@ -506,35 +512,6 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: form.theme.sectionGap
 
-            // ---------------------------------------------------- Start from a preset (a new rule's first step)
-            Section {
-                objectName: "ruleStartPresets"
-                visible: form.step === "start" && (form.offered.presets || []).length > 0
-                Layout.fillWidth: true
-                theme: form.theme
-                title: form.sioul.text("rules-presets-title")
-
-                RulePresets {
-                    Layout.fillWidth: true
-                    sioul: form.sioul
-                    theme: form.theme
-                    narrow: form.narrow
-                    presets: form.offered.presets || []
-                    onPicked: id => form.fromPreset(id)
-                }
-            }
-            // No preset to start from yet: said once, quietly, where they would be.
-            Label {
-                objectName: "ruleStartPresetsLater"
-                visible: form.step === "start" && !form.startsLooking && (form.offered.presets || []).length === 0
-                Layout.fillWidth: true
-                text: form.sioul.text("rules-start-preset-later")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: form.theme.muted
-            }
-
             // ---------------------------------------------------- What happens? (a new rule's first step)
             Section {
                 objectName: "ruleWhat"
@@ -756,6 +733,30 @@ SafeDialog {
                             }
                         }
                     }
+                }
+            }
+
+            // ---------------------------------------------------- Start from a preset, folded at the foot
+            // Closed each time the card opens; grouped by the type of what happens, as the Rules page's
+            // sections; once a type is chosen, its own presets alone ("Presets under Calls · 2"), and
+            // no fold when it has none.
+            Fold {
+                id: presetsFold
+
+                objectName: "ruleStartPresets"
+                visible: form.step === "start" && form.presetsHere.length > 0
+                Layout.fillWidth: true
+                theme: form.theme
+                titleSize: 13
+                title: form.pickedType === "" ? form.sioul.textCounted("rules-presets-fold", form.presetsHere.length) : form.sioul.textArgs("rules-presets-fold-under", JSON.stringify({ name: form.presetsHere[0] ? form.presetsHere[0].group : "", n: form.presetsHere.length }))
+
+                RulePresets {
+                    Layout.fillWidth: true
+                    sioul: form.sioul
+                    theme: form.theme
+                    narrow: form.narrow
+                    presets: form.presetsHere
+                    onPicked: id => form.fromPreset(id)
                 }
             }
 
