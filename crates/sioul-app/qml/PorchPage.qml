@@ -377,9 +377,12 @@ Item {
         return null
     }
 
-    // How mail is sorted, every lane: for the window's images.
-    function openSettings(open) {
+    // How mail is sorted, every lane, and the calls' settings; at one setting by its key
+    // (a link `settings:porch.voicemail_seconds`, SettingDoor.qml). For the window's images too.
+    function openSettings(open, key) {
         settingsButton.show(open)
+        if (open && key)
+            Qt.callLater(() => settingsButton.scrollTo(key))
     }
 
     function grabSettings(path) {

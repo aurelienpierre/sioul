@@ -36,7 +36,9 @@ TestCase {
             "texts": "texts",
             "texts.sending": "texts",
             "case_store": "notes",
-            "notes_folder": "notes"
+            "notes_folder": "notes",
+            "porch.voicemail_seconds": "porch",
+            "porch": "porch"
         })
 
         function settingPage(key) {
@@ -71,11 +73,14 @@ TestCase {
         property var budgetsPage: FakePage {}
         property var textsPage: FakePage {}
         property var notesPage: FakePage {}
-        // The Rules page asked for (main.qml's `showRules`, page 19).
+        property var porchPage: FakePage {}
+        // The Rules page asked for (main.qml's `showRules`, page 19), and what it was narrowed to.
         property int rulesShown: 0
+        property var rulesAsked: []
 
-        function showRules() {
+        function showRules(when, words, project) {
             rulesShown += 1
+            rulesAsked = rulesAsked.concat([[when, words, project]])
             page = 19
         }
     }
@@ -105,6 +110,34 @@ TestCase {
         compare(fakeWindow.parametersPage.asked, [], "never Settings")
         door.open("rulesy")
         compare(fakeWindow.parametersPage.asked, ["rulesy"], "another key stays Settings'")
+    }
+
+    // A project's rules (its retired route's link): the Rules page, narrowed to that project;
+    // Mail ⚙ ▸ Filters' link: what happens to a message as it arrives.
+    function test_a_project_s_rules_open_narrowed() {
+        fakeWindow.rulesAsked = []
+        door.open("rules.project:taxes")
+        door.open("rules.mail")
+        compare(fakeWindow.rulesAsked, [["", "", "taxes"], ["message/arrives", "", ""]])
+    }
+
+    // The voicemail threshold (a call preset's card): the Porch's ⚙, at its row (design of
+    // 11 December 2026, B4); the Porch's own name, its ⚙ at its top.
+    function test_the_voicemail_threshold_opens_the_porch_settings() {
+        fakeWindow.porchPage = Qt.createQmlObject("import QtQuick; QtObject { property var asked: []; function openSettings(open, key) { asked = asked.concat([[open, key]]) } }", root)
+        fakeWindow.page = 5
+        door.open("porch.voicemail_seconds")
+        compare(fakeWindow.page, 0)
+        door.open("porch")
+        compare(fakeWindow.porchPage.asked, [[true, "porch.voicemail_seconds"], [true, ""]])
+        compare(fakeWindow.parametersPage.asked, [], "never Settings")
+    }
+
+    // New mail's row opens What reaches you at your exceptions, where its switch is now (B3).
+    function test_new_mail_opens_your_exceptions() {
+        door.open("attention.own")
+        compare(fakeWindow.page, 12)
+        compare(fakeWindow.parametersPage.asked, ["attention.own"])
     }
 
     // Bitwarden: Accounts, its password manager's card; the vault's own key opens it.

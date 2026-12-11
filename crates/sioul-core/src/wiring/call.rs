@@ -306,6 +306,9 @@ fn module_state(config: &Config, preset: &declare::Preset) -> (bool, Option<&'st
         "availability-mirrored" => switch("availability", !config.agenda.availabilities.is_empty()),
         // Always on; which agendas are compared is Agenda ⚙'s.
         "conflict-said" => (true, None, Some("conflicts")),
+        // Its switch is the exception "Tell me of new mail" since the reach redesign: its row opens
+        // What reaches you at your exceptions, where that switch is drawn (design of 11 December, B3).
+        "new-mail-told" => (module_switch_on(config, "reminders.mail").unwrap_or(true), Some("reminders.mail"), Some("attention.own")),
         // Always on; each phone's screening is its card's, in Devices.
         "calls-screened" => (true, None, Some("devices.calls")),
         // Their switch is their own, on the Rules page (`OWN_SWITCH`).

@@ -215,11 +215,10 @@ fn each_kept_row_follows_its_module_s_switch() {
     let mut shared = Config::default();
     shared.agenda.availabilities.push(crate::availability::Availability::default());
     // (preset, its switch, on as shipped, a config that turns it the other way)
-    let cases: [(&str, &str, bool, Config); 8] = [
+    let cases: [(&str, &str, bool, Config); 7] = [
         // As shipped the filter flags spam and doubts: it acts.
         ("spam-filter-moves", "spam.actions", true, settings("[spam]\naction_spam = \"nothing\"\naction_unsure = \"nothing\"\n")),
         ("proven-mail-brought-back", "spam.proven", true, settings("[spam]\nproven = \"nothing\"\n")),
-        ("new-mail-told", "reminders.mail", true, settings("[reminders]\nmail = false\n")),
         ("spam-leaves-list", "mail.leave_on_spam", true, settings("[mail]\nleave_on_spam = false\n")),
         ("wait-over-told", "reminders.waits", true, settings("[reminders]\nwaits = false\n")),
         ("date-asked-reminded", "reminders.asked_days", true, settings("[reminders]\nasked_days = 0\n")),
@@ -232,6 +231,9 @@ fn each_kept_row_follows_its_module_s_switch() {
         assert_eq!((kept.on, kept.switch, kept.open), (*shipped, Some(*key), Some(*key)), "{id} as shipped");
         assert_eq!(row(turned, id).on, !shipped, "{id} follows {key}");
     }
+    // New mail's switch is an exception of What reaches you: its row opens your exceptions there.
+    assert_eq!(row(&fresh, "new-mail-told"), call::KeptByModule { on: true, switch: Some("reminders.mail"), open: Some("attention.own") });
+    assert!(!row(&settings("[reminders]\nmail = false\n"), "new-mail-told").on, "new-mail-told follows reminders.mail");
     // A flag of spam alone, or proven mail marked, still acts.
     assert!(row(&settings("[spam]\naction_spam = \"flag\"\naction_unsure = \"nothing\"\n"), "spam-filter-moves").on);
     assert!(row(&settings("[spam]\nproven = \"mark\"\n"), "proven-mail-brought-back").on);

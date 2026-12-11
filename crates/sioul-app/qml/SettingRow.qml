@@ -1488,7 +1488,8 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 theme: field.theme
                                 text: field.sioul.text("set-route-open-rule")
-                                onActivated: field.sioul.reminderOpened("settings:rules", "", "")
+                                // The Rules page at this project's rules (`project.<id>.routes`), not the whole list.
+                                onActivated: field.sioul.reminderOpened("settings:rules.project:" + field.setting.key.replace(/^project\./, "").replace(/\.routes$/, ""), "", "")
                             }
                             Repeater {
                                 model: [["from_domains", "set-route-domains"], ["from_addresses", "set-route-addresses"], ["subject_contains", "set-route-subject"], ["text_contains", "set-route-text"], ["attachment_contains", "set-route-attachments"]]

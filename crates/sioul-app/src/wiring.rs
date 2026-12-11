@@ -191,6 +191,8 @@ struct View {
     read_only: bool,
     note: String,
     count: usize,
+    /// The projects' names by id: a door to one project's rules searches for its name (`settings:rules.project:<id>`).
+    projects: BTreeMap<String, String>,
 }
 
 /// One row of the table: a rule of yours; a preset the rules' engine runs
@@ -253,6 +255,14 @@ struct Row {
     /// shows it and changes nothing.
     #[serde(rename = "ownWay", skip_serializing_if = "std::ops::Not::not")]
     own_way: bool,
+    /// Always on, part of how Sioul works, with nothing to set anywhere: no switch is drawn, no
+    /// arrow, and the row opens its card, read-only (design of 11 December 2026, §4.7).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    fixed: bool,
+    /// What its read-only card says under its sentence, for a row that opens no other place:
+    /// always on, its switch its own, or no page that changes it yet. "" for any other row.
+    #[serde(rename = "cardNote", skip_serializing_if = "String::is_empty")]
+    card_note: String,
 }
 
 /// A preset's rule as Sioul ships it, by the preset's id.
@@ -416,8 +426,9 @@ fn place_of(source: &readers::Source, names: &words::Names) -> (String, String, 
             format!("budget:{}", source.budget),
             say("rules-place-budget", &[("budget", named(&names.budgets, &source.budget))]),
             say("rules-kept-budget", &[("budget", named(&names.budgets, &source.budget))]),
-            Some(Open { kind: "budget".into(), uri: String::new(), key: source.budget.clone() }),
-            tr().text("rules-open-budget", None),
+            // No page changes these yet: no door promised, the card says so (design of 11 December, B2).
+            None,
+            String::new(),
         ),
         "mail-filters" => ("filters".into(), tr().text("rules-place-filters", None), tr().text("rules-kept-filters", None), Some(Open { kind: "mail-settings:mail.filter".into(), uri: String::new(), key: String::new() }), tr().text("rules-open-filters", None)),
         "topics" => (
@@ -512,6 +523,11 @@ pub(crate) fn view(shared: &Shared) -> String {
         } else {
             kept
         };
+        // A row with nowhere to open has no arrow: its card shows it, read-only, and says why.
+        if open.is_none() {
+            row.mark = "";
+            row.card_note = row.mark_text.clone();
+        }
         row.open = open;
         row.open_text = open_text;
         out.rows.push(row);
@@ -566,14 +582,27 @@ pub(crate) fn view(shared: &Shared) -> String {
         out.rows.push(row);
     }
     out.rows.extend(kept_by_module(&config, &names));
+    out.projects = names.projects.clone();
     json(&out)
 }
 
+/// Settings of a page that shows them only once there is something to set:
+/// with no calendar the availability and the agendas compared are in no
+/// page, and the link opens that page's ⚙ (design of 11 December, C1 and C2).
+const FALLBACK: &[(&str, &str)] = &[("availability", "agenda"), ("conflicts", "agenda")];
+
 /// Where a setting's link opens: Mail ⚙ for a setting of the Mail page
 /// (`mail-settings:<key>`, which Settings does not hold, review M2), else
-/// Settings or the page whose ⚙ holds it (`settings:<key>`).
-fn door_of(mail: &[String], key: &str) -> String {
-    if mail.iter().any(|k| k == key) { format!("mail-settings:{key}") } else { format!("settings:{key}") }
+/// Settings or the page whose ⚙ holds it (`settings:<key>`); a key no page
+/// shows on this profile, its page's ⚙ (`FALLBACK`).
+fn door_of(config: &Config, mail: &[String], key: &str) -> String {
+    if mail.iter().any(|k| k == key) {
+        return format!("mail-settings:{key}");
+    }
+    match FALLBACK.iter().find(|(k, _)| *k == key) {
+        Some((_, page)) if sioul_core::settings::page_of(key, config, tr()).is_none() => format!("settings:{page}"),
+        _ => format!("settings:{key}"),
+    }
 }
 
 /// What Sioul's modules keep by themselves (`declare::RUN_ELSEWHERE`,
@@ -618,9 +647,18 @@ fn kept_by_module(config: &Config, names: &words::Names) -> Vec<Row> {
                 text = format!("{text} {}", tr().text("rules-kept-module-off", None));
             }
             row.mark_text = text;
-            if let Some(key) = kept.open {
-                row.open = Some(Open { kind: door_of(&mail, key), uri: String::new(), key: key.into() });
-                row.open_text = tr().text("rules-open-setting", None);
+            match kept.open {
+                Some(key) => {
+                    row.open = Some(Open { kind: door_of(config, &mail, key), uri: String::new(), key: key.into() });
+                    row.open_text = tr().text("rules-open-setting", None);
+                }
+                // Nowhere else to go: no arrow. Its switch is this row's, or it is always on with
+                // nothing to set (no switch drawn at all); either way its card shows it, read-only.
+                None => {
+                    row.mark = "";
+                    row.fixed = !own;
+                    row.card_note = tr().text(if own { "rules-kept-own-switch" } else { "rules-kept-always-card" }, None);
+                }
             }
             Some(row)
         })
@@ -1690,6 +1728,70 @@ mod tests {
         let every = |_: &str| true;
         let lines = preset_starts(&presets, &Rules::default(), &every, &words::Names::default());
         assert!(lines.iter().all(|l| l.star == (presets.iter().find(|p| p.id == l.id).unwrap().runs == "engine")), "{lines:?}");
+    }
+
+    /// Every door of the Rules page opens a place (design of 11 December
+    /// 2026, part 1): a row of what a module keeps opens a setting Mail ⚙,
+    /// Settings, What reaches you, Devices or a page's ⚙ really holds on this
+    /// profile, its page's ⚙ when the setting shows only once there is
+    /// something to set; a row with nowhere to go has no arrow and says why
+    /// in its card. Run on a fresh profile and on one with switches turned off.
+    #[test]
+    fn every_door_of_the_rules_page_opens_a_place() {
+        use sioul_core::settings::{for_view, page_of};
+        let mut turned = Config::default();
+        turned.reminders.mail = false;
+        turned.reminders.asked_days = 0;
+        turned.reminders.before_event = 0;
+        let reaches = ["attention.own", "attention.dnd", "attention.exceptions", "attention.circles", "attention.rules", "attention.apps"];
+        let devices = ["devices.here", "devices.calls", "devices.apps"];
+        for config in [Config::default(), turned] {
+            let mail: Vec<String> = for_view("mail", &config, tr(), &[], None).into_iter().map(|s| s.key).collect();
+            let parameters: Vec<String> = for_view("parameters", &config, tr(), &[], None).into_iter().map(|s| s.key).collect();
+            let rows = kept_by_module(&config, &words::Names::default());
+            assert!(rows.len() > 20, "{}", rows.len());
+            for row in &rows {
+                match &row.open {
+                    Some(open) => {
+                        assert_eq!(row.mark, "kept", "{}: a door, an arrow", row.preset);
+                        if let Some(key) = open.kind.strip_prefix("mail-settings:") {
+                            assert!(mail.iter().any(|k| k == key), "{}: {key} is no setting of Mail ⚙", row.preset);
+                        } else if let Some(key) = open.kind.strip_prefix("settings:") {
+                            let placed = reaches.contains(&key) || devices.contains(&key) || page_of(key, &config, tr()).is_some() || parameters.iter().any(|k| k == key);
+                            assert!(placed, "{}: {key} opens no place", row.preset);
+                        } else {
+                            panic!("{}: {} is no door", row.preset, open.kind);
+                        }
+                    }
+                    None => {
+                        assert_eq!(row.mark, "", "{}: no door, no arrow", row.preset);
+                        assert!(!row.card_note.is_empty(), "{}: its card says why", row.preset);
+                    }
+                }
+            }
+            // New mail's switch is an exception of What reaches you; a call's threshold is the Porch's.
+            let new_mail = rows.iter().find(|r| r.preset == "new-mail-told").expect("new mail's row");
+            assert_eq!(new_mail.open.as_ref().map(|o| o.kind.as_str()), Some("settings:attention.own"));
+            assert_eq!(page_of("porch.voicemail_seconds", &config, tr()), Some("porch"));
+        }
+    }
+
+    /// A row with no door has no arrow (B1): always on with nothing to set,
+    /// it has no switch at all and its card says so; one whose switch is its
+    /// own keeps its switch and says that instead.
+    #[test]
+    fn a_row_without_a_door_has_no_arrow() {
+        let rows = kept_by_module(&Config::default(), &words::Names::default());
+        let row = |id: &str| rows.iter().find(|r| r.preset == id).unwrap_or_else(|| panic!("{id}"));
+        let always = row("plan-fills-days");
+        assert!(always.open.is_none() && always.mark.is_empty() && always.fixed && !always.switchable);
+        assert_eq!(always.card_note, tr().text("rules-kept-always-card", None));
+        let own = row(sioul_core::composed::BIGGER_TASK_CLOSES);
+        assert!(own.open.is_none() && own.mark.is_empty() && !own.fixed && own.switchable);
+        assert_eq!(own.card_note, tr().text("rules-kept-own-switch", None));
+        // One with a door keeps its arrow and has a switch, greyed or not.
+        let door = row("wait-over-told");
+        assert!(door.open.is_some() && door.mark == "kept" && !door.fixed);
     }
 
     /// A selection's acts: several rules taken out at once, as they were,

@@ -33,7 +33,8 @@ QtObject {
         "agenda": [4, "agendaPage"],
         "tasks": [1, "tasksPage"],
         "money": [9, "budgetsPage"],
-        "texts": [14, "textsPage"]
+        "texts": [14, "textsPage"],
+        "porch": [0, "porchPage"]
     })
 
     // Whether this device has the page: a device with telephony (a phone, a tablet
@@ -44,8 +45,10 @@ QtObject {
 
     function open(key) {
         if (key === "rules" || key.startsWith("rules.")) {
-            // "rules.mail": the list narrowed to what happens to a message as it arrives (Mail ▸ ⚙ ▸ Filters' link).
-            door.window.showRules(key === "rules.mail" ? "message/arrives" : "")
+            // "rules.mail": the list narrowed to what happens to a message as it arrives (Mail ▸ ⚙ ▸ Filters' link);
+            // "rules.project:<id>": one project's rules, its name searched for (a project's page).
+            const project = key.startsWith("rules.project:") ? key.slice("rules.project:".length) : ""
+            door.window.showRules(key === "rules.mail" ? "message/arrives" : "", "", project)
             return
         }
         const view = door.sioul.settingPage(key) || ""

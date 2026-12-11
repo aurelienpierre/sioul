@@ -158,6 +158,7 @@ ColumnLayout {
             return
         tab.view = view
         tab.answered = true
+        tab.findProject()
         if (tab.editor && tab.editor.opened && tab.editor.row)
             tab.editor.row = (tab.view.rows || []).find(r => r.id === tab.editor.row.id) || tab.editor.row
     }
@@ -329,11 +330,15 @@ ColumnLayout {
         tab.reload()
     }
 
-    // A row opened: yours in its card; one kept elsewhere where it is kept.
+    // A row opened: yours in its card; one kept elsewhere where it is kept; one with nowhere
+    // else to go (always on, or no page changes it yet) in its card, read-only, saying why.
     function openRow(row) {
+        if (row.kind === "kept" && row.open) {
+            tab.sioul.reminderOpened(row.open.kind, row.open.uri || "", row.open.key || "")
+            return
+        }
         if (row.kind === "kept") {
-            if (row.open)
-                tab.sioul.reminderOpened(row.open.kind, row.open.uri || "", row.open.key || "")
+            editorLater.now().edit(row.rule, true, row)
             return
         }
         // A preset its own module keeps on every device (a series' pauses): shown, nothing changed in its card.
@@ -375,6 +380,27 @@ ColumnLayout {
         delete copy.since
         delete copy.origin
         tab.edit(copy)
+    }
+
+    // A door from elsewhere: the rows narrowed to what happens (`when`, "" any) and to a few
+    // words, or to one project's rules by its id (`project`), its name searched for once known.
+    property string askedProject: ""
+    function showDoor(when, words, project) {
+        tab.whenFilter = when || ""
+        tab.askedProject = project || ""
+        tab.search(words || "")
+        tab.findProject()
+    }
+    function search(words) {
+        tab.query = words
+        searchField.text = words
+    }
+    function findProject() {
+        const name = tab.askedProject !== "" && tab.view.projects ? tab.view.projects[tab.askedProject] : undefined
+        if (name === undefined)
+            return
+        tab.askedProject = ""
+        tab.search(name)
     }
 
     // A rule to change, or a new one (null), or a draft made elsewhere.
@@ -1033,7 +1059,9 @@ ColumnLayout {
                                     id: wideSwitch
 
                                     objectName: "ruleSwitch"
-                                    // Greyed where it is not pressed here (a rule kept elsewhere).
+                                    // Greyed where it is not pressed here (a rule kept elsewhere); none at all
+                                    // for what is always on with nothing to set (its room kept).
+                                    visible: line.row.fixed !== true
                                     opacity: enabled ? 1 : 0.45
                                     enabled: tab.canSwitch(line.row)
                                     focusPolicy: Qt.NoFocus
@@ -1115,8 +1143,10 @@ ColumnLayout {
                             }
                             Switch {
                                 objectName: "ruleSwitchNarrow"
-                                // Greyed where it is not pressed here (a rule kept elsewhere).
-                                opacity: enabled ? 1 : 0.45
+                                // Greyed where it is not pressed here (a rule kept elsewhere); none at all for
+                                // what is always on with nothing to set, its room kept so that the rows line up.
+                                opacity: line.row.fixed === true ? 0 : enabled ? 1 : 0.45
+                                Accessible.ignored: line.row.fixed === true
                                 enabled: tab.canSwitch(line.row)
                                 Layout.alignment: Qt.AlignTop
                                 focusPolicy: Qt.NoFocus

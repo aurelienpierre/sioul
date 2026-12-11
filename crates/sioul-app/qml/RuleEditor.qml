@@ -764,10 +764,12 @@ SafeDialog {
                 Layout.fillWidth: true
                 spacing: 2
 
+                // A row of what Sioul does by itself with nowhere else to open: its own written
+                // sentence, truer than its parts, then why nothing changes here.
                 Label {
                     objectName: "ruleSentence"
                     Layout.fillWidth: true
-                    text: form.sentence
+                    text: form.row !== null && (form.row.cardNote || "") !== "" ? form.row.sentence : form.sentence
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 16
@@ -782,6 +784,16 @@ SafeDialog {
                     checked: form.draft !== null && (form.row !== null ? form.row.on !== false : form.draft.on !== false)
                     text: form.sioul.text(form.row === null ? "rules-card-on-new" : "rules-card-on")
                     onToggled: form.setOn(checked)
+                }
+                Label {
+                    objectName: "ruleCardNote"
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: form.row !== null ? form.row.cardNote || "" : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: form.theme.muted
                 }
                 // A preset: what is changed here, and what is not.
                 Label {

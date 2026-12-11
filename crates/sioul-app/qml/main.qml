@@ -988,14 +988,15 @@ SioulWindow {
     // A paper letter on its page (LettersPage.qml), its card in view: from
     // the Porch's row, a link, a reminder. Made the first time if need be.
     // The Rules page (RulesPage.qml): where Settings ▸ Rules led before, and every door to it.
-    // `when`: the list narrowed to one trigger ("message/arrives"), or "" for all of them.
-    function showRules(when) {
+    // `when`: the list narrowed to one trigger ("message/arrives"), or "" for all of them; `words`
+    // searched for; `project`: one project's rules, by its id (RulesTab.qml's `showDoor`).
+    function showRules(when, words, project) {
         cardHost.leave()
         window.page = 19
-        if (when)
+        if (when || words || project)
             Qt.callLater(() => {
                 if (window.rulesPage)
-                    window.rulesPage.table.whenFilter = when
+                    window.rulesPage.table.showDoor(when || "", words || "", project || "")
             })
     }
 

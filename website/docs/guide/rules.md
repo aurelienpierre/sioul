@@ -114,10 +114,10 @@ A bar then says how many are chosen, with **Turn on**, **Turn off**, **Duplicate
 The rules that already exist elsewhere in Sioul are rows of the same table, said the same way and marked ↗, so that everything that happens by itself is in one place:
 
 - **a project's routes**, and those that make a task of each message, kept on the project's page;
-- **a budget's mail rules**, the mail that becomes a line of a budget;
+- **a budget's mail rules**, the mail that becomes a line of a budget (no page changed them before they became rules: their row opened their card, saying so);
 - **Mail's filters**, kept in Mail ⚙ ▸ Filters, where their order is kept too;
 - **a topic's senders**, "Always this topic for this sender", kept in Mail ⚙ ▸ Topics.
-- **Sioul's own behaviours kept in their module**: what Sioul does by itself its own way, each said as a rule (the plan that fills your days, the spam filter's moves, new mail told, a repeating task's next turn, an event's reminder…). One with a switch shows it, greyed, and its row opens that setting; one without is always on, part of Sioul, and its row opens nothing, or its details where it has some. Two have their switch on their own row, on until you turn it off: **a bigger task is done with its last step** and **an appointment over sets its preparation aside**.
+- **Sioul's own behaviours kept in their module**: what Sioul does by itself its own way, each said as a rule (the plan that fills your days, the spam filter's moves, new mail told, a repeating task's next turn, an event's reminder…). One with a switch shows it, greyed, and its row opens that setting, marked ↗. One that is always on, with nothing to set anywhere, shows no switch and no ↗: its row opens its card, which says what it does in a sentence and that there is nothing to set. Two have their switch on their own row, on until you turn it off: **a bigger task is done with its last step** and **an appointment over sets its preparation aside**.
 
 Their switch shows whether they are on, greyed: it is turned where they are kept. Their row opens the place that keeps them, where they are changed as before and run as before. Nothing of them is copied into the table.
 

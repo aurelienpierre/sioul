@@ -11336,6 +11336,7 @@ rules-kept-module = Sioul's own, kept by its module: its switch is where this ro
 rules-kept-module-off = It is off in its module.
 rules-kept-own-switch = Sioul's own, kept by its module; its switch is this row's.
 rules-kept-always = Always on, part of Sioul, kept by its module.
+rules-kept-always-card = Always on: part of how Sioul works. Nothing to set.
 rules-kept-details = Its details are where this row leads.
 rules-open-setting = Open its setting
 rules-unknown = Written by a newer Sioul: kept as it is, and not run on this device.
