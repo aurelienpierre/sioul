@@ -1478,7 +1478,10 @@ impl From<Part> for PartView {
             Part::Signature { text } => ("signature", 0, text, Vec::new()),
             Part::Headers { fields } => ("headers", 0, String::new(), fields.into_iter().flat_map(|(n, v)| [n, v]).collect()),
         };
-        PartView { kind, depth, rich: reading::linkify(&text), text, fields }
+        // What the message says reads in paragraphs, a run of blank lines one break; a quote keeps
+        // its lines, which its fold counts.
+        let rich = if kind == "text" { reading::paragraphs(&text) } else { reading::linkify(&text) };
+        PartView { kind, depth, rich, text, fields }
     }
 }
 

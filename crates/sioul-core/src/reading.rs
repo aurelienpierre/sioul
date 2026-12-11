@@ -158,10 +158,13 @@ fn clean_html(html: &str) -> String {
     .collect();
     let removed: HashSet<&str> = ["style", "script", "head", "title"].into_iter().collect();
     let attributes: HashMap<&str, HashSet<&str>> = [("a", ["href"].into_iter().collect())].into_iter().collect();
+    // Outlook's paragraphs, which are its lines (`spacing`), by their one class.
+    let classes: HashMap<&str, HashSet<&str>> = [("p", ["MsoNormal"].into_iter().collect())].into_iter().collect();
     let cleaned = ammonia::Builder::empty()
         .tags(tags)
         .clean_content_tags(removed)
         .tag_attributes(attributes)
+        .allowed_classes(classes)
         // ammonia keeps "lang" and "title" everywhere unless told otherwise.
         .generic_attributes(HashSet::new())
         .url_schemes(["http", "https", "mailto"].into_iter().collect())
@@ -184,7 +187,7 @@ fn clean_html(html: &str) -> String {
     for level in 1..=6 {
         out = out.replace(&format!("<h{level}>"), "<p><b>").replace(&format!("</h{level}>"), "</b></p>");
     }
-    without_spacers(&out).trim().to_string()
+    spacing(&out).trim().to_string()
 }
 
 /// How deep elements may stand in one another in a message's HTML before the
@@ -318,25 +321,223 @@ fn shallow(html: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Spacer blocks and runs of line breaks, which layouts use for room, taken
-/// out in one pass: a block is dropped as its end is written, when nothing
-/// but a space stands in it, so a block left empty by the spacers it held goes
-/// too (`<div><p></p></div>`), and a third line break in a row goes. Done by
-/// replacing them over the whole text until none was left, the work grew with
-/// the square of the nesting: 8,000 empty blocks in one another took seconds.
-fn without_spacers(html: &str) -> String {
-    const EMPTY: [&str; 6] = ["<div></div>", "<div>&nbsp;</div>", "<div> </div>", "<p></p>", "<p>&nbsp;</p>", "<span></span>"];
+/// The blocks that start and end a line of their own.
+const BLOCKS: &[&str] = &["p", "div", "blockquote", "pre", "ul", "ol", "li", "dl", "dt", "dd"];
+
+/// The blocks a reader's style gives a paragraph's space below (Theme.qml,
+/// `spaced`): after one of these, a paragraph break is there already.
+const SPACED_BELOW: &[&str] = &["</p>", "</ul>", "</ol>", "</blockquote>", "</pre>", "</dl>"];
+
+/// What a paragraph break left where nothing else carries it becomes: the
+/// next block gets the paragraph's space above it (`class="gap"`, Theme.qml);
+/// between words, one empty line, which Qt draws one line high only when it
+/// is said to be empty (a bare `<div><br></div>` is two lines in Qt).
+const GAP: &str = " class=\"gap\"";
+const EMPTY_LINE: &str = "<div style=\"-qt-paragraph-type:empty\"><br></div>";
+
+/// Characters that show nothing: spacers' and preheaders' fill.
+fn blank_text(text: &str) -> bool {
+    text.replace("&nbsp;", "").chars().all(|c| c.is_whitespace() || matches!(c, '\u{a0}' | '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' | '\u{34f}' | '\u{ad}'))
+}
+
+/// One element open while the HTML is read (`spacing`).
+struct Open {
+    /// Its name as written out (an Outlook paragraph is written a `div`).
+    name: String,
+    /// Where its start tag begins in what is written: an element with nothing
+    /// to show is taken out back to there as it ends.
+    start: usize,
+    /// Something to show is in it.
+    shown: bool,
+}
+
+/// The spacing of a message's HTML, made calm in one pass, its words never
+/// taken out: elements with nothing to show go (empty paragraphs, spacer
+/// blocks, `<div><br></div>`), a run of them and of line breaks between
+/// blocks becomes one paragraph break, three line breaks or more within a
+/// line become two, a line break that ends a block goes, and nothing empty
+/// stays before the first words or after the last (the room a layout keeps
+/// above its text). An Outlook paragraph (`<p class="MsoNormal">`) is one
+/// line, as Outlook draws it, its empty ones the breaks. Read from ammonia's
+/// output, whose tags are balanced and whose attributes are quoted with `"`.
+/// Done by replacing spacers over the whole text until none was left, the
+/// work grew with the square of the nesting (8,000 empty blocks in one
+/// another took seconds): here each element is taken out at most once, as it
+/// ends, and a paragraph break is written once, before the next words.
+fn spacing(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    // Each piece ends with a ">", the only place a spacer can end.
-    for piece in html.split_inclusive('>') {
-        out.push_str(piece);
-        if let Some(empty) = EMPTY.iter().find(|empty| out.ends_with(*empty)) {
-            out.truncate(out.len() - empty.len());
-        } else if out.ends_with("<br><br><br>") {
-            out.truncate(out.len() - "<br>".len());
+    let mut open: Vec<Open> = Vec::new();
+    // Words were written already: a break before the first words is no break.
+    let mut words = false;
+    // Words since the last block started or ended: a line is under way.
+    let mut in_line = false;
+    // A paragraph break waits for the next words.
+    let mut paragraph = false;
+    // Line breaks within a line wait for the next words: a line's last ones go.
+    let mut breaks = 0usize;
+    // Where what waits is written: before the first tag opened since.
+    let mut mark: Option<usize> = None;
+    let mut rest = html;
+    while !rest.is_empty() {
+        // Words up to the next tag.
+        let lt = rest.find('<').unwrap_or(rest.len());
+        if lt > 0 {
+            let text = &rest[..lt];
+            if !blank_text(text) {
+                write_waiting(&mut out, &mut mark, &mut paragraph, &mut breaks, words);
+                words = true;
+                in_line = true;
+                if let Some(top) = open.last_mut() {
+                    top.shown = true;
+                }
+            }
+            out.push_str(text);
+            rest = &rest[lt..];
+            continue;
+        }
+        // The tag, to its ">" outside quotes.
+        let mut quoted = false;
+        let end = rest
+            .char_indices()
+            .find(|&(_, c)| {
+                if c == '"' {
+                    quoted = !quoted;
+                }
+                c == '>' && !quoted
+            })
+            .map_or(rest.len(), |(at, _)| at + 1);
+        let tag = &rest[..end];
+        rest = &rest[end..];
+        let closing = tag.starts_with("</");
+        let name: String = tag.trim_start_matches(['<', '/']).chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+        let block = BLOCKS.contains(&name.as_str());
+        if closing {
+            let Some(element) = open.pop() else {
+                out.push_str(tag);
+                continue;
+            };
+            let block = BLOCKS.contains(&element.name.as_str());
+            if block {
+                at_boundary(&mut breaks, &mut paragraph, &mut mark);
+                in_line = false;
+            }
+            if element.shown {
+                if let Some(parent) = open.last_mut() {
+                    parent.shown = true;
+                }
+                out.push_str("</");
+                out.push_str(&element.name);
+                out.push('>');
+            } else {
+                // Nothing to show: taken out, start tag and all; a block leaves a break.
+                out.truncate(element.start);
+                if mark.is_some_and(|m| m > element.start) {
+                    mark = Some(element.start);
+                }
+                if block {
+                    paragraph = true;
+                }
+                if (paragraph || breaks > 0) && mark.is_none() {
+                    mark = Some(element.start);
+                }
+            }
+            continue;
+        }
+        match name.as_str() {
+            "br" => {
+                if in_line {
+                    breaks += 1;
+                } else {
+                    // A line break where no line is under way is an empty line.
+                    paragraph = true;
+                }
+                if mark.is_none() {
+                    mark = Some(out.len());
+                }
+            }
+            "hr" | "img" => {
+                // A rule parts what is around it already.
+                if name == "hr" {
+                    breaks = 0;
+                    paragraph = false;
+                    mark = None;
+                }
+                write_waiting(&mut out, &mut mark, &mut paragraph, &mut breaks, words);
+                words = true;
+                in_line = name == "img";
+                if let Some(top) = open.last_mut() {
+                    top.shown = true;
+                }
+                out.push_str(tag);
+            }
+            _ if VOID.contains(&name.as_str()) || tag.ends_with("/>") => out.push_str(tag),
+            _ => {
+                if block {
+                    at_boundary(&mut breaks, &mut paragraph, &mut mark);
+                    in_line = false;
+                }
+                if (paragraph || breaks > 0) && mark.is_none() {
+                    mark = Some(out.len());
+                }
+                let start = out.len();
+                // Outlook's lines: a paragraph of its own each, without the space after.
+                let outlook = name == "p" && tag.contains("class=\"MsoNormal\"");
+                let written = if outlook { "div".to_string() } else { name.clone() };
+                if outlook || tag.contains(" class=") {
+                    out.push('<');
+                    out.push_str(&written);
+                    out.push('>');
+                } else {
+                    out.push_str(tag);
+                }
+                open.push(Open { name: written, start, shown: false });
+            }
         }
     }
     out
+}
+
+/// A block starts or ends (`spacing`): the line breaks that ended the line
+/// before it go, two or more of them an empty line, which waits for the next
+/// words as a paragraph break (its place kept from the next tag on).
+fn at_boundary(breaks: &mut usize, paragraph: &mut bool, mark: &mut Option<usize>) {
+    if *breaks > 0 {
+        // Breaks gather only within a line, after words that wrote what waited before them.
+        *paragraph = *breaks >= 2;
+        *mark = None;
+    }
+    *breaks = 0;
+}
+
+/// What waits before words about to be written (`spacing`): a paragraph
+/// break, or the line breaks within the line, at the place kept for them.
+fn write_waiting(out: &mut String, mark: &mut Option<usize>, paragraph: &mut bool, breaks: &mut usize, words: bool) {
+    let at = mark.take().unwrap_or(out.len()).min(out.len());
+    if words && *paragraph {
+        // The last block that ended, through the layout's blocks around it.
+        let mut before = out[..at].trim_end();
+        while let Some(inner) = before.strip_suffix("</div>") {
+            before = inner.trim_end();
+        }
+        if !SPACED_BELOW.iter().any(|end| before.ends_with(end)) {
+            // The next block takes the space above it; between words, an empty line.
+            let next = &out[at..];
+            let tag_end = next.find('>').unwrap_or(0);
+            let opens_block = next.starts_with('<') && !next.starts_with("</") && {
+                let name: String = next[1..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+                BLOCKS.contains(&name.as_str()) && !next[..tag_end].contains(' ')
+            };
+            if opens_block {
+                out.insert_str(at + tag_end, GAP);
+            } else {
+                out.insert_str(at, EMPTY_LINE);
+            }
+        }
+    } else if words && *breaks > 0 {
+        out.insert_str(at, &"<br>".repeat((*breaks).min(2)));
+    }
+    *paragraph = false;
+    *breaks = 0;
 }
 
 /// Plain text as HTML: escaped, its web links clickable and shown by their site
@@ -359,6 +560,32 @@ pub fn linkify(text: &str) -> String {
         }
         out.push_str(&escape(rest));
     }
+    out
+}
+
+/// A plain text message's own words as HTML paragraphs: its blank lines part
+/// them, a run of them one break, none before the first words or after the
+/// last; within a paragraph its lines are kept, its links made (`linkify`).
+/// The reader gives a paragraph the app's own space below it, as HTML mail's.
+pub fn paragraphs(text: &str) -> String {
+    fn flush(lines: &mut Vec<&str>, out: &mut String) {
+        if !lines.is_empty() {
+            out.push_str("<p>");
+            out.push_str(&linkify(&lines.join("\n")));
+            out.push_str("</p>");
+            lines.clear();
+        }
+    }
+    let mut out = String::with_capacity(text.len() + 64);
+    let mut lines: Vec<&str> = Vec::new();
+    for line in text.split('\n') {
+        if line.trim().is_empty() {
+            flush(&mut lines, &mut out);
+        } else {
+            lines.push(line.trim_end());
+        }
+    }
+    flush(&mut lines, &mut out);
     out
 }
 
@@ -840,6 +1067,13 @@ mod tests {
     }
 
     #[test]
+    fn plain_text_reads_in_paragraphs() {
+        assert_eq!(paragraphs("\n\nHello Sam,\n\n\n\nYour parcel left.\nIt arrives Friday: https://parcels.example.net/t\n\n\n"), "<p>Hello Sam,</p><p>Your parcel left.<br>It arrives Friday: <a href=\"https://parcels.example.net/t\">parcels.example.net/…</a></p>");
+        assert_eq!(paragraphs("   \n\t\n"), "");
+        assert_eq!(paragraphs("a < b"), "<p>a &lt; b</p>");
+    }
+
+    #[test]
     fn plain_text_stays_text() {
         assert_eq!(kinds(&parts("Hello.\nDe toute façon: rien.\nSee you.")), ["text"]);
         assert_eq!(file_name(Some("../../etc/passwd"), 0), "passwd");
@@ -856,14 +1090,67 @@ mod tests {
 
     #[test]
     fn spacers_go_in_one_pass() {
-        assert_eq!(without_spacers("<div><p></p><span></span> </div>x"), "x");
-        assert_eq!(without_spacers("<div><div>&nbsp;</div></div><p>&nbsp;</p>"), "");
-        assert_eq!(without_spacers("a<br><br><br><br><br>b"), "a<br><br>b");
-        assert_eq!(without_spacers("<br><div></div><br><br>"), "<br><br>");
-        assert_eq!(without_spacers("<div>x</div><div>  </div><p>y</p>"), "<div>x</div><div>  </div><p>y</p>");
-        // A spacer split by the end of a run of breaks, and one with words around it.
-        assert_eq!(without_spacers("<div><br><br><br></div>"), "<div><br><br></div>");
-        assert_eq!(without_spacers("x<span></span>y"), "xy");
+        assert_eq!(spacing("<div><p></p><span></span> </div>x"), "x");
+        assert_eq!(spacing("<div><div>&nbsp;</div></div><p>&nbsp;</p>"), "");
+        assert_eq!(spacing("a<br><br><br><br><br>b"), "a<br><br>b");
+        assert_eq!(spacing("<br><div></div><br><br>"), "");
+        assert_eq!(spacing("<div><br><br><br></div>"), "");
+        assert_eq!(spacing("x<span></span>y"), "xy");
+        // A break at a block's end goes; two are an empty line, which the next block's space says.
+        assert_eq!(spacing("<div>a<br></div><div>b</div>"), "<div>a</div><div>b</div>");
+        assert_eq!(spacing("<div>a<br><br></div><div>b</div>"), "<div>a</div><div class=\"gap\">b</div>");
+        // After a paragraph, its own space is the break.
+        assert_eq!(spacing("<p>x</p><div>  </div><div><br></div><p>y</p>"), "<p>x</p><p>y</p>");
+        assert_eq!(spacing("<div>x</div><div>  </div><p>y</p>"), "<div>x</div><p class=\"gap\">y</p>");
+        // Between words, one empty line, said empty so that Qt draws it one line high.
+        assert_eq!(spacing("<div>a<div><br></div>b</div>"), format!("<div>a{EMPTY_LINE}b</div>"));
+        // Invisible fill is no text; a rule is something to show.
+        assert_eq!(spacing("<div>\u{200c}&nbsp;\u{a0}</div><hr><div>a</div>"), "<hr><div>a</div>");
+    }
+
+    /// Mail's own shapes (11 December 2026): Outlook's paragraphs, a layout
+    /// table with spacer rows, Gmail's lines with `<div><br></div>` between
+    /// paragraphs. Nothing empty before the first words (the gap above a
+    /// bank's notice), one break for a run, and every word kept.
+    #[test]
+    fn mail_s_spacing_is_calm_and_keeps_every_word() {
+        // The words of some HTML, its tags and its spaces aside.
+        let words = |html: &str| -> String {
+            let mut text = String::new();
+            let mut inside = false;
+            for c in html.chars() {
+                match c {
+                    '<' => {
+                        inside = true;
+                        text.push(' ');
+                    }
+                    '>' => inside = false,
+                    c if !inside => text.push(c),
+                    _ => {}
+                }
+            }
+            text.replace("&nbsp;", " ").replace('\u{a0}', " ").split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        let outlook = "<html><body><div class=WordSection1><p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoNormal>Bonjour Madame,<o:p></o:p></p>\
+            <p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoNormal>Votre relev\u{e9} est pr\u{ea}t.<o:p></o:p></p>\
+            <p class=MsoNormal>Il est en ligne.<o:p></o:p></p><p class=MsoNormal><o:p>&nbsp;</o:p></p></div></body></html>";
+        let safe = safe_html(outlook);
+        assert_eq!(safe.main, "<div><div>Bonjour Madame,</div><div class=\"gap\">Votre relev\u{e9} est pr\u{ea}t.</div><div>Il est en ligne.</div></div>");
+        let table = "<table width=600><tr><td height=40>&nbsp;</td></tr><tr><td><img src=\"https://news.example.org/logo.png\"></td></tr>\
+            <tr><td style=\"line-height:24px\"><p style=\"margin:0 0 18px\">Hello Sam,</p></td></tr><tr><td height=30><br></td></tr>\
+            <tr><td><p>Your parcel is on its way.</p><p>&nbsp;</p><p>&nbsp;</p><p>Track it <a href=\"https://parcels.example.net/t\">here</a>.</p></td></tr>\
+            <tr><td height=60>&nbsp;</td></tr></table>";
+        let safe = safe_html(table);
+        assert!(safe.main.starts_with("<div><div><div><p>Hello Sam,</p>"), "{}", safe.main);
+        assert!(safe.main.contains("<p>Your parcel is on its way.</p><p>Track it"), "{}", safe.main);
+        assert!(!safe.main.contains("gap") && !safe.main.contains("<br>") && !safe.main.contains("&nbsp;"), "{}", safe.main);
+        let gmail = "<div dir=\"ltr\"><div><br></div><div>Hi Ana,</div><div><br></div><div><br></div><div><br></div><div>Thursday works.</div>\
+            <div>See you then.<br><br><br><br>Lou</div><div><br></div><div><br></div></div>";
+        let safe = safe_html(gmail);
+        assert_eq!(safe.main, "<div><div>Hi Ana,</div><div class=\"gap\">Thursday works.</div><div>See you then.<br><br>Lou</div></div>");
+        for html in [outlook, table, gmail] {
+            assert_eq!(words(&safe_html(html).main), words(html), "every word kept");
+        }
     }
 
     /// How long a pass may take over one of the texts below (64 to 176 KB, made

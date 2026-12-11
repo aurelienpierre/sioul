@@ -161,6 +161,12 @@ QtObject {
     property int readingSize: 16
     // Line height, as a multiple of the font's (1.5 reads more easily than Qt's 1.0).
     property real readingSpacing: 1.5
+    // Long text as it is read in place (a message's body, a note's or a task's notes
+    // shown, not edited): the reading spacing a quarter of a line tighter (1.25 for 1.5,
+    // never under 1.15), and a paragraph's space below it half a line of its type
+    // (docs/looks.md, "Long text").
+    readonly property real bodySpacing: Math.max(1.15, theme.readingSpacing - 0.25)
+    readonly property int paragraphGap: Math.round(theme.readingSize * 0.5)
 
     // Each kind of thing by its icon, wherever things are listed.
     readonly property var kindIcons: ({
@@ -225,10 +231,19 @@ QtObject {
         return name !== "" && theme.ownColourIcons.indexOf(name) >= 0
     }
 
-    // Rich text with its lines spaced: Qt's text documents take line-height from a style sheet.
+    // Rich text with its lines and paragraphs spaced as long text is read (`bodySpacing`,
+    // `paragraphGap`): Qt's text documents take them from a style sheet. Qt gives a
+    // paragraph and a list 12 pixels above and below of its own, and draws `<div><br></div>`
+    // two lines high: a message's HTML comes here with its empty blocks taken out, and a
+    // paragraph break that no paragraph carries said as `class="gap"` on the next block
+    // (reading.rs, `spacing`), which takes a paragraph's space above it.
     function spaced(html) {
-        const height = Math.round(theme.readingSpacing * 100)
-        return "<style>p, li, blockquote, pre, td, h1, h2, h3, h4, div { line-height: " + height + "%; }</style>" + html
+        const height = Math.round(theme.bodySpacing * 100)
+        const gap = theme.paragraphGap
+        return "<style>p, li, blockquote, pre, td, h1, h2, h3, h4, div { line-height: " + height + "%; }"
+            + " p, ul, ol, dl, blockquote, pre { margin-top: 0px; margin-bottom: " + gap + "px; }"
+            + " li { margin-top: 0px; margin-bottom: 0px; }"
+            + " .gap { margin-top: " + gap + "px; }</style>" + html
     }
 
     // Fixed-width type: "monospace" names a font on Linux only; Windows and macOS have their own.

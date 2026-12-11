@@ -75,7 +75,7 @@ A message opens on the right; the folders fold away while you read.
 
 A message that borrows the name of a bank, a public service or your own domain, even written with lookalike letters, is set aside as well. The shield beside the sender says it alone, with no word beside the address: hovering over it shows its word and each check, and a screen reader reads them ([how a sender is checked](#how-a-sender-is-checked)).
 
-**Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text and links, and nothing else: no pictures, no styles, no scripts. Nothing loads from the network and nothing runs, so no tracking picture learns that you opened the message. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed.
+**Then its text, shown safely.** HTML mail keeps its paragraphs, lists, bold text and links, and nothing else: no pictures, no styles, no scripts. Nothing loads from the network and nothing runs, so no tracking picture learns that you opened the message. It reads with Sioul's own spacing, the lines a little closer than in a note you edit: the sender's line heights, empty lines and spacer blocks are left out, never a word, so a bank's notice and a friend's message look alike and the text starts at the top. Earlier messages that a reply quotes are folded under **Show the earlier messages**; a signature is dimmed.
 
 **Every link says where it goes before it opens**: its site in bold and its full address, under the message, while the pointer is on it. On a touch screen, the first tap shows the address and the second opens it. Only web and mail links open; a mail link opens a new message in Sioul, to that address alone.
 
