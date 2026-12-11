@@ -2317,13 +2317,20 @@ Item {
         return marks.concat([row.who, checked, row.subject]).concat(page.rowMarkWords(row)).concat([page.rowWord(row), row.time]).filter(t => !!t).join(", ")
     }
 
-    // A row's own data: the mailbox's ListModel gives its roles, a folder's
-    // array its object (`modelData`).
-    // A delegate on its way out (its list given other rows) may have none: an
-    // empty row then, so that its bindings read nothing amiss.
+    // A row's own data, as a plain object: a folder's array gives its object
+    // (`modelData`); the mailbox's ListModel its roles, copied here, each read so
+    // that a role changed in place makes the copy again. Never the model's own
+    // object kept: a `var` holding one reads null once the list lets it go, and
+    // the row's bindings with it. A delegate on its way out: an empty row.
     function rowItemOf(model) {
-        const row = model && model.key !== undefined ? model : model ? model.modelData : null
-        return row ? row : page.noRow
+        if (!model)
+            return page.noRow
+        if (model.key === undefined)
+            return model.modelData ? model.modelData : page.noRow
+        const row = {}
+        for (const role in page.noRow)
+            row[role] = model[role] === undefined ? page.noRow[role] : model[role]
+        return row
     }
 
     readonly property var noRow: ({ key: "", keys: "", uri: "", account: "", folder: "", role: "", who: "", address: "", subject: "", day: "", time: "", unread: false, read: false, flagged: false, answered: false, attachments: false, hostile: false, trust_level: "own", trust: "", checks: "", spam: "", flag: "", marks: "", server: false, place: "", topic: "", topic_id: "", topic_why: "", topic_from: "", thread: "", size: 1, member: false, face: "", undelivered: "" })
