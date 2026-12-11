@@ -31,6 +31,9 @@
 // writes it through the core's store; the dialog stays open, saying why,
 // when the store refuses it. Made the first time it opens (RulesTab.qml,
 // and main.qml for "Make a rule from this…").
+// A face opens it with a scope (`editScoped`): a fixed type of what happens
+// (a project's mail) or a fixed action (a notice), each hidden once fixed and
+// always in the rule saved; the sentence above says the whole rule as ever.
 
 pragma ComponentBehavior: Bound
 
@@ -76,10 +79,14 @@ SafeDialog {
     readonly property string step: form.draft !== null && form.draft.when.event === "" && !form.viewOnly ? "start" : "rule"
     // The object chosen in the first step, whose events are shown ("" none yet).
     property string pickedType: ""
+    // A face's scope (`editScoped`): the type of what happens ("" any), and the action ({type,
+    // action}, null any), fixed and hidden; reset by every opening without one.
+    property string fixedType: ""
+    property var fixedAction: null
     // What a new rule can start from, found off the window's thread: {messages: [{key, subject, from, day}], presets}.
     property var offered: ({ messages: [], presets: [] })
     // The presets the fold offers: all of them, or those of the type chosen.
-    readonly property var presetsHere: (form.offered.presets || []).filter(p => form.pickedType === "" || p.type === form.pickedType)
+    readonly property var presetsHere: form.fixedAction !== null ? [] : (form.offered.presets || []).filter(p => form.pickedType === "" || p.type === form.pickedType)
     property bool startsLooking: false
     // A few words to find a message by, and the messages they find (a dozen at most).
     property string find: ""
@@ -148,6 +155,8 @@ SafeDialog {
     // A rule to change (its JSON as the list gives it), or a draft to fill (a
     // message's example, `rulesFromMessage`); none for a new one.
     function edit(rule, viewOnly, row) {
+        form.fixedType = ""
+        form.fixedAction = null
         form.viewOnly = viewOnly === true
         form.row = row || null
         form.catalogue = JSON.parse(form.sioul.rulesCatalogue() || "null") || { types: [] }
@@ -175,6 +184,25 @@ SafeDialog {
         form.alsoPast = false
         form.changed()
         form.open()
+    }
+
+    // A rule within a face's scope ({type, action: {type, action}}): the type of what happens or the
+    // action fixed, hidden from the card, and kept in the rule whatever else changes.
+    function editScoped(rule, scope, row) {
+        form.edit(rule, false, row)
+        form.fixedType = scope && scope.type ? scope.type : ""
+        form.fixedAction = scope && scope.action ? { type: scope.action.type, action: scope.action.action } : null
+        if (form.fixedType !== "" && form.draft.when.type === "")
+            form.pickedType = form.fixedType
+        form.applyScope()
+        form.changed()
+    }
+    // The fixed parts put back in the draft: an action kept with its parameters while it is the one fixed.
+    function applyScope() {
+        if (!form.draft)
+            return
+        if (form.fixedAction !== null && (form.draft.then.type !== form.fixedAction.type || form.draft.then.action !== form.fixedAction.action))
+            form.draft.then = { type: form.fixedAction.type, action: form.fixedAction.action, with: {} }
     }
 
     // A new rule: nothing chosen yet, not even what it watches (its first step asks).
@@ -220,6 +248,7 @@ SafeDialog {
             return
         }
         form.draft = draft
+        form.applyScope()
         form.changed()
     }
 
@@ -344,6 +373,9 @@ SafeDialog {
     }
     // An action that cannot follow the new "when" is let go: the person chooses again.
     function dropUnfollowing() {
+        // A face's action stays: it is what the face is about.
+        if (form.fixedAction !== null)
+            return
         const then = form.draft.then
         const chosen = form.actions.find(a => a.type === then.type && a.action === then.action)
         if (chosen && !form.follows(chosen))
@@ -418,6 +450,9 @@ SafeDialog {
     }
 
     function save() {
+        form.applyScope()
+        if (form.fixedType !== "" && form.draft.when.type !== form.fixedType)
+            return
         const answer = JSON.parse(form.sioul.saveRule(JSON.stringify(form.draft), form.alsoPast) || "{}")
         if (answer.error) {
             form.refused = answer.error
@@ -530,7 +565,8 @@ SafeDialog {
                     // The objects, under their groups. On a phone, until one is chosen.
                     ColumnLayout {
                         objectName: "ruleObjects"
-                        visible: !form.narrow || form.pickedType === ""
+                        // A face's type: what can happen to it alone.
+                        visible: form.fixedType === "" && (!form.narrow || form.pickedType === "")
                         Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: form.narrow
                         Layout.preferredWidth: form.narrow ? -1 : 220
@@ -611,7 +647,7 @@ SafeDialog {
                         // On a phone: back to the objects.
                         Button {
                             objectName: "ruleObjectsBack"
-                            visible: form.narrow
+                            visible: form.narrow && form.fixedType === ""
                             flat: true
                             text: "‹  " + form.sioul.text("rules-other-objects")
                             onClicked: form.pickedType = ""
@@ -841,6 +877,7 @@ SafeDialog {
                         sioul: form.sioul
                         theme: form.theme
                         objectName: "ruleType"
+                        visible: form.fixedType === ""
                         Layout.fillWidth: true
                         // Only what can happen: a type is chosen for its events (Sioul itself has none).
                         things: (form.catalogue.types || []).filter(t => (t.events || []).length > 0).map(t => ({ id: t.id, name: t.name, available: t.events.some(e => e.available) }))
@@ -974,6 +1011,7 @@ SafeDialog {
                     sioul: form.sioul
                     theme: form.theme
                     objectName: "ruleAction"
+                    visible: form.fixedAction === null
                     enabled: !form.viewOnly
                     Layout.fillWidth: true
                     things: form.actionsHere.map(a => ({ id: a.type + "/" + a.action, name: form.actionName(a), available: a.available, section: form.groupName(a.group) }))

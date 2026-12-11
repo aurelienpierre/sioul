@@ -1938,6 +1938,59 @@ Item {
             form.close()
         }
 
+        // A face's editor with its action fixed (a notice, a project's filing): no choice of what it
+        // does, which stays through a change of what happens; saved, the rule holds it.
+        function test_the_editor_with_a_fixed_action() {
+            tab.edit(null)
+            const form = editor()
+            tryVerify(() => form !== null && form.opened)
+            form.editScoped(null, { action: { type: "message", action: "tie-to-project" } })
+            compare(form.step, "start")
+            verify(!find(form.contentItem, "ruleStartPresets").visible, "no preset replaces what the face is about")
+            form.chooseWhen("message", "arrives")
+            compare(form.step, "rule")
+            verify(!find(form.contentItem, "ruleAction").visible, "what it does is fixed: not asked")
+            verify(find(form.contentItem, "ruleType").visible, "what happens is still chosen")
+            compare([form.draft.then.type, form.draft.then.action].join("/"), "message/tie-to-project")
+            form.setAction("none", "tell")
+            form.setParam("project", "taxes")
+            form.save()
+            const sent = calls("saveRule")
+            compare(sent.length, 1)
+            compare([sent[0].rule.when.type, sent[0].rule.then.type, sent[0].rule.then.action].join("|"), "message|message|tie-to-project", "the fixed action saved, nothing else")
+            // Opened again without a scope: everything can be chosen.
+            tab.edit(null)
+            tryVerify(() => form.opened)
+            compare(form.fixedAction, null)
+            form.chooseWhen("message", "arrives")
+            verify(find(form.contentItem, "ruleAction").visible)
+            form.close()
+        }
+
+        // A face's editor with its type fixed (a project's mail): the card asks only what happens to
+        // that thing, never which thing; saved, the rule watches it.
+        function test_the_editor_with_a_fixed_type() {
+            tab.edit(null)
+            const form = editor()
+            tryVerify(() => form !== null && form.opened)
+            form.editScoped(null, { type: "message" })
+            compare(form.step, "start")
+            compare(form.pickedType, "message")
+            verify(!find(form.contentItem, "ruleObjects").visible, "no other thing offered")
+            verify(!find(form.contentItem, "ruleObjectsBack").visible)
+            verify(find(form.contentItem, "ruleHappens:arrives").visible)
+            mouseClick(find(form.contentItem, "ruleHappens:arrives"))
+            compare(form.step, "rule")
+            verify(!find(form.contentItem, "ruleType").visible, "the thing is fixed: not asked")
+            verify(find(form.contentItem, "ruleEvent").visible)
+            verify(find(form.contentItem, "ruleAction").visible, "what it does is yours")
+            form.setAction("message", "tie-to-project")
+            form.setParam("project", "taxes")
+            form.save()
+            compare(calls("saveRule")[0].rule.when.type, "message")
+            form.close()
+        }
+
         // On a phone, the presets are a drop-down, ★ before the name of one that is already yours.
         function test_the_presets_drop_down_on_a_phone() {
             tab.add()
