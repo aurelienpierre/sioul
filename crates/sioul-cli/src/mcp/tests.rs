@@ -981,10 +981,21 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     assert!(listed.to_string().contains(&own), "held to an open project: {listed}");
     let _ = std::fs::remove_file(closed_outside);
 
-    // A draft's preview acts from now, as the same rule saved does.
-    let draft = call(&mut server, "preview_rule", json!({"rule": {"when": held, "then": tell}}));
+    // A draft's preview acts from now, as the same rule saved does. The tests share one
+    // home and run in parallel: another test may write a task between the two previews
+    // (notes_reach_agents_masked renames one, 11 December 2026), so a pair that differs is
+    // asked again; a real difference differs every time.
     let fresh = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": held, "then": tell}}));
-    let saved = call(&mut server, "preview_rule", json!({"id": fresh["structuredContent"]["id"]}));
+    let (mut draft, mut saved) = (json!(null), json!(null));
+    for _ in 0..3 {
+        draft = call(&mut server, "preview_rule", json!({"rule": {"when": held, "then": tell}}));
+        saved = call(&mut server, "preview_rule", json!({"id": fresh["structuredContent"]["id"]}));
+        if draft["structuredContent"]["changed"] == saved["structuredContent"]["changed"]
+            && draft["structuredContent"]["left_alone"] == saved["structuredContent"]["left_alone"]
+        {
+            break;
+        }
+    }
     assert_eq!(draft["isError"], false, "{draft}");
     assert_eq!(saved["isError"], false, "{saved}");
     assert_eq!(draft["structuredContent"]["changed"], saved["structuredContent"]["changed"], "{draft} {saved}");
