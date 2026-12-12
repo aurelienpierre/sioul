@@ -32,6 +32,8 @@ ColumnLayout {
     signal changed
     // "Move…" on a card: the page asks where it goes (its state, a folder of the person's own).
     signal moveWanted(var letter)
+    // A letter written in Sioul asked open in the letters' editor (LetterEditor.qml).
+    signal writeWanted(string id)
 
     // A scan chosen on this computer, copied into the folder (the New menu's
     // "A paper letter (scan)…" too); without a folder, where to choose one.
@@ -183,6 +185,13 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
+                    Button {
+                        objectName: "letterEdit"
+                        visible: card.modelData.written === true
+                        highlighted: true
+                        text: section.sioul.text("letters-edit")
+                        onClicked: section.writeWanted(card.modelData.id)
+                    }
                     Button {
                         text: section.sioul.text("letters-scan")
                         // Its path made an address: a "#" or "%" in a scan's name stays in it; Windows' paths too.

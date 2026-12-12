@@ -205,6 +205,7 @@ mod offices;
 mod ledger;
 mod leave;
 mod letters;
+mod writing;
 mod livesound;
 mod map;
 // Microsoft's mail signed in on Microsoft's page (docs/microsoft.md).
