@@ -2087,7 +2087,8 @@ pub(crate) fn check_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: u
         Mark::Open => "note-ticked-open",
     };
     let (uid, was, words) = (uid.to_string(), ticked.was, ticked.words.clone());
-    mail::offer_back(qt, shared, say(word, &[("item", ticked.words)]), move |qt, shared| {
+    // Quietly: offering Undo makes nothing again (`offer_back` would make the Porch and the mailbox again).
+    mail::offer_back_quietly(qt, shared, say(word, &[("item", ticked.words)]), move |qt, shared| {
         crate::taskwrites::check(qt, shared, &uid, line, was.id(), &words, true);
         String::new()
     });
@@ -3870,6 +3871,31 @@ mod tests {
         forget_ticked(&shared, sioul_core::timeline::written());
         assert!(shared.ticked.lock().unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// Regression (the task card, 12 December 2026): nothing on a tick's
+    /// path asks a view to be made again. Its writer takes no window
+    /// (`check_written`), its Undo is offered quietly (`offer_back` makes the
+    /// Porch, the budgets, the accounts and the mailbox again, twice), and
+    /// the quiet offer itself asks none of them. Read from the sources, as
+    /// these paths run on the window's own threads.
+    #[test]
+    fn a_tick_asks_no_view_to_be_made_again() {
+        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
+        let body = |text: &str, head: &str| {
+            let at = text.find(head).unwrap_or_else(|| panic!("{head}"));
+            text[at..].split("\n}\n").next().unwrap().to_string()
+        };
+        let work = source("work.rs");
+        let mail = source("mail.rs");
+        let views = ["show_work(", "show_pim(", "show_agenda(", "show(qt", "show(&qt", "relay_today(", "schedule("];
+        for (head, text) in [("pub(crate) fn check_written(", body(&work, "pub(crate) fn check_written(")), ("pub(crate) fn check_said(", body(&work, "pub(crate) fn check_said(")), ("pub(crate) fn offer_back_quietly(", body(&mail, "pub(crate) fn offer_back_quietly("))] {
+            for view in views {
+                assert!(!text.contains(view), "{head} asks {view}:\n{text}");
+            }
+        }
+        assert!(body(&work, "pub(crate) fn check_said(").contains("mail::offer_back_quietly("), "the tick's Undo offered quietly");
+        assert!(!body(&work, "pub(crate) fn check_written(").contains("qt"), "the writer takes no window");
     }
 
     /// The agenda's zoom (an hour's height) is kept on this device with the
