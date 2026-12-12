@@ -36,6 +36,15 @@ Item {
 
         // How often each view was read.
         property var reads: ({})
+        // The bank's accounts (none unless a test gives some), and the clipboard.
+        property var accounts: []
+        property var copied: []
+        property string status: ""
+
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
 
         function read(what) {
             const next = Object.assign({}, mock.reads)
@@ -57,7 +66,7 @@ Item {
         }
         function bank() {
             mock.read("bank")
-            return JSON.stringify({ store: true, problem: "", accounts: [], balance: "", budgets: [], findings: [], reserves: [] })
+            return JSON.stringify({ store: true, problem: "", accounts: mock.accounts, balance: "", budgets: [], findings: [], reserves: [] })
         }
         function papers() {
             mock.read("papers")
@@ -168,6 +177,36 @@ Item {
         function test_papers_and_persons_reach_the_papers_page() {
             heard(papersComponent, "papers", () => mock.papersChanged())
             heard(papersComponent, "papers", () => mock.personsChanged())
+        }
+
+        // An account's name copies as it shows, its number masked as it is; its balance as an
+        // amount (CopyText.qml, 12 December 2026). Invented account.
+        function test_an_account_copies_as_it_shows() {
+            mock.copied = []
+            mock.accounts = [{ id: "acc-1", kind: "current", title: "Everyday account ••• 0189", balance: "€1,204.50", fresh: [], payout: "", fills: [], floor_text: "", topped_up_by: [], top_ups: [], two_accounts: false, unplaced: 0, movements: [] }]
+            try {
+                const view = test.createTemporaryObject(bankComponent, root)
+                test.waitForRendering(view)
+                const all = (item, name, out) => {
+                    out = out || []
+                    for (const kid of item.children || []) {
+                        if (kid.objectName === name)
+                            out.push(kid)
+                        all(kid, name, out)
+                    }
+                    return out
+                }
+                const name = all(view, "bankAccountName")[0]
+                verify(name !== undefined)
+                compare([name.kind, name.copied], ["account", "Everyday account ••• 0189"])
+                name.value = "FR7630006000011234567890189"
+                compare(name.copied, "Everyday account ••• 0189", "never the whole number, whatever it is given")
+                name.copy(name.copied)
+                compare(mock.copied, ["Everyday account ••• 0189"])
+                compare(all(view, "bankBalance")[0].kind, "amount")
+            } finally {
+                mock.accounts = []
+            }
         }
 
         function test_projects_reach_the_time_page() {

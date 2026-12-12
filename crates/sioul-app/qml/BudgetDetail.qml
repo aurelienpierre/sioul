@@ -78,14 +78,16 @@ ColumnLayout {
             text: "◂  " + detail.sioul.text("budget-back")
             onClicked: detail.back()
         }
-        Label {
+        // Its name and period, selected and copied (CopyText.qml), as its words below.
+        CopyText {
+            objectName: "budgetTitle"
             visible: !detail.narrow
             Layout.fillWidth: true
+            sioul: detail.sioul
+            theme: detail.theme
             text: detail.shown ? detail.shown.card.title + "  ·  " + detail.shown.period_title : ""
-            textFormat: Text.PlainText
             font.pixelSize: 20
-            elide: Text.ElideRight
-            color: detail.theme.text
+            wrapMode: TextEdit.Wrap
         }
         Item {
             visible: detail.narrow
@@ -122,14 +124,14 @@ ColumnLayout {
         }
     }
 
-    Label {
+    CopyText {
         visible: detail.narrow
         Layout.fillWidth: true
+        sioul: detail.sioul
+        theme: detail.theme
         text: detail.shown ? detail.shown.card.title + "  ·  " + detail.shown.period_title : ""
-        textFormat: Text.PlainText
         font.pixelSize: 20
-        wrapMode: Text.Wrap
-        color: detail.theme.text
+        wrapMode: TextEdit.Wrap
     }
 
     // The budget in words: what is paid, what is still to come, what is
@@ -137,24 +139,25 @@ ColumnLayout {
     Repeater {
         model: detail.shown ? detail.shown.card.words : []
 
-        delegate: Label {
+        delegate: CopyText {
             required property string modelData
 
+            objectName: "budgetWords"
             Layout.fillWidth: true
+            sioul: detail.sioul
+            theme: detail.theme
             text: modelData
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: detail.theme.text
+            wrapMode: TextEdit.Wrap
         }
     }
-    Label {
+    CopyText {
         visible: detail.shown !== null && detail.shown.card.verdict !== ""
         Layout.fillWidth: true
+        sioul: detail.sioul
+        theme: detail.theme
         text: detail.shown ? detail.shown.card.verdict : ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         font.weight: Font.DemiBold
-        color: detail.theme.text
     }
     // What it is for, which says the hours it is in view; changed in its form ("Edit").
     Label {

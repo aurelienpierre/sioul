@@ -62,6 +62,13 @@ Item {
         property var otherLines: null
 
         property string status: ""
+        // What was put on the clipboard.
+        property var copied: []
+
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
         property var asked: []
         property var changes: []
         property var made: []
@@ -466,6 +473,31 @@ Item {
             tab.closeForms()
             tab.menuOf(root.rows[0])
             tryVerify(() => overlay(tab, "invoiceMenuDiscard")[0].visible, 3000, "a draft of this Sioul keeps its Discard")
+            tab.closeForms()
+        }
+
+        // An invoice's words select and copy (CopyText.qml): its title, its total, each
+        // payment and line; its row's menu copies its number, a draft's has none.
+        function test_an_invoice_s_words_copy() {
+            mock.copied = []
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openInvoice("2026-013")
+            tryVerify(() => named(tab, "invoicePane")[0].visible, 2000)
+            const title = shown(tab, "invoicePaneTitle")[0]
+            verify(title.readOnly && title.selectByMouse)
+            compare(title.text, "Invoice No. 2026-013")
+            compare(shown(tab, "invoiceLineAmount").map(a => [a.kind, a.text]), [["amount", "€500"], ["amount", "€100"]])
+            const payment = shown(tab, "invoicePayment")[0]
+            payment.copy(payment.copied)
+            compare(mock.copied, ["€399.50 received on 20 October 2026, by transfer"])
+            tab.menuOf(root.rows[2])
+            tryVerify(() => overlay(tab, "invoiceMenuCopyNumber").length === 1 && overlay(tab, "invoiceMenuCopyNumber")[0].visible, 3000)
+            overlay(tab, "invoiceMenuCopyNumber")[0].triggered()
+            compare(mock.copied[1], "2026-013")
+            compare(mock.status, "ui-copied")
+            tab.closeForms()
+            tab.menuOf(root.rows[0])
+            tryVerify(() => !overlay(tab, "invoiceMenuCopyNumber")[0].visible, 3000, "a draft has no number yet")
             tab.closeForms()
         }
 

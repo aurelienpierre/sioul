@@ -1428,13 +1428,14 @@ Item {
                                     }
                                 }
                                 // As a client: its profile, what its invoices print; a draft invoice for it.
-                                Label {
+                                CopyText {
                                     objectName: "contactClientProfile"
                                     visible: page.clientProfile !== null && page.clientProfile.exists
                                     Layout.fillWidth: true
+                                    sioul: page.sioul
+                                    theme: page.theme
                                     text: page.clientProfile && page.clientProfile.exists ? page.sioul.textWith("clients-profile-line", "profile", page.clientProfile.summary) : ""
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
+                                    wrapMode: TextEdit.Wrap
                                     font.pixelSize: 13
                                     color: page.theme.muted
                                 }

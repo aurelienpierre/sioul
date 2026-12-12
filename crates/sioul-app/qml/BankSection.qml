@@ -192,14 +192,18 @@ ColumnLayout {
                     Icon {
                         iconName: section.kindIcons[card.modelData.kind] || "view-bank"
                     }
-                    Label {
+                    // Its name, selected and copied as it shows, a number in it masked as it is
+                    // (CopyText.qml's "account": never more than the screen shows).
+                    CopyText {
+                        objectName: "bankAccountName"
                         Layout.fillWidth: true
+                        sioul: section.sioul
+                        theme: section.theme
+                        kind: "account"
                         text: card.modelData.title
-                        textFormat: Text.PlainText
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        color: section.theme.text
+                        wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                     }
                     // On more lines where the card is narrow (a phone's 360 points, in French).
                     Flow {
@@ -233,11 +237,14 @@ ColumnLayout {
                         }
                     }
                 }
-                Label {
+                CopyText {
+                    objectName: "bankBalance"
                     Layout.fillWidth: true
+                    sioul: section.sioul
+                    theme: section.theme
+                    kind: "amount"
                     text: card.modelData.balance !== "" ? card.modelData.balance : section.sioul.text("bank-account-no-export")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.modelData.balance !== "" ? section.theme.text : section.theme.muted
                 }
                 // When its bank's file was last read; once, that movements since may be missing.
