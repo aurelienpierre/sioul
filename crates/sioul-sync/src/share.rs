@@ -1370,9 +1370,15 @@ fn named_at(memory: &Memory, part: &str) -> u32 {
     memory.part_formats.get(part).copied().unwrap_or(2).max(2)
 }
 
-/// `named_at` for the part of a record's entry; a store this version does not know: as the device's format.
+/// `named_at` for the part of a record's entry. A store this version does
+/// not know: format 1 until the device writes format 2, then no format ahead
+/// of it, as before the chain (its records are kept as they come).
 fn named_key(memory: &Memory, key: &str) -> u32 {
-    known_part(file_of(key)).map_or(memory.format.clamp(1, 2), |part| named_at(memory, part))
+    match known_part(file_of(key)) {
+        Some(part) => named_at(memory, part),
+        None if memory.format < 2 => 1,
+        None => u32::MAX,
+    }
 }
 
 /// The notes' format 3 (27 November 2026, the fourth review's F1): the
