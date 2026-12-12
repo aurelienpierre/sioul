@@ -51,6 +51,7 @@ mod dav;
 mod devices;
 // Sioul's documentation, offline and by topic: `sioul docs` and the MCP server's `docs` tool.
 mod docs;
+mod forged;
 mod mail;
 mod help;
 mod books;
@@ -325,6 +326,10 @@ enum Command {
     /// corpus, training, its numbers, and why it judges a message as it does.
     #[command(subcommand)]
     Spam(spam::SpamCommand),
+    /// Forged mail, not from who it claims to be: what each account holds, moved into a folder
+    /// of its own apart from Junk, its folder chosen or made, moves undone, a message said genuine.
+    #[command(subcommand)]
+    Forged(forged::ForgedCommand),
     /// Mail topics measured on this computer: the topics your folders, projects and
     /// contacts' categories would propose, and how well a model of them sorts your mail.
     #[command(subcommand)]
@@ -541,6 +546,7 @@ fn main() -> ExitCode {
         Command::Texts(command) => waysout::texts(&session, command),
         Command::Share(command) => waysout::share(&session, command),
         Command::Spam(command) => spam::run(&session, command),
+        Command::Forged(command) => forged::run(&session, command),
         Command::Topics(command) => topics::run(&session, command),
         Command::Rules(command) => rules::run(&session, command),
     };
@@ -677,6 +683,7 @@ fn print_open_porch(s: &Session, triaged: &[Triaged], store: Option<&ProjectStor
     print_lane(s, &s.tr.text("lane-low", None), triaged, &Lane::Low, false, store);
     print_lane(s, &s.tr.text("lane-review", None), triaged, &Lane::Review, true, store);
     print_lane(s, &s.tr.text("lane-set-aside", None), triaged, &Lane::SetAside, true, store);
+    print_lane(s, &s.tr.text("lane-forged", None), triaged, &Lane::Forged, true, store);
 }
 
 fn print_lane(s: &Session, title: &str, triaged: &[Triaged], lane: &Lane, with_reason: bool, store: Option<&ProjectStore>) {

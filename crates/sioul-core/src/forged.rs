@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Forged mail (docs/porch.md, "Forged mail"): what the Porch puts in its
+//! Forged lane (`porch::Lane::Forged`: its domain disowns it, or it borrows
+//! an identity) moves into a folder of its own on each account, apart from
+//! Junk, so that the spam training never learns from it: that folder's role
+//! (`folders::Role::Forged`) keeps it out of the training's corpus, with no
+//! exception anywhere else.
+//!
+//! Sioul never makes that folder by itself (docs/building.md, "No server
+//! resource made by Sioul"): you choose one the server has, or one is made
+//! under the name you type, offered as « Usurpations » in French and
+//! "Forged" in English (`suggested`). Until you chose, forged mail stays
+//! where it arrived and waits in the Porch's Forged lane.
+//!
+//! "It is genuine" moves a message back to the inbox and adds its sender's
+//! domain to the identity it named, in your words (`vouch_for`), so that
+//! every device lets it pass from then on.
+//!
+//! The moves go through the move journal (`mailmoved`, as Junk's do), and
+//! this device keeps a list of them (`Moves`), so that a scan's moves can be
+//! undone at once (`sioul forged undo`).
+
+use crate::folders::{Folder, Role};
+use crate::porch::{Lane, Reason, Triaged};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Whether a scan reads a folder of this role: the inbox, Junk, the archive
+/// and your own folders. Never Sent, the drafts or the trash (nothing there
+/// reaches you), Gmail's All Mail (the same messages again), nor the
+/// forged-mail folder itself.
+pub fn scanned(role: Role) -> bool {
+    matches!(role, Role::Inbox | Role::Junk | Role::Archive | Role::Other)
+}
+
+/// One message that moves into its account's forged-mail folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Planned {
+    pub account: String,
+    /// Its file here.
+    pub file: PathBuf,
+    /// The server name of the folder it is in now.
+    pub from: String,
+    /// The identity it borrows; none when its own domain disowns it (DMARC).
+    pub claims: Option<String>,
+    /// The domain it really comes from.
+    pub domain: String,
+}
+
+/// What moves into the forged-mail folder of `account`, whose Maildir is
+/// `root` and whose folders, as last listed, are `folders`: each message of
+/// `judged` (as the Porch judges it) in the Forged lane, in a folder a scan
+/// reads (`scanned`).
+pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged]) -> Vec<Planned> {
+    judged
+        .iter()
+        .filter(|t| t.lane == Lane::Forged)
+        .filter_map(|t| {
+            let path = t.card.path.as_deref()?;
+            let dir = path.parent()?.parent()?;
+            let folder = folders.iter().find(|f| root.join(&f.local) == dir)?;
+            if !scanned(folder.role) {
+                return None;
+            }
+            let borrowed = t.reasons.iter().find_map(|r| match r {
+                Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
+                _ => None,
+            });
+            let (claims, domain) = match borrowed {
+                Some((brand, domain)) => (Some(brand), domain),
+                None => (None, t.card.sender_domain().unwrap_or_default().to_ascii_lowercase()),
+            };
+            Some(Planned { account: account.to_string(), file: path.to_path_buf(), from: folder.name.clone(), claims, domain })
+        })
+        .collect()
+}
+
+/// Why `folder` cannot hold forged mail on an account whose folders are
+/// `listed`, as a message id: none when it can. Only a folder the server
+/// has, with no other purpose (not the inbox, Junk, the trash, the archive,
+/// Sent, the drafts, Gmail's All Mail), may: forged mail never mixes with
+/// spam, and nothing is ever put in the trash this way.
+pub fn refused(listed: &[Folder], folder: &str) -> Option<&'static str> {
+    match listed.iter().find(|f| f.name == folder || f.display == folder) {
+        None => Some("forged-folder-missing"),
+        Some(f) if matches!(f.role, Role::Other | Role::Forged) => None,
+        Some(_) => Some("forged-folder-purpose"),
+    }
+}
+
+/// The folder of `listed` named `typed`, by its server name or as you read it.
+pub fn named<'a>(listed: &'a [Folder], typed: &str) -> Option<&'a Folder> {
+    let typed = typed.trim();
+    listed.iter().find(|f| f.name == typed).or_else(|| listed.iter().find(|f| f.display == typed))
+}
+
+/// The name a folder typed as `typed` takes on the server: under the inbox
+/// where the server keeps its folders there ("INBOX.Usurpations", as
+/// `listed` shows), else as typed.
+pub fn server_name(listed: &[Folder], typed: &str) -> String {
+    let typed = typed.trim();
+    let under_inbox = listed.iter().any(|f| f.name.to_ascii_uppercase().starts_with("INBOX."));
+    if under_inbox && !typed.to_ascii_uppercase().starts_with("INBOX.") { format!("INBOX.{typed}") } else { typed.to_string() }
+}
+
+/// The name a new folder for forged mail is offered under, in your
+/// language: « Usurpations », "Forged". You may type another.
+pub fn suggested(tr: &crate::i18n::Translator) -> String {
+    tr.text("forged-folder-name", None)
+}
+
+/// "It is genuine": `domain` joins the domains of the identity `claimed` in
+/// your words (`[words.brands.brands]`'s `add`, written as the Words tab
+/// writes it), so that its mail passes on every device. An identity your
+/// words do not have yet (a domain written in a name, your mail host) is
+/// added, with that domain.
+pub fn vouch_for(config_path: &Path, config: &crate::config::Config, claimed: &str, domain: &str) -> Result<(), String> {
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    if domain.is_empty() || claimed.trim().is_empty() {
+        return Err("forged-genuine-nothing".into());
+    }
+    let compared = crate::words::compared(config);
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let wanted = with_domain(crate::settings::names_at(&compared.yours, "brands.brands"), claimed, &domain);
+    crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)
+}
+
+/// `named` with `domain` among the domains of `claimed`, which is added when absent.
+fn with_domain(mut named: Vec<(String, Vec<String>)>, claimed: &str, domain: &str) -> Vec<(String, Vec<String>)> {
+    match named.iter_mut().find(|(n, _)| crate::words::folded(n) == crate::words::folded(claimed)) {
+        Some((_, domains)) => {
+            if !domains.iter().any(|d| d.trim().eq_ignore_ascii_case(domain)) {
+                domains.push(domain.to_string());
+            }
+        }
+        None => named.push((claimed.trim().to_string(), vec![domain.to_string()])),
+    }
+    named
+}
+
+/// One message moved into the forged-mail folder by this device, kept so
+/// that the move can be undone: when, its account, the folder it came from,
+/// its Message-ID, and its file once moved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moved {
+    pub at: i64,
+    pub account: String,
+    pub from: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_id: Option<String>,
+    pub file: PathBuf,
+}
+
+/// This device's list of the moves into forged-mail folders, one JSON line
+/// each (`$XDG_STATE_HOME/sioul/forged/moved.jsonl`); a line that does not
+/// read (a later Sioul's) is left out.
+pub struct Moves {
+    pub path: PathBuf,
+}
+
+impl Moves {
+    pub fn default_path() -> PathBuf {
+        crate::config::state_dir().join("forged").join("moved.jsonl")
+    }
+
+    /// Adds `moved` at the end.
+    pub fn note(&self, moved: &[Moved]) -> std::io::Result<()> {
+        use std::io::Write;
+        if moved.is_empty() {
+            return Ok(());
+        }
+        if let Some(dir) = self.path.parent() {
+            crate::files::create_dir_all(dir)?;
+        }
+        let mut text = String::new();
+        for one in moved {
+            text.push_str(&serde_json::to_string(one).map_err(std::io::Error::other)?);
+            text.push('\n');
+        }
+        let mut file = crate::files::OpenOptions::new().create(true).append(true).open(&self.path)?;
+        file.write_all(text.as_bytes())
+    }
+
+    /// Every move kept, oldest first.
+    pub fn all(&self) -> Vec<Moved> {
+        crate::files::read_to_string(&self.path).map(|text| text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()).unwrap_or_default()
+    }
+
+    /// The moves since `since` (Unix seconds), oldest first.
+    pub fn since(&self, since: i64) -> Vec<Moved> {
+        self.all().into_iter().filter(|m| m.at >= since).collect()
+    }
+
+    /// Forgets the moves of `files` (undone, or said genuine).
+    pub fn forget(&self, files: &[PathBuf]) -> std::io::Result<()> {
+        let kept: Vec<Moved> = self.all().into_iter().filter(|m| !files.contains(&m.file)).collect();
+        let mut text = String::new();
+        for one in &kept {
+            text.push_str(&serde_json::to_string(one).map_err(std::io::Error::other)?);
+            text.push('\n');
+        }
+        crate::files::write(&self.path, text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::folders::folder;
+
+    fn listed() -> Vec<Folder> {
+        let mut listed = vec![
+            folder("INBOX", Some("."), None),
+            folder("INBOX.Junk", Some("."), Some(Role::Junk)),
+            folder("INBOX.Trash", Some("."), Some(Role::Trash)),
+            folder("INBOX.Sent", Some("."), Some(Role::Sent)),
+            folder("INBOX.Archive", Some("."), Some(Role::Archive)),
+            folder("INBOX.Usurpations", Some("."), None),
+            folder("INBOX.Club", Some("."), None),
+        ];
+        listed = crate::folders::with_forged(listed, Some("INBOX.Usurpations"));
+        listed
+    }
+
+    /// The folder you chose takes the forged-mail role; a folder with a
+    /// purpose never does, whatever was chosen.
+    #[test]
+    fn the_chosen_folder_takes_the_role_and_no_other() {
+        let listed = listed();
+        let role = |name: &str| listed.iter().find(|f| f.name == name).map(|f| f.role);
+        assert_eq!(role("INBOX.Usurpations"), Some(Role::Forged));
+        assert_eq!(role("INBOX.Club"), Some(Role::Other));
+        let junk = crate::folders::with_forged(listed.clone(), Some("INBOX.Junk"));
+        assert_eq!(junk.iter().find(|f| f.name == "INBOX.Junk").map(|f| f.role), Some(Role::Junk), "Junk stays Junk");
+        assert!(crate::folders::with_forged(listed.clone(), None).iter().any(|f| f.role == Role::Forged), "unchanged without a choice");
+    }
+
+    /// The first time, a folder is chosen or made: one the server has with no
+    /// other purpose may hold forged mail; Junk, the trash, the inbox or a
+    /// folder the server lacks may not; a name typed goes under the inbox
+    /// where the server keeps its folders there.
+    #[test]
+    fn the_first_time_folder_question() {
+        let listed = listed();
+        assert_eq!(refused(&listed, "INBOX.Usurpations"), None);
+        assert_eq!(refused(&listed, "Club"), None, "as you read it");
+        for (name, why) in [("INBOX.Junk", "forged-folder-purpose"), ("INBOX.Trash", "forged-folder-purpose"), ("INBOX", "forged-folder-purpose"), ("Faux", "forged-folder-missing")] {
+            assert_eq!(refused(&listed, name), Some(why), "{name}");
+        }
+        assert_eq!(server_name(&listed, "Usurpations"), "INBOX.Usurpations");
+        assert_eq!(server_name(&listed, " INBOX.Usurpations "), "INBOX.Usurpations");
+        assert_eq!(server_name(&[folder("INBOX", Some("/"), None), folder("Archive", Some("/"), Some(Role::Archive))], "Usurpations"), "Usurpations");
+        assert_eq!(named(&listed, "Usurpations").map(|f| f.name.as_str()), Some("INBOX.Usurpations"));
+        assert_eq!(suggested(&crate::i18n::Translator::new("fr")), "Usurpations");
+        assert_eq!(suggested(&crate::i18n::Translator::new("en")), "Forged");
+    }
+
+    /// The scan reads the inbox, Junk, the archive and your own folders;
+    /// never Sent, the drafts, the trash, All Mail or the forged-mail folder.
+    #[test]
+    fn what_a_scan_reads() {
+        for role in [Role::Inbox, Role::Junk, Role::Archive, Role::Other] {
+            assert!(scanned(role), "{role:?}");
+        }
+        for role in [Role::Sent, Role::Drafts, Role::Trash, Role::All, Role::Forged] {
+            assert!(!scanned(role), "{role:?}");
+        }
+    }
+
+    /// What moves: the Forged lane's messages in the folders a scan reads,
+    /// with the identity each borrows, or none for a DMARC failure; a
+    /// message already in the forged-mail folder, in the trash, or in
+    /// another lane stays.
+    #[test]
+    fn a_scan_plans_the_forged_lane_only() {
+        let root = PathBuf::from("/mail/home");
+        let listed = listed();
+        let item = |dir: &str, from: &str, lane: Lane, reasons: Vec<Reason>| {
+            let mut card = crate::card::Card::from_bytes(format!("From: {from}\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            card.path = Some(root.join(dir).join("cur").join(format!("{}.eml", from.len())));
+            Triaged { card, lane, trust: crate::trust::Trust::Verified, code: None, reasons, priority: crate::porch::Priority::Average, checks: None, assessment: None }
+        };
+        let borrowed = || vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }];
+        let judged = vec![
+            item("", "Exemple <a@web.example>", Lane::Forged, borrowed()),
+            item(".Junk", "Banque <bank@bank.example>", Lane::Forged, vec![Reason::Forged]),
+            item(".Trash", "Exemple <bb@web.example>", Lane::Forged, borrowed()),
+            item(".Usurpations", "Exemple <ccc@web.example>", Lane::Forged, borrowed()),
+            item("", "Jane <jane@example.org>", Lane::People, vec![]),
+            item(".Club", "Spam <win@lottery.example>", Lane::SetAside, vec![]),
+        ];
+        let planned = plan("home", &root, &listed, &judged);
+        let said: Vec<(&str, Option<&str>, &str)> = planned.iter().map(|p| (p.from.as_str(), p.claims.as_deref(), p.domain.as_str())).collect();
+        assert_eq!(said, vec![("INBOX", Some("Exemple"), "web.example"), ("INBOX.Junk", None, "bank.example")]);
+        assert!(planned.iter().all(|p| p.account == "home"));
+    }
+
+    /// "It is genuine": the sender's domain joins the identity's domains, or
+    /// the identity is added with it; said twice, written once.
+    #[test]
+    fn genuine_adds_the_domain_to_the_identity() {
+        let named = vec![("Banque Exemple".to_string(), vec!["banque-exemple.example".to_string()])];
+        let once = with_domain(named.clone(), "banque exemple", "survey.example");
+        assert_eq!(once[0].1, vec!["banque-exemple.example".to_string(), "survey.example".to_string()]);
+        assert_eq!(with_domain(once.clone(), "Banque Exemple", "SURVEY.example"), once, "once only");
+        let added = with_domain(named, "example.org", "partner.example");
+        assert_eq!(added.last(), Some(&("example.org".to_string(), vec!["partner.example".to_string()])));
+    }
+
+    /// Written to a configuration: the next words read it, and the message's
+    /// shape passes from that domain while it is still caught from others.
+    #[test]
+    fn genuine_is_written_in_your_words() {
+        let dir = std::env::temp_dir().join(format!("sioul-forged-genuine-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { \"Banque Exemple\" = [\"banque-exemple.example\"] }\n").unwrap();
+        let config = crate::config::Config::load(&path).unwrap();
+        let before = crate::words::Words::of(&config);
+        assert!(crate::lookalike::impersonation(&before.brands, Some("Banque Exemple via Institut"), Some("survey.example"), &[]).is_some());
+        vouch_for(&path, &config, "Banque Exemple", "survey.example").unwrap();
+        let config = crate::config::Config::load(&path).unwrap();
+        let after = crate::words::Words::of(&config);
+        assert_eq!(crate::lookalike::impersonation(&after.brands, Some("Banque Exemple via Institut"), Some("survey.example"), &[]), None);
+        assert!(crate::lookalike::impersonation(&after.brands, Some("Banque Exemple"), Some("phish.example"), &[]).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The moves kept for undoing: noted, read since a moment, forgotten once undone.
+    #[test]
+    fn moves_are_kept_to_be_undone() {
+        let dir = std::env::temp_dir().join(format!("sioul-forged-moves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let moves = Moves { path: dir.join("moved.jsonl") };
+        let one = |at: i64, file: &str| Moved { at, account: "home".into(), from: "INBOX".into(), message_id: Some(format!("{file}@web.example")), file: PathBuf::from(file) };
+        moves.note(&[one(10, "/a"), one(20, "/b")]).unwrap();
+        moves.note(&[one(30, "/c")]).unwrap();
+        assert_eq!(moves.all().len(), 3);
+        assert_eq!(moves.since(20).iter().map(|m| m.file.clone()).collect::<Vec<_>>(), vec![PathBuf::from("/b"), PathBuf::from("/c")]);
+        moves.forget(&[PathBuf::from("/b")]).unwrap();
+        assert_eq!(moves.all().iter().map(|m| m.at).collect::<Vec<_>>(), vec![10, 30]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

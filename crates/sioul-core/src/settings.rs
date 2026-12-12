@@ -1123,7 +1123,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
 }
 
 /// A named list of a tree of lists (the packs alone, or with your changes).
-fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
+pub(crate) fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
     match tree.get(path) {
         Some(crate::words::Node::Table(entries)) => entries
             .iter()

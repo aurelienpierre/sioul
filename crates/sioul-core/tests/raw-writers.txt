@@ -418,6 +418,10 @@ sioul-core/src/contracts.rs	write	1	crate::files::write_whole(&path, &temporary,
 # sioul-core/src/downloads.rs: the place a file from each site went last (state, this device's own): no item.
 sioul-core/src/downloads.rs	save	1	crate::filelock::replace(path, format!(
 
+# sioul-core/src/forged.rs: this device's list of the moves into forged-mail folders, kept to undo them (state, its own): no item.
+sioul-core/src/forged.rs	note	1	crate::files::OpenOptions::new()
+sioul-core/src/forged.rs	forget	1	crate::files::write(&self.path, text)
+
 # sioul-core/src/dose_backs.rs: the doses' moves to put back (a file of its own, written witnessed): no item.
 sioul-core/src/dose_backs.rs	update	1	crate::health::write_witnessed(path, text.as_bytes())
 
