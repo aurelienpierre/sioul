@@ -381,6 +381,8 @@ pub fn held(feature: Feature, config: &Config, profile: &Profile) -> bool {
         // A setting of the agents' own, away from its default: someone who set agents up.
         Feature::Ai => config.mcp != crate::config::McpSettings::default(),
         Feature::Letters => config.letters.inbox.as_deref().is_some_and(|inbox| !inbox.trim().is_empty()),
+        // The clients' templates or their protections set (`[clients]`): someone who set clients up.
+        Feature::Clients => config.clients != crate::clients::template::Settings::default(),
         _ => false,
     };
     if set {

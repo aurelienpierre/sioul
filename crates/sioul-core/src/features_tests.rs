@@ -162,6 +162,8 @@ fn what_counts_as_a_features_data() {
 
     assert!(held(Feature::Invoices, &config("[invoice]\nname = \"Jane Example\"\n"), &p), "an issuer named");
     assert!(held(Feature::Letters, &config("[letters]\ninbox = \"~/Scans\"\n"), &p), "a folder for scans chosen");
+    assert!(held(Feature::Clients, &config("[clients]\nword = \"patients\"\n"), &p), "the clients' templates set");
+    assert!(!held(Feature::Clients, &none, &p));
     assert!(!held(Feature::Letters, &none, &p));
 
     assert!(!held(Feature::Ai, &none, &p));
