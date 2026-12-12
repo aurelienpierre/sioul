@@ -8,6 +8,7 @@
 // event's place opens it (Directions.qml): the point the contacts' map placed
 // it at when it has (`placeOf`), else its words. On a phone (`theme.compact`)
 // Directions goes under the address, so that the row stays within the screen.
+// The address can be selected, and copied on one line or as a block.
 
 pragma ComponentBehavior: Bound
 
@@ -40,12 +41,16 @@ GridLayout {
         return line.way.open(at !== "" ? JSON.parse(at) : null, line.address)
     }
 
-    Label {
+    // Selectable; an address's menu copies it on one line or as a block (CopyText.qml).
+    CopyText {
+        objectName: line.address !== "" ? "contactAddressText" : ""
         Layout.fillWidth: line.address !== ""
         Layout.alignment: Qt.AlignTop
+        sioul: line.sioul
+        theme: line.theme
+        kind: line.address !== "" ? "address" : "plain"
         text: line.text
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: line.address !== "" ? line.theme.text : line.theme.muted
     }
     Button {

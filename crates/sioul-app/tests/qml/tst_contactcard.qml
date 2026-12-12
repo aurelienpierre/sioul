@@ -96,8 +96,10 @@ Item {
         property var deleted: []
         property var moves: []
         property var saved: []
+        // What was put on the clipboard.
+        property var copied: []
         // The list, as the backend's property is (its change is `contactsChanged`).
-        property string contacts: JSON.stringify({ contacts: root.cards.map(c => ({ key: c.key, name: c.name, detail: "", title: "", photo: "", place: c.place, read_only: c.read_only })), sentence: "", can_add: true, categories: [], category: "", filter: {}, books: mock.books, counted: "", shown: root.cards.length, total: root.cards.length })
+        property string contacts: JSON.stringify({ contacts: root.cards.map(c => ({ key: c.key, name: c.name, email: c.emails.length > 0 ? c.emails[0].value : "", phone: c.phones.length > 0 ? c.phones[0].value : "", detail: "", title: "", photo: "", place: c.place, read_only: c.read_only })), sentence: "", can_add: true, categories: [], category: "", filter: {}, books: mock.books, counted: "", shown: root.cards.length, total: root.cards.length })
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
@@ -135,6 +137,10 @@ Item {
             return JSON.stringify({ key: key || "/books/new.vcf" })
         }
         function placeOf(address) { return "" }
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
         function related(uri) {
             const out = []
             for (let i = 0; i < mock.ties; i++)
@@ -208,6 +214,8 @@ Item {
             mock.deleted = []
             mock.moves = []
             mock.saved = []
+            mock.copied = []
+            mock.status = ""
         }
 
         // The page with a card open, laid out.
@@ -489,6 +497,53 @@ Item {
         // things it is tied to: what is tied to it scrolls with the card, never takes its room
         // (with twelve ties kept under the card, its scroll view was left 219 points of 891, the
         // opening hours' buttons ending at 458); Close stays in sight.
+        // The card's values select and copy (CopyText.qml, 12 December 2026: "Contact cards need
+        // phone numbers and address to be selectable, and copy-pastable"): its name, each address
+        // with the name or alone, each number as written or international, the postal address on
+        // one line; the row's menu copies the address and the number without opening the card.
+        function test_the_card_s_values_select_and_copy() {
+            testTheme.touch = false
+            const page = opened(root.jeanne)
+            const name = shown(page, "contactCardName")
+            verify(name !== undefined && name.readOnly && name.selectByMouse, "the name selects")
+            compare(name.text, "Jeanne Exemple")
+            const email = shown(page, "contactCardEmail")
+            compare([email.kind, email.copied, email.both], ["person", "jeanne@example.org", "Jeanne Exemple <jeanne@example.org>"])
+            const phone = shown(page, "contactCardPhone")
+            mouseClick(phone, 5, 5, Qt.RightButton)
+            tryVerify(() => phone.menu !== null && phone.menu.opened)
+            const entries = []
+            for (let i = 0; i < phone.menu.count; ++i) {
+                const item = phone.menu.itemAt(i)
+                if (item.visible)
+                    entries.push(item.objectName)
+            }
+            compare(entries, ["copyValue", "copyInternational"])
+            phone.menu.itemAt(1).triggered()
+            phone.menu.itemAt(2).triggered()
+            phone.menu.close()
+            compare(mock.copied, ["+33 6 12 34 56 78", "+33612345678"], "the number without its label, then without its spaces")
+            compare(mock.status, "ui-copied")
+            // The postal address, under More.
+            mouseClick(shown(page, "contactMore"))
+            tryVerify(() => shown(page, "contactAddressText") !== undefined)
+            const postal = shown(page, "contactAddressText")
+            compare([postal.kind, postal.oneLine], ["address", "1 rue de l'Exemple, 99999 Exempleville"])
+            postal.copy(postal.oneLine)
+            compare(mock.copied[2], "1 rue de l'Exemple, 99999 Exempleville")
+            // The row's menu, the card closed: the name, the address, the number.
+            page.open("")
+            const list = root.all(page, c => c.modelData !== undefined && c.modelData.key === root.jeanne.key)[0]
+            mouseClick(list, 20, 10, Qt.RightButton)
+            tryVerify(() => shown(page, "contactRowCopyPhone") !== undefined || root.all(page.Overlay.overlay, c => c.objectName === "contactRowCopyPhone" && c.visible).length > 0)
+            const copyEmail = root.all(page.Overlay.overlay, c => c.objectName === "contactRowCopyEmail")[0]
+            const copyPhone = root.all(page.Overlay.overlay, c => c.objectName === "contactRowCopyPhone")[0]
+            verify(copyEmail.visible && copyPhone.visible)
+            copyEmail.triggered()
+            copyPhone.triggered()
+            compare(mock.copied.slice(3), ["jeanne@example.org", "+33 6 12 34 56 78"])
+        }
+
         function test_an_office_s_hours_in_sight_on_a_phone() {
             let room = 0
             for (const ties of [1, 12]) {

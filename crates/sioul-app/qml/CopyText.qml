@@ -187,7 +187,7 @@ TextEdit {
     // The copy keys copy the selection, or the whole value; the menu key opens the menu.
     Keys.onPressed: event => {
         if (event.matches(StandardKey.Copy)) {
-            person.copy(person.selectedText !== "" ? person.selectedText : person.kind === "person" ? person.both : person.copied)
+            person.copy(person.selectedText !== "" ? person.selectedText : person.copied)
             event.accepted = true
         } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
             person.menuAt(0, person.height, true)
@@ -239,7 +239,7 @@ TextEdit {
             ToolTip.visible: hovered
             ToolTip.text: person.sioul.text("ui-copy")
             ToolTip.delay: 400
-            onClicked: person.copy(person.kind === "person" ? person.both : person.copied)
+            onClicked: person.copy(person.copied)
         }
     }
 

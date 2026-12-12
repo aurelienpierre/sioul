@@ -45,6 +45,12 @@ Item {
     property string contactsText: ""
     readonly property var shown: page.contactsText ? JSON.parse(page.contactsText) : ({ contacts: [], sentence: "", can_add: false, categories: [], category: "", filter: {}, books: [], counted: "", shown: 0, total: 0 })
 
+    // A row menu's copy: on the clipboard, said in the status line ("Copied.").
+    function copyFromRow(words) {
+        if (page.sioul.copyText(words))
+            page.sioul.status = page.sioul.text("ui-copied")
+    }
+
     function takeShown() {
         if (page.visible) {
             page.contactsText = page.sioul.contacts
@@ -980,20 +986,24 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: 4
 
-                                        Label {
+                                        // Selectable, and copied by its menu (CopyText.qml), as each value of the card.
+                                        CopyText {
+                                            objectName: "contactCardName"
                                             Layout.fillWidth: true
+                                            sioul: page.sioul
+                                            theme: page.theme
+                                            kind: "name"
                                             text: page.person ? page.person.name : ""
-                                            textFormat: Text.PlainText
                                             font.pixelSize: 22
-                                            wrapMode: Text.Wrap
-                                            color: page.theme.text
+                                            wrapMode: TextEdit.Wrap
                                         }
-                                        Label {
+                                        CopyText {
                                             visible: page.person !== null && (page.person.org !== "" || page.person.title !== "")
                                             Layout.fillWidth: true
+                                            sioul: page.sioul
+                                            theme: page.theme
                                             text: page.person ? [page.person.title, page.person.org].filter(t => t).join(" · ") : ""
-                                            textFormat: Text.PlainText
-                                            wrapMode: Text.Wrap
+                                            wrapMode: TextEdit.Wrap
                                             color: page.theme.muted
                                         }
                                         // Its categories, quiet; one shows the list of that category.
@@ -1068,12 +1078,18 @@ Item {
                                             iconName: "mail-message"
                                             size: 16
                                         }
-                                        Label {
+                                        // The address and its label; its menu copies the address, the name, or both.
+                                        CopyText {
+                                            objectName: "contactCardEmail"
                                             Layout.fillWidth: true
+                                            sioul: page.sioul
+                                            theme: page.theme
+                                            kind: "person"
+                                            name: page.person ? page.person.name : ""
+                                            address: email.modelData.value
+                                            value: email.modelData.value
                                             text: email.modelData.value + (email.modelData.label ? "  ·  " + page.labelText(email.modelData.label) : "")
-                                            textFormat: Text.PlainText
-                                            elide: Text.ElideRight
-                                            color: page.theme.text
+                                            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                                         }
                                         Button {
                                             // The name without the commas and semicolons that would cut the
@@ -1101,12 +1117,16 @@ Item {
                                             iconName: "call-start"
                                             size: 16
                                         }
-                                        Label {
+                                        // The number and its label; its menu copies it as written or in the international format.
+                                        CopyText {
+                                            objectName: "contactCardPhone"
                                             Layout.fillWidth: true
+                                            sioul: page.sioul
+                                            theme: page.theme
+                                            kind: "phone"
+                                            value: phone.modelData.value
                                             text: phone.modelData.value + (phone.modelData.label ? "  ·  " + page.labelText(phone.modelData.label) : "")
-                                            textFormat: Text.PlainText
-                                            elide: Text.ElideRight
-                                            color: page.theme.text
+                                            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                                         }
                                         Button {
                                             text: page.sioul.text("ui-call")
@@ -1148,12 +1168,13 @@ Item {
                                         iconName: page.mail.who === "safe" ? "security-high" : page.mail.who === "blocked" ? "dialog-cancel" : "view-calendar-day"
                                         size: 16
                                     }
-                                    Label {
+                                    CopyText {
                                         Layout.fillWidth: true
+                                        sioul: page.sioul
+                                        theme: page.theme
+                                        copyButton: false
                                         text: page.mail.said
-                                        textFormat: Text.PlainText
-                                        wrapMode: Text.Wrap
-                                        color: page.theme.text
+                                        wrapMode: TextEdit.Wrap
                                     }
                                 }
                                 // The person of your household this card is, or one to make of it.
@@ -1206,14 +1227,13 @@ Item {
                                         color: page.theme.muted
                                     }
                                     // A card of a book you only read: its book said, nothing offered.
-                                    Label {
+                                    CopyText {
                                         objectName: "contactBookReadOnly"
                                         visible: page.person !== null && page.person.read_only === true
                                         Layout.fillWidth: true
+                                        sioul: page.sioul
+                                        theme: page.theme
                                         text: page.person ? page.person.book : ""
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        color: page.theme.text
                                     }
                                     PlainComboBox {
                                         id: bookMain
@@ -1299,12 +1319,14 @@ Item {
                                                 text: page.sioul.text("contact-birthday")
                                                 color: page.theme.muted
                                             }
-                                            Label {
+                                            CopyText {
+                                                objectName: "contactCardBirthday"
                                                 visible: page.person !== null && page.person.birthday !== ""
                                                 Layout.fillWidth: true
+                                                sioul: page.sioul
+                                                theme: page.theme
+                                                kind: "date"
                                                 text: page.person ? page.person.birthday : ""
-                                                textFormat: Text.PlainText
-                                                color: page.theme.text
                                             }
                                             Label {
                                                 visible: page.person !== null && page.person.notes !== ""
@@ -1312,13 +1334,13 @@ Item {
                                                 text: page.sioul.text("contact-notes")
                                                 color: page.theme.muted
                                             }
-                                            Label {
+                                            CopyText {
                                                 visible: page.person !== null && page.person.notes !== ""
                                                 Layout.fillWidth: true
+                                                sioul: page.sioul
+                                                theme: page.theme
                                                 text: page.person ? page.person.notes : ""
-                                                textFormat: Text.PlainText
-                                                wrapMode: Text.Wrap
-                                                color: page.theme.text
+                                                wrapMode: TextEdit.Wrap
                                             }
                                             Repeater {
                                                 model: page.person && page.moreShown ? page.person.urls.reduce((all, u) => all.concat([page.sioul.text("contact-web"), u]), []) : []
@@ -1326,7 +1348,8 @@ Item {
                                                 // A web address of the card (which comes from a server, or from
                                                 // anyone's vCard): a link only when it is a web page, its text
                                                 // escaped, so that it cannot bring markup or remote pictures in.
-                                                delegate: Label {
+                                                // Selectable and copied as the address itself (`value`), never its markup.
+                                                delegate: CopyText {
                                                     id: urlCell
 
                                                     required property string modelData
@@ -1334,10 +1357,14 @@ Item {
                                                     readonly property bool link: urlCell.index % 2 === 1 && /^https?:\/\//i.test(urlCell.modelData)
 
                                                     Layout.fillWidth: urlCell.index % 2 === 1
+                                                    sioul: page.sioul
+                                                    theme: page.theme
+                                                    kind: urlCell.index % 2 === 1 ? "url" : "plain"
+                                                    value: urlCell.modelData
                                                     // rich on purpose: a link, its address escaped; any other line is plain text.
                                                     text: urlCell.link ? '<a style="color:' + page.theme.accent + '" href="' + page.escaped(urlCell.modelData) + '">' + page.escaped(urlCell.modelData) + '</a>' : urlCell.modelData
-                                                    textFormat: urlCell.link ? Text.RichText : Text.PlainText
-                                                    elide: Text.ElideRight
+                                                    textFormat: urlCell.link ? TextEdit.RichText : TextEdit.PlainText
+                                                    wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                                                     color: urlCell.index % 2 === 0 ? page.theme.muted : page.theme.text
                                                     onLinkActivated: link => {
                                                         if (/^https?:\/\//i.test(link))
@@ -1351,13 +1378,12 @@ Item {
                                                 text: page.sioul.text("contact-book")
                                                 color: page.theme.muted
                                             }
-                                            Label {
+                                            CopyText {
                                                 visible: !page.manyBooks && page.person !== null && page.person.read_only === true
                                                 Layout.fillWidth: true
+                                                sioul: page.sioul
+                                                theme: page.theme
                                                 text: page.person ? page.person.book : ""
-                                                textFormat: Text.PlainText
-                                                elide: Text.ElideRight
-                                                color: page.theme.text
                                             }
                                             // Another address book moves the contact there, asked first
                                             // when it would not keep everything (Google's keeps less).
@@ -1713,6 +1739,28 @@ Item {
                             page.open("")
                         page.sioul.deleteContact(rowMenuForm.target.key)
                     }
+                }
+                // What the row shows, copied without opening the card (CopyText.qml copies it on the card).
+                MenuItem {
+                    objectName: "contactRowCopyName"
+                    visible: rowMenuForm.target !== null && (rowMenuForm.target.name || "") !== ""
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("person-copy-name")
+                    onTriggered: page.copyFromRow(rowMenuForm.target.name)
+                }
+                MenuItem {
+                    objectName: "contactRowCopyEmail"
+                    visible: rowMenuForm.target !== null && (rowMenuForm.target.email || "") !== ""
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("copy-email")
+                    onTriggered: page.copyFromRow(rowMenuForm.target.email)
+                }
+                MenuItem {
+                    objectName: "contactRowCopyPhone"
+                    visible: rowMenuForm.target !== null && (rowMenuForm.target.phone || "") !== ""
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("copy-phone")
+                    onTriggered: page.copyFromRow(rowMenuForm.target.phone)
                 }
                 MenuSeparator {}
                 AddMenu {
