@@ -63,7 +63,7 @@ summary-filed = { $Count } { $n ->
         [one] newsletter or notification was
        *[other] newsletters and notifications were
     } filed.
-summary-set-aside = { $Count } forged or spam { $n ->
+summary-set-aside = { $Count } spam { $n ->
         [one] message was
        *[other] messages were
     } set aside.

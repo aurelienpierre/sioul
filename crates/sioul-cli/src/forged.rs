@@ -224,7 +224,7 @@ fn undo(s: &Session, all: bool) -> Result<(), String> {
     let mut problems = Vec::new();
     let mut back = Vec::new();
     let mut groups: std::collections::BTreeMap<(&str, &str), Vec<&Moved>> = std::collections::BTreeMap::new();
-    for one in &undone {
+    for one in undone.iter().copied() {
         groups.entry((one.account.as_str(), one.from.as_str())).or_default().push(one);
     }
     for ((id, from), list) in groups {
