@@ -20,11 +20,17 @@
 //! the sharing wrote, and what another program wrote (the command line, the
 //! agents' tools), which leaves a stamp per kind (`watch`). A burst of writes
 //! of one kind makes one signal.
+//!
+//! Tasks, events, contacts and notes written in the window by a writer that
+//! is not their view's (a rule, an upkeep, the calendars' sync, Undo) are
+//! gathered and make their views again once the burst settles (`settle`),
+//! unless a view was made again since the last of them (`Asked`): the
+//! views' own writers are never followed by a second remake.
 
 use crate::backend::{QtThread, Shared};
 use sioul_core::changes::Kind;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// The kinds whose word is on its way to the window's thread.
@@ -74,6 +80,11 @@ pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
     let (qt, shared) = (Mutex::new(qt.clone()), Arc::clone(shared));
     sioul_core::changes::listen(move |kind| {
         let heard = heard(kind);
+        if settled(kind)
+            && let Ok(qt) = qt.lock()
+        {
+            settle(&qt, &shared, kind);
+        }
         if heard.loaded
             && let Ok(mut cache) = shared.loaded.lock()
         {
@@ -149,6 +160,8 @@ pub(crate) fn kinds_of(store: &str) -> Vec<Kind> {
         sioul_sync::share::RULES | sioul_sync::share::RULES_ACTS => vec![Kind::Rules],
         "notes/sioul-budgets.toml" | "notes/sioul-bank.toml" | "notes/sioul-contracts.toml" | sioul_sync::share::MOVEMENTS => vec![Kind::Money],
         "notes/sioul-papers.toml" | "files/papers/" => vec![Kind::Papers],
+        // The paper letters' list, shared on its own beside the notes folder: its page and the agenda.
+        sioul_sync::share::LETTERS_LIST => vec![Kind::Letters],
         // The notes folder, paper letters and notes' own links in it.
         "files/notes/" => vec![Kind::Notes, Kind::Letters, Kind::Links],
         // This device's own calendars and address books, as your other devices keep them.
@@ -181,6 +194,108 @@ pub(crate) fn remade(kinds: &BTreeSet<Kind>) -> Remade {
         // Supplies: another device's movements may make a supply low, its task to resupply due (`supplies::upkeep`).
         work: any(&[Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Links, Kind::Projects, Kind::Supplies]),
     }
+}
+
+/// The kinds whose views are made in Rust and whose word, in the window,
+/// signals nothing (`heard`): a writer that is not their view's own is caught
+/// by the settle.
+pub(crate) fn settled(kind: Kind) -> bool {
+    matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes)
+}
+
+/// A burst of writes is quiet this long after its last change before its views are made again…
+pub(crate) const SETTLE: std::time::Duration = std::time::Duration::from_millis(250);
+/// …and waits at most this long in all, so that a long sync shows as it goes.
+pub(crate) const SETTLE_MOST: std::time::Duration = std::time::Duration::from_secs(2);
+
+fn now_ms() -> i64 {
+    jiff::Timestamp::now().as_millisecond()
+}
+
+/// When the Rust-made views were last asked to be made again (ms since 1970).
+#[derive(Debug, Default)]
+pub(crate) struct Asked {
+    pim: AtomicI64,
+    work: AtomicI64,
+}
+
+impl Asked {
+    /// The agenda and the contacts asked now (`pim::show_pim`).
+    pub(crate) fn pim_now(&self) {
+        self.pim.store(now_ms(), Ordering::Release);
+    }
+
+    /// The tasks, the notes and the plan asked now (`work::show_work`).
+    pub(crate) fn work_now(&self) {
+        self.work.store(now_ms(), Ordering::Release);
+    }
+}
+
+/// The kinds said in the window and not shown yet: since when (ms), the last (ms), and whether a settle waits for them.
+#[derive(Debug, Default)]
+pub(crate) struct Settle {
+    kinds: BTreeSet<Kind>,
+    first: i64,
+    last: i64,
+    waiting: bool,
+}
+
+/// What `kinds`, said last at `said_at` (ms), still need: the views they
+/// reach that were last asked before it (`pim`, `work`, ms). A view asked at
+/// the same time or after shows them all already (its job reads afresh).
+pub(crate) fn still_due(kinds: &BTreeSet<Kind>, said_at: i64, pim: i64, work: i64) -> Remade {
+    let need = remade(kinds);
+    Remade { pim: need.pim && pim < said_at, views: false, work: need.work && work < said_at }
+}
+
+/// A burst over: quiet since `SETTLE` (`now - last`), or waited `SETTLE_MOST` since its first (ms).
+pub(crate) fn settled_now(first: i64, last: i64, now: i64) -> bool {
+    now - last >= SETTLE.as_millis() as i64 || now - first >= SETTLE_MOST.as_millis() as i64
+}
+
+/// `kind` said in the window: gathered, and once the burst settles, the
+/// views it reaches made again, those no writer made again since. One thread
+/// per burst, none at rest.
+fn settle(qt: &QtThread, shared: &Arc<Shared>, kind: Kind) {
+    let now = now_ms();
+    {
+        let Ok(mut pending) = shared.settle.lock() else { return };
+        if pending.kinds.is_empty() {
+            pending.first = now;
+        }
+        pending.kinds.insert(kind);
+        pending.last = now;
+        if pending.waiting {
+            return;
+        }
+        pending.waiting = true;
+    }
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("changes-settle", move || {
+        loop {
+            std::thread::sleep(SETTLE);
+            let Ok(mut pending) = shared.settle.lock() else { return };
+            // A remake running now shows what it writes itself: its end is waited for, then compared.
+            if !settled_now(pending.first, pending.last, now_ms()) || shared.work_job.busy() || shared.pim_job.busy() {
+                continue;
+            }
+            let kinds = std::mem::take(&mut pending.kinds);
+            let last = pending.last;
+            pending.waiting = false;
+            drop(pending);
+            let due = still_due(&kinds, last, shared.asked.pim.load(Ordering::Acquire), shared.asked.work.load(Ordering::Acquire));
+            if due.work {
+                if let Ok(mut cache) = shared.loaded.lock() {
+                    *cache = None;
+                }
+                crate::work::show_work(&qt, &shared);
+            }
+            if due.pim {
+                crate::pim::show_pim(&qt, &shared);
+            }
+            return;
+        }
+    });
 }
 
 /// These kinds came from elsewhere (the sharing, another program): each
@@ -356,5 +471,77 @@ mod tests {
         let now: Stamps = [(Kind::Calendars, (at(2), 13)), (Kind::Notes, (at(1), 13)), (Kind::Links, (at(2), 13))].into_iter().collect();
         assert_eq!(stamps_changed(&before, &now), [Kind::Calendars, Kind::Links].into_iter().collect());
         assert!(stamps_changed(&now, &now).is_empty());
+    }
+
+    /// Tasks, events, contacts and notes written in the window by a writer
+    /// that made no view again (a rule, an upkeep, the sync, Undo) make their
+    /// views again once the burst settles; the views' own writers, which made
+    /// them again at or after their last write, are never followed by a second remake.
+    #[test]
+    fn a_write_no_view_made_again_is_shown_once_settled() {
+        let calendars: BTreeSet<Kind> = [Kind::Calendars].into_iter().collect();
+        // The task page's own writer: asked at the write's millisecond, nothing more.
+        assert_eq!(still_due(&calendars, 100, 100, 100), Remade::default());
+        // A rule wrote a task, nobody asked: the tasks and the agenda.
+        assert_eq!(still_due(&calendars, 100, 50, 50), Remade { pim: true, views: false, work: true });
+        // A contact written while the plan was made again after it: the agenda and the contacts alone.
+        let contacts: BTreeSet<Kind> = [Kind::Contacts].into_iter().collect();
+        assert_eq!(still_due(&contacts, 100, 50, 150), Remade { pim: true, views: false, work: false });
+        // A note: the notes and the tasks' pages, never the agenda.
+        let notes: BTreeSet<Kind> = [Kind::Notes].into_iter().collect();
+        assert_eq!(still_due(&notes, 100, 0, 0), Remade { pim: false, views: false, work: true });
+        // A burst settles once quiet for SETTLE, or after SETTLE_MOST whatever.
+        let (quiet, most) = (SETTLE.as_millis() as i64, SETTLE_MOST.as_millis() as i64);
+        assert!(!settled_now(0, 0, quiet - 1));
+        assert!(settled_now(0, 0, quiet));
+        assert!(!settled_now(0, most - 10, most - 1), "still writing, not waited long enough");
+        assert!(settled_now(0, most - 10, most), "a long sync shows as it goes");
+        assert!(SETTLE_MOST <= std::time::Duration::from_secs(2));
+    }
+
+    /// Every kind, from every source, reaches a view: said in the window
+    /// (its signal, the agenda, or the settle), from another program or
+    /// device (`arrived`: its signal, and the Rust-made views by `remade`).
+    /// A new kind that reaches nothing fails here. Accounts alone reach no
+    /// view when said in the window: their settings page makes the views again
+    /// itself (the next step of docs/client.md, "Every view shows a change at once").
+    #[test]
+    fn every_kind_from_every_source_reaches_a_view() {
+        for kind in Kind::ALL {
+            let h = heard(kind);
+            let in_window = h.signal || h.agenda || settled(kind);
+            assert!(in_window || kind == Kind::Accounts, "{kind:?} said in the window reaches no view");
+            let alone: BTreeSet<Kind> = [kind].into_iter().collect();
+            let r = remade(&alone);
+            assert!(h.signal || r.pim || r.views || r.work, "{kind:?} from another program or device reaches no view");
+            // The settle covers exactly the kinds that signal nothing in the window.
+            assert_eq!(settled(kind), !h.signal && !h.agenda && kind != Kind::Accounts, "{kind:?}");
+        }
+        // Every list the sharing keeps says a kind when another device wrote it: none falls to nothing.
+        for store in sioul_sync::share::LISTS {
+            assert!(!kinds_of(store).is_empty(), "{store}: the sharing wrote it and no view hears");
+        }
+        assert_eq!(kinds_of(sioul_sync::share::LETTERS_LIST), [Kind::Letters], "letters from another device reach their page");
+    }
+
+    /// Regression (live refresh, 12 December 2026): an agent's task edit, in
+    /// `sioul mcp`'s process, is a Calendars stamp; the window's watcher,
+    /// told of the stamps' folder, sees it at its next look and makes the
+    /// tasks (the open task panel listens to them) and the agenda (an open
+    /// event card) again. The closest testable form of "within a second": the
+    /// stamp is seen at the first look after it, with nothing else to wait for.
+    #[test]
+    fn an_agent_s_task_edit_shows_in_the_open_view_within_a_second() {
+        let dir = std::env::temp_dir().join(format!("sioul-live-refresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let before = sioul_core::changes::stamped_in(&dir);
+        // The agent's process says its write: a task is a calendar's item.
+        sioul_core::changes::stamp_in(&dir, Kind::Calendars).unwrap();
+        let kinds = stamps_changed(&before, &sioul_core::changes::stamped_in(&dir));
+        assert_eq!(kinds, [Kind::Calendars].into_iter().collect());
+        let r = remade(&kinds);
+        assert!(r.work && r.pim, "the tasks and the agenda made again");
+        assert!(!r.views, "the Porch and budgets are not made again for a task");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

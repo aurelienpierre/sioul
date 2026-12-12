@@ -842,11 +842,16 @@ pub(crate) fn move_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, list: &s
 
 /// Reads everything again, computes the task and notes pages on a thread, and shows them.
 pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
+    shared.asked.work_now();
     replan_asked(shared);
     tell_replan_due(qt);
     shared.work_replan.store(true, Ordering::SeqCst);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| work_run(&qt, shared));
+    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| {
+        work_run(&qt, shared);
+        // Its own writes (the slots of time for you) are shown by this very run: no settle after them.
+        shared.asked.work_now();
+    });
 }
 
 /// Today laid again from now with what the plan as last made kept (its read,
@@ -859,7 +864,11 @@ pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) fn relay_today(qt: &QtThread, shared: &Arc<Shared>) {
     shared.work_relay.store(true, Ordering::SeqCst);
     let qt = qt.clone();
-    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| work_run(&qt, shared));
+    crate::backend::coalesced(shared, |s| &s.work_job, move |shared| {
+        work_run(&qt, shared);
+        // Its own writes (the slots of time for you) are shown by this very run: no settle after them.
+        shared.asked.work_now();
+    });
 }
 
 /// The Tasks job's one work, by what was asked: the plan made again
