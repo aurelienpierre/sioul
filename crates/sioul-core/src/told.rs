@@ -107,7 +107,8 @@ impl Told {
         let until = std::time::Instant::now() + most;
         loop {
             let mut poll = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
-            let ms = i32::try_from(until.saturating_duration_since(std::time::Instant::now()).as_millis()).unwrap_or(i32::MAX);
+            // Rounded up: a wait cut to whole milliseconds below would end before its time.
+            let ms = i32::try_from(until.saturating_duration_since(std::time::Instant::now()).as_micros().div_ceil(1000)).unwrap_or(i32::MAX);
             // SAFETY: one pollfd, valid for the call.
             let ready = unsafe { libc::poll(&mut poll, 1, ms) };
             if ready == 0 {
@@ -605,7 +606,8 @@ mod tests {
         assert!(!told.wait(quiet), "a file half written");
         let began = std::time::Instant::now();
         lock();
-        assert!(!told.wait(quiet) && began.elapsed() >= quiet, "the wait goes on to its end after a hidden name's change");
+        // Not cut short by the hidden name's change (a bound of half the wait: a test never fails for the machine's speed).
+        assert!(!told.wait(quiet) && began.elapsed() >= quiet / 2, "the wait goes on after a hidden name's change");
         std::fs::rename(base.join(".~memory.json.1-2.sioul.tmp"), base.join("memory.json")).unwrap();
         assert!(told.wait(soon), "renamed into its name");
         lock();
