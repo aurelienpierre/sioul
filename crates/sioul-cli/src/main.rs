@@ -797,6 +797,14 @@ fn move_lists_command(s: &Session, folders: sioul_core::storage::Folders, plan: 
     Ok(())
 }
 
+/// A project's line in `sioul projects`: its id, its title, and where it
+/// stands unless open (`Project::state`: an archived one said so, a word no
+/// Sioul knows as closed).
+fn project_line(project: &sioul_core::projects::Project) -> String {
+    let status = Some(project.state()).filter(|st| *st != sioul_core::projects::State::Open).map_or(String::new(), |st| format!(" [{}]", st.id()));
+    format!("{} · {}{status}", one_line(&project.id), one_line(&project.title))
+}
+
 fn projects_command(s: &Session, store: Option<PathBuf>) -> Result<(), String> {
     let store = match store {
         Some(root) => ProjectStore::load(&root)?,
@@ -804,9 +812,7 @@ fn projects_command(s: &Session, store: Option<PathBuf>) -> Result<(), String> {
     };
     let missing = store.missing_files();
     for project in &store.projects {
-        // Where it stands (`Project::state`): said unless open; archived said so, a word no Sioul knows as closed.
-        let status = Some(project.state()).filter(|st| *st != sioul_core::projects::State::Open).map_or(String::new(), |st| format!(" [{}]", st.id()));
-        println!("{} · {}{status}", one_line(&project.id), one_line(&project.title));
+        println!("{}", project_line(project));
         for file in &project.files {
             let gone = missing.iter().any(|(id, f)| id == &project.id && f == file);
             println!("    {}{}", one_line(file), if gone { "  (?)" } else { "" });
@@ -970,6 +976,17 @@ mod terminal_tests {
         assert!(!line.contains(['\u{1b}', '\u{7}', '\u{202e}', '\r', '\n']), "{line:?}");
         let lines = plain_lines("First line\r\nsecond\u{1b}[2J\rthird\ttab");
         assert_eq!(lines, "First line\nsecond[2J\nthird\ttab");
+    }
+
+    /// `sioul projects` says where each project stands, by its state.
+    #[test]
+    fn a_project_s_line_says_where_it_stands() {
+        use sioul_core::projects::Project;
+        let project = |status: Option<&str>, archived: bool| Project { id: "garden".into(), title: "Garden".into(), status: status.map(str::to_string), archived, ..Project::default() };
+        assert_eq!(project_line(&project(None, false)), "garden · Garden");
+        assert_eq!(project_line(&project(Some("waiting"), false)), "garden · Garden [waiting]");
+        assert_eq!(project_line(&project(Some("closed"), true)), "garden · Garden [archived]");
+        assert_eq!(project_line(&project(Some("someday"), false)), "garden · Garden [closed]");
     }
 
     #[test]
