@@ -228,7 +228,8 @@ pub(crate) fn recipients(query: &str) -> String {
 
 /// The usual greetings and closings of a format in its language, for the form: `{openings, closings, envelopes}`.
 pub(crate) fn usual(format: &str) -> String {
-    let format = letter::format::get(if format.is_empty() { load_config().letters.format.as_deref().unwrap_or("fr") } else { format }).or_else(|| letter::format::get("fr")).unwrap_or_default();
+    let wanted = if format.is_empty() { load_config().letters.format.unwrap_or_else(|| "fr".into()) } else { format.to_string() };
+    let format = letter::format::get(&wanted).or_else(|| letter::format::get("fr")).unwrap_or_default();
     let words = format.words(&format.language);
     json(&json!({ "openings": words.openings, "closings": words.closings, "envelopes": format.envelopes.iter().map(|e| json!({ "id": e.id, "name": e.name })).collect::<Vec<_>>() }))
 }
