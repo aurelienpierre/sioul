@@ -3011,6 +3011,7 @@ filter-ui-not-now = Pas maintenant
 filter-from-search-left = Un filtre lit les courriels qui arrivent dans vos boîtes de réception : ce que la recherche disait des dossiers, et des courriels lus, suivis ou répondus, est laissé de côté.
 ui-conversation = { $n } courriels : montrer ou replier la conversation
 link-made = Lié à « { $title } ».
+link-already = Déjà lié à « { $title } ».
 link-undone = Le lien est défait.
 link-is-plan = Ce lien est une étape ou une attente : il se change dans la tâche.
 link-in-text = Ce lien est écrit dans le texte de la note : modifiez la note pour l’enlever.
