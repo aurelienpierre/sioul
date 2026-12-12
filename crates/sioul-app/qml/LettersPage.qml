@@ -9,6 +9,10 @@
 // opens that folder; its ⚙ holds where scans arrive, and what installs the
 // reading programs when this computer lacks them. A phone reads none: it
 // shows the cards a computer read, without adding or linking.
+// Three tabs show one state at a time (received first, then sent, then
+// drafts); a folder of the person's own narrows them, chosen in a tree
+// below the tabs. "Move…" sends a letter to another state or folder: its
+// scan moves there (docs/porch.md, "States and folders").
 
 pragma ComponentBehavior: Bound
 
@@ -23,7 +27,33 @@ Item {
     required property var theme
     required property var window
 
-    property var shown: ({ inbox: "", letters: [], filed: [], projects: [], missing: "", reader: "" })
+    property var shown: ({ inbox: "", letters: [], filed: [], projects: [], missing: "", reader: "", states: [], folders: [] })
+    // The state shown (its tab), and the folder of the person's own that narrows it ("" for all).
+    property string stateShown: "received"
+    property string folderShown: ""
+    // What the tabs and the tree let through: the letters of that state, in that folder or below it.
+    function keeps(letter) {
+        const folder = letter.folder || ""
+        return (letter.state || "received") === page.stateShown
+            && (page.folderShown === "" || folder === page.folderShown || folder.startsWith(page.folderShown + "/"))
+    }
+    readonly property var filtered: Object.assign({}, page.shown, {
+        letters: (page.shown.letters || []).filter(l => page.keeps(l)),
+        filed: (page.shown.filed || []).map(y => ({ year: y.year, letters: y.letters.filter(l => page.keeps(l)) })).filter(y => y.letters.length > 0)
+    })
+    // The tree's lines: "All folders", then each folder indented by its depth.
+    readonly property var folderLines: [{ path: "", label: page.sioul.text("letters-folders-all") }].concat((page.shown.folders || []).map(f => ({ path: f, label: "\u2003".repeat(f.split("/").length - 1) + f.split("/").pop() })))
+
+    // Where a letter goes: its state and a folder of the person's own; its scan moves there.
+    function moveLetter(letter) {
+        moveDialog.letter = letter
+        moveState.currentIndex = Math.max(0, (page.shown.states || []).findIndex(st => st.id === (letter.state || "received")))
+        moveFolder.currentIndex = Math.max(0, page.folderLines.findIndex(l => l.path === (letter.folder || "")))
+        newFolder.text = ""
+        moveDialog.problem = ""
+        moveDialog.title = page.theme.plain(letter.sender)
+        moveDialog.open()
+    }
     // On a computer, the place and its bar: the folder, adding, linking, the settings.
     readonly property bool place: Qt.platform.os !== "android"
     // The letter to bring into view once read (`openLetter`), by its id.
@@ -84,6 +114,13 @@ Item {
 
     function reveal() {
         const id = page.wanted
+        // In another state's tab or another folder: that tab shown, every folder.
+        const all = (page.shown.letters || []).concat(...(page.shown.filed || []).map(y => y.letters))
+        const letter = all.find(l => l.id === id)
+        if (letter && !page.keeps(letter)) {
+            page.stateShown = letter.state || "received"
+            page.folderShown = ""
+        }
         const found = page.find(column, id)
         if (found === null)
             return
@@ -220,6 +257,56 @@ Item {
                 text: page.sioul.textWith("letters-no-ocr", "hint", page.shown.missing)
                 color: page.theme.warm
             }
+            // One state at a time: received, sent, drafts.
+            TabBar {
+                id: stateTabs
+
+                objectName: "letterStates"
+                Layout.fillWidth: true
+                currentIndex: Math.max(0, (page.shown.states || []).findIndex(st => st.id === page.stateShown))
+
+                Repeater {
+                    model: page.shown.states || []
+
+                    delegate: TabButton {
+                        required property var modelData
+
+                        text: page.theme.plain(modelData.label)
+                        onClicked: page.stateShown = modelData.id
+                    }
+                }
+            }
+            // The person's own folders, as a tree: one narrows the state shown; a new one is made in it.
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                PlainComboBox {
+                    objectName: "letterFolders"
+                    Layout.fillWidth: true
+                    model: page.folderLines.map(l => page.theme.plain(l.label))
+                    currentIndex: Math.max(0, page.folderLines.findIndex(l => l.path === page.folderShown))
+                    onActivated: index => page.folderShown = page.folderLines[index].path
+                }
+                Button {
+                    objectName: "letterFolderNew"
+                    visible: page.place
+                    flat: true
+                    text: page.sioul.text("letters-folder-new")
+                    onClicked: {
+                        folderDialog.problem = ""
+                        folderName.text = page.folderShown === "" ? "" : page.folderShown + "/"
+                        folderDialog.open()
+                    }
+                }
+            }
+            Label {
+                visible: page.filtered.letters.length === 0 && (page.filtered.filed || []).length === 0 && (page.shown.letters.length > 0 || (page.shown.filed || []).length > 0)
+                Layout.fillWidth: true
+                text: page.sioul.text("letters-none-here")
+                wrapMode: Text.Wrap
+                color: page.theme.muted
+            }
             Label {
                 visible: page.shown.letters.length === 0 && (page.shown.filed || []).length === 0
                 Layout.fillWidth: true
@@ -237,14 +324,15 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 window: page.window
-                shown: page.shown
+                shown: page.filtered
                 onChanged: page.reload()
                 onSettingsWanted: page.openSettings()
+                onMoveWanted: letter => page.moveLetter(letter)
             }
 
             // Then those filed, by year, the newest first: who, what, when, the scan one click away.
             Label {
-                visible: (page.shown.filed || []).length > 0
+                visible: (page.filtered.filed || []).length > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 12
                 text: page.sioul.text("letters-filed")
@@ -253,7 +341,7 @@ Item {
                 color: page.theme.text
             }
             Repeater {
-                model: page.shown.filed || []
+                model: page.filtered.filed || []
 
                 delegate: ColumnLayout {
                     id: year
@@ -341,6 +429,12 @@ Item {
                                     text: page.sioul.text("letters-tags")
                                     onClicked: section.editTags(filed.modelData)
                                 }
+                                Button {
+                                    objectName: "letterMove"
+                                    flat: true
+                                    text: page.sioul.text("letters-move")
+                                    onClicked: page.moveLetter(filed.modelData)
+                                }
                             }
                             Label {
                                 visible: filed.modelData.gone === true || filed.modelData.linked === true
@@ -351,6 +445,162 @@ Item {
                                 font.pixelSize: 12
                                 color: page.theme.muted
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Where a letter goes: its state, a folder of the person's own (or a new one typed); its scan moves there.
+    SafeDialog {
+        id: moveDialog
+
+        property var letter: null
+        property string problem: ""
+
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(480, (parent ? moveDialog.roomWidth : 480) - 2 * page.theme.gap)
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: page.sioul.text("letters-move-state")
+                font.weight: Font.DemiBold
+                color: page.theme.text
+            }
+            PlainComboBox {
+                id: moveState
+
+                objectName: "letterMoveState"
+                Layout.fillWidth: true
+                model: (page.shown.states || []).map(st => page.theme.plain(st.label))
+            }
+            Label {
+                Layout.fillWidth: true
+                text: page.sioul.text("letters-move-folder")
+                font.weight: Font.DemiBold
+                color: page.theme.text
+            }
+            PlainComboBox {
+                id: moveFolder
+
+                objectName: "letterMoveFolder"
+                Layout.fillWidth: true
+                model: [page.sioul.text("letters-folder-none")].concat(page.folderLines.slice(1).map(l => page.theme.plain(l.label)))
+            }
+            TextField {
+                id: newFolder
+
+                objectName: "letterMoveNewFolder"
+                Layout.fillWidth: true
+                placeholderText: page.sioul.text("letters-folder-name")
+            }
+            Label {
+                Layout.fillWidth: true
+                text: page.sioul.text("letters-move-help")
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: page.theme.muted
+            }
+            Label {
+                visible: moveDialog.problem !== ""
+                Layout.fillWidth: true
+                text: moveDialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.warm
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Item {
+                    Layout.fillWidth: true
+                }
+                Button {
+                    text: page.sioul.text("ui-cancel")
+                    onClicked: moveDialog.close()
+                }
+                Button {
+                    objectName: "letterMoveSave"
+                    highlighted: true
+                    text: page.sioul.text("letters-move-save")
+                    onClicked: {
+                        const state = (page.shown.states || [])[moveState.currentIndex]
+                        const folder = newFolder.text.trim() !== "" ? newFolder.text.trim() : page.folderLines[moveFolder.currentIndex].path
+                        moveDialog.problem = page.sioul.letterMove(moveDialog.letter.id, state ? state.id : "received", folder)
+                        if (moveDialog.problem === "") {
+                            moveDialog.close()
+                            page.reload()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // A folder of the person's own, made inside the state shown.
+    SafeDialog {
+        id: folderDialog
+
+        property string problem: ""
+
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: page.sioul.text("letters-folder-new")
+        width: Math.min(480, (parent ? folderDialog.roomWidth : 480) - 2 * page.theme.gap)
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            TextField {
+                id: folderName
+
+                objectName: "letterFolderName"
+                Layout.fillWidth: true
+                placeholderText: page.sioul.text("letters-folder-name")
+            }
+            Label {
+                Layout.fillWidth: true
+                text: page.sioul.textWith("letters-folder-new-help", "state", ((page.shown.states || []).find(st => st.id === page.stateShown) || { label: "" }).label)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: page.theme.muted
+            }
+            Label {
+                visible: folderDialog.problem !== ""
+                Layout.fillWidth: true
+                text: folderDialog.problem
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: page.theme.warm
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Item {
+                    Layout.fillWidth: true
+                }
+                Button {
+                    text: page.sioul.text("ui-cancel")
+                    onClicked: folderDialog.close()
+                }
+                Button {
+                    highlighted: true
+                    text: page.sioul.text("ui-save")
+                    onClicked: {
+                        folderDialog.problem = page.sioul.letterNewFolder(page.stateShown, folderName.text)
+                        if (folderDialog.problem === "") {
+                            folderDialog.close()
+                            page.reload()
                         }
                     }
                 }

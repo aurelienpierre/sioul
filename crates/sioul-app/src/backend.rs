@@ -2243,6 +2243,14 @@ pub mod qobject {
         #[qinvokable]
         fn set_letter_tags(self: Pin<&mut Sioul>, id: &QString, tags: &QString) -> QString;
 
+        /// A paper letter moved to a state ("received", "sent", "draft") and a folder of the person's own ("" for none): its scan moved there; returns what went wrong, else "".
+        #[qinvokable]
+        fn letter_move(self: Pin<&mut Sioul>, id: &QString, state: &QString, folder: &QString) -> QString;
+
+        /// A folder of the person's own made for letters under a state's folder; returns what went wrong, else "".
+        #[qinvokable]
+        fn letter_new_folder(self: Pin<&mut Sioul>, state: &QString, folder: &QString) -> QString;
+
         /// The folder scans of paper letters arrive in, made if missing; "" without one (`letters::folder`).
         #[qinvokable]
         fn letters_folder(self: &Sioul) -> QString;
@@ -8535,6 +8543,14 @@ impl qobject::Sioul {
 
     fn set_letter_tags(self: Pin<&mut Self>, id: &QString, tags: &QString) -> QString {
         QString::from(&crate::letters::set_tags(&id.to_string(), &tags.to_string()))
+    }
+
+    fn letter_move(self: Pin<&mut Self>, id: &QString, state: &QString, folder: &QString) -> QString {
+        QString::from(&crate::letters::move_to(&id.to_string(), &state.to_string(), &folder.to_string()))
+    }
+
+    fn letter_new_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) -> QString {
+        QString::from(&crate::letters::new_folder(&state.to_string(), &folder.to_string()))
     }
 
     fn letters_folder(&self) -> QString {
