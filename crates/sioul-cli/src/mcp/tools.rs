@@ -430,7 +430,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_tasks",
         title: "Tasks",
-        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID (for get_task, complete_task, links and link), status, day to start and date asked (`start_date`, `due_date`, local dates, \"\" when none), estimate in minutes and task list, whatever the hour (in a quiet hour its first line says what now is for: those tasks wait for their own hours). Two views, given only when asked by name: `now`, the one next step for this hour, why, and the one after it (filtered by what the hour is for: it may be empty in the evening); `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those of today's plan that find no time left today (`planned`). Nothing is ever overdue: a date asked is said as time left.",
+        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID (for get_task, complete_task, links and link), status, day to start and date asked (`start_date`, `due_date`, local dates, \"\" when none), estimate in minutes and task list, whatever the hour (in a quiet hour its first line says what now is for: those tasks wait for their own hours). Two views, given only when asked by name: `now`, the one next step for this hour, why, and the one after it (filtered by what the hour is for: it may be empty in the evening); `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those of today's plan that find no time left today (`planned`); a task done on a past day (`done_on`) is not among today's. Nothing is ever overdue: a date asked is said as time left.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1115,11 +1115,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "complete_task",
         title: "Mark a task done",
-        description: "Marks one task done in its file (STATUS:COMPLETED); a repeating task moves to its next turn instead. Only that task changes; the next sync sends the change, and the person can open it again in Sioul's Tasks page. Says what finishing it frees.",
+        description: "Marks one task done in its file (STATUS:COMPLETED); a repeating task moves to its next turn instead. `done_on` says when it was done, for what was done before (an import): that day, never later than now; a task done on a past day stays out of Today. On a task done already, `done_on` changes only its day done. Only that task changes; the next sync sends the change, and the person can open it again in Sioul's Tasks page. Says what finishing it frees.",
         writes: true,
         idempotent: false,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "done_on": { "type": "string", "description": "When it was done: a day (2026-10-05; a past day counts at noon, today now) or a day and a time; now when unsaid." } }), &["task"]),
         run: write::complete_task,
     },
     Tool {

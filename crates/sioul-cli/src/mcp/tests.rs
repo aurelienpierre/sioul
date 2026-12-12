@@ -4935,3 +4935,42 @@ fn a_task_given_a_time_shows_on_a_day_off() {
     assert!(found, "on a day off, at its time: {}", today.text);
     let _ = call(&mut server, "delete_task", json!({ "task": uid }));
 }
+
+/// What was done before, imported as done (12 December 2026: 26 old items
+/// marked done "today" filled Today with done blocks): `done_on` dates it,
+/// a past day at noon, and Today leaves it out while it keeps a task done
+/// now; a task done already takes another day done; never a day to come.
+#[test]
+fn a_task_done_on_a_past_day_stays_out_of_today() {
+    home();
+    let mut server = server();
+    let zone = sioul_core::zone::current();
+    let today = sioul_core::zone::now().date();
+    let past = today.checked_sub(9.days()).unwrap();
+    let added = |server: &mut Server, title: &str| call(server, "add_task", json!({ "title": title, "estimate": 20 }))["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let (old, fresh) = (added(&mut server, "Renew the library card"), added(&mut server, "Fold the clean laundry"));
+    let done = call(&mut server, "complete_task", json!({ "task": old, "done_on": past.to_string() }));
+    assert_eq!(done["isError"], false, "{done}");
+    let completed = |uid: &str| tasks::all(&zone).into_iter().find(|t| t.uid == uid).and_then(|t| t.completed);
+    let noon = |day: jiff::civil::Date| day.at(12, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+    assert_eq!(completed(&old), Some(noon(past)));
+    let now_done = call(&mut server, "complete_task", json!({ "task": fresh }));
+    assert_eq!(now_done["isError"], false, "{now_done}");
+    let day = call(&mut server, "list_tasks", json!({ "view": "today" }));
+    let done_rows: Vec<String> = day["structuredContent"]["blocks"].as_array().unwrap().iter().filter(|row| row["kind"] == "done").map(|row| row["title"].as_str().unwrap_or_default().to_string()).collect();
+    assert!(!done_rows.iter().any(|t| t == "Renew the library card"), "done on a past day: not today's, {done_rows:?}");
+    assert!(done_rows.iter().any(|t| t == "Fold the clean laundry"), "done now: today's, {done_rows:?}");
+    // Done already: its day done set right, nothing else.
+    let earlier = past.yesterday().unwrap();
+    let again = call(&mut server, "complete_task", json!({ "task": old, "done_on": earlier.to_string() }));
+    assert_eq!((again["isError"].as_bool(), again["structuredContent"]["changed"].as_bool()), (Some(false), Some(true)), "{again}");
+    assert_eq!(completed(&old), Some(noon(earlier)));
+    let same = call(&mut server, "complete_task", json!({ "task": old, "done_on": earlier.to_string() }));
+    assert_eq!(same["structuredContent"]["changed"].as_bool(), Some(false), "{same}");
+    // Never a day to come.
+    let refused = call(&mut server, "complete_task", json!({ "task": fresh, "done_on": today.tomorrow().unwrap().to_string() }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    for uid in [old, fresh] {
+        let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+    }
+}
