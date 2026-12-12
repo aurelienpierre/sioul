@@ -34,6 +34,8 @@ ColumnLayout {
     signal moveWanted(var letter)
     // A letter written in Sioul asked open in the letters' editor (LetterEditor.qml).
     signal writeWanted(string id)
+    // A reply by letter to a received one asked: a new draft to its sender.
+    signal replyWanted(var letter)
 
     // A scan chosen on this computer, copied into the folder (the New menu's
     // "A paper letter (scan)…" too); without a folder, where to choose one.
@@ -191,6 +193,13 @@ ColumnLayout {
                         highlighted: true
                         text: section.sioul.text("letters-edit")
                         onClicked: section.writeWanted(card.modelData.id)
+                    }
+                    Button {
+                        objectName: "letterReply"
+                        visible: (card.modelData.state || "received") === "received"
+                        flat: true
+                        text: section.sioul.text("letters-reply")
+                        onClicked: section.replyWanted(card.modelData)
                     }
                     Button {
                         text: section.sioul.text("letters-scan")

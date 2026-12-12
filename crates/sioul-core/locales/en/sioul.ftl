@@ -13495,6 +13495,7 @@ refused-late = It reached its server meanwhile, so it stays as it is now.
 
 ## Written letters (letter/): one remark per line, none blocking.
 letters-write = Write a letter
+letters-reply = Reply by letter
 letters-edit = Open the letter
 letter-editor-title = Letter to { $to }
 letter-editor-title-new = A new letter

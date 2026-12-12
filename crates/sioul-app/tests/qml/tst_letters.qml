@@ -97,6 +97,24 @@ Item {
         function textWith(key, name, value) {
             return key + ": " + value
         }
+        // The letters' editor (LetterEditor.qml): a source here is its form as JSON.
+        property var saved: []
+        function letterCompose(before, form, body) {
+            return JSON.stringify(Object.assign({}, before === "" ? {} : JSON.parse(before), JSON.parse(form)))
+        }
+        function letterFields(source) {
+            return JSON.stringify({ fields: JSON.parse(source), body: "", error: "", line: 0 })
+        }
+        function letterUsual(format) {
+            return JSON.stringify({ openings: [], closings: [], envelopes: [] })
+        }
+        function letterPreview(source) {
+            return JSON.stringify({ pdf: "", pages: 1, remarks: [], error: "" })
+        }
+        function letterSave(id, source, folder) {
+            mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder }])
+            return JSON.stringify({ id: "l9", pdf: "", error: "" })
+        }
     }
 
     LettersPage {
@@ -166,6 +184,29 @@ Item {
             page.section.linkChosen(["file:///stand-in/Documents/water.pdf"])
             wait(50)
             verify(!offer.item.opened, "no question when everything was linked")
+        }
+
+        // "Reply by letter" on a received letter: a new draft to its sender,
+        // its reference as yours; "Write a letter" opens an empty one.
+        function test_a_reply_by_letter_opens_a_draft_to_the_sender() {
+            page.reload()
+            waitForRendering(page)
+            tryVerify(() => page.section.shown.letters.length === 2)
+            const reply = findChild(page.section, "letterReply")
+            verify(reply !== null && reply.visible)
+            reply.clicked()
+            const loader = findChild(page, "letterEditorLoader")
+            tryVerify(() => loader.item !== null && loader.item.opened)
+            compare(loader.item.fields.to_name, "Caisse d’allocations familiales de l’Exemple")
+            loader.item.close()
+            tryVerify(() => !loader.item.opened)
+            compare(mock.saved.length, 1, "the reply kept as a draft")
+            mock.saved = []
+            findChild(page, "lettersWrite").clicked()
+            tryVerify(() => loader.item.opened)
+            compare(loader.item.fields.to_name || "", "")
+            loader.item.close()
+            tryVerify(() => !loader.item.opened)
         }
 
         function test_a_letter_fits_a_phone_s_width() {

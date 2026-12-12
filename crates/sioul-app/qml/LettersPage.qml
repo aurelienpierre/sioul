@@ -94,6 +94,12 @@ Item {
             editorLoader.item.openLetter(id)
     }
 
+    // "Reply by letter": a new draft to the letter's sender, its reference as yours, in its folder.
+    function replyLetter(letter) {
+        editorLoader.active = true
+        editorLoader.item.newLetter({ to_name: letter.sender || "", your_ref: letter.reference || "" }, letter.folder || "")
+    }
+
     Loader {
         id: editorLoader
 
@@ -358,6 +364,7 @@ Item {
                 onSettingsWanted: page.openSettings()
                 onMoveWanted: letter => page.moveLetter(letter)
                 onWriteWanted: id => page.writeLetter(id)
+                onReplyWanted: letter => page.replyLetter(letter)
             }
 
             // Then those filed, by year, the newest first: who, what, when, the scan one click away.
