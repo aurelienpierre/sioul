@@ -5049,4 +5049,89 @@ fn an_unreadable_project_list_keeps_everything_closed() {
     let tasks = call(&mut server, "list_tasks", json!({ "view": "list" }));
     assert!(!text(&tasks).contains("Zeugma") && !text(&tasks).contains("Find the rent receipt"), "{tasks}");
     assert!(tasks["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0) >= 2, "{tasks}");
+/// A configuration of its own whose time blocks go into a calendar of its
+/// own (`[tasks] blocks`), so that the blocks a test makes land in no
+/// calendar another test counts: its server, its session, its calendar.
+fn with_own_blocks(name: &str) -> (Server, crate::Session, vdir::Collection) {
+    let home = home();
+    let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, name, None, &["VEVENT"]).unwrap();
+    let path = home.root.join(format!("config/sioul/{}.toml", calendar.id));
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "tasks.blocks", &format!("\"local/{}\"", calendar.id));
+    let session = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    (Server::new(&path, "en"), session, calendar)
+}
+
+/// "2026-12-12T15:05" for Unix seconds, in the person's time zone, as an agent gives a time.
+fn local_time(seconds: i64) -> String {
+    jiff::Timestamp::from_second(seconds).unwrap().to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()
+}
+
+/// A time later today, from the next five minutes on, with `room` seconds
+/// after it before midnight; None this late in the day.
+fn later_today(room: i64) -> Option<i64> {
+    let now = sioul_core::zone::now();
+    let start = now.timestamp().as_second().div_euclid(300) * 300 + 600;
+    let midnight = sioul_core::timeline::midnight(now.date().tomorrow().unwrap(), now.time_zone());
+    (start + room < midnight).then_some(start)
+}
+
+/// The rows of the task `uid` in Today, as `list_tasks today` gives them: (kind, start, end).
+fn today_rows(server: &mut Server, uid: &str) -> Vec<(String, String, String)> {
+    let day = call(server, "list_tasks", json!({ "view": "today" }));
+    assert_eq!(day["isError"], false, "{day}");
+    let field = |row: &Value, name: &str| row[name].as_str().unwrap_or_default().to_string();
+    day["structuredContent"]["blocks"].as_array().unwrap().iter().filter(|row| row["uid"] == uid).map(|row| (field(row, "kind"), field(row, "start"), field(row, "end"))).collect()
+}
+
+/// A task given a time through an agent (12 December 2026: `start` says
+/// when it can start from, the plan placing it in its kind's hours, and an
+/// afternoon planned so did not show): `at` makes its time block, as the
+/// window's "Do at…" does, and it shows then in Today; `update_task` moves
+/// it and changes its length, never making a second block; `at` cleared
+/// leaves it to the plan, its block not begun gone, the task tied to none.
+/// A time before now, or a day alone, is refused, nothing written.
+#[test]
+fn a_task_given_a_time_shows_then_today_moves_and_is_cleared() {
+    let (mut server, _, calendar) = with_own_blocks("Zz task times");
+    let Some(start) = later_today(2 * 3600) else {
+        eprintln!("Too near midnight for a time later today: nothing checked.");
+        return;
+    };
+    let instant = super::read::instant;
+    let added = call(&mut server, "add_task", json!({ "title": "Sort the afternoon papers", "at": local_time(start), "estimate": 30 }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!((added["structuredContent"]["planned"]["at"].as_str(), added["structuredContent"]["planned"]["end"].as_str()), (Some(instant(start).as_str()), Some(instant(start + 1800).as_str())), "{added}");
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    let task = || tasks::task_of_text(&std::fs::read_to_string(&file).unwrap(), &sioul_core::zone::current()).unwrap();
+    assert_eq!(calendar.items().len(), 1, "its block, in the calendar for blocks");
+    assert!(task().links.iter().any(sioul_core::blocks::is_block_link), "the task tied to its block: {:?}", task().links);
+    let rows = today_rows(&mut server, &uid);
+    assert!(rows.iter().any(|(kind, from, to)| kind == "task" && *from == instant(start) && *to == instant(start + 1800)), "today, at its time: {rows:?}");
+    // Moved, and made longer: the same block.
+    let moved = start + 1800;
+    let changed = call(&mut server, "update_task", json!({ "task": uid, "at": local_time(moved), "block_minutes": 45 }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    assert_eq!(changed["structuredContent"]["planned"]["end"].as_str(), Some(instant(moved + 2700).as_str()), "{changed}");
+    assert_eq!(calendar.items().len(), 1, "moved, never a second block");
+    let rows = today_rows(&mut server, &uid);
+    assert!(rows.iter().any(|(kind, from, to)| kind == "task" && *from == instant(moved) && *to == instant(moved + 2700)), "today, at its new time: {rows:?}");
+    assert!(!rows.iter().any(|(_, from, _)| *from == instant(start)), "no longer at its first time: {rows:?}");
+    // Its length alone.
+    let longer = call(&mut server, "update_task", json!({ "task": uid, "block_minutes": 60 }));
+    assert_eq!(longer["structuredContent"]["planned"]["end"].as_str(), Some(instant(moved + 3600).as_str()), "{longer}");
+    // Cleared: left to the plan again.
+    let cleared = call(&mut server, "update_task", json!({ "task": uid, "at": "" }));
+    assert_eq!(cleared["isError"], false, "{cleared}");
+    assert!(calendar.items().is_empty(), "its block not begun goes");
+    assert!(!task().links.iter().any(sioul_core::blocks::is_block_link) && task().at.is_empty(), "tied to no block: {:?}", task().links);
+    let kept = std::fs::read_to_string(&file).unwrap();
+    for at in [local_time(sioul_core::zone::now().timestamp().as_second() - 3600), sioul_core::zone::now().date().to_string()] {
+        let refused = call(&mut server, "update_task", json!({ "task": uid, "at": at }));
+        assert_eq!(refused["isError"], true, "{at}: {refused}");
+    }
+    let refused = call(&mut server, "add_task", json!({ "title": "Never made", "at": local_time(sioul_core::zone::now().timestamp().as_second() - 3600) }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(calendar.items().is_empty() && std::fs::read_to_string(&file).unwrap() == kept, "nothing written");
+    let _ = call(&mut server, "delete_task", json!({ "task": uid }));
 }

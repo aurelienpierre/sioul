@@ -337,6 +337,11 @@ pub fn rule_schema(description: &str) -> Value {
 
 const DAY: &str = "A day, as 2026-10-05.";
 const MOMENT: &str = "A day (2026-10-05) or a day and a time (2026-10-05T09:00), in the person's time zone.";
+const START: &str = "When it can start from: a day (2026-10-05) or a day and a time, in the person's time zone. Not a time it is planned at (that is `at`): the plan places it from then on, in the hours its kind belongs to.";
+const DUE: &str = "The date it is asked by, from outside (a deadline): a day (2026-10-05) or a day and a time, in the person's time zone. Never overdue: said as time left.";
+const AT: &str = "The time it is planned at, a day and a time (2026-10-05T15:05, the person's time zone), from now on: a time block in the agenda, as the window's \"Do at…\" makes, so that it shows then in Today and on the agenda's day, even on a day off, and is ticked and timed there. Its length: `block_minutes`, else its estimate. Only for a time the person chose.";
+const AT_CHANGED: &str = "The time it is planned at, a day and a time (2026-10-05T15:05, the person's time zone): its time block moved there (made when it has none), keeping its length unless `block_minutes` says another; \"\" or \"none\" takes its time away, and the plan places it again. Only for a time the person chose.";
+const BLOCK_MINUTES: &str = "The length of its time block, in minutes; with `at`, or alone to change the length of the block it has.";
 const CLOCK: &str = "The clock the event keeps: UTC, or a time zone's name (America/New_York); the person's own time zone by default. Its times are still given in the person's time zone, or as instants: 15:00 UTC is 2026-11-04T15:00Z, never 2026-11-04T15:00 with the clock UTC. The answer says the times on both clocks: check them.";
 
 pub const TOOLS: &[Tool] = &[
@@ -1021,7 +1026,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_task",
         title: "Add a task",
-        description: "Writes one new task into a task list on this computer: a new VTODO file in the list's folder, in the first list made for tasks unless `list` names one. The next sync sends it to the list's server, as for a task made in the window; nothing is sent now, nothing else changes. `due` is the date asked from outside, `start` the day it can start; `parent` makes it a step of a bigger task, `after` makes it wait for others; `links` ties it to mail, notes, contacts or projects, `source` to what it was made from. A task is something to do; an appointment (somewhere, with someone, at a set time) is an event: add_event. Tasks can have a time too, so a time never decides: when the person has not said which it is, ask them.",
+        description: "Writes one new task into a task list on this computer: a new VTODO file in the list's folder, in the first list made for tasks unless `list` names one. The next sync sends it to the list's server, as for a task made in the window; nothing is sent now, nothing else changes. Three dates, each its own: `start` is when it can start from (the plan places it from then on, in the hours its kind belongs to), `due` the date it is asked by, `at` the time it is planned at (a time block in the agenda, as the window's \"Do at…\": it shows at that time in Today and on the agenda's day, even on a day off, and is ticked and timed there; `block_minutes` its length, else its estimate). Use `at` only when the person chose that time. `parent` makes it a step of a bigger task, `after` makes it wait for others; `links` ties it to mail, notes, contacts or projects, `source` to what it was made from. A task is something to do; an appointment (somewhere, with someone, at a set time) is an event: add_event. Tasks can have a time too, so a time never decides: when the person has not said which it is, ask them.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1030,8 +1035,10 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "title": { "type": "string", "description": "What to do, as a short action: \"Call the CAF about the housing aid\"." },
                     "notes": { "type": "string", "description": "More words, below the title." },
-                    "due": { "type": "string", "description": MOMENT },
-                    "start": { "type": "string", "description": MOMENT },
+                    "due": { "type": "string", "description": DUE },
+                    "start": { "type": "string", "description": START },
+                    "at": { "type": "string", "description": AT },
+                    "block_minutes": { "type": "integer", "minimum": 5, "maximum": 1440, "description": BLOCK_MINUTES },
                     "estimate": { "type": "integer", "minimum": 1, "maximum": 6000, "description": "Minutes it takes, roughly." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 9, "description": "1 first, 9 last (RFC 5545)." },
                     "tags": { "type": "array", "items": { "type": "string" }, "description": "Categories; \"joy\" and \"someday\" make it optional." },
@@ -1189,7 +1196,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_task",
         title: "Change a task",
-        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start, date asked, estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start (`start`), date asked (`due`), the time it is planned at (`at`: its time block, moved; \"\" leaves it to the plan again), estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1200,8 +1207,10 @@ pub const TOOLS: &[Tool] = &[
                     "title": { "type": "string" },
                     "notes": { "type": "string", "description": "Its free text: its checklist is kept as it is (set_checklist, check_item)." },
                     "location": { "type": "string" },
-                    "start": { "type": "string", "description": MOMENT },
-                    "due": { "type": "string", "description": MOMENT },
+                    "start": { "type": "string", "description": START },
+                    "due": { "type": "string", "description": DUE },
+                    "at": { "type": "string", "description": AT_CHANGED },
+                    "block_minutes": { "type": "integer", "minimum": 5, "maximum": 1440, "description": BLOCK_MINUTES },
                     "estimate": { "type": "integer", "minimum": 0, "maximum": 6000, "description": "Minutes it takes." },
                     "priority": { "type": "integer", "minimum": 0, "maximum": 9 },
                     "before": { "type": "integer", "minimum": 0, "maximum": 1440 },
