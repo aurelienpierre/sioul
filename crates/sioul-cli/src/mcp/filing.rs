@@ -242,8 +242,11 @@ fn read_fields(args: &Args, letter: &mut Letter) -> Result<(), String> {
     if let Some(kind) = letter_kind(args)? {
         r.kind = kind;
     }
-    if args.has("amount") {
-        r.amount = args.decimal("amount", -1e9, 1e9)?.map(Money::from_units);
+    match args.raw("amount") {
+        None => {}
+        // "none" (or nothing): no amount, whatever was read.
+        Some(Value::String(t)) if t.trim().is_empty() || t.trim() == "none" => r.amount = None,
+        Some(_) => r.amount = args.decimal("amount", -1e9, 1e9)?.map(Money::from_units),
     }
     if let Some(dated) = day_change(args, "date")? {
         r.dated = dated;
@@ -286,6 +289,11 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let text = match read {
         Ok(text) => {
             letter.reading = letters::read(&looked, &text, received);
+            // The reading understands letters received: of one sent or a draft, the person's own,
+            // only its reference counts (an amount, a date asked or a sender read there would be the person's figures).
+            if state != State::Received {
+                letter.reading = letters::Reading { reference: letter.reading.reference.clone(), dated: letter.reading.dated, ..letters::Reading::default() };
+            }
             text
         }
         Err(sioul_sync::ocr::Unread::Failed(e)) => {

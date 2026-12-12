@@ -4921,6 +4921,11 @@ fn an_agent_files_letters_by_state_and_folder() {
     assert!(now.starts_with("letters/sent/Health Office/2026/") && sent["structuredContent"]["status"] == "done", "{sent}");
     assert_eq!(std::fs::read(home.root.join("store").join(&now)).unwrap(), b"%PDF answer");
     assert!(!home.root.join("store").join(answer["structuredContent"]["file"].as_str().unwrap()).exists(), "no copy behind");
+    // An amount read or given is taken away with "none".
+    let priced = call(&mut server, "update_letter", json!({ "letter": data["letter"], "amount": 12.5 }));
+    assert_eq!(priced["structuredContent"]["amount"], 12.5, "{priced}");
+    let unpriced = call(&mut server, "update_letter", json!({ "letter": data["letter"], "amount": "none" }));
+    assert_eq!(unpriced["structuredContent"]["amount"], Value::Null, "{unpriced}");
     let listed = text(&call(&mut server, "letters", json!({})));
     assert!(listed.contains("Health Office"), "{listed}");
     let tied = call(&mut server, "link", json!({ "from": address, "to": "sioul:task/receipt" }));
