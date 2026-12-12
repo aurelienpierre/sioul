@@ -136,6 +136,8 @@ Item {
         id: mock
 
         property string status: ""
+        // What was put on the clipboard.
+        property var copied: []
         property string mailAccounts: ""
         property string mailFolder: ""
         property string drafts: "[]"
@@ -143,6 +145,10 @@ Item {
         property bool realtime: false
         property string reading: JSON.stringify({ subject: "Quote for the cooperative", from_name: "Ana", from_address: "ana@example.org", to: [], cc: [], others: false, text: "Hello", html: null, attachments: [], uri: "mid:m2@example.org", flagged: false })
         property var mailboxAsked: []
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
         // Rows added to the stand-in's, for the pages and the objects.
         property int bulk: 0
         property int broughtFolders: 0
@@ -673,6 +679,17 @@ Item {
             menuItem(page, "ui-trash").triggered()
             compare(mock.acted.length, before + 1)
             compare(mock.acted[before], { keys: [root.keyOf(4, "home")], action: "trash", one: true })
+        }
+
+        // A row's menu copies who wrote it, without opening it (12 December 2026).
+        function test_a_row_s_menu_copies_its_sender() {
+            mock.copied = []
+            const page = made()
+            openMenu(page, "Quote for the cooperative")
+            tryVerify(() => menuItem(page, "copy-sender") !== null)
+            menuItem(page, "copy-sender").triggered()
+            compare(mock.copied, ["ana@example.org"])
+            compare(mock.status, "ui-copied")
         }
 
         // The quick search, typed, asks Rust across every address after a pause.

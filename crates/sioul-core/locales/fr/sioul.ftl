@@ -413,6 +413,7 @@ copy-phone = Copier le numéro de téléphone
 copy-link = Copier le lien
 copy-postal = Copier l’adresse postale
 copy-reference = Copier la référence
+copy-sender = Copier l’adresse de l’expéditeur
 people-more = { $n ->
         [one] Tout le monde, avec une personne de plus
        *[other] Tout le monde, avec { $count } personnes de plus

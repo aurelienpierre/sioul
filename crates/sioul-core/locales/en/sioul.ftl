@@ -395,6 +395,7 @@ copy-phone = Copy the phone number
 copy-link = Copy the link
 copy-postal = Copy the postal address
 copy-reference = Copy the reference
+copy-sender = Copy the sender's address
 people-more = { $n ->
         [one] Everyone, with one more person
        *[other] Everyone, with { $count } more people
