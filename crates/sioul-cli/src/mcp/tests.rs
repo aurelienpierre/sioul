@@ -819,7 +819,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1373,6 +1373,52 @@ fn reading_round_trip() {
     assert_eq!(budgets["isError"], false, "{said}");
     assert!(said.contains("Home (") && said.contains("Savings account") && said.contains("Account …0189"), "{said}");
     assert!(!shown(&budgets).contains("30006000") && !shown(&budgets).contains("12345678K038"), "{budgets}");
+}
+
+/// Where projects stand, for agents (12 December 2026): `list_projects`
+/// lists the current ones (open, waiting); closed ones with `closed`;
+/// archived ones only by their words or their id, each left out counted.
+/// `set_project_state` closes, archives and reopens a project open to
+/// agents, said in the window with Undo; no task goes into a closed one.
+#[test]
+fn projects_are_listed_by_where_they_stand() {
+    let home = home();
+    let store = home.root.join("store-states");
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::write(
+        store.join("sioul-projects.toml"),
+        "[[project]]\nid = \"garden\"\ntitle = \"Community garden\"\nai = true\n\n[[project]]\nid = \"choir\"\ntitle = \"Choir\"\nstatus = \"waiting\"\nai = true\n\n[[project]]\nid = \"move\"\ntitle = \"Moving house\"\nstatus = \"closed\"\nai = true\n\n[[project]]\nid = \"thesis\"\ntitle = \"Old thesis\"\nstatus = \"closed\"\narchived = true\nai = true\n",
+    )
+    .unwrap();
+    let config = home.root.join("config/sioul/config-states.toml");
+    write_config_with(&config, &std::fs::read_to_string(&home.config).unwrap(), "case_store", &format!("\"{}\"", store.display().to_string().replace('\\', "\\\\")));
+    let mut server = Server::new(&config, "en");
+    let ids = |answer: &Value| -> Vec<String> { answer["structuredContent"]["projects"].as_array().unwrap_or_else(|| panic!("{answer}")).iter().map(|p| p["id"].as_str().unwrap().to_string()).collect() };
+    let current = call(&mut server, "list_projects", json!({}));
+    assert_eq!(ids(&current), ["choir", "garden"], "open and waiting: {current}");
+    assert_eq!((current["structuredContent"]["closed_not_listed"].as_u64(), current["structuredContent"]["archived_not_listed"].as_u64()), (Some(1), Some(1)));
+    assert!(text(&current).contains("1 closed project not listed") && text(&current).contains("1 archived project not listed") && !text(&current).contains("Old thesis"), "{}", text(&current));
+    assert_eq!(ids(&call(&mut server, "list_projects", json!({ "closed": true }))), ["choir", "garden", "move"], "closed on request, archived never");
+    assert_eq!(ids(&call(&mut server, "list_projects", json!({ "words": "thesis" }))), ["thesis"], "archived: by its words");
+    let page = call(&mut server, "list_projects", json!({ "id": "thesis" }));
+    assert_eq!((page["isError"].as_bool(), page["structuredContent"]["state"].as_str()), (Some(false), Some("archived")), "archived: by its id: {page}");
+    // Closed when asked, with Undo in the window; its routes and lists follow.
+    let closed = call(&mut server, "set_project_state", json!({ "project": "garden", "state": "closed" }));
+    assert_eq!(closed["structuredContent"]["changed"], true, "{closed}");
+    let said = said_about("marked the project “Community garden” as closed");
+    assert!(said.files.iter().any(|f| f.path.ends_with("sioul-projects.toml")), "Undo puts the file back: {said:?}");
+    assert_eq!(ids(&call(&mut server, "list_projects", json!({}))), ["choir"]);
+    assert!(said.put_back(), "the window's Undo");
+    assert_eq!(ids(&call(&mut server, "list_projects", json!({}))), ["choir", "garden"], "open again");
+    call(&mut server, "set_project_state", json!({ "project": "garden", "state": "closed" }));
+    let refused = call(&mut server, "add_task", json!({ "title": "Water the beds", "projects": ["garden"] }));
+    assert!(refused["isError"] == true && text(&refused).contains("is closed"), "{refused}");
+    assert_eq!(call(&mut server, "set_project_state", json!({ "project": "garden", "state": "closed" }))["structuredContent"]["changed"], false, "closed already");
+    assert_eq!(call(&mut server, "set_project_state", json!({ "project": "garden", "state": "later" }))["isError"], true);
+    assert_eq!(call(&mut server, "set_project_state", json!({ "project": "garden", "state": "open" }))["structuredContent"]["changed"], true);
+    assert_eq!(ids(&call(&mut server, "list_projects", json!({}))), ["choir", "garden"], "reopened");
+    let _ = std::fs::remove_dir_all(&store);
+    let _ = std::fs::remove_file(&config);
 }
 
 /// What an answer must never hold: the closed project's word, as its titles, subjects and notes write it.
@@ -2101,6 +2147,7 @@ fn health_never_reaches_an_agent() {
         ("update_movement", json!({ "movement": "sioul:movement/line:none-such", "note": "x" }), Refused),
         ("delete_movement", json!({ "movement": "sioul:movement/line:none-such" }), Refused),
         ("same_movement", json!({ "movement": "sioul:movement/line:none-such", "other": "sioul:movement/line:none-either" }), Refused),
+        ("set_project_state", json!({ "project": "none-such", "state": "closed" }), Refused),
         // Bookmarks live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/bookmarks.rs).
         ("bookmarks", json!({}), Refused),
         ("read_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa" }), Refused),

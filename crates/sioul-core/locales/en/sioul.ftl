@@ -9307,6 +9307,7 @@ agent-changes-while-closed = While Sioul was closed, an AI agent made { $count }
 agent-rule-added = An AI agent added a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-changed = An AI agent changed a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-off = An AI agent turned a rule off: { $rule }
+agent-project-state = An AI agent marked the project “{ $project }” as { $state }.
 rules-by-agent = An AI agent wrote this rule: it acts only on projects open to agents, and stops when they close.
 rules-agent-reach = An AI agent's rule never changes what reaches you (mail marked, moved or hidden, calls, do-not-disturb, pauses).
 rules-agent-unheld = An AI agent's rule needs a condition “project is …” that every other condition joins, so that it acts only on projects open to agents.

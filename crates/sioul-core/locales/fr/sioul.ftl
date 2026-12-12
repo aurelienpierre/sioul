@@ -9370,6 +9370,7 @@ agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a 
 agent-rule-added = Un agent d’IA a ajouté une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-changed = Un agent d’IA a modifié une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-off = Un agent d’IA a éteint une règle : { $rule }
+agent-project-state = Un agent d’IA a marqué le projet « { $project } » comme { $state }.
 rules-by-agent = Un agent d’IA a écrit cette règle : elle n’agit que sur des projets ouverts aux agents, et s’arrête quand ils se ferment.
 rules-agent-reach = La règle d’un agent d’IA ne change jamais ce qui vous parvient (courriels marqués, déplacés ou cachés, appels, ne pas déranger, pauses).
 rules-agent-unheld = La règle d’un agent d’IA demande une condition « le projet est … » que toutes les autres conditions accompagnent, pour n’agir que sur des projets ouverts aux agents.

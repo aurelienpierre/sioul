@@ -454,11 +454,15 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut wanted = args.list("projects")?;
     wanted.extend(args.list("cases")?);
     for project in wanted {
-        if !loaded.projects.iter().any(|c| c.id == project) {
+        let Some(found) = loaded.projects.iter().find(|c| c.id == project) else {
             return Err(format!("No project “{}”: list_projects gives their ids.", one_line(&project)));
-        }
+        };
         if !consent.is_open(&project) {
             return Err(access::closed_project(&project));
+        }
+        // Closed or archived: nothing new goes into it, unless the person opens it again.
+        if !found.is_current() {
+            return Err(format!("“{}” is {}: nothing new goes into it unless the person opens it again.", one_line(&found.title), s.tr.text(&format!("project-status-{}", found.state().id()), None).to_lowercase()));
         }
         if !edit.projects.contains(&project) {
             edit.projects.push(project);
@@ -494,6 +498,34 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let uri = links::task_uri(&uid);
     let text = format!("{}\n{}  [{uid}]  <{uri}>", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
     Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false }) })
+}
+
+/// A project closed, archived or opened again, only when the person asks
+/// (the tool's description says so; docs/ai.md): one open to agents, in
+/// place in the projects' file, said in the window with Undo. Its open tasks
+/// are left as they are: completing or moving them is the person's choice
+/// in the window, or the agent's task by task when asked.
+pub fn set_project_state(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::projects::{self, State};
+    let id = args.needed("project")?;
+    let asked = args.needed("state")?;
+    let state = State::parse(&asked).filter(|_| !asked.trim().is_empty()).ok_or_else(|| format!("“state” is open, waiting, closed or archived; not “{}”.", one_line(&asked)))?;
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let project = loaded.projects.iter().find(|p| p.id == id).ok_or_else(|| format!("No project “{}”: list_projects gives their ids.", one_line(&id)))?;
+    if !consent.is_open(&project.id) {
+        return Err(access::closed_project(&project.id));
+    }
+    let words = s.tr.text(&format!("project-status-{}", state.id()), None);
+    if project.state() == state {
+        return Ok(Answer { text: format!("“{}” is {} already.", one_line(&project.title), words.to_lowercase()), data: json!({ "project": project.id, "state": state.id(), "changed": false }) });
+    }
+    let file = s.config.records_root().map(|root| projects::file_in(&root)).ok_or_else(|| s.tr.text("error-no-store", None))?;
+    let before = crate::files::read_to_string(&file).ok();
+    projects::set_state(&file, &project.id, state)?;
+    let line = s.say("agent-project-state", &[("project", one_line(&project.title)), ("state", words.to_lowercase())]);
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&file, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo. Its open tasks are left as they are."), data: json!({ "project": project.id, "state": state.id(), "changed": true }) })
 }
 
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
