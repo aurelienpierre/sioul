@@ -909,6 +909,12 @@ fn settings_format_3_divides_the_topics_and_the_availabilities_by_their_ids() {
     for entry in ["topic\u{1f}\u{1e}bank", "topic\u{1f}\u{1e}health", "agenda\u{1f}availabilities\u{1f}\u{1e}a1", "agenda\u{1f}day_start"] {
         assert!(three.contains(entry), "format 3: {entry:?} by its id, {three:?}");
     }
+    // The format each record is named in here: a part's own past format 2, a store this Sioul does not know never ahead.
+    let two = Memory { format: 2, ..Memory::default() };
+    let three = Memory { format: 2, part_formats: BTreeMap::from([("settings".to_string(), SETTINGS_FORMAT)]), ..Memory::default() };
+    assert_eq!((named_key(&Memory::default(), WHOLE_TOPICS), named_key(&two, WHOLE_TOPICS), named_key(&three, WHOLE_TOPICS)), (1, 2, SETTINGS_FORMAT));
+    assert_eq!((named_key(&three, "data/time/2026-10.toml#x"), written_format("settings", &two), written_format("settings", &three), written_format("time", &three)), (2, 2, SETTINGS_FORMAT, 2));
+    assert_eq!((named_key(&Memory::default(), "nowhere/unknown.toml#x"), named_key(&two, "nowhere/unknown.toml#x")), (1, u32::MAX), "a store this Sioul does not know: kept as it comes once on format 2");
     let base = scratch("format-3-stale");
     let c = Computer::new(&base, "a");
     let all = stores(&Config::default(), &c.roots);
