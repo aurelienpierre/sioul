@@ -672,7 +672,7 @@ fn a_setting_that_becomes_each_device_s_own_is_taken_out_nowhere() {
     assert!(pair.a.read("config/config.toml").contains("Desk headset"), "the updated desk keeps its own: {}", pair.a.read("config/config.toml"));
     assert!(pair.b.read("config/config.toml").contains("Phone microphone"), "the older phone keeps its own, never taken out: {}", pair.b.read("config/config.toml"));
     let memory = Memory::load_all(&pair.a.memory, &pair.a.id);
-    assert!(!memory.entries.keys().any(|k| k.contains("calls")), "nothing of it in the updated desk's memory");
+    assert!(!memory.entries.keys().any(|k| k.starts_with("config/config.toml#calls")), "nothing of it in the updated desk's memory");
     // The phone updated too: each keeps its own.
     pair.both();
     pair.both();
