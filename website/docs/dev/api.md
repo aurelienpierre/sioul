@@ -38,6 +38,7 @@ rustdoc makes the same kind of pages for every Rust project, so what you learn h
 - **"Source"**, at the right of each item's title, opens the code it was made from, at its line. The code is there too, from the start of the file.
 - **Links in the comments** lead to the item they name: the code writes `[porch::Lane]` and rustdoc makes it a link.
 - **Colours**: light or dark, in the settings (the gear at the top right).
+- **Blanket implementations**, the traits every type gets (`Any`, `From`, `Into`…, and those of the crates Sioul depends on), are left out of this website's copy, which they made too heavy to publish: `cargo doc --no-deps --document-private-items -p <crate> --open` shows them.
 
 ### Where to start
 

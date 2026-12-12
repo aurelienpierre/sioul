@@ -21,6 +21,13 @@
 #   with a tag named (v0.1.0), that version frozen first, for a version
 #   published before the site had versions.
 #
+# The site's weight (website/sitesize.py): GitHub Pages refuses a site over
+# 1 GB and gives a publication ten minutes. A frozen version is published as
+# its guide, without its copy of the developers' notes (versions.py); each
+# picture is kept once for main, French and every version; the Rust
+# reference leaves out its blanket implementations (build.sh). The job then
+# fails over 700 MB, listing the largest folders, before anything is sent.
+#
 # Once, in the repository's settings: Pages, Build and deployment, Source:
 # GitHub Actions.
 #
@@ -186,6 +193,11 @@ jobs:
           python3 website/test_i18n.py
           python3 website/i18n.py ci fr
 
+      # The tools that keep the site light (website/sitesize.py, and what
+      # versions.py publishes of a frozen version), tested.
+      - name: The size's tools, tested
+        run: python3 website/test_sitesize.py
+
       # The guide and the notes first. The same script as on your computer:
       # it copies the design notes of docs/ into website/docs/dev/, writes the
       # QML page, then builds; --strict stops at a broken link, so that a
@@ -279,6 +291,16 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/versions" FETCH_HEAD
           fi
           python3 website/versions.py assemble website/site "$RUNNER_TEMP/versions"
+
+      # Each picture once: main's French site and every frozen version name
+      # main's copy (website/sitesize.py).
+      - name: Pictures shared
+        run: python3 website/sitesize.py share website/site
+
+      # Under the bound, or nothing is sent: the largest folders and files
+      # are listed here and on the run's summary.
+      - name: The site's size, checked
+        run: python3 website/sitesize.py check website/site
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:

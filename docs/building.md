@@ -217,6 +217,13 @@ python3 website/test_i18n.py                                  # the tool's own t
 ```
 A page the cutter does not give back byte for byte holds a construct it does not know yet: `roundtrip` shows the first lines that differ.
 
+**The site's weight.** GitHub Pages refuses a site over 1 GB and gives a publication ten minutes to reach its servers; in December 2026 the site had grown to 1.34 GB in 27 000 files, and "Publish it" timed out. Since then, in `.github/workflows/pages.yml`:
+- each frozen version is published as its guide: `website/versions.py assemble` leaves out its copy of the developers' notes (`dev/`, `ai/dev/`, their entries in `search.json`) and turns its links to them into links to main's notes; the branch `website-versions` keeps every frozen copy whole;
+- `python3 website/sitesize.py share website/site` keeps each picture once (main's French site and every version had copies of the same screens: 338 MB of 355) and makes every page name the copy kept;
+- `website/build.sh --api` copies the Rust reference without each page's blanket implementations (`Any`, `From`, `Into` and those of every crate the code depends on, about three quarters of a struct's page) and without the implementors' lists of other crates' traits (`sitesize.py trim-rustdoc`); `cargo doc` keeps showing them;
+- `python3 website/sitesize.py check website/site` lists the largest folders and files, on the run's summary too, and fails over 700 MB (`--max-mb`), before anything is sent.
+`python3 website/test_sitesize.py` tests the three. A run started by hand on another branch builds and checks the site and keeps it as the run's artifact `github-pages`, without publishing it: `gh run download RUN -n github-pages` fetches it to measure.
+
 The French pages are made, never written: `website/build.sh` makes each one from its English page and its catalog (`website/po/fr/guide/rules.po`) into `website/fr/docs/`, which git ignores (`python3 website/i18n.py pages fr` does this step alone). A passage not translated yet, or changed in English since, shows in English, and the page opens with a notice saying how many; a page less than half translated shows whole in English. The command line's build (`crates/sioul-cli/build.rs`) makes the same pages into its build folder for `sioul docs` and the MCP server's `docs` tool, with Python 3 alone; without Python it warns and bundles the pages of the last website build, or none. How to translate: [translating.md](translating.md).
 
 ## Releasing

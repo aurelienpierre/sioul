@@ -485,4 +485,9 @@ if [ "$api" = yes ]; then
         echo "build.sh: target/doc/ also holds ${others[*]}: the copied list of crates and the search name them too (remove target/doc/ to start afresh)." >&2
     fi
     cp -r "$java/html/." "$here/site/api/java/"
+    # The Rust reference lightened (sitesize.py: each page's blanket
+    # implementations, and other crates' implementors' lists, left out):
+    # rustdoc's 400 MB would take more than a third of what GitHub Pages
+    # publishes. target/doc/ keeps everything for cargo doc --open.
+    python3 "$here/sitesize.py" trim-rustdoc "$here/site/api/rust"
 fi

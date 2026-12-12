@@ -37,6 +37,13 @@ selector in overrides/main.html, which reads /versions.json.
         Copies each frozen version of the folder VERSIONS (a checkout of the
         branch website-versions, or a folder that does not exist: no version
         yet) into the site built in SITE, and writes SITE/versions.json.
+        A version is published as the guide it froze: its copy of the
+        developers' notes (dev/, ai/dev/, their entries in search.json) is
+        left out, and its links to them lead to main's notes (the notes
+        describe the code, which the tags keep; with eleven versions they
+        weighed 320 MB of a site that GitHub Pages caps at 1 GB). The branch
+        keeps every frozen copy whole. Then website/sitesize.py shares the
+        pictures and checks the size (the workflow runs both).
 """
 
 import json
@@ -45,6 +52,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import sitesize
 
 SITE = "https://sioul.aurelienpierre.com/"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
@@ -105,6 +114,49 @@ def freeze(checkout: Path, version: str, day: str, out: Path) -> None:
     (out / "version.json").write_text(json.dumps({"version": version, "date": day}) + "\n", encoding="utf-8")
 
 
+# What a frozen copy leaves out when published, in each language: the
+# developers' notes and their Markdown copies.
+LEFT_OUT = ("dev", "ai/dev")
+# The end of a page's address (a fragment may follow).
+PAGE_END = re.compile(r"\.(?:html|md)" + sitesize._END, re.IGNORECASE)
+
+
+def guide_only(site: Path, version: str) -> dict:
+    """The frozen copy SITE/VERSION, published as its guide: see `assemble`."""
+    root = site / version
+    files = 0
+    for language in ("", "fr/"):
+        for name in LEFT_OUT:
+            folder = root / (language + name)
+            if folder.is_dir():
+                files += sum(1 for path in folder.rglob("*") if path.is_file())
+                shutil.rmtree(folder)
+        search = root / (language + "search.json")
+        if search.is_file():
+            index = json.loads(search.read_text(encoding="utf-8"))
+            items = index.get("items") if isinstance(index, dict) else None
+            if isinstance(items, list):
+                index["items"] = [item for item in items
+                                  if not str(item.get("location", "")).startswith("dev/")]
+                search.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")),
+                                  encoding="utf-8")
+    prefix = f"{version}/"
+
+    def to_main(path: str) -> str | None:
+        if not path.startswith(prefix):
+            return None
+        inside = path[len(prefix):]
+        for language in ("", "fr/"):
+            for name in LEFT_OUT:
+                if inside.startswith(f"{language}{name}/"):
+                    if (site / inside).is_file():
+                        return inside
+                    return "ai/llms.txt" if name == "ai/dev" else "dev/index.html"
+        return None
+
+    return {"files": files, "rewritten": sitesize.rewrite_files(root, site, PAGE_END, to_main)}
+
+
 def key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
@@ -123,6 +175,7 @@ def assemble(site: Path, versions: Path) -> None:
         if target.exists():
             sys.exit(f"versions.py: the site built already holds {folder.name}/: a page of main may not take a version's address.")
         shutil.copytree(folder, target)
+        guide_only(site, folder.name)
         listed.append({"version": folder.name, "title": folder.name, "aliases": [], "path": f"{folder.name}/", "date": meta.get("date", "")})
     # The newest published version is also "latest", as mike names it.
     if len(listed) > 1:
