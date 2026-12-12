@@ -10441,8 +10441,9 @@ fn restatement(sharing: &Sharing, memory: &Memory, stores: &[Store], found: &Fou
         .filter(|(_, known)| known.w == sharing.computer)
         .filter_map(|(key, known)| {
             // A shared table's take-out stands with its file kept here (`KEEPS_TABLES`).
+            // Never the take-out of a whole list this device's format divides (`stale_whole`).
             if known.h.is_empty() {
-                return (!found.hashes.contains_key(key) || table_key(key)).then(|| (key.clone(), None, known.c, known.b.clone()));
+                return ((!found.hashes.contains_key(key) || table_key(key)) && !stale_whole(stores, key)).then(|| (key.clone(), None, known.c, known.b.clone()));
             }
             let (store, _) = locate(stores, file_of(key))?;
             // A file sealed apart from its last look, never read through for this.
