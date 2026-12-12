@@ -518,7 +518,7 @@ make = ["fabriquer", "reparer", "cuisiner", "nettoyer", "ranger"]
 # Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
 [subjects]
 tags = [
-    "***Potentiel-SPAM***", "*** Potentiel SPAM ***", "[Spam potentiel]", "[SPAM probable]", "[Pourriel]", "***POURRIEL***",
+    "[Spam potentiel]", "[SPAM probable]", "[Pourriel]", "***POURRIEL***",
     "[Indésirable]", "[Courrier indésirable]", "[Pourriel probable]",
 ]
 

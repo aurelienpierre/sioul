@@ -99,6 +99,8 @@ ringing = [
 tags = [
     # SpamAssassin's rewrite_header example, Amavis's $sa_spam_subject_tag, rspamd's "rewrite subject", cPanel and Plesk.
     "*****SPAM*****", "*** SPAM ***", "[SPAM]", "(SPAM)", "{SPAM}", "SPAM:", "[SPAM?]", "***Possible-SPAM***",
+    # French cPanel hosts' wording, read whatever languages you read: a host's tag is its own, not yours.
+    "***Potentiel-SPAM***", "*** Potentiel SPAM ***",
     # The same with the score the filter's settings put in.
     "*****SPAM***** (_SCORE_)", "[SPAM _SCORE_]", "[SPAM: _SCORE_]", "[SPAM_SCORE: _SCORE_]", "*** Spam (_SCORE_) ***",
     # MailScanner's spam, high-scoring spam, virus and disarmed texts.

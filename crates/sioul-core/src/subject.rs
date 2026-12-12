@@ -252,9 +252,9 @@ mod tests {
         for subject in ["[POSSIBILE SPAM] Fattura di marzo", "***POSSIBILE SPAM*** Fattura di marzo", "[Posta indesiderata] Fattura di marzo"] {
             assert_eq!(shown(&italian, subject), "Fattura di marzo", "{subject}");
         }
-        // The international pack is always read.
+        // The international pack is always read: a host's own wording too.
         let english = words("\"en\"");
-        for (subject, rest) in [("[POSSÍVEL SPAM] Fatura de março", "Fatura de março"), ("[Lixo eletrônico] Fatura de março", "Fatura de março"), ("[MOGELIJK SPAM] Factuur maart", "Factuur maart"), ("[Ongewenste e-mail] Factuur maart", "Factuur maart")] {
+        for (subject, rest) in [("***Potentiel-SPAM*** Votre colis", "Votre colis"), ("[POSSÍVEL SPAM] Fatura de março", "Fatura de março"), ("[Lixo eletrônico] Fatura de março", "Fatura de março"), ("[MOGELIJK SPAM] Factuur maart", "Factuur maart"), ("[Ongewenste e-mail] Factuur maart", "Factuur maart")] {
             assert_eq!(shown(&english, subject), rest, "{subject}");
         }
         // A language not read keeps its own wording.

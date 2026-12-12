@@ -1328,15 +1328,15 @@ fn an_agent_reads_subjects_without_a_filter_s_tags() {
         std::fs::create_dir_all(tagged.join(sub)).unwrap();
     }
     let file = tagged.join("cur").join(format!("1777000101.U9-1.sioul{}2,S", sioul_core::maildir::INFO));
-    std::fs::write(&file, "Message-ID: <quagga-1@example.org>\r\nFrom: Lou <lou@example.org>\r\nTo: jane@example.org\r\nDate: Fri, 30 Oct 2026 09:00:00 +0100\r\nSubject: ***Potentiel-SPAM*** [SPAM] Quagga invoice\r\n\r\nThe invoice is attached.\r\n").unwrap();
+    std::fs::write(&file, "Message-ID: <quagga-1@example.org>\r\nFrom: Lou <lou@example.org>\r\nTo: jane@example.org\r\nDate: Fri, 30 Oct 2026 09:00:00 +0100\r\nSubject: ***SPAM*** {Spam?} Quagga invoice\r\n\r\nThe invoice is attached.\r\n").unwrap();
     let found = call(&mut server, "search_mail", json!({ "query": "quagga" }));
     let first = &found["structuredContent"]["messages"][0];
     assert_eq!(first["subject"], "Quagga invoice", "{found}");
     let uri = first["uri"].as_str().unwrap_or_default().to_string();
     let read = call(&mut server, "read_message", json!({ "message": uri }));
     assert_eq!(read["isError"], false, "{read}");
-    assert!(text(&read).contains("Subject: Quagga invoice") && !text(&read).contains("Potentiel"), "{}", text(&read));
-    assert!(std::fs::read_to_string(&file).unwrap().contains("Subject: ***Potentiel-SPAM*** [SPAM] Quagga invoice"), "the message keeps it");
+    assert!(text(&read).contains("Subject: Quagga invoice") && !text(&read).contains("{Spam?}"), "{}", text(&read));
+    assert!(std::fs::read_to_string(&file).unwrap().contains("Subject: ***SPAM*** {Spam?} Quagga invoice"), "the message keeps it");
     let _ = std::fs::remove_dir_all(&tagged);
 }
 
