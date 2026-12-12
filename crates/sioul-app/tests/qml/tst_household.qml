@@ -53,6 +53,8 @@ Item {
         property var agents: []
         property var health: []
         property bool leaOpen: false
+        // Your own health's switch: open until you turn it off (12 December 2026).
+        property bool myHealth: true
         property var opened: []
         // A person made elsewhere (an agenda's role, another device), when a test says so.
         property bool noe: false
@@ -76,7 +78,7 @@ Item {
         function personPage(id) {
             mock.pageReads++
             if (id === "me")
-                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [] })
+                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, agents_health: mock.myHealth, holds_papers: true, of: [], papers: [], cards: [] })
             return JSON.stringify({
                 id: "p-lea", me: false, name: "Léa", full_name: "Léa Martin", relation: "child",
                 line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: false, holds_papers: true, of: [],
@@ -272,6 +274,29 @@ Item {
             compare(mock.health[mock.health.length - 1], "p-lea=true")
             compare(past(person, []).join("; "), "", "nothing past 412 points")
             mock.leaOpen = false
+        }
+
+        // Your own health (12 December 2026): open until you turn it off, its switch alone on
+        // your own page, with words of its own; you are always open to agents otherwise.
+        function test_your_own_page_has_your_health_s_switch() {
+            mock.myHealth = true
+            person.personId = ""
+            person.personId = "me"
+            waitForRendering(person)
+            verify(!find(person, "personAgents").visible, "you are always open to agents")
+            const health = find(person, "personAgentsHealth")
+            verify(health.visible && health.checked, "open until you turn it off")
+            const help = find(person, "personAgentsHealthHelp")
+            verify(help.visible && help.text === "person-agents-health-me-help", help.text)
+            health.click()
+            compare(mock.health[mock.health.length - 1], "me=false")
+            compare(past(person, []).join("; "), "", "nothing past 412 points")
+            mock.myHealth = false
+            person.personId = ""
+            person.personId = "me"
+            waitForRendering(person)
+            verify(find(person, "personAgentsHealth").visible && !find(person, "personAgentsHealth").checked, "closed, as said")
+            mock.myHealth = true
         }
 
         // One of your people (20 November 2026): a line, the door to What reaches you, and each

@@ -9488,6 +9488,7 @@ person-agents = Open to AI agents
 person-agents-help = An agent you connect with sioul mcp then sees their name, their relation and what is tied to them, never their date of birth or their cards; their health only with the switch below. What it reads goes to its model's provider.
 person-agents-health = Health reaches AI agents
 person-agents-health-help = Their health papers, and the health and dentist appointments of their agendas, then reach the agents you opened them to. Turn it on when an agent helps you plan their care; it stays off until you do, and no agent can turn it on.
+person-agents-health-me-help = Your medicines, prescriptions, doses, meals, naps and nights, the pharmacy and renewal errands Sioul makes, and your health papers reach the AI agents you connect with sioul mcp, as the rest of your admin does. Turn it off to keep them from agents; no agent can turn it on or off. What an agent reads goes to its model's provider.
 person-help = A person is who papers and agendas are for. Their record stays on your own devices, sealed when they share, and is never written into a contact card or sent to a server.
 person-of-card = { $name }'s page
 person-card-link = This is one of your people…

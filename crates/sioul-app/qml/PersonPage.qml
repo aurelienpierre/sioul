@@ -523,7 +523,7 @@ Panel {
                     textFormat: Text.PlainText
                     color: page.theme.muted
                 }
-                // At the foot, quiet: what agents may read. You are always open, as before.
+                // At the foot, quiet: what agents may read. You are always open, as before; your own health has its switch below.
                 Switch {
                     objectName: "personAgents"
                     visible: page.shown !== null && !page.shown.me
@@ -548,11 +548,12 @@ Panel {
                     color: page.theme.muted
                 }
                 // Their health, a switch of its own under it, while they are open (docs/persons.md):
-                // off until turned on, set case by case, never by Sioul nor by an agent.
+                // off until turned on, set case by case, never by Sioul nor by an agent. On your own
+                // page, alone: your own health, open until you turn it off (12 December 2026).
                 Switch {
                     objectName: "personAgentsHealth"
-                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
-                    Layout.topMargin: 4
+                    visible: page.shown !== null && (page.shown.me === true || page.shown.agents === true)
+                    Layout.topMargin: page.shown !== null && page.shown.me === true ? 12 : 4
                     Layout.fillWidth: true
                     text: page.sioul.text("person-agents-health")
                     checked: page.shown !== null && page.shown.agents_health === true
@@ -563,9 +564,9 @@ Panel {
                 }
                 Label {
                     objectName: "personAgentsHealthHelp"
-                    visible: page.shown !== null && !page.shown.me && page.shown.agents === true
+                    visible: page.shown !== null && (page.shown.me === true || page.shown.agents === true)
                     Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-health-help")
+                    text: page.sioul.text(page.shown !== null && page.shown.me === true ? "person-agents-health-me-help" : "person-agents-health-help")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 12

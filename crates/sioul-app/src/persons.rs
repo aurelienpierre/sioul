@@ -280,8 +280,9 @@ pub(crate) fn page(id: &str) -> String {
         "born": person.born.map(|d| d.to_string()).unwrap_or_default(),
         "lives_with": person.lives_with == Some(true),
         "agents": me || person.agents,
-        // Their health, by its own switch, shown while they are open: it reaches agents only then (docs/persons.md).
-        "agents_health": !me && person.agents_health,
+        // Their health, by its own switch, shown while they are open: it reaches agents only then
+        // (docs/persons.md). Yours by your own, open unless you closed it (12 December 2026).
+        "agents_health": if me { store.own_health_open() } else { person.agents_health },
         "holds_papers": person.relation().holds_papers(),
         "of": of,
         "papers": papers,
@@ -614,10 +615,11 @@ pub(crate) fn set_agents(id: &str, on: bool) -> String {
 /// The switch "Health reaches AI agents" on a person's page, under "Open to
 /// AI agents" (docs/persons.md): their health papers and the health and
 /// dentist events of their agendas reach an agent only while both are on.
-/// Returns what went wrong, else "".
+/// On your own page, your own health's switch (`Persons::set_own_health`):
+/// open until you turn it off. Returns what went wrong, else "".
 pub(crate) fn set_agents_health(id: &str, on: bool) -> String {
     if id == persons::ME {
-        return String::new();
+        return persons::change(&Persons::default_path(), |store| store.set_own_health(on)).err().unwrap_or_default();
     }
     persons::change(&Persons::default_path(), |store| {
         if let Some(person) = store.get_mut(id) {
@@ -1100,8 +1102,15 @@ mod tests {
         assert!(Persons::load(&Persons::default_path()).get(&wren).is_some_and(|p| p.agents && p.agents_health));
         assert_eq!(set_agents_health(&wren, false), "");
         assert_eq!(page_of(&wren)["agents_health"], false);
+        // Your own health: open until you turn it off on your own page, written as said (12 December 2026).
+        assert_eq!(page_of(ME)["agents_health"], true, "open by default");
+        assert_eq!(set_agents_health(ME, false), "");
+        assert_eq!(page_of(ME)["agents_health"], false);
+        let store = Persons::load(&Persons::default_path());
+        assert!(!store.own_health_open() && !store.health_open(ME) && store.get(ME).is_none(), "the switch is yours, no person made");
         assert_eq!(set_agents_health(ME, true), "");
-        assert_eq!(page_of(ME)["agents_health"], false, "your own page has no such switch");
+        assert_eq!(page_of(ME)["agents_health"], true);
+        assert!(std::fs::read_to_string(Persons::default_path()).unwrap().contains("[me]\nagents_health = true"));
     }
 
     /// Phase 2's paths, on a test's own folders: a letter for whom its block
