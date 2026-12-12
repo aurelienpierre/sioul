@@ -371,6 +371,7 @@ pub mod series;
 pub mod shield;
 pub mod sounds;
 pub mod spam;
+pub mod subject;
 pub mod sites;
 pub mod state;
 pub mod storage;

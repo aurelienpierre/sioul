@@ -1011,6 +1011,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
     ("mail", "codes", &["codes.code", "codes.password", "codes.reset", "codes.link", "codes.confirm", "codes.not_yours", "codes.promo"]),
     ("mail", "senders", &["senders.automatic"]),
     ("mail", "replies", &["replies.reply", "replies.forward", "quotes.openings", "quotes.wrote"]),
+    ("mail", "subjects", &["subjects.tags"]),
     ("mail", "folders", &["folders.sent", "folders.drafts", "folders.junk", "folders.trash", "folders.archive"]),
     ("mail", "brands", &["brands.brands", "brands.everyday", "brands.shared"]),
     ("mail", "kinds", &["kinds.payment_refused", "kinds.sign_in_notice", "kinds.site_waits", "kinds.parcel", "kinds.bounce", "kinds.renewal"]),
