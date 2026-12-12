@@ -5402,8 +5402,9 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     // The errands made before Sioul marked them (12 December 2026): their mark written once
     // from the record, through the window's own writes (Undo), so that other devices and a
-    // lost record still know them (`health::unmarked_errands`).
-    for (uid, kind) in sioul_core::health::unmarked_errands(&state.errands, &work::loaded(shared).tasks) {
+    // lost record still know them (`health::unmarked_errands`); by the device that keeps
+    // health's reminders alone, so that two devices never write it at once.
+    for (uid, kind) in sioul_core::health::unmarked_errands(&state.errands, &work::loaded(shared).tasks).into_iter().filter(|_| keeper.mine) {
         let _ = work::change_task(qt, shared, &uid, |text| sioul_core::tasks::add_lines(text, &[sioul_core::health::errand_line(kind.word())], &now));
     }
     if let Some(list) = target.as_ref().filter(|l| !l.starts_with(&format!("{}/", sioul_core::vdir::LOCAL))) {
