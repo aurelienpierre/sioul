@@ -203,7 +203,7 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
     for lane in &shown.lanes {
         lines.push(String::new());
         lines.push(lane.title.clone());
-        let with_reason = matches!(lane.key.as_str(), "screener" | "set-aside");
+        let with_reason = matches!(lane.key.as_str(), "screener" | "set-aside" | "forged");
         let mut rows = Vec::new();
         for item in lane.items.iter().take(limit) {
             let (subject, preview) = masked_item(&looked, item, by_key.get(&item.key).copied());
@@ -315,9 +315,10 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     let kind = args.text("kind")?;
     match kind.as_deref() {
         None | Some("received" | "sent") => {}
-        Some("spam") if !s.config.mcp.spam => return Err(super::mailbox::SPAM_CLOSED.into()),
-        Some("spam") => {}
-        Some(other) => return Err(format!("“kind” is received, sent or spam; not “{}”.", one_line(other))),
+        // Forged mail (in an account's folder for it) is read under the spam tools' switch.
+        Some("spam" | "forged") if !s.config.mcp.spam => return Err(super::mailbox::SPAM_CLOSED.into()),
+        Some("spam" | "forged") => {}
+        Some(other) => return Err(format!("“kind” is received, sent, spam or forged; not “{}”.", one_line(other))),
     }
     let kinds = MailKinds::of(&s.config);
     let folder = match &account {
@@ -360,7 +361,9 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     // Spam, while the spam tools are closed: left out by the mailbox's own rule,
     // whatever the kind, and counted over the scope, whatever the words.
     let spam = if s.config.mcp.spam { std::collections::BTreeSet::new() } else { super::mailbox::spam_addresses(s) };
-    let (scope, spam_out): (Vec<(Option<&String>, String, &MailRef)>, Vec<(Option<&String>, String, &MailRef)>) = scope.into_iter().partition(|(_, uri, _)| !spam.contains(uri));
+    // The forged-mail folders' too, under the same switch (docs/porch.md, "Forged mail").
+    let (scope, spam_out): (Vec<(Option<&String>, String, &MailRef)>, Vec<(Option<&String>, String, &MailRef)>) =
+        scope.into_iter().partition(|(_, uri, m)| !spam.contains(uri) && (s.config.mcp.spam || kinds.of_mail(m) != "forged"));
     let spam_left_out = spam_out.len();
     // Its kind, as its words: a filter on what is shown, never on what is counted.
     let mut found: Vec<(Option<&String>, String, &MailRef)> = scope.into_iter().filter(|(_, _, m)| kind.as_deref().is_none_or(|k| kinds.of_mail(m) == k) && shown_holds(m)).collect();

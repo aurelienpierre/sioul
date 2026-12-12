@@ -1859,6 +1859,11 @@ fn the_mailbox_for_agents() {
     assert_eq!(spam["isError"], true);
     assert!(text(&spam).contains("closed to agents"), "{spam}");
     assert_eq!(call(&mut no_spam, "search_mail", json!({ "kind": "spam" }))["isError"], true);
+    // Forged mail is read under the same switch (docs/porch.md, "Forged mail").
+    let forged = call(&mut no_spam, "search_mail", json!({ "kind": "forged" }));
+    assert_eq!(forged["isError"], true);
+    assert!(text(&forged).contains("closed to agents"), "{forged}");
+    assert!(call(&mut server, "search_mail", json!({ "kind": "forged" }))["isError"] != true, "open with the spam tools");
     // search_mail's kind, each message's address first.
     let sent = call(&mut server, "search_mail", json!({ "kind": "sent", "account": "box-a" }));
     let rows = sent["structuredContent"]["messages"].as_array().unwrap().clone();

@@ -374,7 +374,7 @@ pub const TOOLS: &[Tool] = &[
                     "account": { "type": "string", "description": "Only this account's mail, by its id." },
                     "since": { "type": "string", "format": "date", "description": DAY },
                     "in_text": { "type": "boolean", "description": "Also look in the messages' text." },
-                    "kind": { "type": "string", "enum": ["received", "sent", "spam"], "description": "Only mail received, sent or spam, by the folder of the copy that ranks first; spam only where the spam tools are allowed." },
+                    "kind": { "type": "string", "enum": ["received", "sent", "spam", "forged"], "description": "Only mail received, sent, spam, or forged (in an account's folder for forged mail), by the folder of the copy that ranks first; spam and forged mail only where the spam tools are allowed." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "20 by default." },
                 }),
                 &[],
