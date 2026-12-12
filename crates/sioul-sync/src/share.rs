@@ -5774,7 +5774,11 @@ fn note_whole_lists(stores: &[Store], memory: &mut Memory) {
                 now.entry(format!("{file}#{before}")).or_default().insert(element_name(&after).to_string());
             }
         }
-        let keys: BTreeSet<String> = memory.lists.keys().filter(|key| file_of(key) == file).cloned().chain(now.keys().cloned()).collect();
+        // Only the lists this step sends whole: those of an earlier step stay as
+        // their switch left them (format 1's pinned sites once the settings are
+        // in format 2), never seen again as lists holding nothing.
+        let whole_here = |key: &str| matches!(renamed(rules, next, entry_of(key)), Renamed::Whole(_));
+        let keys: BTreeSet<String> = memory.lists.keys().filter(|key| file_of(key) == file && whole_here(key)).cloned().chain(now.keys().cloned()).collect();
         for key in keys {
             let held = now.remove(&key).unwrap_or_default();
             let clock = memory.entries.get(&key).map_or(memory.clock, |known| known.c);

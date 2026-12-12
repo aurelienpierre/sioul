@@ -1122,3 +1122,24 @@ fn a_device_of_format_3_never_takes_the_whole_topics_list_out() {
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i} keeps every topic");
     }
 }
+
+/// The settings' step to format 3 notes the topics' whole lists, and only
+/// them: format 1's whole lists (the pinned sites), as their switch to format
+/// 2 left them, are never seen again as lists that hold nothing, which would
+/// pass over every later record of a pinned site.
+#[test]
+fn the_settings_step_leaves_format_1_s_whole_lists_as_their_switch_left_them() {
+    let base = scratch("format-3-lists");
+    let c = Computer::new(&base, "a");
+    c.write("config/config.toml", "[[site]]\nid = \"s1\"\nname = \"Bank\"\n\n[[topic]]\nid = \"bank\"\nname = \"Bank\"\n");
+    let all = stores(&Config::default(), &c.roots);
+    let mut memory = Memory { format: 2, clock: 100, ..Memory::default() };
+    let site = "config/config.toml#site".to_string();
+    memory.lists.entry(site.clone()).or_default().saw(5, &ids(&["s1"]));
+    let before = memory.lists[&site].removed();
+    note_whole_lists(&all, &mut memory);
+    assert_eq!(memory.lists[&site].removed(), before, "format 1's list of sites untouched");
+    assert!(memory.lists[&site].removed_at("s1").is_none(), "the site never taken out by it");
+    assert!(memory.lists.get(WHOLE_TOPICS).is_some_and(|list| list.held_at.contains_key("bank")), "the topics' whole list noted for the settings' step");
+    let _ = std::fs::remove_dir_all(&base);
+}
