@@ -1165,3 +1165,79 @@ fn the_settings_step_leaves_format_1_s_whole_lists_as_their_switch_left_them() {
     assert!(memory.lists.get(WHOLE_TOPICS).is_some_and(|list| list.held_at.contains_key("bank")), "the topics' whole list noted for the settings' step");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The language and the topics of `c`'s settings.
+fn language(c: &Computer) -> Option<String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    table.get("language").and_then(toml::Value::as_str).map(str::to_string)
+}
+
+/// A device joining once the others write the settings' format 3 (a new
+/// phone) reads their records before anything of its own goes out: its own
+/// language never replaces theirs, no topic of theirs is taken out, and its
+/// own topic, which the records lack, reaches them. The same for one whose
+/// part switch cannot happen yet (its records of format 3 waiting): nothing
+/// of its settings goes out over theirs (the review of format 3, B1).
+#[test]
+fn a_device_joining_after_the_switch_never_overwrites_the_shared_settings() {
+    for (n, newer) in [true, false].into_iter().enumerate() {
+        let mut g = Group::new(&format!("format-3-joining-{n}"), &[true, true]);
+        g.open();
+        let path = g.c(0).path("config/config.toml");
+        g.c(0).write("config/config.toml", &format!("language = \"fr\"\n{}", g.c(0).read("config/config.toml")));
+        sioul_core::topics::add(&path, "Bank", &sioul_core::topics::Seeds::default()).unwrap();
+        sioul_core::topics::add(&path, "Health", &sioul_core::topics::Seeds::default()).unwrap();
+        g.round();
+        g.round();
+        assert_eq!(language(g.c(1)).as_deref(), Some("fr"));
+        // A new device with settings of its own: another language, a topic of its own.
+        let c = Computer::new(&g.base, "joining");
+        c.write("config/config.toml", "language = \"en\"\n");
+        sioul_core::topics::add(&c.path("config/config.toml"), "Garden", &sioul_core::topics::Seeds::default()).unwrap();
+        g.devices.push((c, newer));
+        for _ in 0..3 {
+            g.round();
+        }
+        for i in 0..2 {
+            assert_eq!(language(g.c(i)).as_deref(), Some("fr"), "case {n}, device {i}: the shared language stays: {}", g.c(i).read("config/config.toml"));
+            assert!(ids(&["bank", "health"]).is_subset(&topics(g.c(i))), "case {n}, device {i}: no topic taken out: {}", g.c(i).read("config/config.toml"));
+        }
+        if newer {
+            assert_eq!(language(g.c(2)).as_deref(), Some("fr"), "the newcomer takes the shared language");
+            for i in 0..3 {
+                assert_eq!(topics(g.c(i)), ids(&["bank", "garden", "health"]), "device {i}: the newcomer's own topic joins the others'");
+            }
+        }
+    }
+}
+
+/// A device of format 3 that lost its memory (its settings file a stale
+/// copy: another language, a topic gone) reads the records again before
+/// anything of its own goes out: the shared settings stay (the review of
+/// format 3, B1).
+#[test]
+fn a_device_that_lost_its_memory_after_the_switch_never_overwrites_the_shared_settings() {
+    let mut g = Group::new("format-3-lost-memory", &[true, true]);
+    g.open();
+    let path = g.c(0).path("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("language = \"fr\"\n{}", g.c(0).read("config/config.toml")));
+    sioul_core::topics::add(&path, "Bank", &sioul_core::topics::Seeds::default()).unwrap();
+    sioul_core::topics::add(&path, "Health", &sioul_core::topics::Seeds::default()).unwrap();
+    g.round();
+    g.round();
+    let b = g.c(1);
+    assert_eq!((language(b).as_deref(), topics(b)), (Some("fr"), ids(&["bank", "health"])));
+    // Its memory lost, its file an older copy.
+    let _ = Memory::load_all(&b.memory, &b.id);
+    for name in ["memory.json", "files.json", "journal.jsonl"] {
+        let _ = std::fs::remove_file(b.memory.with_file_name(name));
+    }
+    b.write("config/config.toml", "language = \"en\"\n\n[[topic]]\nid = \"bank\"\nname = \"Bank\"\n");
+    for _ in 0..3 {
+        g.round();
+    }
+    for i in 0..2 {
+        assert_eq!(language(g.c(i)).as_deref(), Some("fr"), "device {i}: the shared language stays: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: no topic taken out");
+    }
+}
