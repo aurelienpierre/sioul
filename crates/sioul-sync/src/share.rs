@@ -7496,7 +7496,11 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let joined_before = memory.joined;
     if memory.format < 2 && (memory.switch || format_open(sharing, &memory, now_ms)) {
         switch_format(sharing, &mut memory, stores, now_ms, &mut outcome.problems)?;
-    } else if memory.format >= 2 {
+    }
+    // In the same exchange as format 2 when both open: a device joining after
+    // the others took the settings' format 3 names them so from its first
+    // exchange, their records read before anything of its own goes out.
+    if memory.format >= 2 {
         // A part's later format (the settings' 3: topics and availabilities by
         // their ids), once every device reads it (`part_open`) or another
         // device writes it already (`Memory::part_switch`): the memory said in
@@ -8740,8 +8744,20 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
 
     // Joining, the whole sharing, a store or a file rebuilt: what only this computer holds goes out.
     if !memory.joined || !rebuilt_here.is_empty() {
+        // The parts whose records wait ahead of how this device names them
+        // (format 2 before its switch, the settings' 3 before its own): their
+        // entries here never go out now, at a clock later than every record
+        // read, over the others' word still waiting. Their files join again
+        // once this device took that format, the records first
+        // (`Memory::rejoin`): only what they lack goes out then.
+        let behind: BTreeSet<String> = memory.waiting.iter().filter(|(key, (_, _, _, f))| ahead(&memory, key, *f)).filter_map(|(key, _)| known_part(file_of(key)).map(str::to_string)).collect();
+        let mut rejoin_later: BTreeSet<String> = BTreeSet::new();
         for (key, h) in &found.hashes {
             if memory.entries.contains_key(key) || memory.pending.contains_key(key) || (memory.joined && !joins(key)) || (key.starts_with(FILES) && hurried()) || holds(key) {
+                continue;
+            }
+            if known_part(file_of(key)).is_some_and(|part| behind.contains(part)) {
+                rejoin_later.insert(file_of(key).to_string());
                 continue;
             }
             if table_key(key) && !table_goes(&tables, None, None) {
@@ -8755,6 +8771,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: h.clone(), b: String::new() });
             out.push((key.clone(), Some(value), clock, String::new()));
         }
+        memory.rejoin.extend(rejoin_later);
         memory.joined = true;
     }
 
