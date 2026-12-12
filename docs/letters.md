@@ -70,7 +70,7 @@ An agent's `update_letter` setting `sent` on a written draft goes through `mark_
 
 ## The profile
 
-`from: me/home` is looked up through the `letter::Profile` trait (`ProfileSender`: name, the place's lines, its city for the date line, its country, a phone, an e-mail address). Until the household's records carry places, `NoProfile` answers nothing and the sender is what the letter writes. Once they do, one implementation for `persons::Persons` (`Person::sender_block`, `Person::written_name`, `Person::place`) plugs it in for the window, the agents and the command line.
+`from: me/home` is looked up through the `letter::Profile` trait (`ProfileSender`: the name, the place's own name and its address in fields, street lines, postcode, city, state, country, or lines already made; a phone, an e-mail address). Fields are set by the letter's format (`ProfileSender::lines_in`: a French town line "69007 LYON", a US one "SPRINGFIELD IL 62704"), the country named only when it is not the format's own; the city goes on the date line. Until the household's records carry places, `NoProfile` answers nothing and the sender is what the letter writes. Once they do, one implementation for `persons::Persons` (`Person::sender_block`, `Person::written_name`, `Person::place`) plugs it in for the window, the agents and the command line.
 
 ## Agents
 
