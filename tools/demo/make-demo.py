@@ -95,6 +95,10 @@ import zlib
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
+# What comes before a Maildir message's flags: "!" on Windows, where ":" would
+# make the rest of the name a stream of an empty file (sioul_core::maildir::INFO).
+INFO = "!" if os.name == "nt" else ":"
+
 MARK = ".sioul-demo-profile"
 
 ME = "Noa Ferrand"
@@ -1179,7 +1183,7 @@ def write_bulk(p: Profile, count: int):
                        f"Subject: Message {n} about the matter {n % 50}\r\n\r\nA line of an invented message, about nothing in particular.\r\n")
                 unique = f"{unix(when)}.U{VALIDITY[account] + 10 + f}-{90000 + i}.sioul"
                 flags = "" if i % 4 == 0 and role in ("inbox", "other") else "S"
-                path = root / "cur" / f"{unique}:2,{flags}" if flags else root / "new" / unique
+                path = root / "cur" / f"{unique}{INFO}2,{flags}" if flags else root / "new" / unique
                 p.write(path, raw.encode(), when)
         extra = "".join(f"[[folder]]\nname = {toml_string(name)}\ndisplay = {toml_string(name)}\nrole = \"other\"\nlocal = {toml_string('.' + name)}\nspecial = false\n\n" for name in projects)
         listed = p.state / "sync" / f"{account_id(account)}.folders.toml"
@@ -1529,7 +1533,7 @@ def write_mail(p: Profile, mails: list[Mail]):
         root = p.data / "mail" / account_id(m.account) / m.folder if m.folder else p.data / "mail" / account_id(m.account)
         for sub in ("tmp", "new", "cur"):
             (root / sub).mkdir(parents=True, exist_ok=True)
-        path = root / "cur" / f"{unique}:2,{m.flags}" if m.flags else root / "new" / unique
+        path = root / "cur" / f"{unique}{INFO}2,{m.flags}" if m.flags else root / "new" / unique
         p.write(path, raw, m.when)
         # The Porch was last closed a day and a bit ago: what came before is done.
         if m.folder == "" and m.when < closed_at:
