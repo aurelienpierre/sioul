@@ -25,11 +25,14 @@ use sioul_core::letters::{Letters, State};
 use sioul_core::links::{self, Kind, Loaded};
 use std::path::PathBuf;
 
-/// The household's profile, for `from: me/home`: none until the persons'
-/// records carry places (branch my-profile); the sender is then what the
-/// letter writes.
-fn profile(_s: &Session) -> NoProfile {
-    NoProfile
+/// The household's profile, for `from: me/home`: you, and the persons of
+/// the household opened to agents, whose details `profile` gives agents
+/// already; one kept from agents answers nothing here, and the sender is
+/// then what the letter writes.
+fn profile(s: &Session) -> sioul_core::persons::Persons {
+    let mut store = super::profile::store(s);
+    store.persons.retain(|p| p.agents);
+    store
 }
 
 /// The render's context: today, and the defaults of Letters ▸ ⚙.

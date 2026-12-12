@@ -11,7 +11,7 @@
 
 use crate::backend::{json, load_config, tr};
 use serde_json::{Value, json};
-use sioul_core::letter::{self, Context, Header, NoProfile, Recipient, written};
+use sioul_core::letter::{self, Context, Header, Recipient, written};
 use sioul_core::letters::{Letters, State};
 use std::path::PathBuf;
 
@@ -119,7 +119,7 @@ pub(crate) fn compose(before: &str, form: &str, body: &str) -> String {
 /// error}`. Each preview its own file, named by what it holds, so that the
 /// viewer reads it anew; the older ones beyond a few removed.
 pub(crate) fn preview(source: &str) -> String {
-    let profile = NoProfile;
+    let profile = sioul_core::persons::here();
     let rendered = match letter::render(source, &context(&profile)) {
         Ok(r) => r,
         Err(e) => return json(&json!({ "pdf": "", "pages": 0, "remarks": [], "error": e.to_string() })),
@@ -173,7 +173,7 @@ pub(crate) fn save(id: &str, source: &str, folder: &str) -> String {
             Err(e) => return Err(format!("{e}")),
         };
         let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
-        let profile = NoProfile;
+        let profile = sioul_core::persons::here();
         let ctx = context(&profile);
         let (letter, _) = Letters::try_change_at(&places, |all| if id.is_empty() { written::create(all, h.clone(), &body, folder, &ctx) } else { written::save(all, id, &h, &body, &ctx) })?;
         Ok(json!({ "id": letter.id, "pdf": places.letters.path_of(&letter.file).display().to_string(), "error": "" }))
@@ -187,7 +187,7 @@ pub(crate) fn mark_sent(id: &str, day: &str, how: &str, tracking: &str) -> Strin
     let result = (|| {
         let day: jiff::civil::Date = day.trim().parse().map_err(|_| tr().text("letter-editor-bad-day", None))?;
         let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
-        let profile = NoProfile;
+        let profile = sioul_core::persons::here();
         let ctx = context(&profile);
         Letters::try_change_at(&places, |all| written::mark_sent(all, id, &ctx, day, how, tracking))?;
         Ok::<(), String>(())

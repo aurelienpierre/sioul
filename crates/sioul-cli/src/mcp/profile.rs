@@ -72,7 +72,7 @@ fn line_of(person: &Person, said: &str, language: &str) -> String {
 }
 
 /// The store as the window reads it, with the persons opened to agents.
-fn store(s: &Session) -> Persons {
+pub(super) fn store(s: &Session) -> Persons {
     let root = s.config.records_root();
     let papers = root.as_deref().and_then(|r| sioul_core::papers::Wallet::load(r).ok()).map(|w| w.papers).unwrap_or_default();
     let own = persons::own_names(&s.config, &Persons::load(&Persons::default_path()));

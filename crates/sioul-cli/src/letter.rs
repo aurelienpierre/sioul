@@ -8,7 +8,7 @@
 //! is posted, printed or signed.
 
 use crate::Session;
-use sioul_core::letter::{self, Context, NoProfile};
+use sioul_core::letter::{self, Context};
 use std::path::PathBuf;
 
 #[derive(clap::Subcommand)]
@@ -27,7 +27,7 @@ pub(crate) fn run(s: &Session, command: LetterCommand) -> Result<(), String> {
     match command {
         LetterCommand::Render { file, out } => {
             let source = crate::files::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-            let profile = NoProfile;
+            let profile = sioul_core::persons::here();
             let mut context = Context::new(sioul_core::zone::now().date(), &profile);
             if let Some(format) = &s.config.letters.format {
                 context.format = format.clone();

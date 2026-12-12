@@ -436,24 +436,59 @@ impl Person {
             return Vec::new();
         }
         let mut out = vec![name];
-        let place = self.place(label).or_else(|| self.place("home")).or_else(|| self.places_in_order().into_iter().next());
-        if let Some(place) = place {
+        if let Some(place) = self.sender_place(label) {
             out.extend(place.text(home_country, language).lines().map(str::to_string));
         }
         if reach {
-            // From home, a home phone else a mobile, and a personal address; from work, work's; else the first.
-            let home = label_key(label) == "home";
-            let first = |list: Vec<&Reach>| list.into_iter().next().map(|r| r.value.trim().to_string());
-            let phone = self.phone(label).or_else(|| if home { self.phone("mobile") } else { None });
-            if let Some(phone) = phone.map(|r| r.value.trim().to_string()).or_else(|| first(self.phones_in_order())) {
-                out.push(phone);
-            }
-            let email = self.email(label).or_else(|| if home { self.email("personal") } else { None });
-            if let Some(email) = email.map(|r| r.value.trim().to_string()).or_else(|| first(self.emails_in_order())) {
-                out.push(email);
-            }
+            out.extend(self.sender_phone(label));
+            out.extend(self.sender_email(label));
         }
         out
+    }
+
+    /// The place a letter from `label` is sent from: that label's, else
+    /// home, else their first.
+    pub fn sender_place(&self, label: &str) -> Option<&Place> {
+        self.place(label).or_else(|| self.place("home")).or_else(|| self.places_in_order().into_iter().next())
+    }
+
+    /// The phone a letter from `label` shows: from home, a home phone else a
+    /// mobile; from work, work's; else their first.
+    pub fn sender_phone(&self, label: &str) -> Option<String> {
+        let home = label_key(label) == "home";
+        self.phone(label).or_else(|| if home { self.phone("mobile") } else { None }).or_else(|| self.phones_in_order().into_iter().next()).map(|r| r.value.trim().to_string())
+    }
+
+    /// The e-mail address a letter from `label` shows: from home, a home
+    /// address else a personal one; from work, work's; else their first.
+    pub fn sender_email(&self, label: &str) -> Option<String> {
+        let home = label_key(label) == "home";
+        self.email(label).or_else(|| if home { self.email("personal") } else { None }).or_else(|| self.emails_in_order().into_iter().next()).map(|r| r.value.trim().to_string())
+    }
+
+    /// Their sender for a letter written from `label` (`letter::Profile`):
+    /// the name letters write, the place in fields for the letter's format
+    /// to set as its country writes addresses, a phone and an e-mail
+    /// address as `sender_block` picks them. None when no name is known.
+    pub fn letter_sender(&self, label: &str) -> Option<crate::letter::ProfileSender> {
+        let name = self.written_name();
+        if name.is_empty() {
+            return None;
+        }
+        let place = self.sender_place(label);
+        let field = |f: fn(&Place) -> &String| place.map(|p| f(p).trim().to_string()).unwrap_or_default();
+        Some(crate::letter::ProfileSender {
+            name,
+            lines: Vec::new(),
+            place_name: field(|p| &p.name),
+            street: place.map(|p| p.lines.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect()).unwrap_or_default(),
+            postcode: field(|p| &p.postcode),
+            city: field(|p| &p.city),
+            state: field(|p| &p.state),
+            country: field(|p| &p.country).to_uppercase(),
+            phone: self.sender_phone(label).unwrap_or_default(),
+            email: self.sender_email(label).unwrap_or_default(),
+        })
     }
 
     /// Whether every field is unsaid, as a table the sharing emptied reads.
@@ -677,6 +712,14 @@ impl Persons {
 
     pub fn get(&self, id: &str) -> Option<&Person> {
         self.persons.iter().find(|p| p.id == id)
+    }
+
+    /// You, or a person of the household, as a letter's `from` names them:
+    /// `me` (or nothing), their id, or their address `sioul:person/<id>`.
+    pub fn named_in_letter(&self, person: &str) -> Option<Person> {
+        let id = person.trim();
+        let id = id.strip_prefix("sioul:person/").unwrap_or(id);
+        self.profile(if id.is_empty() { ME } else { id })
     }
 
     /// You, as you said yourself (`[me]`); nothing said, a blank person.
@@ -1507,6 +1550,14 @@ pub fn from_card(card: &crate::contacts::Contact) -> (Vec<Reach>, Vec<Reach>, Ve
     (reaches(card.phones.as_slice(), "phone"), reaches(card.emails.as_slice(), "email"), places)
 }
 
+/// The household as a letter's sender (`from: me/home`, `from: <person>/work`):
+/// what the window, the command line and agents render with (docs/letters.md).
+impl crate::letter::Profile for Persons {
+    fn sender(&self, person: &str, place: &str) -> Option<crate::letter::ProfileSender> {
+        self.named_in_letter(person)?.letter_sender(place)
+    }
+}
+
 /// The country phone numbers written without one are read in: the one said
 /// in Contacts ⚙ (`setting`), else your home's (`Person::country`); none,
 /// the system's locale decides (`phones::chosen`).
@@ -2051,6 +2102,37 @@ mod tests {
 
     /// Format 3: every person, you included, carries names, phones, e-mail
     /// addresses and places, each entry a table of its own; you live in
+    /// A letter's sender from the household (`letter::Profile`, the
+    /// integration of the letters editor with your details): `from: me/home`
+    /// gives the name letters write, home's place in fields and the phone
+    /// and address `sender_block` picks; `me/work` the work place and work's
+    /// address; a person by id or address; nobody known, nothing; the
+    /// format then sets the lines as its country writes them.
+    #[test]
+    fn a_letter_s_sender_comes_from_your_details() {
+        use crate::letter::Profile;
+        let mut store = Persons::default();
+        let mut me = store.me();
+        me.full_name = "Camille Exemple".into();
+        me.usual_name = "Camille Demo".into();
+        me.phones = [("ph1".to_string(), reach("mobile", "+33 6 00 00 00 01", 0))].into();
+        me.emails = [("em1".to_string(), reach("personal", "camille@example.org", 1)), ("em2".to_string(), reach("work", "c.exemple@example.com", 0))].into();
+        me.places = [("pl1".to_string(), place("home", "1 rue de l'Exemple", "75011", "Paris", "FR")), ("pl2".to_string(), Place { name: "Studio Exemple".into(), ..place("work", "2 avenue Démo", "69002", "Lyon", "fr") })].into();
+        store.put(me);
+        store.persons.push(Person { id: "p-lea".into(), name: "Léa".into(), places: [("pl3".to_string(), place("home", "3 rue de l'École", "75011", "Paris", "FR"))].into(), ..Person::default() });
+        let home = store.sender("me", "home").expect("you, from home");
+        assert_eq!((home.name.as_str(), home.street.clone(), home.postcode.as_str(), home.city.as_str(), home.country.as_str()), ("Camille Demo", vec!["1 rue de l'Exemple".to_string()], "75011", "Paris", "FR"));
+        assert_eq!((home.phone.as_str(), home.email.as_str()), ("+33 6 00 00 00 01", "camille@example.org"));
+        let work = store.sender("me", "work").expect("you, from work");
+        assert_eq!((work.place_name.as_str(), work.city.as_str(), work.country.as_str(), work.email.as_str()), ("Studio Exemple", "Lyon", "FR", "c.exemple@example.com"));
+        assert_eq!(store.sender("", "school").map(|s| s.city), Some("Paris".to_string()), "no such place: home");
+        assert_eq!(store.sender("sioul:person/p-lea", "home").map(|s| (s.name, s.city)), Some(("Léa".to_string(), "Paris".to_string())));
+        assert_eq!(store.sender("p-lea", "home").map(|s| s.name), Some("Léa".to_string()));
+        assert!(store.sender("p-nobody", "home").is_none() && Persons::default().sender("me", "home").is_none(), "nobody known: the letter's own words");
+        let fr = crate::letter::format::get("fr").unwrap();
+        assert_eq!(work.lines_in(&fr, "fr"), vec!["Studio Exemple", "2 avenue Démo", "69002 LYON"]);
+    }
+
     /// `[me]`, never among your people; a format 2 file reads with nothing
     /// said; an older Sioul keeps it all as written.
     #[test]

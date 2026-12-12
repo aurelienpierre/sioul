@@ -68,9 +68,9 @@ pub struct ProfileSender {
 }
 
 /// Where `from: me/home` is looked up: the household's profile (persons'
-/// records with places, phones and e-mail addresses). Until the profile
-/// carries places, `NoProfile` answers nothing and the sender comes from
-/// what the letter writes out.
+/// records with places, phones and e-mail addresses), which
+/// `persons::Persons` answers. `NoProfile` answers nothing: the sender then
+/// comes from what the letter writes out.
 pub trait Profile {
     /// The sender block of `person` ("me", or a person's id) at `place` ("home", "work", a label of theirs).
     fn sender(&self, person: &str, place: &str) -> Option<ProfileSender>;
