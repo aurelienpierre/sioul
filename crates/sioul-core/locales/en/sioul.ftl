@@ -3295,6 +3295,42 @@ project-field-status = Where it stands
 project-status-open = Open
 project-status-waiting = Waiting
 project-status-closed = Closed
+project-status-archived = Archived
+projects-show-current = Current
+projects-show-closed = Closed
+projects-show-archived = Archived
+projects-show-help = Current projects are open or waiting. Closed ones are done; archived ones are done and put away, out of every list and picker.
+projects-none-closed = No closed project.
+projects-none-archived = No archived project.
+projects-search = Find a project, closed and archived ones too
+projects-none-found = No project has these words.
+project-menu = What to do with this project
+project-close = Close…
+project-archive = Archive…
+project-reopen = Reopen
+project-close-ask = Close “{ $title }”? It leaves the list of current projects and waits under Closed, where you can reopen it.
+project-archive-ask = Archive “{ $title }”? It is put away: out of every list and picker, found by the search and under Archived. Its files and links stay as they are, and you can reopen it.
+project-close-routes = New mail stops coming here by itself; what came before stays tied to it.
+project-close-tasks = { $n ->
+    [one] It has one open task.
+   *[other] It has { $n } open tasks.
+}
+project-tasks-leave = Leave them as they are
+project-tasks-complete = Mark them done
+project-tasks-move = Take them out of this project
+project-closed-said = “{ $title }” is closed.
+project-archived-said = “{ $title }” is archived.
+project-reopened-said = “{ $title }” is open again.
+project-tasks-completed-said = { $n ->
+    [one] One task marked done.
+   *[other] { $n } tasks marked done.
+}
+project-tasks-moved-said = { $n ->
+    [one] One task taken out of the project.
+   *[other] { $n } tasks taken out of the project.
+}
+project-archived-note = Archived: shown as it was, read-only. Reopen it to change it.
+project-closed-note = Closed: new mail no longer comes here by itself.
 project-kind-project = For a client
 project-kind-own = Yours
 project-rate = { $rate } an hour
@@ -3604,9 +3640,8 @@ set-account-area = What this address is for
 set-account-area-help = Its mail comes at the times for what it is for: work, your admin, leisure, any of them together. Your safe senders' mail to it is shown on the Porch at their times, and told once its hours begin; your Always through people's comes at once; codes come at once at every hour. Nothing ticked: work's hours, so that the others' mail never reaches your evenings, and your safe senders' told at their times.
 area-work = Work
 area-personal = Personal
-area-creative = Creative
 project-field-area = What it is for
-project-area-help = The Projects and Time pages show it in these hours, and its tasks come in them unless they say their own. Personal comes in your admin and leisure hours; creative in your leisure hours, unless you tick work too.
+project-area-help = The Projects and Time pages show it in these hours, and its tasks come in them unless they say their own. Personal comes in your admin and leisure hours: your own time.
 project-area-unsaid = Nothing ticked: it counts as none of them, whether it has a client or not. The Projects and Time pages show it only when all three areas are ticked (All areas), and its tasks come by what they say themselves.
 projects-filter-help = Projects show by what they are for, as your hours say: work's in your work hours, admin's in your admin hours, leisure's in your free time. Tick others for a while. A project whose use is unsaid, with a client or not, shows only when all three are ticked (All areas), whatever its tasks are for. The Time page shares these ticks.
 projects-none-ticked = No project for what is ticked.
@@ -9319,6 +9354,7 @@ agent-changes-while-closed = While Sioul was closed, an AI agent made { $count }
 agent-rule-added = An AI agent added a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-changed = An AI agent changed a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-off = An AI agent turned a rule off: { $rule }
+agent-project-state = An AI agent marked the project “{ $project }” as { $state }.
 rules-by-agent = An AI agent wrote this rule: it acts only on projects open to agents, and stops when they close.
 rules-agent-reach = An AI agent's rule never changes what reaches you (mail marked, moved or hidden, calls, do-not-disturb, pauses).
 rules-agent-unheld = An AI agent's rule needs a condition “project is …” that every other condition joins, so that it acts only on projects open to agents.
@@ -11303,6 +11339,7 @@ rules-once-screening = Decided once, by the phone's screening, before the phone 
 rules-once-tell = Told once, by the device that keeps your notices.
 rules-once-everywhere = Kept alike on every device at once. What you change by hand afterwards stands until its next start.
 rules-refused-no-project = The project it names is no longer there.
+rules-refused-project-closed = The project it names is closed: nothing new goes into it.
 rules-refused-no-topic = The topic it names is no longer there.
 rules-refused-your-word = You gave this message a topic yourself: yours stands.
 rules-refused-no-id = This message has no identifier to give it a topic by.

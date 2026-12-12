@@ -214,6 +214,136 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
     result.err().unwrap_or_default()
 }
 
+/// What becomes of a project's open tasks as it is closed or archived
+/// (`set_state`): left as they are (the default), marked done, or taken out
+/// of the project (their other projects kept).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TasksThen {
+    #[default]
+    Leave,
+    Complete,
+    Move,
+}
+
+impl TasksThen {
+    /// By its word: "complete", "move"; anything else leaves them.
+    pub(crate) fn of(word: &str) -> TasksThen {
+        match word {
+            "complete" => TasksThen::Complete,
+            "move" => TasksThen::Move,
+            _ => TasksThen::Leave,
+        }
+    }
+}
+
+/// The writes that do `then` to the open tasks of project `id`, none
+/// written yet; and the tasks' UIDs. A task you cannot change (a list you
+/// only read) is left as it is.
+pub(crate) fn tasks_written(tasks: &[sioul_core::tasks::Task], id: &str, then: TasksThen, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> (sioul_core::composed::Change, Vec<String>) {
+    use sioul_core::tasks::{self as core_tasks, Status, TaskEdit};
+    let mut change = sioul_core::composed::Change::default();
+    let mut uids = Vec::new();
+    if then == TasksThen::Leave {
+        return (change, uids);
+    }
+    for task in tasks.iter().filter(|t| t.status.is_open() && !t.read_only && t.projects.iter().any(|p| p == id)) {
+        let path = PathBuf::from(&task.key);
+        let Ok(before) = crate::files::read_to_string(&path) else { continue };
+        let after = match then {
+            TasksThen::Complete => core_tasks::set_status(&before, Status::Completed, zone, now),
+            TasksThen::Move => {
+                let mut edit = TaskEdit::of(task);
+                edit.projects.retain(|p| p != id);
+                core_tasks::apply(&before, &edit, zone, now)
+            }
+            TasksThen::Leave => Ok(before.clone()),
+        };
+        if let Ok(after) = after
+            && after != before
+        {
+            change.written.push((path, after));
+            uids.push(task.uid.clone());
+        }
+    }
+    (change, uids)
+}
+
+/// A project closed, archived or opened again (`state`: "open", "waiting",
+/// "closed", "archived"), from its page or the list's menu; as it is closed
+/// or archived, its open tasks left, marked done or taken out of it
+/// (`tasks`: "leave", "complete", "move"). The tasks are written first,
+/// then the project; one Undo puts both back. The status line says what was
+/// done. Returns {said} or {error}.
+pub(crate) fn set_state(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &str, tasks: &str) -> String {
+    let error = |error: String| serde_json::json!({ "error": error }).to_string();
+    let Some(state) = projects::State::parse(state) else { return error(tr().text("project-gone", None)) };
+    let store = match store() {
+        Ok(store) => store,
+        Err(e) => return error(e),
+    };
+    let Some(project) = store.get(id).cloned() else { return error(tr().text("project-gone", None)) };
+    let then = if state.is_current() { TasksThen::Leave } else { TasksThen::of(tasks) };
+    let loaded = loaded(shared);
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let (change, uids) = tasks_written(&loaded.tasks, &project.id, then, &zone, &now);
+    let files = if change.is_empty() {
+        Vec::new()
+    } else {
+        match change.write() {
+            Ok(files) => files,
+            Err(e) => return error(e),
+        }
+    };
+    let tasks_said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+    let file = store.file();
+    let was = match projects::set_state(&file, &project.id, state) {
+        Ok(was) => was,
+        Err(e) => {
+            // The project not written: its tasks put back as they were.
+            let _ = tasks_said.put_back();
+            return error(e);
+        }
+    };
+    if then == TasksThen::Complete {
+        for uid in &uids {
+            crate::blocks::closed(qt, shared, uid, now.timestamp().as_second());
+        }
+    }
+    let accounts: std::collections::BTreeSet<String> = tasks_said.files.iter().filter_map(|f| crate::pim::account_of(&f.path)).collect();
+    for account in &accounts {
+        crate::pim::nudge(shared, account);
+    }
+    let title = project.title.clone();
+    let mut line = say(
+        match state {
+            projects::State::Closed => "project-closed-said",
+            projects::State::Archived => "project-archived-said",
+            projects::State::Open | projects::State::Waiting => "project-reopened-said",
+        },
+        &[("title", title)],
+    );
+    if !uids.is_empty() {
+        let args = tr().counted(uids.len());
+        line = format!("{line} {}", tr().text(if then == TasksThen::Complete { "project-tasks-completed-said" } else { "project-tasks-moved-said" }, Some(&args)));
+    }
+    let project_id = project.id.clone();
+    crate::mail::offer_back(qt, shared, line.clone(), move |qt, shared| {
+        let problem = projects::put_state_back(&file, &project_id, &was).err().unwrap_or_default();
+        if !tasks_said.files.is_empty() && !tasks_said.put_back() {
+            return tr().text("undo-too-late", None);
+        }
+        for account in &accounts {
+            crate::pim::nudge(shared, account);
+        }
+        work::refresh(qt, shared);
+        crate::pim::show_pim(qt, shared);
+        problem
+    });
+    crate::work::replan_asked(shared);
+    work::refresh(qt, shared);
+    serde_json::json!({ "said": line }).to_string()
+}
+
 /// A budget made (`id` empty) or changed; returns {"id"} or {"error"}.
 pub(crate) fn save_budget(qt: &QtThread, shared: &Arc<Shared>, id: &str, edit: &str) -> String {
     let result = serde_json::from_str::<budget::BudgetEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
@@ -879,7 +1009,7 @@ mod tests {
         write_view(&path, &view);
         assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE);
         // The rows: each with whether it shows, in their order.
-        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false };
+        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false };
         let rows = || vec![row("lumen", "work"), row("garden", "admin+leisure"), row("choir", "leisure"), row("old", "")];
         let shown = |ticked: Area| listed(rows(), ticked).into_iter().map(|l| (l.row.id, l.shown)).collect::<Vec<_>>();
         let at = |ids: &[(&str, bool)]| ids.iter().map(|(id, on)| (id.to_string(), *on)).collect::<Vec<_>>();
@@ -943,5 +1073,55 @@ mod tests {
             let all = invoice::all_in(&folder);
             assert_eq!(all.iter().find(|i| i.number == number).map(|i| i.status(&all).settled()), Some(paid_before), "{number}: as it was before Paid");
         }
+    }
+
+    /// A project's open tasks as it is closed or archived (`tasks_written`):
+    /// left as they are (nothing written), marked done, or taken out of it,
+    /// its other projects kept; a task done already, in another project only,
+    /// or in a list you only read, untouched. One Undo puts every file back
+    /// (`agentwrites::Said::put_back`, what `set_state`'s Undo calls).
+    #[test]
+    fn a_closed_project_s_open_tasks_are_left_done_or_moved_and_put_back() {
+        use sioul_core::tasks::{self as core_tasks, Status, TaskEdit};
+        let dir = std::env::temp_dir().join(format!("sioul-close-tasks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let zone = jiff::tz::TimeZone::UTC;
+        let now: jiff::Zoned = "2026-12-12T10:00:00+00:00[UTC]".parse().unwrap();
+        let made = |uid: &str, projects: &[&str], done: bool| {
+            let edit = TaskEdit { title: format!("Task {uid}"), projects: projects.iter().map(|p| p.to_string()).collect(), ..TaskEdit::default() };
+            let mut text = core_tasks::new_task(&edit, uid, &zone, &now).unwrap();
+            if done {
+                text = core_tasks::set_status(&text, Status::Completed, &zone, &now).unwrap();
+            }
+            let path = dir.join(format!("{uid}.ics"));
+            std::fs::write(&path, &text).unwrap();
+            let mut task = core_tasks::task_of_text(&text, &zone).unwrap();
+            task.key = path.display().to_string();
+            task
+        };
+        let mut theirs = made("theirs", &["garden"], false);
+        theirs.read_only = true;
+        let tasks = vec![made("seeds", &["garden"], false), made("fence", &["garden", "home"], false), made("done", &["garden"], true), made("other", &["home"], false), theirs];
+        let texts = || tasks.iter().map(|t| std::fs::read_to_string(&t.key).unwrap()).collect::<Vec<_>>();
+        let before = texts();
+        let read = |uid: &str| core_tasks::task_of_text(&std::fs::read_to_string(dir.join(format!("{uid}.ics"))).unwrap(), &zone).unwrap();
+        let (left, uids) = tasks_written(&tasks, "garden", TasksThen::Leave, &zone, &now);
+        assert!(left.is_empty() && uids.is_empty(), "left as they are: nothing written");
+        let (done, uids) = tasks_written(&tasks, "garden", TasksThen::Complete, &zone, &now);
+        assert_eq!(uids, ["seeds", "fence"]);
+        let files = done.write().unwrap();
+        assert_eq!([read("seeds").status, read("fence").status, read("other").status, read("theirs").status], [Status::Completed, Status::Completed, Status::NeedsAction, Status::NeedsAction]);
+        let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+        assert!(said.put_back(), "Undo");
+        assert_eq!(texts(), before, "every task as it was");
+        let (moved, uids) = tasks_written(&tasks, "garden", TasksThen::Move, &zone, &now);
+        assert_eq!(uids, ["seeds", "fence"]);
+        let files = moved.write().unwrap();
+        assert_eq!((read("seeds").projects, read("fence").projects, read("seeds").status), (Vec::<String>::new(), vec!["home".to_string()], Status::NeedsAction), "out of it, its other projects kept, still to do");
+        assert!(sioul_core::agentwrites::Said { at: 0, line: String::new(), files }.put_back());
+        assert_eq!(texts(), before);
+        assert_eq!([TasksThen::of("complete"), TasksThen::of("move"), TasksThen::of("leave"), TasksThen::of("")], [TasksThen::Complete, TasksThen::Move, TasksThen::Leave, TasksThen::Leave]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

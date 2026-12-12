@@ -620,14 +620,16 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_projects",
         title: "Projects",
-        description: "The projects of the notes folder, open ones first, with their open tasks. With `id`, one project's page: its status, client, time noted and left to bill, and everything dated in it on one line of time (tasks asked and done, events, mail, notes, time, invoices), what comes first.",
+        description: "The projects of the notes folder, with their open tasks: the current ones (open and waiting); closed ones too with `closed`; archived ones only by their words (`words`) or their id. With `id`, one project's page: where it stands, its client, time noted and left to bill, and everything dated in it on one line of time (tasks asked and done, events, mail, notes, time, invoices), what comes first.",
         writes: false,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "id": { "type": "string", "description": "A project's id, for its page." },
+                    "id": { "type": "string", "description": "A project's id, for its page; an archived one too." },
+                    "closed": { "type": "boolean", "description": "Closed projects listed too (done, their routes bringing no new mail)." },
+                    "words": { "type": "string", "description": "Words of a project's name or client: every project they name, closed and archived ones too." },
                 }),
                 &[],
             )
@@ -1656,5 +1658,23 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: money::same_movement,
+    },
+    Tool {
+        name: "set_project_state",
+        title: "Close, archive or reopen a project",
+        description: "Only when the person asks for it in this conversation, never on your own judgement: changes where a project stands: closed (done: out of the current list, its routes bring no new mail into it), archived (done and put away: out of every list and picker) or opened again. Its open tasks are left as they are. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "project": { "type": "string", "description": "The project's id (list_projects)." },
+                    "state": { "type": "string", "enum": ["open", "waiting", "closed", "archived"], "description": "Where it stands now." },
+                }),
+                &["project", "state"],
+            )
+        },
+        run: write::set_project_state,
     },
 ];

@@ -60,7 +60,7 @@ Item {
             const asked = JSON.parse(query)
             mock.asked = mock.asked.concat([asked])
             return JSON.stringify({
-                projects: [{ id: "home", label: "Home" }],
+                projects: [{ id: "home", label: "Home" }, { id: "thesis", label: "Old thesis", stale: true }],
                 kinds: [{ id: "call", label: "Call" }],
                 categories: ["Papers"],
                 left_out: JSON.parse(query).every_agenda ? 0 : mock.leftOut,
@@ -346,6 +346,8 @@ Item {
             const rows = root.all(list.contentItem, c => c.objectName === "thingRow")
             const bar = root.named(search, "thingsBatch")
             verify(!bar.visible, "nothing picked: no bar")
+            compare(bar.projects.map(p => p.id), ["home"], "a closed or archived project is never a batch's target")
+            compare(search.shown.projects.length, 2, "the filter finds it")
             mouseClick(rows[0], 10, 10, Qt.LeftButton, Qt.ControlModifier)
             compare(mock.opened, null, "picked, not opened")
             compare(search.pickedList.length, 1)

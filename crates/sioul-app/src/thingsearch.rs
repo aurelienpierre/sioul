@@ -58,6 +58,10 @@ struct Place {
 struct Choice {
     id: String,
     label: String,
+    /// A project open or waiting (`Project::is_current`): one the batch bar may put things in;
+    /// the search's filter offers every project, closed and archived ones too. Always for a kind.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    stale: bool,
 }
 
 /// The things `query` (JSON, `thingsearch::Query`) asks, with the filters' choices, as JSON.
@@ -88,8 +92,8 @@ pub(crate) fn search(shared: &Shared, query: &str) -> String {
         }
     }
     let shown = Shown {
-        projects: loaded.projects.iter().map(|p| Choice { id: p.id.clone(), label: p.title.clone() }).collect(),
-        kinds: config.task_kinds(tr()).into_iter().map(|(id, label)| Choice { id, label }).collect(),
+        projects: loaded.projects.iter().map(|p| Choice { id: p.id.clone(), label: p.title.clone(), stale: !p.is_current() }).collect(),
+        kinds: config.task_kinds(tr()).into_iter().map(|(id, label)| Choice { id, label, stale: false }).collect(),
         categories,
         lists: places(&config),
         found: searched.found,

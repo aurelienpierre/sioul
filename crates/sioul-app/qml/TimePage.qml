@@ -70,7 +70,8 @@ Item {
 
     // The period asked: made off the window's thread, shown when it comes (`timeView`).
     function reload() {
-        page.projects = JSON.parse(page.sioul.projectRows() || "[]")
+        // Archived projects are put away: out of its choices, unless the one chosen.
+        page.projects = JSON.parse(page.sioul.projectRows() || "[]").filter(p => p.state !== "archived" || p.id === page.project)
         page.sioul.showTimePage(page.period, page.iso(page.anchor), page.project)
     }
 

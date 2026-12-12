@@ -961,7 +961,12 @@ impl<'a> Engine<'a> {
         match rule.then.with.get("project") {
             Some(Param::From { .. }) | None => Ok(subject.projects().first().cloned().or_else(|| model.map(|m| m.project.clone()).filter(|p| !p.is_empty()))),
             Some(given) => match given.text().filter(|t| !t.is_empty()) {
-                Some(id) => self.store.as_ref().and_then(|s| s.get(&id)).map(|p| Some(p.id.clone())).ok_or("rules-refused-no-project"),
+                Some(id) => match self.store.as_ref().and_then(|s| s.get(&id)) {
+                    // Closed or archived: nothing new goes into it.
+                    Some(p) if !p.is_current() => Err("rules-refused-project-closed"),
+                    Some(p) => Ok(Some(p.id.clone())),
+                    None => Err("rules-refused-no-project"),
+                },
                 None => Ok(subject.projects().first().cloned()),
             },
         }
@@ -975,7 +980,12 @@ impl<'a> Engine<'a> {
             _ => Self::fixed(rule, "project"),
         }
         .ok_or("rules-refused-no-project")?;
-        let project = self.store.as_ref().and_then(|s| s.get(&id)).map(|p| p.id.clone()).ok_or("rules-refused-no-project")?;
+        let project = self.store.as_ref().and_then(|s| s.get(&id)).ok_or("rules-refused-no-project")?;
+        // Closed or archived: its mail stops coming in; what it took before stays.
+        if !project.is_current() {
+            return Err("rules-refused-project-closed");
+        }
+        let project = project.id.clone();
         let to = links::project_uri(&project);
         let object = base.object.clone();
         let there = work.ties.links.iter().chain(&work.new_ties).any(|e| e.how == "project" && ((e.from == object && e.to == to) || (e.to == object && e.from == to)));

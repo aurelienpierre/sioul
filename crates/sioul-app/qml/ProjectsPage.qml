@@ -8,7 +8,12 @@
 // what is coming, then what happened, on one line of time; its tasks one
 // click away as a board, a list or a calendar; its time and its invoices;
 // its client's profile (ClientProfileDialog.qml). "Make the invoice" opens
-// the draft of its unbilled time in Money ▸ Invoices' editor.
+// the draft of its unbilled time in Money ▸ Invoices' editor. The list shows
+// the current projects (open and waiting); closed and archived ones one
+// choice away, and every project by the search, whatever its state. A
+// project is closed, archived or reopened from its page or its row's menu
+// (⋮, a right click, a long press on a phone): ProjectCloseDialog.qml asks
+// once, with Undo in the status line. An archived one shows read-only.
 
 pragma ComponentBehavior: Bound
 
@@ -26,7 +31,45 @@ Item {
 
     // Every project, in the list's order, each with whether the filter shows it (`shown`).
     property var rows: []
-    readonly property var listed: page.rows.filter(r => r.shown === true)
+    // Which projects the list shows: "current" (open and waiting), "closed", "archived".
+    property string view: "current"
+    // Words typed in the search: every project they name, whatever its state and area.
+    property string query: ""
+    readonly property var listed: page.query.trim() !== "" ? page.rows.filter(r => page.named(r)) : page.rows.filter(r => page.viewOf(r) === page.view && (page.view !== "current" || r.shown === true))
+    // The project open: archived, it shows as it was, read-only.
+    readonly property bool archived: page.shown !== null && page.shown.state === "archived"
+
+    // The view a row belongs to: "current" for open and waiting (and a row that says nothing), else its state.
+    function viewOf(row) {
+        const state = row.state || "open"
+        return state === "open" || state === "waiting" ? "current" : state
+    }
+
+    // Whether the search's words are all in its name or its client, case and accents aside.
+    function named(row) {
+        const fold = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+        const words = fold(page.query).split(/\s+/).filter(w => w !== "")
+        const text = fold(row.title + " " + (row.client || ""))
+        return words.every(w => text.indexOf(w) >= 0)
+    }
+
+    // A project closed or archived (`target` "closed", "archived"): asked once (ProjectCloseDialog.qml);
+    // reopened at once ("open"). Undo in the status line either way.
+    function setState(row, target) {
+        if (target === "open") {
+            const answer = JSON.parse(page.sioul.setProjectState(row.id, "open", "") || "{}")
+            page.problem = answer.error || ""
+            page.reload()
+            return
+        }
+        closeDialog.now().ask(row, target)
+    }
+
+    // A row's menu, at the ⋮, a right click or a long press.
+    function menuOf(row) {
+        rowMenu.row = row
+        rowMenu.popup()
+    }
     // The filter by area as Rust says it (`areafilter::Shown`); kept on this device
     // with Time's, in projects-view.toml.
     property var filter: null
@@ -267,12 +310,49 @@ Item {
                     page.reload()
                 }
             }
-            // Projects there are, none for what is ticked: said, one tick away above.
+            // Which projects show: the current ones, the closed, the archived.
+            Flow {
+                objectName: "projectsViews"
+                visible: page.rows.length > 0 && page.query.trim() === ""
+                Layout.fillWidth: true
+                spacing: 4
+
+                Repeater {
+                    model: ["current", "closed", "archived"]
+
+                    delegate: Button {
+                        required property string modelData
+
+                        objectName: "projectsView_" + modelData
+                        flat: true
+                        checkable: true
+                        checked: page.view === modelData
+                        text: page.sioul.text("projects-show-" + modelData)
+                        ToolTip.visible: hovered
+                        ToolTip.text: page.sioul.text("projects-show-help")
+                        ToolTip.delay: 600
+                        onClicked: {
+                            page.view = modelData
+                            checked = Qt.binding(() => page.view === modelData)
+                        }
+                    }
+                }
+            }
+            // Every project its words name, closed and archived ones too, whatever is ticked.
+            TextField {
+                objectName: "projectsSearch"
+                visible: page.rows.length > 0
+                Layout.fillWidth: true
+                placeholderText: page.sioul.text("projects-search")
+                text: page.query
+                onTextEdited: page.query = text
+            }
+            // Projects there are, none for what is ticked, in this view or for these words: said.
             Label {
                 objectName: "projectsNoneTicked"
                 visible: page.rows.length > 0 && page.listed.length === 0
                 Layout.fillWidth: true
-                text: page.sioul.text("projects-none-ticked")
+                text: page.query.trim() !== "" ? page.sioul.text("projects-none-found") : page.view === "closed" ? page.sioul.text("projects-none-closed") : page.view === "archived" ? page.sioul.text("projects-none-archived") : page.sioul.text("projects-none-ticked")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: page.theme.muted
@@ -299,10 +379,26 @@ Item {
 
                     required property var modelData
 
+                    readonly property bool current: page.viewOf(row.modelData) === "current"
+
                     width: list.width - 12
                     padding: 8
                     highlighted: page.openId === row.modelData.id
                     onClicked: page.open(row.modelData.id)
+                    // On a touch screen, its menu at a long press, where the finger is.
+                    onPressAndHold: {
+                        // Sioul's window keeps where the finger is (main.qml's menuAt); a bare window has no such place.
+                        const window = row.Window.window
+                        if (window && "menuAt" in window)
+                            window["menuAt"] = row.mapToItem(null, row.pressX, row.pressY)
+                        page.menuOf(row.modelData)
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        // A touch has no buttons: on a touch screen, the row's long press.
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onTapped: page.menuOf(row.modelData)
+                    }
 
                     background: Rectangle {
                         color: row.highlighted || row.hovered ? page.theme.surface : "transparent"
@@ -316,7 +412,7 @@ Item {
                         Icon {
                             iconName: row.modelData.for_client ? "view-financial-account" : "folder-documents"
                             size: 16
-                            opacity: row.modelData.status === "closed" ? 0.5 : 1
+                            opacity: row.current ? 1 : 0.5
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -327,16 +423,24 @@ Item {
                                 text: row.modelData.title
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
-                                color: row.modelData.status === "closed" ? page.theme.muted : page.theme.text
+                                color: row.current ? page.theme.text : page.theme.muted
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: [row.modelData.client, row.modelData.open_tasks > 0 ? page.sioul.textArgs("project-open-tasks", JSON.stringify({ n: row.modelData.open_tasks })) : "", row.modelData.unbilled !== "" ? page.sioul.textWith("project-to-bill", "time", row.modelData.unbilled) : ""].filter(t => t !== "").join("  ·  ")
+                                text: [row.current ? "" : page.sioul.text("project-status-" + row.modelData.state), row.modelData.client, row.modelData.open_tasks > 0 ? page.sioul.textArgs("project-open-tasks", JSON.stringify({ n: row.modelData.open_tasks })) : "", row.modelData.unbilled !== "" ? page.sioul.textWith("project-to-bill", "time", row.modelData.unbilled) : ""].filter(t => t !== "").join("  ·  ")
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.pixelSize: 12
                                 color: page.theme.muted
                             }
+                        }
+                        // Its menu, on a phone too (a long press opens it as well).
+                        ToolButton {
+                            objectName: "projectRowMenu"
+                            icon.name: "overflow-menu"
+                            icon.color: page.theme.text
+                            Accessible.name: page.sioul.text("project-menu")
+                            onClicked: page.menuOf(row.modelData)
                         }
                     }
                 }
@@ -387,19 +491,47 @@ Item {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: page.shown ? [page.shown.for_client ? page.sioul.text("project-kind-project") : page.sioul.text("project-kind-own"), page.shown.client, page.shown.for_client && page.shown.rate > 0 ? page.sioul.textWith("project-rate", "rate", page.money(page.shown.rate)) : "", page.shown.status !== "" ? page.sioul.text("project-status-" + page.shown.status) : ""].filter(t => t !== "").join("  ·  ") : ""
+                            text: page.shown ? [page.shown.for_client ? page.sioul.text("project-kind-project") : page.sioul.text("project-kind-own"), page.shown.client, page.shown.for_client && page.shown.rate > 0 ? page.sioul.textWith("project-rate", "rate", page.money(page.shown.rate)) : "", (page.shown.state || "open") !== "open" ? page.sioul.text("project-status-" + page.shown.state) : ""].filter(t => t !== "").join("  ·  ") : ""
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             color: page.theme.muted
                         }
                     }
                     Button {
+                        objectName: "projectEdit"
+                        visible: !page.archived
                         flat: true
                         text: page.sioul.text("ui-edit")
                         icon.name: "document-edit"
                         icon.color: page.theme.text
                         onClicked: page.editOpen()
                     }
+                    // Close, archive, reopen: the same menu as its row's.
+                    ToolButton {
+                        objectName: "projectPageMenu"
+                        icon.name: "overflow-menu"
+                        icon.color: page.theme.text
+                        Accessible.name: page.sioul.text("project-menu")
+                        onClicked: page.menuOf({ id: page.openId, title: page.shown.title, state: page.shown.state, open_tasks: page.shown.open_tasks })
+                    }
+                }
+                // Closed: no new mail comes in; archived: shown as it was, read-only, and how to change it.
+                Label {
+                    objectName: "projectStateNote"
+                    visible: page.shown !== null && (page.shown.state === "closed" || page.archived)
+                    Layout.fillWidth: true
+                    text: page.archived ? page.sioul.text("project-archived-note") : page.sioul.text("project-closed-note")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
+                Button {
+                    objectName: "projectReopen"
+                    visible: page.shown !== null && page.viewOf(page.shown) !== "current"
+                    text: page.sioul.text("project-reopen")
+                    icon.name: "edit-undo"
+                    icon.color: page.theme.text
+                    onClicked: page.setState({ id: page.openId, title: page.shown.title, state: page.shown.state, open_tasks: page.shown.open_tasks }, "open")
                 }
 
                 // Its tasks, its time, its invoice: one click each.
@@ -427,13 +559,14 @@ Item {
                         onClicked: page.window.showTasksOf(page.openId, "timeline")
                     }
                     Button {
+                        visible: !page.archived
                         text: page.sioul.text("time-note")
                         icon.name: "chronometer-start"
                         icon.color: page.theme.text
                         onClicked: timeDialog.now().begin(page.openId)
                     }
                     Button {
-                        visible: page.shown !== null && page.shown.for_client && page.shown.unbilled !== ""
+                        visible: page.shown !== null && !page.archived && page.shown.for_client && page.shown.unbilled !== ""
                         text: page.sioul.text("invoice-make")
                         icon.name: "document-new"
                         icon.color: page.theme.accentText
@@ -455,6 +588,7 @@ Item {
                     id: openToAi
 
                     visible: page.shown !== null
+                    enabled: !page.archived
                     text: page.sioul.text("project-ai")
                     checked: page.shown !== null && page.shown.ai === true
                     onToggled: {
@@ -503,8 +637,9 @@ Item {
                     }
                 }
 
+                // Add… and Link to…: an archived project takes nothing new.
                 ThingActions {
-                    visible: page.shown !== null
+                    visible: page.shown !== null && !page.archived
                     sioul: page.sioul
                     theme: page.theme
                     window: page.window
@@ -515,13 +650,13 @@ Item {
                 // project, edited here or on the Rules page alike (ProjectMail.qml); replies follow.
                 BareButton {
                     objectName: "projectMailFold"
-                    visible: page.shown !== null
+                    visible: page.shown !== null && !page.archived
                     flat: true
                     text: (page.routesShown ? "▾  " : "▸  ") + page.sioul.text("project-routes")
                     onClicked: page.routesShown = !page.routesShown
                 }
                 Loader {
-                    active: page.routesShown && page.shown !== null
+                    active: page.routesShown && page.shown !== null && !page.archived
                     visible: active
                     Layout.fillWidth: true
 
@@ -661,6 +796,50 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // A project's menu: close it, archive it, reopen it, as it stands.
+    SioulMenu {
+        id: rowMenu
+
+        objectName: "projectMenu"
+        // The row it acts on: {id, title, state, open_tasks}.
+        property var row: null
+        readonly property string view: rowMenu.row ? page.viewOf(rowMenu.row) : "current"
+
+        MenuItem {
+            objectName: "projectMenuClose"
+            visible: rowMenu.view === "current"
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("project-close")
+            onTriggered: page.setState(rowMenu.row, "closed")
+        }
+        MenuItem {
+            objectName: "projectMenuArchive"
+            visible: rowMenu.view !== "archived"
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("project-archive")
+            onTriggered: page.setState(rowMenu.row, "archived")
+        }
+        MenuItem {
+            objectName: "projectMenuReopen"
+            visible: rowMenu.view !== "current"
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("project-reopen")
+            onTriggered: page.setState(rowMenu.row, "open")
+        }
+    }
+
+    Later {
+        id: closeDialog
+
+        sourceComponent: Component {
+            ProjectCloseDialog {
+                sioul: page.sioul
+                theme: page.theme
+                onDone: page.reload()
             }
         }
     }

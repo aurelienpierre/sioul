@@ -3326,6 +3326,42 @@ project-field-status = Où il en est
 project-status-open = Ouvert
 project-status-waiting = En attente
 project-status-closed = Fermé
+project-status-archived = Archivé
+projects-show-current = En cours
+projects-show-closed = Fermés
+projects-show-archived = Archivés
+projects-show-help = Les projets en cours sont ouverts ou en attente. Les projets fermés sont terminés ; les projets archivés sont terminés et rangés, hors de toutes les listes et de tous les choix.
+projects-none-closed = Aucun projet fermé.
+projects-none-archived = Aucun projet archivé.
+projects-search = Trouver un projet, fermé ou archivé aussi
+projects-none-found = Aucun projet n’a ces mots.
+project-menu = Que faire de ce projet
+project-close = Fermer…
+project-archive = Archiver…
+project-reopen = Rouvrir
+project-close-ask = Fermer « { $title } » ? Il quitte la liste des projets en cours et attend sous Fermés, où vous pouvez le rouvrir.
+project-archive-ask = Archiver « { $title } » ? Il est rangé : hors de toutes les listes et de tous les choix, trouvé par la recherche et sous Archivés. Ses fichiers et ses liens restent tels quels, et vous pouvez le rouvrir.
+project-close-routes = Plus aucun nouveau courriel n’y arrive tout seul ; ce qui est venu avant y reste lié.
+project-close-tasks = { $n ->
+    [one] Il a une tâche ouverte.
+   *[other] Il a { $n } tâches ouvertes.
+}
+project-tasks-leave = Les laisser telles quelles
+project-tasks-complete = Les marquer faites
+project-tasks-move = Les sortir de ce projet
+project-closed-said = « { $title } » est fermé.
+project-archived-said = « { $title } » est archivé.
+project-reopened-said = « { $title } » est rouvert.
+project-tasks-completed-said = { $n ->
+    [one] Une tâche marquée faite.
+   *[other] { $n } tâches marquées faites.
+}
+project-tasks-moved-said = { $n ->
+    [one] Une tâche sortie du projet.
+   *[other] { $n } tâches sorties du projet.
+}
+project-archived-note = Archivé : montré tel qu’il était, en lecture seule. Rouvrez-le pour le changer.
+project-closed-note = Fermé : plus aucun nouveau courriel n’y arrive tout seul.
 project-kind-project = Pour un client
 project-kind-own = À vous
 project-rate = { $rate } de l’heure
@@ -3635,9 +3671,8 @@ set-account-area = À quoi sert cette adresse
 set-account-area-help = Ses courriels viennent aux moments de ce à quoi elle sert : travail, vos démarches, loisirs, plusieurs à la fois. Les courriels de vos expéditeurs sûrs s’y affichent sur le Porche aux moments cochés pour eux, et sont notifiés quand ses heures commencent ; ceux des personnes qui passent toujours viennent tout de suite ; les codes viennent tout de suite, à toute heure. Rien de coché : les heures du travail, pour que les courriels des autres n’atteignent jamais vos soirées, et ceux de vos expéditeurs sûrs notifiés à leurs moments.
 area-work = Travail
 area-personal = Personnel
-area-creative = Créatif
 project-field-area = À quoi il sert
-project-area-help = Les pages Projets et Temps le montrent à ces heures-là, et ses tâches y viennent sauf si elles disent les leurs. Personnel vient dans vos heures de démarches et de loisirs ; créatif dans vos heures de loisirs, sauf si vous cochez aussi travail.
+project-area-help = Les pages Projets et Temps le montrent à ces heures-là, et ses tâches y viennent sauf si elles disent les leurs. Personnel vient dans vos heures de démarches et de loisirs : votre temps à vous.
 project-area-unsaid = Rien de coché : il ne compte pour aucune d’elles, qu’il ait un client ou non. Les pages Projets et Temps ne le montrent que quand les trois domaines sont cochés (Tous les domaines), et ses tâches viennent selon ce qu’elles disent elles-mêmes.
 projects-filter-help = Les projets s’affichent selon leur usage, d’après vos heures : ceux du travail pendant vos heures de travail, ceux des démarches pendant vos heures de démarches, ceux des loisirs pendant votre temps libre. Cochez-en d’autres un moment. Un projet dont l’usage n’est pas dit, avec un client ou non, ne s’affiche que quand les trois sont cochés (Tous les domaines), quel que soit l’usage de ses tâches. La page Temps partage ces cases.
 projects-none-ticked = Aucun projet pour ce qui est coché.
@@ -9383,6 +9418,7 @@ agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a 
 agent-rule-added = Un agent d’IA a ajouté une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-changed = Un agent d’IA a modifié une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-off = Un agent d’IA a éteint une règle : { $rule }
+agent-project-state = Un agent d’IA a marqué le projet « { $project } » comme { $state }.
 rules-by-agent = Un agent d’IA a écrit cette règle : elle n’agit que sur des projets ouverts aux agents, et s’arrête quand ils se ferment.
 rules-agent-reach = La règle d’un agent d’IA ne change jamais ce qui vous parvient (courriels marqués, déplacés ou cachés, appels, ne pas déranger, pauses).
 rules-agent-unheld = La règle d’un agent d’IA demande une condition « le projet est … » que toutes les autres conditions accompagnent, pour n’agir que sur des projets ouverts aux agents.
@@ -11757,6 +11793,7 @@ rules-once-screening = Décidé une fois, par le filtrage du téléphone, avant 
 rules-once-tell = Dit une fois, par l’appareil qui garde vos notifications.
 rules-once-everywhere = Tenu de la même façon sur tous vos appareils à la fois. Ce que vous changez ensuite à la main tient jusqu’à son prochain début.
 rules-refused-no-project = Le projet qu’elle nomme n’existe plus.
+rules-refused-project-closed = Le projet qu’elle nomme est fermé : rien de nouveau n’y entre.
 rules-refused-no-topic = Le thème qu’elle nomme n’existe plus.
 rules-refused-your-word = Vous avez donné vous-même un thème à ce courriel : le vôtre reste.
 rules-refused-no-id = Ce courriel n’a pas d’identifiant par lequel lui donner un thème.

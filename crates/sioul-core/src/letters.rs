@@ -965,7 +965,7 @@ pub fn project_of(text: &str, sender: &str, projects: &[crate::projects::Project
     let all = plain(&format!("{sender} {text}"));
     projects
         .iter()
-        .filter(|c| c.status.as_deref() != Some("closed"))
+        .filter(|c| c.is_current())
         .map(|c| {
             let words: Vec<String> = plain(&c.title).split_whitespace().filter(|w| w.len() >= 4).map(str::to_string).collect();
             (words.iter().filter(|w| all.contains(&format!(" {w} "))).count(), words.len(), c.id.clone())

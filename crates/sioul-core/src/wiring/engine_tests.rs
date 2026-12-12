@@ -527,6 +527,38 @@ fn what_a_rule_makes_stays_in_its_message_s_project() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A closed or archived project takes nothing new (12 December 2026): a
+/// rule that ties mail to it is refused, said why, and nothing is tied;
+/// its routes bring no mail in; reopened, the rule ties again. The rules'
+/// editor offers the current projects alone.
+#[test]
+fn a_closed_project_takes_no_new_mail_by_its_rules() {
+    crate::config::stand_ins_only();
+    let base = scratch("closed-project");
+    let mut desk = Device::new(&base, "desk");
+    desk.routes = vec![Route { from_domains: vec!["shop.example.org".into()], ..Route::default() }];
+    let mail = desk.store(1, "Shop <shop@shop.example.org>", GENUINE, "Your order 4 is ready", "2026-11-20", &[]);
+    let tie = rule("r-tie", vec![condition("sender-domain", "is", "example.org")], "message", "tie-to-project", &[("project", Param::Text("gift-cards".into()))]);
+    let mut engine = desk.engine(std::slice::from_ref(&tie), Scanned::Clean);
+    for project in &mut engine.store.as_mut().unwrap().projects {
+        project.status = Some("closed".into());
+        project.archived = project.id == "secret";
+    }
+    let choices = crate::wiring::declare::choices(&Config::default(), engine.store.as_ref(), &Rules::default(), &Translator::new("en"));
+    assert!(choices.projects.is_empty(), "no closed nor archived project offered: {:?}", choices.projects.iter().map(|p| &p.id).collect::<Vec<_>>());
+    let judged = engine.judge(std::slice::from_ref(&mail));
+    assert!(crate::wiring::arrival::project_ties(&judged, &LocalLinks::default()).is_empty(), "its routes bring nothing in");
+    let out = engine.on_arrival(&judged, false, &Translator::new("en"));
+    assert!(out.refused.iter().any(|r| r.why == "rules-refused-project-closed"), "{:?}", out.refused);
+    assert!(!desk.ties().links.iter().any(|e| e.how == "project"), "nothing tied");
+    let engine = desk.engine(std::slice::from_ref(&tie), Scanned::Clean);
+    assert_eq!(crate::wiring::declare::choices(&Config::default(), engine.store.as_ref(), &Rules::default(), &Translator::new("en")).projects.len(), 2, "open: offered");
+    let out = engine.on_arrival(&engine.judge(std::slice::from_ref(&mail)), false, &Translator::new("en"));
+    assert!(out.refused.is_empty(), "{:?}", out.refused);
+    assert!(desk.ties().links.iter().any(|e| e.how == "project" && e.to == "sioul:project/gift-cards"), "reopened: tied");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Mail arriving is tied to the project whose lane the Porch places it in
 /// (`arrival::project_ties`, the first of `arrival::arrived`'s three steps),
 /// once: a tie held already is not added again; a stranger's mail, held in

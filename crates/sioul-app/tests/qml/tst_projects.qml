@@ -8,6 +8,10 @@
 // time changing reads it again; asleep, no cover and no "Show anyway": the
 // filter says what shows, and one sentence when it shows none. The project's form says what it is for by the
 // three switches (AreaSwitches.qml), nothing ticked saying it counts as work.
+// The list shows the current projects; closed and archived ones one choice
+// away, every one by the search; a row's menu (⋮, a right click, a long
+// press on a phone) closes, archives or reopens it, the close asking once
+// what becomes of its open tasks; an archived project shows read-only.
 // The Time page has the same filter, its ticks the same, in place of its
 // cover; one project chosen shows whatever the ticks, the filter put away.
 // Fiction only. Run by tools/qml-test.sh.
@@ -44,6 +48,17 @@ Item {
         property int reads: 0
         property var saved: null
         readonly property string budgets: JSON.stringify({ choices: [] })
+        // Where each project stands, and what `setProjectState` was asked.
+        property var states: ({})
+        property var stateCalls: []
+        function stateOf(id) { return mock.states[id] || "open" }
+        function setProjectState(id, state, tasks) {
+            mock.stateCalls = mock.stateCalls.concat([[id, state, tasks]])
+            const states = Object.assign({}, mock.states)
+            states[id] = state
+            mock.states = states
+            return JSON.stringify({ said: "project-closed-said: " + id })
+        }
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
@@ -57,7 +72,7 @@ Item {
         function showProjectsPage(open) {
             const got = JSON.parse(mock.projectsPage())
             got.open = open
-            got.shown = open === "" ? null : { title: open, for_client: false, client: "" }
+            got.shown = open === "" ? null : { title: open, for_client: false, client: "", state: mock.stateOf(open), open_tasks: 2, done_tasks: 0, time: "", unbilled: "", ai: false, moments: [], invoices: [] }
             got.routes = []
             got.profile = null
             // As Rust's `page_view`: the same state gives the same string, and its setter then says nothing.
@@ -67,9 +82,9 @@ Item {
         function projectsPage() {
             mock.reads++
             const on = mock.ticked === "" ? [] : mock.ticked.split("+")
-            const row = (id, title, area) => ({ id: id, title: title, for_client: area === "work", status: "", client: "", open_tasks: 0, unbilled: "", area: area, ai: false, shown: area.split("+").some(a => on.indexOf(a) >= 0) })
+            const row = (id, title, area) => ({ id: id, title: title, for_client: area === "work", status: "", state: mock.stateOf(id), client: "", open_tasks: id === "garden" ? 3 : 0, unbilled: "", area: area, ai: false, shown: area.split("+").some(a => on.indexOf(a) >= 0) })
             return JSON.stringify({
-                rows: [row("lumen", "Studio Lumen site", "work"), row("garden", "Community garden", "admin+leisure"), row("taxes", "Tax return", "admin")],
+                rows: [row("lumen", "Studio Lumen site", "work"), row("garden", "Community garden", "admin+leisure"), row("taxes", "Tax return", "admin"), row("move", "Moving house", "admin+leisure"), row("thesis", "Old thesis", "work")],
                 filter: { work: on.indexOf("work") >= 0, admin: on.indexOf("admin") >= 0, leisure: on.indexOf("leisure") >= 0, label: mock.ticked === "" ? "area-filter-none" : on.join(" · "), own: mock.own }
             })
         }
@@ -146,7 +161,35 @@ Item {
             mock.asHours = 0
             mock.reads = 0
             mock.saved = null
+            mock.states = { move: "closed", thesis: "archived" }
+            mock.stateCalls = []
+            shell.compact = true
             shell.moment = { quiet: true, sleep: false, line: "Leisure until 22:00: what you enjoy." }
+        }
+
+        // A row of the list, by its title, once the list has made it.
+        function rowOf(page, title) {
+            const find = () => all(page, i => i.modelData !== undefined && i.modelData !== null && i.modelData.title === title && i.pressAndHold !== undefined)[0] || null
+            tryVerify(() => find() !== null, 2000, "the row of " + title)
+            return find()
+        }
+
+        // The close dialog asked by the row menu's item `item`, `choice` for its open tasks, confirmed.
+        function closeWith(page, item, choice) {
+            const menuItem = named(page, item)
+            tryVerify(() => menuItem !== null && menuItem.visible, 2000, item + " in the menu")
+            menuItem.triggered()
+            const ask = named(page, "projectCloseAsk")
+            tryVerify(() => ask !== null && ask.visible, 2000, "the calm question")
+            if (choice !== "") {
+                const radio = named(page, "projectCloseTasks_" + choice)
+                verify(radio !== null && radio.visible, choice)
+                // Laid out under the first choice before it is clicked.
+                tryVerify(() => radio.y > named(page, "projectCloseTasks_leave").y, 2000, "laid out")
+                mouseClick(radio)
+                verify(radio.checked, choice + " chosen")
+            }
+            mouseClick(named(page, "projectCloseConfirm"))
         }
 
         function all(item, test, into) {
@@ -305,6 +348,115 @@ Item {
             form.edit("garden", { title: "Community garden", for_client: false, client: "", rate: 0, budget: "", status: "", area: "admin+leisure", ai: false })
             compare(switches.value, "admin+leisure")
             form.close()
+        }
+
+        // Three kinds (12 December 2026): work, your admin, personal.
+        function test_the_form_offers_three_kinds() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const form = page.editOpen()
+            tryVerify(() => form.opened)
+            compare(named(page, "projectArea").kinds, ["work", "admin", "personal"])
+            form.close()
+        }
+
+        // Closed and archived projects leave the default view, one choice away each; the
+        // search finds every project, whatever its state and the areas ticked.
+        function test_closed_and_archived_are_one_choice_away_and_searched() {
+            mock.ticked = "work+admin+leisure"
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            compare(listed(page), ["Studio Lumen site", "Community garden", "Tax return"], "the current ones")
+            mouseClick(named(page, "projectsView_closed"))
+            compare(listed(page), ["Moving house"])
+            mouseClick(named(page, "projectsView_archived"))
+            compare(listed(page), ["Old thesis"])
+            compare(rowOf(page, "Old thesis").current, false, "dimmed, its state said")
+            mouseClick(named(page, "projectsView_current"))
+            mock.ticked = "leisure"
+            page.reload()
+            const search = named(page, "projectsSearch")
+            search.text = "THESIS"
+            search.textEdited()
+            compare(listed(page), ["Old thesis"], "found by the search, outside the areas ticked")
+            verify(!named(page, "projectsViews").visible, "the views put away while searching")
+            search.text = "nothing like it"
+            search.textEdited()
+            compare(named(page, "projectsNoneTicked").text, "projects-none-found")
+        }
+
+        // On a computer: the row's ⋮ opens its menu; Close… asks once, says its routes stop and
+        // how many tasks are open; leaving them is the default, completing or moving them a choice.
+        function test_the_row_menu_closes_with_each_choice_for_open_tasks() {
+            shell.compact = false
+            mock.ticked = "work+admin+leisure"
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const row = rowOf(page, "Community garden")
+            verify(row !== null)
+            const dots = all(row, i => i.objectName === "projectRowMenu")[0]
+            verify(dots !== null && dots.visible, "a ⋮ on the row")
+            mouseClick(dots)
+            const close = named(page, "projectMenuClose")
+            tryVerify(() => close !== null && close.visible, 2000, "Close… in the menu")
+            verify(!named(page, "projectMenuReopen").visible, "nothing to reopen")
+            close.triggered()
+            const ask = named(page, "projectCloseAsk")
+            tryVerify(() => ask !== null && ask.visible, 2000, "the calm question")
+            compare(named(page, "projectCloseRoutes").text, "project-close-routes", "its routes stop: said")
+            compare(named(page, "projectCloseTasks").text, "project-close-tasks", "how many, said")
+            verify(named(page, "projectCloseTasks_leave").checked, "left as they are unless chosen")
+            mouseClick(named(page, "projectCloseConfirm"))
+            compare(mock.stateCalls, [["garden", "closed", "leave"]], "left as they are by default")
+            compare(listed(page), ["Studio Lumen site", "Tax return"], "out of the current list")
+            for (const choice of ["complete", "move"]) {
+                mock.states = { move: "closed", thesis: "archived" }
+                mock.stateCalls = []
+                page.reload()
+                mouseClick(all(rowOf(page, "Community garden"), i => i.objectName === "projectRowMenu")[0])
+                closeWith(page, "projectMenuClose", choice)
+                compare(mock.stateCalls, [["garden", "closed", choice]], choice)
+            }
+        }
+
+        // On a phone: a long press opens the same menu; Archive… a closed project, then Reopen.
+        function test_a_long_press_opens_the_menu_on_a_phone() {
+            mock.ticked = "work+admin+leisure"
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            mouseClick(named(page, "projectsView_closed"))
+            const row = rowOf(page, "Moving house")
+            row.pressAndHold()
+            const reopen = named(page, "projectMenuReopen")
+            tryVerify(() => reopen !== null && reopen.visible, 2000, "Reopen for a closed one")
+            verify(!named(page, "projectMenuClose").visible, "closed already")
+            closeWith(page, "projectMenuArchive", "")
+            compare(mock.stateCalls, [["move", "archived", "leave"]])
+            compare(listed(page), [], "archived: out of Closed too")
+            mouseClick(named(page, "projectsView_archived"))
+            rowOf(page, "Moving house").pressAndHold()
+            const again = named(page, "projectMenuReopen")
+            tryVerify(() => again !== null && again.visible, 2000)
+            again.triggered()
+            compare(mock.stateCalls[1], ["move", "open", ""], "reopened at once, Undo in the status line")
+        }
+
+        // An archived project shows as it was, read-only: no Edit, no Add…, no time; Reopen.
+        function test_an_archived_project_is_read_only_and_reopens() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("thesis")
+            verify(page.archived, "its state read")
+            verify(!named(page, "projectEdit").visible, "no Edit")
+            verify(named(page, "projectStateNote").visible && named(page, "projectStateNote").text === "project-archived-note")
+            verify(!named(page, "projectMailFold").visible, "its routes not edited")
+            const reopen = named(page, "projectReopen")
+            verify(reopen.visible)
+            tryVerify(() => reopen.y > 0 && reopen.height > 0, 2000, "laid out")
+            mouseClick(reopen)
+            compare(mock.stateCalls, [["thesis", "open", ""]])
+            page.open("lumen")
+            verify(!page.archived && named(page, "projectEdit").visible && !named(page, "projectReopen").visible)
         }
     }
 

@@ -84,9 +84,9 @@ SafeDialog {
 
     // The form opened for a new stretch, in `project` and on `task` when given.
     function begin(project, task) {
-        // Open projects, and the one asked for even when closed: a stretch changed
-        // there must not move to another project unseen.
-        const projects = JSON.parse(dialog.sioul.projectRows() || "[]").filter(p => p.status !== "closed" || p.id === project)
+        // The current projects (open, waiting), and the one asked for even when closed or archived:
+        // a stretch changed there must not move to another project unseen.
+        const projects = JSON.parse(dialog.sioul.projectRows() || "[]").filter(p => (p.state || "open") === "open" || p.state === "waiting" || p.id === project)
         dialog.projects = [{ id: "", title: dialog.sioul.text("time-own-project") }].concat(projects)
         dialog.tasks = [{ uid: "", title: dialog.sioul.text("time-no-task"), project: "" }].concat(JSON.parse(dialog.sioul.taskChoices(task || "") || "[]"))
         dialog.replacing = ""

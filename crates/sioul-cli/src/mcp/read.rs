@@ -1662,10 +1662,35 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
         let before = rows.len();
         rows.retain(|r| consent.is_open(&r.id));
         let closed = before - rows.len();
+        // Where they stand: open and waiting ones; closed ones too when asked; archived ones
+        // only by their words (`words`) or their id. With `words`, every state they name.
+        let words = args.text("words")?.map(|w| folded(&w).to_lowercase()).unwrap_or_default();
+        let with_closed = args.flag("closed")?;
+        let set_aside = |state: &str| match sioul_core::projects::State::parse(state).unwrap_or(sioul_core::projects::State::Closed) {
+            sioul_core::projects::State::Open | sioul_core::projects::State::Waiting => false,
+            sioul_core::projects::State::Closed => !with_closed,
+            sioul_core::projects::State::Archived => true,
+        };
+        let (mut not_listed_closed, mut not_listed_archived) = (0usize, 0usize);
+        rows.retain(|r| {
+            if !words.is_empty() {
+                let text = folded(&format!("{} {}", r.title, r.client)).to_lowercase();
+                return words.split_whitespace().all(|w| text.contains(w));
+            }
+            if set_aside(&r.state) {
+                if r.state == "archived" {
+                    not_listed_archived += 1;
+                } else {
+                    not_listed_closed += 1;
+                }
+                return false;
+            }
+            true
+        });
         let mut lines: Vec<String> = rows
             .iter()
             .map(|r| {
-                let status = if r.status.is_empty() { String::new() } else { format!(" [{}]", r.status) };
+                let status = if r.state == "open" { String::new() } else { format!(" [{}]", r.state) };
                 let client = if r.client.is_empty() { String::new() } else { format!(" · {}", r.client) };
                 let tasks = open_tasks(s, r.open_tasks);
                 let unbilled = if r.unbilled.is_empty() { String::new() } else { format!(" · {}", s.say("project-to-bill", &[("time", r.unbilled.clone())])) };
@@ -1678,7 +1703,13 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
         if closed > 0 && !rows.is_empty() {
             lines.push(format!("({closed} more {} closed to agents: left out on purpose, not named.)", if closed == 1 { "project is" } else { "projects are" }));
         }
-        return Ok(Answer { text: self::rows(&lines), data: json!({ "projects": rows, "closed_to_agents": closed }) });
+        if not_listed_closed > 0 {
+            lines.push(format!("({not_listed_closed} closed {} not listed: ask with closed = true.)", if not_listed_closed == 1 { "project" } else { "projects" }));
+        }
+        if not_listed_archived > 0 {
+            lines.push(format!("({not_listed_archived} archived {} not listed: found by their words or their id.)", if not_listed_archived == 1 { "project" } else { "projects" }));
+        }
+        return Ok(Answer { text: self::rows(&lines), data: json!({ "projects": rows, "closed_to_agents": closed, "closed_not_listed": not_listed_closed, "archived_not_listed": not_listed_archived }) });
     };
     let project = loaded.projects.iter().find(|c| c.id == id).ok_or_else(|| s.tr.text("project-gone", None))?;
     if !consent.is_open(&project.id) {

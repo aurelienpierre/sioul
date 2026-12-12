@@ -13007,26 +13007,27 @@ mod tests {
         phone.exchange_notes(&folder, &key, NOW + MINUTE, &phone_notes);
         let area_on = |notes: &Path| ProjectStore::load(notes).unwrap().get("garden").map(|p| (p.area.clone(), p.area_of(), p.routes.len())).unwrap();
         assert_eq!(area_on(&phone_notes), (Some("personal".into()), Some(Area::PERSONAL), 1), "an older word, read as admin and leisure");
-        // Leisure alone, said on the phone: on the desk at the next exchange, its route kept.
+        // Work alone, said on the phone: on the desk at the next exchange, its route kept.
         let garden = ProjectStore::load(&phone_notes).unwrap().get("garden").cloned().unwrap();
-        save_project(&file_in(&phone_notes), "garden", &ProjectEdit { area: "leisure".into(), ..ProjectEdit::of(&garden) }).unwrap();
+        save_project(&file_in(&phone_notes), "garden", &ProjectEdit { area: "work".into(), ..ProjectEdit::of(&garden) }).unwrap();
         phone.exchange_notes(&folder, &key, NOW + 2 * MINUTE, &phone_notes);
         desk.exchange_notes(&folder, &key, NOW + 3 * MINUTE, &desk_notes);
-        assert_eq!(area_on(&desk_notes), (Some("leisure".into()), Some(Area::LEISURE), 1));
-        // Work and leisure, said on the desk: back on the phone, in the files' words.
-        save_project(&file_in(&desk_notes), "garden", &ProjectEdit { area: "leisure+work".into(), ..ProjectEdit::of(&garden) }).unwrap();
+        assert_eq!(area_on(&desk_notes), (Some("work".into()), Some(Area::WORK), 1));
+        // Work and personal, said on the desk: back on the phone, in the files' words.
+        save_project(&file_in(&desk_notes), "garden", &ProjectEdit { area: "personal+work".into(), ..ProjectEdit::of(&garden) }).unwrap();
         desk.exchange_notes(&folder, &key, NOW + 4 * MINUTE, &desk_notes);
         phone.exchange_notes(&folder, &key, NOW + 5 * MINUTE, &phone_notes);
-        assert_eq!(area_on(&phone_notes), (Some("work+leisure".into()), Some(Area::WORK.with(Area::LEISURE)), 1));
-        // Admin and leisure again, said on the phone: the word every Sioul reads, on the desk too.
+        assert_eq!(area_on(&phone_notes), (Some("work+personal".into()), Some(Area::ALL), 1));
+        // Admin and leisure, as an older form says them, said on the phone: leisure is personal
+        // since 12 December 2026, the word every Sioul reads as admin and leisure, on the desk too.
         let garden = ProjectStore::load(&phone_notes).unwrap().get("garden").cloned().unwrap();
         save_project(&file_in(&phone_notes), "garden", &ProjectEdit { area: "admin+leisure".into(), ..ProjectEdit::of(&garden) }).unwrap();
         phone.exchange_notes(&folder, &key, NOW + 6 * MINUTE, &phone_notes);
         desk.exchange_notes(&folder, &key, NOW + 7 * MINUTE, &desk_notes);
-        assert_eq!(area_on(&desk_notes), (Some("admin+leisure".into()), Some(Area::PERSONAL), 1), "the kinds ticked, as written");
+        assert_eq!(area_on(&desk_notes), (Some("admin+personal".into()), Some(Area::PERSONAL), 1), "the kinds ticked, as written");
         // A plain string, as every Sioul's projects read it.
         let record: toml::Table = std::fs::read_to_string(file_in(&phone_notes)).unwrap().parse().unwrap();
-        assert_eq!(record["project"][0]["area"].as_str(), Some("admin+leisure"));
+        assert_eq!(record["project"][0]["area"].as_str(), Some("admin+personal"));
         let _ = std::fs::remove_dir_all(&base);
     }
 

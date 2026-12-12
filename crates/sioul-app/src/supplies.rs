@@ -191,7 +191,18 @@ struct Choice {
     title: String,
 }
 
-/// The projects to choose from, by id and title.
+/// The projects a supply's card offers: the current ones (open, waiting),
+/// and a closed or archived one only while a supply names it, so that its
+/// card still shows it and a save keeps it (`Project::is_current`).
+fn offered(named: Vec<(String, String)>, all: &[sioul_core::projects::Project], supplies: &[Supply]) -> Vec<Choice> {
+    named
+        .into_iter()
+        .filter(|(id, _)| all.iter().find(|p| p.id == *id).is_none_or(|p| p.is_current()) || supplies.iter().any(|s| s.project == *id))
+        .map(|(id, title)| Choice { id, title })
+        .collect()
+}
+
+/// The projects by id and title, to name them.
 fn projects() -> Vec<(String, String)> {
     crate::projects::store().map(|s| s.projects.iter().map(|p| (p.id.clone(), p.title.clone())).collect()).unwrap_or_default()
 }
@@ -252,7 +263,7 @@ pub(crate) fn page(shared: &Shared) -> String {
         archived,
         elsewhere,
         categories,
-        projects: projects.into_iter().map(|(id, title)| Choice { id, title }).collect(),
+        projects: offered(projects, &crate::projects::store().map(|s| s.projects).unwrap_or_default(), &list.supplies),
     })
 }
 
@@ -935,6 +946,23 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A supply's card offers the current projects, and a closed or
+    /// archived one only while a supply names it (12 December 2026).
+    #[test]
+    fn a_supply_s_card_offers_current_projects() {
+        use sioul_core::projects::Project;
+        let all = [
+            Project { id: "garden".into(), title: "Garden".into(), ..Project::default() },
+            Project { id: "move".into(), title: "Moving".into(), status: Some("closed".into()), ..Project::default() },
+            Project { id: "thesis".into(), title: "Thesis".into(), status: Some("closed".into()), archived: true, ..Project::default() },
+        ];
+        let named = || all.iter().map(|p| (p.id.clone(), p.title.clone())).collect::<Vec<_>>();
+        let ids = |choices: Vec<Choice>| choices.into_iter().map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!(ids(offered(named(), &all, &[])), ["garden"]);
+        let tape = Supply { id: "tape".into(), project: "thesis".into(), ..Supply::default() };
+        assert_eq!(ids(offered(named(), &all, &[tape])), ["garden", "thesis"], "kept while a supply names it");
+    }
 
     /// Each code is said in words before anything is filled (the person's word of 5
     /// December 2026): a plain EAN as a number only, with Look it up; a

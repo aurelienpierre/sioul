@@ -364,9 +364,9 @@ struct KindChoice {
     label: String,
 }
 
-/// The projects a task can go in: those not closed.
+/// The projects a task can go in: the current ones (open or waiting), never a closed or archived one.
 fn projects_offered(loaded: &Loaded) -> Vec<ProjectChoice> {
-    loaded.projects.iter().filter(|c| c.status.as_deref() != Some("closed")).map(|c| ProjectChoice { id: c.id.clone(), title: c.title.clone() }).collect()
+    loaded.projects.iter().filter(|c| c.is_current()).map(|c| ProjectChoice { id: c.id.clone(), title: c.title.clone() }).collect()
 }
 
 fn kinds_offered() -> Vec<KindChoice> {
@@ -3083,6 +3083,8 @@ pub(crate) fn search_things(shared: &Shared, query: &str, kind: &str, from: &str
     };
     let linked: BTreeSet<String> = world.related(from).into_iter().map(|r| r.uri).collect();
     let mut found = if turns { world.search_events(query, from, 40, TURNS_OFFERED) } else { world.search(query, kind, from, 40) };
+    // An archived project is put away: never offered to tie to (the Projects page's search finds it).
+    found.retain(|r| !archived_project(&loaded.projects, &r.uri));
     if kind.is_none() || kind == Some(LinkKind::Event) {
         with_agendas(&mut found, &agenda_names(&load_config()));
     }
@@ -3102,6 +3104,11 @@ pub(crate) fn search_things(shared: &Shared, query: &str, kind: &str, from: &str
         .map(|(r, (rid, turn))| Found { linked: linked.contains(&r.uri), uri: r.uri, kind: r.kind, title: r.title, detail: r.detail, when: r.when, key: r.key, rid, turn })
         .collect();
     crate::backend::json(&rows)
+}
+
+/// Whether `uri` names an archived project (`projects::State::Archived`).
+pub(crate) fn archived_project(projects: &[sioul_core::projects::Project], uri: &str) -> bool {
+    links::kind_of(uri) == LinkKind::Project && projects.iter().any(|p| links::project_uri(&p.id) == uri && p.state() == sioul_core::projects::State::Archived)
 }
 
 /// The address of a thing a page knows by its file or id: a message's file

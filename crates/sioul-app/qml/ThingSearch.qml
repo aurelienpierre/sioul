@@ -467,7 +467,8 @@ Item {
             things: search.pickedList
             selecting: search.choosing
             offers: search.which
-            projects: search.shown.projects || []
+            // Nothing put into a closed or archived project: the current ones alone (the filter above finds every one).
+            projects: (search.shown.projects || []).filter(p => p.stale !== true)
             kinds: search.shown.kinds || []
             categories: search.shown.categories || []
             lists: search.shown.lists || []
