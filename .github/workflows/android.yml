@@ -146,7 +146,7 @@ jobs:
           PROPERTIES
           wrapper=$(find "$QT_ROOT_DIR/src/3rdparty/gradle" -name gradle-wrapper.properties 2>/dev/null | head -1)
           echo "Qt's Gradle: ${wrapper:-not found}"
-          [ -z "$wrapper" ] || grep distributionUrl "$wrapper"
+          [ -z "$wrapper" ] || grep distributionUrl "$wrapper" || true
           hash=$({ cat android/package/build.gradle; "$QT_ROOT_DIR/bin/qmake" -query QT_VERSION; [ -z "$wrapper" ] || cat "$wrapper"; } | sha256sum | cut -c1-16)
           echo "key=gradle-android-$hash" >> "$GITHUB_OUTPUT"
           echo "Gradle's cache key: gradle-android-$hash"
