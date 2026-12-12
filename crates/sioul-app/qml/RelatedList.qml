@@ -4,7 +4,11 @@
 // What the thing open is tied to, both ways: its notes, the mail it came
 // from, what it waits for and frees, the people, the project. One row each,
 // with how it is tied; a click opens it where it lives, a right click can
-// undo the tie. Read again whenever a tie is made or undone.
+// undo the tie. Read again whenever a tie is made or undone, and whenever
+// what ties read may have changed (`tiesRead`): a new reading published, the
+// tie index made. A thing just made is given to its card before it is
+// written: its first read finds nothing, and the reading that holds it comes
+// later (12 December 2026).
 
 pragma ComponentBehavior: Bound
 
@@ -55,8 +59,16 @@ ColumnLayout {
         function onLinksChanged() {
             related.reload()
         }
+    }
 
-        function onTasksChanged() {
+    // Said by Sioul whatever the Tasks page's list says (a task made while a
+    // filter hides every task changes nothing there); a stand-in for Sioul
+    // without it is no error.
+    Connections {
+        target: related.sioul
+        ignoreUnknownSignals: true
+
+        function onTiesRead() {
             related.reload()
         }
     }
