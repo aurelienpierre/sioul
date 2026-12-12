@@ -1284,15 +1284,22 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
 /// no sign of a filter (12 December 2026).
 fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkState {
     let kinds: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
-    let Ok(mut state) = shared.work.lock() else { return WorkState::default() };
-    let dropped = state.filter.drop_vanished(tasks, &kinds);
+    let (state, dropped) = drop_vanished_kept(shared, tasks, &kinds);
+    for name in dropped {
+        tell(qt, shared, say("task-filter-vanished", &[("name", name)]));
+    }
+    state
+}
+
+/// `drop_vanished_filter` without the window: the choices as kept after the
+/// drop, saved when something was dropped, and the names dropped.
+fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String]) -> (WorkState, Vec<String>) {
+    let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
+    let dropped = state.filter.drop_vanished(tasks, kinds);
     if !dropped.is_empty() {
         state.save();
-        for name in dropped {
-            tell(qt, shared, say("task-filter-vanished", &[("name", name)]));
-        }
     }
-    state.clone()
+    (state.clone(), dropped)
 }
 
 /// Tasks of one kind and one category only ("" for all), kept for next time.
@@ -3602,6 +3609,29 @@ mod tests {
         assert!(!toml::to_string(&*shared.work.lock().unwrap()).unwrap().contains("numbers"), "an empty table is not written");
         let older: WorkState = toml::from_str("by = \"project\"\n[flags]\nsites-narrow = true\n").unwrap();
         assert!(older.numbers.is_empty() && older.flags.get("sites-narrow") == Some(&true));
+    }
+
+    /// A kept filter on a category removed from every task (12 December 2026): the view
+    /// loads with every task, the filter dropped and saved, its name given to be said once;
+    /// a category still on a task is kept, and read back from the file as kept.
+    #[test]
+    fn a_kept_filter_on_a_category_gone_shows_every_task() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let tasks = vec![Task { uid: "a".into(), title: "Sort the papers".into(), categories: vec!["Home".into()], ..Task::default() }, Task { uid: "b".into(), title: "Call the plumber".into(), ..Task::default() }];
+        let kinds = vec!["call".to_string()];
+        shared.work.lock().unwrap().filter = Filter { category: "garden".into(), ..Filter::default() };
+        let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds);
+        assert_eq!(dropped, vec!["garden".to_string()]);
+        assert!(state.filter.category.is_empty() && tasks.iter().all(|t| state.filter.wants(t)), "every task shows");
+        assert!(WorkState::load().filter.category.is_empty(), "the drop is saved: the next start shows every task too");
+        assert!(say("task-filter-vanished", &[("name", "garden".to_string())]).contains("garden"));
+        // A category still on a task: kept, as the file keeps it after a reload.
+        shared.work.lock().unwrap().filter = Filter { category: "home".into(), ..Filter::default() };
+        shared.work.lock().unwrap().save();
+        let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds);
+        assert!(none.is_empty() && kept.filter.category == "home");
+        assert_eq!(WorkState::load().filter.category, "home", "a view's filter shows what it applies after a reload");
     }
 
     /// A list the form named, gone (removed on its server or in another app)
