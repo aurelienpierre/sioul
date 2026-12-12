@@ -381,6 +381,10 @@ struct LetterView {
     state: &'static str,
     /// The person's own folder it is in, as `a/b`; "" for none (`Letters::folder_of`).
     folder: String,
+    /// Written in Sioul (a Markdown source beside its PDF): it opens in the letters' editor.
+    written: bool,
+    /// The person's number with the sender, as read: a reply's "your reference".
+    reference: String,
 }
 
 /// The letters filed in one year, the newest first.
@@ -576,6 +580,8 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             tags: letter.tags.clone(),
             state: letter.state.id(),
             folder: letters.folder_of(letter),
+            written: !letter.markdown.is_empty(),
+            reference: r.reference.clone(),
         };
         if letter.status == "done" {
             let date = r.dated.or(letter.received).unwrap_or(today);

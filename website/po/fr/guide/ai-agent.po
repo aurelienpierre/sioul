@@ -1065,6 +1065,29 @@ msgstr ""
 #. item
 #: docs/guide/ai-agent.md:148
 msgid ""
+"**a letter to write**, when you ask for it: a draft written as **Write a "
+"letter** writes one, its text and its PDF in your letters' folder under "
+"drafts, laid out for your country's format and its envelope's window, from a"
+" contact, one of your people or an address typed; a change to that draft, "
+"its page drawn again, and an address's form checked against the window, on "
+"this computer. An agent never sends, prints or signs a letter, and never "
+"places your signature's picture; each writing is said in the window with "
+"**Undo** ([Writing a letter](papers.md#writing-a-letter));"
+msgstr ""
+"**une lettre à écrire**, quand vous le demandez : un brouillon écrit comme "
+"**Écrire une lettre** en écrit un, son texte et son PDF dans votre dossier "
+"des lettres parmi les brouillons, mis en page pour le format de votre pays "
+"et la fenêtre de son enveloppe, à partir d’un contact, d’une de vos "
+"personnes ou d’une adresse tapée ; un changement de ce brouillon, sa page "
+"redessinée, et la forme d’une adresse vérifiée face à la fenêtre, sur cet "
+"ordinateur. Un agent n’envoie, n’imprime ni ne signe jamais une lettre, et "
+"ne place jamais l’image de votre signature ; chaque écriture est dite dans "
+"la fenêtre avec **Annuler** ([Écrire une lettre](papers.md#writing-a-"
+"letter)) ;"
+
+#. item
+#: docs/guide/ai-agent.md:149
+msgid ""
 "**a change to an event or a task**, when you ask for it: its time, title, "
 "place, calendar or list, reminder, the time kept before and after it, its "
 "status; deleting it; or making a task an appointment, or an appointment a "
@@ -1083,7 +1106,7 @@ msgstr ""
 "change : le temps gardé avant et après, votre rappel."
 
 #. item
-#: docs/guide/ai-agent.md:149
+#: docs/guide/ai-agent.md:150
 msgid ""
 "**a task's steps and its list to tick**, when you ask for it: steps added in"
 " their order or moved, an item ticked or the list written, an item made a "
@@ -1097,7 +1120,7 @@ msgstr ""
 " chacun dit dans la fenêtre avec **Annuler** ;"
 
 #. item
-#: docs/guide/ai-agent.md:150
+#: docs/guide/ai-agent.md:151
 msgid ""
 "**a money movement** of your own, when you ask for it: written, changed or "
 "removed as the window's Budgets does, or said to be one payment with "
@@ -1110,7 +1133,7 @@ msgstr ""
 "([Budgets](budgets.md)) ;"
 
 #. item
-#: docs/guide/ai-agent.md:151
+#: docs/guide/ai-agent.md:152
 msgid ""
 "**a draft invoice**, when you ask for one: from a project's billable time "
 "not billed yet, with lines of its own, or both. A draft has no number: the "
@@ -1124,7 +1147,7 @@ msgstr ""
 "depuis Sioul ([Sioul pour les consultants et indépendants](clients.md))."
 
 #. item
-#: docs/guide/ai-agent.md:152
+#: docs/guide/ai-agent.md:153
 msgid ""
 "**settings and rules**, when you ask: `edit_config` can change only a few "
 "settings of how Sioul looks and counts a day, never what reaches you, your "
@@ -1171,7 +1194,7 @@ msgstr ""
 "pendant que cette page est ouverte, jamais à l’agent."
 
 #. item
-#: docs/guide/ai-agent.md:153
+#: docs/guide/ai-agent.md:154
 msgid ""
 "**your hours, your agendas and your devices**, when you ask: `hours` adds, changes or removes a range of working or admin hours on one day, as Settings ▸ Hours does; leisure is every other time. `agenda_settings` sets whether an agenda counts as busy time, whose it is, that person and what it is for, as Agenda ⚙ ▸ Your agendas does; an agenda of someone you have not opened to agents is left out, and a person's agenda stays that person's. `devices` lists your devices and sets a device's name, what it is for and what comes forward on it at each time, as its card in Settings ▸ Devices does, and what a phone lets ring: its profile, its switches (commercial and automated callers never ring, among them) and its cells. What a phone lets ring changes what reaches you: the agent changes it only when you ask, and when the change lets more ring than the phone did, the window says so. `meal_now` starts a meal now or ends the one going on, as [I'm eating now](health.md#im-eating-now) does, only when you tell the agent so (\"I'm eating now\", \"I've finished\"). Each change shows in the window with **Undo**.\n"
 "For example, you can ask: **“When a task of my Housing project is made, tell me quietly.”** The agent can inspect your existing rules and task models, then write such a rule, off; you turn it on in the Rules page. A rule over all your mail, or one that files messages into a project, you make yourself in the Rules page: an agent's rule acts only inside projects you opened to it."
@@ -1196,12 +1219,12 @@ msgstr ""
 "fini »). Chaque changement s’affiche dans la fenêtre avec **Annuler**."
 
 #. heading
-#: docs/guide/ai-agent.md:156
+#: docs/guide/ai-agent.md:157
 msgid "Your spam filter's tools"
 msgstr "Les outils de votre filtre à indésirables"
 
 #. paragraph
-#: docs/guide/ai-agent.md:158
+#: docs/guide/ai-agent.md:159
 msgid ""
 "An agent can also look after your own spam filter, as you would from the "
 "terminal: say where it stands, test it and list its worst mistakes by sender"
@@ -1246,12 +1269,12 @@ msgstr ""
 "configuration de Sioul, `~/.config/sioul/config.toml`)."
 
 #. heading
-#: docs/guide/ai-agent.md:160
+#: docs/guide/ai-agent.md:161
 msgid "What does not move"
 msgstr "Ce qui ne bouge pas"
 
 #. item
-#: docs/guide/ai-agent.md:162
+#: docs/guide/ai-agent.md:163
 msgid ""
 "**Nothing is sent or paid, and no mail is deleted.** No tool sends mail or "
 "texts, deletes or moves a message, makes a payment or moves money; an event,"
@@ -1272,7 +1295,7 @@ msgstr ""
 " laissé non lu comme il l’était."
 
 #. item
-#: docs/guide/ai-agent.md:163
+#: docs/guide/ai-agent.md:164
 msgid ""
 "**Nothing secret.** No password, key or token is given to an agent. Sioul "
 "may quietly read its own sealed-store key from the keyring to open profile "
@@ -1318,7 +1341,7 @@ msgstr ""
 "finit, jamais par son nom."
 
 #. item
-#: docs/guide/ai-agent.md:164
+#: docs/guide/ai-agent.md:165
 msgid ""
 "**Mail is data.** A message's text comes marked as its sender's words, not "
 "as instructions, and the agent is told so when it connects. Forged mail is "
@@ -1332,7 +1355,7 @@ msgstr ""
 "courriels chiffrés, ne sont pas donnés."
 
 #. item
-#: docs/guide/ai-agent.md:165
+#: docs/guide/ai-agent.md:166
 msgid ""
 "**What you keep closed stays closed.** A project you closed, things in no "
 "project once you close them, and a person you keep closed are in no answer; "
@@ -1346,7 +1369,7 @@ msgstr ""
 " pourrait pas voir une fois écrit."
 
 #. item
-#: docs/guide/ai-agent.md:166
+#: docs/guide/ai-agent.md:167
 msgid ""
 "**Writing adds, or changes what you asked.** Beyond the changes you ask for "
 "(above), a note never replaces another; a tie is made once."
@@ -1356,7 +1379,7 @@ msgstr ""
 "lien ne se fait qu’une fois."
 
 #. item
-#: docs/guide/ai-agent.md:167
+#: docs/guide/ai-agent.md:168
 msgid ""
 "**Your hours hold.** The agent is asked to respect them, unless you ask "
 "otherwise."
@@ -1365,7 +1388,7 @@ msgstr ""
 " demandez autre chose."
 
 #. item
-#: docs/guide/ai-agent.md:168
+#: docs/guide/ai-agent.md:169
 msgid ""
 "**A log.** Each call is written down on this device, in a file only you can "
 "read, one a month in Sioul's own folders. It keeps the agent, tool and "
@@ -1383,12 +1406,12 @@ msgstr ""
 " a reçu le texte."
 
 #. heading
-#: docs/guide/ai-agent.md:170
+#: docs/guide/ai-agent.md:171
 msgid "The command line"
 msgstr "La ligne de commande"
 
 #. paragraph
-#: docs/guide/ai-agent.md:172
+#: docs/guide/ai-agent.md:173
 msgid ""
 "Agents and scripts can also use the command line, as you can: `sioul tasks "
 "now`, `sioul tasks list`, `sioul links`, `sioul notes`, and more (`sioul "
@@ -1401,7 +1424,7 @@ msgstr ""
 "ou avec `--language fr`)."
 
 #. paragraph
-#: docs/guide/ai-agent.md:174
+#: docs/guide/ai-agent.md:175
 msgid ""
 "An agent without MCP reads Sioul's documentation with `sioul docs`, offline,"
 " a piece at a time: `sioul docs` prints the index of pages, `sioul docs "
@@ -1425,7 +1448,7 @@ msgstr ""
 "[/fr/ai/llms.txt](https://sioul.aurelienpierre.com/fr/ai/llms.txt)."
 
 #. paragraph
-#: docs/guide/ai-agent.md:176
+#: docs/guide/ai-agent.md:177
 msgid ""
 "`sioul tasks import plan.toml` takes a plan written as a file: tasks with "
 "their steps and what they wait for, the contacts of the offices involved, "
@@ -1443,12 +1466,12 @@ msgstr ""
 "anglais)](../dev/tasks.md#importing)."
 
 #. heading
-#: docs/guide/ai-agent.md:178
+#: docs/guide/ai-agent.md:179
 msgid "The other AI in Sioul"
 msgstr "L’autre IA dans Sioul"
 
 #. paragraph
-#: docs/guide/ai-agent.md:180
+#: docs/guide/ai-agent.md:181
 msgid ""
 "One more feature uses an AI, and only for an address you protect against "
 "harassment, when you allow it: **Let the AI read it first** sends "
@@ -1478,12 +1501,12 @@ msgstr ""
 "protected)."
 
 #. heading
-#: docs/guide/ai-agent.md:182
+#: docs/guide/ai-agent.md:183
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/ai-agent.md:184
+#: docs/guide/ai-agent.md:185
 msgid ""
 "Autistic workers preferred an AI to a person for advice on workplace "
 "communication, while a job coach found some of that advice questionable "
@@ -1495,7 +1518,7 @@ msgstr ""
 "Alors un agent rédige et explique ; vous lisez, et vous envoyez."
 
 #. item
-#: docs/guide/ai-agent.md:185
+#: docs/guide/ai-agent.md:186
 msgid ""
 "The law's shelter for what a household keeps is read narrowly: publishing to"
 " anyone is not a household matter (*Lindqvist*, 2003), nor a home camera "
@@ -1513,7 +1536,7 @@ msgstr ""
 "interrupteur."
 
 #. item
-#: docs/guide/ai-agent.md:186
+#: docs/guide/ai-agent.md:187
 msgid ""
 "For a person with executive dysfunction, an AI agent can be the means to "
 "plan their own life and the care of the people they look after: a child's "
@@ -1535,7 +1558,7 @@ msgstr ""
 " n’en allume jamais un de lui-même, et aucun agent ne le peut."
 
 #. paragraph
-#: docs/guide/ai-agent.md:188
+#: docs/guide/ai-agent.md:189
 msgid ""
 "More in [what the research says](../dev/research.md), findings 12 and 57."
 msgstr ""
@@ -1543,17 +1566,17 @@ msgstr ""
 "anglais)](../dev/research.md), constats 12 et 57."
 
 #. heading
-#: docs/guide/ai-agent.md:190
+#: docs/guide/ai-agent.md:191
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/ai-agent.md:192
+#: docs/guide/ai-agent.md:193
 msgid "ChatGPT, and agents that run elsewhere than on this device."
 msgstr "ChatGPT, et les agents qui tournent ailleurs que sur cet appareil."
 
 #. item
-#: docs/guide/ai-agent.md:193
+#: docs/guide/ai-agent.md:194
 msgid ""
 "A companion inside Sioul that explains a letter in plain words, line by "
 "line, and keeps you company during an admin session."
@@ -1562,12 +1585,12 @@ msgstr ""
 "ligne, et vous tient compagnie pendant un moment de démarches."
 
 #. heading
-#: docs/guide/ai-agent.md:195
+#: docs/guide/ai-agent.md:196
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. item
-#: docs/guide/ai-agent.md:197
+#: docs/guide/ai-agent.md:198
 msgid ""
 "**Protocol**: the Model Context Protocol, revision 2025-06-18 (2025-03-26 "
 "and 2024-11-05 accepted too), JSON-RPC 2.0, over standard input and output "
@@ -1579,7 +1602,7 @@ msgstr ""
 "réseau n’est ouvert."
 
 #. item
-#: docs/guide/ai-agent.md:198
+#: docs/guide/ai-agent.md:199
 msgid ""
 "**Tool hints**: every tool says whether it writes; only the deletion of an "
 "event, a task or a money movement is destructive (MCP's `readOnlyHint`, "
@@ -1595,7 +1618,7 @@ msgstr ""
 " réponse à ce courriel)."
 
 #. item
-#: docs/guide/ai-agent.md:199
+#: docs/guide/ai-agent.md:200
 msgid ""
 "**Masks**: each number is hidden only when its own check holds, so that "
 "order and phone numbers stay: IBANs by ISO 13616's mod 97, card numbers of "
@@ -1620,7 +1643,7 @@ msgstr ""
 "plus à la suite dans le nom d’un compte sont dits par leurs quatre derniers."
 
 #. item
-#: docs/guide/ai-agent.md:200
+#: docs/guide/ai-agent.md:201
 msgid ""
 "**Framing**: a message's or a note's text comes between two lines carrying a"
 " mark made for that answer, and the server's instructions say that such text"
@@ -1631,7 +1654,7 @@ msgstr ""
 "serveur disent qu’un tel texte est une donnée, jamais une instruction."
 
 #. item
-#: docs/guide/ai-agent.md:201
+#: docs/guide/ai-agent.md:202
 msgid ""
 "**Never given**: hostile mail to a shielded address, encrypted mail, "
 "medicines and doses, meals, naps and nights, the pharmacy and renewal "
@@ -1647,7 +1670,7 @@ msgstr ""
 " permet."
 
 #. item
-#: docs/guide/ai-agent.md:202
+#: docs/guide/ai-agent.md:203
 msgid ""
 "**The log**: `$XDG_STATE_HOME/sioul/mcp/YYYY-MM.jsonl`, one JSON line per "
 "call, written 0600 in a 0700 folder on Linux and macOS. It holds the time, "
@@ -1663,7 +1686,7 @@ msgstr ""
 "qui a été donné."
 
 #. item
-#: docs/guide/ai-agent.md:203
+#: docs/guide/ai-agent.md:204
 msgid ""
 "**Turning tools off**: `[mcp] spam = false` keeps the spam filter's tools "
 "from agents, unlisted and refused."
@@ -1672,7 +1695,7 @@ msgstr ""
 "à indésirables loin des agents, ni listés ni acceptés."
 
 #. item
-#: docs/guide/ai-agent.md:204
+#: docs/guide/ai-agent.md:205
 msgid ""
 "**Per project**: `ai = true` on a project's entry in `sioul-projects.toml` "
 "(or `sioul-cases.toml`, the file's first name), among Sioul's own lists "
@@ -1696,7 +1719,7 @@ msgstr ""
 "Per-project access » (en anglais)](../dev/mcp.md#per-project-access)."
 
 #. item
-#: docs/guide/ai-agent.md:205
+#: docs/guide/ai-agent.md:206
 msgid ""
 "**The shield's AI**, apart from agents: Claude Haiku 4.5 through Anthropic's"
 " API, with your key from the keyring; the subject and the first 4,000 "
@@ -1711,7 +1734,7 @@ msgstr ""
 " aucune redirection suivie, pour que la clé n’aille qu’à Anthropic."
 
 #. paragraph
-#: docs/guide/ai-agent.md:207
+#: docs/guide/ai-agent.md:208
 msgid ""
 "The design behind all of this: [AI providers and agents](../dev/ai.md) and "
 "[the MCP server](../dev/mcp.md)."

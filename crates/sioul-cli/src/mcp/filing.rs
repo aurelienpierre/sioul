@@ -493,7 +493,16 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         if moves {
             let folder = folder.clone().unwrap_or_else(|| all.folder_of(&letter));
             let to = state.unwrap_or(letter.state);
-            all.file_into(&mut letter, to, &folder)?;
+            if to == State::Sent && letter.state == State::Draft && !letter.markdown.is_empty() {
+                // A written draft sent: frozen as the window's "Mark as sent" freezes it (docs/letters.md).
+                all.put(letter.clone());
+                letter = super::written::freeze(s, all, &id)?;
+                if folder != all.folder_of(&letter) {
+                    all.file_into(&mut letter, to, &folder)?;
+                }
+            } else {
+                all.file_into(&mut letter, to, &folder)?;
+            }
         }
         all.put(letter.clone());
         Ok(letter)

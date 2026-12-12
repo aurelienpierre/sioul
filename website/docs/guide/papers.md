@@ -129,9 +129,26 @@ Papers and letters each keep their own tags: a paper's "car" and a letter's "car
 
 A date read wrong is put right from the letter's date in the Agenda: its card's **Edit** opens a small form, until the letter has its task or its event ([Dates asked of you](agenda.md#dates)).
 
+### Writing a letter {#writing-a-letter}
+
+**Write a letter** on the Letters page opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
+
+1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window.
+2. **From**: your name and address as they print.
+3. **Letter**: the subject, the place and the date (today's when left empty), your reference and theirs, the greeting and the closing (the usual ones are offered), the name under the signature, enclosures, copies, a postscript, and the registered-mail mention.
+4. **Page**: the country format (France or the United States), the envelope (DL, C5, US #10, or none), and the size of the text, 8 to 12 points.
+
+Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.name}`, `{date}`, `{subject}` and their kind are written out where they stand. The page is drawn again a moment after you stop typing, and under it, one line each, what Sioul noticed: "Fits a DL. Too tall for a C5 by 2 mm.", "Line 2 is 4 mm too wide for a DL window." Nothing stops you from exporting. **Header as text** shows the letter's header as the text it is, for those who prefer it; both change the same file.
+
+- **Export** saves the letter and opens its PDF in your PDF reader, to print it or keep a copy elsewhere.
+- **Mark as sent…** asks the day, how it went (post, registered post, by hand, e-mail, an online service) and a tracking number. The letter moves to **Sent**, with the address it left with, and stays as it left; **Back to draft** undoes it.
+- **More ▸ Send through La Poste online** opens La Poste's page for an online registered letter in your browser and the letter's folder beside it, to drop the PDF there. You pay and send on La Poste's site; Sioul sends nothing.
+
+A letter is two files side by side in the letters' folder, under **Drafts**, then **Sent**: its text (`.md`, which any text editor opens) and its PDF. A written letter's card has **Open the letter**. In the Letters page's ⚙, **Country format of written letters**, **Envelope of written letters** and **Under your address** set what a letter takes when it says nothing. On a phone, the page is not drawn inside Sioul: **Open the PDF** hands it to your PDF reader.
+
 ### Not there yet {#not-there-yet}
 
-Planned: an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
+Planned: your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
 ## Going further {#going-further}
 
@@ -153,7 +170,7 @@ What you are bound to (your rent, energy, insurances, subscriptions), with its r
 
 ### With an AI agent {#with-an-ai-agent}
 
-If you connect an AI agent ([Using an AI agent](ai-agent.md)), it is told what Sioul read of each letter: who sent it, what it is, when it came, the amount, the date asked with the words that set it, an appointment, its project and its task. Of each paper: what it is, whom it is for, its dates and when renewing starts. When you ask, it adds a paper to your wallet or files a letter, received, sent or a draft, from a file you name on this computer, and is told what Sioul read of that file. It takes such a file only from your Downloads, Desktop, Documents, notes folder or letters' inbox, never from a hidden folder or from Sioul's own files, and never a file that is already a paper's or a letter's; it moves one only from Downloads or the inbox. It also moves a letter to another state or folder. Each change is said in the window with **Undo** ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)). A letter's whole text is kept among Sioul's own lists, which an agent does not read. While that text and the papers' files are still in your notes folder (before Sioul's lists move, or until you take the old files out), it can read the text as it reads your notes, with one-time codes, account and card numbers masked, and it sees the files by their names only.
+If you connect an AI agent ([Using an AI agent](ai-agent.md)), it is told what Sioul read of each letter: who sent it, what it is, when it came, the amount, the date asked with the words that set it, an appointment, its project and its task. Of each paper: what it is, whom it is for, its dates and when renewing starts. When you ask, it adds a paper to your wallet or files a letter, received, sent or a draft, from a file you name on this computer, and is told what Sioul read of that file. It takes such a file only from your Downloads, Desktop, Documents, notes folder or letters' inbox, never from a hidden folder or from Sioul's own files, and never a file that is already a paper's or a letter's; it moves one only from Downloads or the inbox. It also moves a letter to another state or folder, writes a draft letter, changes a draft, draws its page again and checks an address's form. Each change is said in the window with **Undo**; it never sends, prints or signs a letter ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)). A letter's whole text is kept among Sioul's own lists, which an agent does not read. While that text and the papers' files are still in your notes folder (before Sioul's lists move, or until you take the old files out), it can read the text as it reads your notes, with one-time codes, account and card numbers masked, and it sees the files by their names only.
 
 ## Why it works this way {#why-it-works-this-way}
 
@@ -161,7 +178,11 @@ Admin is done for others too. One adult in four delayed or gave up care because 
 
 Each relation gives you a different part. A child's papers are kept for the child, whose authority over their own life grows with age and is whole at eighteen (Code civil, art. 371-1 and 414): that is when they are theirs, and Sioul says so once on the child's page, at sixteen for the carte Vitale and at eighteen. An adult you help decides for themself: support must follow their "will and preferences", never replace them (the UN Convention on the Rights of Persons with Disabilities, art. 12). So Sioul never marks anyone as unable to decide; a procuration or a judge's measure is a paper, with its dates and its renewal, like any other. A partner is an equal: the papers you share, the lease, the joint tax notice, are for both of you.
 
-More in [what the research says](../dev/research.md), findings 55 to 60.
+A letter you write lands in the window of an envelope you may not own yet, sent by a post that reads its last line by machine. So the address is placed by measure, inside the part of the window that always shows however the folded sheet slides, at least 2 mm from its edges, as La Poste asks; its size shrinks down to 9 points, and when it still does not fit, Sioul says which line and by how much rather than printing it where it may be cut. Nothing else is printed where the window may show. The French address keeps to La Poste's six lines of 38 characters, its last line in capitals without accents or punctuation (finding 94).
+
+What leaves is a record. A sent letter keeps the address it left with and is never drawn again; a draft follows a change of your address until then. Sioul posts nothing itself: every service that prints and posts a letter for you receives the letter and its recipient's address, and asks for an account with it.
+
+More in [what the research says](../dev/research.md), findings 55 to 60 and 94.
 
 ## Compared with other apps {#compared-with-other-apps}
 

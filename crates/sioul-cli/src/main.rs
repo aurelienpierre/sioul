@@ -57,6 +57,7 @@ mod books;
 // A client's records written out as databases and tables (`sioul store export --clients`).
 mod clientsdb;
 mod invoices;
+mod letter;
 mod mcp;
 mod money;
 mod pgp;
@@ -182,6 +183,11 @@ enum Command {
     Bookmarks {
         #[command(subcommand)]
         command: Option<bookmarks::BookmarksCommand>,
+    },
+    /// Written letters: a letter's Markdown source rendered as its PDF.
+    Letter {
+        #[command(subcommand)]
+        command: letter::LetterCommand,
     },
     /// The invoices you issued and your drafts: list, show, export, draft, issue, credit, pay.
     Invoices {
@@ -501,6 +507,7 @@ fn main() -> ExitCode {
         Command::Books { command } => books::run(&session, command),
         Command::Bookmarks { command } => bookmarks::run(&session, command),
         Command::Invoices { command } => invoices::run(&session, command),
+        Command::Letter { command } => letter::run(&session, command),
         Command::Devices { json, command } => devices::run(&session, json, command),
         Command::Account(command) => accounts::run(&session, command),
         Command::Mail(command) => mail::run(&session, command),

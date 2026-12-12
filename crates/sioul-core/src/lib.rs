@@ -69,6 +69,7 @@
 //! - [`exceptions`]: what reaches you read as the usual rule and its exceptions: every store read as differences from the start, said in sentences, written back in the same shapes; which line decides.
 //! - [`mailnote`]: new mail as a notification, at the times it may come.
 //! - [`letters`]: paper letters: a scan read by OCR, understood, and shown as a card.
+//! - [`letter`]: written letters: a Markdown source with a YAML header, laid out by country and rendered as a PDF.
 //! - [`voicemail`]: voicemail that the phone operator sends by mail.
 //! - [`spam`]: Sioul's own spam filter, as every device runs it (docs/spam-filter.md); its training
 //!   is in [sioul-learn](../sioul_learn/index.html).
@@ -284,6 +285,7 @@ pub mod invoice;
 pub mod languages;
 pub mod looks;
 pub mod lines;
+pub mod letter;
 pub mod letters;
 pub mod links;
 pub mod lookalike;

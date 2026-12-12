@@ -85,6 +85,34 @@ Item {
         section.linkScans()
     }
 
+    // The letters' editor, made at its first use: a letter of the list (`id`), or a new one ("") in the folder shown.
+    function writeLetter(id) {
+        editorLoader.active = true
+        if (id === "")
+            editorLoader.item.newLetter({}, page.stateShown === "draft" ? page.folderShown : "")
+        else
+            editorLoader.item.openLetter(id)
+    }
+
+    // "Reply by letter": a new draft to the letter's sender, its reference as yours, in its folder.
+    function replyLetter(letter) {
+        editorLoader.active = true
+        editorLoader.item.newLetter({ to_name: letter.sender || "", your_ref: letter.reference || "" }, letter.folder || "")
+    }
+
+    Loader {
+        id: editorLoader
+
+        objectName: "letterEditorLoader"
+        active: false
+        sourceComponent: LetterEditor {
+            sioul: page.sioul
+            theme: page.theme
+            window: page.window
+            onSaved: page.reload()
+        }
+    }
+
     function openSettings() {
         settingsButton.show(true)
     }
@@ -212,6 +240,13 @@ Item {
                 font.pixelSize: 13
                 color: page.theme.muted
             }
+            // A letter to write (LetterEditor.qml), on every device; it goes to the drafts.
+            Button {
+                objectName: "lettersWrite"
+                text: page.sioul.text("letters-write")
+                icon.name: "document-new"
+                onClicked: page.writeLetter("")
+            }
             // The bar: a scan added, scans linked, the folder opened; without a folder, where to choose one.
             Flow {
                 visible: page.place
@@ -328,6 +363,8 @@ Item {
                 onChanged: page.reload()
                 onSettingsWanted: page.openSettings()
                 onMoveWanted: letter => page.moveLetter(letter)
+                onWriteWanted: id => page.writeLetter(id)
+                onReplyWanted: letter => page.replyLetter(letter)
             }
 
             // Then those filed, by year, the newest first: who, what, when, the scan one click away.
@@ -393,6 +430,13 @@ Item {
                                     textFormat: Text.PlainText
                                     font.pixelSize: 12
                                     color: page.theme.muted
+                                }
+                                Button {
+                                    objectName: "letterEdit"
+                                    visible: filed.modelData.written === true
+                                    flat: true
+                                    text: page.sioul.text("letters-edit")
+                                    onClicked: page.writeLetter(filed.modelData.id)
                                 }
                                 Button {
                                     visible: filed.modelData.gone !== true

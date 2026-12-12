@@ -307,6 +307,7 @@ fn main() {
         "qml/BankSection.qml",
         "qml/LettersSection.qml",
         "qml/LettersPage.qml",
+        "qml/LetterEditor.qml",
         "qml/ChainPage.qml",
         "qml/ChainNode.qml",
         "qml/ChainBadge.qml",

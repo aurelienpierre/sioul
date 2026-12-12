@@ -2275,6 +2275,46 @@ pub mod qobject {
         #[qinvokable]
         fn letter_new_folder(self: Pin<&mut Sioul>, state: &QString, folder: &QString) -> QString;
 
+        /// A written letter's source as the editor's form shows it (`writing::fields`): JSON.
+        #[qinvokable]
+        fn letter_fields(self: &Sioul, source: &QString) -> QString;
+
+        /// The source the editor's form and body make, over the source as it was (`writing::compose`).
+        #[qinvokable]
+        fn letter_compose(self: &Sioul, before: &QString, form: &QString, body: &QString) -> QString;
+
+        /// A written letter's page rendered into the cache, with its remarks (`writing::preview`): JSON.
+        #[qinvokable]
+        fn letter_preview(self: &Sioul, source: &QString) -> QString;
+
+        /// A letter as the editor opens it: its source, state and PDF (`writing::open`): JSON.
+        #[qinvokable]
+        fn letter_open(self: &Sioul, id: &QString) -> QString;
+
+        /// A written draft saved, its PDF beside it; a new one (`id` empty) made in `folder` (`writing::save`): JSON.
+        #[qinvokable]
+        fn letter_save(self: Pin<&mut Sioul>, id: &QString, source: &QString, folder: &QString) -> QString;
+
+        /// "Mark as sent": the day, how it went, its tracking number (`writing::mark_sent`); what went wrong, else "".
+        #[qinvokable]
+        fn letter_mark_sent(self: Pin<&mut Sioul>, id: &QString, day: &QString, how: &QString, tracking: &QString) -> QString;
+
+        /// "Back to draft" (`writing::back_to_draft`); what went wrong, else "".
+        #[qinvokable]
+        fn letter_back_to_draft(self: Pin<&mut Sioul>, id: &QString) -> QString;
+
+        /// The cards matching a query, each with its first postal address, for a letter's recipient (`writing::recipients`): JSON.
+        #[qinvokable]
+        fn letter_recipients(self: &Sioul, query: &QString) -> QString;
+
+        /// A letter format's usual greetings, closings and envelopes (`writing::usual`): JSON.
+        #[qinvokable]
+        fn letter_usual(self: &Sioul, format: &QString) -> QString;
+
+        /// La Poste's page for an online registered letter (`writing::LA_POSTE_ONLINE`).
+        #[qinvokable]
+        fn letter_la_poste(self: &Sioul) -> QString;
+
         /// The folder scans of paper letters arrive in, made if missing; "" without one (`letters::folder`).
         #[qinvokable]
         fn letters_folder(self: &Sioul) -> QString;
@@ -8614,6 +8654,46 @@ impl qobject::Sioul {
 
     fn letter_new_folder(self: Pin<&mut Self>, state: &QString, folder: &QString) -> QString {
         QString::from(&crate::letters::new_folder(&state.to_string(), &folder.to_string()))
+    }
+
+    fn letter_fields(&self, source: &QString) -> QString {
+        QString::from(&crate::writing::fields(&source.to_string()))
+    }
+
+    fn letter_compose(&self, before: &QString, form: &QString, body: &QString) -> QString {
+        QString::from(&crate::writing::compose(&before.to_string(), &form.to_string(), &body.to_string()))
+    }
+
+    fn letter_preview(&self, source: &QString) -> QString {
+        QString::from(&crate::writing::preview(&source.to_string()))
+    }
+
+    fn letter_open(&self, id: &QString) -> QString {
+        QString::from(&crate::writing::open(&id.to_string()))
+    }
+
+    fn letter_save(self: Pin<&mut Self>, id: &QString, source: &QString, folder: &QString) -> QString {
+        QString::from(&crate::writing::save(&id.to_string(), &source.to_string(), &folder.to_string()))
+    }
+
+    fn letter_mark_sent(self: Pin<&mut Self>, id: &QString, day: &QString, how: &QString, tracking: &QString) -> QString {
+        QString::from(&crate::writing::mark_sent(&id.to_string(), &day.to_string(), &how.to_string(), &tracking.to_string()))
+    }
+
+    fn letter_back_to_draft(self: Pin<&mut Self>, id: &QString) -> QString {
+        QString::from(&crate::writing::back_to_draft(&id.to_string()))
+    }
+
+    fn letter_recipients(&self, query: &QString) -> QString {
+        QString::from(&crate::writing::recipients(&query.to_string()))
+    }
+
+    fn letter_usual(&self, format: &QString) -> QString {
+        QString::from(&crate::writing::usual(&format.to_string()))
+    }
+
+    fn letter_la_poste(&self) -> QString {
+        QString::from(crate::writing::LA_POSTE_ONLINE)
     }
 
     fn letters_folder(&self) -> QString {

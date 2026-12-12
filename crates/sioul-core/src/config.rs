@@ -1043,6 +1043,18 @@ pub struct LetterSettings {
     /// folder. Unset: `Letters` in the documents folder (`storage::default_letters`).
     #[serde(default)]
     pub folder: Option<String>,
+    /// A written letter's country format when it names none (Letters ▸ ⚙,
+    /// docs/letters.md): "fr", "us". Unset: France's. An older Sioul passes it over.
+    #[serde(default)]
+    pub format: Option<String>,
+    /// A written letter's envelope when it names none: "dl", "c5", "us10",
+    /// "none". Unset: the format's own.
+    #[serde(default)]
+    pub envelope: Option<String>,
+    /// What follows the sender's address on a written letter: "phone",
+    /// "email". Unset: the e-mail address alone.
+    #[serde(default)]
+    pub from_shows: Option<Vec<String>>,
 }
 
 /// Papers (docs/papers.md).

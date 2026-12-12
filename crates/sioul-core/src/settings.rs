@@ -350,6 +350,20 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("letters.folder", "letters-folder", Kind::Folder, SettingValue::Text(config.letters_folder().display().to_string()));
             let inbox = config.letters.inbox.clone().unwrap_or_else(|| config.letters_inbox().map(|inbox| inbox.display().to_string()).unwrap_or_default());
             b.push("letters.inbox", "letters-inbox", Kind::Folder, SettingValue::Text(inbox));
+            // The written letters' defaults (docs/letters.md): their country format, their envelope, what follows the sender's address.
+            let format = config.letters.format.clone().unwrap_or_default();
+            let s = b.push("letters.format", "letters-format", Kind::Choice, SettingValue::Text(format.clone()));
+            s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-letters-format-usual", None) })
+                .chain(crate::letter::format::ids().into_iter().filter_map(crate::letter::format::get).map(|f| Choice { value: SettingValue::Text(f.id.clone()), label: f.name.clone() }))
+                .collect();
+            let shown = crate::letter::format::get(if format.is_empty() { "fr" } else { &format }).unwrap_or_default();
+            let s = b.push("letters.envelope", "letters-envelope", Kind::Choice, SettingValue::Text(config.letters.envelope.clone().unwrap_or_default()));
+            s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-letters-envelope-usual", None) })
+                .chain(shown.envelopes.iter().map(|e| Choice { value: SettingValue::Text(e.id.clone()), label: e.name.clone() }))
+                .chain(std::iter::once(Choice { value: SettingValue::Text("none".into()), label: tr.text("set-letters-envelope-none", None) }))
+                .collect();
+            let s = b.push("letters.from_shows", "letters-from-shows", Kind::Picks, SettingValue::Texts(config.letters.from_shows.clone().unwrap_or_else(|| vec!["email".into()])));
+            s.choices = ["phone", "email"].into_iter().map(|k| Choice { value: SettingValue::Text(k.into()), label: tr.text(&format!("set-letters-from-shows-{k}"), None) }).collect();
             tag_looks(&mut b, crate::looks::LETTER, tr);
         }
         // The Papers page's own: the papers' folder, this device's own, read once
@@ -1900,7 +1914,7 @@ mod tests {
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");
-        assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "looks.letter"]);
+        assert_eq!(keys("letters"), vec!["letters.folder", "letters.inbox", "letters.format", "letters.envelope", "letters.from_shows", "looks.letter"]);
         assert_eq!(keys("papers"), vec!["papers.folder", "looks.paper"]);
         assert_eq!(keys("supplies"), vec!["supplies.list", "supplies.compare", "looks.supply"]);
         // Each type's tags with their looks, last in its own page's ⚙ (docs/looks.md).

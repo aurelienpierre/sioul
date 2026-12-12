@@ -1555,7 +1555,7 @@ fn known_part(file: &str) -> Option<&'static str> {
         // by their part there. A name the notes folder's layout already
         // covers (the letters' list and texts, in `files/notes/`) keeps its
         // part, which its format follows (`part_format`), on every device.
-        let moved = Config { storage: sioul_core::storage::Storage { moved: 1, from: "notes".into(), ..Default::default() }, papers: sioul_core::config::PaperSettings { folder: Some("/papers".into()) }, letters: sioul_core::config::LetterSettings { folder: Some("/letters".into()), inbox: None }, ..config };
+        let moved = Config { storage: sioul_core::storage::Storage { moved: 1, from: "notes".into(), ..Default::default() }, papers: sioul_core::config::PaperSettings { folder: Some("/papers".into()) }, letters: sioul_core::config::LetterSettings { folder: Some("/letters".into()), inbox: None, ..Default::default() }, ..config };
         let covered = |known: &[(String, bool, &'static str)], name: &str| known.iter().any(|(k, folder, _)| k == name || (*folder && name.starts_with(k.as_str())));
         for store in stores_of(&moved, &roots, &|_| true) {
             if !covered(&known, &store.name) {

@@ -54,6 +54,15 @@ flate2 = "1"
 # the text is shaped here, with the rustybuzz krilla shapes with.
 krilla = { version = "0.8.2", default-features = false }
 rustybuzz = "0.20"
+# Written letters (letter/, docs/letters.md): the YAML header of a letter's
+# Markdown source, read and written with real YAML (lists of maps, text on
+# several lines), which notes' flat front matter cannot hold. Pure Rust, MIT
+# or Apache-2.0; it adds itself and arraydeque (hashlink is in the lock).
+yaml-rust2 = { version = "0.13", default-features = false }
+# A letter's paragraphs hyphenated where French and English allow (Liang's
+# patterns, TeX's own, compiled in): pure Rust, no dependency, MIT or
+# Apache-2.0; only the two languages Sioul prints letters in.
+hypher = { version = "0.1.8", default-features = false, features = ["alloc", "french", "english"] }
 # The Factur-X XML (invoice/cii.rs), written element by element in the
 # order the CII schema fixes: MIT, pure Rust, no default features.
 quick-xml = "0.42"
