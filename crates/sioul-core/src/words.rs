@@ -1051,7 +1051,8 @@ impl Words {
         let (languages, countries) = (languages(config), countries(config));
         // Keyed by all it is made from: the older settings too (`older_settings`),
         // else two configurations alike but for `filed_words` shared one list.
-        let key = format!("{languages:?}|{countries:?}|{}|{:?}|{:?}|{:?}", toml::to_string(&config.words).unwrap_or_default(), config.filed_words, config.quiet.personal, config.quiet.work);
+        let hosts: Vec<&str> = config.accounts.iter().filter_map(|a| a.host.as_deref()).collect();
+        let key = format!("{languages:?}|{countries:?}|{}|{:?}|{:?}|{:?}|{hosts:?}", toml::to_string(&config.words).unwrap_or_default(), config.filed_words, config.quiet.personal, config.quiet.work);
         if let Ok(cache) = CACHE.lock()
             && let Some((_, words)) = cache.iter().find(|(k, _)| *k == key)
         {
@@ -1060,6 +1061,7 @@ impl Words {
         let tree = lists(&in_use(newest(), &languages, &countries), Some(&config.words));
         let mut words = typed(&tree, languages, countries);
         older_settings(config, &mut words);
+        mail_hosts(config, &mut words);
         let words = Arc::new(words);
         if let Ok(mut cache) = CACHE.lock() {
             cache.retain(|(k, _)| *k != key);
@@ -1067,6 +1069,38 @@ impl Words {
             cache.truncate(4);
         }
         words
+    }
+}
+
+/// Your mail hosts as identities that can be borrowed (docs/words.md,
+/// "Brands"): a fake "your mail host" asks for the password that receives
+/// every reset link. Each account's server gives its registered domain
+/// ("imap.host.example" → "host.example"), named by its first label, unless
+/// it is a mail provider millions share (`shared`), a brand already lists it,
+/// or its name is shorter than three letters. A name under six letters is an
+/// everyday one: borrowed alone or beside the words of a service only.
+fn mail_hosts(config: &Config, words: &mut Words) {
+    for host in config.accounts.iter().filter_map(|a| a.host.as_deref()) {
+        let Some(domain) = crate::trust::organisational(host) else { continue };
+        let shared = words.brands.shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&domain));
+        let name = domain.split('.').next().unwrap_or_default().to_string();
+        if shared || name.chars().count() < 3 {
+            continue;
+        }
+        // Named already (your words: a domain you said genuine for it): its own domain joins.
+        if let Some((_, theirs)) = words.brands.brands.iter_mut().find(|(n, _)| folded(n) == folded(&name)) {
+            if !theirs.iter().any(|d| d.trim().eq_ignore_ascii_case(&domain)) {
+                theirs.push(domain);
+            }
+            continue;
+        }
+        if words.brands.brands.iter().any(|(_, theirs)| theirs.iter().any(|d| d.trim().eq_ignore_ascii_case(&domain))) {
+            continue;
+        }
+        if name.chars().count() < 6 {
+            words.brands.everyday.push(name.clone());
+        }
+        words.brands.brands.push((name, vec![domain]));
     }
 }
 

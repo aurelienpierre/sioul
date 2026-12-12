@@ -329,7 +329,7 @@ service_words = [
     "of", "the", "your", "via", "customer", "customers", "care", "member", "members", "membership", "delivery",
     "deliveries", "parcel", "parcels", "package", "packages", "shipping", "shipment", "tracking", "order", "orders",
     "payment", "payments", "id", "verification", "online", "official", "center", "centre", "department", "contact",
-    "assistance", "and", "to", "from", "at", "in", "by", "a", "an", "refund", "refunds",
+    "assistance", "and", "to", "from", "at", "in", "by", "a", "an", "refund", "refunds", "news", "video", "videos",
 ]
 
 

@@ -2,7 +2,7 @@
 # Read folded: capitals and accents do not matter. Whole words, except where a list says otherwise.
 # Your own changes go in config.toml under [words], never here: a newer Sioul's words still reach you.
 
-checked = "2026-10-15"
+checked = "2026-12-12"
 
 
 # Automatic senders (porch.rs): an address holding one of these is filed.
@@ -49,7 +49,7 @@ archive = ["archive", "archives"]
 # Brands whose name is also an everyday word or a place ("Orange County
 # Library", "Apple Pie Bakery"): borrowed only alone or beside the words of a
 # service ("Apple Support", "Amazon.com"). Any other brand counts anywhere in a name.
-everyday = ["Amazon", "Apple", "Outlook", "UPS"]
+everyday = ["Amazon", "Apple", "Outlook", "UPS", "Prime", "AMZ"]
 # Mail providers anyone can sign up to: an address there is nobody's own domain.
 shared = [
     "gmail.com", "googlemail.com", "outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr", "live.com", "live.fr",
@@ -67,6 +67,9 @@ shared = [
 [brands.brands]
 Amazon = ["amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es", "primevideo.com"]
 "Prime Video" = ["primevideo.com", "amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es"]
+# Amazon's short names, as fakes write them ("Client Prime", "PrimeAMZ"): everyday words, so alone or beside a service's words only.
+Prime = ["primevideo.com", "amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es"]
+AMZ = ["amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es", "primevideo.com"]
 PayPal = ["paypal.com", "paypal.fr", "paypal.de", "paypal.co.uk", "paypal.it", "paypal.es", "paypal.nl", "paypal.be"]
 Netflix = ["netflix.com"]
 Spotify = ["spotify.com"]
