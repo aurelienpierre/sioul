@@ -766,10 +766,10 @@ pub(super) fn assignees(contacts: &[sioul_core::contacts::Contact], allows: &dyn
         let lower = wanted.to_lowercase();
         let address = lower.strip_prefix("mailto:").unwrap_or(&lower).trim().to_string();
         let person = if lower.starts_with("sioul:contact/") || lower.starts_with("urn:") {
-            let card = open.iter().find(|c| links::contact_uri(&c.uid) == wanted || sioul_core::contacts::same_card(&links::contact_uri(&c.uid), wanted));
+            let card = open.iter().copied().find(|c| links::contact_uri(&c.uid) == wanted || sioul_core::contacts::same_card(&links::contact_uri(&c.uid), wanted));
             of(card.ok_or_else(|| format!("No contact “{}”: search_contacts gives their addresses.", one_line(wanted)))?, None)
         } else if address.contains('@') {
-            match open.iter().find(|c| c.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(&address))) {
+            match open.iter().copied().find(|c| c.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(&address))) {
                 Some(card) => of(card, Some(address)),
                 None => tasks::Assignee { name: String::new(), address, contact: String::new() },
             }
@@ -777,7 +777,7 @@ pub(super) fn assignees(contacts: &[sioul_core::contacts::Contact], allows: &dyn
             let named: Vec<&Contact> = open.iter().copied().filter(|c| c.name.trim().eq_ignore_ascii_case(wanted)).collect();
             let found: Vec<&Contact> = if named.is_empty() { open.iter().copied().filter(|c| c.name.to_lowercase().contains(&lower)).collect() } else { named };
             match found.as_slice() {
-                [card] => of(card, None),
+                [card] => of(*card, None),
                 [] => return Err(format!("No contact named “{}”: give a contact's address (search_contacts) or a mail address.", one_line(wanted))),
                 many => return Err(format!("“{}” names several contacts ({}): give one's address (search_contacts).", one_line(wanted), many.iter().take(5).map(|c| one_line(&c.name)).collect::<Vec<_>>().join(", "))),
             }
