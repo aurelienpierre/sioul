@@ -21,7 +21,7 @@
 //! name, its words apart or run together ("ServiceExemple", "lnfoAmeIi": a
 //! brand and the words of a service written as one); a domain or an address
 //! written in the display name that is not the sender's ("Exemple.gouv.example"
-//! from elsewhere); and the subject's leading tag ("[EXEMPLE] …", "Exemple: …").
+//! from elsewhere); and the subject's leading tag (`[EXEMPLE] …`, `Exemple: …`).
 //! A brand named later in a subject is no claim: genuine mail names other
 //! brands all the time ("your payment at Exemple").
 
@@ -41,7 +41,7 @@ pub enum Claim {
     Name,
     /// Its display name shows another domain, or an address at one.
     NameDomain,
-    /// Its subject opens with a brand's tag: "[Exemple] …", "Exemple: …".
+    /// Its subject opens with a brand's tag: `[Exemple] …`, `Exemple: …`.
     Subject,
 }
 
@@ -204,7 +204,7 @@ fn looks_like_domain(token: &str) -> bool {
 }
 
 /// The brand a subject's leading tag claims from outside its domains: text
-/// in brackets at its start ("[EXEMPLE] Votre compte"), or a few words
+/// in brackets at its start (`[EXEMPLE] Votre compte`), or a few words
 /// before a colon ("Exemple: votre boîte mail", "EXEMPLE : avis"), after any
 /// spam tag your provider wrote ("***SPAM*** "). A reply's or a forward's
 /// prefix ("Re:", "Fwd:") is no brand, and a brand named further on claims
@@ -486,7 +486,7 @@ mod tests {
         assert_eq!(super::impersonation(&corrected.brands, Some("Example.org via Survey"), Some("survey.example"), &[]), None);
     }
 
-    /// The subject's leading tag claims a brand ("[EXEMPLE] …", "Exemple: …",
+    /// The subject's leading tag claims a brand (`[EXEMPLE] …`, `Exemple: …`,
     /// after a provider's "***SPAM***"); a brand named further on, a reply's
     /// prefix, or the brand's own domain, claim nothing.
     #[test]
