@@ -1346,3 +1346,59 @@ fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_o
         assert!(g.c(i).read("config/config.toml").contains("Banque"), "device {i}: the rename made on the other device");
     }
 }
+
+/// A device whose settings were off while a topic was taken out (in format
+/// 2) and while the others took format 3: switched on again, its settings
+/// join from the records, and the topic its file still holds is taken out
+/// there, never sent back to the others (the review of format 3, S2).
+#[test]
+fn a_device_whose_settings_were_off_at_the_switch_never_brings_back_a_removed_topic() {
+    // A fourth device of 0.5.1 keeps the gate closed until it is forgotten.
+    let mut g = Group::new("format-3-off", &[true, true, true, false]);
+    let t = add_topic(g.c(0), "Taxes");
+    let u = add_topic(g.c(0), "Bank");
+    g.round();
+    g.round();
+    assert!((0..4).all(|i| topics(g.c(i)) == ids(&[t.as_str(), u.as_str()])));
+    // The third device's settings off: its exchanges carry every part but them.
+    let without_settings = |c: &Computer, folder: &Path, key: &[u8; 32], now: i64| {
+        let mut stores = stores(&Config::default(), &c.roots);
+        stores.retain(|s| s.part != "settings");
+        says_formats(c, folder, key, ANSWERS_SHARED, SETTINGS_FORMAT);
+        exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap();
+    };
+    let others = |g: &mut Group, off: bool| {
+        for i in 0..3 {
+            if i == 2 && off {
+                without_settings(g.c(2), &g.folder, &g.key, g.now);
+            } else {
+                exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            }
+            g.now += MINUTE;
+        }
+    };
+    others(&mut g, true);
+    // Taken out in format 2 while its settings are off.
+    sioul_core::topics::remove(&g.c(0).path("config/config.toml"), &t).unwrap();
+    others(&mut g, true);
+    others(&mut g, true);
+    assert!(topics(g.c(2)).contains(&t), "its file still holds the topic");
+    // The older device forgotten: the others take format 3.
+    for i in 0..3 {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(3).id).unwrap();
+    }
+    for _ in 0..8 {
+        others(&mut g, true);
+        if settings_named(g.c(0)) == SETTINGS_FORMAT && settings_named(g.c(1)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (SETTINGS_FORMAT, SETTINGS_FORMAT));
+    // Its settings on again.
+    for _ in 0..3 {
+        others(&mut g, false);
+    }
+    for i in 0..3 {
+        assert_eq!(topics(g.c(i)), ids(&[u.as_str()]), "device {i}: the topic taken out before the switch stays out: {}", g.c(i).read("config/config.toml"));
+    }
+}

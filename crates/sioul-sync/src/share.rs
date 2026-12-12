@@ -6614,6 +6614,18 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
                     }
                     versions.entry(format!("{prefix}{name}")).or_default().push((Some(leaf_text(element)), *c, w.clone()));
                 }
+                // No floor here, from the settings' format 2 on (a store joining after
+                // the switch: its part was off, or it joins again): what the whole lists
+                // read here took out (`Memory::lists`), at their clocks, so that a topic
+                // taken out before the switch never comes back from this device's file
+                // (the review of format 3, S2).
+                if previous.is_none() && f >= 2 {
+                    for (gone, at) in memory.lists.get(key).map(WholeList::removed).unwrap_or_default() {
+                        if !listed.contains(&gone) {
+                            versions.entry(format!("{prefix}{gone}")).or_default().push((None, at, w.clone()));
+                        }
+                    }
+                }
                 // Of what the previous whole list held, what this one no longer holds.
                 let mut removed = previous.as_ref().map(|f| f.removed.clone()).unwrap_or_default();
                 for gone in previous.and_then(|f| f.held).unwrap_or_default().difference(&listed) {
