@@ -3984,6 +3984,7 @@ loss-links = ses liens
 loss-appointment = son lien à son rendez-vous
 loss-contacts = les personnes qui y sont liées
 loss-categories = ses catégories
+loss-assigned = à qui elle est assignée
 loss-margins = le temps gardé avant et après
 loss-costs = ce qu’elle coûte et ce qu’elle apporte
 loss-place = son lieu

@@ -3954,6 +3954,7 @@ loss-links = its links
 loss-appointment = its tie to its appointment
 loss-contacts = the people tied to it
 loss-categories = its categories
+loss-assigned = whom it is assigned to
 loss-margins = the time kept before and after it
 loss-costs = what it costs and what it gives back
 loss-place = its place

@@ -52,7 +52,7 @@ pub fn task_fields_lost(provider: Provider, is_step: bool) -> Vec<&'static str> 
     if provider != Provider::GoogleTasks {
         return Vec::new();
     }
-    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "categories", "billable", "busy", "energy", "repeat", "waits", "margins", "costs"];
+    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs"];
     if is_step {
         lost.push("steps");
     }
@@ -105,6 +105,8 @@ pub fn task_losses(task: &Task, to: Provider) -> Vec<&'static str> {
     add(crate::pairs::appointment_of(task).is_some(), "appointment");
     add(!task.contacts.is_empty(), "contacts");
     add(!task.categories.is_empty(), "categories");
+    // Google's tasks name nobody: whom it is assigned to would be lost.
+    add(!task.assigned_to.is_empty(), "assigned");
     add(task.billable.is_some(), "billable");
     add(task.busy, "busy");
     add(!task.energy.is_empty(), "energy");
@@ -160,5 +162,10 @@ mod tests {
         assert!(task_losses(&task, Provider::Dav).is_empty());
         assert!(!makes_collections(Provider::Google) && makes_collections(Provider::Dav) && makes_collections(Provider::GoogleTasks));
         assert!(task_fields_lost(Provider::GoogleTasks, true).contains(&"steps") && task_fields_lost(Provider::Dav, true).is_empty());
+        // Whom it is assigned to: kept by CalDAV, not by Google Tasks.
+        let assigned = Task { assigned_to: vec![crate::tasks::Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() }], ..Task::default() };
+        assert_eq!(task_losses(&assigned, Provider::GoogleTasks), vec!["assigned"]);
+        assert!(task_losses(&assigned, Provider::Dav).is_empty());
+        assert!(task_fields_lost(Provider::GoogleTasks, false).contains(&"assigned_to"));
     }
 }
