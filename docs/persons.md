@@ -19,13 +19,23 @@ Only these, so that nothing about anyone is kept that their papers do not alread
 | `of` | a child's id | a child's other parent: whose |
 | `since`, `until` | dates | the relation's period; `until` past, it ended |
 | `agents` | false | open to AI agents; closed until opened |
+| `usual_name` | "Léa Martin-Exemple" | the name they go by, for letters and mail; empty, the full name (format 3) |
+| `phones` | `[person.<id>.phones.<id>]` label, value | their phones, each labelled: mobile, home, work, other, or a word of your own (format 3) |
+| `emails` | `[person.<id>.emails.<id>]` label, value | their e-mail addresses: personal, work, school, other, or your own word (format 3) |
+| `places` | `[person.<id>.places.<id>]` label, lines, postcode, city, country | their places: home, work, school, other, or your own word, each a postal address in its country's fields, the country an ISO 3166-1 code (format 3) |
 
-Never a field: a social security, identity or tax number, a health fact, a capacity, a location. Numbers stay inside the paper that bears them.
+Never a field: a social security, identity or tax number, a health fact, a capacity, a live location ("last seen", where someone is now). Numbers stay inside the paper that bears them. A postal place (home, work, a child's school) is no live location: it is what letters, invoices and forms ask for, said by you once (the owner's request of 12 December 2026, "useful defaults for some modules").
+
+**You, in `[me]`** (format 3): your own names, phones, e-mail addresses and places, the same fields as anyone's, in a table of its own rather than among `[person.…]`, so that an older Sioul keeps it as written and never takes you for one of your people. A `[person.me]` written by hand reads as you. Nothing said of you, nothing is written. You are always open to agents (`agents = true` is written so).
+
+**Each entry a table named by its id**, made once (`ids::new`), never an element of a list: the sharing carries each field of each entry on its own, so that a phone added on the phone and another on the computer both stay, and a city corrected on one device and a label on another both stay. `order` keeps the form's order.
+
+**Which wins, a card or the household?** The household. A person's linked card (`cards`) is for reaching them and lives on a server every app reads; the household is what Sioul's defaults come from. The form offers **Fill from the card**, which copies a linked card's phones, e-mail addresses and postal addresses into the form, once, for you to keep or not; Sioul never writes the household back into a card by itself.
 
 **Relations**, said from your side, in RFC 6350's words where they exist (`me`, `child`, `parent`, `kin`), Sioul's own where none fits: `partner` (RFC 6350's "spouse" leaves out PACS partners and cohabitants), `helped` (someone you help), `other-parent` (a child's other parent: apart from your people, never the holder of a paper), and unsaid ("One of your people", « Proche »). In French the relation is a « type ». A word a later version writes reads as unsaid, and is kept as written.
 
 ## Where it lives
-`$XDG_DATA_HOME/sioul/persons.toml`, beside `links.toml`, not in the notes folder: a sync app may carry that folder to a server in clear, and Sioul's own sharing is sealed. Format 1; every table keeps what a later version writes. Each person is a table named by their id, its fields inside.
+`$XDG_DATA_HOME/sioul/persons.toml`, beside `links.toml`, not in the notes folder: a sync app may carry that folder to a server in clear, and Sioul's own sharing is sealed. Format 3 (format 2 added `agents_health`, format 3 the names, phones, e-mail addresses and places, and `[me]`); a file of format 1 or 2 reads with nothing of them said, and nothing is migrated. Every table keeps what a later version writes; an older Sioul keeps format 3's fields and `[me]` as written, and its window shows none of them. Each person is a table named by their id, its fields inside.
 
 ```toml
 # The people your admin is done for (docs/persons.md).

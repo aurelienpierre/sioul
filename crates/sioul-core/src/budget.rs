@@ -1254,6 +1254,47 @@ pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<(), Str
     })
 }
 
+/// A person taken out of every budget for them (`sioul:person/<id>` among
+/// its links, docs/persons.md, "Remove…"): each such budget stays, for
+/// nobody, which is yours; its other links, comments and fields as they
+/// were. How many budgets changed; none there, none.
+pub fn untie_person(path: &Path, person: &str) -> Result<usize, String> {
+    crate::filelock::with_lock(path, || {
+        let fail = |e: String| format!("{}: {e}", path.display());
+        let text = match crate::files::read_list(path) {
+            Ok(Some(text)) => text,
+            Ok(None) => return Ok(0),
+            Err(e) => return Err(fail(e.to_string())),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        let wanted = crate::links::person_uri(person);
+        let mut changed = 0;
+        if let Some(budgets) = doc.get_mut("budget").and_then(Item::as_array_of_tables_mut) {
+            for table in budgets.iter_mut() {
+                let Some(links) = table.get("links").and_then(Item::as_array) else { continue };
+                let kept: Vec<String> = links.iter().filter_map(|v| v.as_str().map(str::to_string)).filter(|l| *l != wanted).collect();
+                if kept.len() == links.len() {
+                    continue;
+                }
+                changed += 1;
+                if kept.is_empty() {
+                    table.remove("links");
+                } else {
+                    let mut list = Array::new();
+                    for link in kept {
+                        list.push(link);
+                    }
+                    table["links"] = value(list);
+                }
+            }
+        }
+        if changed > 0 {
+            write_ledger(path, &doc)?;
+        }
+        Ok(changed)
+    })
+}
+
 /// Makes a budget (`id` empty) or changes one, in place, its comments and
 /// its other fields kept; returns its id.
 pub fn save_budget(path: &Path, id: &str, edit: &BudgetEdit) -> Result<String, String> {
@@ -2162,6 +2203,13 @@ mod tests {
         assert_eq!(links().len(), 2, "unsaid leaves it as it is");
         for_whom(Some(""));
         assert_eq!(links(), ["sioul:project/home"]);
+        // A person removed ("Remove…"): their budget stays, for nobody (yours), its other links kept.
+        for_whom(Some("p-lea"));
+        assert_eq!(untie_person(&path, "p-tom").unwrap(), 0, "another person's budget is left alone");
+        assert_eq!(untie_person(&path, "p-lea").unwrap(), 1);
+        assert_eq!(links(), ["sioul:project/home"]);
+        assert!(std::fs::read_to_string(&path).unwrap().starts_with("# mine"), "comments kept");
+        assert_eq!(untie_person(&path.with_extension("none.toml"), "p-lea").unwrap(), 0, "no file, nothing to do");
         let market = SeenLine { budget: "food".into(), date: date("2026-10-01"), amount: Money(-1250), label: "Market".into() };
         assert!(remove_line(&path, 0, &market).unwrap());
         remove_budget(&path, "holidays").unwrap();
