@@ -906,6 +906,11 @@ fn settings_format_3_divides_the_topics_and_the_availabilities_by_their_ids() {
     assert!(std::ptr::eq(TIME_RULES.at(3), &TIME_RULES_2), "a file with no format 3 stays at its last");
     assert!(CONFIG_RULES.step(1).is_some() && CONFIG_RULES.step(2).is_some() && CONFIG_RULES.step(3).is_none() && TIME_RULES.step(2).is_none());
     assert!(gives_ids(&CONFIG_RULES, &CONFIG_RULES_2) && !gives_ids(&CONFIG_RULES_2, &CONFIG_RULES_3), "format 3 writes no id into a file");
+    // Format 3 keeps every list format 2 divides, as format 2 divides it, and its own settings and whole tables (the review's N5).
+    for before in CONFIG_RULES_2.keyed {
+        assert!(CONFIG_RULES_3.keyed.iter().any(|after| after.list == before.list && after.by == before.by && after.ids == before.ids && after.local == before.local && after.also == before.also), "{}: kept in format 3", before.list);
+    }
+    assert_eq!((CONFIG_RULES_3.local, CONFIG_RULES_3.whole), (CONFIG_RULES_2.local, CONFIG_RULES_2.whole));
     assert_eq!((part_format("settings"), part_format("time"), part_formats()), (SETTINGS_FORMAT, 2, BTreeMap::from([("settings".to_string(), SETTINGS_FORMAT)])));
     let text = "[[topic]]\nid = \"bank\"\nname = \"Bank\"\n\n[[topic]]\nid = \"health\"\nname = \"Health\"\n\n[agenda]\nday_start = 8\n\n[[agenda.availabilities]]\nid = \"a1\"\nname = \"Work\"\n";
     let two: BTreeSet<String> = toml_entries(text, CONFIG_RULES.at(2)).unwrap().into_iter().map(|(e, _)| e).collect();
