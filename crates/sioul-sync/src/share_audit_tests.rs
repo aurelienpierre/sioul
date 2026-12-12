@@ -1131,6 +1131,18 @@ fn a_device_of_format_3_never_takes_the_whole_topics_list_out() {
     for i in 0..2 {
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i} keeps every topic");
     }
+    // Nor restated by a full round, as a take-out it once said.
+    let mut memory = Memory::load_all(&g.c(0).memory, &g.c(0).id);
+    memory.entries.insert(WHOLE_TOPICS.into(), Known { c: memory.clock + 1, w: g.c(0).id.clone(), h: String::new(), b: String::new() });
+    memory.owed = true;
+    memory.save(&g.c(0).memory).unwrap();
+    g.round();
+    g.round();
+    let taken = records_of(&g.folder, &g.key, &g.c(0).id).into_iter().filter(|change| change.k == WHOLE_TOPICS && change.v.is_none()).count();
+    assert_eq!(taken, 0, "no full round restates a take-out of the whole list");
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i} keeps every topic after a full round");
+    }
 }
 
 /// The settings' step to format 3 notes the topics' whole lists, and only
