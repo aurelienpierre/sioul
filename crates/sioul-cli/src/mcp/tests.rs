@@ -4979,6 +4979,16 @@ fn an_agent_drafts_renders_and_checks_letters() {
     let placed = rendered["structuredContent"]["placed"].as_array().unwrap();
     let recipient = placed.iter().find(|p| p["part"] == "recipient").unwrap();
     assert!(recipient["left_mm"].as_f64().unwrap() >= 102.0 && recipient["bottom_mm"].as_f64().unwrap() <= 77.0, "{recipient}");
+    // Sent through update_letter: frozen as the window freezes it, its source beside it under sent/.
+    let sent = call(&mut server, "update_letter", json!({ "letter": address, "state": "sent" }));
+    assert_ne!(sent["isError"], true, "{sent}");
+    let now = sent["structuredContent"]["file"].as_str().unwrap().to_string();
+    assert!(now.starts_with("letters/sent/Water/2026/"), "{sent}");
+    let frozen = std::fs::read_to_string(store.join(now.replace(".pdf", ".md"))).unwrap();
+    assert!(frozen.contains("\nsent: "), "{frozen}");
+    assert_eq!(call(&mut server, "update_letter_draft", json!({ "letter": address, "subject": "x" }))["isError"], true, "a sent letter stays as it left");
+    let again = call(&mut server, "render_letter", json!({ "letter": address }));
+    assert_eq!(again["structuredContent"]["frozen"], true, "{again}");
     // A scan is no written letter.
     let inbox = drop_box("written");
     std::fs::write(inbox.join("scan.pdf"), b"%PDF scan").unwrap();
