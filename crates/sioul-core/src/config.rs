@@ -213,10 +213,10 @@ pub struct Config {
     /// it (`features::held`). Shared with the settings, one entry per key; a
     /// key or a value Sioul does not know is passed over (`features::key`),
     /// and an older Sioul keeps the table as it is.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "any_table")]
     pub features: toml::Table,
     /// What was offered once already, each feature with its day (`[offers]`, `features::offer`).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "any_table")]
     pub offers: toml::Table,
     /// Your accounts, those switched on (`Config::load` sets the others aside).
     #[serde(rename = "account", default)]
@@ -452,6 +452,13 @@ impl VacationsMark {
             .or_else(|| jiff::civil::DateTime::strptime("%Y%m%dT%H%M%S", stamp.trim_end_matches(['Z', 'z'])).ok().and_then(|d| d.to_zoned(jiff::tz::TimeZone::UTC).ok()).map(|z| z.timestamp()))
             .map_or(0, |t| t.as_second())
     }
+}
+
+/// A table read leniently (`[features]`, `[offers]`): anything else (a hand
+/// edit, a shape a later Sioul gives it) reads as an empty table, so that the
+/// configuration still loads and nothing is hidden on a misreading.
+fn any_table<'de, D: serde::Deserializer<'de>>(d: D) -> Result<toml::Table, D::Error> {
+    Ok(toml::Value::deserialize(d).ok().and_then(|v| v.as_table().cloned()).unwrap_or_default())
 }
 
 /// `[vacations]` read leniently: a field that is not a word reads as unsaid,

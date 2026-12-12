@@ -240,8 +240,9 @@ impl Server {
 
     /// Why a tool is closed by the optional features, in one sentence the
     /// agent can act on (docs/features.md): AI agents off, every call; a
-    /// tool of a feature off, its own. Refused before it runs: nothing logged,
-    /// so that a refusal never reads as an agent answered (`features::held`).
+    /// tool of a feature off, its own. Refused before it runs: no call logged,
+    /// so that a refusal never reads as an agent answered (`features::held`);
+    /// while AI agents are off, one `refused` event per connection.
     fn closed(&self, tool: &str) -> Option<String> {
         let session = self.session().ok()?;
         let features = Features::read(&session.config);

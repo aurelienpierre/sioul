@@ -11,8 +11,8 @@
 //! ▸ Features), a use's "Turn these on", or an offer they accepted.
 //!
 //! **Stored**: `[features]` in `config.toml`, one key per optional feature,
-//! only what the person set (`set`); the offers made once in `[offers]
-//! features` (`offer`). Both travel with the settings, one entry per key. A
+//! only what the person set (`set`); each offer made once in `[offers]`,
+//! with its day (`offer`). Both travel with the settings, one entry per key. A
 //! feature never switched reads as on when the profile holds its data
 //! (`held`), else off: nothing visible changes for anyone who updates, no
 //! migration, no guess written, no race between devices.
@@ -23,11 +23,9 @@
 //! invoices' series) keep running whatever its state.
 
 use crate::config::Config;
+use crate::files::Probe as _;
 use crate::i18n::Translator;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::SystemTime;
 use toml_edit::{Item, Table, value};
 
 /// An optional feature, in the order of the places' column.
@@ -370,59 +368,6 @@ pub fn offers_made(config: &Config) -> Vec<(Feature, jiff::civil::Date)> {
 
 // ---------------------------------------------------------------- holds data
 
-/// What a file or folder looked like: its size and its time, a folder's
-/// entries each the same; none when it is not there.
-type Look = Vec<(PathBuf, u64, Option<SystemTime>)>;
-
-/// The last answer of each test, by feature and profile, with what its files looked like then.
-static HELD: Mutex<BTreeMap<(Feature, String), (Look, bool)>> = Mutex::new(BTreeMap::new());
-
-/// The files and folders `feature`'s test reads, in `profile`.
-fn files_of(feature: Feature, profile: &Profile) -> Vec<PathBuf> {
-    let records = |names: &[&str]| -> Vec<PathBuf> { profile.records.as_ref().map(|r| names.iter().map(|n| r.join(n)).collect()).unwrap_or_default() };
-    match feature {
-        Feature::Clients => records(&[crate::clients::FILE]),
-        Feature::Supplies => profile.records.as_deref().map(|r| vec![crate::supplies::file_in(r)]).unwrap_or_default(),
-        Feature::Time => vec![profile.data.join("time")],
-        Feature::Invoices => vec![profile.data.join("invoices"), profile.data.join("invoices").join(crate::invoice::DRAFTS)],
-        Feature::Budgets => records(&[crate::budget::LEDGER, crate::bank::MANIFEST, crate::contracts::MANIFEST, crate::movements::STORE]),
-        Feature::Papers => records(&[crate::papers::MANIFEST]),
-        Feature::Letters => profile.records.as_deref().map(|r| vec![crate::letters::Letters::folder(r).join(crate::letters::MANIFEST)]).unwrap_or_default(),
-        Feature::Health => vec![profile.data.join("health.toml")],
-        Feature::Ai => {
-            let mut files = vec![profile.data.join(crate::persons::FILE), profile.state.join("mcp")];
-            if let Some(r) = profile.records.as_deref() {
-                files.push(crate::projects::file_in(r));
-            }
-            files
-        }
-    }
-}
-
-/// What `paths` look like now: each file's size and time; a folder's own,
-/// then each of its entries'.
-fn look(paths: &[PathBuf]) -> Look {
-    let mut out = Look::new();
-    for path in paths {
-        match std::fs::metadata(path) {
-            Ok(meta) if meta.is_dir() => {
-                out.push((path.clone(), 0, meta.modified().ok()));
-                let mut entries: Vec<(PathBuf, u64, Option<SystemTime>)> = std::fs::read_dir(path)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Result::ok)
-                    .filter_map(|e| e.metadata().ok().filter(std::fs::Metadata::is_file).map(|m| (e.path(), m.len(), m.modified().ok())))
-                    .collect();
-                entries.sort();
-                out.extend(entries);
-            }
-            Ok(meta) => out.push((path.clone(), meta.len(), meta.modified().ok())),
-            Err(_) => out.push((path.clone(), u64::MAX, None)),
-        }
-    }
-    out
-}
-
 /// Whether the profile holds `feature`'s data, so that a feature never
 /// switched reads as on (docs/features.md, "Holds data"): what the person
 /// made with it, or set for it. A file there that does not read counts as
@@ -446,41 +391,19 @@ pub fn held(feature: Feature, config: &Config, profile: &Profile) -> bool {
     if profile.lost && in_records {
         return true;
     }
-    cached(feature, "held", profile, &files_of(feature, profile), || holds(feature, profile))
-}
-
-/// `answer`'s last answer for `feature` on `profile`, while `files` look
-/// as they did then (`question` names what is asked: "held", "reminds" and
-/// its day); else asked again and kept.
-fn cached(feature: Feature, question: &str, profile: &Profile, files: &[PathBuf], answer: impl FnOnce() -> bool) -> bool {
-    let now = look(files);
-    let cache = (feature, format!("{question}\u{1f}{}\u{1f}{}\u{1f}{}", profile.data.display(), profile.state.display(), profile.records.as_deref().map(|r| r.display().to_string()).unwrap_or_default()));
-    if let Ok(held) = HELD.lock()
-        && let Some((seen, said)) = held.get(&cache)
-        && *seen == now
-    {
-        return *said;
-    }
-    let said = answer();
-    if let Ok(mut held) = HELD.lock() {
-        held.insert(cache, (now, said));
-    }
-    said
+    holds(feature, profile)
 }
 
 /// Whether a log of `sioul mcp` holds a call answered: a line naming its
 /// tool, with no error; not the server's own lines, nor a call that failed
 /// (a configuration that did not read, a refusal).
 fn logged_a_call(path: &Path) -> bool {
-    use std::io::BufRead;
-    std::fs::File::open(path).is_ok_and(|file| {
-        std::io::BufReader::new(file).lines().map_while(Result::ok).filter(|line| line.contains("\"tool\":")).any(|line| serde_json::from_str::<serde_json::Value>(&line).is_ok_and(|v| v["tool"].is_string() && v["error"].is_null()))
-    })
+    crate::files::read_to_string(path).is_ok_and(|text| text.lines().filter(|line| line.contains("\"tool\":")).any(|line| serde_json::from_str::<serde_json::Value>(line).is_ok_and(|v| v["tool"].is_string() && v["error"].is_null())))
 }
 
 /// Whether a `.toml` file is in `dir`.
 fn any_toml(dir: &Path) -> bool {
-    std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok).any(|e| e.path().extension().is_some_and(|x| x == "toml") && e.path().is_file())
+    crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).any(|e| e.path().extension().is_some_and(|x| x == "toml") && e.metadata().is_ok_and(|m| crate::files::Metadata::is_file(&m)))
 }
 
 /// `held`'s reading, its files read now.
@@ -496,13 +419,20 @@ fn holds(feature: Feature, profile: &Profile) -> bool {
             let folder = profile.data.join("invoices");
             any_toml(&folder) || any_toml(&folder.join(crate::invoice::DRAFTS))
         }
+        // Each file read only while the ones before held nothing.
         Feature::Budgets => records.is_some_and(|r| {
-            let ledger = r.join(crate::budget::LEDGER);
-            let ledger = ledger.exists() && crate::budget::Ledger::load_file(&ledger).map_or(true, |l| !(l.budgets.is_empty() && l.lines.is_empty() && l.reserves.is_empty() && l.bank_accounts.is_empty() && l.presets.is_empty()));
-            let bank = crate::bank::Bank::load(r).map_or(true, |b| !(b.accounts.is_empty() && b.movements.is_empty()));
-            let contracts = crate::contracts::Contracts::load(r).map_or(true, |c| !c.list.is_empty());
-            let own = crate::movements::Store::load(r).map_or(true, |s| !(s.links.is_empty() && s.apart.is_empty() && s.moves.is_empty() && s.holds.is_empty() && s.names.is_empty() && s.decided.is_empty() && s.edits.is_empty() && s.gone.is_empty() && s.imports.is_empty()));
-            ledger || bank || contracts || own
+            let ledger = || {
+                let path = r.join(crate::budget::LEDGER);
+                path.present() && crate::budget::Ledger::load_file(&path).map_or(true, |l| !(l.budgets.is_empty() && l.lines.is_empty() && l.reserves.is_empty() && l.bank_accounts.is_empty() && l.presets.is_empty() && l.covers.is_empty() && l.splits.is_empty() && l.assignments.is_empty()))
+            };
+            let bank = || crate::bank::Bank::load(r).map_or(true, |b| !(b.accounts.is_empty() && b.movements.is_empty()));
+            let contracts = || crate::contracts::Contracts::load(r).map_or(true, |c| !c.list.is_empty());
+            let own = || {
+                crate::movements::Store::load(r).map_or(true, |s| {
+                    !(s.links.is_empty() && s.apart.is_empty() && s.moves.is_empty() && s.holds.is_empty() && s.names.is_empty() && s.decided.is_empty() && s.fees.is_empty() && s.carried.is_empty() && s.edits.is_empty() && s.gone.is_empty() && s.imports.is_empty())
+                })
+            };
+            ledger() || bank() || contracts() || own()
         }),
         Feature::Papers => records.is_some_and(|r| crate::papers::Wallet::load(r).map_or(true, |w| !w.papers.is_empty())),
         Feature::Letters => records.is_some_and(|r| crate::letters::Letters::load(r).map_or(true, |l| !l.list.is_empty())),
@@ -511,11 +441,11 @@ fn holds(feature: Feature, profile: &Profile) -> bool {
         // its page says so: a dose is never hidden on a guess.
         Feature::Health => crate::health::Health::read(&profile.data.join("health.toml")).map_or(true, |health| !health.medicines.is_empty() || !health.prescriptions.is_empty()),
         Feature::Ai => {
-            let projects = records.is_some_and(|r| crate::projects::file_in(r).exists() && crate::projects::ProjectStore::load(r).is_ok_and(|s| s.projects.iter().any(|p| p.ai)));
+            let projects = records.is_some_and(|r| crate::projects::file_in(r).present() && crate::projects::ProjectStore::load(r).is_ok_and(|s| s.projects.iter().any(|p| p.ai)));
             let persons = crate::persons::Persons::load(&profile.data.join(crate::persons::FILE)).persons.iter().any(|p| p.agents);
             // An agent answered on this device before: a call in the log of `sioul mcp`, which
             // logs no call while off; the server's own lines (a program that took over) do not count.
-            let answered = std::fs::read_dir(profile.state.join("mcp")).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).any(|p| logged_a_call(&p));
+            let answered = crate::files::read_dir(profile.state.join("mcp")).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).any(|p| logged_a_call(&p));
             projects || persons || answered
         }
     }
@@ -595,9 +525,35 @@ pub struct Features {
 
 impl Features {
     /// The features of the profile this process runs on, with the rule of
-    /// the time before the window's switches (`until_switches`).
+    /// the time before the window's switches (`Features::of`).
     pub fn read(config: &Config) -> Features {
-        Features::at(config, &Profile::of(config)).until_switches(config)
+        Features::of(config, &Profile::of(config))
+    }
+
+    /// The features of `config` on `profile` as Sioul reads them now: once
+    /// the window has its switches (`UNUSED_OFF`), `at`; before, each
+    /// feature by its key, one never switched on without its data read
+    /// (`Why::Unswitched`), and Health while a medicine reminds. The same on
+    /// and off as `at(…).until_switches(…)`, with no file read but the health
+    /// file's, so that each minute, each job and each agent's call costs one
+    /// small read and no cache is kept between calls.
+    pub fn of(config: &Config, profile: &Profile) -> Features {
+        if UNUSED_OFF {
+            return Features::at(config, profile);
+        }
+        let mut why = [Why::Off; 9];
+        for feature in Feature::ALL {
+            why[feature.index()] = match key(config, feature) {
+                Some(true) => Why::Set,
+                Some(false) => Why::Off,
+                None => Why::Unswitched,
+            };
+        }
+        let reminds = medicine_reminds(profile, crate::zone::now().date());
+        if why[Feature::Health.index()] == Why::Off && reminds {
+            why[Feature::Health.index()] = Why::Reminds;
+        }
+        Features { why: with_needs(why), reminds }
     }
 
     /// While `UNUSED_OFF` is false: every feature never switched reads as
@@ -722,10 +678,7 @@ pub fn on(config: &Config, feature: Feature) -> bool {
 /// says (a medicine taken up again on a device that never heard the switch):
 /// never a dose silenced without the person's choice.
 pub fn medicine_reminds(profile: &Profile, today: jiff::civil::Date) -> bool {
-    let path = profile.data.join("health.toml");
-    cached(Feature::Health, &format!("reminds {today}"), profile, std::slice::from_ref(&path), || {
-        crate::health::Health::read(&path).map_or(true, |health| health.medicines.iter().any(|m| !m.paused && m.until.is_none_or(|until| until >= today)))
-    })
+    crate::health::Health::read(&profile.data.join("health.toml")).map_or(true, |health| health.medicines.iter().any(|m| !m.paused && m.until.is_none_or(|until| until >= today)))
 }
 
 /// Why `set` refused: Health while a medicine still reminds.
@@ -751,8 +704,8 @@ pub fn set(config_path: &Path, profile: &Profile, feature: Feature, on: bool) ->
         keys.extend(feature.entry().needs.iter().map(|need| (*need, true)));
     } else {
         // What needs it goes with it, only when it was on (and so said).
-        let config = if config_path.exists() { Config::load(config_path)? } else { Config::default() };
-        let now = Features::at(&config, profile).until_switches(&config);
+        let config = if config_path.present() { Config::load(config_path)? } else { Config::default() };
+        let now = Features::of(&config, profile);
         keys.extend(feature.needed_by().into_iter().filter(|by| now.on(*by)).map(|by| (by, false)));
     }
     write_keys(config_path, &keys)?;

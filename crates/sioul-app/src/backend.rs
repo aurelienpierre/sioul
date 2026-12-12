@@ -137,10 +137,12 @@ pub mod qobject {
         #[qproperty(QString, projects_view)]
         // Settings ▸ Extensions as last made (`extensions::page`): what the signed list offers, this device's record of each.
         #[qproperty(QString, extensions)]
-        // The optional features (`sioul_core::features`, docs/features.md), as JSON: {"on": the
-        // ids shown, the always-on ones first; "features": each one's id, name, sentence, state
-        // and parts}. Set at start, then whenever it changes (a switch, another device, data
-        // that appears: the minute's look).
+        // The optional features (`sioul_core::features`, docs/features.md), as JSON
+        // (`Features::json`): {"hidden": {places, kinds, views, sections}: what to hide, the
+        // parts of each feature off and nothing else, so that the window hides only what is
+        // listed; "features": each one's id, name, sentence, state, why, needs, needed_by and,
+        // for Health, whether a medicine still reminds}. Set at start, then whenever it changes
+        // (a switch, a key from another device: the minute's look, off the window's thread).
         #[qproperty(QString, features)]
         // A sign-in page an extension asked for, on a computer (SignInWindow.qml): {open, watch, host}; "" for none.
         #[qproperty(QString, sign_in_page)]

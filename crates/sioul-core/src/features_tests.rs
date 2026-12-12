@@ -380,3 +380,42 @@ fn the_window_knows_a_medicine_reminds() {
     assert_eq!(json["features"][4]["reminds"], false);
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// What Sioul reads now (`Features::of`, `Features::read`): until the
+/// window has its switches, the same on and off as `at(…).until_switches(…)`
+/// for every key, with no feature's data read (a broken file changes
+/// nothing); Health still on while a medicine reminds, whatever its key.
+#[test]
+fn what_sioul_reads_now_matches_the_rule_before_the_switches() {
+    let (root, p) = profile("of");
+    let records = p.records.clone().unwrap();
+    for text in ["", "[features]\nbudgets = false\n", "[features]\nclients = false\ninvoices = true\n", "[features]\nai = false\nletters = false\nhealth = false\n"] {
+        let c = config(text);
+        let (now, rule) = (Features::of(&c, &p), Features::at(&c, &p).until_switches(&c));
+        for feature in Feature::ALL {
+            assert_eq!(now.on(feature), rule.on(feature), "{feature:?} in {text:?}");
+        }
+    }
+    if !UNUSED_OFF {
+        put(&records.join("sioul-clients.toml"), "[[client]\nbroken");
+        assert_eq!(Features::at(&Config::default(), &p).why(Feature::Clients), Why::Held, "a broken file is data");
+        assert_eq!(Features::of(&Config::default(), &p).why(Feature::Clients), Why::Unswitched, "its data not read before the switches");
+    }
+    write_data(Feature::Health, &p);
+    let off = config("[features]\nhealth = false\n");
+    assert_eq!(Features::of(&off, &p).why(Feature::Health), Why::Reminds, "never a dose silenced without the person's choice");
+    assert!(Features::of(&off, &p).reminds());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// `[features]` and `[offers]` that are not tables (a hand edit, a shape a
+/// later Sioul gives them) read as empty: the configuration still loads,
+/// nothing is hidden on a misreading.
+#[test]
+fn a_features_table_of_another_shape_reads_as_none() {
+    let c = config("language = \"en\"\nfeatures = \"all\"\noffers = 3\n");
+    assert!(c.features.is_empty() && c.offers.is_empty());
+    assert_eq!(c.language.as_deref(), Some("en"));
+    let c = config("[features]\nbudgets = \"yes\"\npapers = false\n");
+    assert_eq!((key(&c, Feature::Budgets), key(&c, Feature::Papers)), (None, Some(false)), "a value that is no yes or no is no key");
+}

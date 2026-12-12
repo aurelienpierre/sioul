@@ -67,9 +67,11 @@ fn a_features_key_travels_and_the_later_one_holds() {
     assert_eq!(features::key(&read(&desk), Feature::Budgets), Some(true), "{}", desk.read("config/config.toml"));
     assert!(desk.read("config/config.toml").contains("theme = \"dark\""));
 
-    // They disagree: the desk turns Budgets off, then the phone turns it on again, later.
+    // The desk turns Budgets off; the phone hears it, then turns it on again, later: the later word holds.
     features::set(&desk_config, &profile(&desk), Feature::Budgets, false).unwrap();
     desk.exchange(&folder, &key, NOW + 6 * MINUTE);
+    phone.exchange(&folder, &key, NOW + 6 * MINUTE + 1_000);
+    assert_eq!(features::key(&read(&phone), Feature::Budgets), Some(false), "the desk's off heard: {}", phone.read("config/config.toml"));
     features::set(&phone_config, &profile(&phone), Feature::Budgets, true).unwrap();
     features::set(&phone_config, &profile(&phone), Feature::Time, true).unwrap();
     phone.exchange(&folder, &key, NOW + 7 * MINUTE);

@@ -3741,7 +3741,7 @@ fn the_spam_tools_can_be_kept_from_agents() {
 /// The optional features close their tools (docs/features.md): a feature
 /// off, its tools leave the list and a call is refused in one sentence, the
 /// others as before; AI agents off, no tool is listed and every call, a
-/// resource's too, is refused in one sentence, logged nowhere (a refusal
+/// resource's too, is refused in one sentence, never logged as a call (a refusal
 /// never reads as an agent answered).
 #[test]
 fn features_close_their_tools() {
