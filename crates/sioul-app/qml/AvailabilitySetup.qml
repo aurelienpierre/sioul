@@ -5,8 +5,9 @@
 // "Sharing your availability"): what you give of your time, and to whom.
 // First, for each Nextcloud, what its users see without being asked, and
 // whether your working hours go there. Then one card per availability: its
-// name, its agendas (with their words), one line per share saying who sees
-// what and who keeps it up to date, its link with Copy, Open for a booking
+// name, its agendas (with their words), what counts as busy (the words that
+// leave an agenda's placeholder events out, one press away), one line per
+// share saying who sees what and who keeps it up to date, its link with Copy, Open for a booking
 // page, and Stop (with Undo). "Share with…" asks only who: a person, a group,
 // anyone with a link, a booking tool; Sioul names the way it will use and
 // why (its server's own first), and Share makes it. "New availability…"
@@ -34,6 +35,9 @@ ColumnLayout {
     property string asking: ""
     // "New availability…" open.
     property bool making: false
+    // The card whose "What counts as busy" is open, by id; "" none. Kept here, so that
+    // reading again after a save leaves it open.
+    property string counting: ""
 
     readonly property var audiences: ["person", "group", "link", "booking"]
 
@@ -131,6 +135,19 @@ ColumnLayout {
 
             required property var modelData
             readonly property bool open: avail.asking === card.modelData.id
+            // "What counts as busy" open: the placeholders' words of each agenda.
+            readonly property bool editing: avail.counting === card.modelData.id
+
+            // The placeholders' words of an agenda saved as typed, when they changed.
+            function saveNotBusy(place, text) {
+                if (text.trim() === ((card.modelData.not_busy || {})[place] || "").trim())
+                    return
+                const words = {}
+                words[place] = text
+                const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ id: card.modelData.id, not_busy: words })) || "{}")
+                avail.problem = answer.problem || ""
+                avail.read()
+            }
 
             objectName: "availabilityCard"
             Layout.fillWidth: true
@@ -173,6 +190,72 @@ ColumnLayout {
                         background: Rectangle {
                             radius: avail.theme.radius
                             color: avail.theme.button
+                        }
+                    }
+                }
+            }
+            // The placeholders left out, said calmly while the section is closed.
+            Repeater {
+                model: card.editing ? [] : (card.modelData.agendas || []).filter(a => ((card.modelData.not_busy || {})[a.id] || "") !== "")
+
+                delegate: Label {
+                    id: leftOut
+
+                    required property var modelData
+
+                    objectName: "availabilityNotBusyLine"
+                    Layout.fillWidth: true
+                    text: avail.sioul.textArgs("availability-not-busy-line", JSON.stringify({ agenda: avail.theme.plain(leftOut.modelData.name), words: (card.modelData.not_busy || {})[leftOut.modelData.id] }))
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: avail.theme.muted
+                }
+            }
+            BareButton {
+                objectName: "availabilityCounts"
+                flat: true
+                text: (card.editing ? "▾  " : "▸  ") + avail.sioul.text("availability-counts")
+                onClicked: avail.counting = card.editing ? "" : card.modelData.id
+            }
+            ColumnLayout {
+                visible: card.editing
+                Layout.fillWidth: true
+                spacing: 4
+
+                Label {
+                    objectName: "availabilityNotBusyHelp"
+                    Layout.fillWidth: true
+                    text: avail.sioul.text("availability-not-busy-help")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: avail.theme.muted
+                }
+                Repeater {
+                    model: card.editing ? (card.modelData.agendas || []) : []
+
+                    delegate: ColumnLayout {
+                        id: place
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: avail.theme.plain(place.modelData.name)
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: avail.theme.text
+                        }
+                        TextField {
+                            objectName: "availabilityNotBusy"
+                            Layout.fillWidth: true
+                            text: (card.modelData.not_busy || {})[place.modelData.id] || ""
+                            placeholderText: avail.sioul.text("availability-not-busy-placeholder")
+                            Accessible.name: avail.theme.plain(place.modelData.name) + ", " + placeholderText
+                            onEditingFinished: card.saveNotBusy(place.modelData.id, text)
                         }
                     }
                 }

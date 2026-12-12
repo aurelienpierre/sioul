@@ -5756,6 +5756,10 @@ availability-who-person = A user name, user@server or an address
 availability-who-group = The group's name on its server
 availability-another-way = Another way
 availability-booking-direct = A booking tool can also read your calendars on their server itself (cal.com over CalDAV, Calendly over Google): nothing to share from here.
+availability-counts = What counts as busy
+availability-not-busy-help = An event whose title holds one of these words is left out of these busy times, and stays in your agenda as it is: for example, the placeholder events a booking service needs to close its calendar to clients on a day you are free. Whole words, case and accents aside, separated by commas. A server's own way of sharing reads your agendas itself, and still counts those events.
+availability-not-busy-placeholder = Words that are no busy time, separated by commas
+availability-not-busy-line = { $agenda }: not counted when its title says { $words }.
 agenda-mirror-kept-for = kept for “{ $name }”
 agenda-mirror-kept = kept for your availability
 agenda-mirror-open = Open Your availability
@@ -7935,6 +7939,7 @@ busy-time-holds = { $more ->
 }
 busy-time-not-known = Its time is not known yet: the availability you share holds nothing for it until it has a time block, a start time, or a date asked that the plan lays it before.
 busy-with-others = A meeting with others keeps its organizer's busy or free: Sioul never writes it.
+busy-left-out = Left out of your busy times for “{ $names }”: its title holds a word you said is no busy time.
 # A source's own row (an app's, a conversation's, on a phone): the values its cells take.
 attention-source-now = At once
 attention-source-gathered = At the gathered times

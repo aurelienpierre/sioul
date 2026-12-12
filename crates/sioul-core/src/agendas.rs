@@ -1126,6 +1126,17 @@ fn set_availability_fields(table: &mut toml_edit::Table, availability: &crate::a
         }
         table.insert("words", toml_edit::value(inline));
     }
+    // The placeholders' words, by agenda (`Availability::not_busy`): none, the field taken out.
+    let not_busy: Vec<(&String, Vec<String>)> = availability.not_busy.iter().map(|(place, words)| (place, words.iter().map(|w| w.trim().to_string()).filter(|w| !w.is_empty()).collect::<Vec<_>>())).filter(|(_, words)| !words.is_empty()).collect();
+    if not_busy.is_empty() {
+        table.remove("not_busy");
+    } else {
+        let mut inline = toml_edit::InlineTable::new();
+        for (place, words) in not_busy {
+            inline.insert(place.as_str(), toml_edit::Value::Array(words_array(&words)));
+        }
+        table.insert("not_busy", toml_edit::value(inline));
+    }
     table.insert("rounding", toml_edit::value(i64::from(availability.rounding)));
     table.insert("horizon", toml_edit::value(i64::from(availability.days_ahead())));
     table.insert("closing", toml_edit::value(availability.closing));
@@ -2256,6 +2267,48 @@ mod tests {
         let config = read();
         assert_eq!((config.agenda.availabilities.len(), config.agenda.availabilities[0].shares.len(), config.agenda.availabilities[0].name.as_str()), (1, 1, "Inline"));
         assert!(std::fs::read_to_string(&path).unwrap().contains("[[agenda.availabilities.shares]]"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The words that leave a placeholder out of an availability's busy time
+    /// (`Availability::not_busy`): written by agenda, read back as typed,
+    /// blank ones dropped, the field taken out once none is left; a write
+    /// that does not name them (an older Sioul's, which does not know them)
+    /// keeps them as they were.
+    #[test]
+    fn the_placeholders_words_are_written_by_agenda_and_kept_by_an_older_write() {
+        use crate::availability::{Audience, Availability};
+        let dir = std::env::temp_dir().join(format!("sioul-not-busy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "[agenda]\nbetween = 5\n").unwrap();
+        let read = || Config::load(&path).unwrap().agenda.availabilities;
+        let mut own = Availability::new("For Sam", vec!["cloud/bookings".into(), "cloud/personal".into()], Audience::Person);
+        own.not_busy.insert("cloud/bookings".into(), vec!["Indisponible".into(), "  ".into(), "Fermé".into()]);
+        own.not_busy.insert("cloud/personal".into(), vec![" ".into()]);
+        put_availability(&path, &own).unwrap();
+        let back = read();
+        assert_eq!(back[0].not_busy, [("cloud/bookings".to_string(), vec!["Indisponible".to_string(), "Fermé".to_string()])].into(), "blank words and an agenda with none left out");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("not_busy = { \"cloud/bookings\" = [\"Indisponible\", \"Fermé\"] }"), "{text}");
+        // An older Sioul renames it: its `set_availability_fields` writes the fields it knows (those
+        // of 0.5), each into the table, and leaves the others as they were; the words stay.
+        let mut doc = crate::config::read_document(&path).unwrap();
+        let table = availabilities_in(&mut doc, false).unwrap().unwrap().get_mut(0).unwrap();
+        let renamed = Availability { name: "Sam".into(), ..back[0].clone() };
+        table.insert("id", toml_edit::value(renamed.id.as_str()));
+        table.insert("name", toml_edit::value(renamed.name.as_str()));
+        table.insert("agendas", toml_edit::value(words_array(&renamed.agendas)));
+        table.remove("words");
+        table.insert("rounding", toml_edit::value(i64::from(renamed.rounding)));
+        table.insert("horizon", toml_edit::value(i64::from(renamed.horizon)));
+        table.insert("closing", toml_edit::value(renamed.closing));
+        crate::config::write_document(&path, &doc).unwrap();
+        assert_eq!((read()[0].name.as_str(), &read()[0].not_busy), ("Sam", &back[0].not_busy), "renamed by an older Sioul, the words kept");
+        // None left: the field goes.
+        put_availability(&path, &Availability { not_busy: Default::default(), ..read()[0].clone() }).unwrap();
+        assert!(read()[0].not_busy.is_empty());
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("not_busy"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

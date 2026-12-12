@@ -819,1772 +819,1777 @@ msgstr "**Seul ce qui est marqué indisponible compte** ([Indisponible](notifica
 
 #. item
 #: docs/guide/agenda.md:261
+msgid "**What counts as busy**, one press away on each availability, holds a field per agenda for **words that are no busy time**. An event whose title holds one of them, as a whole word, case and accents aside, is left out of these busy times and stays in your agenda as it is. It is made for placeholders: a booking service with no way to mark a day off has you add a fake appointment to close it to clients, often titled \"Unavailable\", on a day you are free. Type that word for that agenda, and those who see this availability no longer see that day as taken; an appointment booked during it still counts. Words are separated by commas, and there are none until you type some. Each availability has its own, so a booking tool can still see the placeholder as taken while the person you share with sees you free. The event's card says, under **Busy**, which of your availabilities leave it out. A server's own way of sharing reads your agendas itself, and still counts those events."
+msgstr "**Ce qui compte comme occupé**, à une pression sur chaque disponibilité, tient pour chaque agenda un champ de **mots qui ne sont pas du temps occupé**. Un événement dont le titre contient l’un d’eux, en mot entier, sans tenir compte des majuscules ni des accents, est laissé hors de ces heures prises et reste tel quel dans votre agenda. C’est fait pour les événements bouche-trou : un service de réservation qui ne sait pas marquer un jour de repos vous fait ajouter un faux rendez-vous pour le fermer aux clients, souvent intitulé « Indisponible », un jour où vous êtes libre. Tapez ce mot pour cet agenda, et qui voit cette disponibilité ne voit plus ce jour comme pris ; un rendez-vous réservé pendant ce temps compte toujours. Les mots sont séparés par des virgules, et il n’y en a aucun tant que vous n’en tapez pas. Chaque disponibilité a les siens : un outil de réservation peut encore voir le bouche-trou comme pris pendant que la personne avec qui vous partagez vous voit libre. La fiche de l’événement dit, sous **Indisponible**, lesquelles de vos disponibilités le laissent de côté. Une façon de partager propre à un serveur lit vos agendas elle-même, et compte toujours ces événements."
+
+#. item
+#: docs/guide/agenda.md:262
 msgid "**Share with…** asks only who: **A person** (a user name, `user@server` or an address), **A group**, **Anyone with a link**, or **A booking tool**. Sioul then says which way it will use and why, in one sentence; **Another way** shows the next one. **Share** makes it."
 msgstr "**Partager avec…** ne demande que qui : **Une personne** (un nom d’utilisateur, `utilisateur@serveur` ou une adresse), **Un groupe**, **Toute personne qui a un lien** ou **Un outil de réservation**. Sioul dit alors quelle façon il prendra et pourquoi, en une phrase ; **Une autre façon** montre la suivante. **Partager** le fait."
 
 #. item
-#: docs/guide/agenda.md:262
+#: docs/guide/agenda.md:263
 msgid "**Your server's own way comes first**, because it needs no Sioul running and never goes out of date: on Google, your calendars shared busy only, or their public free/busy for a link; Fastmail's own link of busy times; a booking page on your own server, Nextcloud's Appointments or Google's appointment schedules, which Sioul opens for you and whose link you paste back. Google then shows the events' exact times, without the time you keep around them, and the line says so."
 msgstr "**La façon de votre serveur passe d’abord**, parce qu’elle n’a besoin d’aucun Sioul ouvert et n’est jamais en retard : sur Google, vos agendas partagés pour leurs heures prises seulement, ou leurs heures prises publiques pour un lien ; le lien d’heures prises de Fastmail ; une page de rendez-vous sur votre propre serveur, les Rendez-vous de Nextcloud ou les plannings de rendez-vous de Google, que Sioul vous ouvre et dont vous collez le lien en retour. Google montre alors les heures exactes des événements, sans le temps que vous gardez autour, et la ligne le dit."
 
 #. item
-#: docs/guide/agenda.md:263
+#: docs/guide/agenda.md:264
 msgid "**Elsewhere, a calendar of busy blocks**, kept by Sioul in a calendar of one of your accounts that you give it when you share: an empty one you have there, or a new one under the name you type. Sioul never makes one by itself, since your account may have no right to make calendars; if it has none, ask whoever runs the server for one. The calendar is then shared with someone on your Nextcloud, with a group, with someone on another Nextcloud, or by its link. It says only the day it was last brought up to date, never the time. In Your agendas its row says it is kept for its availability, and its **Details…** opens Your availability. Each availability has a calendar of its own. **Remove…**, in its Details…, asks first whom it stops sharing with (\"This calendar shows your busy times to Sam. Remove it and stop sharing?\"); yes stops those shares, with Undo. Gone from your server while it is still shared (removed on your server's page, or by an older Sioul), it is never made again by itself: its share's line says so, and you stop that share and share again, choosing a calendar or typing a name."
 msgstr "**Ailleurs, un agenda d’heures prises**, tenu par Sioul dans un agenda de l’un de vos comptes que vous lui donnez au moment de partager : un agenda vide que vous avez là-bas, ou un nouveau sous le nom que vous tapez. Sioul n’en crée jamais de lui-même, puisque votre compte peut ne pas avoir le droit de créer des agendas ; s’il ne l’a pas, demandez-en un à qui gère le serveur. L’agenda est alors partagé avec quelqu’un de votre Nextcloud, avec un groupe, avec quelqu’un d’un autre Nextcloud, ou par son lien. Il ne dit que le jour de sa dernière mise à jour, jamais l’heure. Dans Vos agendas, sa ligne dit qu’il est tenu pour ses disponibilités, et ses **Détails…** ouvrent Vos disponibilités. Chaque disponibilité a son propre agenda. **Supprimer…**, dans ses Détails…, demande d’abord avec qui le partage s’arrête (« Cet agenda montre vos heures prises à Sam. Le supprimer et arrêter le partage ? ») ; oui arrête ces partages, avec Annuler. Disparu de votre serveur alors qu’il est encore partagé (supprimé sur la page de votre serveur, ou par un Sioul plus ancien), il n’est jamais refait de lui-même : la ligne de son partage le dit, et vous arrêtez ce partage puis partagez de nouveau, en choisissant un agenda ou en tapant un nom."
 
 #. item
-#: docs/guide/agenda.md:264
+#: docs/guide/agenda.md:265
 msgid "**Your days off are busy all day** for those you share with: your vacations and the holidays that count as your days off, each a whole day \"Busy\", never saying why. They hold nothing of what reaches you: do-not-disturb does not follow them. Only a calendar of busy blocks kept by Sioul shows them; a server's own way shows only your calendars' events."
 msgstr "**Vos jours sans travail sont pris toute la journée** pour ceux avec qui vous partagez : vos vacances et les jours fériés qui comptent comme jours sans travail, chacun une journée entière d’heures prises, sans jamais dire pourquoi. Ils ne retiennent rien de ce qui vous parvient : le « Ne pas déranger » ne les suit pas. Seul un agenda d’heures prises tenu par Sioul les montre ; la façon propre d’un serveur ne montre que les événements de vos agendas."
 
 #. item
-#: docs/guide/agenda.md:265
+#: docs/guide/agenda.md:266
 msgid "**The wider the audience, the coarser the view**: a person or a group sees your exact busy times for the next two months; a link sees them rounded to the quarter hour, for the next two weeks; a booking tool sees two months, and then nothing it could offer."
 msgstr "**Plus le public est large, plus la vue est grossière** : une personne ou un groupe voit vos heures prises exactes pour les deux mois à venir ; un lien les voit arrondies au quart d’heure, pour les deux semaines à venir ; un outil de réservation voit deux mois, puis rien qu’il puisse proposer."
 
 #. item
-#: docs/guide/agenda.md:266
+#: docs/guide/agenda.md:267
 msgid "**Each share's line** says who sees what, its link with **Copy**, **Open** for a booking page, and who keeps it up to date: your server, or your devices, the phone in the background and a computer while Sioul runs. When a calendar of blocks has not been brought up to date for a day, Sioul says so once, at your next admin time. **Stop sharing** takes that share back, with Undo."
 msgstr "**La ligne de chaque partage** dit qui voit quoi, son lien avec **Copier**, **Ouvrir** pour une page de rendez-vous, et qui le tient à jour : votre serveur, ou vos appareils, le téléphone en arrière-plan et un ordinateur tant que Sioul tourne. Quand un agenda d’heures prises n’a pas été mis à jour depuis un jour, Sioul le dit une fois, à votre prochain moment pour l’administratif. **Arrêter le partage** reprend ce partage, avec Annuler."
 
 #. item
-#: docs/guide/agenda.md:267
+#: docs/guide/agenda.md:268
 msgid "**Each Nextcloud** you use shows your busy times to its users when they invite you; Agenda ⚙ says so, with **Send my working hours to cloud.example.org**, off at first, so that they also see when you work."
 msgstr "**Chaque Nextcloud** que vous utilisez montre vos heures prises à ses utilisateurs quand ils vous invitent ; Agenda ⚙ le dit, avec **Envoyer mes heures de travail à cloud.example.org**, désactivé au début, pour qu’ils voient aussi quand vous travaillez."
 
 #. paragraph
-#: docs/guide/agenda.md:269
+#: docs/guide/agenda.md:270
 msgid "An AI agent never shares your availability: these are your own presses."
 msgstr "Un agent d’IA ne partage jamais vos disponibilités : ce sont vos propres gestes."
 
 #. heading
-#: docs/guide/agenda.md:271
+#: docs/guide/agenda.md:272
 msgid "Children's events"
 msgstr "Les événements des enfants"
 
 #. paragraph
-#: docs/guide/agenda.md:273
+#: docs/guide/agenda.md:274
 msgid "A child's agenda says who may take its events: you, and the other parent, a person chosen in the list, with the address their invitations go to, in the Agenda settings, **Your agendas**, in its **Details…**. A custody day titled with either of their names counts. There too: how they answer (by an invitation in their mail, or in their own Sioul, which reads the child's agenda), and who usually takes each kind (\"Sam takes Tom's dentist\"). So far, the copy in your own agenda and the invitations to the other parent were tested against stand-ins only, not against Google, Outlook or Nextcloud."
 msgstr "L’agenda d’un enfant dit qui peut s’en charger : vous, et l’autre parent, une personne choisie dans la liste, avec l’adresse où vont ses invitations, dans les réglages de l’agenda, **Vos agendas**, dans ses **Détails…**. Un jour de garde titré de l’un ou l’autre de ses noms compte. Là aussi : comment il ou elle répond (par une invitation dans sa messagerie, ou dans son propre Sioul, qui lit l’agenda de l’enfant), et qui se charge d’habitude de chaque type (« Sam se charge du dentiste de Tom »). La copie dans votre propre agenda et les invitations à l’autre parent n’ont été essayées jusqu’ici que sur des serveurs de remplacement, pas chez Google, Outlook ni Nextcloud."
 
 #. item
-#: docs/guide/agenda.md:275
+#: docs/guide/agenda.md:276
 msgid "**Who takes it**: a child's event's card says it, \"Sam takes it, since 3 November.\", or \"Nobody takes it yet.\", with what you may answer: **Me**, the other parent, **Not this time**, **Ask Sam to take it**. Its **Kind** (health, dentist, school, activity, clothes, other) is chosen there too, and, when one parent drops the child off and the other picks them up, **Who brings Tom back**."
 msgstr "**Qui s’en charge** : la fiche d’un événement d’enfant le dit, « Sam s’en charge, depuis le 3 novembre. », ou « Personne ne s’en charge encore. », avec ce que vous pouvez répondre : **Moi**, l’autre parent, **Pas cette fois**, **Demander à Sam de s’en charger**. Son **Type** (santé, dentiste, école, activité, vêtements, autre) se choisit là aussi, et, quand un parent dépose l’enfant et l’autre le reprend, **Qui ramène Tom**."
 
 #. item
-#: docs/guide/agenda.md:276
+#: docs/guide/agenda.md:277
 msgid "**Asked once**: an event or a task that comes into a child's agenda without anyone to take it is asked about once, under the Agenda's head line: \"Tom: “Dentist”, Tuesday 10 November at 10:00. Who takes it?\" Sioul proposes who usually takes that kind, else who has the child that day (whole days titled \"With Sam\" in the child's agenda), the proposal shown first. **Later** asks once more at your next admin time, then never."
 msgstr "**Demandé une fois** : un événement ou une tâche qui arrive dans l’agenda d’un enfant sans personne pour s’en charger est demandé une fois, sous la ligne de tête de l’Agenda : « Tom : « Dentiste », mardi 10 novembre à 10:00. Qui s’en charge ? » Sioul propose qui se charge d’habitude de ce type, sinon qui a l’enfant ce jour-là (des journées entières intitulées « Avec Sam » dans l’agenda de l’enfant), la proposition en premier. **Plus tard** redemande une fois à votre prochain moment d’administratif, puis jamais."
 
 #. item
-#: docs/guide/agenda.md:277
+#: docs/guide/agenda.md:278
 msgid "**You take it**: it comes into your own agenda, as an event of its own that follows the child's (moved, renamed, cancelled), with your time around it, your reminder and your rides; its description says \"Details: Tom’s agenda\". Which of your agendas it goes into is chosen for each kind, at the foot of Agenda ⚙ ▸ **Your agendas**, under **Children’s events** (**Your stand-in goes into**, your personal agenda at first). In an agenda for work, a health, dentist or school event says only \"Away\". The child's event reminds nobody: whoever takes it is reminded through their own."
 msgstr "**Vous vous en chargez** : il entre dans votre propre agenda, comme un événement à lui qui suit celui de l’enfant (déplacé, renommé, annulé), avec votre temps autour, votre rappel et vos trajets ; sa description dit « Détails : l’agenda de Tom ». Celui de vos agendas où il va se choisit pour chaque type, au pied d’Agenda ⚙ ▸ **Vos agendas**, sous **Événements des enfants** (**Votre doublure va dans**, votre agenda personnel au début). Dans un agenda de travail, un événement de santé, de dentiste ou d’école dit seulement « Absence ». L’événement de l’enfant ne rappelle personne : qui s’en charge reçoit le rappel du sien."
 
 #. item
-#: docs/guide/agenda.md:278
+#: docs/guide/agenda.md:279
 msgid "**The other parent takes it**: with Sioul, theirs asks them, \"Alex proposes that you take Tom to “Dentist”, Tuesday 10 November at 10:00.\", **Take it** or **Not this time**, and it enters their agenda only if they take it. Without Sioul, an invitation waits in your Drafts until you send it; their calendar's answer, opened in your mail, says whether they take it. If they cannot, it is open again, said to you once."
 msgstr "**L’autre parent s’en charge** : avec Sioul, le sien lui demande « Alex vous propose d’emmener Tom à « Dentiste », mardi 10 novembre à 10:00. », **M’en charger** ou **Pas cette fois**, et l’événement n’entre dans son agenda que s’il ou elle s’en charge. Sans Sioul, une invitation attend dans vos brouillons que vous l’envoyiez ; la réponse de son agenda, ouverte dans votre messagerie, dit s’il ou elle s’en charge. S’il ou elle ne peut pas, c’est de nouveau libre, et cela vous est dit une fois."
 
 #. item
-#: docs/guide/agenda.md:279
+#: docs/guide/agenda.md:280
 msgid "**What is kept**: only acts, \"Sam took it on 3 November\", never when something was read; no count of who did what."
 msgstr "**Ce qui est gardé** : seulement les actes, « Sam s’en est chargé le 3 novembre », jamais le moment où quelque chose a été lu ; aucun compte de qui a fait quoi."
 
 #. item
-#: docs/guide/agenda.md:280
+#: docs/guide/agenda.md:281
 msgid "**Tasks** in a child's list (a winter coat) work the same: one is in your plan when you take it, never when someone else does."
 msgstr "**Les tâches** de la liste d’un enfant (un manteau d’hiver) fonctionnent pareil : une tâche est dans votre planning quand vous vous en chargez, jamais quand c’est quelqu’un d’autre."
 
 #. item
-#: docs/guide/agenda.md:281
+#: docs/guide/agenda.md:282
 msgid "**Who does what**: beside each child's agenda in **Agendas**, a button opens its week: each event and task with who takes it, \"Nobody yet\" when nobody does; **What I take** keeps yours, across children. It shows no count of who did more."
 msgstr "**Qui fait quoi** : à côté de l’agenda de chaque enfant dans **Agendas**, un bouton ouvre sa semaine : chaque événement et chaque tâche avec qui s’en charge, « Personne encore » si personne ; **Ce dont je me charge** garde les vôtres, tous enfants confondus. Aucun compte de qui en a fait le plus."
 
 #. item
-#: docs/guide/agenda.md:282
+#: docs/guide/agenda.md:283
 msgid "**After the dentist's or a check-up** you took, a task comes in the child's list: \"Book Tom’s next dentist appointment\", due a month before the six months are up (a year for a check-up). One switch turns these off, under **Children’s events** at the foot of Agenda ⚙ ▸ **Your agendas**; how many months for each kind is there too."
 msgstr "**Après le dentiste ou un bilan** dont vous vous êtes chargé·e, une tâche arrive dans la liste de l’enfant : « Prendre le prochain rendez-vous de dentiste de Tom », à faire un mois avant les six mois (un an pour un bilan). Un interrupteur les arrête, sous **Événements des enfants** au pied d’Agenda ⚙ ▸ **Vos agendas** ; le nombre de mois pour chaque type est là aussi."
 
 #. heading
-#: docs/guide/agenda.md:284
+#: docs/guide/agenda.md:285
 msgid "Two events at once"
 msgstr "Deux événements en même temps"
 
 #. paragraph
-#: docs/guide/agenda.md:286
+#: docs/guide/agenda.md:287
 msgid "What matters is you in two places. Your agendas' events need you, the work agenda's too at any hour, as do the invitations you accepted, wherever they are, and the children's events you take. Two of them at the same time are a conflict; one closer to the other than the time you keep around them is tight, never at the same time. A child's event nobody takes yet is nobody's conflict, and an agenda you only see busy conflicts with nothing."
 msgstr "Ce qui compte, c’est vous à deux endroits. Les événements de vos agendas ont besoin de vous, ceux de l’agenda de travail aussi à toute heure, comme les invitations que vous avez acceptées, où qu’elles soient, et les événements des enfants que vous prenez. Deux d’entre eux en même temps font un conflit ; l’un plus proche de l’autre que le temps que vous gardez autour est serré, jamais en même temps. L’événement d’un enfant que personne ne prend encore n’est le conflit de personne, et un agenda dont vous voyez seulement quand il est pris n’entre en conflit avec rien."
 
 #. item
-#: docs/guide/agenda.md:288
+#: docs/guide/agenda.md:289
 msgid "**Where you look**: in **Day** and **Week** the two stand side by side, a thin bracket joining them; their cards say it in a sentence, \"At the same time as Léa’s “Swimming”.\", or \"Tight with “Dentist”: 10 min between them, less than the 30 min kept after the first (its After).\" No list, no count, no colour."
 msgstr "**Là où vous regardez** : en **Jour** et **Semaine**, les deux se tiennent côte à côte, un fin crochet les reliant ; leurs cartes le disent en une phrase, « En même temps que « Natation » de Léa. », ou « Serré avec « Dentiste » : 10 min entre les deux, moins que les 30 min gardées après le premier (son Après). » Pas de liste, pas de compte, pas de couleur."
 
 #. item
-#: docs/guide/agenda.md:289
+#: docs/guide/agenda.md:290
 msgid "**Said once**, when someone else's change made it (another parent moved an event you take, an organiser moved an invitation you accepted): as a notice on the [Porch](porch.md), at your next admin time, and never in the evening for a work matter, with **Keep both** (never said again), a button to move yours, or, for a child's event you take, **Ask Sam to take it**. A conflict you come upon, or make yourself, is never notified."
 msgstr "**Dit une fois**, quand le changement de quelqu’un d’autre l’a fait (l’autre parent a déplacé un événement que vous prenez, un organisateur a déplacé une invitation que vous avez acceptée) : comme un avis sur le [Porche](porch.md), à votre prochain temps de démarches, et jamais le soir pour une affaire de travail, avec **Garder les deux** (plus jamais dit) ou un bouton pour déplacer le vôtre. Un conflit sur lequel vous tombez, ou que vous faites vous-même, n’est jamais signalé."
 
 #. item
-#: docs/guide/agenda.md:290
+#: docs/guide/agenda.md:291
 msgid "**The exceptions**, in the Agenda settings, **Conflicts**: a box for each pair of agendas, each with itself, the rule said once above them. Ticked at first: your own agendas among themselves. Tick two children's agendas whose events share one car, and their events are compared before anyone takes them; untick two of yours, and they never are."
 msgstr "**Les exceptions**, dans les réglages de l’agenda, **Conflits** : une case pour chaque paire d’agendas, chacun avec lui-même, la règle dite une fois au-dessus. Cochées au début : vos propres agendas entre eux. Cochez les agendas de deux enfants dont les événements partagent une voiture, et leurs événements sont comparés avant que quelqu’un les prenne ; décochez deux des vôtres, et ils ne le sont jamais."
 
 #. paragraph
-#: docs/guide/agenda.md:292
+#: docs/guide/agenda.md:293
 msgid "No time is ever put between two events unless you set it: an event's own **Before** and **After** (in its form, and said in its details), or **Time kept between two events** in the Agenda settings, 0 at first; the longest counts, never added. A whole day takes no time unless its event says busy; one marked free never does, nor a calendar its server marks as taking none. Two calendars holding the same event (the same UID at the same start) are not two events. An event of 24 hours or more makes one notice, whatever it overlaps, named by its span; **Keep both** sets it aside whole, its conflicts to come too."
 msgstr "Aucun temps n’est jamais mis entre deux événements sans que vous l’ayez fixé : l’**Avant** et l’**Après** propres à un événement (dans son formulaire, et dits dans ses détails), ou **Temps gardé entre deux événements** dans les réglages de l’agenda, 0 au début ; le plus long compte, jamais ajoutés. Une journée entière ne prend pas de temps sauf si son événement dit occupé ; un événement marqué libre jamais, ni un agenda que son serveur marque comme n’en prenant aucun. Deux agendas qui tiennent le même événement (le même UID au même début) ne font pas deux événements. Un événement de 24 heures ou plus fait un seul avis, quoi qu’il chevauche, nommé par sa durée ; **Garder les deux** le met de côté en entier, ses conflits à venir aussi."
 
 #. heading
-#: docs/guide/agenda.md:294
+#: docs/guide/agenda.md:295
 msgid "Your day around your events"
 msgstr "Votre journée autour de vos événements"
 
 #. paragraph
-#: docs/guide/agenda.md:296
+#: docs/guide/agenda.md:297
 msgid "Your plan ([Tasks](tasks.md#the-plan)) goes around your events: each holds its time, its Before and After, and five minutes before and after it; an event shorter than a quarter of an hour holds a quarter of an hour. Your tasks go into what is left of your hours. A meal that falls in an event moves after it, for that day only (see [Health](health.md#meals-rest-and-sleep))."
 msgstr "Votre plan ([Tâches](tasks.md#the-plan)) contourne vos événements : chacun tient son heure, son Avant et son Après, et cinq minutes avant et après lui ; un événement de moins d’un quart d’heure tient un quart d’heure. Vos tâches vont dans ce qui reste de vos heures. Un repas qui tombe pendant un événement passe après lui, pour ce jour-là seulement (voir [Santé](health.md#meals-rest-and-sleep))."
 
 #. paragraph
-#: docs/guide/agenda.md:298
+#: docs/guide/agenda.md:299
 msgid "What an event asks of you counts too: a day's events take their share of what that day can hold, and the days before and after a heavy event (a cost of 7 or more) hold less ([Tasks](tasks.md#what-it-costs-and-what-it-gives-back))."
 msgstr "Ce qu’un événement vous demande compte aussi : les événements d’une journée prennent leur part de ce que cette journée peut tenir, et les jours avant et après un événement lourd (un coût de 7 ou plus) en tiennent moins ([Tâches](tasks.md#what-it-costs-and-what-it-gives-back))."
 
 #. heading
-#: docs/guide/agenda.md:300
+#: docs/guide/agenda.md:301
 msgid "Invitations"
 msgstr "Les invitations"
 
 #. paragraph
-#: docs/guide/agenda.md:302
+#: docs/guide/agenda.md:303
 msgid "An invitation that comes by mail shows in the message: **Accept**, **Maybe**, **Decline**. Accepted, or maybe, the event goes into your calendar, and your answer goes to the organiser from the address the invitation came to; declined, only your answer goes. Nothing enters your calendar before you answer. An event sent for information shows **Add to my calendar**; a cancelled one, **Take it out of my calendar**. An invitation that names you as its organiser, one you sent from another program, is added only when Sioul can prove that you sent it, as the Porch asks of mail from yourself; its guests heard of it from your message, so no server invites them again, and no answer goes to yourself. To invite people yourself, see [Inviting people](#inviting-people); to offer a child's event to its other parent, [Children's events](#childrens-events). See [Mail](mail.md#invitations)."
 msgstr "Une invitation qui arrive par courriel s’affiche dans le courriel : **Accepter**, **Peut-être**, **Décliner**. Acceptée, ou peut-être, l’événement va dans votre agenda, et votre réponse part vers la personne qui organise, depuis l’adresse où l’invitation est arrivée ; déclinée, seule votre réponse part. Rien n’entre dans votre agenda avant votre réponse. Un événement envoyé pour information montre **Ajouter à mon agenda** ; un événement annulé, **Le retirer de mon agenda**. Une invitation qui vous nomme organisateur, une que vous avez envoyée depuis un autre programme, n’est ajoutée que quand Sioul peut prouver que vous l’avez envoyée, comme le Porche le demande à un courriel de vous-même ; ses invités l’ont apprise par votre message, aussi aucun serveur ne les invite de nouveau, et aucune réponse ne part vers vous-même. Pour inviter vous-même des personnes, voir [Inviter des personnes](#inviting-people) ; pour proposer l’événement d’un enfant à son autre parent, [Les événements des enfants](#childrens-events). Voir [Courriels](mail.md#invitations)."
 
 #. heading
-#: docs/guide/agenda.md:304
+#: docs/guide/agenda.md:305
 msgid "A calendar file"
 msgstr "Un fichier d’agenda"
 
 #. paragraph
-#: docs/guide/agenda.md:306
+#: docs/guide/agenda.md:307
 msgid "A calendar file (`.ics`: a booking, a ticket, an event a site lets you download) opens in Sioul, on a computer and on Android, once Sioul is chosen to open such files (or picked in **Open with**). One window shows each of its events, its time (both times when it is on another time zone than yours), its place and who organises it; choose the **Agenda** it goes into, give it a **Category or tags** if you like, then **Add to the agenda**. An event already in that agenda (the same file opened twice, or an updated one) is replaced, never doubled, and the window says so before; a booking or someone else's meeting there is replaced only by a newer version from its own organiser, your answer kept, and an older one changes nothing. Nothing in the file is opened or followed, and no answer goes to its organiser: answering an invitation stays in the message that brought it. A file that names you as the organiser of guests is not added, since your server would invite them: invite them from the event's form instead."
 msgstr "Un fichier d’agenda (`.ics` : une réservation, un billet, un événement qu’un site vous propose de télécharger) s’ouvre dans Sioul, sur un ordinateur comme sur Android, une fois Sioul choisi pour ouvrir ces fichiers (ou pris dans **Ouvrir avec**). Une fenêtre montre chacun de ses événements, son heure (les deux heures quand il est sur un autre fuseau que le vôtre), son lieu et qui l’organise ; choisissez l’**Agenda** où il va, remplissez **Catégorie ou étiquettes** si vous le souhaitez, puis **Ajouter à l’agenda**. Un événement déjà dans cet agenda (le même fichier ouvert deux fois, ou une mise à jour) est remplacé, jamais en double, et la fenêtre le dit avant ; une réservation ou la réunion d’une autre personne n’y est remplacée que par une version plus récente de son propre organisateur, votre réponse gardée, et une plus ancienne ne change rien. Rien dans le fichier n’est ouvert ni suivi, et aucune réponse ne part vers son organisateur : répondre à une invitation reste l’affaire du courriel qui l’a apportée. Un fichier qui vous nomme organisateur d’invités n’est pas ajouté, puisque votre serveur les inviterait : invitez-les depuis le formulaire de l’événement."
 
 #. heading
-#: docs/guide/agenda.md:308
+#: docs/guide/agenda.md:309
 msgid "Reminders"
 msgstr "Les rappels"
 
 #. paragraph
-#: docs/guide/agenda.md:310
+#: docs/guide/agenda.md:311
 msgid "A quiet reminder before each event that takes your time, a quarter of an hour before it and its time to get ready and get there: \"14:00 · Town hall, in 45 minutes\", then \"Getting ready, getting there: from 13:30.\" and where, with **Open**. How long before is yours (**Before an event**, in the [Agenda settings](#the-agenda-settings)), and each event can say its own: **Remind**, in its form and in its details, which also say when it reminds; for every time a repeating event comes. An outing, an appointment with a ride before it or a task preparing it with things to bring, is reminded once, in that reminder's place, as **leaving**: \"Leave in 15 minutes for Doctor (14:00)\", then \"Bus 24 at 13:10.\" and \"Bring: Health card, Glasses, Keys, and 1 more.\", the unticked things to bring of its list (its Bring list, or a list with no group; never what is to check), three at most; it opens the appointment's card. On a phone or a tablet whose lock screen hides private content, it says only \"Sioul has a reminder for you.\" Not for whole days, nor for an event cancelled or declined. An event that leaves you free (**Busy** off, or a calendar shared with you that its server keeps free) gets no reminder from Sioul by itself; an agenda of your own switched off for **Busy time** keeps its reminders, busy time and reminding being two things, an extension's events in it too (a calendar someone else shares with you, even to write, is not your own: it stays silent): \"As usual\" says so beside **Remind**, and a time you choose there still comes, as do the alarms it carries (a birthday's at 09:00) and the time to leave for an outing. Calendars you can only read (holidays, subscriptions) get no reminder from Sioul, unless an event in them asks for one; their own alarms still come. A work agenda's reminders wait for your working hours, and one too late by then is not told; an agenda you only see busy reminds of nothing."
 msgstr "Un rappel discret avant chaque événement qui prend votre temps, un quart d’heure avant lui et le temps de se préparer et d’y aller : « 14:00 · Mairie, dans 45 minutes », puis « Se préparer, y aller : dès 13:30. » et le lieu, avec **Ouvrir**. Combien de temps avant, c’est vous qui le dites (**Avant un événement**, dans les [réglages de l’Agenda](#the-agenda-settings)), et chaque événement peut dire le sien : **Rappel**, dans son formulaire et dans ses détails, qui disent aussi quand il est rappelé ; pour chaque fois que vient un événement qui se répète. Une sortie, un rendez-vous avec un trajet avant lui ou une tâche qui le prépare avec des choses à emporter, est rappelée une fois, à la place de ce rappel, comme un **départ** : « Partir dans 15 minutes pour Médecin (14:00) », puis « Bus 24 à 13:10. » et « À emporter : Carte Vitale, Lunettes, Clés, et 1 de plus. », les choses à emporter non cochées de sa liste (sa liste « À emporter », ou une liste sans groupe ; jamais ce qui est à vérifier), trois au plus ; il ouvre la carte du rendez-vous. Sur un téléphone ou une tablette dont l’écran verrouillé cache le contenu privé, il dit seulement « Sioul a un rappel pour vous. » Pas pour les journées entières, ni pour un événement annulé ou décliné. Un événement qui vous laisse libre (**Indisponible** décoché, ou un agenda partagé avec vous que son serveur garde libre) n’a pas de rappel de Sioul de lui-même ; un agenda à vous éteint pour le **Temps occupé** garde ses rappels, le temps occupé et le rappel étant deux choses, les événements d’une extension aussi (un agenda que quelqu’un d’autre partage avec vous, même pour l’écrire, n’est pas le vôtre : il reste silencieux) : « Comme d’habitude » le dit à côté de **Rappel**, et un temps que vous y choisissez vient toujours, comme les alarmes qu’il porte (celle d’un anniversaire à 09:00) et l’heure de partir pour une sortie. Les agendas que vous ne pouvez que lire (jours fériés, abonnements) n’ont pas de rappel de Sioul, sauf si l’un de leurs événements en demande un ; leurs propres alarmes viennent toujours. Les rappels d’un agenda de travail attendent vos heures de travail, et celui qui serait alors trop tard n’est pas dit ; un agenda dont vous voyez seulement quand il est pris ne rappelle rien."
 
 #. paragraph
-#: docs/guide/agenda.md:312
+#: docs/guide/agenda.md:313
 msgid "The evening before an event, nothing: the Porch and the agenda show tomorrow. The alarms an event carries (set by you, your phone, or whoever invited you) come at their time too; one within five minutes of Sioul's reminder is told once. While you sleep, a reminder waits for your waking, unless the event itself is in the night: you chose it. No sound, never repeated; on Android too, Sioul open or not. See [Settings](settings.md#reminders)."
 msgstr "La veille d’un événement, rien : le Porche et l’agenda montrent le lendemain. Les alarmes que porte un événement (réglées par vous, par votre téléphone, ou par la personne à l’origine de l’invitation) viennent aussi à leur heure ; celle qui tombe à moins de cinq minutes du rappel de Sioul n’est dite qu’une fois. Pendant le sommeil, un rappel attend votre réveil, sauf si l’événement lui-même est dans la nuit : c’est vous qui l’avez choisi. Sans son, jamais répété ; sur Android aussi, Sioul ouvert ou non. Voir [Paramètres](settings.md#reminders)."
 
 #. heading
-#: docs/guide/agenda.md:314
+#: docs/guide/agenda.md:315
 msgid "On Android"
 msgstr "Sur Android"
 
 #. paragraph
-#: docs/guide/agenda.md:316
+#: docs/guide/agenda.md:317
 msgid "On a small screen, **Day** shows one day with taller hours; swipe across it to go to the next day or the one before. **Week** is a day planner as on a computer, hours down and days across: three days show at once, today first, and the others are a swipe away, the hours staying at the left. Everything a computer's Week does works by touch: tap to see the times, double-tap to open, a long press to carry a thing to another hour or day (the view moves on near its edges), a tap on an empty stretch for a new event. A tablet shows the whole week when its seven days fit."
 msgstr "Sur un petit écran, **Jour** montre un jour aux heures plus hautes ; balayez-le de côté pour aller au jour suivant ou à celui d’avant. **Semaine** est un agenda comme sur un ordinateur, les heures de haut en bas et les jours de gauche à droite : trois jours s’affichent à la fois, aujourd’hui d’abord, et les autres sont à un balayage, les heures restant à gauche. Tout ce que fait la Semaine d’un ordinateur se fait au doigt : touchez pour voir les heures, touchez deux fois pour ouvrir, un appui long pour porter une chose à une autre heure ou un autre jour (la vue avance près de ses bords), un toucher sur un moment vide pour un nouvel événement. Une tablette montre toute la semaine quand ses sept jours y tiennent."
 
 #. paragraph
-#: docs/guide/agenda.md:318
+#: docs/guide/agenda.md:319
 msgid "On Android, Sioul syncs your calendars itself and keeps its own copy of them: the device's own calendar app shows the same events only through its own sync (DAVx⁵, say). Reminders come while Sioul is closed: Sioul hands the coming ones to Android ahead of time, and Android wakes it at each one's time, so that Sioul checks the event still stands. Sioul's agenda card on the home screen (\"Sioul — Agenda\") lists your coming events, and the dates asked of you at the head of their days (a form asked for, a last day for notice, a paper's last valid day, a payment), with the time left; with **Details on the home screen** off, it shows the events' times without their titles, and each date by its kind alone (\"A date asked\") ([Settings](settings.md#display)). The card follows your hours, not what you ticked in **Agendas**: a work agenda's events are not on it outside your working hours, and a calendar kept hidden on the device never is, nor another person's agenda. An event's own alarms ring in the device's own calendar app when one syncs agendas there, never also in Sioul; with none, Sioul rings them, as before; Sioul says once which ([Notifications](notifications.md#to-know-or-to-do)). Sioul's own reminder before an event (the time to leave) rings in Sioul alone."
 msgstr "Sous Android, Sioul synchronise lui-même vos agendas et en garde sa propre copie : l’application d’agenda de l’appareil ne montre les mêmes événements que par sa propre synchronisation (DAVx⁵, par exemple). Les rappels viennent même quand Sioul est fermé : Sioul confie à l’avance les prochains à Android, qui le réveille à l’heure de chacun, pour qu’il vérifie que l’événement tient toujours. La carte d’agenda de Sioul sur l’écran d’accueil (« Sioul — Agenda ») liste vos prochains événements, et les dates qu’on vous demande en tête de leur jour (un formulaire demandé, un dernier jour pour résilier, le dernier jour de validité d’un papier, un paiement), avec le temps qui reste ; avec **Détails sur l’écran d’accueil** désactivé, elle montre l’heure des événements sans leur titre, et chaque date par son seul type (« Une date demandée ») ([Paramètres](settings.md#display)). La carte suit vos heures, pas ce que vous cochez dans **Agendas** : les événements d’un agenda de travail n’y sont pas en dehors de vos heures de travail, et un agenda gardé caché sur l’appareil n’y est jamais, ni l’agenda d’une autre personne. Les alarmes propres à un événement sonnent dans l’application d’agenda de l’appareil quand l’une y synchronise des agendas, jamais aussi dans Sioul ; sans elle, Sioul les fait sonner, comme avant ; Sioul dit une fois laquelle des deux ([Les notifications](notifications.md#to-know-or-to-do)). Le rappel de Sioul avant un événement (l’heure de partir) ne sonne que dans Sioul."
 
 #. heading
-#: docs/guide/agenda.md:320
+#: docs/guide/agenda.md:321
 msgid "The Agenda settings"
 msgstr "Les réglages de l’agenda"
 
 #. paragraph
-#: docs/guide/agenda.md:322
+#: docs/guide/agenda.md:323
 msgid "The ⚙ at the top of the page. In its panel, **Your agendas**, **Your availability** and **Conflicts** come first. A calendar or a list is renamed, recoloured and removed in its **Details…** in **Your agendas** (**Remove** removes it whole, a copy kept); a list that takes tasks alone also in the Tasks page's ⚙, **Task lists**. One you can only read says so, and is never offered for a new event. Each takes events, tasks or both, as your server says: the agenda shows the calendars that take events, the Tasks page the lists that take tasks; one that takes both shows in both, and says \"events and tasks\" wherever it is offered. The time zone the agenda shows is in [Settings ▸ Hours](settings.md#hours), since every page says times by it."
 msgstr "Le ⚙ en haut de la page. Dans son panneau, **Vos agendas**, **Vos disponibilités** et **Conflits** viennent en premier. Un agenda ou une liste se renomme, change de couleur et se supprime dans ses **Détails…** dans **Vos agendas** (**Supprimer** le supprime en entier, une copie gardée) ; une liste qui ne prend que des tâches aussi dans le ⚙ de la page Tâches, **Listes de tâches**. Celui que vous pouvez seulement lire le dit, et n’est jamais proposé pour un nouvel événement. Chacun prend des événements, des tâches ou les deux, comme le dit votre serveur : l’agenda montre ceux qui prennent des événements, la page Tâches les listes qui prennent des tâches ; un agenda qui prend les deux est dans les deux, et dit « événements et tâches » partout où il est proposé. Le fuseau horaire que montre l’agenda est dans [Paramètres ▸ Heures](settings.md#hours), puisque chaque page dit les heures selon lui."
 
 #. item
-#: docs/guide/agenda.md:324
+#: docs/guide/agenda.md:325
 msgid "**New events go into**: the calendar a new event is put in; until you choose, the first one that takes events."
 msgstr "**Les nouveaux événements vont dans** : l’agenda où va un nouvel événement ; tant que vous ne choisissez pas, le premier qui prend des événements."
 
 #. item
-#: docs/guide/agenda.md:325
+#: docs/guide/agenda.md:326
 msgid "**Time kept between two events**: 0 at first. Closer than this, two events are tight, never at the same time."
 msgstr "**Temps gardé entre deux événements** : 0 au début. Plus proches que cela, deux événements sont serrés, jamais en même temps."
 
 #. item
-#: docs/guide/agenda.md:326
+#: docs/guide/agenda.md:327
 msgid "**Your agendas**: every agenda at a glance: whose, what for, when it reaches you, what you may do with it, whether it counts as busy time, who sees it, when it was synced ([Several agendas](#several-agendas)); new agendas, their names, colours, removal and who sees them ([Your agendas on their servers](#agendas-on-their-servers))."
 msgstr "**Vos agendas** : chaque agenda d’un coup d’œil : à qui, pour quoi, quand il vous atteint, ce que vous pouvez en faire, s’il compte comme temps occupé, qui le voit, quand il a été synchronisé ([Plusieurs agendas](#several-agendas)) ; les nouveaux agendas, leurs noms, leurs couleurs, leur suppression et qui les voit ([Vos agendas sur leurs serveurs](#agendas-on-their-servers))."
 
 #. item
-#: docs/guide/agenda.md:327
+#: docs/guide/agenda.md:328
 msgid "**Your availability**, shown once Sioul syncs the calendars of one of your accounts: what you give of your time, and to whom ([Your availability](#your-availability))."
 msgstr "**Vos disponibilités**, affichées dès que Sioul synchronise les agendas d’un de vos comptes : ce que vous donnez de votre temps, et à qui ([Vos disponibilités](#your-availability))."
 
 #. item
-#: docs/guide/agenda.md:328
+#: docs/guide/agenda.md:329
 msgid "**Conflicts**: which agendas are compared beyond the rule, a box for each pair ([Two events at once](#two-events-at-once))."
 msgstr "**Conflits** : quels agendas sont comparés au-delà de la règle, une case pour chaque paire ([Deux événements en même temps](#two-events-at-once))."
 
 #. item
-#: docs/guide/agenda.md:329
+#: docs/guide/agenda.md:330
 msgid "**The day starts at**: the hour the day and week views start on when neither your nights (set in [Settings ▸ Hours](settings.md#hours)) nor your hours say otherwise."
 msgstr "**La journée commence à** : l’heure à laquelle commencent les vues du jour et de la semaine quand ni vos nuits (réglées dans [Paramètres ▸ Heures](settings.md#hours)) ni vos heures ne disent autre chose."
 
 #. item
-#: docs/guide/agenda.md:330
+#: docs/guide/agenda.md:331
 msgid "**A new event lasts**: 30 minutes at first; how long a new event is, made from the timeline's **+** or with **New event**."
 msgstr "**Un nouvel événement dure** : 30 minutes au début ; la durée d’un nouvel événement, créé avec le **+** de la ligne du temps ou avec **Nouvel événement**."
 
 #. item
-#: docs/guide/agenda.md:331
+#: docs/guide/agenda.md:332
 msgid "**Before an event**: a quiet reminder this long before each event that takes your time: none, 5, 10, 15 (unless you change it) or 30 minutes, 1 or 2 hours. It is counted before the event's time to get ready and get there: an event at 14:00 with 30 minutes to get there is reminded at 13:15. Each event may say its own: **Remind**, in its form and in its details ([Reminders](#reminders)). Not for whole days, events that leave you free (an outing still says when to leave), nor calendars you only read. On Android, the setting says whether the system lets these reminders come on time. An event's own alarms are told at their time; one within five minutes of Sioul's reminder is told once. The evening before an event, nothing: the Porch and the agenda show tomorrow."
 msgstr "**Avant un événement** : un rappel discret, tant de temps avant chaque événement qui prend votre temps : aucun, 5, 10, 15 (sauf si vous le changez) ou 30 minutes, 1 ou 2 heures. Il est compté avant le temps de se préparer et d’y aller : un événement à 14:00 avec 30 minutes pour y aller est rappelé à 13:15. Chaque événement peut dire le sien : **Rappel**, dans son formulaire et dans ses détails ([Les rappels](#reminders)). Pas pour les journées entières, les événements qui vous laissent libre (une sortie dit toujours quand partir), ni pour les agendas que vous lisez seulement. Sur Android, le réglage dit si le système laisse ces rappels venir à l’heure. Les alarmes d’un événement sont dites à leur heure ; celle qui tombe à moins de cinq minutes du rappel de Sioul est dite une fois. La veille d’un événement, rien : le Porche et l’agenda montrent le lendemain."
 
 #. item
-#: docs/guide/agenda.md:332
+#: docs/guide/agenda.md:333
 msgid "**Suggest addresses as you type**: on at first; what you type in a place is then also sent to the Base Adresse Nationale (your region France) or to Photon, to suggest addresses ([Addresses as you type](#addresses-as-you-type))."
 msgstr "**Suggérer des adresses pendant la saisie** : activé au début ; ce que vous tapez dans un lieu part alors aussi vers la Base Adresse Nationale (votre région en France) ou vers Photon, pour suggérer des adresses ([Des adresses pendant la saisie](#addresses-as-you-type))."
 
 #. paragraph
-#: docs/guide/agenda.md:334
+#: docs/guide/agenda.md:335
 msgid "**An event's calendar**: its editor says which calendar it is in, and **Calendar** moves it to another you can write to, of any account, on Android too: written there first, then taken out of the first, never twice and never lost, even when Sioul stops in between; your server gets both at the next sync. If the event changed in its old calendar before your move reached the server, the move holds, and what changed there is among the earlier versions, said once. An event filed by mistake in a calendar of this device's own reaches your other devices once moved to your server's. A calendar of this device's own that your sharing does not carry stays here: its events' editor says \"Only on this computer\" (or phone), which is why such an event shows on one device and not the other. A server's calendar is on every device that has its account."
 msgstr "**L’agenda d’un événement** : son éditeur dit dans quel agenda il est, et **Agenda** le déplace vers un autre où vous pouvez écrire, de n’importe quel compte, sur Android aussi : écrit d’abord là-bas, puis retiré du premier, jamais en double et jamais perdu, même si Sioul s’arrête entre les deux ; votre serveur reçoit les deux à la synchronisation suivante. Si l’événement a changé dans son ancien agenda avant que votre déplacement atteigne le serveur, le déplacement tient, et ce qui a changé là-bas est parmi les versions précédentes, dit une fois. Un événement rangé par erreur dans un agenda propre à cet appareil rejoint vos autres appareils une fois déplacé dans celui de votre serveur. Un agenda propre à cet appareil que votre partage ne transporte pas reste ici : l’éditeur de ses événements dit « Seulement sur cet ordinateur » (ou téléphone), et c’est pourquoi un tel événement s’affiche sur un appareil et pas sur l’autre. Un agenda d’un serveur est sur chaque appareil qui a son compte."
 
 #. heading
-#: docs/guide/agenda.md:336
+#: docs/guide/agenda.md:337
 msgid "Where events live"
 msgstr "Où vivent les événements"
 
 #. paragraph
-#: docs/guide/agenda.md:338
+#: docs/guide/agenda.md:339
 msgid "On your calendar server, as standard CalDAV events: your phone and other programs see them. Times keep their time zone and show in yours. An event on another clock than yours says both its times in the lists, in its card and on the home screen's card (\"16:00 – 17:00 here · 15:00 – 16:00 UTC\"); the Day and the Week draw it at its time here. Editing in Sioul changes only what you changed: a guest list, an alarm or another program's fields stay as they were. What you set in Sioul (Before and After, **Remind**, what the event asks of you) is written into the event itself, so it follows the event to your other devices; your server and your other apps can read it, as they read the event."
 msgstr "Sur votre serveur d’agenda, en événements CalDAV standard : votre téléphone et les autres programmes les voient. Les heures gardent leur fuseau horaire et s’affichent dans le vôtre. Un événement sur une autre horloge que la vôtre dit ses deux heures dans les listes, dans sa fiche et sur la carte de l’écran d’accueil (« 16:00 – 17:00 ici · 15:00 – 16:00 UTC ») ; le Jour et la Semaine le dessinent à son heure ici. Modifier dans Sioul ne change que ce que vous avez changé : la liste des personnes invitées, une alarme ou les champs d’un autre programme restent tels qu’ils étaient. Ce que vous réglez dans Sioul (Avant et Après, **Rappel**, ce que l’événement vous demande) est écrit dans l’événement lui-même : il le suit sur vos autres appareils, et votre serveur et vos autres applications peuvent le lire, comme ils lisent l’événement."
 
 #. paragraph
-#: docs/guide/agenda.md:340
+#: docs/guide/agenda.md:341
 msgid "Google calendars are made, renamed, recoloured, removed and shared from Sioul through Google's Calendar API; a key of your own needs that API turned on ([Accounts](accounts.md)), and Sioul says so when it is not."
 msgstr "Les agendas Google se créent, se renomment, changent de couleur, se suppriment et se partagent depuis Sioul, par l’API Calendar de Google ; une clé à vous demande que cette API soit activée ([Comptes](accounts.md)), et Sioul le dit quand elle ne l’est pas."
 
 #. paragraph
-#: docs/guide/agenda.md:342
+#: docs/guide/agenda.md:343
 msgid "**How far back mail and the agenda reach** is set at the top of [Accounts](accounts.md#your-accounts)."
 msgstr "**Jusqu’où remontent les courriels et l’agenda** se règle en haut de [Comptes](accounts.md#your-accounts)."
 
 #. paragraph
-#: docs/guide/agenda.md:344
+#: docs/guide/agenda.md:345
 msgid "Health's own day and week drawn in time, and Tasks' **The day**, are this agenda now: Health keeps its day as a list, and its **The week, in the agenda** opens the agenda's Week; Tasks' **The day** is the agenda's Day itself, in its own tab (its cards, its drags and its \"+\" as here, without the switch to the other ways), and its **Now** has a link to it."
 msgstr "Le jour et la semaine de Santé dessinés dans le temps, et **La journée** de Tâches, sont cet agenda désormais : Santé garde sa journée en liste, et son bouton **La semaine, dans l’agenda** ouvre la Semaine de l’agenda ; **La journée** de Tâches est le Jour de l’agenda lui-même, dans son propre onglet (ses cartes, ses glissements et son « + » comme ici, sans le choix des autres vues), et son **Maintenant** y mène par un lien."
 
 #. heading
-#: docs/guide/agenda.md:346
+#: docs/guide/agenda.md:347
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. paragraph
-#: docs/guide/agenda.md:348
+#: docs/guide/agenda.md:349
 msgid "Changing one occurrence's title or place (its time moves by hand) is planned. Not built either: sharing an agenda from a server other than Nextcloud and Google; exporting `.ics` files; more than one reminder of Sioul's for an event."
 msgstr "Changer le titre ou le lieu d’une seule occurrence (son heure se déplace à la main) est prévu. Pas encore là non plus : partager un agenda d’un autre serveur que Nextcloud et Google ; exporter des fichiers `.ics` ; plus d’un rappel de Sioul pour un événement."
 
 #. heading
-#: docs/guide/agenda.md:350
+#: docs/guide/agenda.md:351
 msgid "Going further"
 msgstr "Pour aller plus loin"
 
 #. item
-#: docs/guide/agenda.md:352
+#: docs/guide/agenda.md:353
 msgid "**Repeating events made elsewhere** keep their rule, however rich (\"every other Monday and Wednesday\", \"the first Monday of the month\"): changing their title in Sioul leaves the rule whole. Sioul's own form makes every so many days, weeks, months or years, until a day or for a number of times, and pausing during your vacations and holidays ([A series that ends, and pauses](#series-that-end-and-pause))."
 msgstr "**Les événements répétés faits ailleurs** gardent leur règle, si riche soit-elle (« un lundi et un mercredi sur deux », « le premier lundi du mois ») : changer leur titre dans Sioul laisse la règle entière. Le formulaire de Sioul fait tous les n jours, toutes les n semaines, tous les n mois ou tous les n ans, jusqu’à un jour ou un nombre de fois, en pause pendant vos vacances et les jours fériés ([Une série qui finit, et qui fait une pause](#series-that-end-and-pause))."
 
 #. item
-#: docs/guide/agenda.md:353
+#: docs/guide/agenda.md:354
 msgid "**Time zones**: an event written in another time zone keeps it and shows in yours, its time there beside; Sioul writes new events in the zone your agenda shows, unless its form's **Time zone** says another clock."
 msgstr "**Les fuseaux horaires** : un événement écrit dans un autre fuseau le garde et s’affiche dans le vôtre, son heure là-bas à côté ; Sioul écrit les nouveaux événements dans le fuseau que montre votre agenda, sauf si le **Fuseau horaire** de son formulaire dit une autre horloge."
 
 #. item
-#: docs/guide/agenda.md:354
+#: docs/guide/agenda.md:355
 msgid "**An event made after its reminder's time** is not reminded: you have just seen it."
 msgstr "**Un événement créé après l’heure de son rappel** n’est pas rappelé : vous venez de le voir."
 
 #. item
-#: docs/guide/agenda.md:355
+#: docs/guide/agenda.md:356
 msgid "**A calendar file in a message**: an `.ics` that a message carries goes into your calendar with **Add to my calendar**."
 msgstr "**Un fichier d’agenda dans un courriel** : un `.ics` que porte un courriel va dans votre agenda avec **Ajouter à mon agenda**."
 
 #. item
-#: docs/guide/agenda.md:356
+#: docs/guide/agenda.md:357
 msgid "**Two calendars, one event**: the same event in two of your calendars (the same UID at the same start) is not taken for two events at once."
 msgstr "**Deux agendas, un seul événement** : le même événement dans deux de vos agendas (le même UID au même début) n’est pas pris pour deux événements en même temps."
 
 #. item
-#: docs/guide/agenda.md:357
+#: docs/guide/agenda.md:358
 msgid "**Categories' icons and colours**: the categories events and tasks share, each with an icon before its name and a colour if you want one (**Icon and colour…**, the same block as Mail's topics and Tasks' categories). An event's categories show on its card and in the rows of **What comes** and the **Month**, each with its look."
 msgstr "**Icônes et couleurs des catégories** : les catégories que partagent les événements et les tâches, chacune avec une icône avant son nom et une couleur si vous en voulez une (**Icône et couleur…**, le même bloc que pour les thèmes du courrier et les catégories des tâches). Les catégories d’un événement s’affichent sur sa fiche et dans les rangées de **Ce qui vient** et du **Mois**, chacune avec son allure."
 
 #. heading
-#: docs/guide/agenda.md:359
+#: docs/guide/agenda.md:360
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/agenda.md:361
+#: docs/guide/agenda.md:362
 msgid "People keep several calendars, one for each part of their life or each person they share it with, so as to show each one what concerns them (Thayer et al. 2012). So each agenda says whose it is and what it is for, and one choice, **Agendas**, decides what every view shows."
 msgstr "On tient plusieurs agendas, un pour chaque part de sa vie ou chaque personne avec qui on la partage, pour montrer à chacune ce qui la concerne (Thayer et al. 2012). Aussi chaque agenda dit à qui il est et à quoi il sert, et un seul choix, **Agendas**, décide de ce que montre chaque vue."
 
 #. paragraph
-#: docs/guide/agenda.md:363
+#: docs/guide/agenda.md:364
 msgid "A full view is for managing, so it hides nothing; only the calm tab, What comes, follows your hours. This is a design rule of Sioul's, not a finding: opening the agenda in the evening and not seeing tomorrow's plan is the more stressful."
 msgstr "Une vue complète sert à gérer, aussi ne cache-t-elle rien ; seul l’onglet calme, Ce qui vient, suit vos heures. C’est une règle de conception de Sioul, pas un résultat : ouvrir l’agenda le soir sans y voir le plan du lendemain inquiète davantage."
 
 #. paragraph
-#: docs/guide/agenda.md:365
+#: docs/guide/agenda.md:366
 msgid "What matters about two events at once is you, needed in two places. Couples argued over clashes that neither had looked for (\"You didn't look at my calendar\", Thayer et al. 2012), and family plans break when something changes (Davidoff, Zimmerman & Dey 2010). So Sioul compares what needs you, shows a conflict where you look, and says it once when someone else's change made it."
 msgstr "Ce qui compte, dans deux événements en même temps, c’est vous, à deux endroits à la fois. Des couples se disputaient pour des chevauchements que ni l’un ni l’autre n’avait vus venir (« Tu n’as pas regardé mon agenda », Thayer et al. 2012), et les plans d’une famille cassent quand quelque chose change (Davidoff, Zimmerman & Dey 2010). Aussi Sioul compare ce qui a besoin de vous, montre un conflit là où vous regardez, et le dit une fois quand c’est le changement de quelqu’un d’autre qui l’a fait."
 
 #. paragraph
-#: docs/guide/agenda.md:367
+#: docs/guide/agenda.md:368
 msgid "The heaviest part of running a family is noticing, planning and reminding, more than doing. In the studies, mothers did most of the anticipating and the checking, while deciding was shared more evenly (Daminger 2019); mothers counted explaining things to others as work in itself (Robertson et al. 2019); and in 41 of 44 families the mother kept the family calendar and reminded the others (Neustaedter, Brush & Greenberg 2009). Carrying it all in one's head costs (Offer 2014), and so does feeling solely responsible (Ciciolla & Luthar 2019). So when a parent takes a child's event, its reminders, its time to get there and its follow-up go with it, and the details stay in one place, the child's agenda."
 msgstr "Le plus lourd, dans la vie d’une famille, c’est de remarquer, de prévoir et de rappeler, plus que de faire. Dans les études, les mères faisaient l’essentiel de l’anticipation et des vérifications, quand les décisions étaient plus partagées (Daminger 2019) ; elles comptaient le fait d’expliquer les choses aux autres comme un travail en soi (Robertson et al. 2019) ; et dans 41 familles sur 44, la mère tenait l’agenda familial et faisait les rappels aux autres (Neustaedter, Brush & Greenberg 2009). Porter tout cela en tête coûte (Offer 2014), et se sentir l’unique responsable aussi (Ciciolla & Luthar 2019). Aussi, quand un parent prend l’événement d’un enfant, ses rappels, son temps pour y aller et sa suite vont avec, et les détails restent à un seul endroit, l’agenda de l’enfant."
 
 #. paragraph
-#: docs/guide/agenda.md:369
+#: docs/guide/agenda.md:370
 msgid "Eve Rodsky's *Fair Play* (2019) gives each recurring task one holder, from noticing it is due to doing it, since handing over only the doing leaves the other person managing it. So a parent can keep a kind of thing, such as a child's dentist, and the next appointment to book comes back to them."
 msgstr "*Fair Play*, d’Eve Rodsky (2019), confie chaque tâche qui revient à une seule personne, du moment où l’on remarque qu’elle est due jusqu’à ce qu’elle soit faite, car ne confier que le faire laisse l’autre tout organiser. Aussi un parent peut garder un type de choses, comme le dentiste d’un enfant, et le prochain rendez-vous à prendre lui revient."
 
 #. paragraph
-#: docs/guide/agenda.md:371
+#: docs/guide/agenda.md:372
 msgid "Most separated parents run their days side by side rather than together (Maccoby & Mnookin 1992; Amato, Kane & James 2011), and in conflict, messages can be used to withhold and to control (Ganong et al. 2012). So nothing enters another parent's agenda until they accept it; Sioul keeps who took what and when, never when something was read; and a parent who uses another calendar receives a standard invitation, which you send yourself."
 msgstr "La plupart des parents séparés mènent leurs journées côte à côte plutôt qu’ensemble (Maccoby & Mnookin 1992 ; Amato, Kane & James 2011), et dans le conflit les messages peuvent servir à retenir et à contrôler (Ganong et al. 2012). Aussi rien n’entre dans l’agenda d’un autre parent avant qu’il l’accepte ; Sioul garde qui a pris quoi et quand, jamais quand quelque chose a été lu ; et un parent qui utilise un autre agenda reçoit une invitation ordinaire, que vous envoyez vous-même."
 
 #. paragraph
-#: docs/guide/agenda.md:373
+#: docs/guide/agenda.md:374
 msgid "The page of who does what shows no totals per parent. Co-parenting apps' records \"may encourage petty account-keeping\" (Relationships Australia Victoria 2024), and keeping a tally of each one's part is how people behave in an exchange, and what they avoid with those close to them (Clark 1984). Each item says who takes it, and since when: that is the tracking."
 msgstr "La page de qui fait quoi ne montre aucun total par parent. Les relevés des applications de coparentalité « peuvent encourager une comptabilité mesquine » (Relationships Australia Victoria 2024), et tenir le compte de la part de chacun est ce qu’on fait dans un échange, et ce qu’on évite avec ses proches (Clark 1984). Chaque ligne dit qui la prend, et depuis quand : c’est cela, le suivi."
 
 #. paragraph
-#: docs/guide/agenda.md:375
+#: docs/guide/agenda.md:376
 msgid "An agenda shared with you to show when someone is busy stays yours to read. \"A shared calendar may set the expectation that co-parents have the right to monitor each other's movements\" (Relationships Australia Victoria 2024), and people keep separate calendars so as not to open their whole lives to scrutiny (Thayer et al. 2012). So its busy times show only to you, as plain bands without titles, and Sioul never shares them again, exports them or gives them to an agent."
 msgstr "Un agenda partagé avec vous pour savoir quand quelqu’un est pris ne se lit que chez vous. « Un agenda partagé peut laisser croire que les coparents ont le droit de surveiller les allées et venues l’un de l’autre » (Relationships Australia Victoria 2024), et l’on tient des agendas séparés pour ne pas ouvrir toute sa vie aux regards (Thayer et al. 2012). Aussi ses heures occupées ne se montrent qu’à vous, en simples bandes sans titres, et Sioul ne les partage jamais à nouveau, ne les exporte pas et ne les donne à aucun agent."
 
 #. paragraph
-#: docs/guide/agenda.md:377
+#: docs/guide/agenda.md:378
 msgid "When you share your own, a bare \"busy\" can read as secrecy between partners: 26 of 30 people in one study found it suspect (Thayer et al. 2012). So your blocks say \"Busy\" at first, and you may add a word to them for a partner."
 msgstr "Quand vous partagez les vôtres, un simple « occupé » peut passer pour un secret entre partenaires : 26 personnes sur 30, dans une étude, le trouvaient suspect (Thayer et al. 2012). Aussi vos créneaux disent « Occupé » au début, et vous pouvez y ajouter un mot pour un ou une partenaire."
 
 #. paragraph
-#: docs/guide/agenda.md:379
+#: docs/guide/agenda.md:380
 msgid "Servers already know when you are busy, and keep it up to date without anyone's app running: Google, Nextcloud, Fastmail and booking pages each show it to one kind of audience. A copy kept by an app is only as fresh as the last device that ran it. So Sioul uses your server's own way first, keeps a copy only where none fits, and lets each of your devices keep it only from the freshest view, so that a phone back after a day away never writes older blocks over newer ones."
 msgstr "Les serveurs connaissent déjà vos heures prises, et les tiennent à jour sans qu’aucune application tourne : Google, Nextcloud, Fastmail et les pages de rendez-vous les montrent chacun à un public. Une copie tenue par une application n’est à jour que du dernier appareil qui l’a fait tourner. Aussi Sioul prend d’abord la façon de votre serveur, ne garde une copie que là où aucune ne convient, et ne laisse chacun de vos appareils la tenir que d’après la vue la plus fraîche : un téléphone revenu après un jour d’absence n’écrit jamais de vieux créneaux sur de plus récents."
 
 #. paragraph
-#: docs/guide/agenda.md:381
+#: docs/guide/agenda.md:382
 msgid "Busy times say more than they seem to. A block every week at the same hour can say therapy without a title, and data that reveal health by deduction count as health data in EU law (CJEU, C-184/20, 2022); a week away on a public link says the home is empty (Cohen & Felson 1979). So the wider the audience, the coarser the view, anything about health says \"Busy\", and the reader sees a day at most, never when your devices last ran."
 msgstr "Les heures prises en disent plus qu’il n’y paraît. Un créneau chaque semaine à la même heure peut dire une thérapie sans titre, et les données qui révèlent la santé par déduction comptent comme des données de santé en droit européen (CJUE, C-184/20, 2022) ; une semaine d’absence sur un lien public dit que la maison est vide (Cohen & Felson 1979). Aussi plus le public est large, plus la vue est grossière, ce qui touche à la santé dit « Occupé », et le lecteur voit au plus un jour, jamais l’heure à laquelle vos appareils ont tourné."
 
 #. paragraph
-#: docs/guide/agenda.md:383
+#: docs/guide/agenda.md:384
 msgid "An address leaves your device only when you ask for something only a server can give. A map's place is looked up once you press **Map**, and kept, because OpenStreetMap's geocoder asks applications to send only what a person asked for, one request a second at most, and forbids searching as you type (its [usage policy](https://operations.osmfoundation.org/policies/nominatim/)). When it finds nothing, as with a venue's name before its street, the address is asked once of the Base Adresse Nationale (in France), then of Photon, which tolerate words they don't know, as a map app's own search does: the map then shows the street; the map's tiles are those in view only, never fetched ahead, as its [tile policy](https://operations.osmfoundation.org/policies/tiles/) asks. Suggestions as you type go to services made for it, the Base Adresse Nationale and Photon, with what you typed alone, and can be turned off. The way there opens in the app you chose for maps: Sioul hands it the place, and keeps nothing of the trip."
 msgstr "Une adresse ne quitte votre appareil que quand vous demandez ce que seul un serveur peut donner. Le lieu d’une carte est cherché une fois que vous appuyez sur **Carte**, puis gardé, parce que le géocodeur d’OpenStreetMap demande aux applications de n’envoyer que ce qu’une personne a demandé, une requête par seconde au plus, et interdit la recherche pendant la saisie (sa [politique d’usage](https://operations.osmfoundation.org/policies/nominatim/), en anglais). Quand il ne trouve rien, comme avec le nom d’un lieu avant sa rue, l’adresse est demandée une fois à la Base Adresse Nationale (en France), puis à Photon, qui tolèrent les mots qu’ils ne connaissent pas, comme la recherche d’une application de cartes : la carte montre alors la rue ; les tuiles de la carte sont seulement celles que l’on voit, jamais chargées d’avance, comme le demande sa [politique des tuiles](https://operations.osmfoundation.org/policies/tiles/). Les suggestions pendant la saisie vont à des services faits pour cela, la Base Adresse Nationale et Photon, avec ce que vous avez tapé seul, et se coupent. Le chemin s’ouvre dans l’application de cartes que vous avez choisie : Sioul lui passe le lieu, et ne garde rien du trajet."
 
 #. paragraph
-#: docs/guide/agenda.md:385
+#: docs/guide/agenda.md:386
 msgid "An invitation is sent by your calendar's server or by you, never by both. A server that schedules meetings itself (RFC 6638) emails your guests when it receives the meeting, but only for the addresses it knows you by, which Sioul counts as yours too; in a calendar someone shared with you it depends on the server's version (Nextcloud from version 30 schedules for you there, its sources show; 29 does not), so Sioul leaves such a meeting made elsewhere as it is there; another server sends nothing. Who tells a guest is a property of the meeting, kept in its file beside each guest: a guest marked as yours to tell (RFC 6638's `SCHEDULE-AGENT=CLIENT`) hears from your drafts, and no server sends them anything; one not so marked hears from the server. Sioul never changes that mark on a guest already invited: marked afterwards, a server cancels the meeting for them; unmarked, nobody tells them again. Sioul asks your server once a day whether it sends invitations, and keeps its last clear answer: a passing error changes nothing. Only your own act in Sioul's window writes a meeting you organise: AI agents, the command line and the sync never can, since every change to it reaches your guests. Your server sends the whole meeting it keeps to every guest it tells, so the meeting holds none of Sioul's own lines nor addresses, and what is yours about it stays in your own files; what other apps wrote there stays theirs. Your drafts carry only what an invitation needs (RFC 5546), by a list of what may go rather than of what may not. A guest whose message never left hears nothing of a change taken back, and one who heard it hears the change back as a later version (RFC 5546's SEQUENCE)."
 msgstr "Une invitation est envoyée par le serveur de votre agenda ou par vous, jamais par les deux. Un serveur qui planifie lui-même les réunions (RFC 6638) écrit à vos invités quand il reçoit la réunion, mais seulement pour les adresses par lesquelles il vous connaît, que Sioul compte aussi comme les vôtres ; dans un agenda qu’une autre personne a partagé avec vous, cela dépend de la version du serveur (Nextcloud y planifie pour vous depuis la version 30, ses sources le montrent ; la 29 non), aussi Sioul y laisse telle quelle une réunion faite ailleurs ; un autre serveur n’envoie rien. Qui prévient un invité est une propriété de la réunion, gardée dans son fichier à côté de chaque invité : un invité marqué comme étant à vous de prévenir (le `SCHEDULE-AGENT=CLIENT` de la RFC 6638) l’apprend par vos brouillons, et aucun serveur ne lui envoie rien ; un invité non marqué l’apprend par le serveur. Sioul ne change jamais cette marque sur un invité déjà invité : marqué après coup, un serveur lui annule la réunion ; démarqué, plus personne ne le prévient. Sioul demande une fois par jour à votre serveur s’il envoie les invitations, et garde sa dernière réponse claire : une erreur passagère ne change rien. Seul votre propre geste dans la fenêtre de Sioul écrit une réunion que vous organisez : les agents d’IA, la ligne de commande et la synchronisation ne le peuvent jamais, puisque chaque changement atteint vos invités. Votre serveur envoie la réunion entière qu’il garde à chaque invité qu’il prévient, aussi la réunion ne tient aucune des lignes ni des adresses propres à Sioul, et ce qui est à vous reste dans vos propres fichiers ; ce que d’autres applications y ont écrit reste à elles. Vos brouillons ne portent que ce qu’il faut à une invitation (RFC 5546), par une liste de ce qui peut partir plutôt que de ce qui ne le peut pas. Un invité dont le message n’est jamais parti n’apprend rien d’un changement repris, et celui qui l’a appris apprend le retour en arrière comme une version plus récente (le SEQUENCE de la RFC 5546)."
 
 #. paragraph
-#: docs/guide/agenda.md:387
+#: docs/guide/agenda.md:388
 msgid "A meal or a nap had early moves, and that is all Sioul keeps of it. Recording whether a meal was eaten helps within a treatment that a clinician guides, but is linked to harm as general tracking, and counts or \"missed\" messages feed the shame and the all-or-nothing thinking that keep eating difficulties going (the [meal and sleep prompts research](../dev/research/meal-prompts.md), criteria 17, 18 and 20). So **Had it** keeps a time, never a tick, and no day says what it lacked."
 msgstr "Un repas ou une sieste déjà fait se déplace, et c’est tout ce que Sioul en garde. Noter si un repas a été pris aide au sein d’un traitement que guide un soignant, mais est lié à des torts comme suivi général, et les comptes ou les messages de « manqué » nourrissent la honte et la pensée du tout ou rien qui entretiennent les difficultés avec l’alimentation ([la recherche sur les rappels de repas et de sommeil (en anglais)](../dev/research/meal-prompts.md), critères 17, 18 et 20). Aussi **Déjà fait** garde une heure, jamais une coche, et aucun jour ne dit ce qui lui a manqué."
 
 #. paragraph
-#: docs/guide/agenda.md:389
+#: docs/guide/agenda.md:390
 msgid "A day picked with the pointer no longer leaves an hour to type, and a day typed needs no pointer for its hour. The field stays for whoever types, and one click away the hours and the minutes by fives are all in view, with nothing to drag or scroll on a computer. No study compares ways of setting a time, so this arrangement is an inference: it rests on WCAG 2.2, which asks that nothing need dragging (2.5.7) and that targets measure 24 pixels at least (2.5.8), and which is a floor, not a measure of speed. No evidence supports an analog clock face for time blindness either: the one trial near the question tested training and devices together, in children, and never set analog against digital (Wennberg et al. 2018)."
 msgstr "Un jour choisi au pointeur ne laisse plus une heure à taper, et un jour tapé n’a plus besoin du pointeur pour son heure. Le champ reste pour qui tape, et à un clic de là les heures et les minutes de cinq en cinq sont toutes en vue, sans rien à faire glisser ni à faire défiler sur un ordinateur. Aucune étude ne compare les façons de régler une heure : cette disposition est donc une déduction. Elle s’appuie sur les WCAG 2.2, qui demandent que rien n’exige de glisser (2.5.7) et que les cibles mesurent au moins 24 pixels (2.5.8), et qui sont un plancher, pas une mesure de vitesse. Aucune preuve ne soutient non plus un cadran à aiguilles pour la cécité temporelle : le seul essai proche de la question testait ensemble un entraînement et des appareils, chez des enfants, et n’a jamais opposé l’analogique au numérique (Wennberg et al. 2018)."
 
 #. paragraph
-#: docs/guide/agenda.md:391
+#: docs/guide/agenda.md:392
 msgid "A task tied to one time of a repeating event writes nothing into the event: a server tells every guest of any change to a meeting (RFC 6638), and a calendar you only read could not take it. No standard names one time in a tie (RFC 5545, RFC 9253), so the task carries it ([A task before an event](tasks.md#a-task-before-an-event))."
 msgstr "Une tâche liée à une date d’un événement répété n’écrit rien dans l’événement : un serveur dit à chaque invité tout changement d’une réunion (RFC 6638), et un agenda que vous lisez seulement ne pourrait pas le prendre. Aucune norme ne nomme une date dans un lien (RFC 5545, RFC 9253) : la tâche le porte ([Une tâche avant un événement](tasks.md#a-task-before-an-event))."
 
 #. paragraph
-#: docs/guide/agenda.md:393
+#: docs/guide/agenda.md:394
 msgid "A calendar subscribed by its address is read by each device by itself, and its address travels with your settings, in clear within the sealed sharing: these are class periods and holidays, not secrets, and re-typing a long address on every device would be the cost (the owner's decision of 18 November 2026). A pasted address can lead anywhere, so Sioul reads public `https` addresses only and checks each redirect: the same feature had two published flaws in Nextcloud, where an address reached the server's own network (CVE-2020-8118, CVE-2020-8138). What does not read as a calendar replaces nothing, because two widely used clients empty their copy when a sign-in page comes back instead (audit-calendars §6). A school's or a university's timetable from Moodle was read only in Moodle's source code; PRONOTE was not tried with a real address."
 msgstr "Un agenda abonné par son adresse est lu par chaque appareil lui-même, et son adresse voyage avec vos paramètres, en clair dans le partage scellé : ce sont des heures de cours et des vacances, pas des secrets, et ressaisir une longue adresse sur chaque appareil serait le prix (la décision de la propriétaire, 18 novembre 2026). Une adresse collée peut mener n’importe où, alors Sioul ne lit que des adresses `https` publiques et vérifie chaque redirection : la même fonction a eu deux failles publiées dans Nextcloud, où une adresse atteignait le réseau du serveur lui-même (CVE-2020-8118, CVE-2020-8138). Ce qui ne se lit pas comme un agenda ne remplace rien, parce que deux logiciels très répandus vident leur copie quand une page de connexion revient à la place (audit-calendars §6). L’emploi du temps d’une école ou d’une université venant de Moodle n’a été lu que dans le code source de Moodle ; PRONOTE n’a pas été essayé avec une vraie adresse."
 
 #. paragraph
-#: docs/guide/agenda.md:395
+#: docs/guide/agenda.md:396
 msgid "A series pauses by the standard means, dates left out of it, so that every calendar program shows the same pauses; Sioul notes beside them which dates are its own, so that it can put them back when a holiday moves and never puts back one you left out yourself."
 msgstr "Une série fait une pause par le moyen standard, des dates qui en sont retirées, pour que chaque logiciel d’agenda montre les mêmes pauses ; Sioul note à côté quelles dates sont les siennes, pour pouvoir les remettre quand des vacances bougent, et ne jamais remettre une date que vous avez retirée vous-même."
 
 #. paragraph
-#: docs/guide/agenda.md:397
+#: docs/guide/agenda.md:398
 msgid "A calendar of a server that holds a meeting with others is never removed: it stays, meetings and all. A calendar of this device alone has no server to tell anyone, so its meetings go with it, kept in the copy set aside, which you can save as a calendar file; Sioul never writes them into another calendar, where a server could tell their guests. A server that schedules meetings must cancel each one for every guest when its calendar is deleted (RFC 6638), and moving a meeting by writing a copy elsewhere sends a new invitation and then a cancellation. So Sioul moves your other events and tasks first, each keeping its identity, and lets you decide about the meetings. Removal has no Undo, since a calendar deleted on its server cannot be called back; the copy set aside is the way back."
 msgstr "Un agenda d’un serveur qui tient une réunion avec d’autres personnes n’est jamais supprimé : il reste, réunions comprises. Un agenda de cet appareil seul n’a aucun serveur pour prévenir qui que ce soit, aussi ses réunions partent avec lui, gardées dans la copie mise de côté, que vous pouvez enregistrer comme fichier d’agenda ; Sioul ne les écrit jamais dans un autre agenda, où un serveur pourrait prévenir leurs invités. Un serveur qui envoie les invitations doit annuler chacune pour chaque invité quand son agenda est supprimé (RFC 6638), et déplacer une réunion en en écrivant une copie ailleurs envoie une nouvelle invitation, puis une annulation. Sioul déplace donc d’abord vos autres événements et vos tâches, chacun gardant son identité, et vous laisse décider des réunions. Une suppression n’a pas d’Annuler, puisqu’un agenda supprimé sur son serveur ne se rappelle pas ; la copie mise de côté est le chemin du retour."
 
 #. paragraph
-#: docs/guide/agenda.md:399
+#: docs/guide/agenda.md:400
 msgid "More in [what the research says](../dev/research.md), findings 46 to 54, 66, 71, 72 and 91."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 46 à 54, 66, 71, 72 et 91."
 
 #. heading
-#: docs/guide/agenda.md:401
+#: docs/guide/agenda.md:402
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/agenda.md:403
+#: docs/guide/agenda.md:404
 msgid "**A task before an event.** Sioul ties a task to one time of a repeating event, and the event is never written; how others do it, from their own pages, is [with the tasks](tasks.md#compared-with-other-apps)."
 msgstr "**Une tâche avant un événement.** Sioul lie une tâche à une date d’un événement répété, et l’événement n’est jamais écrit ; ce que font les autres, d’après leurs propres pages, est [avec les tâches](tasks.md#compared-with-other-apps)."
 
 #. paragraph
-#: docs/guide/agenda.md:405
+#: docs/guide/agenda.md:406
 msgid "**Time around events, and a plan around them.** Sioul keeps time before and after each event, set by you, and counts it everywhere at once: in your plan, in the warning for two events at once, and in its reminder. Apple Calendar and Fantastical keep a travel time before an event only, and tell you when to leave from live traffic, which Sioul does not. Morgen computes travel time both ways with Google Maps, and Reclaim adds a fixed travel time both ways, each for Google and Outlook calendars (Morgen also for iCloud and Fastmail), with an account at them. Morgen's AI Planner and Reclaim's Habits also lay work and routines, such as lunch, around your events; Sioul does it on your device, from your own hours, meals and nights, with any CalDAV server and no account elsewhere. Sioul cannot export `.ics` files or show birthdays by itself, where most others can, and its invitations to the meetings you organise were tried against stand-ins of servers only; among these apps, only Proton encrypts what an event says end to end, its times aside."
 msgstr "**Du temps autour des événements, et un plan autour d’eux.** Sioul garde du temps avant et après chaque événement, réglé par vous, et le compte partout à la fois : dans votre plan, dans l’avertissement pour deux événements en même temps, et dans son rappel. Calendrier d’Apple et Fantastical gardent un temps de trajet avant un événement seulement, et disent quand partir d’après la circulation du moment, ce que Sioul ne fait pas. Morgen calcule le temps de trajet dans les deux sens avec Google Maps, et Reclaim ajoute un temps de trajet fixe dans les deux sens, chacun pour les agendas Google et Outlook (Morgen aussi pour iCloud et Fastmail), avec un compte chez eux. Le planificateur IA de Morgen et les habitudes de Reclaim placent aussi le travail et les routines, comme le déjeuner, autour de vos événements ; Sioul le fait sur votre appareil, d’après vos propres heures, vos repas et vos nuits, avec n’importe quel serveur CalDAV et sans compte ailleurs. Sioul ne sait pas exporter des fichiers `.ics` ni montrer de lui-même les anniversaires, là où la plupart des autres le savent, et ses invitations aux réunions que vous organisez n’ont été essayées que sur des serveurs de remplacement ; parmi ces applications, seul Proton chiffre de bout en bout ce que dit un événement, ses heures mises à part."
 
 #. paragraph
-#: docs/guide/agenda.md:407
+#: docs/guide/agenda.md:408
 msgid "**A child's events, each taken by one parent.** Sioul gives each child an agenda, and each of its events and tasks one parent, who gets its reminders, its time to get there and the next appointment to book, while the details stay in the child's agenda; nothing enters another parent's agenda until they accept. OurFamilyWizard marks who drives, in a calendar of its own beside each parent's; AppClose adds a shared event to a calendar once it is accepted. None of the apps read warns when one person is needed in two places across agendas, or moves the reminders to whoever takes an event."
 msgstr "**Les événements d’un enfant, pris chacun par un parent.** Sioul donne à chaque enfant un agenda, et chacun de ses événements et de ses tâches à un parent, qui en reçoit les rappels, le temps d’y aller et le prochain rendez-vous à prendre, tandis que les détails restent dans l’agenda de l’enfant ; rien n’entre dans l’agenda d’un autre parent avant qu’il l’accepte. OurFamilyWizard marque qui conduit, dans un agenda à lui à côté de celui de chaque parent ; AppClose ajoute un événement partagé à un agenda une fois accepté. Aucune des applications lues n’avertit quand une personne est attendue à deux endroits d’un agenda à l’autre, ni n’envoie les rappels à qui prend un événement."
 
 #. paragraph
-#: docs/guide/agenda.md:409
+#: docs/guide/agenda.md:410
 msgid "As of November 2026, from each app's own documentation."
 msgstr "En novembre 2026, d’après la documentation de chaque application."
 
 #. paragraph
-#: docs/guide/agenda.md:411
+#: docs/guide/agenda.md:412
 msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
 msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
 
 #. paragraph
-#: docs/guide/agenda.md:413
+#: docs/guide/agenda.md:414
 msgid "=== \"Everyday\""
 msgstr "=== \"Au quotidien\""
 
 #. cell
-#: docs/guide/agenda.md:415 docs/guide/agenda.md:461 docs/guide/agenda.md:501
+#: docs/guide/agenda.md:416 docs/guide/agenda.md:462 docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/agenda.md:415 docs/guide/agenda.md:461 docs/guide/agenda.md:501
+#: docs/guide/agenda.md:416 docs/guide/agenda.md:462 docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "Google"
 msgstr "Google"
 
 #. cell
-#: docs/guide/agenda.md:415 docs/guide/agenda.md:461
+#: docs/guide/agenda.md:416 docs/guide/agenda.md:462
 msgctxt "table: "
 msgid "Apple"
 msgstr "Apple"
 
 #. cell
-#: docs/guide/agenda.md:415
+#: docs/guide/agenda.md:416
 msgctxt "table: "
 msgid "Outlook"
 msgstr "Outlook"
 
 #. cell
-#: docs/guide/agenda.md:415 docs/guide/agenda.md:461
+#: docs/guide/agenda.md:416 docs/guide/agenda.md:462
 msgctxt "table: "
 msgid "Thunderbird"
 msgstr "Thunderbird"
 
 #. cell
-#: docs/guide/agenda.md:415
+#: docs/guide/agenda.md:416
 msgctxt "table: "
 msgid "Morgen"
 msgstr "Morgen"
 
 #. cell
-#: docs/guide/agenda.md:417
+#: docs/guide/agenda.md:418
 msgid "Keeps time to get there before an event, and to come back after"
 msgstr "Garde le temps d’y aller avant un événement, et d’en revenir après"
 
 #. cell
-#: docs/guide/agenda.md:417
+#: docs/guide/agenda.md:418
 msgctxt "column: Apple"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/agenda.md:417
+#: docs/guide/agenda.md:418
 msgctxt "column: Outlook"
 msgid "partly⁴"
 msgstr "en partie⁴"
 
 #. cell
-#: docs/guide/agenda.md:418
+#: docs/guide/agenda.md:419
 msgid "Says when to leave, from the traffic"
 msgstr "Dit quand partir, d’après la circulation"
 
 #. cell
-#: docs/guide/agenda.md:418
+#: docs/guide/agenda.md:419
 msgctxt "column: Morgen"
 msgid "partly¹¹"
 msgstr "en partie¹¹"
 
 #. cell
-#: docs/guide/agenda.md:419
+#: docs/guide/agenda.md:420
 msgid "Warns when two events overlap"
 msgstr "Avertit quand deux événements se chevauchent"
 
 #. cell
-#: docs/guide/agenda.md:419
+#: docs/guide/agenda.md:420
 msgctxt "column: Outlook"
 msgid "partly¹³"
 msgstr "en partie¹³"
 
 #. cell
-#: docs/guide/agenda.md:419
+#: docs/guide/agenda.md:420
 msgctxt "column: Morgen"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/agenda.md:420
+#: docs/guide/agenda.md:421
 msgid "Places your tasks around your events, meals and rest kept"
 msgstr "Place vos tâches autour de vos événements, repas et repos gardés"
 
 #. cell
-#: docs/guide/agenda.md:420
+#: docs/guide/agenda.md:421
 msgctxt "column: Outlook"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/agenda.md:421
+#: docs/guide/agenda.md:422
 msgid "Several reminders for one event"
 msgstr "Plusieurs rappels pour un événement"
 
 #. cell
-#: docs/guide/agenda.md:421
+#: docs/guide/agenda.md:422
 msgctxt "column: Sioul"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/agenda.md:422
+#: docs/guide/agenda.md:423
 msgid "Repeats on rules like \"the first Monday\""
 msgstr "Se répète selon des règles comme « le premier lundi »"
 
 #. cell
-#: docs/guide/agenda.md:422
+#: docs/guide/agenda.md:423
 msgctxt "column: Sioul"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/agenda.md:423
+#: docs/guide/agenda.md:424
 msgid "Answers invitations that come by mail"
 msgstr "Répond aux invitations qui arrivent par courriel"
 
 #. cell
-#: docs/guide/agenda.md:423
+#: docs/guide/agenda.md:424
 msgctxt "column: Morgen"
 msgid "partly²³"
 msgstr "en partie²³"
 
 #. cell
-#: docs/guide/agenda.md:424
+#: docs/guide/agenda.md:425
 msgid "Sends invitations"
 msgstr "Envoie des invitations"
 
 #. cell
-#: docs/guide/agenda.md:425
+#: docs/guide/agenda.md:426
 msgid "Moves an event by dragging, with undo"
 msgstr "Déplace un événement en le faisant glisser, avec annulation"
 
 #. cell
-#: docs/guide/agenda.md:425
+#: docs/guide/agenda.md:426
 msgctxt "column: Apple"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/agenda.md:425
+#: docs/guide/agenda.md:426
 msgctxt "column: Morgen"
 msgid "partly²⁸"
 msgstr "en partie²⁸"
 
 #. cell
-#: docs/guide/agenda.md:426
+#: docs/guide/agenda.md:427
 msgid "Moves an event to another calendar"
 msgstr "Déplace un événement vers un autre agenda"
 
 #. cell
-#: docs/guide/agenda.md:427
+#: docs/guide/agenda.md:428
 msgid "Shows your contacts' birthdays"
 msgstr "Montre les anniversaires de vos contacts"
 
 #. item
-#: docs/guide/agenda.md:429
+#: docs/guide/agenda.md:430
 msgid "**Before** and **After**, 5 minutes to 2 hours each, kept free by your plan and counted by the overlap check and the reminder."
 msgstr "**Avant** et **Après**, de 5 minutes à 2 heures chacun, gardés libres par votre plan et comptés par la recherche de chevauchements et par le rappel."
 
 #. item
-#: docs/guide/agenda.md:430
+#: docs/guide/agenda.md:431
 msgid "Neither the event form nor the complete settings on Android have a travel or preparation time."
 msgstr "Ni le formulaire d’un événement ni l’ensemble des réglages sous Android n’ont de temps de trajet ou de préparation."
 
 #. item
-#: docs/guide/agenda.md:431
+#: docs/guide/agenda.md:432
 msgid "A Travel Time before the event, added to its length; nothing after it."
 msgstr "Un temps de trajet avant l’événement, ajouté à sa durée ; rien après lui."
 
 #. item
-#: docs/guide/agenda.md:432
+#: docs/guide/agenda.md:433
 msgid "No time per event; one setting shortens all your meetings (\"end early\" or \"start late\") to leave gaps."
 msgstr "Pas de temps par événement ; un seul réglage raccourcit toutes vos réunions (« finir plus tôt » ou « commencer plus tard ») pour laisser des intervalles."
 
 #. item
-#: docs/guide/agenda.md:433
+#: docs/guide/agenda.md:434
 msgid "Requested in 2009, and declined."
 msgstr "Demandé en 2009, et refusé."
 
 #. item
-#: docs/guide/agenda.md:434
+#: docs/guide/agenda.md:435
 msgid "Morgen Assist computes travel time with Google Maps, before events with an address and, if you wish, after them; for Google, Outlook, iCloud and Fastmail calendars; every plan is paid."
 msgstr "Morgen Assist calcule le temps de trajet avec Google Maps, avant les événements qui ont une adresse et, si vous le voulez, après eux ; pour les agendas Google, Outlook, iCloud et Fastmail ; toutes les formules sont payantes."
 
 #. item
-#: docs/guide/agenda.md:435
+#: docs/guide/agenda.md:436
 msgid "Sioul's reminder comes before your **Before**, at a time you choose; it does not read the traffic."
 msgstr "Le rappel de Sioul vient avant votre **Avant**, au moment que vous choisissez ; il ne lit pas la circulation."
 
 #. item
-#: docs/guide/agenda.md:436
+#: docs/guide/agenda.md:437
 msgid "Not in Google Calendar; Google's Waze app gives such alerts from the phone's calendar."
 msgstr "Pas dans Google Agenda ; l’application Waze de Google donne de telles alertes d’après l’agenda du téléphone."
 
 #. item
-#: docs/guide/agenda.md:437
+#: docs/guide/agenda.md:438
 msgid "From the event's place, your likely location and the traffic or transit, for trips under three hours."
 msgstr "D’après le lieu de l’événement, l’endroit où vous êtes probablement et la circulation ou les transports, pour des trajets de moins de trois heures."
 
 #. item
-#: docs/guide/agenda.md:438
+#: docs/guide/agenda.md:439
 msgid "Not on a computer or the web; the phone app's \"Time to Leave\" came from Cortana, retired in 2023."
 msgstr "Pas sur un ordinateur ni sur le web ; le « Time to Leave » de l’application pour téléphone venait de Cortana, arrêtée en 2023."
 
 #. item
-#: docs/guide/agenda.md:439
+#: docs/guide/agenda.md:440
 msgid "The travel block shows when to leave; an alert for it is not described."
 msgstr "Le créneau de trajet montre quand partir ; une alerte pour cela n’est pas décrite."
 
 #. item
-#: docs/guide/agenda.md:440
+#: docs/guide/agenda.md:441
 msgid "Two events that need you at once, side by side with a thin bracket, each one's time to get there and back counted; said once on the Porch when someone else's change made it."
 msgstr "Deux événements qui ont besoin de vous en même temps, côte à côte avec un mince crochet, le temps d’y aller et d’en revenir de chacun compté ; dit une fois sur le Porche quand c’est le changement de quelqu’un d’autre qui l’a fait."
 
 #. item
-#: docs/guide/agenda.md:441
+#: docs/guide/agenda.md:442
 msgid "For invitations: a conflict notice, a view of where the invitation falls, and a choice to decline conflicting invitations."
 msgstr "Pour les invitations : un avis de conflit, une vue de l’endroit où tombe l’invitation, et un choix pour décliner les invitations en conflit."
 
 #. item
-#: docs/guide/agenda.md:442
+#: docs/guide/agenda.md:443
 msgid "The AI Planner warns when a meeting lands on a planned task; two overlapping events are not described."
 msgstr "Le planificateur IA avertit quand une réunion tombe sur une tâche prévue ; deux événements qui se chevauchent ne sont pas décrits."
 
 #. item
-#: docs/guide/agenda.md:443
+#: docs/guide/agenda.md:444
 msgid "Your plan lays your tasks in your hours around your events, their Before and After and five minutes around each; a meal that falls in an event moves after it; the days around a heavy event hold less."
 msgstr "Votre plan place vos tâches dans vos heures autour de vos événements, de leur Avant et de leur Après et de cinq minutes autour de chacun ; un repas qui tombe pendant un événement passe après lui ; les jours autour d’un événement lourd en tiennent moins."
 
 #. item
-#: docs/guide/agenda.md:444
+#: docs/guide/agenda.md:445
 msgid "Not described in Google's help; Gemini's \"Suggested times\", on paid Workspace plans, proposes meeting slots."
 msgstr "Non décrit dans l’aide de Google ; les « créneaux suggérés » de Gemini, dans les formules payantes de Workspace, proposent des horaires de réunion."
 
 #. item
-#: docs/guide/agenda.md:445
+#: docs/guide/agenda.md:446
 msgid "Work accounts with Viva Insights book focus time, breaks and a lunch; To Do tasks are placed by dragging them."
 msgstr "Les comptes professionnels avec Viva Insights réservent du temps de concentration, des pauses et un déjeuner ; les tâches de To Do se placent en les faisant glisser."
 
 #. item
-#: docs/guide/agenda.md:446
+#: docs/guide/agenda.md:447
 msgid "The AI Planner proposes up to 8 days of tasks, breaks adjustable, written once you approve; \"Routines\" hold fixed blocks such as lunch."
 msgstr "Le planificateur IA propose jusqu’à 8 jours de tâches, pauses réglables, écrites une fois que vous les approuvez ; les « Routines » tiennent des créneaux fixes comme le déjeuner."
 
 #. item
-#: docs/guide/agenda.md:447
+#: docs/guide/agenda.md:448
 msgid "One reminder of Sioul's before each event (its time chosen per event, or none), and the alarms the event carries."
 msgstr "Un seul rappel de Sioul avant chaque événement (son moment choisi événement par événement, ou aucun), et les alarmes que porte l’événement."
 
 #. item
-#: docs/guide/agenda.md:448
+#: docs/guide/agenda.md:449
 msgid "Microsoft describes one reminder choice per event, and one default per account."
 msgstr "Microsoft décrit un seul choix de rappel par événement, et une valeur par défaut par compte."
 
 #. item
-#: docs/guide/agenda.md:449
+#: docs/guide/agenda.md:450
 msgid "Several per event; one default for all calendars; reminders come only while Thunderbird runs."
 msgstr "Plusieurs par événement ; une seule valeur par défaut pour tous les agendas ; les rappels ne viennent que pendant que Thunderbird tourne."
 
 #. item
-#: docs/guide/agenda.md:450
+#: docs/guide/agenda.md:451
 msgid "Sioul keeps any rule made elsewhere, and makes every so many days, weeks, months or years, until a day or for a number of times."
 msgstr "Sioul garde toute règle faite ailleurs, et fait tous les n jours, toutes les n semaines, tous les n mois ou tous les n ans, jusqu’à un jour ou un nombre de fois."
 
 #. item
-#: docs/guide/agenda.md:451
+#: docs/guide/agenda.md:452
 msgid "Morgen answers on events with guests, through the calendar's provider; it reads no mail."
 msgstr "Morgen répond sur les événements qui ont des personnes invitées, par le fournisseur de l’agenda ; il ne lit aucun courriel."
 
 #. item
-#: docs/guide/agenda.md:452
+#: docs/guide/agenda.md:453
 msgid "For a meeting you organise: drafts you send from Mail, or your calendar's server when it schedules meetings itself, never both; also to offer a child's event to another parent. Tried against stand-ins of servers only, not against Google, Outlook or Nextcloud."
 msgstr "Pour une réunion que vous organisez : des brouillons que vous envoyez depuis Courrier, ou le serveur de votre agenda quand il planifie lui-même les réunions, jamais les deux ; aussi pour proposer l’événement d’un enfant à un autre parent. Essayé seulement sur des serveurs de remplacement, pas avec Google, Outlook ni Nextcloud."
 
 #. item
-#: docs/guide/agenda.md:453
+#: docs/guide/agenda.md:454
 msgid "With iCloud, Exchange and some CalDAV servers."
 msgstr "Avec iCloud, Exchange et certains serveurs CalDAV."
 
 #. item
-#: docs/guide/agenda.md:454
+#: docs/guide/agenda.md:455
 msgid "Drag to move on the Mac and the iPhone; an undo is not described in Apple's guides."
 msgstr "Glisser pour déplacer sur le Mac et l’iPhone ; une annulation n’est pas décrite dans les guides d’Apple."
 
 #. item
-#: docs/guide/agenda.md:455
+#: docs/guide/agenda.md:456
 msgid "Dragging an event to another calendar is described; moving it in the grid, and undoing that, are not described in the pages read."
 msgstr "Faire glisser un événement vers un autre agenda est décrit ; le déplacer dans la grille, et l’annuler, ne le sont pas dans les pages lues."
 
 #. item
-#: docs/guide/agenda.md:456
+#: docs/guide/agenda.md:457
 msgid "Drag and drop is described; an undo is not."
 msgstr "Le glisser-déposer est décrit ; une annulation ne l’est pas."
 
 #. item
-#: docs/guide/agenda.md:457
+#: docs/guide/agenda.md:458
 msgid "Sioul makes no birthday calendar; one your server keeps (Nextcloud keeps one) shows as any other calendar you can only read."
 msgstr "Sioul ne fait pas d’agenda des anniversaires ; celui que garde votre serveur (Nextcloud en garde un) s’affiche comme tout agenda que vous ne pouvez que lire."
 
 #. paragraph
-#: docs/guide/agenda.md:459
+#: docs/guide/agenda.md:460
 msgid "=== \"Technical\""
 msgstr "=== \"Technique\""
 
 #. cell
-#: docs/guide/agenda.md:461
+#: docs/guide/agenda.md:462
 msgctxt "table: "
 msgid "DAVx⁵ + Fossify or Etar"
 msgstr "DAVx⁵ + Fossify ou Etar"
 
 #. cell
-#: docs/guide/agenda.md:461
+#: docs/guide/agenda.md:462
 msgctxt "table: "
 msgid "Proton"
 msgstr "Proton"
 
 #. cell
-#: docs/guide/agenda.md:463
+#: docs/guide/agenda.md:464
 msgid "Any CalDAV server, read and write"
 msgstr "Tout serveur CalDAV, en lecture et en écriture"
 
 #. cell
-#: docs/guide/agenda.md:463
+#: docs/guide/agenda.md:464
 msgctxt "column: Google"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/agenda.md:464
+#: docs/guide/agenda.md:465
 msgid "Google calendars, read and write"
 msgstr "Les agendas Google, en lecture et en écriture"
 
 #. cell
-#: docs/guide/agenda.md:464
+#: docs/guide/agenda.md:465
 msgctxt "column: Proton"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/agenda.md:465
+#: docs/guide/agenda.md:466
 msgid "Answers invitations from any system by mail (iMIP)"
 msgstr "Répond par courriel aux invitations de tout système (iMIP)"
 
 #. cell
-#: docs/guide/agenda.md:466
+#: docs/guide/agenda.md:467
 msgid "Opens and imports `.ics` files"
 msgstr "Ouvre et importe des fichiers `.ics`"
 
 #. cell
-#: docs/guide/agenda.md:467
+#: docs/guide/agenda.md:468
 msgid "Exports `.ics` files, subscribes to a calendar by its address"
 msgstr "Exporte des fichiers `.ics`, s’abonne à un agenda par son adresse"
 
 #. cell
-#: docs/guide/agenda.md:467
+#: docs/guide/agenda.md:468
 msgctxt "column: Sioul"
 msgid "partly⁷"
 msgstr "en partie⁷"
 
 #. cell
-#: docs/guide/agenda.md:467
+#: docs/guide/agenda.md:468
 msgctxt "column: DAVx⁵ + Fossify or Etar"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/agenda.md:468
+#: docs/guide/agenda.md:469
 msgid "Chooses an event's time zone"
 msgstr "Choisit le fuseau horaire d’un événement"
 
 #. cell
-#: docs/guide/agenda.md:469
+#: docs/guide/agenda.md:470
 msgid "Events encrypted end to end"
 msgstr "Événements chiffrés de bout en bout"
 
 #. cell
-#: docs/guide/agenda.md:469
+#: docs/guide/agenda.md:470
 msgctxt "column: Proton"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/agenda.md:470
+#: docs/guide/agenda.md:471
 msgid "Free software"
 msgstr "Logiciel libre"
 
 #. cell
-#: docs/guide/agenda.md:470
+#: docs/guide/agenda.md:471
 msgctxt "column: Sioul"
 msgid "✓ GPL-3.0+"
 msgstr "✓ GPL-3.0+"
 
 #. cell
-#: docs/guide/agenda.md:470
+#: docs/guide/agenda.md:471
 msgctxt "column: Thunderbird"
 msgid "✓ MPL-2.0"
 msgstr "✓ MPL-2.0"
 
 #. cell
-#: docs/guide/agenda.md:470
+#: docs/guide/agenda.md:471
 msgctxt "column: DAVx⁵ + Fossify or Etar"
 msgid "✓ GPL-3.0"
 msgstr "✓ GPL-3.0"
 
 #. cell
-#: docs/guide/agenda.md:470
+#: docs/guide/agenda.md:471
 msgctxt "column: Proton"
 msgid "✓ GPL-3.0¹⁵"
 msgstr "✓ GPL-3.0¹⁵"
 
 #. item
-#: docs/guide/agenda.md:472
+#: docs/guide/agenda.md:473
 msgid "Other apps reach Google Calendar by CalDAV; its phone apps show the calendars of accounts the phone already syncs, and its web app adds only Google calendars and public links."
 msgstr "Les autres applications joignent Google Agenda par CalDAV ; ses applications pour téléphone montrent les agendas des comptes que le téléphone synchronise déjà, et son application web n’ajoute que des agendas Google et des liens publics."
 
 #. item
-#: docs/guide/agenda.md:473
+#: docs/guide/agenda.md:474
 msgid "\"Proton Calendar doesn't support CalDAV, so you can't set up a direct two-way sync with an external calendar.\""
 msgstr "« Proton Calendar doesn’t support CalDAV » : pas de synchronisation directe dans les deux sens avec un agenda extérieur."
 
 #. item
-#: docs/guide/agenda.md:474
+#: docs/guide/agenda.md:475
 msgid "A one-time import, or a read-only subscription to Google's secret iCal address."
 msgstr "Une importation unique, ou un abonnement en lecture seule à l’adresse iCal secrète de Google."
 
 #. item
-#: docs/guide/agenda.md:475
+#: docs/guide/agenda.md:476
 msgid "You answer in Calendar or Gmail; invitations from other systems are not described."
 msgstr "Vous répondez dans Agenda ou dans Gmail ; les invitations venues d’autres systèmes ne sont pas décrites."
 
 #. item
-#: docs/guide/agenda.md:476
+#: docs/guide/agenda.md:477
 msgid "The apps set your answer on events already in a synced calendar; an invitation in a mail cannot be answered from it."
 msgstr "Les applications règlent votre réponse sur les événements déjà présents dans un agenda synchronisé ; une invitation dans un courriel ne peut pas y être répondue."
 
 #. item
-#: docs/guide/agenda.md:477
+#: docs/guide/agenda.md:478
 msgid "From Proton Mail; invitations from other providers are added to your calendar as they arrive, where Sioul adds nothing until you answer."
 msgstr "Depuis Proton Mail ; les invitations d’autres fournisseurs sont ajoutées à votre agenda dès leur arrivée, là où Sioul n’ajoute rien avant votre réponse."
 
 #. item
-#: docs/guide/agenda.md:478
+#: docs/guide/agenda.md:479
 msgid "A calendar file opened in Sioul, on a computer, a phone or a tablet, goes into the agenda you choose, with its categories, its time zone and its alarms kept, and is never doubled; one that a message carries goes in with **Add to my calendar**. A calendar is subscribed to by its address, read only, each device reading it by itself; no export."
 msgstr "Un fichier d’agenda ouvert dans Sioul, sur un ordinateur, un téléphone ou une tablette, va dans l’agenda que vous choisissez, avec ses catégories, son fuseau horaire et ses alarmes gardés, et n’est jamais doublé ; celui que porte un courriel entre avec **Ajouter à mon agenda**. Un agenda s’abonne par son adresse, en lecture seule, chaque appareil le lisant lui-même ; pas d’export."
 
 #. item
-#: docs/guide/agenda.md:479
+#: docs/guide/agenda.md:480
 msgid "On a computer only."
 msgstr "Sur un ordinateur seulement."
 
 #. item
-#: docs/guide/agenda.md:480
+#: docs/guide/agenda.md:481
 msgid "Both apps import and export `.ics` files; subscribing by address needs ICSx⁵."
 msgstr "Les deux applications importent et exportent des fichiers `.ics` ; s’abonner par adresse demande ICSx⁵."
 
 #. item
-#: docs/guide/agenda.md:481
+#: docs/guide/agenda.md:482
 msgid "Local time, UTC or any zone, chosen in the event's form; an event made elsewhere keeps its time zone; both times show where they differ."
 msgstr "Heure locale, UTC ou n’importe quel fuseau, choisis dans le formulaire de l’événement ; un événement fait ailleurs garde son fuseau horaire ; les deux heures s’affichent là où elles diffèrent."
 
 #. item
-#: docs/guide/agenda.md:482
+#: docs/guide/agenda.md:483
 msgid "Events on a server can be read by that server, as with every CalDAV app; calendars kept on a device only travel sealed between your devices."
 msgstr "Les événements d’un serveur peuvent être lus par ce serveur, comme avec toute application CalDAV ; les agendas gardés sur un seul appareil voyagent scellés entre vos appareils."
 
 #. item
-#: docs/guide/agenda.md:483
+#: docs/guide/agenda.md:484
 msgid "Client-side encryption on some paid Workspace plans only, for the description, attachments and Meet data, not the title, the time or the guests."
 msgstr "Un chiffrement côté client dans certaines formules payantes de Workspace seulement, pour la description, les pièces jointes et les données de Meet, pas pour le titre, l’heure ni les personnes invitées."
 
 #. item
-#: docs/guide/agenda.md:484
+#: docs/guide/agenda.md:485
 msgid "Not with Advanced Data Protection either: Apple says CalDAV has no end-to-end encryption built in."
 msgstr "Pas non plus avec la protection avancée des données : Apple dit que CalDAV n’a pas de chiffrement de bout en bout intégré."
 
 #. item
-#: docs/guide/agenda.md:485
+#: docs/guide/agenda.md:486
 msgid "The title, description, place and guests are encrypted on your device; the start and end, time zone, repetition and alarms are only signed, and Proton's servers read them."
 msgstr "Le titre, la description, le lieu et les personnes invitées sont chiffrés sur votre appareil ; le début et la fin, le fuseau horaire, la répétition et les alarmes sont seulement signés, et les serveurs de Proton les lisent."
 
 #. item
-#: docs/guide/agenda.md:486
+#: docs/guide/agenda.md:487
 msgid "The web client's code is under GPL-3.0; Proton says all its apps are open source."
 msgstr "Le code du client web est sous GPL-3.0 ; Proton dit que toutes ses applications sont libres."
 
 #. paragraph
-#: docs/guide/agenda.md:488
+#: docs/guide/agenda.md:489
 msgid "=== \"Setting a time\""
 msgstr "=== \"Régler une heure\""
 
 #. cell
-#: docs/guide/agenda.md:490
+#: docs/guide/agenda.md:491
 msgctxt "table: "
 msgid "How a time is set"
 msgstr "Comment une heure se règle"
 
 #. cell
-#: docs/guide/agenda.md:490
+#: docs/guide/agenda.md:491
 msgctxt "table: "
 msgid "By pointer alone"
 msgstr "Au pointeur seul"
 
 #. cell
-#: docs/guide/agenda.md:490
+#: docs/guide/agenda.md:491
 msgctxt "table: "
 msgid "By keyboard alone"
 msgstr "Au clavier seul"
 
 #. cell
-#: docs/guide/agenda.md:492
+#: docs/guide/agenda.md:493
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/agenda.md:492
+#: docs/guide/agenda.md:493
 msgctxt "column: How a time is set"
 msgid "A typed field, and a panel of 24 hours and the minutes by fives, both in view"
 msgstr "Un champ à taper, et un panneau de 24 heures et des minutes de cinq en cinq, tous en vue"
 
 #. cell
-#: docs/guide/agenda.md:492
+#: docs/guide/agenda.md:493
 msgctxt "column: By pointer alone"
 msgid "✓ no dragging: two clicks for a whole hour, five at most for any minute"
 msgstr "✓ sans glisser : deux clics pour une heure ronde, cinq au plus pour n’importe quelle minute"
 
 #. cell
-#: docs/guide/agenda.md:492
+#: docs/guide/agenda.md:493
 msgctxt "column: By keyboard alone"
 msgid "✓ typed, nothing to open"
 msgstr "✓ tapée, rien à ouvrir"
 
 #. cell
-#: docs/guide/agenda.md:493
+#: docs/guide/agenda.md:494
 msgid "iOS date picker"
 msgstr "Sélecteur de date d’iOS"
 
 #. cell
-#: docs/guide/agenda.md:493
+#: docs/guide/agenda.md:494
 msgctxt "column: How a time is set"
 msgid "A label that opens an editor, an editor in place, or wheels, as the app chooses"
 msgstr "Une étiquette qui ouvre un éditeur, un éditeur sur place, ou des roues, au choix de l’application"
 
 #. cell
-#: docs/guide/agenda.md:494
+#: docs/guide/agenda.md:495
 msgid "Apple Calendar (Mac)"
 msgstr "Calendrier d’Apple (Mac)"
 
 #. cell
-#: docs/guide/agenda.md:494
+#: docs/guide/agenda.md:495
 msgctxt "column: How a time is set"
 msgid "An event's edges dragged; Control-Option-Up or Down moves it by 15 minutes"
 msgstr "Les bords d’un événement glissés ; Contrôle-Option-Haut ou Bas le déplace de 15 minutes"
 
 #. cell
-#: docs/guide/agenda.md:494 docs/guide/agenda.md:495
+#: docs/guide/agenda.md:495 docs/guide/agenda.md:496
 msgctxt "column: By pointer alone"
 msgid "✓ by dragging"
 msgstr "✓ en glissant"
 
 #. cell
-#: docs/guide/agenda.md:494
+#: docs/guide/agenda.md:495
 msgctxt "column: By keyboard alone"
 msgid "partly: 15-minute moves; the event's form not confirmed"
 msgstr "en partie : des déplacements de 15 minutes ; le formulaire de l’événement non confirmé"
 
 #. cell
-#: docs/guide/agenda.md:495
+#: docs/guide/agenda.md:496
 msgid "Outlook (Android, iOS)"
 msgstr "Outlook (Android, iOS)"
 
 #. cell
-#: docs/guide/agenda.md:495
+#: docs/guide/agenda.md:496
 msgctxt "column: How a time is set"
 msgid "The handles of a time block dragged; **More Options** opens a second screen"
 msgstr "Les poignées d’un bloc de temps glissées ; **Plus d’options** ouvre un second écran"
 
 #. paragraph
-#: docs/guide/agenda.md:497
+#: docs/guide/agenda.md:498
 msgid "Only apps whose own pages say how a time is set are listed."
 msgstr "Seules figurent les applications dont les pages disent comment une heure se règle."
 
 #. paragraph
-#: docs/guide/agenda.md:499
+#: docs/guide/agenda.md:500
 msgid "=== \"Shared agendas\""
 msgstr "=== \"Agendas partagés\""
 
 #. cell
-#: docs/guide/agenda.md:501
+#: docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "OurFamilyWizard"
 msgstr "OurFamilyWizard"
 
 #. cell
-#: docs/guide/agenda.md:501
+#: docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "AppClose"
 msgstr "AppClose"
 
 #. cell
-#: docs/guide/agenda.md:501
+#: docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "TalkingParents"
 msgstr "TalkingParents"
 
 #. cell
-#: docs/guide/agenda.md:501
+#: docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "TimeTree"
 msgstr "TimeTree"
 
 #. cell
-#: docs/guide/agenda.md:501
+#: docs/guide/agenda.md:502
 msgctxt "table: "
 msgid "Fantastical"
 msgstr "Fantastical"
 
 #. cell
-#: docs/guide/agenda.md:503
+#: docs/guide/agenda.md:504
 msgid "Says who takes a child's event"
 msgstr "Dit qui prend l’événement d’un enfant"
 
 #. cell
-#: docs/guide/agenda.md:503
+#: docs/guide/agenda.md:504
 msgctxt "column: OurFamilyWizard"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/agenda.md:503
+#: docs/guide/agenda.md:504
 msgctxt "column: TimeTree"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/agenda.md:503
+#: docs/guide/agenda.md:504
 msgctxt "column: Google"
 msgid "partly⁴"
 msgstr "en partie⁴"
 
 #. cell
-#: docs/guide/agenda.md:504
+#: docs/guide/agenda.md:505
 msgid "Sends its reminders, and the next one to book, to whoever takes it"
 msgstr "Envoie ses rappels, et le prochain rendez-vous à prendre, à qui le prend"
 
 #. cell
-#: docs/guide/agenda.md:505
+#: docs/guide/agenda.md:506
 msgid "Puts the event taken in the taker's own calendar, tied to the child's"
 msgstr "Met l’événement pris dans l’agenda de qui le prend, lié à celui de l’enfant"
 
 #. cell
-#: docs/guide/agenda.md:505
+#: docs/guide/agenda.md:506
 msgctxt "column: OurFamilyWizard"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/agenda.md:505
+#: docs/guide/agenda.md:506
 msgctxt "column: AppClose"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/agenda.md:505
+#: docs/guide/agenda.md:506
 msgctxt "column: TalkingParents"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
 
 #. cell
-#: docs/guide/agenda.md:505
+#: docs/guide/agenda.md:506
 msgctxt "column: Google"
 msgid "partly¹¹"
 msgstr "en partie¹¹"
 
 #. cell
-#: docs/guide/agenda.md:505
+#: docs/guide/agenda.md:506
 msgctxt "column: Fantastical"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/agenda.md:506
+#: docs/guide/agenda.md:507
 msgid "Enters someone's calendar only once they accept"
 msgstr "N’entre dans l’agenda de quelqu’un qu’une fois accepté"
 
 #. cell
-#: docs/guide/agenda.md:507
+#: docs/guide/agenda.md:508
 msgid "Warns when one person is needed in two places, across agendas"
 msgstr "Avertit quand une personne est attendue à deux endroits, d’un agenda à l’autre"
 
 #. cell
-#: docs/guide/agenda.md:507
+#: docs/guide/agenda.md:508
 msgctxt "column: Fantastical"
 msgid "partly¹⁶"
 msgstr "en partie¹⁶"
 
 #. cell
-#: docs/guide/agenda.md:508
+#: docs/guide/agenda.md:509
 msgid "Shares your availability as busy times only"
 msgstr "Partage vos disponibilités en heures occupées seulement"
 
 #. cell
-#: docs/guide/agenda.md:508
+#: docs/guide/agenda.md:509
 msgctxt "column: Fantastical"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/agenda.md:509
+#: docs/guide/agenda.md:510
 msgid "Several shares, each to its own audience, in one place"
 msgstr "Plusieurs partages, chacun à son public, en un seul endroit"
 
 #. cell
-#: docs/guide/agenda.md:509
+#: docs/guide/agenda.md:510
 msgctxt "column: Google"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/agenda.md:510
+#: docs/guide/agenda.md:511
 msgid "A dated record of who took what"
 msgstr "Une trace datée de qui a pris quoi"
 
 #. cell
-#: docs/guide/agenda.md:510
+#: docs/guide/agenda.md:511
 msgctxt "column: AppClose"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/agenda.md:510
+#: docs/guide/agenda.md:511
 msgctxt "column: Google"
 msgid "partly²⁴"
 msgstr "en partie²⁴"
 
 #. item
-#: docs/guide/agenda.md:512
+#: docs/guide/agenda.md:513
 msgid "One holder per event or task of a child's agenda, two when one parent takes the child there and the other brings them back; a kind of thing, such as the dentist, can keep its holder."
 msgstr "Une personne qui prend chaque événement ou tâche de l’agenda d’un enfant, deux quand un parent y emmène l’enfant et que l’autre le ramène ; un type de choses, comme le dentiste, peut garder la sienne."
 
 #. item
-#: docs/guide/agenda.md:513
+#: docs/guide/agenda.md:514
 msgid "A \"Pick-Up and Drop-Off Parent\", one for both ways, shown by the colour of the event's start and end."
 msgstr "Un « Pick-Up and Drop-Off Parent », un seul pour l’aller et le retour, montré par la couleur du début et de la fin de l’événement."
 
 #. item
-#: docs/guide/agenda.md:514
+#: docs/guide/agenda.md:515
 msgid "Participants, children among them, without an account of their own."
 msgstr "Des participants, des enfants parmi eux, sans compte à eux."
 
 #. item
-#: docs/guide/agenda.md:515
+#: docs/guide/agenda.md:516
 msgid "Guests only."
 msgstr "Les personnes invitées seulement."
 
 #. item
-#: docs/guide/agenda.md:516
+#: docs/guide/agenda.md:517
 msgid "Its reminders, its time to get there and back, and, after an appointment that comes back (the dentist), a task to book the next one."
 msgstr "Ses rappels, son temps pour y aller et en revenir, et, après un rendez-vous qui revient (le dentiste), une tâche pour prendre le suivant."
 
 #. item
-#: docs/guide/agenda.md:517
+#: docs/guide/agenda.md:518
 msgid "A reminder \"for yourself\"."
 msgstr "Un rappel « pour vous-même »."
 
 #. item
-#: docs/guide/agenda.md:518
+#: docs/guide/agenda.md:519
 msgid "A copy in the holder's own agenda that follows the child's event, or an invitation where Sioul cannot write that agenda."
 msgstr "Une copie dans l’agenda de qui le prend, qui suit l’événement de l’enfant, ou une invitation là où Sioul ne peut pas écrire cet agenda."
 
 #. item
-#: docs/guide/agenda.md:519
+#: docs/guide/agenda.md:520
 msgid "An `.ics` export."
 msgstr "Un export `.ics`."
 
 #. item
-#: docs/guide/agenda.md:520
+#: docs/guide/agenda.md:521
 msgid "A shared event, once accepted, goes into one of the receiver's calendars."
 msgstr "Un événement partagé, une fois accepté, va dans l’un des agendas de qui le reçoit."
 
 #. item
-#: docs/guide/agenda.md:521
+#: docs/guide/agenda.md:522
 msgid "Shared events can be copied to a personal Google calendar."
 msgstr "Les événements partagés peuvent être copiés dans un agenda Google personnel."
 
 #. item
-#: docs/guide/agenda.md:522
+#: docs/guide/agenda.md:523
 msgid "An invitation puts a copy of the event in each guest's calendar."
 msgstr "Une invitation met une copie de l’événement dans l’agenda de chaque personne invitée."
 
 #. item
-#: docs/guide/agenda.md:523
+#: docs/guide/agenda.md:524
 msgid "Mirroring copies a calendar's events into another, as \"Blocked Time\" or with their titles."
 msgstr "La copie en miroir recopie les événements d’un agenda dans un autre, en « Blocked Time » ou avec leur titre."
 
 #. item
-#: docs/guide/agenda.md:524
+#: docs/guide/agenda.md:525
 msgid "Events are shared by default; a \"Private\" box keeps one to its author."
 msgstr "Les événements sont partagés par défaut ; une case « Private » en garde un pour son auteur."
 
 #. item
-#: docs/guide/agenda.md:525
+#: docs/guide/agenda.md:526
 msgid "Each calendar's members see its events."
 msgstr "Les membres de chaque agenda en voient les événements."
 
 #. item
-#: docs/guide/agenda.md:526
+#: docs/guide/agenda.md:527
 msgid "Your agendas' events, the child events you take and the invitations you accepted; the pairs of agendas compared are in the Agenda settings."
 msgstr "Les événements de vos agendas, ceux des enfants que vous prenez et les invitations que vous avez acceptées ; les paires d’agendas comparées sont dans les réglages de l’agenda."
 
 #. item
-#: docs/guide/agenda.md:527
+#: docs/guide/agenda.md:528
 msgid "Mirroring blocks the time in another calendar, which prevents a double booking rather than warning of it."
 msgstr "La copie en miroir prend le temps dans un autre agenda, ce qui évite le double rendez-vous plutôt que d’en avertir."
 
 #. item
-#: docs/guide/agenda.md:528
+#: docs/guide/agenda.md:529
 msgid "Your server's own way first (Google's busy-only share and public free/busy, Fastmail's link, a booking page on your own server); elsewhere a calendar of busy blocks, kept by your devices from the freshest view."
 msgstr "La façon de votre serveur d’abord (le partage en heures prises seulement de Google et ses heures prises publiques, le lien de Fastmail, une page de rendez-vous sur votre propre serveur) ; ailleurs un agenda de créneaux occupés, tenu par vos appareils d’après la vue la plus fraîche."
 
 #. item
-#: docs/guide/agenda.md:529
+#: docs/guide/agenda.md:530
 msgid "\"See only free/busy (hide details)\", person by person."
 msgstr "« See only free/busy (hide details) », personne par personne."
 
 #. item
-#: docs/guide/agenda.md:530
+#: docs/guide/agenda.md:531
 msgid "Mirrors as \"Blocked Time\"."
 msgstr "En miroir, en « Blocked Time »."
 
 #. item
-#: docs/guide/agenda.md:531
+#: docs/guide/agenda.md:532
 msgid "Who took what, and when; never when something was read."
 msgstr "Qui a pris quoi, et quand ; jamais quand quelque chose a été lu."
 
 #. item
-#: docs/guide/agenda.md:532
+#: docs/guide/agenda.md:533
 msgid "A past event can no longer be changed, even by its author; changes to the parenting schedule keep a record."
 msgstr "Un événement passé ne peut plus être changé, même par son auteur ; les changements du calendrier de garde gardent une trace."
 
 #. item
-#: docs/guide/agenda.md:533
+#: docs/guide/agenda.md:534
 msgid "Requests stay pending until approved or declined."
 msgstr "Les demandes restent en attente jusqu’à être acceptées ou refusées."
 
 #. item
-#: docs/guide/agenda.md:534
+#: docs/guide/agenda.md:535
 msgid "When each event was created, edited and viewed."
 msgstr "Quand chaque événement a été créé, modifié et vu."
 
 #. item
-#: docs/guide/agenda.md:535
+#: docs/guide/agenda.md:536
 msgid "Each guest's answer."
 msgstr "La réponse de chaque personne invitée."
 
 #. item
-#: docs/guide/agenda.md:536
+#: docs/guide/agenda.md:537
 msgid "Agenda ⚙ ▸ Your availability: each availability with its shares (a person, a group, a link, a booking tool), who keeps each one up to date, Stop on each."
 msgstr "Agenda ⚙ ▸ Vos disponibilités : chaque ensemble de disponibilités avec ses partages (une personne, un groupe, un lien, un outil de réservation), qui tient chacun à jour, Arrêter sur chacun."
 
 #. item
-#: docs/guide/agenda.md:537
+#: docs/guide/agenda.md:538
 msgid "Shared calendar by calendar, in each calendar's settings; appointment schedules elsewhere."
 msgstr "Partagé agenda par agenda, dans les réglages de chacun ; les plannings de rendez-vous ailleurs."
 
 #. paragraph
-#: docs/guide/agenda.md:539
+#: docs/guide/agenda.md:540
 msgid "**Other calendars.** Fantastical (Mac, iPhone, iPad, Apple Watch, Vision Pro, Windows) adds, with its Premium plan, a travel time before an event, from home, work or the previous event, and \"time to leave\" alerts from your location and the traffic; it reads any CalDAV account, places no tasks by itself, and does not describe a warning for overlapping events. Reclaim.ai, a web app over Google Calendar or Outlook only, adds travel time before and after events with an address, and time to prepare or unwind around meetings; it places habits such as lunch in a window and moves them when a meeting lands on them, and keeps your primary calendar's events in its own databases. On Android, Fossify Calendar adds your contacts' birthdays and moves events by dragging, by whole hours; Etar does neither."
 msgstr "**Les autres agendas.** Fantastical (Mac, iPhone, iPad, Apple Watch, Vision Pro, Windows) ajoute, avec sa formule Premium, un temps de trajet avant un événement, depuis le domicile, le travail ou l’événement précédent, et des alertes « temps de partir » d’après l’endroit où vous êtes et la circulation ; il lit tout compte CalDAV, ne place aucune tâche de lui-même, et ne décrit pas d’avertissement pour les événements qui se chevauchent. Reclaim.ai, une application web au-dessus de Google Agenda ou d’Outlook seulement, ajoute un temps de trajet avant et après les événements qui ont une adresse, et du temps pour se préparer ou décompresser autour des réunions ; il place des habitudes comme le déjeuner dans une plage et les déplace quand une réunion tombe dessus, et garde les événements de votre agenda principal dans ses propres bases de données. Sous Android, Fossify Calendar ajoute les anniversaires de vos contacts et déplace les événements en les faisant glisser, par heures entières ; Etar ne fait ni l’un ni l’autre."
 
 #. paragraph
-#: docs/guide/agenda.md:541
+#: docs/guide/agenda.md:542
 msgid "**Families and shared agendas.** Cozi and FamCal give each family member a colour, and Cozi sends an event's reminders to the members you choose; 2houses keeps the custody days and the requests to change them. Apple's shared reminder lists assign a reminder to one person. Outlook (\"Can view when I'm busy\") and Proton (\"Limited view\", by link) also share a calendar as busy times only, Nextcloud event by event, and iCloud not at all."
 msgstr "**Familles et agendas partagés.** Cozi et FamCal donnent une couleur à chaque membre de la famille, et Cozi envoie les rappels d’un événement aux membres que vous choisissez ; 2houses garde les jours de garde et les demandes pour les changer. Les listes de rappels partagées d’Apple confient un rappel à une personne. Outlook (« Can view when I’m busy ») et Proton (« Limited view », par lien) partagent aussi un agenda en heures occupées seulement, Nextcloud événement par événement, et iCloud pas du tout."
 
 #. title
-#: docs/guide/agenda.md:543
+#: docs/guide/agenda.md:544
 msgid "Sources"
 msgstr "Sources (en anglais)"
 
 #. item
-#: docs/guide/agenda.md:544
+#: docs/guide/agenda.md:545
 msgid "Microsoft: Outlook's time picker, <https://support.microsoft.com/en-us/outlook/how-does-the-new-time-picker-work>, read 6 November 2026."
 msgstr "Microsoft : le sélecteur d’heure d’Outlook, <https://support.microsoft.com/en-us/outlook/how-does-the-new-time-picker-work>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:545
+#: docs/guide/agenda.md:546
 msgid "Apple: UIDatePicker's styles, <https://developer.apple.com/documentation/uikit/uidatepickerstyle.md>, a search summary of the page, 6 November 2026."
 msgstr "Apple : les styles d’UIDatePicker, <https://developer.apple.com/documentation/uikit/uidatepickerstyle.md>, résumé de la page par une recherche, 6 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:546
+#: docs/guide/agenda.md:547
 msgid "Calendar for Mac: events, <https://support.apple.com/en-sa/guide/calendar/icalwr13-events/mac>, and keyboard shortcuts, <https://support.apple.com/en-gb/guide/calendar/ical002/mac>, search summaries of the pages, 6 November 2026."
 msgstr "Calendrier pour Mac : les événements, <https://support.apple.com/en-sa/guide/calendar/icalwr13-events/mac>, et les raccourcis clavier, <https://support.apple.com/en-gb/guide/calendar/ical002/mac>, résumés des pages par une recherche, 6 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:547
+#: docs/guide/agenda.md:548
 msgid "W3C: Understanding WCAG 2.2, Dragging Movements, <https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html>, read 6 November 2026."
 msgstr "W3C : Understanding WCAG 2.2, Dragging Movements, <https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html>, lu le 6 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:548
+#: docs/guide/agenda.md:549
 msgid "Google Calendar: settings on Android, <https://support.google.com/calendar/answer/6084644?co=GENIE.Platform%3DAndroid>, read 8 October 2026."
 msgstr "Google Agenda : les réglages sous Android, <https://support.google.com/calendar/answer/6084644?co=GENIE.Platform%3DAndroid>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:549
+#: docs/guide/agenda.md:550
 msgid "Waze: calendar events and when to leave, <https://support.google.com/waze/answer/6341187>, read 8 October 2026."
 msgstr "Waze : les événements de l’agenda et quand partir, <https://support.google.com/waze/answer/6341187>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:550
+#: docs/guide/agenda.md:551
 msgid "Google Workspace Updates: meeting suggestions with Gemini in Calendar (January 2026), <https://workspaceupdates.googleblog.com/2026/01/improved-meeting-suggestions-gemini-calendar.html>, read 8 October 2026."
 msgstr "Google Workspace Updates : les suggestions de réunion avec Gemini dans Agenda (janvier 2026), <https://workspaceupdates.googleblog.com/2026/01/improved-meeting-suggestions-gemini-calendar.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:551
+#: docs/guide/agenda.md:552
 msgid "Google Calendar: notifications and reminders, <https://support.google.com/calendar/answer/37161>, read 8 October 2026."
 msgstr "Google Agenda : notifications et rappels, <https://support.google.com/calendar/answer/37161>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:552
+#: docs/guide/agenda.md:553
 msgid "Google Calendar: answering invitations, <https://support.google.com/calendar/answer/37135>, read 8 October 2026."
 msgstr "Google Agenda : répondre aux invitations, <https://support.google.com/calendar/answer/37135>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:553
+#: docs/guide/agenda.md:554
 msgid "Google Calendar: importing and exporting events, <https://support.google.com/calendar/answer/37118>, read 8 October 2026."
 msgstr "Google Agenda : importer et exporter des événements, <https://support.google.com/calendar/answer/37118>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:554
+#: docs/guide/agenda.md:555
 msgid "Google Calendar: other calendars on Android, <https://support.google.com/calendar/answer/13322290?co=GENIE.Platform%3DAndroid>, read 8 October 2026."
 msgstr "Google Agenda : les autres agendas sous Android, <https://support.google.com/calendar/answer/13322290?co=GENIE.Platform%3DAndroid>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:555
+#: docs/guide/agenda.md:556
 msgid "Google Calendar: birthdays, <https://support.google.com/calendar/answer/6084659>, read 8 October 2026."
 msgstr "Google Agenda : les anniversaires, <https://support.google.com/calendar/answer/6084659>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:556
+#: docs/guide/agenda.md:557
 msgid "Google for Developers: CalDAV API guide, <https://developers.google.com/workspace/calendar/caldav/v2/guide>, read 8 October 2026."
 msgstr "Google for Developers : le guide de l’API CalDAV, <https://developers.google.com/workspace/calendar/caldav/v2/guide>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:557
+#: docs/guide/agenda.md:558
 msgid "Google Workspace Updates: client-side encryption in Calendar (February 2023), <https://workspaceupdates.googleblog.com/2023/02/client-side-encryption-google-calendar.html>, read 8 October 2026."
 msgstr "Google Workspace Updates : le chiffrement côté client dans Agenda (février 2023), <https://workspaceupdates.googleblog.com/2023/02/client-side-encryption-google-calendar.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:558
+#: docs/guide/agenda.md:559
 msgid "Calendar for Mac: events, travel time and calendars, <https://support.apple.com/guide/calendar/icalwr13-events/27.0/mac/27>, read 8 October 2026."
 msgstr "Calendrier pour Mac : événements, temps de trajet et agendas, <https://support.apple.com/guide/calendar/icalwr13-events/27.0/mac/27>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:559
+#: docs/guide/agenda.md:560
 msgid "Calendar for Mac: time to leave, <https://support.apple.com/guide/calendar/icl40727/27.0/mac/27>, read 8 October 2026."
 msgstr "Calendrier pour Mac : l’heure de départ, <https://support.apple.com/guide/calendar/icl40727/27.0/mac/27>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:560
+#: docs/guide/agenda.md:561
 msgid "Calendar for Mac: alerts, <https://support.apple.com/guide/calendar/icl624fd1912/27.0/mac/27>, read 8 October 2026."
 msgstr "Calendrier pour Mac : les alertes, <https://support.apple.com/guide/calendar/icl624fd1912/27.0/mac/27>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:561
+#: docs/guide/agenda.md:562
 msgid "Calendar for Mac: holidays and birthdays, <https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac>, read 8 October 2026."
 msgstr "Calendrier pour Mac : jours fériés et anniversaires, <https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:562
+#: docs/guide/agenda.md:563
 msgid "iPhone User Guide: inviting others in Calendar, <https://support.apple.com/guide/iphone/iph82c5721ca/ios>, read 8 October 2026."
 msgstr "Guide de l’iPhone : inviter d’autres personnes dans Calendrier, <https://support.apple.com/guide/iphone/iph82c5721ca/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:563
+#: docs/guide/agenda.md:564
 msgid "Apple: iCloud data security overview, <https://support.apple.com/en-us/102651>, read 8 October 2026."
 msgstr "Apple : vue d’ensemble de la sécurité des données iCloud, <https://support.apple.com/en-us/102651>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:564
+#: docs/guide/agenda.md:565
 msgid "Outlook: ending meetings early or starting them late, <https://support.microsoft.com/en-us/outlook/calendar/end-meetings-early-or-start-late>, read 8 October 2026."
 msgstr "Outlook : finir les réunions plus tôt ou les commencer plus tard, <https://support.microsoft.com/en-us/outlook/calendar/end-meetings-early-or-start-late>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:565
+#: docs/guide/agenda.md:566
 msgid "Microsoft: the end of support for Cortana, <https://support.microsoft.com/en-us/cortana/end-of-support-for-cortana>, read 8 October 2026."
 msgstr "Microsoft : la fin de Cortana, <https://support.microsoft.com/en-us/cortana/end-of-support-for-cortana>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:566
+#: docs/guide/agenda.md:567
 msgid "Outlook: introduction to the calendar, <https://support.microsoft.com/en-us/outlook/calendar/introduction-to-the-outlook-calendar>, read 8 October 2026."
 msgstr "Outlook : présentation du calendrier, <https://support.microsoft.com/en-us/outlook/calendar/introduction-to-the-outlook-calendar>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:567
+#: docs/guide/agenda.md:568
 msgid "Viva Insights: time management, <https://support.microsoft.com/en-us/viva/insights/time-management-features-in-viva-insights>, read 8 October 2026."
 msgstr "Viva Insights : la gestion du temps, <https://support.microsoft.com/en-us/viva/insights/time-management-features-in-viva-insights>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:568
+#: docs/guide/agenda.md:569
 msgid "Outlook: notifications and reminders, <https://support.microsoft.com/en-us/outlook/calendar/add-or-delete-notifications-or-reminders-in-outlook>, read 8 October 2026."
 msgstr "Outlook : notifications et rappels, <https://support.microsoft.com/en-us/outlook/calendar/add-or-delete-notifications-or-reminders-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:569
+#: docs/guide/agenda.md:570
 msgid "Outlook: a birthday calendar, <https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook>, read 8 October 2026."
 msgstr "Outlook : un agenda des anniversaires, <https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:570
+#: docs/guide/agenda.md:571
 msgid "Thunderbird: bug 478376, travel time (won't fix), <https://bugzilla.mozilla.org/show_bug.cgi?id=478376>, read 8 October 2026."
 msgstr "Thunderbird : bogue 478376, le temps de trajet (refusé), <https://bugzilla.mozilla.org/show_bug.cgi?id=478376>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:571
+#: docs/guide/agenda.md:572
 msgid "Thunderbird: the calendar's settings, its strings, <https://github.com/thunderbird/thunderbird-desktop/blob/main/calendar/locales/en-US/calendar/preferences.ftl>, read 8 October 2026."
 msgstr "Thunderbird : les réglages de l’agenda, leurs chaînes, <https://github.com/thunderbird/thunderbird-desktop/blob/main/calendar/locales/en-US/calendar/preferences.ftl>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:572
+#: docs/guide/agenda.md:573
 msgid "Thunderbird: bug 285200, a warning for overlapping events (open), <https://bugzilla.mozilla.org/show_bug.cgi?id=285200>, read 8 October 2026."
 msgstr "Thunderbird : bogue 285200, un avertissement pour les événements qui se chevauchent (ouvert), <https://bugzilla.mozilla.org/show_bug.cgi?id=285200>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:573
+#: docs/guide/agenda.md:574
 msgid "Thunderbird: bug 353492, several reminders for one event, <https://bugzilla.mozilla.org/show_bug.cgi?id=353492>, read 8 October 2026."
 msgstr "Thunderbird : bogue 353492, plusieurs rappels pour un événement, <https://bugzilla.mozilla.org/show_bug.cgi?id=353492>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:574
+#: docs/guide/agenda.md:575
 msgid "Thunderbird: bug 134969, reminders while Thunderbird is closed (open), <https://bugzilla.mozilla.org/show_bug.cgi?id=134969>, read 8 October 2026."
 msgstr "Thunderbird : bogue 134969, les rappels quand Thunderbird est fermé (ouvert), <https://bugzilla.mozilla.org/show_bug.cgi?id=134969>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:575
+#: docs/guide/agenda.md:576
 msgid "Thunderbird: bug 151994, a birthday calendar from the address book, <https://bugzilla.mozilla.org/show_bug.cgi?id=151994>, read 8 October 2026."
 msgstr "Thunderbird : bogue 151994, un agenda des anniversaires tiré du carnet d’adresses, <https://bugzilla.mozilla.org/show_bug.cgi?id=151994>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:576
+#: docs/guide/agenda.md:577
 msgid "Morgen: travel time, <https://www.morgen.so/guides/auto-schedule-travel-time>, read 8 October 2026."
 msgstr "Morgen : le temps de trajet, <https://www.morgen.so/guides/auto-schedule-travel-time>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:577
+#: docs/guide/agenda.md:578
 msgid "Morgen: questions and answers, <https://www.morgen.so/faq?84acd400_page=3>, read 8 October 2026."
 msgstr "Morgen : questions et réponses, <https://www.morgen.so/faq?84acd400_page=3>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:578
+#: docs/guide/agenda.md:579
 msgid "Morgen: planning your day with the AI Planner, <https://www.morgen.so/guides/plan-your-day-using-the-ai-planner>, read 8 October 2026."
 msgstr "Morgen : planifier sa journée avec le planificateur IA, <https://www.morgen.so/guides/plan-your-day-using-the-ai-planner>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:579
+#: docs/guide/agenda.md:580
 msgid "Morgen: Routines, <https://www.morgen.so/guides/morgen-routines-guide>, read 8 October 2026."
 msgstr "Morgen : les Routines, <https://www.morgen.so/guides/morgen-routines-guide>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:580
+#: docs/guide/agenda.md:581
 msgid "Morgen: several alerts for an event, <https://www.morgen.so/guides/how-to-add-multiple-alerts-to-calendar-events>, read 8 October 2026."
 msgstr "Morgen : plusieurs alertes pour un événement, <https://www.morgen.so/guides/how-to-add-multiple-alerts-to-calendar-events>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:581
+#: docs/guide/agenda.md:582
 msgid "Morgen: prices, <https://www.morgen.so/pricing>, read 8 October 2026."
 msgstr "Morgen : les prix, <https://www.morgen.so/pricing>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:582
+#: docs/guide/agenda.md:583
 msgid "Proton: external calendars, and no CalDAV, <https://proton.me/support/subscribe-to-external-calendar>, read 8 October 2026."
 msgstr "Proton : les agendas extérieurs, et pas de CalDAV, <https://proton.me/support/subscribe-to-external-calendar>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:583
+#: docs/guide/agenda.md:584
 msgid "Proton: moving calendars from Google, <https://proton.me/support/easy-switch-calendars>, read 8 October 2026."
 msgstr "Proton : venir de Google avec ses agendas, <https://proton.me/support/easy-switch-calendars>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:584
+#: docs/guide/agenda.md:585
 msgid "Proton: adding an event from your inbox, <https://proton.me/support/add-event-from-inbox>, read 8 October 2026."
 msgstr "Proton : ajouter un événement depuis la boîte de réception, <https://proton.me/support/add-event-from-inbox>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:585
+#: docs/guide/agenda.md:586
 msgid "Proton: Proton Calendar's security model, <https://proton.me/blog/protoncalendar-security-model>, read 8 October 2026."
 msgstr "Proton : le modèle de sécurité de Proton Calendar, <https://proton.me/blog/protoncalendar-security-model>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:586
+#: docs/guide/agenda.md:587
 msgid "Proton: the web clients' licence, <https://github.com/ProtonMail/WebClients/blob/main/LICENSE>, read 8 October 2026."
 msgstr "Proton : la licence des clients web, <https://github.com/ProtonMail/WebClients/blob/main/LICENSE>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:587
+#: docs/guide/agenda.md:588
 msgid "Proton: open source, <https://proton.me/community/open-source>, read 8 October 2026."
 msgstr "Proton : le logiciel libre chez Proton, <https://proton.me/community/open-source>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:588
+#: docs/guide/agenda.md:589
 msgid "DAVx⁵ manual: technical information, <https://manual.davx5.com/technical_information.html>, read 8 October 2026."
 msgstr "Manuel de DAVx⁵ : informations techniques, <https://manual.davx5.com/technical_information.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:589
+#: docs/guide/agenda.md:590
 msgid "DAVx⁵ manual: accounts and collections, <https://manual.davx5.com/accounts_collections.html>, read 8 October 2026."
 msgstr "Manuel de DAVx⁵ : comptes et collections, <https://manual.davx5.com/accounts_collections.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:590
+#: docs/guide/agenda.md:591
 msgid "Fossify Calendar: its repository, <https://github.com/FossifyOrg/Calendar>, read 8 October 2026."
 msgstr "Fossify Calendar : son dépôt, <https://github.com/FossifyOrg/Calendar>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:591
+#: docs/guide/agenda.md:592
 msgid "Fossify Calendar: issue 207, answering an invitation from a mail, <https://github.com/FossifyOrg/Calendar/issues/207>, read 8 October 2026."
 msgstr "Fossify Calendar : ticket 207, répondre à une invitation depuis un courriel, <https://github.com/FossifyOrg/Calendar/issues/207>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:592
+#: docs/guide/agenda.md:593
 msgid "Etar: issue 97, deleting one occurrence, <https://github.com/Etar-Group/Etar-Calendar/issues/97>, read 8 October 2026."
 msgstr "Etar : ticket 97, supprimer une seule occurrence, <https://github.com/Etar-Group/Etar-Calendar/issues/97>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:593
+#: docs/guide/agenda.md:594
 msgid "Etar: issue 234, birthdays, <https://github.com/Etar-Group/Etar-Calendar/issues/234>, read 8 October 2026."
 msgstr "Etar : ticket 234, les anniversaires, <https://github.com/Etar-Group/Etar-Calendar/issues/234>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:594
+#: docs/guide/agenda.md:595
 msgid "Fantastical: travel time, <https://flexibits.com/fantastical/help/travel-time>, read 8 October 2026."
 msgstr "Fantastical : le temps de trajet, <https://flexibits.com/fantastical/help/travel-time>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:595
+#: docs/guide/agenda.md:596
 msgid "Fantastical: getting started, <https://flexibits.com/fantastical/help/getting-started>, read 8 October 2026."
 msgstr "Fantastical : premiers pas, <https://flexibits.com/fantastical/help/getting-started>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:596
+#: docs/guide/agenda.md:597
 msgid "Flexibits: prices, <https://flexibits.com/pricing>, read 8 October 2026."
 msgstr "Flexibits : les prix, <https://flexibits.com/pricing>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:597
+#: docs/guide/agenda.md:598
 msgid "Reclaim.ai: buffer time, travel and decompression, <https://help.reclaim.ai/en/articles/4281992-buffer-time-overview-travel-decompression-and-tasks-habit-breaks>, read 8 October 2026."
 msgstr "Reclaim.ai : le temps tampon, de trajet et de décompression, <https://help.reclaim.ai/en/articles/4281992-buffer-time-overview-travel-decompression-and-tasks-habit-breaks>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:598
+#: docs/guide/agenda.md:599
 msgid "Reclaim.ai: Habits, <https://help.reclaim.ai/en/articles/17124978-habits-agents-overview-automate-your-recurring-routines>, read 8 October 2026."
 msgstr "Reclaim.ai : les habitudes, <https://help.reclaim.ai/en/articles/17124978-habits-agents-overview-automate-your-recurring-routines>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:599
+#: docs/guide/agenda.md:600
 msgid "Reclaim.ai: security, <https://reclaim.ai/security>, read 8 October 2026."
 msgstr "Reclaim.ai : la sécurité, <https://reclaim.ai/security>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:600
+#: docs/guide/agenda.md:601
 msgid "Reclaim.ai: prices, <https://reclaim.ai/pricing>, read 8 October 2026."
 msgstr "Reclaim.ai : les prix, <https://reclaim.ai/pricing>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/agenda.md:601
+#: docs/guide/agenda.md:602
 msgid "OurFamilyWizard: adding an event to the calendar, <https://support.ourfamilywizard.com/hc/en-us/articles/42667018503437-How-do-I-add-an-event-to-the-calendar>, read 4 November 2026."
 msgstr "OurFamilyWizard : ajouter un événement à l’agenda, <https://support.ourfamilywizard.com/hc/en-us/articles/42667018503437-How-do-I-add-an-event-to-the-calendar>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:602
+#: docs/guide/agenda.md:603
 msgid "OurFamilyWizard: what a co-parent can see, <https://www.ourfamilywizard.com/blog/sharing-calendars-what-can-my-co-parent-see>, read 4 November 2026."
 msgstr "OurFamilyWizard : ce que voit l’autre parent, <https://www.ourfamilywizard.com/blog/sharing-calendars-what-can-my-co-parent-see>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:603
+#: docs/guide/agenda.md:604
 msgid "AppClose: creating an event, through a search summary, <https://support.appclose.com/hc/en-us/articles/30836914343451-How-do-I-create-an-event>, read 4 November 2026."
 msgstr "AppClose : créer un événement, par un résumé de recherche, <https://support.appclose.com/hc/en-us/articles/30836914343451-How-do-I-create-an-event>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:604
+#: docs/guide/agenda.md:605
 msgid "AppClose: a swap days request, through a search summary, <https://support.appclose.com/hc/en-us/articles/27579820894491-How-do-I-create-a-swap-days-request>, read 4 November 2026."
 msgstr "AppClose : une demande d’échange de jours, par un résumé de recherche, <https://support.appclose.com/hc/en-us/articles/27579820894491-How-do-I-create-a-swap-days-request>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:605
+#: docs/guide/agenda.md:606
 msgid "TalkingParents: the shared calendar, <https://talkingparents.com/features/shared-calendar>, read 4 November 2026."
 msgstr "TalkingParents : l’agenda partagé, <https://talkingparents.com/features/shared-calendar>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:606
+#: docs/guide/agenda.md:607
 msgid "TimeTree: who sees a calendar's events, <https://support.timetreeapp.com/hc/en-us/articles/900002172746-Can-other-calendar-members-see-my-events>, read 4 November 2026."
 msgstr "TimeTree : qui voit les événements d’un agenda, <https://support.timetreeapp.com/hc/en-us/articles/900002172746-Can-other-calendar-members-see-my-events>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:607
+#: docs/guide/agenda.md:608
 msgid "TimeTree: virtual members, <https://timetreeapp.com/intl/en/newsroom/2024-07-16/veirtual-member-released>, read 4 November 2026."
 msgstr "TimeTree : les membres virtuels, <https://timetreeapp.com/intl/en/newsroom/2024-07-16/veirtual-member-released>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:608
+#: docs/guide/agenda.md:609
 msgid "Google Calendar: sharing a calendar, <https://support.google.com/calendar/answer/37082>, read 4 November 2026."
 msgstr "Google Agenda : partager un agenda, <https://support.google.com/calendar/answer/37082>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:609
+#: docs/guide/agenda.md:610
 msgid "Google for Developers: the Events resource, <https://developers.google.com/workspace/calendar/api/v3/reference/events>, read 4 November 2026."
 msgstr "Google for Developers : la ressource Events, <https://developers.google.com/workspace/calendar/api/v3/reference/events>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:610
+#: docs/guide/agenda.md:611
 msgid "Fantastical: calendar mirroring, <https://flexibits.com/fantastical/help/calendar-mirroring>, read 4 November 2026."
 msgstr "Fantastical : la copie en miroir, <https://flexibits.com/fantastical/help/calendar-mirroring>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:611
+#: docs/guide/agenda.md:612
 msgid "Cozi: getting started with the calendar, <https://www.cozi.com/?p=4725>, read 4 November 2026."
 msgstr "Cozi : premiers pas avec l’agenda, <https://www.cozi.com/?p=4725>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:612
+#: docs/guide/agenda.md:613
 msgid "FamCal: its description in Apple's App Store, <https://apps.apple.com/us/app/id1098999871>, read 4 November 2026."
 msgstr "FamCal : sa description dans l’App Store d’Apple, <https://apps.apple.com/us/app/id1098999871>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:613
+#: docs/guide/agenda.md:614
 msgid "2houses: first steps, <https://www.2houses.com/en/blog/first-steps-on-2houses>, read 4 November 2026."
 msgstr "2houses : premiers pas, <https://www.2houses.com/en/blog/first-steps-on-2houses>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:614
+#: docs/guide/agenda.md:615
 msgid "Apple: sharing and assigning reminders, <https://support.apple.com/en-us/105124>, read 4 November 2026."
 msgstr "Apple : partager et confier des rappels, <https://support.apple.com/en-us/105124>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:615
+#: docs/guide/agenda.md:616
 msgid "Calendar for Mac: sharing iCloud calendars, <https://support.apple.com/guide/calendar/icl32362>, read 4 November 2026."
 msgstr "Calendrier pour Mac : partager des agendas iCloud, <https://support.apple.com/guide/calendar/icl32362>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:616
+#: docs/guide/agenda.md:617
 msgid "Outlook: sharing your calendar on the web, <https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web>, read 4 November 2026."
 msgstr "Outlook : partager son agenda sur le web, <https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:617
+#: docs/guide/agenda.md:618
 msgid "Proton: sharing a calendar by link, <https://proton.me/support/share-calendar-via-link>, read 4 November 2026."
 msgstr "Proton : partager un agenda par lien, <https://proton.me/support/share-calendar-via-link>, lu le 4 novembre 2026."
 
 #. item
-#: docs/guide/agenda.md:618
+#: docs/guide/agenda.md:619
 msgid "Nextcloud: what its server shows of a confidential event to a calendar's readers, <https://github.com/nextcloud/server/blob/master/apps/dav/lib/CalDAV/CalendarObject.php>, read 4 November 2026."
 msgstr "Nextcloud : ce que son serveur montre d’un événement confidentiel aux lecteurs d’un agenda, <https://github.com/nextcloud/server/blob/master/apps/dav/lib/CalDAV/CalendarObject.php>, lu le 4 novembre 2026."
 
 #. heading
-#: docs/guide/agenda.md:620
+#: docs/guide/agenda.md:621
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. item
-#: docs/guide/agenda.md:622
+#: docs/guide/agenda.md:623
 msgid "**iCalendar** (RFC 5545): one event and its exceptions per file, as CalDAV stores them (RFC 4791, section 4.1). Repeating events are expanded with calcard (`RRULE`, `RDATE`, `EXDATE`, `RECURRENCE-ID` overrides), each in its own time zone, shown in yours; a changed occurrence is matched by its `RECURRENCE-ID` alone, as RFC 5545 says, even when the series' `SEQUENCE` moved on. Events written from the form, one-off or repeating, are on your local clock with your zone (`DTSTART;TZID=Europe/Paris:…`), with a `VTIMEZONE` Sioul writes, so that 09:00 stays 09:00 in winter and in summer; an event moved or answered keeps the form it was written in, UTC included, and no file is rewritten for it. An edit rewrites only the lines that changed and raises `SEQUENCE`; alarms, guests and other programs' properties are kept."
 msgstr "**iCalendar** (RFC 5545) : un événement et ses exceptions par fichier, comme CalDAV les garde (RFC 4791, section 4.1). Les événements répétés sont déployés avec calcard (`RRULE`, `RDATE`, `EXDATE`, les remplacements `RECURRENCE-ID`), chacun dans son fuseau horaire, affiché dans le vôtre ; une occurrence modifiée est reconnue par son seul `RECURRENCE-ID`, comme le dit RFC 5545, même quand le `SEQUENCE` de la série a avancé. Les événements écrits depuis le formulaire, uniques ou répétés, sont à l’heure locale avec votre fuseau (`DTSTART;TZID=Europe/Paris:…`), avec un `VTIMEZONE` que Sioul écrit, pour que 9 h reste 9 h en hiver comme en été ; un événement déplacé ou auquel vous répondez garde la forme dans laquelle il était écrit, UTC compris, et aucun fichier n’est réécrit pour cela. Une modification ne réécrit que les lignes qui ont changé et augmente `SEQUENCE` ; les alarmes, les personnes invitées et les propriétés des autres programmes sont gardées."
 
 #. item
-#: docs/guide/agenda.md:623
+#: docs/guide/agenda.md:624
 msgid "**Time zones**: the zone shown is this device's own (`TZ`, else `/etc/localtime`, else the zone Android said at its change for six minutes, else the system's), looked at again each second, or the one chosen in `agenda.time_zone`, kept on this device. An event's own clock is its `DTSTART`'s: on the zone shown, `TZID=<zone>` with its `VTIMEZONE`; on UTC or another zone, `TZID=<that zone>` with its `VTIMEZONE`. A one-off event at its instant in UTC (`…Z`, as many programs write an instant) names no clock and shows in your zone alone; a series in UTC repeats in UTC. Never a floating time. The dose path keeps the system's clock."
 msgstr "**Les fuseaux horaires** : le fuseau montré est celui de cet appareil (`TZ`, sinon `/etc/localtime`, sinon celui qu’Android a dit à son changement pendant six minutes, sinon celui du système), regardé de nouveau chaque seconde, ou celui choisi dans `agenda.time_zone`, gardé sur cet appareil. L’horloge propre d’un événement est celle de son `DTSTART` : sur le fuseau montré, `TZID=<fuseau>` avec son `VTIMEZONE` ; sur UTC ou un autre fuseau, `TZID=<ce fuseau>` avec son `VTIMEZONE`. Un événement unique à son instant en UTC (`…Z`, comme beaucoup de programmes écrivent un instant) ne nomme aucune horloge et s’affiche dans votre fuseau seul ; une série en UTC se répète en UTC. Jamais une heure flottante. Le chemin des prises garde l’horloge du système."
 
 #. item
-#: docs/guide/agenda.md:624
+#: docs/guide/agenda.md:625
 msgid "**Sioul's own properties** travel inside the event: `X-SIOUL-BEFORE` and `X-SIOUL-AFTER` (minutes, a day at most), `X-SIOUL-COST`, `X-SIOUL-GAIN`, `X-SIOUL-REMIND` and `X-SIOUL-TASK` for a task's time block. Busy is the standard `TRANSP`. A series' pauses are standard `EXDATE`s, with what it pauses for and which dates Sioul left out noted beside them (`X-SIOUL-PAUSE-DURING`, `X-SIOUL-PAUSED`). A ride names its appointment by a `RELATED-TO` and its side by `X-SIOUL-ANCHOR`. `X-SIOUL-REMIND` is deliberately not a `VALARM`, so that your other calendar apps do not ring it twice, and so that \"not this one\" can be said. Ties are RFC 9253's links and relations, written under Sioul's own names (`X-SIOUL-LINK`, `X-SIOUL-RELATED-TO` for a wait; a step's `RELATED-TO` as it is), which Android's account managers can send back; the standard lines are read too. Apple's travel time (`X-APPLE-TRAVEL-DURATION`) is not read."
 msgstr "**Les propriétés propres à Sioul** voyagent dans l’événement : `X-SIOUL-BEFORE` et `X-SIOUL-AFTER` (en minutes, un jour au plus), `X-SIOUL-COST`, `X-SIOUL-GAIN`, `X-SIOUL-REMIND` et `X-SIOUL-TASK` pour le créneau d’une tâche. Indisponible est le `TRANSP` du standard. Les pauses d’une série sont des `EXDATE` du standard, avec à côté ce pour quoi elle fait une pause et les dates que Sioul a retirées (`X-SIOUL-PAUSE-DURING`, `X-SIOUL-PAUSED`). Un trajet nomme son rendez-vous par un `RELATED-TO` et son côté par `X-SIOUL-ANCHOR`. `X-SIOUL-REMIND` n’est volontairement pas un `VALARM`, pour que vos autres applications d’agenda ne le fassent pas sonner une deuxième fois, et pour que « pas pour celui-ci » puisse se dire. Les liens sont les liens et les relations de la RFC 9253, écrits sous les noms propres à Sioul (`X-SIOUL-LINK`, `X-SIOUL-RELATED-TO` pour une attente ; le `RELATED-TO` d’une étape tel quel), que les gestionnaires de comptes d’Android peuvent renvoyer ; les lignes du standard sont lues aussi. Le temps de trajet d’Apple (`X-APPLE-TRAVEL-DURATION`) n’est pas lu."
 
 #. item
-#: docs/guide/agenda.md:625
+#: docs/guide/agenda.md:626
 msgid "**CalDAV** (RFC 4791, over WebDAV): the same client as for contacts. Discovery by RFC 6764 and the current user's principal (RFC 5397), sync tokens (RFC 6578), `calendar-multiget`, writes with `If-Match` and the item's ETag; when both sides changed an event, the server's version wins and yours is kept among this device's earlier versions (Settings ▸ Sharing ▸ Show earlier versions), to put back from the window, said in the status line. HTTPS only, TLS by rustls with the system's root certificates. Each account syncs every fifteen minutes and at once after a change here; the page reads its files again every five minutes, when it comes back into view, and at midnight."
 msgstr "**CalDAV** (RFC 4791, sur WebDAV) : le même client que pour les contacts. Découverte par RFC 6764 et le principal de l’utilisateur (RFC 5397), jetons de synchronisation (RFC 6578), `calendar-multiget`, écritures avec `If-Match` et l’ETag de l’élément ; quand les deux côtés ont changé un événement, la version du serveur l’emporte et la vôtre est gardée parmi les versions précédentes de cet appareil (Paramètres ▸ Partage ▸ Voir les versions précédentes), à remettre depuis la fenêtre, et la ligne d’état le dit. HTTPS seulement, TLS par rustls avec les certificats racine du système. Chaque compte se synchronise tous les quarts d’heure et aussitôt après un changement fait ici ; la page relit ses fichiers toutes les cinq minutes, quand elle revient en vue, et à minuit."
 
 #. item
-#: docs/guide/agenda.md:626
+#: docs/guide/agenda.md:627
 msgid "**Google calendars** go through Google's CalDAV, with OAuth 2.0 for native apps (RFC 8252) and PKCE (RFC 7636); the refresh token in the keyring, the access token in memory only. Calendars are made, renamed, recoloured, deleted and shared through Google's Calendar API v3 (`calendars`, `calendarList`, `acl`), and Google adds your default reminders to every event ([Works with](compatibility.md#google))."
 msgstr "**Les agendas Google** passent par le CalDAV de Google, avec OAuth 2.0 pour les applications natives (RFC 8252) et PKCE (RFC 7636) ; le jeton de renouvellement dans le trousseau, le jeton d’accès en mémoire seulement. Les agendas s’y créent, se renomment, changent de couleur, se suppriment et se partagent par l’API Calendar v3 de Google (`calendars`, `calendarList`, `acl`), et Google ajoute vos rappels par défaut à chaque événement ([Fonctionne avec](compatibility.md#google))."
 
 #. item
-#: docs/guide/agenda.md:627
+#: docs/guide/agenda.md:628
 msgid "**Invitations**: the `text/calendar` part of a message (iMIP, RFC 6047) is read as iTIP (RFC 5546): `REQUEST`, `CANCEL`, `PUBLISH`, parsed by Sioul itself; no other program opens it. The answer is an iTIP `REPLY` with your `PARTSTAT` (`ACCEPTED`, `TENTATIVE`, `DECLINED`), sent as a two-part message from the account the invitation came to, through that account's own SMTP server. It carries `UID`, `SEQUENCE`, `DTSTART`, `DTEND` or `DURATION`, `SUMMARY`, `ORGANIZER`, `RECURRENCE-ID`, the time zones they name, `DTSTAMP` and your own `ATTENDEE` line: no other guest, no description, no place. The event is stored as the organiser sent it, without `METHOD` (RFC 4791, section 4.1). An invitation reaches a calendar only by **Accept**, **Maybe** or **Add to my calendar**."
 msgstr "**Les invitations** : la partie `text/calendar` d’un courriel (iMIP, RFC 6047) est lue comme iTIP (RFC 5546) : `REQUEST`, `CANCEL`, `PUBLISH`, analysée par Sioul lui-même ; aucun autre programme ne l’ouvre. La réponse est un `REPLY` iTIP avec votre `PARTSTAT` (`ACCEPTED`, `TENTATIVE`, `DECLINED`), envoyé dans un courriel en deux parties depuis le compte où l’invitation est arrivée, par le serveur SMTP de ce compte. Il porte `UID`, `SEQUENCE`, `DTSTART`, `DTEND` ou `DURATION`, `SUMMARY`, `ORGANIZER`, `RECURRENCE-ID`, les fuseaux horaires qu’ils nomment, `DTSTAMP` et votre propre ligne `ATTENDEE` : aucune autre personne invitée, aucune description, aucun lieu. L’événement est gardé tel que l’a envoyé la personne qui organise, sans `METHOD` (RFC 4791, section 4.1). Une invitation n’entre dans un agenda que par **Accepter**, **Peut-être** ou **Ajouter à mon agenda**."
 
 #. item
-#: docs/guide/agenda.md:628
+#: docs/guide/agenda.md:629
 msgid "**Forged mail**: a message whose DMARC fails under a `quarantine` or `reject` policy (outside mailing lists that a seal or their own signature answers for) is judged forged and set aside, never deleted; its invitation is not among your messages unless you open what was set aside."
 msgstr "**Les courriels falsifiés** : un courriel dont DMARC échoue sous une politique `quarantine` ou `reject` (hors listes de diffusion dont répond un sceau ou leur propre signature) est jugé falsifié et mis de côté, jamais supprimé ; son invitation n’est pas parmi vos courriels, sauf si vous ouvrez ce qui a été mis de côté."
 
 #. item
-#: docs/guide/agenda.md:629
+#: docs/guide/agenda.md:630
 msgid "**Overlaps**: timed events of positive length that are not cancelled, each widened by its Before and After; the same UID at the same start in two calendars is not a double booking. The pairs you set aside are kept in `$XDG_STATE_HOME/sioul/overlaps-set-aside.toml`, on this device."
 msgstr "**Les chevauchements** : les événements à heure fixe, de durée positive et non annulés, chacun élargi de son Avant et de son Après ; le même UID au même début dans deux agendas n’est pas une double réservation. Les paires que vous mettez de côté sont gardées dans `$XDG_STATE_HOME/sioul/overlaps-set-aside.toml`, sur cet appareil."
 
 #. item
-#: docs/guide/agenda.md:630
+#: docs/guide/agenda.md:631
 msgid "**Reminders on Android**: the reminders of the events of the next nine days, a hundred at most, are handed ahead to Android's alarm manager (`setExactAndAllowWhileIdle` when \"Alarms & reminders\" is allowed, else up to an hour late); at its time, a receiver asks Rust whether the event still stands. Sioul's reminder before an event is a quiet notification to know (the \"Notices\" channel), until the event starts; an event's own alarms are the device's calendar app's where one syncs agendas, else Sioul's, as before. Sioul syncs calendars itself and does not use Android's calendar provider. **On a computer**, reminders come from the window, or with the window closed from `sioul remind --watch`, started with your session when you ask for it."
 msgstr "**Les rappels sous Android** : les rappels des événements des neuf prochains jours, cent au plus, sont confiés à l’avance au gestionnaire d’alarmes d’Android (`setExactAndAllowWhileIdle` quand « Alarmes et rappels » est autorisé, sinon avec jusqu’à une heure de retard) ; à l’heure de chacun, un récepteur demande à Rust si l’événement tient toujours. Le rappel de Sioul avant un événement est une notification discrète à savoir (le canal « À savoir »), jusqu’au début de l’événement ; les alarmes propres à un événement sont celles de l’application d’agenda de l’appareil là où l’une synchronise des agendas, sinon celles de Sioul, comme avant. Sioul synchronise lui-même les agendas et ne passe pas par le fournisseur d’agendas d’Android. **Sur un ordinateur**, les rappels viennent de la fenêtre, ou, fenêtre fermée, de `sioul remind --watch`, lancé avec votre session quand vous le demandez."
 
 #. item
-#: docs/guide/agenda.md:631
+#: docs/guide/agenda.md:632
 msgid "**Showing an event**: its notes are Markdown (CommonMark, with tables, strikethrough and GFM task lists), drawn as HTML made in Rust (`description::description_html`). HTML written in them shows as text; no picture is drawn (a picture of the web becomes a link to it); only `http`, `https`, `mailto` and `tel` links are kept, and web addresses written plainly become links. A link opens in the browser, or in a new message for an address, once its address is shown (under the pointer, or after a first tap on a touch screen); Sioul never fetches it. An invitation's title is shown as plain text (`Text.PlainText`); HTML descriptions (`X-ALT-DESC`) are not read."
 msgstr "**L’affichage d’un événement** : ses notes sont du Markdown (CommonMark, avec les tableaux, le texte barré et les listes de tâches de GFM), dessiné en HTML fait en Rust (`description::description_html`). Le HTML qui y est écrit s’affiche en texte ; aucune image n’est dessinée (une image du web devient un lien vers elle) ; seuls les liens `http`, `https`, `mailto` et `tel` sont gardés, et les adresses web écrites telles quelles deviennent des liens. Un lien s’ouvre dans le navigateur, ou dans un nouveau message pour une adresse, une fois son adresse montrée (sous le pointeur, ou après un premier appui sur un écran tactile) ; Sioul ne le charge jamais. Le titre d’une invitation s’affiche en texte brut (`Text.PlainText`) ; les descriptions HTML (`X-ALT-DESC`) ne sont pas lues."
 
 #. item
-#: docs/guide/agenda.md:632
+#: docs/guide/agenda.md:633
 msgid "**Storage**: one `.ics` file per event in vdir folders (`~/.local/share/sioul/calendars`), which khal and vdirsyncer read too, in folders of mode 0700 on Linux and macOS, or in the app's private storage on Android. Sioul does not encrypt them on the disk: your disk encryption does. Events on a CalDAV server can be read by that server. Calendars kept on a device only travel between your devices sealed, in the part **Lists kept here** (XChaCha20-Poly1305, under a key made from your passphrase by Argon2id)."
 msgstr "**Le stockage** : un fichier `.ics` par événement dans des dossiers vdir (`~/.local/share/sioul/calendars`), que khal et vdirsyncer lisent aussi, dans des dossiers au mode 0700 sous Linux et macOS, ou dans le stockage privé de l’application sous Android. Sioul ne les chiffre pas sur le disque : le chiffrement de votre disque s’en charge. Les événements d’un serveur CalDAV peuvent être lus par ce serveur. Les agendas gardés sur un seul appareil voyagent entre vos appareils scellés, dans la partie **Listes gardées ici** (XChaCha20-Poly1305, sous une clé faite à partir de votre phrase de passe par Argon2id)."

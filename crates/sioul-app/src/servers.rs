@@ -878,7 +878,9 @@ pub(crate) fn availability_json() -> String {
                 .collect();
             let agendas: Vec<serde_json::Value> = a.agendas.iter().map(|p| serde_json::json!({ "id": p, "name": name_of(p) })).collect();
             let mirrors: Vec<String> = a.mirrors.iter().map(|m| format!("{}/{}", m.account, m.calendar)).collect();
-            serde_json::json!({ "id": a.id, "name": a.name, "agendas": agendas, "words": a.words, "rounding": a.rounding, "horizon": a.days_ahead(), "closing": a.closing, "shares": shares, "mirrors": mirrors })
+            // The placeholders' words of each agenda, as one field shows them ("Indisponible, Fermé").
+            let not_busy: BTreeMap<&String, String> = a.not_busy.iter().filter(|(place, _)| a.agendas.contains(*place)).map(|(place, words)| (place, words.join(", "))).filter(|(_, said)| !said.is_empty()).collect();
+            serde_json::json!({ "id": a.id, "name": a.name, "agendas": agendas, "words": a.words, "not_busy": not_busy, "rounding": a.rounding, "horizon": a.days_ahead(), "closing": a.closing, "shares": shares, "mirrors": mirrors })
         })
         .collect();
     let agendas: Vec<serde_json::Value> = all.iter().filter(|a| a.whose == Whose::Yours && a.events && !a.busy() && !a.mirror).map(|a| serde_json::json!({ "id": a.id, "name": a.name, "account": a.account })).collect();
@@ -897,6 +899,10 @@ struct Asked {
     agendas: Vec<String>,
     #[serde(default)]
     words: BTreeMap<String, String>,
+    /// The placeholders' words of an agenda, as typed in its field (`availability::words_of`), by
+    /// place; an agenda not named keeps its own, an empty text takes them out.
+    #[serde(default)]
+    not_busy: BTreeMap<String, String>,
     #[serde(default)]
     audience: String,
     #[serde(default)]
@@ -934,6 +940,17 @@ fn asked_availability(config: &Config, asked: &Asked, audience: Audience) -> Res
     if availability.agendas.is_empty() {
         return Err(tr().text("availability-pick", None));
     }
+    for (place, text) in &asked.not_busy {
+        let typed = sioul_core::availability::words_of(text);
+        if typed.is_empty() {
+            availability.not_busy.remove(place);
+        } else {
+            availability.not_busy.insert(place.clone(), typed);
+        }
+    }
+    // Words only for the agendas it reads.
+    let agendas = availability.agendas.clone();
+    availability.not_busy.retain(|place, _| agendas.contains(place));
     Ok(availability)
 }
 
@@ -999,11 +1016,12 @@ pub(crate) fn share_availability(qt: &QtThread, shared: &Arc<Shared>, text: &str
         let availability = asked_availability(&config, &asked, audience)?;
         // An audience that needs another view (a link's quarter hours, a booking tool's closing
         // block) than the one this availability already gives: an availability of its own, the
-        // same agendas and words (design §2: one mirror per view keeps its bytes the same everywhere).
+        // same agendas, words and placeholders' words (design §2: one mirror per view keeps its bytes
+        // the same everywhere).
         let d = sioul_core::availability::defaults(audience);
         let availability = if !availability.shares.is_empty() && (availability.rounding, availability.days_ahead(), availability.closing) != (d.rounding, d.horizon, d.closing) {
             let name = format!("{} · {}", availability.name, tr().text(&format!("availability-audience-{}", audience.id()), None));
-            Availability { words: availability.words.clone(), ..Availability::new(&name, availability.agendas.clone(), audience) }
+            Availability { words: availability.words.clone(), not_busy: availability.not_busy.clone(), ..Availability::new(&name, availability.agendas.clone(), audience) }
         } else {
             availability
         };
@@ -1024,7 +1042,8 @@ pub(crate) fn share_availability(qt: &QtThread, shared: &Arc<Shared>, text: &str
 }
 
 /// An availability's name, agendas and words written (`text`, JSON: id, or
-/// none for a new one; name, agendas, words). JSON {id, problem}.
+/// none for a new one; name, agendas, words; the placeholders' words of an
+/// agenda, `not_busy`). JSON {id, problem}.
 pub(crate) fn save_availability(text: &str) -> String {
     let config = load_config();
     let result = (|| -> Result<String, String> {
@@ -1287,6 +1306,37 @@ mod tests {
             let _ = std::fs::remove_dir_all(&c.dir);
             let _ = std::fs::remove_file(c.state_path());
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The placeholders' words of an agenda (`Availability::not_busy`), typed
+    /// in its field on the availability's card: saved by agenda, as typed,
+    /// shown back in one field; an empty field takes them out; an agenda the
+    /// availability does not read gets none.
+    #[test]
+    fn the_placeholders_words_are_saved_by_agenda_and_shown_back() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("not-busy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        std::fs::write(&config, "").unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
+        let own = Availability::new("For Sam", vec!["cloud/bookings".into(), "cloud/personal".into()], Audience::Person);
+        agendas::put_availability(&config, &own).unwrap();
+        let saved = |asked: serde_json::Value| -> serde_json::Value { serde_json::from_str(&save_availability(&asked.to_string())).unwrap() };
+        let answer = saved(serde_json::json!({ "id": own.id, "not_busy": { "cloud/bookings": " Indisponible, fermé ;Fermé", "cloud/elsewhere": "Away" } }));
+        assert_eq!(answer["problem"].as_str(), Some(""), "{answer}");
+        let read = || load_config().agenda.availabilities[0].clone();
+        assert_eq!(read().not_busy, [("cloud/bookings".to_string(), vec!["Indisponible".to_string(), "fermé".to_string()])].into(), "as typed, once each; none for an agenda it does not read");
+        assert_eq!((read().agendas, read().name), (own.agendas.clone(), own.name.clone()), "nothing else changed");
+        let shown: serde_json::Value = serde_json::from_str(&availability_json()).unwrap();
+        assert_eq!(shown["items"][0]["not_busy"], serde_json::json!({ "cloud/bookings": "Indisponible, fermé" }));
+        // Another agenda's words leave the bookings' as they are; an empty field takes them out.
+        saved(serde_json::json!({ "id": own.id, "not_busy": { "cloud/personal": "Off" } }));
+        assert_eq!(read().not_busy.len(), 2);
+        saved(serde_json::json!({ "id": own.id, "not_busy": { "cloud/bookings": "  " } }));
+        assert_eq!(read().not_busy.keys().collect::<Vec<_>>(), ["cloud/personal"]);
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

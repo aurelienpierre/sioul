@@ -115,6 +115,9 @@ Item {
             // One changed time of a series (its RECURRENCE-ID), and an event of a calendar free as a whole (review B7).
             if (key === "/c/choir.ics")
                 return JSON.stringify({ id: "event:c/choir.ics", key: key, uid: "choir", start: 4000400000, end: 4000403600, all_day: false, summary: "Choir", when: "Friday", before: 0, after: 0, location: "", calendar: "Personal", color: null, recurring: true, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: true, busy_writable: true, busy_why: "", rid: "20961005T090000Z" })
+            // A booking service's placeholder, marked busy, left out of an availability by its word.
+            if (key === "/c/closed.ics")
+                return JSON.stringify({ id: "event:c/closed.ics", key: key, uid: "closed", start: 4000600000, end: 4000636000, all_day: false, summary: "Indisponible", when: "Monday", before: 0, after: 0, location: "", calendar: "Bookings", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: true, busy_writable: true, busy_why: "", rid: "", busy_left_out: "Left out of your busy times for “For Sam”: its title holds a word you said is no busy time." })
             if (key === "/c/market.ics")
                 return JSON.stringify({ id: "event:c/market.ics", key: key, uid: "market", start: 4000500000, end: 4000503600, all_day: false, summary: "Market", when: "Saturday", before: 0, after: 0, location: "", calendar: "Holidays", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: false, busy_writable: false, busy_why: "Its calendar is free as a whole.", rid: "" })
             if (key === "/c/yoga.ics") {
@@ -1180,6 +1183,14 @@ Item {
             wait(20)
             const theirs = root.find(host.eventCard, "eventCardBusy")
             verify(theirs.visible && !theirs.enabled, "a meeting with others: shown, not written")
+            verify(!root.find(host.eventCard, "eventCardBusyLeftOut").visible, "left out of nothing: no sentence")
+            // A placeholder left out of an availability by its word: still busy, the sentence says where it is not counted.
+            verify(host.show({ kind: "event", srcKey: "/c/closed.ics", srcStart: 4000600000 }))
+            wait(20)
+            const closed = root.find(host.eventCard, "eventCardBusy")
+            verify(closed.visible && closed.checked, "the event as it is: busy")
+            const leftOut = root.find(host.eventCard, "eventCardBusyLeftOut")
+            verify(leftOut.visible && leftOut.text.indexOf("For Sam") >= 0, leftOut.text)
         }
 
         // "As usual" says what it gives for an event that leaves you free (none), in

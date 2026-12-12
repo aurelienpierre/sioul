@@ -55,6 +55,16 @@ pub struct Availability {
     /// A word for an agenda's blocks instead of "Busy", by place.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub words: BTreeMap<String, String>,
+    /// Words that leave an event out of the busy time, by place: an event of
+    /// that agenda whose title holds one of them, as a whole word or phrase,
+    /// case and accents aside, gives no block (`leaves_out`). Typed by the
+    /// person, none by default: a booking service that has no way to say a
+    /// day off has its owner make placeholder events to close it to
+    /// clients, on days the person is free. The event stays in the agenda,
+    /// as its server has it; an older Sioul passes over the field, keeps it
+    /// when it writes the availability, and counts those events busy.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub not_busy: BTreeMap<String, Vec<String>>,
     /// Minutes, outward: each block's start and end rounded to it, gaps shorter than it merged; 0 none.
     #[serde(default)]
     pub rounding: u32,
@@ -248,6 +258,34 @@ impl Availability {
     pub fn needs_mirror(&self, account: &str) -> bool {
         self.shares.iter().any(|s| s.account == account && s.way().is_some_and(Way::mirrored))
     }
+
+    /// Whether an event of `agenda` titled `title` is left out of this
+    /// availability's busy time: its title holds one of the words the person
+    /// gave that agenda (`not_busy`, `placeholder`).
+    pub fn leaves_out(&self, agenda: &str, title: &str) -> bool {
+        self.not_busy.get(agenda).is_some_and(|words| placeholder(title, words))
+    }
+}
+
+/// Whether `title` holds one of `words` as a whole word or phrase, case and
+/// accents aside (`text::contains_word`): « Indisponible » for "indisponible",
+/// "INDISPONIBLE" or "Indisponible — Coupe", never for "Disponible"; an
+/// empty word, never.
+pub fn placeholder(title: &str, words: &[String]) -> bool {
+    words.iter().map(|w| w.trim()).filter(|w| !w.is_empty()).any(|w| crate::text::contains_word(title, w))
+}
+
+/// The words typed in one field, as the setting keeps them: split at commas,
+/// semicolons and line breaks, trimmed, the empty ones and the repeats (case
+/// and accents aside) left out, in the order typed.
+pub fn words_of(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for word in text.split([',', ';', '\n']).map(str::trim).filter(|w| !w.is_empty()) {
+        if !out.iter().any(|kept| crate::text::fold(kept) == crate::text::fold(word)) {
+            out.push(word.to_string());
+        }
+    }
+    out
 }
 
 /// The accounts where `this` availability's mirror is a calendar an earlier
@@ -319,6 +357,7 @@ impl Single {
             name: name.trim().to_string(),
             agendas: self.agendas.clone(),
             words: self.words.iter().filter(|(_, w)| !w.trim().is_empty()).map(|(p, w)| (p.clone(), w.trim().to_string())).collect(),
+            not_busy: BTreeMap::new(),
             rounding: 0,
             horizon: HORIZON,
             closing: false,
@@ -700,6 +739,8 @@ pub fn days_off_spans(days_off: &crate::vacations::DaysOff, window: (i64, i64), 
 /// Blocks of one word that touch, overlap or lie closer than the rounding
 /// are made one, so that nothing says how many things fill a time. With
 /// `closing`, one last block "Not known yet" from the window's end on.
+/// Never an event whose title holds a word the person gave its agenda to say it is no busy time
+/// of theirs (`Availability::not_busy`): a placeholder that closes a booking service to clients.
 /// Never an event of an agenda that is not the person's (`theirs`): another person's busy time,
 /// a co-worker's lessons say, is theirs to share, not the person's (review of 3346ff96, 3); a
 /// child's or a shared agenda only once the person said it counts as their busy time (`counted`).
@@ -716,6 +757,8 @@ pub fn blocks(events: &[Occurrence], availability: &Availability, words: &Words,
     let mut found: Vec<Block> = events
         .iter()
         .filter(|e| availability.agendas.iter().any(|a| *a == e.agenda) && crate::busy::event_marked(e) && (!e.theirs || e.counted) && e.task.is_empty() && e.end > e.start && e.end > from && e.start < to)
+        // A placeholder the person named by its words: not their busy time (`not_busy`).
+        .filter(|e| !availability.leaves_out(&e.agenda, &e.summary))
         .map(|e| {
             let (start, end) = outward(e.start - i64::from(e.margins.before.min(24 * 60)) * 60, e.end + i64::from(e.margins.after.min(24 * 60)) * 60);
             Block { start, end, word: word_of(e) }
@@ -1227,6 +1270,68 @@ mod tests {
             assert!(!all.contains(kept), "{kept}: {all}");
         }
         assert!(all.contains("SUMMARY:Busy") && all.contains("SUMMARY:Work") && all.contains("CLASS:PUBLIC"));
+    }
+
+    /// A placeholder (a booking service's "Indisponible", made to close it to
+    /// clients on a day the person is free) is no busy time once the person
+    /// names its word for that agenda: without the words it counts, as any
+    /// event; with them it gives no block, in that agenda alone, whatever
+    /// its case and accents, as a whole word; a booking it overlaps still
+    /// counts. The event itself is never touched.
+    #[test]
+    fn a_placeholder_named_by_its_words_is_no_busy_time() {
+        let day = 1_800_000_000 / DAY * DAY;
+        let at = |h: i64| day + h * 3600;
+        let closed = event("cloud/bookings", "closed", at(9), at(19), "Indisponible");
+        let booking = event("cloud/bookings", "booking", at(14), at(15), "A client — a service");
+        let elsewhere = event("cloud/personal", "same-word", at(20), at(21), "Indisponible");
+        let events = [closed.clone(), booking, elsewhere.clone()];
+        let without = mine(&["cloud/bookings", "cloud/personal"]);
+        // Without the words: the placeholder counts, the booking within it.
+        assert_eq!(blocks(&events, &without, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(9), end: at(19), word: "Busy".into() }, Block { start: at(20), end: at(21), word: "Busy".into() }]);
+        // With them, for the bookings' agenda: the booking alone, the other agenda's event as before.
+        let with = Availability { not_busy: [("cloud/bookings".to_string(), vec!["indisponible".to_string()])].into(), ..without.clone() };
+        assert_eq!(blocks(&events, &with, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(14), end: at(15), word: "Busy".into() }, Block { start: at(20), end: at(21), word: "Busy".into() }]);
+        assert!(with.leaves_out("cloud/bookings", &closed.summary) && !with.leaves_out("cloud/personal", &elsewhere.summary));
+        // Case and accents aside, whole words and phrases only.
+        let words = |w: &[&str]| w.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        for title in ["INDISPONIBLE", "indisponible", "Indisponible — congés", "Agenda : indisponible !"] {
+            assert!(placeholder(title, &words(&["Indisponible"])), "{title}");
+        }
+        assert!(placeholder("Fermé le lundi", &words(&["ferme"])) && placeholder("FERME", &words(&["fermé"])), "accents either way");
+        assert!(placeholder("Jour off", &words(&["jour OFF"])), "a phrase");
+        for title in ["Disponible", "Indisponibles", "Coupe", ""] {
+            assert!(!placeholder(title, &words(&["Indisponible"])), "{title}");
+        }
+        assert!(!placeholder("Indisponible", &words(&["", "  "])), "an empty word leaves nothing out");
+        // Typed in one field: split, trimmed, repeats (case and accents aside) once.
+        assert_eq!(words_of(" Indisponible, fermé;Fermé ,\nINDISPONIBLE,, Jour off "), words(&["Indisponible", "fermé", "Jour off"]));
+        assert!(words_of(" , ; ").is_empty());
+    }
+
+    /// What an older device does with the words: it reads the settings,
+    /// passes over the field it does not know (serde's default, as for every
+    /// newer field), and writes the placeholders as busy when it is the
+    /// freshest device, as before; a newer device takes them out again at its
+    /// next write.
+    #[test]
+    fn an_older_device_passes_over_the_words_and_counts_the_placeholder() {
+        #[derive(Deserialize)]
+        struct Older {
+            #[serde(default)]
+            agendas: Vec<String>,
+            #[serde(default)]
+            horizon: u32,
+        }
+        let text = "id = \"a1\"\nname = \"For Sam\"\nagendas = [\"cloud/bookings\"]\nnot_busy = { \"cloud/bookings\" = [\"Indisponible\"] }\nrounding = 0\nhorizon = 365\nclosing = false\n";
+        let older: Older = toml::from_str(text).expect("an older Sioul reads it");
+        assert_eq!((older.agendas, older.horizon), (vec!["cloud/bookings".to_string()], 365));
+        let newer: Availability = toml::from_str(text).unwrap();
+        assert_eq!(newer.not_busy.get("cloud/bookings"), Some(&vec!["Indisponible".to_string()]));
+        let closed = [event("cloud/bookings", "closed", 3_600, 7_200, "Indisponible")];
+        let as_older = Availability { not_busy: BTreeMap::new(), ..newer.clone() };
+        assert_eq!(blocks(&closed, &as_older, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL).len(), 1, "the older device counts it");
+        assert!(blocks(&closed, &newer, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL).is_empty(), "the newer one leaves it out");
     }
 
     /// The margins kept around an event are busy time; the rounding widens

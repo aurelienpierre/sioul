@@ -659,6 +659,18 @@ CardFrame {
         font.pixelSize: 12
         color: card.theme.muted
     }
+    // Busy, yet left out of an availability's busy times by a word you gave its agenda (a booking
+    // service's placeholder, Agenda ⚙ ▸ Your availability ▸ What counts as busy): said, the event as it is.
+    Label {
+        objectName: "eventCardBusyLeftOut"
+        visible: busySwitch.visible && card.there && (card.event.busy_left_out || "") !== ""
+        Layout.fillWidth: true
+        text: card.there ? card.event.busy_left_out || "" : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: 12
+        color: card.theme.muted
+    }
     BareButton {
         readonly property bool any: card.there && (card.event.notes || "") !== ""
 
