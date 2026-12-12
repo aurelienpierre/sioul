@@ -60,8 +60,11 @@ pub struct Consent {
     kept_accounts: BTreeMap<String, std::path::PathBuf>,
     /// The messages found in those folders, by bare Message-ID.
     kept_mail: BTreeSet<String>,
-    /// Health, never to an agent whatever its projects: the errands' tasks,
-    /// their steps and their time blocks, by address (`keep_errands`).
+    /// Health kept from agents whatever its projects, by address: the
+    /// person's own errands' tasks, their steps and their time blocks while
+    /// their own health is closed to agents (`keep_errands`), and the health
+    /// and dentist events and tasks of an agenda whose person's health is not
+    /// open (`keep_agendas`).
     health: BTreeSet<String>,
     /// The errands' record did not read here: an errand renamed on a list
     /// that keeps no category may not be known as one (`keep_errands`).
@@ -185,8 +188,13 @@ impl Consent {
     /// id), an event titled as Sioul titles an errand (one made an
     /// appointment, a block named by another UID), the appointment a kept
     /// errand prepares, and an event tied to one (review of 36002ea,
-    /// can-wait 7 and 8). Health never reaches an agent (docs/mcp.md); each
-    /// tool counts them among what it left out, never which.
+    /// can-wait 7 and 8). Called only while the person's own health is
+    /// closed to agents (`persons::Persons::own_health_open`: open unless
+    /// closed on their own card, the owner's decision of 12 December 2026;
+    /// docs/mcp.md, "Health"); each tool then counts them among what it left
+    /// out, never which. The window's own reading (`ties::Gates`) calls it
+    /// always: there it keeps nothing, it only marks what keeps the window's
+    /// picture out of the phone's recent apps.
     pub fn keep_errands(&mut self, loaded: &Loaded, recorded: Option<&BTreeSet<String>>) {
         let none = BTreeSet::new();
         self.health_unread = recorded.is_none();
@@ -250,7 +258,7 @@ impl Consent {
         self.health.extend(health);
     }
 
-    /// Whether a thing is health (`keep_errands`): never to an agent.
+    /// Whether a thing is health kept from agents (`keep_errands`, `keep_agendas`).
     pub fn is_health(&self, uri: &str) -> bool {
         !self.health.is_empty() && self.health.contains(uri.trim())
     }
@@ -365,12 +373,10 @@ impl Consent {
         }
         // An invoice is in its project (review of part 8, later 1), by its address, wherever
         // it is asked for (`links`, `link`, the agenda's dates): this device's invoices, as
-        // the invoices' own tool reads them.
-        // One naming a client whose file holds a health mark is health: never given, whatever its project.
+        // the invoices' own tool reads them. One naming a client whose file holds a health
+        // mark follows `[clients.protect] agents_files` alone (`clients::protect::kept_for_agents`,
+        // given to `keep_persons`): no rule of its own here (12 December 2026).
         for invoice in crate::invoice::all_in(&crate::invoice::folder()).iter().filter(|i| !i.number.is_empty()) {
-            if invoice.health {
-                consent.health.insert(links::invoice_uri(&invoice.number));
-            }
             if !invoice.project.trim().is_empty() {
                 consent.tie(&links::invoice_uri(&invoice.number), invoice.project.trim());
             }

@@ -90,6 +90,13 @@ pub fn open_projects(store: Option<&crate::projects::ProjectStore>, config: &cra
     crate::consent::Consent::new(&projects, config.mcp.outside_projects).open_projects().into_iter().collect()
 }
 
+/// Whether the person's own health is open to agents, as this device's
+/// persons' store says (`persons::Persons::own_health_open`); a store that
+/// does not read keeps it closed.
+pub fn own_health_to_agents() -> bool {
+    crate::persons::Persons::read(&crate::persons::Persons::default_path()).is_ok_and(|p| p.own_health_open())
+}
+
 /// The rules' list on this device: `$XDG_DATA_HOME/sioul/rules.toml`.
 pub fn path() -> PathBuf {
     crate::config::data_dir().join(FILE)
@@ -357,12 +364,18 @@ pub struct Rules {
     /// only within them (`running`). Empty, as read from the file: no
     /// agent's rule runs.
     pub open_to_agents: BTreeSet<String>,
+    /// Whether the person's own health is open to agents now
+    /// (`persons::Persons::own_health_open`), as whoever runs the rules read
+    /// it (`open_to_agents_here`, `Engine::of`): an agent's rule acts on a
+    /// health errand Sioul made only then (`Engine::agent_reaches`). False,
+    /// as read from the file.
+    pub own_health_to_agents: bool,
     doc: DocumentMut,
 }
 
 impl Default for Rules {
     fn default() -> Rules {
-        Rules { path: path(), version: FORMAT, rules: Vec::new(), models: Vec::new(), open_to_agents: BTreeSet::new(), doc: DocumentMut::new() }
+        Rules { path: path(), version: FORMAT, rules: Vec::new(), models: Vec::new(), open_to_agents: BTreeSet::new(), own_health_to_agents: false, doc: DocumentMut::new() }
     }
 }
 
@@ -398,7 +411,7 @@ impl Rules {
         };
         let rules = list("rule")?.iter().enumerate().map(|(at, table)| read_rule(table, at)).collect();
         let models = list("model")?.iter().enumerate().map(|(at, table)| read_model(table, at)).collect();
-        Ok(Rules { path: path.to_path_buf(), version, rules, models, open_to_agents: BTreeSet::new(), doc })
+        Ok(Rules { path: path.to_path_buf(), version, rules, models, open_to_agents: BTreeSet::new(), own_health_to_agents: false, doc })
     }
 
     /// Read, changed by `f` and written back, under the file's lock, which
@@ -536,10 +549,13 @@ impl Rules {
     }
 
     /// The projects open to agents now, as this device's projects say
-    /// (`consent::Consent`), for an agent's rule to run within (`running`).
+    /// (`consent::Consent`), for an agent's rule to run within (`running`);
+    /// and whether the person's own health is open to agents, as this
+    /// device's persons' store says.
     pub fn open_to_agents_here(&mut self, config: &crate::config::Config) {
         let store = config.places().and_then(|places| crate::projects::ProjectStore::open(&places).ok());
         self.open_to_agents = open_projects(store.as_ref(), config);
+        self.own_health_to_agents = own_health_to_agents();
     }
 
     /// The rules that do exactly what another rule that runs does (the same
