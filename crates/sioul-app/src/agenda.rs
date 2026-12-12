@@ -1231,7 +1231,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             items.retain(|item| !step_left_out(item, &tasks, &areas, steps_ticked));
         }
     }
-    named(&mut items);
+    named(&mut items, &tasks);
     // The agenda filter (several agendas): in What comes, the calm tab, what the
     // hours admit unless you said otherwise until work's hours change; in the
     // Day, the Week and the Month, full views, your word alone, never the hours
@@ -1625,10 +1625,33 @@ fn errand_in(tasks: &[sioul_core::tasks::Task]) -> impl Fn(&str) -> bool + '_ {
     move |uid: &str| tasks.iter().find(|t| t.uid == uid).is_some_and(|t| sioul_core::health::is_errand(t, &Default::default()))
 }
 
+/// The kind of errand a thing's task is (`owner`, by UID), as Sioul's mark
+/// on it says (`Task::errand`: "refill", "renew"), its own or a bigger
+/// task's however far up (a step of a renewal is the renewal's); none
+/// without a mark to read.
+fn errand_kind_of(owner: &str, tasks: &[sioul_core::tasks::Task]) -> Option<sioul_core::health::ErrandKind> {
+    use sioul_core::health::ErrandKind;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut at = owner;
+    while !at.is_empty() && seen.insert(at.to_string()) {
+        let task = tasks.iter().find(|t| t.uid == at)?;
+        match task.errand.trim() {
+            "renew" => return Some(ErrandKind::Renew),
+            "" => {}
+            _ => return Some(ErrandKind::Refill),
+        }
+        at = task.relations.iter().find(|r| r.kind.eq_ignore_ascii_case("PARENT")).map_or("", |r| r.uid.as_str());
+    }
+    None
+}
+
 /// Things named as the timeline and the head line name them, one rule for
 /// both: time for you and the time kept free by their words, an event of no
-/// title said so, an errand by its kind, never by its prescription.
-fn named(items: &mut [timeline::Item]) {
+/// title said so, an errand by its kind, never by its prescription: the kind
+/// its task's mark says (`errand_kind_of`), else its title's words, else the
+/// pharmacy's (a renewal's step was named "Pharmacy" by its own words until
+/// 12 December 2026).
+fn named(items: &mut [timeline::Item], tasks: &[sioul_core::tasks::Task]) {
     for item in items.iter_mut() {
         if item.title.trim().is_empty() && matches!(item.kind, timeline::Kind::Gain | timeline::Kind::Slack) {
             item.title = tr().text(if item.kind == timeline::Kind::Gain { "capacity-gain-slot" } else { "capacity-slack" }, None);
@@ -1640,7 +1663,7 @@ fn named(items: &mut [timeline::Item]) {
         // own dates are named by theirs already: `dated::item`).
         let errand_date = item.kind == timeline::Kind::Dated && !item.owner.is_empty();
         if item.privacy == timeline::Privacy::Health && (errand_date || matches!(item.kind, timeline::Kind::Block | timeline::Kind::Step | timeline::Kind::Done | timeline::Kind::Event)) {
-            item.title = match sioul_core::health::errand_kind_of_title(&item.title) {
+            item.title = match errand_kind_of(&item.owner, tasks).or_else(|| sioul_core::health::errand_kind_of_title(&item.title)) {
                 Some(sioul_core::health::ErrandKind::Renew) => tr().text("agenda-errand-renew", None),
                 _ => tr().text("agenda-errand-refill", None),
             };
@@ -1703,7 +1726,7 @@ fn head_frames(items: &[timeline::Item], plan: Option<&work::PlanShown>, occurre
         read
     };
     let mut tomorrow_items = agenda::items(&tomorrow_events, &zone, &errand_in(known));
-    named(&mut tomorrow_items);
+    named(&mut tomorrow_items, known);
     let tomorrow_items: Vec<timeline::Item> = tomorrow_items.into_iter().filter(|item| shown(item)).map(worded).collect();
     // Tonight's night and the next, by their ends, with their alarms (`Needs::tonight`: after
     // midnight, until its waking, the night begun the evening before): the line says the alarm
@@ -2691,6 +2714,49 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
         let _ = std::fs::remove_file(&health);
     }
+    /// An errand's things are named by the kind its task's mark says (12
+    /// December 2026, the residue of errands-by-record): the next step of a
+    /// renewal, whose own words say nothing of it, is "Doctor", never
+    /// "Pharmacy"; a step under a step of it too; with no mark to read, its
+    /// title's words, else the pharmacy's.
+    #[test]
+    fn an_errand_s_step_is_named_by_its_task_s_mark() {
+        let (zone, now) = (TimeZone::UTC, Zoned::now());
+        let task = |uid: &str, title: &str, errand: &str, parent: &str| {
+            let edit = sioul_core::tasks::TaskEdit { title: title.into(), estimate: 10, parent: parent.into(), errand: (!errand.is_empty()).then(|| errand.to_string()), ..sioul_core::tasks::TaskEdit::default() };
+            sioul_core::tasks::task_of_text(&sioul_core::tasks::new_task(&edit, uid, &zone, &now).unwrap(), &zone).unwrap()
+        };
+        let tasks = vec![
+            task("renew", "Doctor: renew the prescription for Kindsoprazole", "renew", ""),
+            task("renew-call", "Call the surgery", "", "renew"),
+            task("renew-card", "Find the card", "", "renew-call"),
+            task("refill", "Collect the order", "refill", ""),
+        ];
+        assert_eq!(tasks[2].relations.first().map(|r| r.uid.as_str()), Some("renew-call"), "a step of a step");
+        let item = |owner: &str, title: &str| timeline::Item {
+            id: format!("step:{owner}"),
+            kind: timeline::Kind::Step,
+            time: timeline::Time::span(0, 600),
+            certainty: timeline::Certainty::Fixed,
+            source: timeline::Source::Frame,
+            can: timeline::Can::nothing(),
+            privacy: timeline::Privacy::Health,
+            title: title.into(),
+            line: String::new(),
+            said: String::new(),
+            tone: timeline::Tone::Plain,
+            colour: None,
+            address: String::new(),
+            owner: owner.into(),
+            holds_time: true,
+        };
+        let mut items = vec![item("renew", "Call the surgery"), item("renew-card", "Find the card"), item("refill", "Collect the order"), item("unknown", "Doctor: renew the prescription for Kindsoprazole"), item("unknown", "Something")];
+        named(&mut items, &tasks);
+        let (doctor, pharmacy) = (tr().text("agenda-errand-renew", None), tr().text("agenda-errand-refill", None));
+        let titles: Vec<&str> = items.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles, [doctor.as_str(), doctor.as_str(), pharmacy.as_str(), doctor.as_str(), pharmacy.as_str()]);
+    }
+
     /// A full view hides nothing (the settings rework, 18 November 2026): the
     /// Day draws today's step of a task the hours hide now, as itself, never
     /// named "Work"; What comes, the calm tab, still leaves it out, its block
