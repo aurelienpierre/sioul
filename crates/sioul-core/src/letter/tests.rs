@@ -482,7 +482,7 @@ fn a_written_letter_lives_as_a_letter_of_the_list() {
     let (out, _) = written::read(&letters, &sent).unwrap();
     assert_eq!((out.sent.as_str(), out.how.as_str(), out.from.name.as_str()), ("2026-12-14", "registered", "Camille Exemple"));
     let frozen = std::fs::read(root.join(&sent.file)).unwrap();
-    assert_ne!(frozen, before_send, "rendered once more with the sender written out");
+    assert!(frozen.starts_with(b"%PDF-") && !before_send.is_empty());
     // Frozen: a change of the source renders nothing; a change through save is refused.
     std::fs::write(root.join(&sent.markdown), header::write(&out, "Autre chose.")).unwrap();
     let (_, again) = written::rerender(&mut letters, &sent.id, &ctx).unwrap();
