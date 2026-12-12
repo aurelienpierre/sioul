@@ -5691,6 +5691,14 @@ struct Floor {
     /// of one at or below that clock is passed over (`below_whole_floor`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     removed: BTreeMap<String, u64>,
+    /// From the settings' step to format 3 on: the hash of each element the
+    /// last whole list held. A later whole list sets only the elements new to
+    /// it or changed since; one it restates unchanged is not a change, so that
+    /// a device not switched yet never brings back what another took out in
+    /// format 3 meanwhile (the review of format 3, S1). Empty for format 1's
+    /// lists, which keep their way.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    values: BTreeMap<String, String>,
 }
 
 /// A list format 1 sends whole, as the whole lists seen here said it, each
@@ -5708,6 +5716,11 @@ struct WholeList {
     /// The latest clock of any list seen.
     #[serde(default)]
     top: u64,
+    /// For each element, the hash of its latest value seen and the earliest
+    /// clock of a list holding it so (`saw_values`): when it took that value,
+    /// the clock its own entry takes at the settings' switch to format 3.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    since: BTreeMap<String, (String, u64)>,
 }
 
 impl WholeList {
@@ -5739,6 +5752,25 @@ impl WholeList {
     fn removed(&self) -> BTreeMap<String, u64> {
         self.held_at.keys().filter_map(|name| self.removed_at(name).map(|at| (name.clone(), at))).collect()
     }
+
+    /// The values a whole list held at clock `c`, by element (`since`): a
+    /// value seen again keeps its earliest clock; a value newer than the one
+    /// known replaces it; an older other value is passed over.
+    fn saw_values(&mut self, c: u64, values: &BTreeMap<String, String>) {
+        for (name, h) in values {
+            match self.since.get(name) {
+                Some((known, at)) if known == h => {
+                    if c < *at {
+                        self.since.insert(name.clone(), (h.clone(), c));
+                    }
+                }
+                Some((_, at)) if c < *at => {}
+                _ => {
+                    self.since.insert(name.clone(), (h.clone(), c));
+                }
+            }
+        }
+    }
 }
 
 /// A record in format `f` of a list that format sends whole and the next
@@ -5762,7 +5794,10 @@ fn note_whole_record(stores: &[Store], memory: &mut Memory, key: &str, value: Op
         })
         .collect();
     let held: BTreeSet<String> = names(&elements, keyed).into_iter().collect();
-    memory.lists.entry(key.to_string()).or_default().saw(c, &held);
+    let values: BTreeMap<String, String> = names(&elements, keyed).into_iter().zip(elements.iter().map(|e| hash(&leaf_text(e)))).collect();
+    let list = memory.lists.entry(key.to_string()).or_default();
+    list.saw(c, &held);
+    list.saw_values(c, &values);
 }
 
 /// What each list the format this device writes sends whole holds now in
@@ -5779,9 +5814,11 @@ fn note_whole_lists(stores: &[Store], memory: &mut Memory) {
             continue;
         }
         let mut now: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (before, after, _) in aligned(&text, rules, next) {
+        let mut values: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        for (before, after, text) in aligned(&text, rules, next) {
             if matches!(renamed(rules, next, &before), Renamed::Whole(_)) && !after.is_empty() {
                 now.entry(format!("{file}#{before}")).or_default().insert(element_name(&after).to_string());
+                values.entry(format!("{file}#{before}")).or_default().insert(element_name(&after).to_string(), hash(&text));
             }
         }
         // Only the lists this step sends whole: those of an earlier step stay as
@@ -5792,7 +5829,9 @@ fn note_whole_lists(stores: &[Store], memory: &mut Memory) {
         for key in keys {
             let held = now.remove(&key).unwrap_or_default();
             let clock = memory.entries.get(&key).map_or(memory.clock, |known| known.c);
-            memory.lists.entry(key).or_default().saw(clock, &held);
+            let list = memory.lists.entry(key.clone()).or_default();
+            list.saw(clock, &held);
+            list.saw_values(clock, &values.remove(&key).unwrap_or_default());
         }
     }
 }
@@ -6541,11 +6580,11 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
                     let key2 = format!("{file}#{list}{SEP}{MARK}{name}");
                     let current = winners.get(&key2).map(|(v, _, _)| v.clone()).unwrap_or_else(|| elements.iter().find(|(_, after, _)| *after == format!("{list}{SEP}{MARK}{name}")).map(|(_, _, text)| text.clone()));
                     if current.is_some_and(|text| without_id(&text) != without_id(ident)) {
-                        memory.floors.insert(floor, Floor { c: *c, w: w.clone(), held: None, removed: BTreeMap::new() });
+                        memory.floors.insert(floor, Floor { c: *c, w: w.clone(), held: None, removed: BTreeMap::new(), values: BTreeMap::new() });
                         continue;
                     }
                 }
-                memory.floors.insert(floor, Floor { c: *c, w: w.clone(), held: None, removed: BTreeMap::new() });
+                memory.floors.insert(floor, Floor { c: *c, w: w.clone(), held: None, removed: BTreeMap::new(), values: BTreeMap::new() });
                 if kept && name != fallback {
                     again.push((format!("{file}#{list}{SEP}{MARK}{name}"), format!("{file}#{list}{SEP}{MARK}{fallback}")));
                 }
@@ -6566,7 +6605,13 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
                     })
                     .collect();
                 let listed: BTreeSet<String> = names(&elements, keyed).into_iter().collect();
+                // From the settings' format 2 on: what each element held, so that one restated unchanged is no change.
+                let values: BTreeMap<String, String> = if f >= 2 { names(&elements, keyed).into_iter().zip(elements.iter().map(|e| hash(&leaf_text(e)))).collect() } else { BTreeMap::new() };
+                let before_values = previous.as_ref().map(|floor| floor.values.clone()).unwrap_or_default();
                 for (element, name) in elements.iter().zip(names(&elements, keyed)) {
+                    if values.get(&name).is_some_and(|h| before_values.get(&name) == Some(h)) {
+                        continue;
+                    }
                     versions.entry(format!("{prefix}{name}")).or_default().push((Some(leaf_text(element)), *c, w.clone()));
                 }
                 // Of what the previous whole list held, what this one no longer holds.
@@ -6576,7 +6621,7 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
                     removed.insert(gone.clone(), *c);
                 }
                 removed.retain(|name, _| !listed.contains(name));
-                memory.floors.insert(floor, Floor { c: *c, w: w.clone(), held: Some(listed), removed });
+                memory.floors.insert(floor, Floor { c: *c, w: w.clone(), held: Some(listed), removed, values });
             }
         }
     }
@@ -6710,7 +6755,7 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
         }
     }
     for (name, before, after, placed) in done {
-        rename_memory(memory, before, after, name, &placed);
+        rename_memory(memory, before, after, name, &placed, part.is_some());
     }
     let belongs = |file: &str| locate(stores, file).is_some_and(|(store, _)| stepping.contains(&store.name));
     memory.files.retain(|file, _| !belongs(file));
@@ -6998,7 +7043,7 @@ fn each_id_list(table: &mut toml_edit::Table, path: Vec<String>, next: &Rules, f
 /// longer here (taken out) is named as `stateless` names it. Several of
 /// format 1's entries for one element (its versions) make one: the latest
 /// clock, the version held. Each renamed entry keeps its clock as its floor.
-fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed]) {
+fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed], dated: bool) {
     let mut grouped: BTreeMap<String, Vec<Known>> = BTreeMap::new();
     let mut wholes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for element in placed {
@@ -7012,7 +7057,12 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
         if let Some(known) = memory.entries.get(&before) {
             // Not exactly what was shared: a hash nothing holds, so that the next look sends it.
             let h = if element.exact { hash(&element.text) } else { "?".to_string() };
-            grouped.entry(format!("{file}#{}", element.after)).or_default().push(Known { c: known.c, w: known.w.clone(), h, b: String::new() });
+            // From the settings' step on, an element of a whole list takes the clock of the list
+            // that first held it as it is (`WholeList::since`), not the list's last: a take-out
+            // another device made since in the next format wins over it (the review of format 3, S1).
+            let since = memory.lists.get(&before).and_then(|list| list.since.get(element_name(&element.after))).filter(|(value, _)| dated && *value == hash(&element.text)).map(|(_, at)| *at);
+            let c = since.map_or(known.c, |at| at.min(known.c));
+            grouped.entry(format!("{file}#{}", element.after)).or_default().push(Known { c, w: known.w.clone(), h, b: String::new() });
         }
     }
     let keys: Vec<String> = memory.entries.keys().filter(|key| file_of(key) == file).cloned().collect();
@@ -7028,10 +7078,12 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
             Renamed::Whole(_) => {
                 let held = wholes.get(&key).cloned().filter(|_| !known.h.is_empty());
                 let removed = memory.lists.get(&key).map(WholeList::removed).unwrap_or_default();
-                memory.floors.insert(floor_key(&key), Floor { c: known.c, w: known.w.clone(), held: Some(held.unwrap_or_default()), removed });
+                // What each element held then, from the settings' step on (`Floor::values`).
+                let values: BTreeMap<String, String> = if dated && !known.h.is_empty() { placed.iter().filter(|p| format!("{file}#{}", p.before) == key).map(|p| (element_name(&p.after).to_string(), hash(&p.text))).collect() } else { BTreeMap::new() };
+                memory.floors.insert(floor_key(&key), Floor { c: known.c, w: known.w.clone(), held: Some(held.unwrap_or_default()), removed, values });
             }
             Renamed::Element(keyed) => {
-                memory.floors.insert(floor_key(&key), Floor { c: known.c, w: known.w.clone(), held: None, removed: BTreeMap::new() });
+                memory.floors.insert(floor_key(&key), Floor { c: known.c, w: known.w.clone(), held: None, removed: BTreeMap::new(), values: BTreeMap::new() });
                 if !placed.iter().any(|p| p.stands && format!("{file}#{}", p.before) == key) {
                     let (list, ident) = entry.rsplit_once(SEP).map_or(("", ""), |(list, element)| (list, element.trim_start_matches(MARK)));
                     grouped.entry(format!("{file}#{list}{SEP}{MARK}{}", stateless(keyed, ident))).or_default().push(Known { h: String::new(), ..known });

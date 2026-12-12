@@ -1302,3 +1302,47 @@ fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
         assert!(held.contains("bank") && held.contains(&x) && held.contains(&y), "device {i}: the topics of both sides, {held:?}");
     }
 }
+
+/// During the switch-over, a device not switched yet sends its list whole,
+/// still holding a topic another device took out in format 3 a moment
+/// before: the topic restated unchanged is no change, and stays out on both
+/// devices; the other topic, renamed there, is renamed on both (the review
+/// of format 3, S1).
+#[test]
+fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_out_in_format_3() {
+    let mut g = Group::new("format-3-not-yet", &[true, true, false]);
+    let t = add_topic(g.c(0), "Taxes");
+    let u = add_topic(g.c(0), "Bank");
+    g.round();
+    g.round();
+    assert!((0..3).all(|i| topics(g.c(i)) == ids(&[t.as_str(), u.as_str()])));
+    // The older device forgotten on both: the gate may open without it.
+    for i in 0..2 {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(2).id).unwrap();
+    }
+    // The first device alone takes format 3, then takes a topic out in it.
+    for _ in 0..6 {
+        exchange_as(g.c(0), &g.folder, &g.key, g.now, true);
+        g.now += MINUTE;
+        if settings_named(g.c(0)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!(settings_named(g.c(0)), SETTINGS_FORMAT, "the first device took format 3");
+    sioul_core::topics::remove(&g.c(0).path("config/config.toml"), &t).unwrap();
+    exchange_as(g.c(0), &g.folder, &g.key, g.now, true);
+    g.now += MINUTE;
+    // The second, not switched yet, renames the other topic later, then exchanges.
+    assert_eq!(settings_named(g.c(1)), 2, "the second device has not switched yet");
+    sioul_core::topics::rename(&g.c(1).path("config/config.toml"), &u, "Banque").unwrap();
+    for _ in 0..3 {
+        for i in 0..2 {
+            exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            g.now += MINUTE;
+        }
+    }
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&[u.as_str()]), "device {i}: the topic taken out stays out: {}", g.c(i).read("config/config.toml"));
+        assert!(g.c(i).read("config/config.toml").contains("Banque"), "device {i}: the rename made on the other device");
+    }
+}
