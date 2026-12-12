@@ -336,6 +336,8 @@ pub fn rule_schema(description: &str) -> Value {
 }
 
 const DAY: &str = "A day, as 2026-10-05.";
+/// The people a task is assigned to, as add_task and update_task take them.
+const ASSIGNED_TO: &str = "Whom it is assigned to: contacts' addresses (sioul:contact/<UID>, best), mail addresses, or names that match one contact alone. Written as ATTENDEE lines with no organizer: nobody is invited, nothing is sent. In update_task, the whole list in place of the one it has; [] for nobody.";
 const MOMENT: &str = "A day (2026-10-05) or a day and a time (2026-10-05T09:00), in the person's time zone.";
 const CLOCK: &str = "The clock the event keeps: UTC, or a time zone's name (America/New_York); the person's own time zone by default. Its times are still given in the person's time zone, or as instants: 15:00 UTC is 2026-11-04T15:00Z, never 2026-11-04T15:00 with the clock UTC. The answer says the times on both clocks: check them.";
 
@@ -1042,6 +1044,7 @@ pub const TOOLS: &[Tool] = &[
                     "list": { "type": "string", "description": "The task list, as account/id." },
                     "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses of what it is tied to: mid:…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:event/…, sioul:task/…, or a web address (https://…)." },
                     "source": { "type": "string", "description": "The address of what it was made from, usually a message (mid:…)." },
+                    "assigned_to": { "type": "array", "items": { "type": "string" }, "description": ASSIGNED_TO },
                 }),
                 &["title"],
             )
@@ -1210,6 +1213,8 @@ pub const TOOLS: &[Tool] = &[
                     "list": { "type": "string", "description": "Another task list, as account/id: the task moves there with its steps." },
                     "parent": { "type": "string", "description": "The bigger task it becomes a step of: its UID or address (best), or words of its title; \"none\": a task of its own again." },
                     "confirm": { "type": "boolean", "description": "Move it even where the list would not keep everything it uses (said first)." },
+                    "tags": { "type": "array", "items": { "type": "string" }, "description": "Its categories, the whole list in place of the one it has; [] for none. \"joy\" and \"someday\" make it optional." },
+                    "assigned_to": { "type": "array", "items": { "type": "string" }, "description": ASSIGNED_TO },
                 }),
                 &["task"],
             )

@@ -1029,6 +1029,8 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
     view.groups.retain(|g| !g.rows.is_empty());
     // Each task's own dates, as data: its day to start and its date asked, local ("" for none).
     let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), t.due.as_str()))).collect();
+    // Whom each is assigned to (`tasks::Assignee`).
+    let assigned: BTreeMap<&str, &[sioul_core::tasks::Assignee]> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), t.assigned_to.as_slice())).collect();
     let mut lines = Vec::new();
     for group in &view.groups {
         lines.push(String::new());
@@ -1036,7 +1038,8 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
         for card in &group.rows {
             lines.extend(card_lines(card, card.depth + 1));
             let (start, due) = dates.get(card.uid.as_str()).copied().unwrap_or_default();
-            let said: Vec<String> = [(!card.list.is_empty()).then(|| format!("List: {}", card.list)), (!start.is_empty()).then(|| format!("Start: {start}")), (!due.is_empty()).then(|| format!("Asked: {due}"))].into_iter().flatten().collect();
+            let people = assigned.get(card.uid.as_str()).copied().map(super::items::assignee_names).unwrap_or_default();
+            let said: Vec<String> = [(!card.list.is_empty()).then(|| format!("List: {}", card.list)), (!start.is_empty()).then(|| format!("Start: {start}")), (!due.is_empty()).then(|| format!("Asked: {due}")), (!people.is_empty()).then(|| format!("Assigned to: {people}"))].into_iter().flatten().collect();
             if !said.is_empty() {
                 lines.push(format!("{}    {}", "  ".repeat(card.depth + 1), said.join("; ")));
             }
@@ -1059,6 +1062,8 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
         let (start, due) = row["uid"].as_str().and_then(|uid| dates.get(uid).copied()).unwrap_or_default();
         row["start_date"] = json!(start);
         row["due_date"] = json!(due);
+        let people = super::items::assignees_json(row["uid"].as_str().and_then(|uid| assigned.get(uid).copied()).unwrap_or_default());
+        row["assigned_to"] = people;
     }
     data["kept_from_agents"] = json!(closed);
     Answer { text: rows(&lines).trim().to_string(), data }
