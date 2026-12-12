@@ -33,7 +33,7 @@ pub(crate) fn from(kind: &str, key: &str, trust: &str) -> String {
             card.path = Some(path);
             let address = crate::work::uri_of("mail", key);
             let doubtful = !matches!(trust, "verified" | "own");
-            Some((acts::Payment::from_card(&words, &card, &address, doubtful), card.subject.clone()))
+            Some((acts::Payment::from_card(&words, &card, &address, doubtful), sioul_core::subject::shown(&words, &card.subject).to_string()))
         }),
     };
     match made {

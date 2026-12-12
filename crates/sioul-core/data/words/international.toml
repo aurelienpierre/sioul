@@ -2,7 +2,7 @@
 # Read folded: capitals and accents do not matter. Whole words, except where a list says otherwise.
 # Your own changes go in config.toml under [words], never here: a newer Sioul's words still reach you.
 
-checked = "2026-10-15"
+checked = "2026-12-12"
 
 
 # Automatic senders (porch.rs): an address holding one of these is filed.
@@ -91,6 +91,28 @@ ringing = [
     "incoming call", "incoming voice call", "incoming video call", "is calling", "calling you", "voice call", "video call",
     "appel entrant", "vous appelle", "appel vocal", "appel video", "llamada entrante", "eingehender anruf",
     "chiamata in arrivo",
+]
+
+# Tags a filter on the way writes before a subject (subject.rs): every view shows the subject without them, the message keeps them.
+# As a subject shows them; capitals, accents and the spaces inside aside; a run of * # ! of any length; _SCORE_ for a score.
+[subjects]
+tags = [
+    # SpamAssassin's rewrite_header example, Amavis's $sa_spam_subject_tag, rspamd's "rewrite subject", cPanel and Plesk.
+    "*****SPAM*****", "*** SPAM ***", "[SPAM]", "(SPAM)", "{SPAM}", "SPAM:", "[SPAM?]", "***Possible-SPAM***",
+    # French cPanel hosts' wording, read whatever languages you read: a host's tag is its own, not yours.
+    "***Potentiel-SPAM***", "*** Potentiel SPAM ***",
+    # The same with the score the filter's settings put in.
+    "*****SPAM***** (_SCORE_)", "[SPAM _SCORE_]", "[SPAM: _SCORE_]", "[SPAM_SCORE: _SCORE_]", "*** Spam (_SCORE_) ***",
+    # MailScanner's spam, high-scoring spam, virus and disarmed texts.
+    "{Spam?}", "{Definitely Spam?}", "{Virus?}", "{Disarmed}",
+    # Proofpoint (stars and hashes for its confidence), Broadcom, Barracuda, Kaspersky's gateways.
+    "[SPAM?:*****]", "[SPAM:####]", "[SPAM – DEFINITE]", "[SPAM - DEFINITE]", "[SUSPECTED SPAM]", "[POSSIBLE SPAM]", "[BULK]",
+    "[!!SPAM]", "[!!Probable Spam]", "[!!Massmail]",
+    # Amavis's unchecked and infected mail.
+    "***UNCHECKED***", "***INFECTED***", "[VIRUS]",
+    # Portuguese and Dutch, which have no pack yet.
+    "[POSSÍVEL SPAM]", "***POSSÍVEL SPAM***", "[Provável SPAM]", "[Lixo eletrônico]", "[Lixo electrónico]",
+    "[MOGELIJK SPAM]", "***MOGELIJK SPAM***", "[Vermoedelijk spam]", "[Ongewenste e-mail]",
 ]
 
 # The spam filter's tokenizer (spam/tokenize.rs). A table keeps the words it was trained with: a change here counts from the next training.

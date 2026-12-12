@@ -419,7 +419,8 @@ pub(crate) fn try_one(qt: QtThread, one: String) {
                 let mut args = tr().counted(jobs.len());
                 args.set("total", total);
                 let text = tr().text(if cut { "filter-tried-newest" } else { "filter-tried" }, Some(&args));
-                let lines = jobs.iter().filter_map(|job| sioul_core::maildir::read_one(&job.file)).take(NAMED).map(|card| say("filter-tried-one", &[("who", card.sender().to_string()), ("subject", card.subject.clone())])).collect();
+                let config_words = sioul_core::words::Words::of(&config);
+                let lines = jobs.iter().filter_map(|job| sioul_core::maildir::read_one(&job.file)).take(NAMED).map(|card| say("filter-tried-one", &[("who", card.sender().to_string()), ("subject", sioul_core::subject::shown(&config_words, &card.subject).to_string())])).collect();
                 Found { kind: "try".into(), text, lines, count: jobs.len() }
             }
         };

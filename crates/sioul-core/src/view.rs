@@ -162,6 +162,8 @@ pub fn porch(items: &[Triaged], config: &Config, store: Option<&ProjectStore>, t
     };
     let order = tr.text("rule-order", None);
     let folds = Folds::of(items, &crate::links::LocalLinks::load(&crate::links::LocalLinks::default_path()), config);
+    // A subject shows without the tags a filter on the way wrote before it (`subject::shown`).
+    let words = crate::words::Words::of(config);
     let hidden = |key: &str| key.strip_prefix("project:").is_some_and(|id| config.porch.hidden_projects.iter().any(|h| h == id));
     let lanes = lanes(config, store, tr)
         .into_iter()
@@ -177,7 +179,7 @@ pub fn porch(items: &[Triaged], config: &Config, store: Option<&ProjectStore>, t
             let items = fold(ranked, &folds)
                 .into_iter()
                 .map(|(t, earlier, site)| {
-                    let mut view = item_view(t, store, tr, config, &key);
+                    let mut view = item_view(t, store, tr, config, &words, &key);
                     // A sign-in notice and its code, each said on the other's row.
                     if let Some(said) = crate::routetasks::message_of(&t.card).and_then(|(_, a)| folds.joined.get(&a).copied()) {
                         view.preview = format!("{} {}", tr.text(said, None), view.preview);
@@ -523,7 +525,7 @@ fn mail_notice(t: &Triaged, section: &str, tr: &Translator, config: Option<&Conf
     }
 }
 
-fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config: &Config, section: &str) -> ItemView {
+fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config: &Config, words: &crate::words::Words, section: &str) -> ItemView {
     // Sioul's own filter's word on it, in the review queue.
     let learned = t.reasons.iter().find_map(Reason::learned).filter(|_| t.lane == Lane::Review);
     let preview: String = t.card.excerpt.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(PREVIEW).collect();
@@ -539,7 +541,7 @@ fn item_view(t: &Triaged, store: Option<&ProjectStore>, tr: &Translator, config:
             Trust::Unverified => "unverified",
             Trust::Forged => "forged",
         },
-        subject: t.card.subject.clone(),
+        subject: crate::subject::shown(words, &t.card.subject).to_string(),
         date: date(tr, t.card.date),
         preview,
         reasons: t.reasons.iter().map(|r| tr.reason(r, store)).collect(),
@@ -1225,7 +1227,8 @@ fn mail_row(ledger: &Ledger, all: &[MailLine], line: &MailLine, tr: &Translator)
         kind: line.payment.kind,
         kind_label: tr.text(line.payment.kind.message_id(), None),
         party: line.payment.party.clone(),
-        subject: line.subject.clone(),
+        // Without a filter's tags before it (`subject::shown`); the line keeps the subject as it came.
+        subject: crate::subject::shown(&crate::words::current(), &line.subject).to_string(),
         sender: line.sender.clone(),
         amount,
         credit: line.payment.kind.is_credit(),
@@ -1529,6 +1532,13 @@ pub fn message_from(
     fetched: Option<std::collections::HashMap<String, Vec<u8>>>,
 ) -> Option<MessageView> {
     let mut reading = reading::read_bytes_with(raw, fetched)?;
+    // The words of the configuration loaded: the reader sees none (`words::current`).
+    let words = crate::words::current();
+    // The subject shown, and the tags a filter on the way wrote before it, said with the checks.
+    let (tags, subject) = {
+        let (tags, shown) = crate::subject::split(&words, &reading.subject);
+        (tags.to_string(), shown.to_string())
+    };
     // A signature, or the encrypted payload, is not something to open.
     reading.attachments.retain(|a| !matches!(a.mime.to_ascii_lowercase().as_str(), "application/pgp-signature" | "application/pgp-encrypted" | "application/pgp-keys"));
     let mut people: Vec<String> = reading
@@ -1565,7 +1575,8 @@ pub fn message_from(
             .date
             .and_then(|s| Timestamp::from_second(s).ok())
             .map_or_else(|| tr.text("no-date", None), |t| tr.date(&t.to_zoned(crate::zone::current()), false)),
-        subject: reading.subject.clone(),
+        // Without a filter's tags before it (`subject::shown`): the reader's title too.
+        subject,
         attachments: reading
             .attachments
             .iter()
@@ -1574,7 +1585,7 @@ pub fn message_from(
         can_open: triaged.lane != Lane::SetAside,
         parts: reading.parts.into_iter().map(PartView::from).collect(),
         html: reading.html,
-        checks: checks(triaged.checks.as_ref(), tr),
+        checks: with_tags(checks(triaged.checks.as_ref(), tr), &tags, tr),
         block_domain: triaged.card.sender_domain().map(|d| format!("@{}", d.to_ascii_lowercase())),
         block_address: address,
         // A message nothing authenticates says nothing of the address it shows: no list changes from it.
@@ -1595,6 +1606,20 @@ pub fn message_from(
             && !matches!(triaged.lane, Lane::SetAside | Lane::Review | Lane::Hostile)
             && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
     })
+}
+
+/// The shield's checks, then the tags a filter on the way wrote before the
+/// subject, when there were any: the evidence the subject shown leaves out,
+/// said quietly where the checks are ("Your provider's filter wrote
+/// “`***SPAM***`” before its subject.").
+fn with_tags(checks: String, tags: &str, tr: &Translator) -> String {
+    if tags.is_empty() {
+        return checks;
+    }
+    let mut args = i18n::args();
+    args.set("tags", tags.to_string());
+    let said = tr.text("mail-subject-tagged", Some(&args));
+    if checks.is_empty() { said } else { format!("{checks}\n{said}") }
 }
 
 /// What OpenPGP found, said in a line next to the sender.
@@ -2006,7 +2031,11 @@ pub fn mail_item(card: &Card, role: Role, own: bool, flags: &str, trusted_ids: &
         key: card.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
         who,
         address: card.from_address.clone().unwrap_or_default(),
-        subject: if card.subject.trim().is_empty() { tr.text("mail-no-subject", None) } else { card.subject.clone() },
+        // Without a filter's tags before it (`subject::shown`): a folder's rows, and a search's.
+        subject: match crate::subject::shown(words, &card.subject) {
+            shown if shown.trim().is_empty() => tr.text("mail-no-subject", None),
+            shown => shown.to_string(),
+        },
         date: date(tr, card.date),
         // In Sent, Drafts, Junk and Trash, nothing waits to be read.
         // Read here only (`read_here`): shown read on this device, new on the others.
@@ -2609,21 +2638,52 @@ host = "imap.example.com"
         let card = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: Your parcel\r\n\r\nPay 1.99 EUR.\r\n").unwrap();
         let triaged = |lane: Lane, reasons: Vec<Reason>| Triaged { card: card.clone(), lane, trust: Trust::Unverified, code: None, reasons, priority: Priority::Average, checks: None, assessment: None };
         // In the review queue: its word, Spam and Not spam; never why, nor how sure.
-        let maybe = item_view(&triaged(Lane::Review, vec![Reason::Trust(trust::Proof::NoResults), Reason::Unsure { p: 0.62 }]), None, &tr, &Config::default(), "");
+        let maybe = item_view(&triaged(Lane::Review, vec![Reason::Trust(trust::Proof::NoResults), Reason::Unsure { p: 0.62 }]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert!(maybe.spam && maybe.review && !maybe.moved);
         assert_eq!(maybe.spam_word, "maybe spam");
         assert_eq!(maybe.reasons.last().map(String::as_str), Some("your own filter: maybe spam"));
-        let moved = item_view(&triaged(Lane::Review, vec![Reason::LearnedSpam { p: 0.97 }, Reason::MovedToJunk]), None, &tr, &Config::default(), "");
+        let moved = item_view(&triaged(Lane::Review, vec![Reason::LearnedSpam { p: 0.97 }, Reason::MovedToJunk]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!((moved.spam, moved.moved, moved.spam_word.as_str()), (true, true, "probably spam"));
         assert!(moved.reasons.iter().all(|r| !r.contains('%')), "{:?}", moved.reasons);
-        let wanted = item_view(&triaged(Lane::Review, vec![Reason::LearnedHam { p: 0.1 }]), None, &tr, &Config::default(), "");
+        let wanted = item_view(&triaged(Lane::Review, vec![Reason::LearnedHam { p: 0.1 }]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!(wanted.spam_word, "probably not spam");
         // Set aside by your provider: "Not spam", no word of your filter's.
-        let aside = item_view(&triaged(Lane::SetAside, vec![Reason::Spam { source: "rspamd", score: None }]), None, &tr, &Config::default(), "");
+        let aside = item_view(&triaged(Lane::SetAside, vec![Reason::Spam { source: "rspamd", score: None }]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!((aside.spam, aside.review, aside.spam_word.as_str()), (true, false, ""));
         // Nothing said of it: nothing offered.
-        let plain = item_view(&triaged(Lane::Screener, vec![Reason::FirstMessage]), None, &tr, &Config::default(), "");
+        let plain = item_view(&triaged(Lane::Screener, vec![Reason::FirstMessage]), None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
         assert_eq!((plain.spam, plain.review, plain.spam_word.as_str()), (false, false, ""));
+    }
+
+    /// A filter's tags before a subject show nowhere: the Porch's row and its
+    /// notice, a folder's row (a search's too), the reader and its title; the
+    /// card keeps them, and a subject that was the tags alone says it has none.
+    #[test]
+    fn rows_and_the_reader_show_a_subject_without_a_filter_s_tags() {
+        let tr = Translator::new("en");
+        let raw = b"From: Desk <desk@quick-parcels.test>\r\nSubject: ***Potentiel-SPAM*** [SPAM] Your parcel\r\nMessage-ID: <parcel-1@quick-parcels.test>\r\n\r\nYour parcel left the depot.\r\n";
+        let card = Card::from_bytes(raw).unwrap();
+        let t = Triaged { card: card.clone(), lane: Lane::Screener, trust: Trust::Unverified, code: None, reasons: vec![Reason::FirstMessage], priority: Priority::Average, checks: None, assessment: None };
+        let item = item_view(&t, None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "");
+        assert_eq!(item.subject, "Your parcel");
+        let row = mail_item(&card, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr);
+        assert_eq!(row.subject, "Your parcel");
+        let reader = message_from(raw, std::path::Path::new("parcel.eml"), &t, &[], &tr, None, None).unwrap();
+        assert_eq!(reader.subject, "Your parcel");
+        // The tags are said where the shield's checks are, after them.
+        assert!(reader.checks.ends_with("Your provider's filter wrote “***Potentiel-SPAM*** [SPAM]” before its subject."), "{}", reader.checks);
+        assert!(reader.checks.starts_with(&checks(None, &tr)), "{}", reader.checks);
+        let plain = b"From: Desk <desk@quick-parcels.test>\r\nSubject: Your parcel\r\n\r\nHi.\r\n";
+        let untagged = message_from(plain, std::path::Path::new("plain.eml"), &t, &[], &tr, None, None).unwrap();
+        assert_eq!(untagged.checks, checks(None, &tr));
+        let french = message_from(raw, std::path::Path::new("parcel.eml"), &t, &[], &Translator::new("fr"), None, None).unwrap();
+        assert!(french.checks.contains("***Potentiel-SPAM*** [SPAM]") && !french.checks.contains("mail-subject-tagged"), "{}", french.checks);
+        let bare = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: ***SPAM***\r\n\r\nHi.\r\n").unwrap();
+        assert_eq!(mail_item(&bare, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, tr.text("mail-no-subject", None));
+        // "[EXTERNAL]" is no spam filter's: it stays.
+        let external = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: [EXTERNAL] Your parcel\r\n\r\nHi.\r\n").unwrap();
+        assert_eq!(mail_item(&external, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, "[EXTERNAL] Your parcel");
+        assert_eq!(card.subject, "***Potentiel-SPAM*** [SPAM] Your parcel", "the card keeps them");
     }
 
     /// "Make a rule from this…" goes by the engine's own gate, not by the
@@ -2635,7 +2695,7 @@ host = "imap.example.com"
         let tr = Translator::new("en");
         let card = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: Your parcel\r\n\r\nYour parcel left the depot.\r\n").unwrap();
         let triaged = |lane: Lane, trust: Trust, reasons: Vec<Reason>| Triaged { card: card.clone(), lane, trust, code: None, reasons, priority: Priority::Average, checks: None, assessment: None };
-        let held = |t: Triaged| item_view(&t, None, &tr, &Config::default(), "").held;
+        let held = |t: Triaged| item_view(&t, None, &tr, &Config::default(), crate::words::Words::builtin_ref(), "").held;
         assert!(held(triaged(Lane::Project("parcels".into()), Trust::Unverified, vec![Reason::NotAuthenticated])), "unproven, in a project's lane");
         assert!(held(triaged(Lane::RightNow, Trust::Unverified, vec![Reason::NotAuthenticated])), "unproven, among the codes");
         assert!(held(triaged(Lane::Project("parcels".into()), Trust::Forged, Vec::new())), "forged, in a project's lane");

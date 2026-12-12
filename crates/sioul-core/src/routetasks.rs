@@ -327,6 +327,8 @@ pub fn make(card: &Card, takers: &[Taker], making: &Making, out: &mut Outcome) {
     // Stamped from when the message came, never this device's clock: two devices write the same bytes.
     let stamp = crate::porch::sent(card).and_then(|at| jiff::Timestamp::from_second(at).ok()).map_or_else(|| making.now.clone(), |t| t.to_zoned(making.zone.clone()));
     let arrived = stamp.date();
+    // The task's title from the subject shown, without a filter's tags before it (`subject::shown`).
+    let subject = crate::subject::shown(&crate::words::Words::of(making.config), &card.subject);
     for taker in takers {
         let uid = uid(&taker.project.id, &name);
         if made_before(&uid, making.known, making.ties) || out.ties.iter().any(|e| e.from == links::task_uri(&uid)) {
@@ -343,14 +345,14 @@ pub fn make(card: &Card, takers: &[Taker], making: &Making, out: &mut Outcome) {
             out.ties.push(tie);
             continue;
         }
-        let written = task_text(taker, &card.subject, due, &uid, &address, making.zone, &stamp).and_then(|text| crate::vdir::write_item(&path, &text));
+        let written = task_text(taker, subject, due, &uid, &address, making.zone, &stamp).and_then(|text| crate::vdir::write_item(&path, &text));
         match written {
             Ok(()) => {
                 out.ties.push(tie);
                 out.made.push(Made {
                     uid: uid.clone(),
                     project: taker.project.id.clone(),
-                    title: title(&card.subject, &taker.route.subject_contains, &taker.model.prefix, &taker.model.name),
+                    title: title(subject, &taker.route.subject_contains, &taker.model.prefix, &taker.model.name),
                     due,
                     path,
                     account: list.account.clone(),

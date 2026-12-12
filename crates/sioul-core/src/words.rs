@@ -373,6 +373,18 @@ pub struct Replies {
     pub reply: Vec<String>,
 }
 
+/// Tags a filter on the way writes at the start of a subject (`subject`):
+/// every view shows the subject without them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SubjectWords {
+    /// Each tag as a subject shows it (`***SPAM***`, `[SPAM]`, `{Spam?}`):
+    /// capitals, accents and the spaces inside aside, a run of stars, hashes
+    /// or exclamation marks of any length, `_SCORE_` (or `_REQD_`, `_HITS_`,
+    /// `%d`) for a score, a trailing `%s` (rspamd's subject) left out.
+    pub tags: Vec<String>,
+}
+
 /// A message's quoted history (`reading`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -601,6 +613,7 @@ pub struct Words {
     pub contracts: ContractWords,
     pub senders: SenderWords,
     pub replies: Replies,
+    pub subjects: SubjectWords,
     pub quotes: Quotes,
     pub folders: FolderWords,
     pub brands: BrandWords,

@@ -181,8 +181,9 @@ pub(crate) fn form(project: &str, route: &str, key: &str) -> String {
             form.error = tr().text("mail-find-gone", None);
             return json(&form);
         };
-        form.subject.clone_from(&card.subject);
-        form.route = RouteValue { from_addresses: card.from_address.iter().map(|a| a.trim().to_lowercase()).collect(), subject_contains: routetasks::bracketed(&card.subject), ..RouteValue::default() };
+        // The subject shown, without a filter's tags before it: "[SPAM]" is no word of a route.
+        form.subject = sioul_core::subject::shown(&sioul_core::words::current(), &card.subject).to_string();
+        form.route = RouteValue { from_addresses: card.from_address.iter().map(|a| a.trim().to_lowercase()).collect(), subject_contains: routetasks::bracketed(&form.subject), ..RouteValue::default() };
         // Its project: a route of one takes it, else it is tied to one.
         let ties = LocalLinks::load(&LocalLinks::default_path());
         form.project = kept.clone().map(|s| s.with_ties(&ties)).and_then(|s| s.route(&card).first().map(|r| r.project.id.clone())).unwrap_or_default();

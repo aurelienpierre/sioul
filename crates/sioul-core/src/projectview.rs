@@ -236,13 +236,16 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
     // when nothing authenticates it; what you tied by hand, as you tied it.
     let by_hand = tied_by_hand(loaded, &world, &me);
     let tied_mail: std::collections::BTreeSet<String> = tied.iter().filter(|r| r.kind == Kind::Mail).map(|r| r.uri.clone()).collect();
+    // Each subject shown without a filter's tags before it (`subject::shown`).
+    let looked = crate::words::current();
     for (id, proven) in mail_of(&loaded.mail, &loaded.mail.threads(), project, &tied_mail, &by_hand, Some(gate), &mut Admissions::new()) {
         let Some(mail) = loaded.mail.get(&id) else { continue };
         let mut args = crate::i18n::args();
         args.set("sender", mail.from.clone());
         // A sender nothing proves is said so, as the Porch says it.
         let detail = tr.text(if proven { "project-from" } else { "project-from-unproven" }, Some(&args));
-        push(mail.date, "mail", if mail.subject.trim().is_empty() { tr.text("mail-no-subject", None) } else { mail.subject.clone() }, detail, links::mail_uri(&id), mail.path.display().to_string());
+        let subject = crate::subject::shown(&looked, &mail.subject);
+        push(mail.date, "mail", if subject.trim().is_empty() { tr.text("mail-no-subject", None) } else { subject.to_string() }, detail, links::mail_uri(&id), mail.path.display().to_string());
     }
     // Notes: those of the project's record, or tied to it.
     if let Some(vault) = loaded.vault.as_ref() {

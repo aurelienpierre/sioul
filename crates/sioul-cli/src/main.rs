@@ -613,7 +613,7 @@ fn shield_command(s: &Session, account: Option<&str>, read: bool) -> Result<(), 
                 let domain = card.from_address.as_deref().and_then(|a| a.rsplit_once('@')).map(|(_, d)| d.to_string()).unwrap_or_default();
                 (s.say("hostile-someone-at", &[("domain", domain)]), s.tr.text("hostile-subject", None))
             } else {
-                (card.sender().to_string(), card.subject.clone())
+                (card.sender().to_string(), sioul_core::subject::shown(&sioul_core::words::Words::of(&s.config), &card.subject).to_string())
             };
             println!("  {tone:<8} {:<16} {} · {}", s.tr.topic(assessment.topic), one_line(&sender), one_line(&subject));
             if !assessment.summary.is_empty() {
@@ -685,13 +685,14 @@ fn print_lane(s: &Session, title: &str, triaged: &[Triaged], lane: &Lane, with_r
         return;
     }
     println!("{}", one_line(title));
+    let words = sioul_core::words::Words::of(&s.config);
     for t in items {
         // The last reason is the one that chose the lane, or the warning that follows it.
         let reason = match (with_reason, t.reasons.last()) {
             (true, Some(r)) => format!(" ({})", one_line(&s.tr.reason(r, store))),
             _ => String::new(),
         };
-        println!("  · {} ({}) · {} · {}{reason}", one_line(t.card.sender()), s.tr.trust(t.trust), one_line(&t.card.subject), date(s, t.card.date));
+        println!("  · {} ({}) · {} · {}{reason}", one_line(t.card.sender()), s.tr.trust(t.trust), one_line(sioul_core::subject::shown(&words, &t.card.subject)), date(s, t.card.date));
     }
     println!();
 }
@@ -713,7 +714,12 @@ fn card_command(s: &Session, file: &Path) -> Result<(), String> {
     let ctx = Context { projects: store.as_ref(), known: &known, senders: &senders, trusted_ids: &ids, now: Some(Timestamp::now().as_second()), priority: Default::default(), own_domains: &own, shielded: false, assessments: None, words: Some(&words), own_addresses: &own_addresses, spam: Some(&filter) };
     let t = porch::triage(card, &ctx);
     println!("From      {} <{}>", one_line(t.card.sender()), one_line(t.card.from_address.as_deref().unwrap_or("?")));
-    println!("Subject   {}", one_line(&t.card.subject));
+    // The subject shown, and the tags a filter on the way wrote before it (`subject::split`).
+    let (tags, subject) = sioul_core::subject::split(&words, &t.card.subject);
+    println!("Subject   {}", one_line(subject));
+    if !tags.is_empty() {
+        println!("Tagged    {}", one_line(tags));
+    }
     println!("Date      {}", date(s, t.card.date));
     println!("Trust     {}", s.tr.trust(t.trust));
     println!("Lane      {:?}", t.lane);

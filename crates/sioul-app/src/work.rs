@@ -3403,7 +3403,8 @@ pub(crate) fn task_from_mail(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> 
 fn mail_task_edit(shared: &Shared, key: &str) -> Result<TaskEdit, String> {
     let Some((path, card)) = message_card(key) else { return Err(tr().text("mail-message-gone", None)) };
     let loaded = loaded(shared);
-    let mut edit = TaskEdit { title: card.subject.trim().to_string(), ..TaskEdit::default() };
+    // Its title, the subject shown: without a filter's tags before it (`subject::shown`).
+    let mut edit = TaskEdit { title: sioul_core::subject::shown(&sioul_core::words::current(), &card.subject).trim().to_string(), ..TaskEdit::default() };
     if let Some(uri) = message_address(&path, &card) {
         edit.links.push(Link { uri, label: String::new(), rel: "via".into() });
     }
@@ -3427,7 +3428,7 @@ pub(crate) fn note_from_mail(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> 
     let mail = message_address(&path, &card).into_iter().collect();
     let quoted: String = card.excerpt.lines().take(40).map(|l| format!("> {l}\n")).collect();
     let body = format!("{}\n\n{quoted}", say("note-from-mail", &[("sender", card.sender().to_string())]));
-    match new_note(&card.subject, &[("mail", mail)], &body) {
+    match new_note(sioul_core::subject::shown(&sioul_core::words::current(), &card.subject), &[("mail", mail)], &body) {
         Ok(path) => {
             show_work(qt, shared);
             path

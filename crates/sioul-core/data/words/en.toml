@@ -3,7 +3,7 @@
 # Your own changes go in config.toml under [words], never here: a newer Sioul's words still reach you.
 
 language = "en"
-checked = "2026-11-25"
+checked = "2026-12-12"
 
 
 # One-time codes, passwords, password resets, sign-in links and addresses to confirm (codes.rs).
@@ -475,6 +475,10 @@ out = ["go", "buy", "pick", "visit"]
 read = ["read", "review", "reread"]
 think = ["think", "decide", "choose"]
 make = ["make", "build", "fix", "repair", "cook", "clean"]
+
+# Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
+[subjects]
+tags = ["[Possible Spam]", "[Probable Spam]", "[Likely Spam]", "[Junk]", "[Junk mail]", "***JUNK***"]
 
 # The spam filter's tokenizer (spam/tokenize.rs). A table keeps the words it was trained with: a change here counts from the next training.
 [spam]
