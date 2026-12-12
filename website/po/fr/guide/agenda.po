@@ -1129,8 +1129,8 @@ msgstr "**Deux agendas, un seul événement** : le même événement dans deux
 
 #. item
 #: docs/guide/agenda.md:357
-msgid "**Categories' icons and colours**: the categories events and tasks share, each with an icon before its name and a colour if you want one (**Icon and colour…**, the same block as Mail's topics and Tasks' categories). An event's categories show on its card and in the rows of **What comes** and the **Month**, each with its look."
-msgstr "**Icônes et couleurs des catégories** : les catégories que partagent les événements et les tâches, chacune avec une icône avant son nom et une couleur si vous en voulez une (**Icône et couleur…**, le même bloc que pour les thèmes du courrier et les catégories des tâches). Les catégories d’un événement s’affichent sur sa fiche et dans les rangées de **Ce qui vient** et du **Mois**, chacune avec son allure."
+msgid "**Categories' icons and colours**: the categories events and tasks share, those of your open tasks and of the events in the coming days, each with an icon before its name and a colour if you want one (**Icon and colour…**, the same block as Mail's topics and Tasks' categories). An event's categories show on its card and in the rows of **What comes** and the **Month**, each with its look."
+msgstr "**Icônes et couleurs des catégories** : les catégories que partagent les événements et les tâches, celles de vos tâches ouvertes et des événements des jours qui viennent, chacune avec une icône avant son nom et une couleur si vous en voulez une (**Icône et couleur…**, le même bloc que pour les thèmes du courrier et les catégories des tâches). Les catégories d’un événement s’affichent sur sa fiche et dans les rangées de **Ce qui vient** et du **Mois**, chacune avec son allure."
 
 #. heading
 #: docs/guide/agenda.md:359
