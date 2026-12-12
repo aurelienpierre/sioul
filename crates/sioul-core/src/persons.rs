@@ -76,7 +76,7 @@
 //! **You** are always open to agents. Your own health (your medicines,
 //! prescriptions, doses, meals, naps and nights, the pharmacy and renewal
 //! errands Sioul makes, your health papers) is open too, unless you close it
-//! with the same switch on your own card (`Me::agents_health`,
+//! with the same switch on your own page (`Me::agents_health`,
 //! `own_health_open`). No agent can change it either.
 
 use crate::links::{self, Kind, LocalLinks};
@@ -713,7 +713,7 @@ impl Persons {
     }
 
     /// Whether your own health reaches AI agents (`Me::agents_health`):
-    /// open unless you closed it on your own card (the owner's decision of 12
+    /// open unless you closed it on your own page (the owner's decision of 12
     /// December 2026). Your medicines, prescriptions, doses, meals, naps and
     /// nights, the pharmacy and renewal errands Sioul makes, and your health
     /// papers (docs/mcp.md, "Health").

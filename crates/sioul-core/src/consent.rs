@@ -195,7 +195,7 @@ impl Consent {
     /// errand prepares, and an event tied to one (review of 36002ea,
     /// can-wait 7 and 8). Called only while the person's own health is
     /// closed to agents (`persons::Persons::own_health_open`: open unless
-    /// closed on their own card, the owner's decision of 12 December 2026;
+    /// closed on their own page, the owner's decision of 12 December 2026;
     /// docs/mcp.md, "Health"); each tool then counts them among what it left
     /// out, never which. The window's own reading (`ties::Gates`) calls it
     /// always: there it keeps nothing, it only marks what keeps the window's

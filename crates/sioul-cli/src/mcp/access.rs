@@ -60,14 +60,14 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
 }
 
 /// Whether the person's own health reaches agents (`persons::Persons::own_health_open`):
-/// open unless closed on their own card in Contacts ▸ Your people (the owner's
+/// open unless closed on their own page in Contacts ▸ Your people (the owner's
 /// decision of 12 December 2026); a persons' store that does not read keeps it closed.
 pub fn own_health_open() -> bool {
     sioul_core::persons::own_health_open_in(&sioul_core::persons::Persons::default_path())
 }
 
 /// What a health tool says while the person keeps their own health from agents.
-pub const OWN_HEALTH_CLOSED: &str = "The person's own health is kept from agents: they closed it on their own card (Contacts ▸ Your people ▸ You, “Health reaches AI agents”). Sioul neither reads nor writes it for an agent; ask the person if it matters.";
+pub const OWN_HEALTH_CLOSED: &str = "The person's own health is kept from agents: they closed it on their own page (Contacts ▸ Your people ▸ You, “Health reaches AI agents”). Sioul neither reads nor writes it for an agent; ask the person if it matters.";
 
 /// The agendas kept for the persons' sake, by place, and the agendas, by
 /// place, whose health and dentist events are kept from agents until their
@@ -150,7 +150,7 @@ pub fn left_out(count: usize) -> Option<String> {
 /// A thing the agent asked for by its address, kept from agents.
 pub fn kept(what: &str) -> String {
     format!(
-        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health the person keeps from agents. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household, and their health, on their page in Contacts ▸ Your people; their own health on their own card there."
+        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health the person keeps from agents. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household, and their health, on their page in Contacts ▸ Your people; their own health on their own page there."
     )
 }
 

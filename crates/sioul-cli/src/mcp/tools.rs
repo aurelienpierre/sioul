@@ -798,11 +798,11 @@ pub const TOOLS: &[Tool] = &[
         schema: || object(json!({}), &[]),
         run: records::persons,
     },
-    // The person's own health, unless they closed it on their own card (`access::own_health_open`).
+    // The person's own health, unless they closed it on their own page (`access::own_health_open`).
     Tool {
         name: "health",
         title: "Health",
-        description: "The person's own health as Sioul keeps it: their prescriptions (title, prescriber, until when each is valid, how many days the pharmacy gives at a time, when it was last fetched, a note, its scanned paper's id), their medicines (name, generic name, strength, amount, when each is taken: every day at set times with each take's amount, every few days, or every few hours; paused, until, since, its prescription), the pause to move during long focus, the chats' daily limit, where errands go, meals, naps and the night (times, minutes before and after, weekdays, notices, alarms), and each day's changes to them (`days`). Every field is in the data. Offered unless the person keeps their own health from agents (their own card in Contacts ▸ Your people). Read-only: nothing is changed, and no dose is marked.",
+        description: "The person's own health as Sioul keeps it: their prescriptions (title, prescriber, until when each is valid, how many days the pharmacy gives at a time, when it was last fetched, a note, its scanned paper's id), their medicines (name, generic name, strength, amount, when each is taken: every day at set times with each take's amount, every few days, or every few hours; paused, until, since, its prescription), the pause to move during long focus, the chats' daily limit, where errands go, meals, naps and the night (times, minutes before and after, weekdays, notices, alarms), and each day's changes to them (`days`). Every field is in the data. Offered unless the person keeps their own health from agents (their own page in Contacts ▸ Your people). Read-only: nothing is changed, and no dose is marked.",
         writes: false,
         idempotent: true,
         open_world: false,

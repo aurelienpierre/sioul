@@ -1986,7 +1986,7 @@ fn a_closed_project_s_letter_put_into_the_agenda_stays_kept() {
     }
 }
 
-/// The person's own health, closed on their own card (`persons_fixture`),
+/// The person's own health, closed on their own page (`persons_fixture`),
 /// never reaches an agent (docs/mcp.md, "Health"); open, as it is by
 /// default, it does: tests/own_health.rs. Closed, no answer of any tool or
 /// resource holds a word planted in health (`HEALTH_WORDS`, case and accents
