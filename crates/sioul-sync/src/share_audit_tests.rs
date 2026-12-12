@@ -182,7 +182,7 @@ fn every_setting_has_its_row() {
     assert!(paths.len() > 100, "the catalogue reads: {}", paths.len());
     // A table whose every key has a row (`letters`: its inbox and its folder) needs none of its own.
     let parent = |p: &str| SETTINGS.iter().any(|r| r.key.starts_with(&format!("{p}.")) || r.key.starts_with(&format!("{p}[")));
-    let missing: Vec<&String> = paths.iter().filter(|p| row_of(p).is_none() && !parent(p)).collect();
+    let missing: Vec<&String> = paths.iter().filter(|p| row_of(p.as_str()).is_none() && !parent(p.as_str())).collect();
     assert!(missing.is_empty(), "settings with no row in share_audit_tests::SETTINGS (say how each travels): {missing:?}");
     for row in SETTINGS {
         assert!(paths.iter().any(|p| p == row.key || p.starts_with(&format!("{}.", row.key)) || p.starts_with(&format!("{}[", row.key))), "{}: no such setting in the catalogue", row.key);
@@ -571,7 +571,7 @@ fn each_store_travels_between_two_devices() {
     exchange_all(&mut pair);
     let on_a = stores_of_device(&pair.a, &notes_a);
     for (n, row) in &checked {
-        let path = place(&on_a, row);
+        let path = place(&on_a, *row);
         let text = if matches!(row.check, Check::Line) { format!("alpha-{n}@example.org\n") } else { format!("sync_harness = \"alpha-{n}\"\n") };
         // Dated a minute back, as a list settles before it is read.
         super::lists_tests::put(&path, &text);
@@ -581,7 +581,7 @@ fn each_store_travels_between_two_devices() {
     let on_b = stores_of_device(&pair.b, &notes_b);
     let mut missing = Vec::new();
     for (n, row) in &checked {
-        let text = std::fs::read_to_string(place(&on_b, row)).unwrap_or_default();
+        let text = std::fs::read_to_string(place(&on_b, *row)).unwrap_or_default();
         if !text.contains(&format!("alpha-{n}")) {
             missing.push(row.name);
         }
