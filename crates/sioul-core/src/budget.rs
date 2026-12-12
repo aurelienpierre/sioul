@@ -455,9 +455,9 @@ pub struct MailRule {
 }
 
 /// Which budget's mail rule of the file a rule converted from it came from
-/// (`Rule::origin`, `readers::of_mail_rule`): "budget/mail-rule/<id>" by the
+/// (`Rule::origin`, `readers::of_mail_rule`): `"budget/mail-rule/<id>"` by the
 /// id the sharing gives each one, the same on every device whatever order
-/// its file holds them in; "budget/mail-rule/<at>", its place in the file,
+/// its file holds them in; `"budget/mail-rule/<at>"`, its place in the file,
 /// for one without an id (a file never shared).
 pub fn mail_rule_origin(at: usize, rule: &MailRule) -> String {
     match rule.route.id.trim() {
