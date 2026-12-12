@@ -372,7 +372,7 @@ service_words = [
     "commande", "commandes", "paiement", "paiements", "abonnement", "abonnements", "membre", "membres", "verification",
     "officiel", "assistance", "contact", "en", "ligne", "et", "a", "au", "aux", "l", "d", "un", "une", "centre",
     "alertes", "mon", "ma", "mes", "vos", "particulier", "particuliers", "remboursement", "remboursements",
-    "actu", "actus", "video", "videos", "membership", "team",
+    "actu", "actus", "video", "videos", "membership", "team", "france",
 ]
 
 
