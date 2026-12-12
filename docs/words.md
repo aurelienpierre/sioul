@@ -70,6 +70,12 @@ Built on 10 November 2026 (`sioul_core::languages`, the window's `languages.rs`)
 - **When**: in a thread of its own, two minutes after the window starts, then every twelve hours: the 500 messages' files are read once each time, their timing not measured yet. Not on a phone: its configuration's languages come from your computers, and its mail is the same. Not in a demo (`offline`).
 - The calls' setup on the phone links to the voicemail line (`settings:words.voicemail.operators`).
 
+## Your mail hosts, and what you said genuine
+
+Two sources of brands besides the packs and your changes (`words::BrandWords::brands`, the identities a forged message may borrow; [porch.md](porch.md#forged-mail)):
+- **Your mail hosts**: each account's server gives its registered domain, named by its first label ("imap.host.example" gives "host" with "host.example"; `words::mail_hosts`, made by `Words::of`, never written to the configuration). Not for a provider millions share (`brands.shared`), nor for a domain a brand lists already; a brand of the same name gets the host's domain added. A name under six letters is an everyday one (`brands.everyday`).
+- **It is genuine**: the sender's domain joins the identity's domains, written as the Words tab writes a named list (`forged::vouch_for`, through `write_names`): a shipped brand gets the domain in `add`, an identity that is no brand (a domain written in a name, your mail host) is added with it.
+
 ## In the code
 - `Words` (and one struct per recogniser: `Codes`, `Approvals`, `MoneyWords`, `Payments`, `BankWords`, `AccountWords`, `LetterWords`, `PaperWords`, `ContractWords`, `SenderWords`, `Replies`, `Quotes`, `FolderWords`, `BrandWords`, `CallWords`, `VoicemailWords`, `ShieldWords`, `TaskWords`, `CaptureWords`, `SpamWords`, `OcrWords`), every field a list in its pack's order (`#[serde(default)]`: a list no pack in use holds is empty).
 - `Words::of(&config)`: the packs in use, the newest copy of each, then your changes and the older settings; made once for each configuration (a small cache keyed by the languages, the countries and the `[words]` table).

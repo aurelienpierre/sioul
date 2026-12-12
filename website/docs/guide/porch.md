@@ -65,7 +65,8 @@ Each message goes to the first lane that takes it, in this order. Three of them 
 
 | Lane | What it holds |
 |---|---|
-| **Set aside** | Forged mail, mail borrowing a name, and a stranger's mail your provider calls spam ([below](#spam-and-your-own-filter)). Shown at the bottom, each with the reason. Nothing is deleted. Spam has **Not spam**: back in its lane for good, on every device. |
+| **Forged** | Mail that is not from who it claims to be: its own domain says it did not send it, or it uses the name of a brand, a public service, your mail host or your own domain from elsewhere ([below](#forged-mail)). Folded, never counted, never told. Nothing is deleted. |
+| **Set aside** | A stranger's mail your provider calls spam ([below](#spam-and-your-own-filter)). Shown at the bottom, each with the reason. Nothing is deleted. Spam has **Not spam**: back in its lane for good, on every device. |
 | **Hostile, set aside** | Only for an address you protect against harassment ([below](#a-public-address-protected)): insults, harassment, threats. Their words stay hidden. |
 | **Caught by your own spam filter** | What your own spam filter flagged, or moved into the Junk folder, as you chose ([below](#spam-and-your-own-filter)). Folded, without a count, never notified. Sioul learns from it as it is; if one is not spam, **Not spam** puts it back and teaches the filter. |
 | **Right now** | Codes and links you just asked a site for, above. |
@@ -117,6 +118,19 @@ Each message there has its word, quiet ("probably spam", "maybe spam"), and two 
 **Not spam for all** and **Spam for all**, above them, answer them all at once. Each can be undone for ten seconds; the filter learns what you said at its next training, your word above its own. What you say on your phone, your computer knows, and the other way round. Sioul says only that your own filter judged it, never why. **Junk** moves a message to the junk folder, as always, and teaches the filter too. Nothing is deleted.
 
 A message the filter moved stays here while it is in the Junk folder and you have said nothing of it; one it flagged, for two weeks, even after you close the Porch with **Done for now**.
+
+## Forged mail {#forged-mail}
+
+A message is **forged** when it is not from who it claims to be. Some say so through their own domain, which says it did not send them. Most do not: they come from a real, signed address somewhere else, and only their name, their subject or a domain written in their name claims to be your bank, a public service, a shop, your mail host or yourself. Sioul reads the name, its words written together too ("ServiceExemple"), a domain written in it, and the tag at the start of the subject ("[Exemple] Your domain expires"); a name mentioned further in a subject claims nothing. Someone you know keeps the name they use.
+
+Forged mail waits in its own lane, **Forged**, folded below Set aside: never told, never counted, nothing deleted. Opened, it shows a banner before its text, "This message is not from Exemple.", with where the claim was read, where it really comes from, and the addresses that name really uses. Its links say where they really go when you first press them, and open only on a second press.
+
+- **It is genuine**: its sender's address passes for that name from now on, on all your devices, and it goes back to its lane or to your inbox.
+- **Block**: only when its sender's own domain proved the message, so that you never block the real owner of an address someone forged.
+
+**Its own folder.** Forged mail moves into a folder of its own on each address, apart from Junk, once you choose one. The first time you open a forged message, its banner asks where forged mail of that address goes: one of your folders, or a new one under the name you type, offered as "Forged". Sioul never makes it on its own. After that, forged mail goes there as it arrives, on the server, so your other mail apps see it apart too.
+
+**Your spam filter never learns from it.** Mail in that folder is left out of your own filter's training, whatever folder it came from: a fake copies the words of the real mail it imitates, and would teach them as spam.
 
 ## Reading a message {#reading-a-message}
 
@@ -199,6 +213,7 @@ Sioul on Android reads no scans: it shows the letters your computer read.
 - Checking mail three times a day lowered daily stress in a randomised trial (Kushlev & Dunn 2015). Batching notifications helped attention and mood, while having none at all made people more anxious (Fitz et al. 2019): what helps is predictability, not silence. So the Porch opens in hours you choose, and says when.
 - Interrupted people work faster, with more stress and frustration (Mark, Gudith & Klocke 2008), and a notification left unanswered still costs attention (Stothart, Mitchum & Yehnert 2015). So nothing pops up outside the times you choose, one notification says a whole batch, and nothing moves under your eyes when mail arrives.
 - People avoid information they expect to hurt (Sweeny et al. 2010). So what a message is, who sent it and how far that is verified come before its text.
+- A signature proves the domain a message comes from, never the name it shows: the large mail services check the two apart (Microsoft 365's anti-phishing policies, 2026), and a warning on a forged message helps without being enough on its own (Hu & Wang 2018). So forged mail is set apart and says why. Spam that carries the words of real mail teaches a learned filter to call real mail spam (Nelson et al. 2008). So forged mail goes to a folder of its own, and your spam filter never learns from it.
 - 78 % of autistic adults avoid the phone where they can (Doherty et al. 2022), and people anxious about admin find it the hardest channel (Holkar, Evans & Langston 2018). So a call Sioul declined waits here, at a time its caller may reach you, with **Text back** first.
 - People look at their accounts less when it goes badly (Olafsson & Pagel 2017), and alerts that came unasked cut overdraft charges by a quarter, where an invitation to sign up lowered nothing (Caflisch et al. 2018; FCA 2018). So a payment an account would not hold comes unasked, first in Money, with what can cover it.
 - URSSAF asks a declaration each month or each quarter, by a day it moves after a weekend, even when nothing was received (autoentrepreneur.urssaf.fr), and a declaration of services to EU businesses is due by the 10th working day of the month after each month that had them (douane.gouv.fr). So each comes to Money from the day it can be made, a zero one too, with its day, quietly, and stays until you say it is declared or dismiss it: a day to declare by is a day, never a red mark.
