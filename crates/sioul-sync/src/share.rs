@@ -6740,11 +6740,16 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
             return Ok(false);
         }
     }
+    // The clock of each entry of these files before the flush: an element of a
+    // whole list is never dated later than its list stood then (`rename_memory`).
+    let before_flush: BTreeMap<String, u64> = memory.entries.iter().filter(|(key, _)| locate(stores, file_of(key)).is_some_and(|(store, _)| stepping.contains(&store.name))).map(|(key, known)| (key.clone(), known.c)).collect();
     if memory.joined {
         flush(sharing, memory, stores, &stepping, now_ms)?;
+        // What each whole list holds after that, and what one took out: kept with
+        // its floor. Never this device's own file before it joined: it is no list
+        // read here, and would take its own elements out (second pass, S5).
+        note_whole_lists(stores, memory);
     }
-    // What each whole list holds after that, and what one took out: kept with its floor.
-    note_whole_lists(stores, memory);
     // Ids written first, file by file; the memory renamed only once all are:
     // one that cannot be written (no room for the copy kept, a file being
     // written) keeps this device on the format it writes for now, said; tried
@@ -6768,10 +6773,13 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
         }
     }
     for (name, before, after, placed) in done {
-        rename_memory(memory, before, after, name, &placed, part.is_some());
+        rename_memory(memory, before, after, name, &placed, if part.is_some() { Some(&before_flush) } else { None });
     }
     let belongs = |file: &str| locate(stores, file).is_some_and(|(store, _)| stepping.contains(&store.name));
     memory.files.retain(|file, _| !belongs(file));
+    // Changes found while the part was held, in the names before: the flush sent
+    // what the files hold, and no look finds those names again (second pass, S4).
+    memory.held.retain(|key, _| !belongs(file_of(key)));
     // Changes of these files waiting to be written: with the others' records of the older format, translated.
     let pending: Vec<String> = memory.pending.keys().filter(|key| belongs(file_of(key))).cloned().collect();
     for key in pending {
@@ -6809,9 +6817,13 @@ fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], stepping: &BT
     // a new device would, its file rebuilt from the records first), nor a part
     // held under a newer format (nothing of it goes out from here).
     let joining = |store: &Store| !memory.places.is_empty() && !known_place(&memory, store);
+    // Nor a file marked to join again (`Memory::rejoin`): its entries here never
+    // went out, and join from the records once this step is taken, never sent
+    // first over the others' word (the review of format 3, second pass, B1).
+    let rejoins = |store: &Store| memory.rejoin.iter().any(|file| *file == store.name || (store.folder && file.starts_with(store.name.as_str())));
     let subset: Vec<Store> = stores
         .iter()
-        .filter(|s| stepping.contains(&s.name) && !joining(s) && !memory.newer.contains_key(s.part))
+        .filter(|s| stepping.contains(&s.name) && !joining(s) && !rejoins(s) && !memory.newer.contains_key(s.part))
         .map(|s| Store {
             shape: match s.shape {
                 Shape::Toml(rules) => Shape::Toml(rules.at(named_at(memory, s.part))),
@@ -7056,7 +7068,8 @@ fn each_id_list(table: &mut toml_edit::Table, path: Vec<String>, next: &Rules, f
 /// longer here (taken out) is named as `stateless` names it. Several of
 /// format 1's entries for one element (its versions) make one: the latest
 /// clock, the version held. Each renamed entry keeps its clock as its floor.
-fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed], dated: bool) {
+fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed], before_flush: Option<&BTreeMap<String, u64>>) {
+    let dated = before_flush.is_some();
     let mut grouped: BTreeMap<String, Vec<Known>> = BTreeMap::new();
     let mut wholes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for element in placed {
@@ -7073,8 +7086,12 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
             // From the settings' step on, an element of a whole list takes the clock of the list
             // that first held it as it is (`WholeList::since`), not the list's last: a take-out
             // another device made since in the next format wins over it (the review of format 3, S1).
+            // Nor later than the list stood before the switch's flush: a device that held
+            // the part (0.5.1) knows no `since`, and its flush dates every element anew
+            // (second pass, S1).
             let since = memory.lists.get(&before).and_then(|list| list.since.get(element_name(&element.after))).filter(|(value, _)| dated && *value == hash(&element.text)).map(|(_, at)| *at);
-            let c = since.map_or(known.c, |at| at.min(known.c));
+            let stood = before_flush.and_then(|clocks| clocks.get(&before).copied());
+            let c = [Some(known.c), since, stood].into_iter().flatten().min().unwrap_or(known.c);
             grouped.entry(format!("{file}#{}", element.after)).or_default().push(Known { c, w: known.w.clone(), h, b: String::new() });
         }
     }
@@ -7841,11 +7858,23 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
 
     // Changes made here since the last look, dated by their file. When joining,
     // the others' records come first, and only what they do not hold goes out.
+    // A part whose records wait for its later format here (the settings' 3,
+    // written already by another device): what changed in it waits for the
+    // switch, whose flush sends it, the memory as it stood before dating each
+    // element (`rename_memory`), so that a change made while the part was held
+    // (a 0.5.1 updated) never dates its whole list past the others' word on an
+    // element (the review of format 3, second pass, S1).
+    // Never a part held for a format this Sioul does not read (`Memory::held` keeps its changes).
+    let behind_now: BTreeSet<String> = if memory.format >= 2 { memory.waiting.iter().filter(|(key, (_, _, _, f))| renames(key, *f) && *f > named_key(&memory, key) && known_part(file_of(key)).is_some_and(|part| *f <= part_format(part))).filter_map(|(key, _)| known_part(file_of(key)).map(str::to_string)).collect() } else { BTreeSet::new() };
+    let waits_switch = |key: &str| known_part(file_of(key)).is_some_and(|part| behind_now.contains(part));
     let mut older: Vec<String> = Vec::new();
     if memory.joined {
         for (key, h) in &found.hashes {
             if memory.entries.get(key).is_some_and(|k| k.h == *h) || joins(key) {
                 memory.held.remove(key);
+                continue;
+            }
+            if waits_switch(key) {
                 continue;
             }
             // Taken out of the sharing as a file of a folder that never travels
@@ -7940,7 +7969,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             .entries
             .iter()
             .filter(|(key, known)| !known.h.is_empty() && !found.hashes.contains_key(*key) && !found.is_unknown(key) && !held_gone.contains(file_of(key)) && !table_key(key))
-            .filter(|(key, _)| locate(stores, file_of(key)).is_some_and(|(store, _)| reads(store)) && !waiting.contains(file_of(key)))
+            .filter(|(key, _)| locate(stores, file_of(key)).is_some_and(|(store, _)| reads(store)) && !waiting.contains(file_of(key)) && !waits_switch(key))
             .filter(|(key, _)| !journal.theirs(key, "", sharing.computer))
             .map(|(key, _)| key.clone())
             .collect();

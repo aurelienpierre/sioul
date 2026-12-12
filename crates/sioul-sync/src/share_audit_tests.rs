@@ -1242,6 +1242,8 @@ fn a_device_that_lost_its_memory_after_the_switch_never_overwrites_the_shared_se
     for name in ["memory.json", "files.json", "journal.jsonl"] {
         let _ = std::fs::remove_file(b.memory.with_file_name(name));
     }
+    // And what this process kept of it (the kept memory, its own lines, its quiet state).
+    forget_held(&b.memory, &stores(&Config::default(), &b.roots));
     b.write("config/config.toml", "language = \"en\"\n\n[[topic]]\nid = \"bank\"\nname = \"Bank\"\n");
     for _ in 0..3 {
         g.round();
@@ -1285,10 +1287,12 @@ fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
     let x = add_topic(g.c(0), "Garden");
     both(&mut g);
     both(&mut g);
-    // The older device comes back: it holds the settings, and a topic added there stays there.
+    // The older device comes back: it holds the settings, and a topic added there stays there;
+    // meanwhile the first device takes the bank out, in format 3.
     g.round();
     assert!(holds(&g.c(2).memory, "settings"), "a 0.5.1 holds the settings once it meets format 3");
     let y = add_topic(g.c(2), "School");
+    sioul_core::topics::remove(&g.c(0).path("config/config.toml"), "bank").unwrap();
     let before = records_of(&g.folder, &g.key, &g.c(2).id).len();
     g.round();
     g.round();
@@ -1304,7 +1308,18 @@ fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
     assert!(!holds(&g.c(2).memory, "settings"), "no longer held once updated");
     for i in 0..3 {
         let held = topics(g.c(i));
-        assert!(held.contains("bank") && held.contains(&x) && held.contains(&y), "device {i}: the topics of both sides, {held:?}");
+        assert!(held.contains(&x) && held.contains(&y), "device {i}: the topics of both sides, {held:?}");
+        assert!(!held.contains("bank"), "device {i}: the bank taken out while it held stays out (second pass, S1): {held:?}");
+    }
+    // A full round of the updated device restates nothing that brings it back.
+    let mut memory = Memory::load_all(&g.c(2).memory, &g.c(2).id);
+    assert!(!memory.held.keys().any(|key| key.starts_with("config/config.toml#")), "nothing held left under the names before (second pass, S4): {:?}", memory.held);
+    memory.owed = true;
+    memory.save(&g.c(2).memory).unwrap();
+    g.round();
+    g.round();
+    for i in 0..3 {
+        assert!(!topics(g.c(i)).contains("bank"), "device {i}: still out after a full round");
     }
 }
 
@@ -1405,5 +1420,79 @@ fn a_device_whose_settings_were_off_at_the_switch_never_brings_back_a_removed_to
     }
     for i in 0..3 {
         assert_eq!(topics(g.c(i)), ids(&[u.as_str()]), "device {i}: the topic taken out before the switch stays out: {}", g.c(i).read("config/config.toml"));
+    }
+}
+
+/// A new device whose gate for the settings' format 3 is still closed (it
+/// counts a 0.5.1 device the others forgot) while the others write it: its
+/// records of format 3 wait, and neither its first exchange nor the switch
+/// of its second sends its own settings over everyone's; once switched, its
+/// own topic, which the records lack, reaches the others (the review of
+/// format 3, second pass, B1).
+#[test]
+fn a_device_joining_with_its_gate_closed_never_overwrites_the_shared_settings() {
+    let mut g = Group::new("format-3-joining-closed", &[true, true, false]);
+    for i in 0..2 {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(2).id).unwrap();
+    }
+    let both = |g: &mut Group| {
+        for i in 0..2 {
+            exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            g.now += MINUTE;
+        }
+    };
+    for _ in 0..8 {
+        both(&mut g);
+        if settings_named(g.c(0)) == SETTINGS_FORMAT && settings_named(g.c(1)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (SETTINGS_FORMAT, SETTINGS_FORMAT));
+    let path = g.c(0).path("config/config.toml");
+    g.c(0).write("config/config.toml", &format!("language = \"fr\"\n{}", g.c(0).read("config/config.toml")));
+    sioul_core::topics::add(&path, "Bank", &sioul_core::topics::Seeds::default()).unwrap();
+    both(&mut g);
+    both(&mut g);
+    // A new device of this Sioul, the forgotten 0.5.1 still counting for it.
+    let d = Computer::new(&g.base, "joining");
+    d.write("config/config.toml", "language = \"en\"\n");
+    let garden = add_topic(&d, "Garden");
+    for n in 0..4 {
+        exchange_as(&d, &g.folder, &g.key, g.now, true);
+        g.now += MINUTE;
+        both(&mut g);
+        for i in 0..2 {
+            assert_eq!(language(g.c(i)).as_deref(), Some("fr"), "exchange {n}, device {i}: the shared language stays: {}", g.c(i).read("config/config.toml"));
+            assert!(topics(g.c(i)).contains("bank"), "exchange {n}, device {i}: the bank stays");
+        }
+    }
+    assert_eq!(language(&d).as_deref(), Some("fr"), "the newcomer takes the shared language: {}", d.read("config/config.toml"));
+    for i in 0..2 {
+        assert!(topics(g.c(i)).contains(&garden), "device {i}: the newcomer's own topic reached it");
+    }
+}
+
+/// Topics made before the gate opened are still in an old whole list in the
+/// folder; a new device joining after the switch with a topic of its own,
+/// made before it joined, keeps it, and it reaches the others: its own file
+/// is never taken for a list it read (the review of format 3, second pass, S5).
+#[test]
+fn a_device_joining_after_the_switch_keeps_its_own_topics() {
+    let mut g = Group::new("format-3-own-topics", &[true, false]);
+    add_topic(g.c(0), "Bank");
+    add_topic(g.c(0), "Health");
+    g.round();
+    g.round();
+    g.devices[1].1 = true;
+    g.open();
+    let c = Computer::new(&g.base, "joining");
+    c.write("config/config.toml", "# joining\n");
+    let garden = add_topic(&c, "Garden");
+    g.devices.push((c, true));
+    for _ in 0..3 {
+        g.round();
+    }
+    for i in 0..3 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", garden.as_str(), "health"]), "device {i}: every topic, the newcomer's own too: {}", g.c(i).read("config/config.toml"));
     }
 }
