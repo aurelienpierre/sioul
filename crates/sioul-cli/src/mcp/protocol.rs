@@ -123,6 +123,15 @@ impl Server {
             Err(_) if matches!(crate::files::try_exists(&self.config_path), Ok(false)) => Config::default(),
             Err(e) => return Err(format!("Sioul's configuration cannot be read; the person can mend it: {e}")),
         };
+        let mut config = config;
+        // A project list that does not read names no project: every closed project's things would
+        // then pass for things in no project, open by default. Closed instead, until it reads again
+        // (review of 12 December 2026, 2.3).
+        if let Some(root) = config.records_root()
+            && sioul_core::projects::ProjectStore::load(&root).is_err()
+        {
+            config.mcp.outside_projects = false;
+        }
         sioul_core::words::set_current(sioul_core::words::Words::of(&config));
         Ok(Session { config, config_path: self.config_path.clone(), tr: Translator::new(&self.language) })
     }
