@@ -418,7 +418,7 @@ Item {
             verify(find(person, "personFoot").visible, "Edit under a child's page")
             person.personId = "me"
             waitForRendering(person)
-            verify(!find(person, "personFoot").visible, "nothing to edit on your own page")
+            verify(find(person, "personFoot").visible, "your own page has Edit too: your details")
             compare(CardCheck.problems(person, { body: find(person, "personBody") }), [])
             let closed = 0
             person.closeAsked.connect(() => closed++)
