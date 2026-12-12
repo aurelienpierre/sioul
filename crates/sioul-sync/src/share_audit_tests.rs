@@ -773,8 +773,10 @@ static BEFORE_SETTINGS_3_2: Rules = Rules {
 static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
 
 /// An exchange of `c`, as this Sioul (`newer`), its entry saying it reads
-/// the settings' format 3, or as a Sioul before it: its settings' rules end
-/// at format 2, its entry says nothing past it.
+/// the settings' format 3, or as a Sioul before it (0.5.1): its settings'
+/// rules end at format 2, it reads them in format 2 at most, so that a record
+/// of format 3 holds them (`share-newer`, `tests::SETTINGS_BEFORE_3`), and its
+/// entry says nothing past it.
 fn exchange_as(c: &Computer, folder: &Path, key: &[u8; 32], now: i64, newer: bool) {
     let mut stores = stores(&Config::default(), &c.roots);
     if !newer {
@@ -783,7 +785,10 @@ fn exchange_as(c: &Computer, folder: &Path, key: &[u8; 32], now: i64, newer: boo
         }
     }
     says_formats(c, folder, key, ANSWERS_SHARED, if newer { SETTINGS_FORMAT } else { 0 });
-    exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap();
+    super::tests::SETTINGS_BEFORE_3.with(|before| before.set(!newer));
+    let done = exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now);
+    super::tests::SETTINGS_BEFORE_3.with(|before| before.set(false));
+    done.unwrap();
 }
 
 /// Devices sharing one folder, each running this Sioul (`true`) or one
@@ -1239,5 +1244,61 @@ fn a_device_that_lost_its_memory_after_the_switch_never_overwrites_the_shared_se
     for i in 0..2 {
         assert_eq!(language(g.c(i)).as_deref(), Some("fr"), "device {i}: the shared language stays: {}", g.c(i).read("config/config.toml"));
         assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: no topic taken out");
+    }
+}
+
+/// A real 0.5.1 that meets the settings' format 3 (it no longer counted, so
+/// the others opened the gate without it): it holds the settings, sends
+/// nothing of them and writes none of theirs, a topic added there kept back;
+/// once updated, it takes format 3, writes what waited, and what it kept
+/// back goes out: every device ends with the topics of both sides (the
+/// review of format 3, S3).
+#[test]
+fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
+    let mut g = Group::new("format-3-held", &[true, true, false]);
+    add_topic(g.c(0), "Bank");
+    g.round();
+    g.round();
+    assert!((0..3).all(|i| topics(g.c(i)) == ids(&["bank"])));
+    // The older device forgotten on both others: the gate opens without it.
+    for i in 0..2 {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(2).id).unwrap();
+    }
+    let both = |g: &mut Group| {
+        for i in 0..2 {
+            exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            g.now += MINUTE;
+        }
+    };
+    for _ in 0..8 {
+        both(&mut g);
+        if settings_named(g.c(0)) == SETTINGS_FORMAT && settings_named(g.c(1)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (SETTINGS_FORMAT, SETTINGS_FORMAT), "the gate opened without the forgotten device");
+    let x = add_topic(g.c(0), "Garden");
+    both(&mut g);
+    both(&mut g);
+    // The older device comes back: it holds the settings, and a topic added there stays there.
+    g.round();
+    assert!(holds(&g.c(2).memory, "settings"), "a 0.5.1 holds the settings once it meets format 3");
+    let y = add_topic(g.c(2), "School");
+    let before = records_of(&g.folder, &g.key, &g.c(2).id).len();
+    g.round();
+    g.round();
+    let sent: Vec<Change> = records_of(&g.folder, &g.key, &g.c(2).id).into_iter().skip(before).filter(|change| change.k.starts_with("config/config.toml#")).collect();
+    assert!(sent.is_empty(), "nothing of the settings sent while held: {sent:?}");
+    assert!(!topics(g.c(2)).contains(&x), "nothing of theirs written there while held");
+    assert!(!topics(g.c(0)).contains(&y), "its own topic kept back while held");
+    // Updated: it catches up, and what it kept back goes out.
+    g.devices[2].1 = true;
+    for _ in 0..4 {
+        g.round();
+    }
+    assert!(!holds(&g.c(2).memory, "settings"), "no longer held once updated");
+    for i in 0..3 {
+        let held = topics(g.c(i));
+        assert!(held.contains("bank") && held.contains(&x) && held.contains(&y), "device {i}: the topics of both sides, {held:?}");
     }
 }
