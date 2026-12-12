@@ -140,6 +140,28 @@ pub fn said(kind: Kind) {
     }
 }
 
+/// `kind` brought by an exchange that runs beside the window's own (a
+/// phone's background step in its process `:steps`, a dose's alarm, the
+/// time notes' exchange): said to the window of this process when one
+/// listens, else stamped in `dir` (`stamps_dir`) for the window of another
+/// process, which watches the stamps (sioul-app's `changes::watch`). Until
+/// 12 December 2026 such an exchange said nothing: a phone's open window
+/// kept the tags' looks, the topics and every other kind as they were at
+/// its start, while the files held what another device had changed.
+pub fn brought_in(dir: &Path, kind: Kind) {
+    brought_to(LISTENER.get().is_some(), dir, kind);
+}
+
+/// `brought_in`, whether a window listens in this process given.
+fn brought_to(listening: bool, dir: &Path, kind: Kind) {
+    if listening {
+        said(kind);
+    } else {
+        // Nothing is lost when it cannot be written: the window reads it all again at its next start.
+        let _ = stamp_in(dir, kind);
+    }
+}
+
 /// A program without a window (the command line, `sioul mcp`) says what it
 /// changes by a stamp per kind, which the window watches: called once, as it starts.
 pub fn stamp_for_the_window() {
@@ -227,6 +249,27 @@ mod tests {
         assert_ne!(again[&Kind::Calendars], first[&Kind::Calendars], "written again: another time or size");
         assert!(again.contains_key(&Kind::Notes));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What an exchange beside the window brought (a phone's background
+    /// step): with no window listening in this process, a stamp for the
+    /// window of the other process; with one listening, said to it and
+    /// stamped nowhere (12 December 2026: a phone's window kept the looks of
+    /// its start while the step had written the computer's).
+    #[test]
+    fn what_a_step_brought_is_stamped_for_the_window_of_another_process() {
+        let dir = std::env::temp_dir().join(format!("sioul-brought-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let ((), said_here) = heard(|| brought_to(false, &dir, Kind::Topics));
+        assert!(said_here.is_empty(), "nobody listens here: {said_here:?}");
+        assert_eq!(stamped_in(&dir).keys().copied().collect::<Vec<_>>(), [Kind::Topics], "stamped for the other process's window");
+        let other = std::env::temp_dir().join(format!("sioul-brought-heard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&other);
+        let ((), said_here) = heard(|| brought_to(true, &other, Kind::Agendas));
+        assert_eq!(said_here, [Kind::Agendas], "said to the window listening in this process");
+        assert!(stamped_in(&other).is_empty(), "and never stamped twice");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&other);
     }
 
     /// Each kind's one writer says it, once written: a calendar made and its
