@@ -4886,7 +4886,7 @@ fn an_agent_starts_or_ends_a_meal_as_asked() {
     use super::settings::{meal_named, meal_written};
     let home = home();
     let mut server = server();
-    for (arguments, said) in [(json!({ "action": "eat" }), "action is start"), (json!({ "meal": "lunch" }), "“action” is needed")] {
+    for (arguments, said) in [(json!({ "action": "eat" }), "action is start"), (json!({ "meal": "lunch" }), "meal_now needs “action”")] {
         let refused = call(&mut server, "meal_now", arguments.clone());
         assert_eq!(refused["isError"], true, "{arguments}: {refused}");
         assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
