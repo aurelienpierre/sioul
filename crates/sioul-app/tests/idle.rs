@@ -28,10 +28,13 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// The most calls of each kind in the minute measured, on the demo profile
-/// (about 40 messages, 6 calendars, 3 address books, no sharing). Measured
-/// on 12 December 2026 (perf/idle); a bound passed is a pattern of repeated
-/// work come back: find it with the folders and threads the counts name.
-const MOST: [(&str, u64); 5] = [("route", 6000), ("stat", 3000), ("list", 600), ("read opened", 120), ("write", 120)];
+/// (its mail, calendars and address books; no sharing). Measured
+/// on CI on 12 December 2026 with the code before perf-idle: Linux route
+/// 2204, stat 1128, list 151, read opened 3, write 3; Windows route 5826,
+/// stat 2574, list 514, read opened 14, write 14. The bounds are about one
+/// and a half times Windows'. A bound passed is a pattern of repeated work
+/// come back: find it with the threads the test prints as calling most.
+const MOST: [(&str, u64); 5] = [("route", 9000), ("stat", 4000), ("list", 800), ("read opened", 40), ("write", 40)];
 
 /// The four profile folders under `profile`, as make-demo.py writes them.
 const FOLDERS: [(&str, &str); 4] = [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state"), ("XDG_CACHE_HOME", "cache")];
