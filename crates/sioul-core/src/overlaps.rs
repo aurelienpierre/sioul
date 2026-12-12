@@ -169,9 +169,13 @@ pub fn warnings(overlaps: Vec<Overlap>) -> Vec<Warning> {
     out
 }
 
-/// The overlaps set aside for good, on this device
-/// (`$XDG_STATE_HOME/sioul/overlaps-set-aside.toml`; the sharing does not
-/// carry it): `keys`, each pair as `Overlap::key` names it, which every Sioul
+/// The file of the overlaps set aside, in the state folder.
+pub const SET_ASIDE_FILE: &str = "overlaps-set-aside.toml";
+
+/// The overlaps set aside for good
+/// (`$XDG_STATE_HOME/sioul/overlaps-set-aside.toml`; since the sync audit of
+/// 12 December 2026 the sharing carries it once every device has the store,
+/// sioul-sync's `share::SET_ASIDE`, each pair and each event an entry): `keys`, each pair as `Overlap::key` names it, which every Sioul
 /// reads; and `events` (1 November 2026), an event of 24 hours or more set
 /// aside whole by its warning, as `occurrence_id` names it: its overlaps to
 /// come too. A Sioul before reads `keys` alone and skips `events`, a name it
@@ -187,7 +191,7 @@ pub struct SetAside {
 
 impl SetAside {
     pub fn default_path() -> PathBuf {
-        crate::config::state_dir().join("overlaps-set-aside.toml")
+        crate::config::state_dir().join(SET_ASIDE_FILE)
     }
 
     pub fn load(path: &Path) -> SetAside {

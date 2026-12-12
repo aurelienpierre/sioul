@@ -176,6 +176,8 @@ fn write(change: impl FnOnce(&mut Entry)) -> bool {
         entry.wiring = u32::from(sioul_core::wiring::declare::PHASE);
         // It has the store of cards not one person: the pairs travel once every device says so.
         entry.apart = sioul_sync::share::APART_SHARED;
+        // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
+        entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.
         entry.sealed_notes = sioul_sync::share::NOTES_SEALED;
         // It follows what you said each device is for, and says its own cells and the cells it

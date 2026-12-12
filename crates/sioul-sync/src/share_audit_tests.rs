@@ -223,6 +223,11 @@ fn each_setting_divides_as_its_row_says() {
 /// The device's own entry in the folder, saying it reads format 2 and has
 /// every store a version added: the gated stores travel between the two.
 fn says_every_gate(c: &Computer, folder: &Path, key: &[u8; 32]) {
+    says_gates(c, folder, key, ANSWERS_SHARED);
+}
+
+/// `says_every_gate`, the stores of your answers said as `answers` (0: an older Sioul's).
+fn says_gates(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32) {
     let id = c.id.clone();
     crate::devices::change(&crate::devices::own_path(&c.roots.state), Some((folder, key)), |e| {
         e.id = id;
@@ -239,6 +244,7 @@ fn says_every_gate(c: &Computer, folder: &Path, key: &[u8; 32]) {
         e.topics = TOPICS_SHARED;
         e.rules = RULES_SHARED;
         e.apart = APART_SHARED;
+        e.answers = answers;
     })
     .unwrap();
 }
@@ -459,6 +465,8 @@ const STORES: &[StoreRow] = &[
     store("data/contacts/local/", "lists", Check::File),
     store("state/porch.toml", "settings", Check::Key),
     store(APART, "settings", Check::Key),
+    store(UNSUBSCRIBED, "settings", Check::Key),
+    store(SET_ASIDE, "settings", Check::Key),
     store(NOTICES, "settings", Check::Test("the_notices_words_wait_for_a_device_that_has_their_store")),
     store("state/money.toml", "settings", Check::Key),
     store("state/do-not-disturb.toml", "settings", Check::Test("do_not_disturb_travels_each_device_its_table_and_the_list_a_person_at_a_time")),
@@ -587,4 +595,62 @@ fn each_store_travels_between_two_devices() {
         }
     }
     assert!(missing.is_empty(), "stores whose sample did not reach B: {missing:?}");
+}
+
+// ---------------------------------------------------------------- what the audit fixed
+
+/// The lists you left and the conflicts set aside travel, each an entry:
+/// two devices leaving two lists, and setting aside two pairs and an event,
+/// keep all on both; while one device's Sioul does not have their stores
+/// (an older one), each keeps its own and nothing waits; once it says it
+/// has them, they join.
+#[test]
+fn the_lists_you_left_and_the_conflicts_set_aside_reach_every_device() {
+    use sioul_core::overlaps::SetAside;
+    use sioul_core::unsubscribe::{Left, Record};
+    let left = |key: &str, at: i64| Left { key: key.into(), name: key.to_uppercase(), address: format!("news@{key}.example.org"), way: "one-click".into(), at };
+    let record = |c: &Computer| c.path(UNSUBSCRIBED);
+    let aside = |c: &Computer| c.path(SET_ASIDE);
+    let set = |c: &Computer, given: &str| {
+        let mut set = SetAside::load(&aside(c));
+        set.set(given);
+        set.save(&aside(c)).unwrap();
+    };
+    let mut pair = Pair::new("audit-answers");
+    // The phone's Sioul does not have the stores yet.
+    let older = |pair: &mut Pair| {
+        says_gates(&pair.a, &pair.folder, &pair.key, ANSWERS_SHARED);
+        pair.a.exchange(&pair.folder, &pair.key, pair.now);
+        says_gates(&pair.b, &pair.folder, &pair.key, 0);
+        pair.b.exchange(&pair.folder, &pair.key, pair.now + MINUTE);
+        pair.now += 2 * MINUTE;
+    };
+    Record::add(&record(&pair.a), left("alpha", 100)).unwrap();
+    Record::add(&record(&pair.b), left("beta", 200)).unwrap();
+    set(&pair.a, "k1");
+    set(&pair.b, "k2\nduring:ev1@1790000000");
+    older(&mut pair);
+    older(&mut pair);
+    assert!(Record::load(&record(&pair.a)).find("beta").is_none() && Record::load(&record(&pair.b)).find("alpha").is_none(), "each its own while one does not have the stores");
+    // Both have them: they join, and stay in step.
+    pair.both();
+    pair.both();
+    pair.both();
+    for c in [&pair.a, &pair.b] {
+        let (lists, set) = (Record::load(&record(c)), SetAside::load(&aside(c)));
+        assert!(lists.find("alpha").is_some() && lists.find("beta").is_some(), "both lists left, on each: {}", c.read(UNSUBSCRIBED));
+        assert!(set.keys.contains("k1") && set.keys.contains("k2") && set.events.contains("ev1@1790000000"), "both set aside, on each: {}", c.read(SET_ASIDE));
+    }
+    // Two more at once, one on each: both kept.
+    Record::add(&record(&pair.a), left("gamma", 300)).unwrap();
+    Record::add(&record(&pair.b), left("delta", 400)).unwrap();
+    set(&pair.a, "k3");
+    set(&pair.b, "k4");
+    pair.both();
+    pair.both();
+    for c in [&pair.a, &pair.b] {
+        let (lists, set) = (Record::load(&record(c)), SetAside::load(&aside(c)));
+        assert!(["alpha", "beta", "gamma", "delta"].iter().all(|k| lists.find(k).is_some()), "four lists on each: {}", c.read(UNSUBSCRIBED));
+        assert!(["k1", "k2", "k3", "k4"].iter().all(|k| set.keys.contains(*k)), "four pairs on each: {}", c.read(SET_ASIDE));
+    }
 }
