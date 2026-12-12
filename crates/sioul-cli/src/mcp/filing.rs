@@ -61,7 +61,7 @@ fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent,
     let own: Vec<PathBuf> = [config::config_dir(), config::data_dir(), config::state_dir(), config::cache_dir()].into_iter().flat_map(|d| [crate::files::canonicalize(&d).unwrap_or_else(|_| d.clone()), d]).collect();
     let among_own = |p: &Path| own.iter().any(|d| p.starts_with(d)) || crate::files::is_sealed(p) || crate::files::inside_sioul(p);
     let hidden = |p: &Path| p.components().any(|c| matches!(c, Component::Normal(n) if n.to_string_lossy().starts_with('.')));
-    let regular = |p: &Path| crate::files::symlink_metadata(p).ok().map(|m| (m.file_type().is_symlink(), m.is_file()));
+    let regular = |p: &Path| crate::files::symlink_metadata(p).ok().map(|m| (m.file_type().is_symlink(), crate::files::Probe::present_file(p)));
     for (path, after) in [(given.clone(), false), (PathBuf::new(), true)] {
         let path = if after { crate::files::canonicalize(&given).map_err(|_| not_a_file())? } else { path };
         if among_own(&path) {
