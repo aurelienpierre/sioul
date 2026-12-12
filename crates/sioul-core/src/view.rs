@@ -1466,6 +1466,9 @@ pub struct MessageView {
     pub images_trusted: bool,
     /// Not from who it claims to be: the banner above its text (`forged_view`); the window fills it.
     pub forged: Option<ForgedView>,
+    /// Its account's folder for forged mail, once chosen: "It is forged" is offered; the window fills it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub forged_folder: String,
 }
 
 /// One person a header names, as the reader shows and copies them: the
@@ -1685,6 +1688,7 @@ pub fn message_from(
             && !matches!(triaged.lane, Lane::SetAside | Lane::Forged | Lane::Review | Lane::Hostile)
             && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
         forged: None,
+        forged_folder: String::new(),
     })
 }
 
