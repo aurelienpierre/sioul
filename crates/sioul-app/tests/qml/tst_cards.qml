@@ -1587,6 +1587,22 @@ Item {
             mock.taskSaves = ""
         }
 
+        // A card made wide (its edge dragged, CardEdge.qml) keeps its notes at a line that
+        // reads, about 75 characters, the card itself as wide as it was made.
+        function test_the_notes_keep_a_readable_measure_in_a_wide_card() {
+            const host = createTemporaryObject(hostComponent, root, { width: 1600, height: 760 })
+            waitForRendering(host)
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const notes = root.all(host.taskPanel, c => c.drawn !== undefined && c.tickable === true && c.visible)[0]
+            verify(notes !== undefined)
+            verify(notes.measure > 200, "about 75 characters: " + notes.measure)
+            verify(notes.width > notes.measure, "the card wider than the measure: " + notes.width)
+            const text = root.all(notes, c => c.textFormat === TextEdit.RichText)[0]
+            verify(text !== undefined)
+            verify(text.width <= notes.measure + 0.5, text.width + " within " + notes.measure)
+        }
+
         // The row's circle reads as "mark done" (its tip, screen readers); a tick shows at once
         // while it is written, and a second click then sends nothing.
         function test_a_row_s_tick_shows_at_once_and_is_not_sent_twice() {
