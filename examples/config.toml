@@ -90,8 +90,9 @@ label = "Holidays"
 # spam = false
 
 # The optional features (docs/features.md), as Settings ▸ Features switches
-# them: one key per feature, only what you set. Unset, a feature is on when
-# your data uses it (a budget, a paper, a medicine…), else off. Mail, the
+# them: one key per feature, only what you set. Unset, a feature stays on
+# until Settings ▸ Features exists; then it is on when your data uses it (a
+# budget, a paper, a medicine…), else off. Mail, the
 # agenda, tasks, projects, contacts, notes and sites are always on: they have
 # no key. Invoices on turns clients on with it.
 # [features]
