@@ -33,7 +33,7 @@ static AGAIN: AtomicBool = AtomicBool::new(false);
 /// for the log); the agenda and the plan made again when a series changed.
 pub(crate) fn keep_paused(qt: &QtThread, shared: &Arc<Shared>, why: &str) {
     let (qt, shared, why) = (qt.clone(), Arc::clone(shared), why.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("series", move || {
         if keep_paused_here(&why) > 0 {
             crate::pim::show_pim(&qt, &shared);
             crate::work::show_work(&qt, &shared);

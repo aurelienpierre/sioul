@@ -7,9 +7,12 @@
 //! went, by part (`Part`: the folder's list said current, a lock waited for,
 //! a list read, a copy opened on the disk, its pieces decrypted), so that a
 //! lock, the antivirus and the decryption are told apart (issue #5, 8
-//! December 2026); and the folders whose reads took longest, with the thread
-//! that read them (their logical names, never a content). Off, a call costs
-//! one load of a flag: no clock is read (`began` gives none).
+//! December 2026); the folders whose reads took longest, with the thread
+//! that read them (their logical names, never a content); and the threads
+//! that called most, by their names (`thread_names`), whatever their calls:
+//! at rest the calls are routes, `stat`s and listings, which name no folder
+//! (perf/idle, 12 December 2026). Off, a call costs one load of a flag: no
+//! clock is read (`began` gives none).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -62,6 +65,8 @@ static PART_COUNTS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 static PART_NANOS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 /// By folder and the thread that read: the reads that opened a copy, and their time.
 static FOLDERS: Mutex<Option<HashMap<(String, String), (u64, u64)>>> = Mutex::new(None);
+/// By thread: its calls of every kind.
+static THREADS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
 
 static ON: LazyLock<bool> = LazyLock::new(|| {
     let on = std::env::var_os("SIOUL_STORE_COUNTS").is_some();
@@ -87,9 +92,10 @@ pub(crate) fn add(kind: Kind, began: Option<Instant>, folder: Option<&str>) {
     let nanos = began.elapsed().as_nanos() as u64;
     COUNTS[kind as usize].fetch_add(1, Ordering::Relaxed);
     NANOS[kind as usize].fetch_add(nanos, Ordering::Relaxed);
+    // The thread that called: who calls at rest, named (`thread_names`); the window's own is "main".
+    let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+    *THREADS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).entry(thread.clone()).or_default() += 1;
     if let Some(folder) = folder {
-        // The thread that read: who reads at rest, named (`spawn_named`); the window's own is "main".
-        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
         let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let seen = folders.get_or_insert_with(HashMap::new).entry((folder.to_string(), thread)).or_default();
         seen.0 += 1;
@@ -111,15 +117,17 @@ fn say_each_second() {
         let kinds = take(&COUNTS, &NANOS);
         let parts = take(&PART_COUNTS, &PART_NANOS);
         let folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
-        if let Some(line) = said(&kinds, &parts, folders) {
+        let threads = THREADS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
+        if let Some(line) = said(&kinds, &parts, folders, threads) {
             eprintln!("{line}");
         }
     }
 }
 
-/// A second's line: the calls by kind, their parts, and the four folders
-/// whose reads took longest, each with its thread; none when nothing was called.
-fn said(kinds: &[(u64, u64)], parts: &[(u64, u64)], folders: HashMap<(String, String), (u64, u64)>) -> Option<String> {
+/// A second's line: the calls by kind, their parts, the four folders whose
+/// reads took longest, each with its thread, and the four threads that
+/// called most, with their calls; none when nothing was called.
+fn said(kinds: &[(u64, u64)], parts: &[(u64, u64)], folders: HashMap<(String, String), (u64, u64)>, threads: HashMap<String, u64>) -> Option<String> {
     let each = |names: &[&str], counted: &[(u64, u64)]| -> Vec<String> { names.iter().zip(counted).filter(|(_, (n, _))| *n > 0).map(|(name, (n, ns))| format!("{name} {n} in {} ms", ns / 1_000_000)).collect() };
     let calls = each(&NAMES, kinds);
     if calls.is_empty() {
@@ -128,7 +136,10 @@ fn said(kinds: &[(u64, u64)], parts: &[(u64, u64)], folders: HashMap<(String, St
     let mut folders: Vec<((String, String), (u64, u64))> = folders.into_iter().collect();
     folders.sort_by(|a, b| b.1.1.cmp(&a.1.1).then_with(|| a.0.cmp(&b.0)));
     let slowest: Vec<String> = folders.iter().take(4).map(|((folder, thread), (n, ns))| format!("{folder} {n} in {} ms by {thread}", ns / 1_000_000)).collect();
-    Some(format!("sioul-store: {}; parts: {}; slowest reads: {}", calls.join(", "), each(&PARTS, parts).join(", "), slowest.join(", ")))
+    let mut threads: Vec<(String, u64)> = threads.into_iter().collect();
+    threads.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let busiest: Vec<String> = threads.iter().take(4).map(|(thread, n)| format!("{thread} {n}")).collect();
+    Some(format!("sioul-store: {}; parts: {}; slowest reads: {}; busiest threads: {}", calls.join(", "), each(&PARTS, parts).join(", "), slowest.join(", "), busiest.join(", ")))
 }
 
 #[cfg(test)]
@@ -149,10 +160,24 @@ mod tests {
         parts[Part::Open as usize] = (32, 1_200_000_000);
         parts[Part::Decrypt as usize] = (32, 250_000_000);
         let folders: HashMap<(String, String), (u64, u64)> = [(("data/calendars/a/b".to_string(), "work-show".to_string()), (1, 22_044_000_000)), (("data/mail/a/cur".to_string(), "main".to_string()), (31, 1_416_000_000))].into_iter().collect();
+        let threads: HashMap<String, u64> = [("main".to_string(), 31), ("work-show".to_string(), 1)].into_iter().collect();
         assert_eq!(
-            said(&kinds, &parts, folders).as_deref(),
-            Some("sioul-store: read opened 32 in 23461 ms; parts: lock wait 2 in 22000 ms, open 32 in 1200 ms, decrypt 32 in 250 ms; slowest reads: data/calendars/a/b 1 in 22044 ms by work-show, data/mail/a/cur 31 in 1416 ms by main")
+            said(&kinds, &parts, folders, threads).as_deref(),
+            Some("sioul-store: read opened 32 in 23461 ms; parts: lock wait 2 in 22000 ms, open 32 in 1200 ms, decrypt 32 in 250 ms; slowest reads: data/calendars/a/b 1 in 22044 ms by work-show, data/mail/a/cur 31 in 1416 ms by main; busiest threads: main 31, work-show 1")
         );
-        assert_eq!(said(&vec![(0, 0); NAMES.len()], &parts, HashMap::new()), None, "nothing called: nothing said");
+        assert_eq!(said(&vec![(0, 0); NAMES.len()], &parts, HashMap::new(), HashMap::new()), None, "nothing called: nothing said");
+    }
+
+    /// At rest the calls are routes, `stat`s and listings, which name no
+    /// folder: the threads that made most of them are said, four at most,
+    /// the busiest first (perf/idle, 12 December 2026: the window's minute
+    /// listed every calendar some forty times, from threads the line could not name).
+    #[test]
+    fn a_second_s_line_names_the_threads_that_called_most() {
+        let mut kinds = vec![(0, 0); NAMES.len()];
+        kinds[Kind::Stat as usize] = (2100, 900_000_000);
+        let threads: HashMap<String, u64> = [("minute", 1200), ("pool minute", 600), ("share-watcher", 211), ("health-tick", 40), ("main", 3)].into_iter().map(|(t, n)| (t.to_string(), n)).collect();
+        let line = said(&kinds, &vec![(0, 0); PARTS.len()], HashMap::new(), threads).unwrap();
+        assert!(line.ends_with("; busiest threads: minute 1200, pool minute 600, share-watcher 211, health-tick 40"), "{line}");
     }
 }

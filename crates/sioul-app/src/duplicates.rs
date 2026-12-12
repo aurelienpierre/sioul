@@ -43,7 +43,7 @@ static LOOKS: AtomicU64 = AtomicU64::new(0);
 pub(crate) fn find(qt: &QtThread, shared: &Arc<Shared>) {
     let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("duplicates", move || {
         let everyone = everyone(&shared);
         let region = region();
         let cleanings = duplicates::cleanings(&everyone, region);

@@ -105,7 +105,7 @@ pub fn fetch(urls: &[String]) -> HashMap<String, Vec<u8>> {
     let found = Mutex::new(HashMap::new());
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE.min(wanted.len()) {
-            scope.spawn(|| {
+            sioul_core::thread_names::spawn_scoped(scope, "mail-pictures", || {
                 loop {
                     let at = next.fetch_add(1, Ordering::Relaxed);
                     let Some(url) = wanted.get(at) else { break };

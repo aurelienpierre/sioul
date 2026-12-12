@@ -2351,7 +2351,7 @@ pub(crate) mod tests {
         let unlocked = |run: &dyn Fn() -> String| {
             let (held, release) = std::sync::mpsc::channel::<()>();
             let (go, ready) = std::sync::mpsc::channel::<()>();
-            let holder = std::thread::spawn(move || {
+            let holder = crate::spawn_named("agenda", move || {
                 let _locks = crate::health::every_lock_held();
                 let _ = go.send(());
                 let _ = release.recv_timeout(std::time::Duration::from_secs(20));

@@ -46,7 +46,7 @@ of their own (`dbus-run-session`) where there is one.
 
 --ci keeps to what "Build on three systems" runs (the unit tests of
 sioul-core, sioul-sync and the command line, their integration tests, and the
-window's icons and attach tests), every command over the same four packages
+window's icons, attach and idle tests), every command over the same four packages
 and its own target selection, so that the four share one compile, and no QML
 test; --all runs that whole set (or, without --ci, every test of every
 crate). --check verifies that every Rust file of every crate maps to a
@@ -80,7 +80,7 @@ DEPENDS = {
 # What "Build on three systems" tests (--ci): the packages of its one test
 # command, and the window's two tests that need no display.
 CI_PACKAGES = ["sioul-core", "sioul-sync", "sioul-cli", "sioul-app"]
-CI_APP_TESTS = {"icons", "attach"}
+CI_APP_TESTS = {"icons", "attach", "idle"}
 # A change here can reach every test: everything runs.
 EVERYTHING = [
     re.compile(r"^Cargo\.(toml|lock)$"),
@@ -536,7 +536,7 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
     Without --ci, one package per command (each its own feature set, as
     builders run them). With --ci, part "tests": every command over the
     same three packages as CI's test command (one feature set, one compile),
-    each selecting its targets; part "app": the window's icons and attach
+    each selecting its targets; part "app": the window's icons, attach and idle
     tests, a command of their own (their package set is another compile,
     which CI makes in a job of its own)."""
     out: list[tuple[str, list[str]]] = []
@@ -654,7 +654,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="say what would run, run nothing")
     parser.add_argument("--ci", action="store_true", help="only what Build on three systems runs, one feature set")
     parser.add_argument("--part", choices=["tests", "app"], default="tests",
-                        help="with --ci: the core, sync and command line's tests, or the window's icons and attach")
+                        help="with --ci: the core, sync and command line's tests, or the window's icons, attach and idle")
     parser.add_argument("--all", action="store_true", help="every test (of the CI set with --ci)")
     parser.add_argument("--check", action="store_true", help="check the map, run nothing")
     parser.add_argument("--cargo-arg", action="append", default=[], help="passed to every cargo command (--release, --locked)")

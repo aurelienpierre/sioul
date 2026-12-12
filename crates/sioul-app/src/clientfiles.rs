@@ -53,7 +53,7 @@ pub(crate) fn after_exchange(qt: &QtThread, shared: &Arc<Shared>, outcome: &siou
     let came = outcome.written.contains(sioul_sync::share::CLIENT_FILES_STORE) || outcome.written.contains(sioul_sync::share::CLIENTS);
     if open && (first || gate || came) {
         let (qt, shared, held) = (qt.clone(), Arc::clone(shared), outcome.client_files_held);
-        std::thread::spawn(move || pass(&qt, &shared, held));
+        crate::spawn_named("clientfiles", move || pass(&qt, &shared, held));
     }
 }
 
@@ -65,7 +65,7 @@ pub(crate) fn at_start(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let held = sioul_sync::share::client_files_held_in(&crate::share::memory_path(), &crate::share::here().id);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || pass(&qt, &shared, held));
+    crate::spawn_named("clientfiles", move || pass(&qt, &shared, held));
 }
 
 /// One pass: clients erased elsewhere purged, the move, the links it hands

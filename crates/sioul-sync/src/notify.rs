@@ -254,7 +254,7 @@ pub fn remind_dose(title: &str, body: &str, button: (String, Box<dyn FnOnce() + 
     let sending = Sending::new();
     let slot = Arc::clone(&sending.0);
     // The D-Bus connection cannot change threads, so it is made where it waits.
-    std::thread::spawn(move || first_try(notice, again, pressed, &slot));
+    sioul_core::thread_names::spawn_named("notify", move || first_try(notice, again, pressed, &slot));
     sending
 }
 
@@ -415,7 +415,7 @@ fn notify(notice: Notice, pressed: Option<Pressed>) -> Result<(), String> {
         return send(&bus, &notice).map(drop).map_err(|e| said(&e));
     };
     // The D-Bus connection cannot change threads, so it is made where it waits.
-    std::thread::spawn(move || {
+    sioul_core::thread_names::spawn_named("notify", move || {
         let Ok(bus) = session() else { return };
         let heard = Rc::default();
         if listened(&bus, &heard).is_err() {
@@ -967,7 +967,7 @@ pub fn ongoing(title: &str, body: &str, actions: Vec<(String, String)>, on_actio
     let (changes, asked) = std::sync::mpsc::channel();
     let said = Said { title: title.to_string(), body: body.to_string(), actions };
     // The D-Bus connection cannot change threads, so it is made where it listens.
-    std::thread::spawn(move || serve(said, &asked, &*on_action));
+    sioul_core::thread_names::spawn_named("notify", move || serve(said, &asked, &*on_action));
     Ongoing { changes }
 }
 

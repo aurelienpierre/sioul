@@ -138,7 +138,7 @@ pub(crate) fn read(qt: &QtThread, shared: &Arc<Shared>, path: &str, handed: bool
     READING.store(true, Ordering::Release);
     let (qt, _shared, url) = (qt.clone(), Arc::clone(shared), path.to_string());
     shown(&qt, serde_json::json!({ "step": "reading", "line": tr().text("import-reading", None) }));
-    std::thread::spawn(move || {
+    crate::spawn_named("contactimport", move || {
         // A file the dialog chose: a phone's document, which only Android reads, copied
         // for it first (`chosen`), here off the window's thread; that copy gone once read.
         let chosen = if handed {
@@ -187,7 +187,7 @@ pub(crate) fn read(qt: &QtThread, shared: &Arc<Shared>, path: &str, handed: bool
 pub(crate) fn separate(qt: &QtThread, separator: &str) {
     let Some(separator) = separator.chars().next().filter(|c| matches!(c, ';' | ',' | '\t')) else { return };
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("contactimport", move || {
         let Some((name, encoding, text)) = SHOWN.lock().ok().and_then(|kept| match kept.as_ref() {
             Some(Shown { name, file: Kind::Csv(_, encoding, text), .. }) => Some((name.clone(), *encoding, Arc::clone(text))),
             _ => None,
@@ -367,7 +367,7 @@ fn gain(kind: &str, value: &str) -> String {
 pub(crate) fn plan(qt: &QtThread, shared: &Arc<Shared>, text: &str) {
     let asked: Asked = serde_json::from_str(text).unwrap_or_default();
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("contactimport", move || {
         // What was read, taken out of the lock: the window's thread never waits for a plan.
         let Some((name, file)) = SHOWN.lock().ok().and_then(|kept| kept.as_ref().map(|f| (f.name.clone(), f.file.clone()))) else {
             return shown(&qt, serde_json::json!({ "step": "problem", "line": tr().text("import-gone", None) }));

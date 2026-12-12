@@ -671,7 +671,7 @@ pub(crate) fn code_read(supply: &str, codes: &str) -> String {
 pub(crate) fn look_up(qt: &QtThread, ean: &str) {
     let ean = ean.to_string();
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("supplies", move || {
         let answer = match sioul_sync::products::look_up(&ean) {
             Ok(Some(found)) => serde_json::to_value(&found).unwrap_or_default(),
             Ok(None) => serde_json::json!({ "none": true, "line": tr().text("supplies-look-up-none", None) }),

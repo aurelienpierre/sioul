@@ -237,7 +237,7 @@ pub fn window_buttons() -> &'static ButtonLayout {
 /// bar to find it read when it is made. A phone has no title bar.
 #[cfg(not(target_os = "android"))]
 pub fn warm_up() {
-    std::thread::spawn(|| {
+    crate::spawn_named("desktop", || {
         window_buttons();
     });
 }

@@ -267,6 +267,8 @@ pub mod contactimport;
 pub mod csv;
 pub mod titles;
 pub mod told;
+// Every thread named, so that the system's list of threads and the store's counts say whose each is.
+pub mod thread_names;
 pub mod duplicates;
 pub mod einvoice;
 pub mod everywhere;

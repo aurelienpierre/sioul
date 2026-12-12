@@ -248,7 +248,7 @@ fn keep_soon(now: &mut State) {
         return;
     }
     now.keeping = true;
-    std::thread::spawn(|| {
+    crate::spawn_named("taskwrites", || {
         loop {
             let (number, kept) = {
                 let mut state = state();
@@ -469,7 +469,7 @@ fn start(mut state: Guard, tell: Tell) {
     drop(state);
     tell(text);
     if begin {
-        std::thread::spawn(work);
+        crate::spawn_named("taskwrites", work);
     }
 }
 
@@ -508,7 +508,7 @@ fn work() {
                 }
                 // Its plan may never come (nothing changed it): the row let go after a while.
                 let uid = job.uid.clone();
-                std::thread::spawn(move || {
+                crate::spawn_named("taskwrites", move || {
                     std::thread::sleep(SETTLING + Duration::from_millis(50));
                     settle_late(&uid);
                 });

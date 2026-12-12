@@ -490,7 +490,7 @@ fn tell_notice(notice: Notice, opens: String) {
 pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
     let asked: Ended = serde_json::from_str(asked).unwrap_or_default();
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("downloads", move || {
         let name = rules::clean_name(&asked.name);
         let shown = rules::shortened(&name, SHOWN_CHARS);
         let held = rules::clean_name(&asked.held);
@@ -619,7 +619,7 @@ pub(crate) fn at_start() {
     let aside = root.with_file_name(format!("downloads-gone-{}", std::process::id()));
     let moved = crate::files::rename(&root, &aside).is_ok();
     let cache = config::cache_dir();
-    std::thread::spawn(move || {
+    crate::spawn_named("downloads", move || {
         if moved {
             let _ = crate::files::remove_dir_all(&aside);
         }

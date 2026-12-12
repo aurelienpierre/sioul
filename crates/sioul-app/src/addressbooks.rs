@@ -418,7 +418,7 @@ fn sharing_line(sharing: &Sharing) -> String {
 /// share back is said with Undo (it shares again).
 pub(crate) fn sharing(qt: &QtThread, shared: &Arc<Shared>, place: &str, change: Change) {
     let (qt, shared, place) = (qt.clone(), Arc::clone(shared), place.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("addressbooks", move || {
         let undo = match &change {
             Change::Unshare(who) => ask(&place, &Change::Read).ok().and_then(|s| s.people.into_iter().find(|p| p.id == *who)).map(|p| {
                 let name = who.rsplit(['/', ':']).next().unwrap_or(who).to_string();

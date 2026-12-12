@@ -536,7 +536,7 @@ pub(crate) fn sign_and_send(qt: &QtThread, shared: &Arc<Shared>, id: &str, typed
     }
     let typed = take_pin(typed);
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
-    std::thread::spawn(move || sign_now(&qt, &shared, &id, typed));
+    crate::spawn_named("securitykey", move || sign_now(&qt, &shared, &id, typed));
 }
 
 fn sign_now(qt: &QtThread, shared: &Arc<Shared>, id: &str, typed: Option<Password>) {
@@ -682,7 +682,7 @@ pub(crate) fn open_message(qt: &QtThread, shared: &Arc<Shared>, key: &str, typed
     }
     let typed = take_pin(typed);
     let (qt, shared, key) = (qt.clone(), Arc::clone(shared), key.to_string());
-    std::thread::spawn(move || open_now(&qt, &shared, &key, typed));
+    crate::spawn_named("securitykey", move || open_now(&qt, &shared, &key, typed));
 }
 
 fn open_now(qt: &QtThread, shared: &Arc<Shared>, key: &str, typed: Option<Password>) {
@@ -740,7 +740,7 @@ fn wait_for(qt: &QtThread, shared: &Arc<Shared>, context: &str, ident: &str, pur
     }
     tell_band(qt, context, Band { state: "plug", line: waiting_line(purpose), action: waiting_action(&way()), ..Band::default() });
     let (qt, shared, context, ident) = (qt.clone(), Arc::clone(shared), context.to_string(), ident.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("securitykey", move || {
         let since = Instant::now();
         let mut seen: Option<Vec<String>> = None;
         loop {
@@ -866,7 +866,7 @@ fn describe(info: &CardInfo) -> String {
 /// "Use a security key": reads the key plugged in, without its PIN.
 pub(crate) fn read_for_setup(qt: &QtThread) {
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("securitykey", move || {
         working(&qt, SETUP_BAND, "seckey-reading");
         // A phone: the key is read when held to it; the band says where, and waits.
         if taps() && !held_for_setup(&qt) {
@@ -1014,7 +1014,7 @@ fn your_addresses() -> Vec<String> {
 /// up, only now that you asked, checked against the key, and kept.
 pub(crate) fn look_for_certificate(qt: &QtThread, ident: &str) {
     let (qt, ident) = (qt.clone(), ident.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("securitykey", move || {
         let info = match card_for_lookup(&ident) {
             Ok(info) => info,
             Err(error) => return tell_band(&qt, SETUP_BAND, setup_problem(&error, tr())),
@@ -1140,7 +1140,7 @@ fn gnupg() -> Result<Gnupg, GnupgProblem> {
 /// takes its own key's certificate, as if GnuPG had it.
 pub(crate) fn import_from_gnupg(qt: &QtThread, ident: &str) {
     let (qt, ident) = (qt.clone(), ident.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("securitykey", move || {
         let info = match card_for_lookup(&ident) {
             Ok(info) => info,
             Err(error) => return tell_band(&qt, SETUP_BAND, setup_problem(&error, tr())),
@@ -1176,7 +1176,7 @@ fn renewable() -> bool {
 /// and a touch); the certificate it then holds is checked and kept here.
 pub(crate) fn renew(qt: &QtThread, ident: &str) {
     let (qt, ident) = (qt.clone(), ident.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("securitykey", move || {
         let Some(known) = securitykey::known_cards().into_iter().find(|c| c.ident.eq_ignore_ascii_case(&ident)) else { return problem_line(&qt, SETUP_BAND, CardError::Absent.sentence(tr(), Purpose::Read), "") };
         let info = as_info(&known);
         let subkeys = Keys::load().cert(&known.cert).map(securitykey::subkeys_of).unwrap_or_default();
@@ -1235,7 +1235,7 @@ fn renew_line(step: GnupgStep, touch: Touch, tr: &sioul_core::i18n::Translator) 
 /// profile sends nothing, and says what would come.
 pub(crate) fn send_to_keys_openpgp(qt: &QtThread, ident: &str) {
     let (qt, ident) = (qt.clone(), ident.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("securitykey", move || {
         let Some(known) = securitykey::known_cards().into_iter().find(|c| c.ident.eq_ignore_ascii_case(&ident)) else { return problem_line(&qt, SETUP_BAND, CardError::Absent.sentence(tr(), Purpose::Read), "") };
         let Some(armored) = pgp::export_public(&known.cert) else { return problem_line(&qt, SETUP_BAND, tr().text("seckey-not-found", None), "") };
         working(&qt, SETUP_BAND, "seckey-sending");

@@ -211,7 +211,7 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         *busy = true;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("arrivals", move || {
         let mut engine = Engine::here(&config, &device, &sioul_core::zone::now());
         engine.tells_here = keeps_notices();
         // A letter's scan kept as a paper passes the antivirus first, as an attachment does.
@@ -254,7 +254,7 @@ pub(crate) fn site_file(qt: &QtThread, shared: &Arc<Shared>, site: &str, file: &
 /// another device: as `settle_in_background`, said in the status line.
 pub(crate) fn settle(qt: &QtThread, shared: &Arc<Shared>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("arrivals", move || {
         let config = load_config();
         let Some(engine) = engine_here(&config) else { return };
         let out = engine.settle(tr());
@@ -302,7 +302,7 @@ fn with_texts(kinds: &BTreeSet<&'static str>) -> Vec<sioul_core::wiring::objects
 /// before a rule stays as it is.
 pub(crate) fn let_in(qt: &QtThread, shared: &Arc<Shared>, address: &str) {
     let (qt, shared, address) = (qt.clone(), Arc::clone(shared), address.trim().to_lowercase());
-    std::thread::spawn(move || {
+    crate::spawn_named("arrivals", move || {
         let config = load_config();
         let index = sioul_core::mailindex::MailIndex::build_ranked(&sioul_core::mailindex::MailIndex::roots_of(&config));
         let since = sioul_core::zone::now().timestamp().as_second() - engine::NEWEST;

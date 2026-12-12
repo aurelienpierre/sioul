@@ -852,7 +852,7 @@ pub(crate) mod tests {
         let start = std::sync::Barrier::new(4);
         std::thread::scope(|s| {
             for _ in 0..4 {
-                s.spawn(|| {
+                crate::thread_names::spawn_scoped(s, "mailcache", || {
                     start.wait();
                     assert_eq!(stand.read().len(), 41);
                 });

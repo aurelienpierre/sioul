@@ -675,7 +675,7 @@ fn take_off_thread(pending: &Arc<Pending>, run: impl FnOnce(Arc<Pending>) + Send
         return false;
     }
     let pending = Arc::clone(pending);
-    std::thread::spawn(move || run(pending));
+    crate::spawn_named("mail", move || run(pending));
     true
 }
 
@@ -934,7 +934,7 @@ pub(crate) fn show_mail_here(qt: &QtThread, shared: &Arc<Shared>) {
     // runs when it is back; the background step never makes the mailbox).
     if views.mailbox.as_ref().is_some_and(|m| m.indexing) {
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
-        std::thread::spawn(move || {
+        crate::spawn_named("mail", move || {
             std::thread::sleep(STEP_PAUSE);
             if shared.open_mailbox.lock().is_ok_and(|o| o.is_some()) {
                 show_mail(&qt, &shared);
@@ -1012,7 +1012,7 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
     // one Undo; looked for off the window's thread (`also_back` reads mail), then scheduled.
     if matches!(action, Action::NotJunk | Action::NotSpam) {
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
-        std::thread::spawn(move || {
+        crate::spawn_named("mail", move || {
             let stays = stay_on_lists(&qt, &shared, std::slice::from_ref(&file));
             let (domain, others) = also_back(&[(account.clone(), file.clone())]);
             if others.is_empty() {
@@ -1067,7 +1067,7 @@ fn leave_after_spam(qt: &QtThread, shared: &Arc<Shared>, files: Vec<PathBuf>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mail", move || {
         let works = spam_leaves(&load_config(), &shared, &files);
         let waiting = waiting_words(&shared);
         let still_said = |file: &PathBuf| waiting.iter().rev().find(|(_, f, _)| f == file).is_some_and(|(_, _, action)| *action == Action::Junk);
@@ -1505,7 +1505,7 @@ pub(crate) fn act_many(qt: &QtThread, shared: &Arc<Shared>, rows: &[Vec<String>]
     // Not spam on proven mail: the same senders' other mail in a Junk folder comes back too, under
     // the same Undo; looked for off the window's thread (`also_back`), then scheduled.
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mail", move || {
         let files: Vec<PathBuf> = found.iter().map(|(_, file)| file.clone()).collect();
         let stays = stay_on_lists(&qt, &shared, &files);
         let (domain, others) = also_back(&found);
@@ -1601,7 +1601,7 @@ fn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf,
     let file = maildir::set_flags(&file, &after).unwrap_or(file);
     show_mail(qt, shared);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mail", move || {
         if let Err(e) = secret::password(&account).and_then(|p| mailbox::act(&account, &p, &file, &action)) {
             if let Some(now) = maildir::locate(&file) {
                 let _ = maildir::set_flags(&now, &before);
@@ -1637,7 +1637,7 @@ fn act_now_many(qt: &QtThread, shared: &Arc<Shared>, found: Vec<(Account, PathBu
     show_mail(qt, shared);
     for (account, files, remote) in by_account.into_values() {
         let (qt, shared, action) = (qt.clone(), Arc::clone(shared), action.clone());
-        std::thread::spawn(move || {
+        crate::spawn_named("mail", move || {
             let paths: Vec<PathBuf> = files.iter().map(|(file, _)| file.clone()).collect();
             let pairs: Vec<(String, sioul_core::card::ImapOrigin)> = remote.iter().map(|p| (p.folder.clone(), p.origin)).collect();
             if let Err(e) = secret::password(&account).and_then(|p| mailbox::act_many(&account, &p, &paths, &pairs, &action)) {
@@ -1732,7 +1732,7 @@ fn schedule(qt: &QtThread, shared: &Arc<Shared>, work: Work, line: String) {
         crate::pim::show_pim(qt, shared);
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mail", move || {
         std::thread::sleep(Duration::from_secs(UNDO_SECONDS));
         finish(&qt, &shared, &pending);
     });

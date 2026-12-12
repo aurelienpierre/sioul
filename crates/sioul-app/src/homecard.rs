@@ -1633,7 +1633,7 @@ fn soon(tell: bool) {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::spawn_named("homecard", || {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 let tell = TELL.swap(false, Ordering::SeqCst);

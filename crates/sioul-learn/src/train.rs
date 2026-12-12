@@ -1193,7 +1193,7 @@ fn message_vectors(language: &fasttext::FastText, path: &Path, messages: &[Messa
     let mut known = vec![0f32; nwords * dim];
     std::thread::scope(|s| {
         for (t, chunk) in known.chunks_mut(nwords.div_ceil(threads).max(1) * dim).enumerate() {
-            s.spawn(move || {
+            sioul_core::thread_names::spawn_scoped(s, "train", move || {
                 let first = t * nwords.div_ceil(threads).max(1);
                 for (k, out) in chunk.chunks_mut(dim).enumerate() {
                     language.get_word_vector_into(language.dict().get_word((first + k) as i32), out);
@@ -1209,7 +1209,7 @@ fn message_vectors(language: &fasttext::FastText, path: &Path, messages: &[Messa
         let mut workers = Vec::new();
         for (t, out) in vectors.chunks_mut(per * dim).enumerate() {
             let (known, done, failed) = (&known, &done, &failed);
-            workers.push(s.spawn(move || {
+            workers.push(sioul_core::thread_names::spawn_scoped(s, "train", move || {
                 let first = t * per;
                 let mut file = match crate::files::File::open(path) {
                     Ok(file) => file,

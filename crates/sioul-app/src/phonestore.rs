@@ -180,7 +180,7 @@ pub(crate) fn resume() {
     if !begin("sealing") {
         return;
     }
-    std::thread::spawn(|| {
+    crate::spawn_named("phonestore", || {
         let said = match sioul_core::sealed::opened() {
             Ok(store) => match sioul_sync::storekey::move_in_turns(&store, &progress) {
                 Ok(_) => {
@@ -206,7 +206,7 @@ pub(crate) fn start_again() -> bool {
     if !key_lost() || !begin("starting") {
         return false;
     }
-    std::thread::spawn(|| {
+    crate::spawn_named("phonestore", || {
         let folders = sioul_core::sealed::Folders::of_profile();
         let result = sioul_core::sealed::ProfileLock::exclusive(&folders)
             .map_err(|e| e.to_string())
@@ -247,7 +247,7 @@ pub(crate) fn unseal() -> bool {
     if !sealed() || !begin("unsealing") {
         return false;
     }
-    std::thread::spawn(|| {
+    crate::spawn_named("phonestore", || {
         let folders = sioul_core::sealed::Folders::of_profile();
         let phone = cfg!(target_os = "android");
         if !phone && let Err(e) = sioul_sync::storekey::keep_in_clear(&folders, true) {

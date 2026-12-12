@@ -210,7 +210,7 @@ fn schedule_off_window(make: fn()) {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("wake", move || {
         loop {
             while AGAIN.swap(false, Ordering::SeqCst) {
                 // A panic on bad data leaves the next makings free to run.

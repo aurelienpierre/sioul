@@ -96,18 +96,43 @@ impl Told {
     /// gone, or moved away (its watch would follow it wherever it went, a
     /// trash or a backup's name: the review of wt/perf, P4), lets its watch
     /// go, for the next `watch` to make it again on whatever has its name.
+    /// A change to a hidden name alone (`hidden`: a lock taken, a file half
+    /// written) is not one, and the wait goes on: every change Sioul makes
+    /// takes the profile's lock, `.profile.lock` in the configuration's
+    /// folder, and its closing woke the sharing's watcher for a whole look
+    /// after each write anywhere (perf/idle, 12 December 2026).
     pub fn wait(&mut self, most: std::time::Duration) -> bool {
         use std::os::fd::AsRawFd;
         let fd = self.fd.as_raw_fd();
-        let mut poll = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
-        let ms = i32::try_from(most.as_millis()).unwrap_or(i32::MAX);
-        // SAFETY: one pollfd, valid for the call.
-        let ready = unsafe { libc::poll(&mut poll, 1, ms) };
-        if ready == 0 {
-            return false;
+        let until = std::time::Instant::now() + most;
+        loop {
+            let mut poll = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+            // Rounded up: a wait cut to whole milliseconds below would end before its time.
+            let ms = i32::try_from(until.saturating_duration_since(std::time::Instant::now()).as_micros().div_ceil(1000)).unwrap_or(i32::MAX);
+            // SAFETY: one pollfd, valid for the call.
+            let ready = unsafe { libc::poll(&mut poll, 1, ms) };
+            if ready == 0 {
+                return false;
+            }
+            // An interrupted wait: told, as before (a look then costs nothing wrong).
+            if ready < 0 || self.read_all() {
+                return true;
+            }
+            if std::time::Instant::now() >= until {
+                return false;
+            }
         }
+    }
+
+    /// Every event waiting, read: whether one says a change a look may see
+    /// (any but one of a hidden name's alone). A folder gone or moved away
+    /// lets its watch go.
+    fn read_all(&mut self) -> bool {
+        use std::os::fd::AsRawFd;
+        let fd = self.fd.as_raw_fd();
         let header = std::mem::size_of::<libc::inotify_event>();
         let mut buffer = [0u8; 8192];
+        let mut told = false;
         loop {
             // SAFETY: a buffer of its own length, this instance's descriptor (non-blocking).
             let read = unsafe { libc::read(fd, buffer.as_mut_ptr().cast(), buffer.len()) };
@@ -126,10 +151,46 @@ impl Told {
                     }
                     self.watched.retain(|_, wd| *wd != event.wd);
                 }
+                // Its name, after the header, padded with zeros (none for the folder's own events, or a queue overflowed).
+                let name = buffer.get(at + header..(at + header + event.len as usize).min(read)).unwrap_or(&[]);
+                let name = name.split(|b| *b == 0).next().unwrap_or(&[]);
+                told |= !hidden(name);
                 at += header + event.len as usize;
             }
         }
-        true
+        told
+    }
+}
+
+/// Whether a change to the name `name` (a file's or folder's own name, as
+/// the system says it) is nobody's look: a hidden one, a lock (`.profile.lock`,
+/// `filelock`'s `.<name>.lock`) or a file half written (`.~<name>.tmp`),
+/// which no watcher's look reads (`share`'s stamps and `changes`' leave
+/// hidden names out). No name (the folder's own event, too many changes to
+/// say) is told.
+#[cfg(any(target_os = "linux", target_os = "android", test))]
+fn hidden(name: &[u8]) -> bool {
+    name.first() == Some(&b'.')
+}
+
+/// Whether a `ReadDirectoryChangesW` answer (`FILE_NOTIFY_INFORMATION`
+/// records, `answer` its bytes) names a change that is not a hidden name's
+/// alone (`hidden`); an empty answer (changes too many to say) is told.
+#[cfg(any(windows, test))]
+fn windows_told(answer: &[u8]) -> bool {
+    let word = |at: usize| answer.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let mut at = 0;
+    loop {
+        let (Some(next), Some(length)) = (word(at), word(at + 8)) else { return at == 0 };
+        // The name's first character, UTF-16 little-endian: a dot is hidden.
+        let first = answer.get(at + 12..at + 14).map(|c| u16::from_le_bytes([c[0], c[1]]));
+        if length == 0 || first != Some(u16::from(b'.')) {
+            return true;
+        }
+        if next == 0 {
+            return false;
+        }
+        at += next;
     }
 }
 
@@ -206,11 +267,15 @@ impl Told {
                     std::thread::sleep(until.saturating_duration_since(std::time::Instant::now()));
                     return true;
                 }
-                win::Next::Came { key, ok } => {
+                win::Next::Came { key, ok, bytes } => {
                     // The answer of a watch let go: nobody's.
                     let Some(dir) = self.watched.iter().find(|(_, w)| w.key == key).map(|(dir, _)| dir.clone()) else { continue };
-                    told = true;
-                    if !ok || !self.watched.get_mut(&dir).is_some_and(win::Watch::arm) {
+                    let Some(watch) = self.watched.get_mut(&dir) else { continue };
+                    // Its names read before the next call writes the same buffer: a
+                    // change to a hidden name alone (a lock, a file half written) is
+                    // not one, and the wait goes on (`windows_told`).
+                    told |= !ok || watch.told(bytes);
+                    if !ok || !watch.arm() {
                         self.watched.remove(&dir);
                     }
                 }
@@ -284,8 +349,8 @@ mod win {
         Nothing,
         /// The port itself failed.
         Failed,
-        /// A watch's call ended: its key, and whether it ended well.
-        Came { key: usize, ok: bool },
+        /// A watch's call ended: its key, whether it ended well, and how many bytes of its buffer it wrote.
+        Came { key: usize, ok: bool, bytes: u32 },
     }
 
     /// The next answer on `port`, `milliseconds` at most.
@@ -296,7 +361,7 @@ mod win {
         if overlapped.is_null() {
             return if std::io::Error::last_os_error().raw_os_error() == Some(WAIT_TIMEOUT) { Next::Nothing } else { Next::Failed };
         }
-        Next::Came { key, ok }
+        Next::Came { key, ok, bytes }
     }
 
     /// One folder watched: its handle, tied to the port under `key`, and its call waiting.
@@ -341,6 +406,16 @@ mod win {
                 (*pending).overlapped = Overlapped { internal: 0, internal_high: 0, offset: 0, offset_high: 0, event: std::ptr::null_mut() };
                 ReadDirectoryChangesW(self.dir.as_raw_handle(), (&raw mut (*pending).buffer).cast(), 4096, 0, HEARS, std::ptr::null_mut(), &raw mut (*pending).overlapped, std::ptr::null_mut()) != 0
             }
+        }
+
+        /// Whether the answer its call just gave (`bytes` of its buffer)
+        /// names a change that is not a hidden name's alone
+        /// (`windows_told`). Read before `arm`: the next call writes the
+        /// same buffer.
+        pub(super) fn told(&self, bytes: u32) -> bool {
+            // SAFETY: the call ended (its answer came on the port): the system writes the buffer no more until `arm`.
+            let buffer: &[u8; 4096] = unsafe { &(*self.pending).buffer.0 };
+            super::windows_told(&buffer[..(bytes as usize).min(buffer.len())])
         }
 
         /// Whether the folder watched is still where it was (not moved away).
@@ -506,6 +581,74 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A change to a hidden name alone tells nothing, and the wait goes on
+    /// to its end: the profile's lock taken and let go by a write elsewhere
+    /// (`.profile.lock`, opened to write and closed), a file half written
+    /// (`.~x.tmp`). The same file renamed into its name, or a change beside
+    /// a hidden one, is told (perf/idle, 12 December 2026: every write
+    /// anywhere woke the sharing's watcher for a whole look).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn a_hidden_name_s_change_alone_tells_nothing() {
+        use std::time::Duration;
+        let base = std::env::temp_dir().join(format!("sioul-told-hidden-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let mut told = Told::new().expect("inotify");
+        let (quiet, soon) = (Duration::from_millis(300), Duration::from_secs(2));
+        assert!(told.watch(&[base.clone()].into()));
+        let lock = || drop(std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(base.join(".profile.lock")).unwrap());
+        lock();
+        assert!(!told.wait(quiet), "a lock made, taken and let go");
+        lock();
+        assert!(!told.wait(quiet), "a lock taken and let go again");
+        std::fs::write(base.join(".~memory.json.1-2.sioul.tmp"), "half").unwrap();
+        assert!(!told.wait(quiet), "a file half written");
+        let began = std::time::Instant::now();
+        lock();
+        // Not cut short by the hidden name's change (a bound of half the wait: a test never fails for the machine's speed).
+        assert!(!told.wait(quiet) && began.elapsed() >= quiet / 2, "the wait goes on after a hidden name's change");
+        std::fs::rename(base.join(".~memory.json.1-2.sioul.tmp"), base.join("memory.json")).unwrap();
+        assert!(told.wait(soon), "renamed into its name");
+        lock();
+        std::fs::write(base.join("config.toml"), "beside").unwrap();
+        assert!(told.wait(soon), "a change beside a hidden one");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The names a change is told for: a hidden one alone is nobody's look;
+    /// no name (the folder's own, too many to say) is told.
+    #[test]
+    fn hidden_names_are_locks_and_files_half_written() {
+        assert!(hidden(b".profile.lock") && hidden(b".~memory.json.1-2.sioul.tmp") && hidden(b".locks"));
+        assert!(!hidden(b"config.toml") && !hidden(b"ab") && !hidden(b""), "a file, a sealed folder's opaque name, no name");
+    }
+
+    /// Windows' answers (`FILE_NOTIFY_INFORMATION` records), read on every
+    /// system: a hidden name's change alone is nobody's look; a name beside
+    /// it, or no answer at all (too many changes to say), is told.
+    #[test]
+    fn windows_answers_say_hidden_names_apart() {
+        let record = |name: &str, last: bool| -> Vec<u8> {
+            let name: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            let length = 12 + name.len();
+            let padded = length.div_ceil(4) * 4;
+            let mut out = Vec::new();
+            out.extend_from_slice(&(if last { 0 } else { padded as u32 }).to_le_bytes());
+            out.extend_from_slice(&3u32.to_le_bytes());
+            out.extend_from_slice(&(name.len() as u32).to_le_bytes());
+            out.extend_from_slice(&name);
+            out.resize(padded, 0);
+            out
+        };
+        assert!(windows_told(&[]), "too many changes to say");
+        assert!(!windows_told(&record(".profile.lock", true)));
+        assert!(windows_told(&record("config.toml", true)));
+        assert!(!windows_told(&[record(".~a.tmp", false), record(".profile.lock", true)].concat()), "hidden names alone");
+        assert!(windows_told(&[record(".~a.tmp", false), record("a.toml", true)].concat()), "renamed into its name");
+        assert!(windows_told(&[record("ab", false), record(".lock", true)].concat()));
+    }
+
     /// Windows tells of each change in a folder watched (a file made,
     /// written, renamed in, removed; a folder made below, watched once
     /// asked), nothing while nothing changes; a folder let go tells nothing
@@ -570,6 +713,14 @@ mod tests {
         settle(&mut told);
         std::fs::rename(base.join("draft.tmp"), a.join("event.ics")).unwrap();
         assert!(told.wait(soon), "renamed in");
+        settle(&mut told);
+        // A hidden name's change alone (a lock made, a file half written) tells nothing.
+        at("a hidden name alone");
+        std::fs::write(a.join(".profile.lock"), "").unwrap();
+        std::fs::write(a.join(".~event.ics.1-2.sioul.tmp"), "half").unwrap();
+        assert!(!told.wait(quiet), "a hidden name's change alone");
+        std::fs::rename(a.join(".~event.ics.1-2.sioul.tmp"), a.join("event.ics")).unwrap();
+        assert!(told.wait(soon), "renamed into its name");
         settle(&mut told);
         at("removed");
         std::fs::remove_file(a.join("event.ics")).unwrap();

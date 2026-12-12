@@ -4846,7 +4846,7 @@ pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: 
         return;
     }
     let shared = Arc::clone(shared);
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let job = which(&shared);
         loop {
             while job.again.swap(false, Ordering::SeqCst) {
@@ -4867,7 +4867,7 @@ pub(crate) fn coalesced(shared: &Arc<Shared>, which: fn(&Shared) -> &Job, work: 
 /// changed; once it was known, a change shows again what reads the folder.
 pub(crate) fn notes_folder_now(qt: &QtThread, shared: &Arc<Shared>) {
     let (qt, shared) = (qt.clone(), shared.clone());
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let found = serde_json::to_string(&load_config().notes_folder()).unwrap_or_default();
         let qt_again = qt.clone();
         let _ = qt.queue(move |mut sioul| {
@@ -4889,7 +4889,7 @@ pub(crate) fn notes_folder_now(qt: &QtThread, shared: &Arc<Shared>) {
 /// folder), then set when it changed.
 pub(crate) fn storage_move_now(qt: &QtThread) {
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let found = crate::storage::view_json();
         let _ = qt.queue(move |mut sioul| {
             if sioul.storage_move().to_string() != found {
@@ -5036,7 +5036,7 @@ pub(crate) fn update_weather(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         if let Ok(forecast) = sioul_sync::weather::forecast(latitude, longitude, sioul_core::zone::now().timestamp().as_second()) {
             if let Ok(text) = serde_json::to_string(&forecast) {
                 let _ = crate::files::create_dir_all(config::state_dir());
@@ -5268,7 +5268,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
             sioul.as_mut().set_blocked(QString::from(&views.blocked));
             // Accounts added, renamed or removed: Android's share sheet follows (docs/android.md, "Sharing").
             if cfg!(target_os = "android") {
-                std::thread::spawn(|| crate::outside::publish(false));
+                crate::spawn_named("backend", || crate::outside::publish(false));
             }
         });
     });
@@ -5321,7 +5321,7 @@ pub(crate) fn start_new_watchers(qt: &QtThread, shared: &Arc<Shared>) {
 /// again; `account_password_done` says how it went.
 fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let config = load_config();
         let outcome = match config.every_account().find(|a| a.id == id).cloned() {
             None => Err(say("account-unknown", &[("id", id.clone())])),
@@ -5399,7 +5399,7 @@ struct Sending {
 #[allow(clippy::too_many_arguments)]
 fn add_mail(qt: &QtThread, shared: &Arc<Shared>, address: String, host: String, port: u16, security: Security, login: String, password: Option<String>, sending: Option<Sending>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let config = load_config();
         // The same address may have calendars and contacts already: only its mail counts.
         let outcome = match config.every_account().find(|a| a.address.as_deref() == Some(address.as_str()) && matches!(a.kind, config::AccountKind::Imap | config::AccountKind::Jmap)) {
@@ -5626,7 +5626,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         // matrix's row says, with Undo (`mail::bring_back`); never at an address's first fetch.
         if !report.first && !report.elsewhere.is_empty() {
             let (qt, shared, account, files) = (qt.clone(), Arc::clone(shared), account.clone(), report.elsewhere.clone());
-            std::thread::spawn(move || {
+            crate::spawn_named("backend", move || {
                 crate::mail::bring_back(&qt, &shared, &account, &files);
             });
         }
@@ -5737,7 +5737,7 @@ fn mail_unchanged(account: &str, root: &Path) -> bool {
 fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: Vec<PathBuf>) {
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let moved = crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
@@ -5781,7 +5781,7 @@ fn tie_github(files: &[PathBuf]) {
 /// the Porch takes it (`porch::Gate`): never one it sets aside (a blocked
 /// sender, forged, a borrowed name, spam a route does not protect).
 fn retie_project(id: String) {
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let config = load_config();
         let Some(project) = config.places().and_then(|places| ProjectStore::open(&places).ok()).and_then(|s| s.get(&id).cloned()) else { return };
         let routes: Vec<&sioul_core::projects::Route> = project.routes.iter().filter(|r| r.needs_body()).collect();
@@ -6016,7 +6016,7 @@ impl Afterwards {
 /// (`attachments`).
 fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i32, afterwards: Afterwards, unchecked: bool) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("backend", move || {
         let world = World::load();
         // Set aside, a message's attachments are not opened.
         let judged = world.judge(&key).filter(|(_, t)| t.lane != porch::Lane::SetAside);
@@ -6295,7 +6295,7 @@ impl qobject::Sioul {
         // What another program changes (the command line, the agents' tools), by its stamps.
         crate::changes::watch(&self.qt_thread(), &self.shared());
         // Each agenda's role given its person, those typed before Sioul did (docs/persons.md).
-        std::thread::spawn(crate::persons::tie_roles);
+        crate::spawn_named("backend", crate::persons::tie_roles);
         // Said once, at this start: plain files written beside what Sioul keeps (an older Sioul, another
         // program, a backup put back by hand), set aside and never read as current, and where; `sioul store
         // bring-in` takes one in (docs/store.md, "The move").
@@ -6321,7 +6321,7 @@ impl qobject::Sioul {
         // Said once on this device after the update: what no longer reminds you (review of 3346ff96, 6).
         {
             let qt = self.qt_thread();
-            std::thread::spawn(move || crate::remind::tell_once_since_whose(&qt));
+            crate::spawn_named("backend", move || crate::remind::tell_once_since_whose(&qt));
         }
         // Nothing ends when a window starts or closes (decision 10): each state has its own end.
         // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.
@@ -6376,7 +6376,7 @@ impl qobject::Sioul {
         // Your people's line, said once (review M2): read from the persons' file, never the window's
         // state; not while pictures are taken, which tell nothing.
         if std::env::var_os("SIOUL_GRAB").is_none() {
-            std::thread::spawn(crate::reaches::tell_circle_once);
+            crate::spawn_named("backend", crate::reaches::tell_circle_once);
         }
         // On a phone, a notification tapped while Sioul was not running opens
         // its thing once the window is up (`take_taps`: Qt may start Active,
@@ -6384,7 +6384,7 @@ impl qobject::Sioul {
         // start their minutes now, the phone in use.
         if cfg!(target_os = "android") {
             let _ = qt.queue(|sioul| sioul.take_taps());
-            std::thread::spawn(crate::eventalarms::seen);
+            crate::spawn_named("backend", crate::eventalarms::seen);
         }
         // Taking pictures of your own pages syncs nothing; the test build does, for its scripted runs.
         if std::env::var_os("SIOUL_GRAB").is_none() || cfg!(feature = "insecure-test-tls") {
@@ -6393,11 +6393,11 @@ impl qobject::Sioul {
         // Which antivirus the system says it has (Windows' Security Center), asked
         // once off the window's thread, for the words above the attachments.
         if !crate::attachments::phone() {
-            std::thread::spawn(antivirus::presence);
+            crate::spawn_named("backend", antivirus::presence);
         }
         // Sioul's own antivirus signatures, when the system has none: kept current once a day.
         if !offline() {
-            std::thread::spawn(|| {
+            crate::spawn_named("backend", || {
                 let _ = antivirus::refresh_signatures();
             });
         }
@@ -6413,7 +6413,7 @@ impl qobject::Sioul {
             return;
         }
         let (qt, shared) = (qt.clone(), Arc::clone(&shared));
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let config = load_config();
             let checked: usize = config.mail_sources().iter().map(|s| sioul_sync::verify::verify_folder(&s.folder, false)).sum();
             // Mail stored before Sioul knew your provider's subject tags, checked again once
@@ -6470,7 +6470,7 @@ impl qobject::Sioul {
 
     fn read_message(self: Pin<&mut Self>, key: &QString) {
         let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             // A message that makes the reading fail is one that cannot be read: the pane says so, never waits.
             let view = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).unwrap_or_default();
             let (remote, auto) = view.as_ref().map(remote_pictures).unwrap_or_default();
@@ -6489,7 +6489,7 @@ impl qobject::Sioul {
 
     fn load_images(self: Pin<&mut Self>, key: &QString, always: bool) {
         let (qt, key, shared) = (self.qt_thread(), key.to_string(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let Some(view) = std::panic::catch_unwind(|| message_view(&key, HashMap::new())).ok().flatten() else { return };
             // "Never" brings none, whoever asks.
             if view.images == "never" {
@@ -6516,7 +6516,7 @@ impl qobject::Sioul {
 
     fn find_message(self: Pin<&mut Self>, ticket: i32, asked: &QString) {
         let (qt, asked) = (self.qt_thread(), asked.to_string());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let tell = |answer: &crate::openmail::Answer| {
                 let text = json(answer);
                 let _ = qt.queue(move |mut sioul| sioul.as_mut().message_found(ticket, QString::from(&text)));
@@ -6917,7 +6917,7 @@ impl qobject::Sioul {
         self.as_mut().set_form_busy(true);
         self.as_mut().set_form_error(QString::default());
         self.as_mut().set_found(QString::default());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             // An account at Microsoft already (signed in again, or switched from a password):
             // Microsoft's, whatever discovery would find for its domain (one whose MX is a filtering service's).
             // Said to be at Microsoft: the same, its kind left to the sign-in.
@@ -7069,7 +7069,7 @@ impl qobject::Sioul {
         let qt = self.qt_thread();
         self.as_mut().set_scouting(true);
         self.as_mut().set_scouted(QString::default());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let config = load_config();
             let mine = |kind: config::AccountKind| config.every_account().find(|a| a.address.as_deref().map(str::to_lowercase).as_deref() == Some(address.as_str()) && a.kind == kind).cloned();
             let (mail_have, dav_have) = (mine(config::AccountKind::Imap), mine(config::AccountKind::Dav));
@@ -8052,7 +8052,7 @@ impl qobject::Sioul {
         // Sending waits on the network: on a thread.
         let (qt, shared, key, answer) = (self.qt_thread(), self.shared(), key.to_string(), answer.to_string());
         self.as_mut().set_status(QString::from(&tr().text("invitation-answering", None)));
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             if let Err(e) = pim::answer(&qt, &shared, &key, &answer) {
                 tell(&qt, &shared, e);
             }
@@ -8139,7 +8139,7 @@ impl qobject::Sioul {
         // Making a key takes a moment (its passphrase is hashed with Argon2): on a thread.
         let (qt, shared, address) = (self.qt_thread(), self.shared(), address.to_string());
         self.as_mut().set_status(QString::from(&tr().text("pgp-making", None)));
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let line = crypto::generate(&address).unwrap_or_else(|e| e);
             tell(&qt, &shared, line);
             let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
@@ -8185,7 +8185,7 @@ impl qobject::Sioul {
     fn pgp_lookup(mut self: Pin<&mut Self>, draft: &QString) {
         let (qt, shared, id) = (self.qt_thread(), self.shared(), draft.to_string());
         self.as_mut().set_status(QString::from(&tr().text("pgp-looking", None)));
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let Some(draft) = sioul_core::compose::Draft::by_id(&id) else { return };
             tell(&qt, &shared, crypto::lookup(&draft));
             let _ = qt.queue(|mut sioul| sioul.as_mut().keys_changed());
@@ -8546,7 +8546,7 @@ impl qobject::Sioul {
             Err(e) => return QString::from(&e),
         };
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             if !kept && let Err(e) = sioul_sync::mailbox::forget_folder(&account, &folder) {
                 set_status(&qt, e.sentence(tr(), &account.id));
             }
@@ -8561,7 +8561,7 @@ impl qobject::Sioul {
     fn create_folder(self: Pin<&mut Self>, account: &QString, name: &QString) {
         let (id, name) = (account.to_string(), name.to_string());
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let Some(account) = load_config().account(&id).cloned() else { return };
             let made = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::create_folder(&account, &p, &name));
             match made {
@@ -8575,7 +8575,7 @@ impl qobject::Sioul {
     fn delete_folder(self: Pin<&mut Self>, account: &QString, folder: &QString) {
         let (id, folder) = (account.to_string(), folder.to_string());
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let Some(account) = load_config().account(&id).cloned() else { return };
             let gone = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::delete_folder(&account, &p, &folder));
             match gone {
@@ -9132,7 +9132,7 @@ impl qobject::Sioul {
     fn find_places(self: Pin<&mut Self>, name: &QString) {
         let (qt, name) = (self.qt_thread(), name.to_string());
         let language = tr().text("qt-locale", None).chars().take(2).collect::<String>();
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let found = sioul_sync::weather::places(&name, &language).map(|p| json(&p)).unwrap_or_else(|e| serde_json::json!({ "error": e.sentence(tr(), "Open-Meteo") }).to_string());
             let _ = qt.queue(move |mut sioul| sioul.as_mut().set_places_found(QString::from(&found)));
         });
@@ -9275,7 +9275,7 @@ impl qobject::Sioul {
             let (qt, shared) = (self.qt_thread(), self.shared());
             crate::mail::offer_back(&qt, &shared, line, move |_, _| {
                 let problem = sioul_core::calls_line::put_raw(&config_path(), &id, before.as_deref()).err().unwrap_or_default();
-                std::thread::spawn(|| crate::calls::refresh(true));
+                crate::spawn_named("backend", || crate::calls::refresh(true));
                 problem
             });
         }
@@ -9443,14 +9443,14 @@ impl qobject::Sioul {
     fn going_away(mut self: Pin<&mut Self>) {
         self.as_mut().set_away(true);
         AWAY.store(true, Ordering::SeqCst);
-        std::thread::spawn(crate::alarms::schedule);
+        crate::spawn_named("backend", crate::alarms::schedule);
         // The events' reminders as they are, for Android's alarm clock (`eventalarms`).
-        std::thread::spawn(crate::eventalarms::schedule);
+        crate::spawn_named("backend", crate::eventalarms::schedule);
         // The home screen's card as Sioul leaves it, drawn at once (homecard.rs).
         crate::homecard::now();
         crate::share::set_shown(false);
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             crate::mail::quiet_watchers(&shared);
             crate::mail::finish_all(&qt, &shared);
             crate::share::closing();
@@ -9479,7 +9479,7 @@ impl qobject::Sioul {
         AWAY.store(false, Ordering::SeqCst);
         self.as_mut().take_taps();
         // On the screen: the notices to know posted while the phone was not in use start their minutes now.
-        std::thread::spawn(crate::eventalarms::seen);
+        crate::spawn_named("backend", crate::eventalarms::seen);
         // What was asked while away, computed once now.
         let (qt, shared) = (self.qt_thread(), self.shared());
         if shared.views_job.deferred.swap(false, Ordering::SeqCst) | shared.mail_job.deferred.swap(false, Ordering::SeqCst) {
@@ -9506,13 +9506,13 @@ impl qobject::Sioul {
         crate::share::set_shown(true);
         // Something shared to Sioul, a mailto: link opened with it: its draft (docs/android.md, "Sharing").
         crate::outside::take(self.as_mut());
-        std::thread::spawn(|| crate::outside::publish(true));
+        crate::spawn_named("backend", || crate::outside::publish(true));
         // A "Pause" pressed on the quick-settings tile or the home screen's shortcut (docs/pauses.md).
         crate::pauses::tick(&self.qt_thread(), &self.shared());
         let now = jiff::Timestamp::now().as_second();
         self.shared().active.store(now, std::sync::atomic::Ordering::Relaxed);
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             // A session begins again: up, said to your other devices (docs/database.md, "Devices").
             crate::devices::window_opened();
             let _ = crate::share::keeper("health", sioul_sync::lease::Rule::FollowsYou, now, false);
@@ -9870,14 +9870,14 @@ impl qobject::Sioul {
         storage_move_now(&self.qt_thread());
         // Doses to remind, errands to make: off the window's thread.
         let (qt, shared_tick) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || crate::health::tick(&qt, &shared_tick));
+        crate::spawn_named("health-tick", move || crate::health::tick(&qt, &shared_tick));
         // The time running's notification: what changed elsewhere (another
         // device, the command line), or while a phone had Sioul put away.
         let (qt_time, shared_time) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || crate::timenote::follow(&qt_time, &shared_time));
+        crate::spawn_named("time-note", move || crate::timenote::follow(&qt_time, &shared_time));
         // The spam filter trains again by itself, plugged in and idle, on the computer that made its table.
         let qt_spam = self.qt_thread();
-        std::thread::spawn(move || crate::spam::by_itself(qt_spam));
+        crate::spawn_named("spam-by-itself", move || crate::spam::by_itself(qt_spam));
         // The pauses: free time ended by itself, the do-not-disturb as the pauses are (docs/pauses.md).
         crate::pauses::tick(&self.qt_thread(), &self.shared());
         // The Bitwarden vault locked once unused as long as you chose, away or not
@@ -9904,7 +9904,7 @@ impl qobject::Sioul {
         static MINUTE: Mutex<()> = Mutex::new(());
         let away = *self.as_ref().away();
         let (qt_minute, shared_minute) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("minute", move || {
             let Some(_busy) = one_at_a_time(&MINUTE) else { return };
             if away {
                 if sioul_core::zone::now().minute() % 5 == 0 {
@@ -9972,11 +9972,11 @@ impl qobject::Sioul {
             work::show_work(&self.qt_thread(), &shared);
         }
         // A code your phone let through, told here once (`phonemsgs::tell_codes`), off the window's thread.
-        std::thread::spawn(crate::phonemsgs::tell_codes);
+        crate::spawn_named("phone-codes", crate::phonemsgs::tell_codes);
         // Invoices stay with the computer that makes them: its claim renewed,
         // off the window's thread (it reads and writes the sharing folder).
         let shared_invoices = self.shared();
-        std::thread::spawn(move || crate::projects::keep_invoices(&shared_invoices));
+        crate::spawn_named("invoices-claim", move || crate::projects::keep_invoices(&shared_invoices));
         // What sites notified, gathered at the times you set.
         crate::sites::gather_tick(&self.qt_thread(), &self.shared());
         // Your sites' own icons, when missing or a week old.
@@ -10193,7 +10193,7 @@ impl qobject::Sioul {
         // one whose thread came second (`everywhere::through_here`).
         let pressed = jiff::Timestamp::now().as_millisecond();
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             if let Err(e) = crate::everywhere::through_here(on, (minutes > 0).then_some(i64::from(minutes)), pressed) {
                 let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&e)));
                 return;
@@ -10233,7 +10233,7 @@ impl qobject::Sioul {
         }
         // The phone's table at once, the status line again, your other devices told.
         let (qt, shared) = (self.qt_thread(), self.shared());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             crate::calls::refresh(true);
             let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
             crate::share::exchange(&qt, &shared);
@@ -10249,7 +10249,7 @@ impl qobject::Sioul {
         // A number blocked: the table at once, your other devices told (the lists travel).
         if answer.contains("\"shared\":true") {
             let (qt, shared) = (self.qt_thread(), self.shared());
-            std::thread::spawn(move || {
+            crate::spawn_named("backend", move || {
                 crate::calls::refresh(true);
                 crate::share::exchange(&qt, &shared);
             });
@@ -10349,7 +10349,7 @@ impl qobject::Sioul {
                     show(qt, shared);
                     pim::show_pim(qt, shared);
                     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-                    std::thread::spawn(move || {
+                    crate::spawn_named("backend", move || {
                         crate::calls::refresh(true);
                         crate::everywhere::apply();
                         crate::share::exchange(&qt, &shared);
@@ -10363,7 +10363,7 @@ impl qobject::Sioul {
         // The lists and the Always through list travel: your other devices told, the pages shown again.
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             crate::calls::refresh(true);
             crate::everywhere::apply();
             crate::share::exchange(&qt, &shared);
@@ -10379,7 +10379,7 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         show(&qt, &shared);
         work::show_work(&qt, &shared);
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             crate::calls::refresh(true);
             crate::everywhere::apply();
             crate::share::exchange(&qt, &shared);
@@ -10820,7 +10820,7 @@ impl qobject::Sioul {
     fn plain_notice(&self, title: &QString, body: &QString) {
         // A tray that shows no message: the notice it was given posted as it was decided.
         let (title, body) = (title.to_string(), body.to_string());
-        std::thread::spawn(move || crate::tell::plain(&title, &body));
+        crate::spawn_named("backend", move || crate::tell::plain(&title, &body));
     }
 
     fn copy_text(&self, text: &QString) -> bool {
@@ -11052,7 +11052,7 @@ impl qobject::Sioul {
         // their form, a lookup asked and its list (the demo's examples), the panel of a call that
         // follows the card (pictures alone; docs/tasks.md), "rest" the window left alone, shown, hidden, then with
         // its sites kept behind the Porch, "rest-shared" the same with sharing started first
-        // (tools/measure-idle.py), "invoices" Money ▸ Invoices: a project's client profile,
+        // (tools/measure-idle.py), "idle" the Porch alone, a minute of it counted (tests/idle.rs), "invoices" Money ▸ Invoices: a project's client profile,
         // its Make the invoice in the editor, issued, its pane, Paid…, the list, Settings ▸
         // Invoices (the guide's pictures; docs/projects.md), "views" the Week's steps by area and the
         // Time page by area (pictures alone; docs/areas.md), "shell" Settings' tabs and, on a phone, its
@@ -11069,7 +11069,7 @@ impl qobject::Sioul {
         // "clipboard" Ctrl+X and Ctrl+V pressed by build.yml's script in fields of the window, a modal card and a popover, what each did said in the log (docs/qt-quick.md),
         // "extension-tasks" Settings ▸ Extensions with the GitHub extension's sets of tasks and a task it brought (make-demo.py --github; pictures alone; docs/extensions.md), on a demo profile only.
         // "reader-files" the messages listed in reader-files.txt opened in the reader (pictures alone; docs/building.md).
-        if cfg!(feature = "insecure-test-tls") || steps == "demo" || steps == "phone" || steps == "drag" || (["clipboard", "extension-tasks", "porch-notices", "taskform", "review", "site-open", "site-quit", "site-during", "site-share", "site-devices", "site-colour", "rail", "pauses", "blocks", "unsubscribe", "leave-spam", "attention", "line", "share-panel", "join", "share-send", "spam", "mail-search", "mail-filters", "rules", "security-key", "health-gpg", "calls", "words", "movetask", "compose", "texts", "ai", "health", "tiles", "attachments", "projects-file", "memory", "bitwarden-wait", "tray", "notes-shared", "microsoft", "reach", "steps", "checklist", "composed", "pair", "agenda", "cards", "taskviews", "mail-open", "safe-area", "mailbox", "mailbox-measure", "speed", "window-reads", "budgets-page", "money-tabs", "chain", "letters-page", "persons", "crud", "availability", "topics", "timeline", "eventcard", "invite", "contact-address", "contact-card", "hours", "ties", "rest", "rest-shared", "invoices", "shell", "views", "address-books", "phones", "calendars", "storage", "downloads", "household", "notes-find", "search-tabs", "extension-log", "bookmarks", "reader-files"].contains(&steps.as_str()) && offline()) {
+        if cfg!(feature = "insecure-test-tls") || steps == "demo" || steps == "phone" || steps == "drag" || (["clipboard", "extension-tasks", "porch-notices", "taskform", "review", "site-open", "site-quit", "site-during", "site-share", "site-devices", "site-colour", "rail", "pauses", "blocks", "unsubscribe", "leave-spam", "attention", "line", "share-panel", "join", "share-send", "spam", "mail-search", "mail-filters", "rules", "security-key", "health-gpg", "calls", "words", "movetask", "compose", "texts", "ai", "health", "tiles", "attachments", "projects-file", "memory", "bitwarden-wait", "tray", "notes-shared", "microsoft", "reach", "steps", "checklist", "composed", "pair", "agenda", "cards", "taskviews", "mail-open", "safe-area", "mailbox", "mailbox-measure", "speed", "window-reads", "budgets-page", "money-tabs", "chain", "letters-page", "persons", "crud", "availability", "topics", "timeline", "eventcard", "invite", "contact-address", "contact-card", "hours", "ties", "rest", "rest-shared", "idle", "invoices", "shell", "views", "address-books", "phones", "calendars", "storage", "downloads", "household", "notes-find", "search-tabs", "extension-log", "bookmarks", "reader-files"].contains(&steps.as_str()) && offline()) {
             return QString::from(&steps);
         }
         QString::from("pages")
@@ -11197,7 +11197,7 @@ impl qobject::Sioul {
 
     fn take_out_old_files(self: Pin<&mut Self>) {
         let qt = self.qt_thread();
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let line = crate::storage::take_out();
             let qt_again = qt.clone();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&line)));
@@ -11210,7 +11210,7 @@ impl qobject::Sioul {
         let (papers, letters) = (papers.to_string(), letters.to_string());
         crate::storage::begin();
         storage_move_now(&qt);
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let line = crate::storage::move_now(&papers, &letters, carry).unwrap_or_else(|problem| problem);
             let qt_again = qt.clone();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&line)));
@@ -11232,7 +11232,7 @@ impl qobject::Sioul {
 
     fn share_history(self: Pin<&mut Self>, filter: &QString) {
         let (qt, filter) = (self.qt_thread(), filter.to_string());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let listed = crate::share::history(&filter);
             let _ = qt.queue(move |mut sioul| sioul.as_mut().share_listed(QString::from(&listed)));
         });
@@ -11246,7 +11246,7 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         let (part, file, stamp) = (part.to_string(), file.to_string(), stamp.to_string());
         // Off the window's thread: it waits for an exchange running, and copies a file whole.
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             // Your calendar's item or contact set aside, or a local calendar's file: through the
             // agenda's one rule, then sent by its account's sync (the check of ef8c0ca, item 3).
             let (problem, said) = if part == sioul_sync::history::ACCOUNTS || crate::share::vdir_item(&file) {
@@ -11307,7 +11307,7 @@ impl qobject::Sioul {
 
     fn share_put_back_withheld(self: Pin<&mut Self>, store: &QString) {
         let (qt, shared, store) = (self.qt_thread(), self.shared(), store.to_string());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let problem = crate::share::put_back_withheld(&store);
             let _ = qt.queue(move |mut sioul| sioul.as_mut().share_withheld_back(QString::from(&problem)));
             // Found back by the next exchange, as any file written here: nothing leaves.
@@ -11338,7 +11338,7 @@ impl qobject::Sioul {
 
     fn texts_attach(self: Pin<&mut Self>, json: &QString) {
         let (qt, json) = (self.qt_thread(), json.to_string());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let attached = crate::texts::attach(&json);
             let _ = qt.queue(move |mut sioul| sioul.as_mut().texts_attached(QString::from(&attached)));
         });
@@ -11346,7 +11346,7 @@ impl qobject::Sioul {
 
     fn share_estimate(self: Pin<&mut Self>, part: &QString) {
         let (qt, part) = (self.qt_thread(), part.to_string());
-        std::thread::spawn(move || {
+        crate::spawn_named("backend", move || {
             let counted = crate::share::estimate(&part);
             let _ = qt.queue(move |mut sioul| sioul.as_mut().share_estimated(QString::from(&counted)));
         });

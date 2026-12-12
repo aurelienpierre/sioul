@@ -3641,10 +3641,10 @@ pub(crate) mod stand_in {
     pub(crate) fn serve(server: Arc<dyn Server>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
-        std::thread::spawn(move || {
+        sioul_core::thread_names::spawn_named("dav", move || {
             for stream in listener.incoming().filter_map(Result::ok) {
                 let server = Arc::clone(&server);
-                std::thread::spawn(move || exchange(stream, server.as_ref()));
+                sioul_core::thread_names::spawn_named("dav", move || exchange(stream, server.as_ref()));
             }
         });
         base

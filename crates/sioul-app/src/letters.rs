@@ -69,7 +69,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("letters", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let config = load_config();
         let looked = sioul_core::words::Words::of(&config);

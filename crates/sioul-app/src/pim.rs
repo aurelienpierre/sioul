@@ -515,7 +515,7 @@ pub(crate) fn load_contact_photo(qt: &QtThread, shared: &Arc<Shared>, url: &str)
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || match sioul_sync::photo::fetch(&url, &contacts::photos_folder()) {
+    crate::spawn_named("pim", move || match sioul_sync::photo::fetch(&url, &contacts::photos_folder()) {
         Ok(_) => show_pim(&qt, &shared),
         Err(error) => tell(&qt, &shared, say("contact-photo-failed", &[("error", error)])),
     });
@@ -2321,7 +2321,7 @@ fn send_answer(qt: &QtThread, shared: &Arc<Shared>, message: &Path, me: &str, ic
 pub(crate) fn add_google_account(qt: &QtThread, shared: &Arc<Shared>, address: String, client_id: String, client_secret: String, again: Option<String>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     shared.oauth_stop.store(false, Ordering::Relaxed);
-    std::thread::spawn(move || {
+    crate::spawn_named("pim", move || {
         let config = load_config();
         let address = address.trim().to_ascii_lowercase();
         // Signed in again: the client kept with its grant. The keyring not
@@ -2401,7 +2401,7 @@ pub(crate) fn google_sentence(error: &SyncError, id: &str) -> String {
 /// password, keeps it in the keyring, and starts syncing. On a thread.
 pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, url: String, login: String, password: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("pim", move || {
         let config = load_config();
         let address = address.trim().to_ascii_lowercase();
         let login = if login.trim().is_empty() { address.clone() } else { login.trim().to_string() };

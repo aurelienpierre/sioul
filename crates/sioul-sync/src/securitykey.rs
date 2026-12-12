@@ -398,7 +398,7 @@ impl Gnupg {
         // Its output read as it comes, so that a long one never blocks it.
         let mut out = child.stdout.take();
         let mut err = child.stderr.take();
-        let reading = std::thread::spawn(move || {
+        let reading = sioul_core::thread_names::spawn_named("securitykey", move || {
             use std::io::Read;
             let mut bytes = Vec::new();
             if let Some(out) = out.as_mut() {
@@ -408,7 +408,7 @@ impl Gnupg {
         });
         // Its words and its status, line by line as they come.
         let (tell, heard) = std::sync::mpsc::channel::<Status>();
-        let said = std::thread::spawn(move || {
+        let said = sioul_core::thread_names::spawn_named("securitykey", move || {
             use std::io::BufRead;
             let mut text = String::new();
             if let Some(err) = err.take() {

@@ -293,7 +293,7 @@ fn already(shared: &Shared, project: &str, route: &str) -> Vec<sioul_core::card:
 /// thread; said in the status line. Returns what went wrong, else "".
 pub(crate) fn also(qt: &QtThread, shared: &Arc<Shared>, project: &str, route: &str) -> String {
     let (qt, shared, project, route) = (qt.clone(), Arc::clone(shared), project.to_string(), route.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("routetasks", move || {
         let cards = already(&shared, &project, &route);
         let Some(store) = store() else { return };
         let out = with_making(&shared, |making| routetasks::for_already_here(&cards, &store, &project, &route, making, &LocalLinks::default_path()));

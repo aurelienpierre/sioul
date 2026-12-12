@@ -40,7 +40,7 @@ fn at_microsoft(account: &Account) -> bool {
 pub(crate) fn add_microsoft_mail(qt: &QtThread, shared: &Arc<Shared>, address: String, kind: String, client_id: String, tenant: String, again: Option<String>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     shared.oauth_stop.store(false, Ordering::Relaxed);
-    std::thread::spawn(move || {
+    crate::spawn_named("outlook", move || {
         let address = address.trim().to_ascii_lowercase();
         let config = load_config();
         let outcome = (|| -> Result<Account, String> {
@@ -192,7 +192,7 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, account: Account, dele
         removing.insert(account.id.clone());
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("outlook", move || {
         let line = removed(&account, delete_mail, watcher.as_deref()).unwrap_or_else(|e| e);
         if let Ok(mut removing) = shared.removing.lock() {
             removing.remove(&account.id);

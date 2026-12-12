@@ -70,8 +70,11 @@ pub fn map<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<
         }
         done
     };
+    // Named for the thread that asked ("pool minute", "pool asked agenda"): the
+    // store's counts said "unnamed" for every calendar read at rest (issue #5).
+    let name = format!("pool {}", std::thread::current().name().unwrap_or("unnamed"));
     let mut all: Vec<(usize, R)> = std::thread::scope(|scope| {
-        let others: Vec<_> = (0..taken.0).map(|_| scope.spawn(run)).collect();
+        let others: Vec<_> = (0..taken.0).map(|_| crate::thread_names::spawn_scoped(scope, &name, run)).collect();
         let mut all = run();
         for other in others {
             // A panic in a worker is the caller's, as it would have been on its thread.

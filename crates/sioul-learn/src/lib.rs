@@ -386,7 +386,7 @@ mod forget_tests {
         lock.lock().unwrap();
         let (held, wait) = std::sync::mpsc::channel();
         std::thread::scope(|s| {
-            s.spawn(|| {
+            sioul_core::thread_names::spawn_scoped(s, "learn", || {
                 held.send(()).unwrap();
                 std::thread::sleep(std::time::Duration::from_millis(300));
                 // Its last batch, then the lock let go.

@@ -110,11 +110,11 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), shared.clone());
-    std::thread::spawn(move || {
+    crate::spawn_named("faces", move || {
         let (came, comes) = std::sync::mpsc::channel::<()>();
         let shows = {
             let shared = shared.clone();
-            std::thread::spawn(move || as_they_come(&comes, || crate::mail::show_mail(&qt, &shared)))
+            crate::spawn_named("faces-shown", move || as_they_come(&comes, || crate::mail::show_mail(&qt, &shared)))
         };
         // The sender goes with the closure at the end of the run: the last pictures are shown then.
         drain(&shared, AT_ONCE, &|address: &str, file: &str| ask(&shared, address, file), &move || {
@@ -153,7 +153,7 @@ pub(crate) fn drain(shared: &Shared, at_once: usize, ask: &(dyn Fn(&str, &str) -
     };
     std::thread::scope(|scope| {
         for _ in 0..at_once.max(1) {
-            scope.spawn(|| {
+            sioul_core::thread_names::spawn_scoped(scope, "faces-ask", || {
                 while let Some((address, file, group)) = next() {
                     let asked = ask(&address, &file);
                     if let Ok(mut busy) = busy.lock() {

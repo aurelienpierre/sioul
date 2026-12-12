@@ -194,7 +194,7 @@ pub(crate) fn whose_changed(qt: &QtThread, place: &str, was: bool) {
         return;
     }
     let (qt, place) = (qt.clone(), place.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let Some(calendar) = door::calendar_at(&place) else { return };
         let mut refreshed = BTreeSet::new();
         for (id, agenda) in rewritten {
@@ -591,7 +591,7 @@ fn merged_tasks(before: &[BroughtTasks], now: Vec<BroughtTasks>) -> Vec<BroughtT
 /// its switches and its token. Off the window's thread.
 pub(crate) fn move_github(qt: &QtThread) {
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         crate::backend::set_status(&qt, say("github-moving", &[]));
         if offered(sioul_core::github::EXTENSION).is_none() {
             read_list_now(Some(&qt), false);
@@ -738,7 +738,7 @@ fn invite_now() -> Option<bool> {
 /// next one: this look shows what the last one found.
 pub(crate) fn github_invite() -> String {
     if !INVITE_MAKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        std::thread::spawn(|| {
+        crate::spawn_named("extensions", || {
             if let Some(invite) = invite_now()
                 && let Ok(mut known) = INVITE.lock()
             {
@@ -842,7 +842,7 @@ fn wake(qt: Option<&QtThread>, id: &str, last_run: i64) {
         return;
     };
     let (qt, id) = (qt.clone(), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let wait = at - now();
         if wait > 0 {
             std::thread::sleep(std::time::Duration::from_secs(wait as u64));
@@ -1416,7 +1416,7 @@ fn read_list(qt: Option<QtThread>, said: bool) {
     if let Some(qt) = &qt {
         show(qt);
     }
-    std::thread::spawn(move || listed_now(qt.as_ref(), said));
+    crate::spawn_named("extensions", move || listed_now(qt.as_ref(), said));
 }
 
 /// The manifest read now, on this thread, unless it is being read already
@@ -1649,7 +1649,7 @@ fn offered(id: &str) -> Option<(Offer, String)> {
 /// kept; then a sign-in asked for, or a first refresh.
 pub(crate) fn enable(qt: &QtThread, id: &str) {
     let (qt, id) = (qt.clone(), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let installed = state::load(&state::path()).get(&id).cloned();
         let withdrawn = installed.as_ref().is_some_and(|i| i.problem.as_deref() == Some("withdrawn"));
         let enabled = installed.map(|i| i.offer).filter(|_| !withdrawn);
@@ -1726,7 +1726,7 @@ static FORGOT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(
 /// marked, and the sign-in is tried again later (`forget_leaving`).
 pub(crate) fn remove(qt: &QtThread, id: &str, keep: bool) {
     let (qt, id) = (qt.clone(), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let name = name_of(&id);
         let _ = state::change(&state::path(), |s| {
             if let Some(i) = s.get_mut(&id) {
@@ -1915,7 +1915,7 @@ pub(crate) fn choose_calendar(qt: &QtThread, shared: &std::sync::Arc<crate::back
     crate::backend::set_status(qt, say("extension-calendar-chosen", &[("name", brought.name.clone())]));
     show(qt);
     let (qt, id, agenda) = (qt.clone(), id.to_string(), agenda.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         // Its lessons leave the calendar chosen before: they go into this one now.
         if let Some(old) = before.filter(|old| *old != place).and_then(|old| door::calendar_at(&old)) {
             let (removed, refused) = door::take_out_of(&old, &id, &agenda);
@@ -1943,7 +1943,7 @@ pub(crate) fn choose_busy(qt: &QtThread, id: &str, agenda: &str, counts: bool) {
     let place = chosen_calendars(id).and_then(|c| c.get(agenda).cloned());
     show(qt);
     let (qt, id, agenda) = (qt.clone(), id.to_string(), agenda.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let _ = state::append_log(&state::log_path(&id), &[format!("{} sioul: agenda {agenda}: busy time set to {counts}", jiff::Timestamp::now())]);
         // The busy mark is not part of the lesson's hash, so a refresh alone would
         // leave the events already written as they are: they are taken out first,
@@ -2009,7 +2009,7 @@ pub(crate) fn choose_book(qt: &QtThread, shared: &std::sync::Arc<crate::backend:
     crate::backend::set_status(qt, say("extension-book-chosen", &[("name", brought.name.clone())]));
     show(qt);
     let (qt, id, set) = (qt.clone(), id.to_string(), set.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         // The cards it made leave the book chosen before for this one; those it bound stay with their person.
         if let Some((old, new)) = before.filter(|old| *old != place).and_then(|old| cards::book_at(&old)).zip(cards::book_at(&place)) {
             let (moved, left) = cards::move_made(&old, &new, &id, &set);
@@ -2080,14 +2080,14 @@ pub(crate) fn choose_list(qt: &QtThread, shared: &std::sync::Arc<crate::backend:
     show(qt);
     if !place.is_empty() && installed.enabled && may_run(&installed) {
         let (qt, id) = (qt.clone(), id.to_string());
-        std::thread::spawn(move || refresh(Some(&qt), &id));
+        crate::spawn_named("extensions", move || refresh(Some(&qt), &id));
     }
 }
 
 /// Yes to an update that asks for more: installed, what it is given now its own.
 pub(crate) fn accept(qt: &QtThread, id: &str) {
     let (qt, id) = (qt.clone(), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         if let Some(said) = take_update(&id, true) {
             crate::backend::set_status(&qt, said.unwrap_or_else(|failed| failed));
         }
@@ -2100,7 +2100,7 @@ pub(crate) fn accept(qt: &QtThread, id: &str) {
 /// for its yes: `accept`), downloaded, checked and taken.
 pub(crate) fn update(qt: &QtThread, id: &str) {
     let (qt, id) = (qt.clone(), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         if let Some(said) = take_update(&id, false) {
             crate::backend::set_status(&qt, said.unwrap_or_else(|failed| failed));
         }
@@ -2113,7 +2113,7 @@ pub(crate) fn update(qt: &QtThread, id: &str) {
 /// says how many.
 pub(crate) fn update_all(qt: &QtThread) {
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let ids: Vec<(String, bool)> = state::load(&state::path()).extensions.iter().filter(|i| !i.leaving).filter_map(|i| update_here(i).map(|(_, waits)| (i.offer.id.clone(), waits))).collect();
         let mut updated = 0;
         let mut failed = None;
@@ -2503,7 +2503,7 @@ fn attempted() -> BTreeMap<String, i64> {
 /// (`extension_choices`), then a first refresh once signed in.
 pub(crate) fn sign_in(qt: &QtThread, id: &str, choice: Option<String>) {
     let (qt, id) = (qt.clone(), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("extensions", move || {
         let Some(installed) = state::load(&state::path()).get(&id).cloned().filter(|i| i.enabled) else { return };
         let wants_credentials = installed.offer.credentials.clone();
         // One sign-in at a time: another extension's page or form is open.
@@ -2655,7 +2655,7 @@ pub(crate) fn tick(qt: &QtThread) {
     let state = state::load(&state::path());
     let now = now();
     if state.extensions.iter().any(|i| i.leaving) {
-        std::thread::spawn(move || forget_leaving(now));
+        crate::spawn_named("extensions", move || forget_leaving(now));
     }
     if state.extensions.iter().all(|i| !i.enabled) {
         return;
@@ -2669,7 +2669,7 @@ pub(crate) fn tick(qt: &QtThread) {
     for installed in due(&state, now, &started, &attempted()) {
         let seen = state.get(&installed).map(|i| i.last_run);
         let (qt, id) = (qt.clone(), installed);
-        std::thread::spawn(move || refresh_since(Some(&qt), &id, seen));
+        crate::spawn_named("extensions", move || refresh_since(Some(&qt), &id, seen));
     }
 }
 

@@ -43,7 +43,7 @@ pub(crate) fn has_own_key(address: &str) -> bool {
 pub(crate) fn add_google_mail(qt: &QtThread, shared: &Arc<Shared>, address: String, client_id: String, client_secret: String, again: Option<String>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     shared.oauth_stop.store(false, Ordering::Relaxed);
-    std::thread::spawn(move || {
+    crate::spawn_named("gmail", move || {
         let address = address.trim().to_ascii_lowercase();
         let config = load_config();
         let outcome = (|| -> Result<Account, String> {

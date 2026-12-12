@@ -208,7 +208,7 @@ fn scan(search: &Search, generation: u64, hidden: &BTreeSet<PathBuf>) -> Option<
             .chunks(chunk)
             .map(|part| {
                 let (stopped, judge, topics) = (&stopped, judge.as_ref(), topics.as_ref());
-                scope.spawn(move || {
+                sioul_core::thread_names::spawn_scoped(scope, "mail-search", move || {
                     let mut out = Vec::new();
                     for (i, (path, place)) in part.iter().enumerate() {
                         if i % 64 == 0 && (!current(generation) || stopped.load(Ordering::Relaxed)) {
@@ -389,7 +389,7 @@ fn ask_servers(qt: &QtThread, shared: &Arc<Shared>, search: &Search, generation:
         let judge = judge.clone();
         let looked = words.clone();
         let own = own_domains.clone();
-        std::thread::spawn(move || {
+        crate::spawn_named("mailsearch", move || {
             let here: BTreeMap<String, BTreeSet<(u32, u32)>> = folders.iter().map(|f| (f.name.clone(), sioul_sync::search::kept_uids(&account, f))).collect();
             let answer = secret::password(&account).and_then(|p| sioul_sync::search::search(&account, &p, &search, &folders, &here, PER_SERVER, judge.as_deref()));
             let part = match answer {
@@ -528,7 +528,7 @@ pub(crate) fn search(qt: &QtThread, shared: &Arc<Shared>, text: &str, now: bool)
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mailsearch", move || {
         let hidden = crate::mail::hidden_files(&shared);
         if let Some((hits, total)) = scan(&search, generation, &hidden) {
             with_state(|s| {
@@ -569,7 +569,7 @@ pub(crate) fn changed(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("mailsearch", move || {
         // Files move in batches: the rescan waits for them to settle.
         std::thread::sleep(Duration::from_millis(400));
         let hidden = crate::mail::hidden_files(&shared);
@@ -628,7 +628,7 @@ pub(crate) fn bring(qt: &QtThread, shared: &Arc<Shared>, key: &str) {
     let own = config.own_domains();
     let looked = sioul_core::words::Words::of(&config);
     let (qt, shared, key) = (qt.clone(), Arc::clone(shared), key.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("mailsearch", move || {
         let brought = secret::password(&account).and_then(|p| sioul_sync::search::bring(&account, &p, &place));
         match brought {
             Ok(path) => {

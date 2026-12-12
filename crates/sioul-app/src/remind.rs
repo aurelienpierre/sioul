@@ -22,7 +22,7 @@ static BUSY: Mutex<()> = Mutex::new(());
 
 /// What is due, told; off the window's thread.
 pub(crate) fn tick() {
-    std::thread::spawn(move || {
+    crate::spawn_named("remind", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let now = sioul_core::zone::now();
         // What holds now is the notification matrix's to say (Settings ▸ Reminders and
@@ -399,7 +399,7 @@ pub(crate) fn keep_watching() {
     if !background() || cfg!(target_os = "android") {
         return;
     }
-    std::thread::spawn(|| {
+    crate::spawn_named("remind", || {
         let Some(entry) = reminders::watcher_entry() else { return };
         // The program the entry names while it is there: a window started from
         // elsewhere (a build tried) never moves the session's watcher to it.
