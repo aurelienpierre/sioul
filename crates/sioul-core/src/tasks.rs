@@ -1192,7 +1192,8 @@ impl TaskEdit {
             wait_months: BTreeMap::new(),
             sort_order: None,
             supplies: task.supplies.clone(),
-            errand: Some(task.errand.clone()),
+            // No mark: none to keep (`None`), so that a task without one reads back as written.
+            errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
         }
     }
 
