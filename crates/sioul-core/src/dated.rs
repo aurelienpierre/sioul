@@ -488,7 +488,8 @@ mod tests {
         let config = crate::config::Config { notes_root: Some(root.display().to_string()), ..crate::config::Config::default() };
         let (today, tr) = (day("2026-10-26"), Translator::new("en"));
         let tasks = [task("call", "2026-11-02")];
-        let keys = |features: &Features| -> Vec<String> { read_all_with(&config, features, &tasks, &|_| Vec::new(), today, &paris(), &tr).into_iter().map(|d| d.key).collect() };
+        let none = |_: Date| -> Vec<EventSeen> { Vec::new() };
+        let keys = |features: &Features| -> Vec<String> { read_all_with(&config, features, &tasks, &none, today, &paris(), &tr).into_iter().map(|d| d.key).collect() };
         assert_eq!(keys(&Features::only(&[Feature::Papers])), ["call", "passport"]);
         assert_eq!(keys(&Features::only(&[])), ["call"], "Papers off: no paper's date, the task's still");
         assert_eq!(std::fs::read_to_string(root.join(crate::papers::MANIFEST)).unwrap(), wallet, "nothing written");
