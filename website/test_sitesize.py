@@ -236,6 +236,47 @@ class TrimmingRustdoc(unittest.TestCase):
             self.assertTrue((rust / "type.impl/alloc/vec/struct.Vec.js").is_file())
             self.assertFalse((rust / "trait.impl/core").exists())
 
+    def test_the_code_pages_give_way_to_links_on_github(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            rust = Path(folder) / "rust"
+            repository = Path(folder) / "repository"
+            write(repository, "crates/sioul-core/src/view.rs", "pub struct Row;")
+            write(repository, "crates/sioul-cli/src/mcp/tools.rs", "fn tools() {}")
+            write(rust, "static.files/main.js", "")
+            write(rust, "src-files.js", "")
+            write(rust, "src/sioul_core/view.rs.html", "<html>the code</html>")
+            write(rust, "sioul_core/all.html", "<html></html>")
+            write(rust, "sioul_core/view/struct.Row.html",
+                  '<a class="src" href="../../src/sioul_core/view.rs.html#12-40">Source</a>'
+                  '<a class="src rightside" href="../../src/sioul_core/view.rs.html#7">Source</a>'
+                  '<a class="src rightside" href="https://doc.rust-lang.org/1.100.1/src/core/any.rs.html#141">Source</a>'
+                  '<a class="src" href="../../src/sioul_core/home/runner/target/out/icon-index.rs.html#1-9">Source</a>'
+                  '<a class="src" href="../../src/sioul/mcp/tools.rs.html">Source</a>')
+            done = sitesize.trim_rustdoc(rust, "https://github.com/o/r/blob/abc/", repository, {
+                "sioul_core": "crates/sioul-core/src", "sioul": "crates/sioul-cli/src"})
+            self.assertEqual((rust / "sioul_core/view/struct.Row.html").read_text(encoding="utf-8"),
+                             '<a class="src" href="https://github.com/o/r/blob/abc/crates/sioul-core/src/view.rs#L12-L40">Source</a>'
+                             '<a class="src rightside" href="https://github.com/o/r/blob/abc/crates/sioul-core/src/view.rs#L7">Source</a>'
+                             '<a class="src rightside" href="https://doc.rust-lang.org/1.100.1/src/core/any.rs.html#141">Source</a>'
+                             '<a class="src" href="https://github.com/o/r/blob/abc/crates/sioul-cli/src/mcp/tools.rs">Source</a>')
+            self.assertFalse((rust / "src").exists())
+            self.assertFalse((rust / "src-files.js").exists())
+            self.assertEqual(done["pages"], 0)
+            self.assertGreater(done["bytes"], 0)
+
+    def test_without_sources_the_code_pages_stay(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            rust = Path(folder)
+            write(rust, "static.files/main.js", "")
+            write(rust, "src/sioul_core/view.rs.html", "<html>the code</html>")
+            link = '<a class="src" href="../../src/sioul_core/view.rs.html#12-40">Source</a>'
+            write(rust, "sioul_core/view/struct.Row.html", link)
+            sitesize.trim_rustdoc(rust)
+            self.assertTrue((rust / "src/sioul_core/view.rs.html").is_file())
+            self.assertEqual((rust / "sioul_core/view/struct.Row.html").read_text(encoding="utf-8"), link)
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                sitesize.main(["trim-rustdoc", str(rust), "--sources", "https://x/", "--crate", "nothing"])
+
 
 class Checking(unittest.TestCase):
     """The size check fails over its bound and says what weighs."""

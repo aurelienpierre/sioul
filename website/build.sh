@@ -486,8 +486,17 @@ if [ "$api" = yes ]; then
     fi
     cp -r "$java/html/." "$here/site/api/java/"
     # The Rust reference lightened (sitesize.py: each page's blanket
-    # implementations, and other crates' implementors' lists, left out):
-    # rustdoc's 400 MB would take more than a third of what GitHub Pages
-    # publishes. target/doc/ keeps everything for cargo doc --open.
-    python3 "$here/sitesize.py" trim-rustdoc "$here/site/api/rust"
+    # implementations, and other crates' implementors' lists, left out; the
+    # code's own pages replaced by links to the same lines on GitHub, at this
+    # commit): rustdoc's 400 MB would take more than a third of what GitHub
+    # Pages publishes. target/doc/ keeps everything for cargo doc --open.
+    # Out of a git checkout, the code's pages stay.
+    trim=(python3 "$here/sitesize.py" trim-rustdoc "$here/site/api/rust")
+    if commit="$(git -C "$root" rev-parse --verify HEAD 2>/dev/null)"; then
+        trim+=(--sources "https://github.com/aurelienpierre/sioul/blob/$commit/" --repository "$root"
+            --crate sioul_core=crates/sioul-core/src --crate sioul_sync=crates/sioul-sync/src
+            --crate sioul_learn=crates/sioul-learn/src --crate sioul=crates/sioul-cli/src
+            --crate sioul_app=crates/sioul-app/src)
+    fi
+    "${trim[@]}"
 fi

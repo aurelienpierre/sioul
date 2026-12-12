@@ -19,14 +19,19 @@ computer alike.
         another copy names the one kept, relative as it was. Run it on the
         assembled site (versions.py assemble), before the check.
 
-    sitesize.py trim-rustdoc FOLDER
+    sitesize.py trim-rustdoc FOLDER [--sources URL --repository DIR --crate NAME=PATH…]
         Lightens the Rust reference copied into the site (site/api/rust):
         each page's "Blanket Implementations" (Any, From, Into, and those of
         every crate the code depends on, with their methods: about three
         quarters of a struct's page) are left out, a line saying so in their
         place, and the implementors' lists of traits that the reference does
         not document (core's Send, Sync…: their pages are not published) go.
-        `cargo doc` keeps showing everything.
+        With --sources, rustdoc's copy of the code (src/, 71 MB in December
+        2026) goes too, and each "Source" link leads to the same lines at
+        URL (GitHub's address of the commit: https://github.com/…/blob/SHA/),
+        the file found as DIR/PATH/<its path in the crate> for the crate
+        NAME; a file the repository does not hold (a build script's output)
+        loses its link. `cargo doc` keeps showing everything.
 
     sitesize.py check SITE [--max-mb MB]
         Says the site's size, its files, its largest folders and files (also
@@ -247,10 +252,38 @@ def without_blankets(page: str) -> str | None:
     return BLANKET_SIDEBAR.sub("", trimmed, count=1)
 
 
-def trim_rustdoc(folder: Path) -> dict:
+SOURCE_LINK = re.compile(r'<a class="src[^"]*" href="([^"]*\.rs\.html)(?:#(\d+)(?:-(\d+))?)?">[^<]*</a>')
+
+
+def sources_elsewhere(page: str, folder: str, sources: str, repository: Path,
+                      crates: dict[str, str]) -> str:
+    """`page` (in `folder` of the reference) with its "Source" links into
+    rustdoc's src/ leading to `sources` instead, or gone; see the module's comment."""
+    def elsewhere(link: re.Match[str]) -> str:
+        resolved = resolve(link.group(1), folder)
+        if resolved is None or resolved[1] != "relative" or not resolved[0].startswith("src/"):
+            return link.group(0)
+        crate, _, inside = resolved[0][len("src/"):].partition("/")
+        file = f"{crates[crate]}/{inside[:-len('.html')]}" if crate in crates else None
+        if file is None or not (repository / file).is_file():
+            return ""
+        address = sources + quote(file)
+        if link.group(2):
+            address += f"#L{link.group(2)}" + (f"-L{link.group(3)}" if link.group(3) else "")
+        whole = link.group(0)
+        start = whole.index('href="') + len('href="')
+        return whole[:start] + address + whole[whole.index('"', start):]
+
+    return SOURCE_LINK.sub(elsewhere, page)
+
+
+def trim_rustdoc(folder: Path, sources: str | None = None, repository: Path | None = None,
+                 crates: dict[str, str] | None = None) -> dict:
     """Lightens the Rust reference in `folder`; see the module's comment."""
     if not (folder / "static.files").is_dir():
         sys.exit(f"sitesize.py: {folder} holds no rustdoc output (no static.files/).")
+    if sources is not None and (repository is None or not crates):
+        sys.exit("sitesize.py: --sources needs --repository and a --crate NAME=PATH for each crate.")
     documented = {entry.name for entry in folder.iterdir() if (entry / "all.html").is_file()}
     before = folder_size(folder)
     pages = 0
@@ -260,8 +293,16 @@ def trim_rustdoc(folder: Path) -> dict:
         page = path.read_text(encoding="utf-8")
         trimmed = without_blankets(page)
         if trimmed is not None:
-            path.write_text(trimmed, encoding="utf-8")
             pages += 1
+        new = trimmed if trimmed is not None else page
+        if sources is not None:
+            where = path.parent.relative_to(folder).as_posix()
+            new = sources_elsewhere(new, "" if where == "." else where, sources, repository, crates)
+        if new != page:
+            path.write_text(new, encoding="utf-8")
+    if sources is not None:
+        shutil.rmtree(folder / "src", ignore_errors=True)
+        (folder / "src-files.js").unlink(missing_ok=True)
     # trait.impl/<crate>/ feeds the page of a trait of <crate> with its
     # implementors: only the documented crates' trait pages are published.
     implementors = folder / "trait.impl"
@@ -342,6 +383,10 @@ def main(arguments: list[str]) -> int:
     one.add_argument("site", type=Path)
     two = commands.add_parser("trim-rustdoc", help="lighten the Rust reference")
     two.add_argument("folder", type=Path)
+    two.add_argument("--sources", help="the commit's address on GitHub, ending in /blob/SHA/")
+    two.add_argument("--repository", type=Path, help="the repository's folder, to find each file")
+    two.add_argument("--crate", action="append", default=[], metavar="NAME=PATH",
+                     help="a crate's name in rustdoc and its sources' folder in the repository")
     three = commands.add_parser("check", help="say the size, fail over the bound")
     three.add_argument("site", type=Path)
     three.add_argument("--max-mb", type=int, default=DEFAULT_MAX_MB)
@@ -351,10 +396,15 @@ def main(arguments: list[str]) -> int:
         print(f"sitesize.py: {done['removed']} copies of pictures removed ({megabytes(done['bytes'])}), "
               f"{done['rewritten']} files now naming the copy kept.")
     elif options.command == "trim-rustdoc":
-        done = trim_rustdoc(options.folder.resolve())
+        crates = dict(pair.split("=", 1) for pair in options.crate if "=" in pair)
+        if len(crates) != len(options.crate):
+            sys.exit("sitesize.py: --crate takes NAME=PATH, as sioul_core=crates/sioul-core/src.")
+        done = trim_rustdoc(options.folder.resolve(), options.sources,
+                            options.repository.resolve() if options.repository else None, crates)
         print(f"sitesize.py: the Rust reference is {megabytes(done['bytes'])} lighter: "
               f"{done['pages']} pages without their blanket implementations, "
-              f"implementors of {', '.join(done['implementors_removed']) or 'no other crate'}'s traits left out.")
+              f"implementors of {', '.join(done['implementors_removed']) or 'no other crate'}'s traits left out"
+              + (f", the code's pages replaced by links to {options.sources}." if options.sources else "."))
     else:
         return 0 if check(options.site.resolve(), options.max_mb) else 1
     return 0

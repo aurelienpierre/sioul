@@ -29,7 +29,8 @@
 # 1 GB and gives a publication ten minutes. A frozen version is published as
 # its guide, without its copy of the developers' notes (versions.py); each
 # picture is kept once for main, French and every version; the Rust
-# reference leaves out its blanket implementations (build.sh). The job then
+# reference leaves out its blanket implementations, and links its "Source"
+# to GitHub rather than carrying a copy of the code (build.sh). The job then
 # fails over 700 MB, listing the largest folders, before anything is sent.
 #
 # Once, in the repository's settings: Pages, Build and deployment, Source:
