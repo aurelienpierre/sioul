@@ -46,7 +46,7 @@ Once you set them up:
 
 ## Folders {#folders}
 
-- **On the left**, each address with its main folders: Inbox, Sent, Drafts, Archive, Junk, Trash. The others are folded under **More folders**.
+- **On the left**, each address with its main folders: Inbox, Sent, Drafts, Archive, Junk, Trash. The others are folded under **More folders**. The folder you chose for forged mail is named **Forged**, whatever its name on the server ([The Porch](porch.md#forged-mail)); your spam filter never learns from it.
 - **A small dot** marks a folder with something new. How many is said in words when you open it.
 - **A folder shows everything this device keeps**, newest first; older mail comes as you scroll.
 - **Search**, at the top of a folder: by sender, recipient and subject. **More…**, beside it, searches everywhere, by conditions ([below](#searching)).
@@ -637,7 +637,7 @@ Hovering over the shield shows each check, its result, the domain it was for, an
 
 ### Borrowed names {#borrowed-names}
 
-A signature proves a domain, not the name written before the address. Sioul compares the name shown with about fifty brands and public services, most of them French (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is set aside; a sender you know, or let in, keeps the name they use. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet.
+A signature proves a domain, not the name written before the address. Sioul compares the name shown with about fifty brands and public services, most of them French (the tax office, health insurance, family benefits, fines, employment, the post and parcel services, energy suppliers, telephone operators, banks) beside large platforms (Amazon, PayPal, Netflix, Apple, Google, Microsoft), and with your own domains, after reducing both to a skeleton of lookalike letters (Unicode's confusable detection, UTS #39: l for I, 0 for O, rn for m, Cyrillic letters). A name claiming one of them from an address outside its domains is forged mail ([The Porch](porch.md#forged-mail)); a sender you know, or let in, keeps the name they use. The name's words count written together too ("ServiceExemple"), as does a domain written in the name, the tag at the start of the subject ("[Exemple] …"), your mail host's name, and one of your own addresses used as a name. Large shared providers, such as gmail.com, are nobody's own domain. Lookalike domain names themselves are not checked yet.
 
 ### Mail shown safely {#mail-shown-safely}
 
