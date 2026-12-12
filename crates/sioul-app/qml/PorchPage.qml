@@ -184,7 +184,7 @@ Item {
 
     // Sections after the phone's, the sites', the money's and the letters'.
     function isLate(key) {
-        return ["filed", "screener", "low", "review", "set-aside", "hostile"].indexOf(key) >= 0
+        return ["filed", "screener", "low", "review", "set-aside", "forged", "hostile"].indexOf(key) >= 0
     }
     // Notes or papers gone many at once here and held, not said yet
     // (`share::withheld`): read when the Porch shows and at each minute.

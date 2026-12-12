@@ -107,10 +107,10 @@ fn names_used(crate_dir: &Path) -> BTreeMap<String, BTreeSet<String>> {
     }
     // The mail folders' (sioul-core, folders.rs).
     use sioul_core::folders::Role;
-    for role in [Role::Inbox, Role::Drafts, Role::Sent, Role::Archive, Role::Junk, Role::Trash, Role::All, Role::Other] {
+    for role in [Role::Inbox, Role::Drafts, Role::Sent, Role::Archive, Role::Junk, Role::Trash, Role::All, Role::Forged, Role::Other] {
         // A role added to `Role` stops this from compiling until it is listed above.
         match role {
-            Role::Inbox | Role::Drafts | Role::Sent | Role::Archive | Role::Junk | Role::Trash | Role::All | Role::Other => {}
+            Role::Inbox | Role::Drafts | Role::Sent | Role::Archive | Role::Junk | Role::Trash | Role::All | Role::Forged | Role::Other => {}
         }
         used.entry(role.icon().to_string()).or_default().insert("sioul-core Role::icon".into());
     }

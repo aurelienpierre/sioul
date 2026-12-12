@@ -145,7 +145,7 @@ fn way(card: &Card, headers: &RawHeaders, values: &[&str], first: &str, trusted_
     // forged it that your address is read. "Not spam" brings the button back:
     // said not spam, the message is protected, your filter no longer judges it
     // (`porch::protected`).
-    if !verified && (reasons.iter().any(Reason::is_spam) || *lane == Lane::SetAside) {
+    if !verified && (reasons.iter().any(Reason::is_spam) || matches!(lane, Lane::SetAside | Lane::Forged)) {
         return Err(Refusal::Spam);
     }
     if !verified && reasons.iter().any(|r| matches!(r, Reason::Unsure { .. })) {

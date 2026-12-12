@@ -1536,7 +1536,7 @@ impl Attention {
     /// may name it (its lane aside: `mailnote::never`).
     pub fn mail(&self, t: &crate::porch::Triaged, senders: &crate::porch::Senders, always: &crate::everywhere::People, area: Option<Area>, now: &Now) -> Output {
         use crate::porch::{Judged, Lane as PorchLane, Reason};
-        let unproven = t.lane == PorchLane::SetAside || t.reasons.contains(&Reason::NotAuthenticated);
+        let unproven = matches!(t.lane, PorchLane::SetAside | PorchLane::Forged) || t.reasons.contains(&Reason::NotAuthenticated);
         // Forged mail is a stranger's, whoever it claims to be: never one of your people's.
         let judged = if unproven { Judged::stranger() } else { t.card.from_address.as_deref().map_or_else(Judged::stranger, |a| senders.judge(a)) };
         let (who, circle) = (judged.who, judged.circle);
@@ -3494,7 +3494,7 @@ mod tests {
         assert!(comes(&stranger, &usual, Area::LEISURE, Time::Any));
         // Forged in a safe sender's name: set aside, and weighed as a stranger's.
         let forged = message("Jane <jane@example.org>", "Authentication-Results: mx.example.net; dmarc=fail (p=reject) header.from=example.org\r\n", "Hello", &senders);
-        assert_eq!(forged.lane, crate::porch::Lane::SetAside);
+        assert_eq!(forged.lane, crate::porch::Lane::Forged);
         assert!(!comes(&forged, &usual, Area::PERSONAL, Time::Leisure) && comes(&forged, &usual, Area::PERSONAL, Time::Admin));
         assert!(!comes(&forged, &no_strangers, Area::PERSONAL, Time::Admin), "on the strangers' row");
         // Always through: the stranger on the list comes in leisure, told; forged in Jane's name, never as hers.
@@ -4507,7 +4507,7 @@ mod tests {
         assert!(!quiet.mail(&lea, &senders, &nobody, None, &night).shown, "their row: held at night");
         assert!(Attention::usual().mail(&lea, &senders, &nobody, None, &night).shown, "as Safe until changed");
         let forged = message("Léa <lea@example.org>", "Authentication-Results: mx.example.net; dmarc=fail (p=reject) header.from=example.org\r\n", "Coucou", &senders);
-        assert_eq!(forged.lane, crate::porch::Lane::SetAside);
+        assert_eq!(forged.lane, crate::porch::Lane::Forged);
         let mut strangers_held = quiet.clone();
         strangers_held.set(row("mail.stranger"), Column::Work, Level::Later).unwrap();
         let mut people_open = strangers_held.clone();

@@ -107,7 +107,7 @@ pub fn create_folder(account: &Account, password: &str, name: &str) -> Result<()
         let listed = list(&mut session).await;
         let _ = session.logout().await;
         made?;
-        save(&account.id, &listed?)
+        save_marked(account, listed?).map(drop)
     })
 }
 
@@ -134,7 +134,7 @@ pub fn delete_folder(account: &Account, password: &str, name: &str) -> Result<()
         let listed = list(&mut session).await;
         let _ = session.logout().await;
         deleted?;
-        save(&account.id, &listed?)
+        save_marked(account, listed?).map(drop)
     })?;
     // Its empty copy here goes too, and where its sync stopped.
     if let Some(dir) = own_dir(account, &folder) {
@@ -177,6 +177,34 @@ pub(crate) fn save(account: &str, list: &[Folder]) -> Result<(), SyncError> {
     }
     let text = toml::to_string(&Saved { folders: list.to_vec() }).map_err(|e| SyncError::Disk(e.to_string()))?;
     crate::files::write(&path, text).map_err(fail)
+}
+
+/// `save`, the folder you chose for forged mail marked as such
+/// (`folders::with_forged`): what every sync keeps. Returns the list marked.
+pub(crate) fn save_marked(account: &Account, listed: Vec<Folder>) -> Result<Vec<Folder>, SyncError> {
+    let listed = folders::with_forged(listed, account.forged_folder.as_deref());
+    save(&account.id, &listed)?;
+    Ok(listed)
+}
+
+/// The folders kept here for `account`, the one chosen for forged mail
+/// (`Account::forged_folder`) marked as such at once, a folder chosen before
+/// back to a folder of yours, without waiting for the next sync to list them.
+pub fn mark_forged(account: &Account) -> Result<(), SyncError> {
+    let saved = folders::saved(&account.id);
+    if saved.is_empty() {
+        return Ok(());
+    }
+    let plain: Vec<Folder> = saved
+        .into_iter()
+        .map(|mut f| {
+            if f.role == Role::Forged {
+                f.role = Role::Other;
+            }
+            f
+        })
+        .collect();
+    save_marked(account, plain).map(drop)
 }
 
 /// The account's folders as last listed: the inbox alone before the first sync.
@@ -1261,9 +1289,7 @@ pub(crate) async fn standard_folders(session: &mut Imap, account: &Account, list
             Err(e) => eprintln!("{}: the standard folder {name} could not be made: {e:?}", account.id),
         }
     }
-    let listed = list(session).await?;
-    save(&account.id, &listed)?;
-    Ok(listed)
+    save_marked(account, list(session).await?)
 }
 
 /// The server name of the folder for `role`, as this device knows the
@@ -1277,7 +1303,7 @@ pub(crate) async fn existing_role_folder(session: &mut Imap, account: &Account, 
     let listed = list(session).await?;
     let found = standing(&listed, role, &everywhere).map(|f| f.name.clone());
     if found.is_some() {
-        save(&account.id, &listed)?;
+        save_marked(account, listed)?;
     }
     Ok(found)
 }
@@ -1292,8 +1318,7 @@ pub(crate) async fn role_folder(session: &mut Imap, account: &Account, role: Rol
     let under_inbox = listed.iter().any(|f| f.name.to_ascii_uppercase().starts_with("INBOX."));
     let name = if under_inbox { format!("INBOX.{name}") } else { name.to_string() };
     imap::within(COMMAND, session.create(&name)).await?.map_err(imap::server)?;
-    let listed = list(session).await?;
-    save(&account.id, &listed)?;
+    save_marked(account, list(session).await?)?;
     Ok(name)
 }
 

@@ -948,7 +948,7 @@ pub(crate) fn dry_run(s: &Session, ask: &DryAsk) -> Result<Report, String> {
         for t in &judged {
             let Some((class, p)) = t.reasons.iter().find_map(porch::Reason::learned) else {
                 match t.lane {
-                    Lane::SetAside => aside += 1,
+                    Lane::SetAside | Lane::Forged => aside += 1,
                     Lane::Hostile => hostile += 1,
                     _ => protected += 1,
                 }

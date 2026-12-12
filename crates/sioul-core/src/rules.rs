@@ -1128,7 +1128,7 @@ pub fn plan(filters: &[Filter], account: &str, message: &Message) -> Plan {
 /// asked for, which must reach you where you look for it.
 pub fn untouched(judged: &crate::porch::Triaged) -> bool {
     use crate::porch::Lane;
-    matches!(judged.lane, Lane::SetAside | Lane::Hostile | Lane::Review | Lane::RightNow)
+    matches!(judged.lane, Lane::SetAside | Lane::Forged | Lane::Hostile | Lane::Review | Lane::RightNow)
 }
 
 /// The facts beside a message the Porch judged: who its sender is to you,

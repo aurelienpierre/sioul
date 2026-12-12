@@ -365,11 +365,13 @@ pub struct Place {
 }
 
 /// Whether a folder's mail enters the corpus: not the trash, drafts or what
-/// you sent; Gmail's All Mail (`gmail`: the server is Gmail's, X-GM-EXT-1),
+/// you sent, nor the folder of forged mail (`Role::Forged`: a fake teaches
+/// the filter the words of the genuine mail it copies, as spam or as ham;
+/// docs/spam-filter.md, "Forged mail"); Gmail's All Mail (`gmail`: the server is Gmail's, X-GM-EXT-1),
 /// for the mail Gmail keeps only there; never another server's \All folder.
 pub fn kept(folder: &Folder, gmail: bool) -> bool {
     match folder.role {
-        Role::Trash | Role::Drafts | Role::Sent => false,
+        Role::Trash | Role::Drafts | Role::Sent | Role::Forged => false,
         Role::All => gmail,
         _ => true,
     }

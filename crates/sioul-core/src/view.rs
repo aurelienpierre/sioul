@@ -370,7 +370,15 @@ pub fn lanes(config: &Config, store: Option<&ProjectStore>, tr: &Translator) -> 
         Lane::SetAside,
         true,
         tr.text("lane-about-set-aside", None),
-        ["rule-forged", "rule-borrowed", "rule-spam", "rule-blocked", "rule-where-blocked"].iter().map(|id| tr.text(id, None)).collect(),
+        ["rule-spam", "rule-blocked", "rule-where-blocked"].iter().map(|id| tr.text(id, None)).collect(),
+    ));
+    lanes.push(lane(
+        "forged",
+        tr.text("lane-forged", None),
+        Lane::Forged,
+        true,
+        tr.text("lane-about-forged", None),
+        ["rule-forged", "rule-borrowed", "rule-forged-folder", "rule-forged-genuine"].iter().map(|id| tr.text(id, None)).collect(),
     ));
     if config.accounts.iter().any(|a| a.shield) {
         lanes.push(lane("hostile", tr.text("lane-hostile", None), Lane::Hostile, true, tr.text("lane-about-hostile", None), vec![tr.text("rule-hostile", None), tr.text("rule-where-shield", None)]));
@@ -439,7 +447,7 @@ pub fn set_aside_codes(items: &[Triaged], tr: &Translator) -> Vec<CodeView> {
     };
     items
         .iter()
-        .filter(|t| t.lane == Lane::SetAside && t.code.is_some() && !t.reasons.iter().any(|r| matches!(r, Reason::Blocked | Reason::Hostile)))
+        .filter(|t| matches!(t.lane, Lane::SetAside | Lane::Forged) && t.code.is_some() && !t.reasons.iter().any(|r| matches!(r, Reason::Blocked | Reason::Hostile)))
         .filter_map(|t| said(t).map(|said| (t, said)))
         .map(|(t, (warning, trust))| {
             let view = code_view(t, tr);
@@ -1520,7 +1528,7 @@ pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: 
             .iter()
             .map(|a| AttachmentView { index: a.index, name: a.name.clone(), size: size(tr, a.size), kind: attachment_kind(&a.mime) })
             .collect(),
-        can_open: triaged.lane != Lane::SetAside,
+        can_open: !matches!(triaged.lane, Lane::SetAside | Lane::Forged),
         parts: reading.parts.into_iter().map(PartView::from).collect(),
         html: reading.html,
         checks: checks(triaged.checks.as_ref(), tr),

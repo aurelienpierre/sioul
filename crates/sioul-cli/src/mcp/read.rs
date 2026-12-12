@@ -299,6 +299,7 @@ impl MailKinds {
             Role::Junk => "spam",
             Role::Drafts => "draft",
             Role::Trash => "trash",
+            Role::Forged => "forged",
             Role::All if self.own.contains(&mail.address.trim().to_ascii_lowercase()) => "sent",
             _ => "received",
         }

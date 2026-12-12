@@ -24,6 +24,10 @@ pub enum Role {
     Trash,
     /// Every message at once (Gmail's "All Mail"): where archiving moves mail there.
     All,
+    /// Where forged mail goes, apart from Junk (`forged`): the folder you
+    /// chose for it on this account (`Account::forged_folder`), never found by
+    /// its name. The spam training leaves it out, as it leaves out the trash.
+    Forged,
     Other,
 }
 
@@ -38,7 +42,7 @@ impl Role {
             Role::Other => 1,
             Role::Archive => 2,
             Role::Sent | Role::Drafts => 3,
-            Role::Junk | Role::Trash => 4,
+            Role::Junk | Role::Trash | Role::Forged => 4,
             Role::All => 5,
         }
     }
@@ -52,6 +56,7 @@ impl Role {
             Role::Archive => "folder-archive",
             Role::Junk => "folder-junk",
             Role::Trash => "folder-trash",
+            Role::Forged => "folder-forged",
             Role::All => "folder-all",
             Role::Other => "folder-other",
         }
@@ -66,6 +71,7 @@ impl Role {
             Role::Archive => "archive-insert",
             Role::Junk => "mail-mark-junk",
             Role::Trash => "user-trash",
+            Role::Forged => "mail-mark-junk",
             Role::All => "folder-mail",
             Role::Other => "folder",
         }
@@ -133,6 +139,20 @@ pub fn role_in(names: &crate::words::FolderWords, name: &str, special: Option<Ro
         .into_iter()
         .find(|(_, list)| named(list))
         .map_or(Role::Other, |(role, _)| role)
+}
+
+/// `listed` with the folder you chose for forged mail (`chosen`: its server
+/// name, `Account::forged_folder`) marked as such. Only a folder with no
+/// other purpose takes the mark: the inbox, Junk, the trash, the archive,
+/// Sent and the drafts keep theirs, so a choice can never take mail out of
+/// the spam training's Junk or put it in the trash.
+pub fn with_forged(mut listed: Vec<Folder>, chosen: Option<&str>) -> Vec<Folder> {
+    if let Some(chosen) = chosen.map(str::trim).filter(|c| !c.is_empty()) {
+        for folder in listed.iter_mut().filter(|f| f.name == chosen && f.role == Role::Other) {
+            folder.role = Role::Forged;
+        }
+    }
+    listed
 }
 
 /// A folder from what the server lists.

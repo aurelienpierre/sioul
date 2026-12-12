@@ -5920,7 +5920,7 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
     std::thread::spawn(move || {
         let world = World::load();
         // Set aside, a message's attachments are not opened.
-        let judged = world.judge(&key).filter(|(_, t)| t.lane != porch::Lane::SetAside);
+        let judged = world.judge(&key).filter(|(_, t)| !matches!(t.lane, porch::Lane::SetAside | porch::Lane::Forged));
         let subject = judged.as_ref().map(|(_, t)| t.card.subject.clone()).unwrap_or_default();
         let found = judged.and_then(|(path, _)| reading::attachment_from(&crypto::readable(&path)?, u32::try_from(index).ok()?));
         let Some((name, bytes)) = found else {

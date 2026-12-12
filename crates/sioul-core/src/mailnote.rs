@@ -376,7 +376,7 @@ fn read_already(t: &Triaged) -> bool {
 /// or read already.
 pub fn never(t: &Triaged, newsletters: bool) -> bool {
     match &t.lane {
-        Lane::SetAside | Lane::Review | Lane::Hostile | Lane::RightNow | Lane::Low => return true,
+        Lane::SetAside | Lane::Forged | Lane::Review | Lane::Hostile | Lane::RightNow | Lane::Low => return true,
         Lane::Filed if !newsletters && t.reasons.contains(&Reason::Newsletter) => return true,
         _ => {}
     }
@@ -731,7 +731,7 @@ mod tests {
         let mut read = message("home", "Carol <carol@example.org>", "", "Read on the phone", "9@example.org", &senders, usual);
         read.card.path = Some(PathBuf::from("/mail/home/cur/1759400000.U1-9.sioul:2,S"));
         assert_eq!(bill.lane, Lane::Filed, "an automatic sender is filed");
-        assert_eq!((news.lane.clone(), code.lane.clone(), forged.lane.clone(), low.lane.clone()), (Lane::Filed, Lane::RightNow, Lane::SetAside, Lane::Low));
+        assert_eq!((news.lane.clone(), code.lane.clone(), forged.lane.clone(), low.lane.clone()), (Lane::Filed, Lane::RightNow, Lane::Forged, Lane::Low));
         let arrivals = vec![bill.clone(), alice.clone(), bob.clone(), news.clone(), code, forged, own, low, read];
 
         // In view: the safe sender always; the others as the matrix says (here: the bill and Bob too).

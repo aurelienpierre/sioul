@@ -4021,7 +4021,7 @@ lane-about-people = Mail from your address books, from the senders you let in, a
 lane-about-screener = Let each one in, or block them: until then, their mail waits here.
 lane-about-filed = Automatic senders and newsletters, to read when you like.
 lane-about-low = Mail to the addresses you ranked below your others.
-lane-about-set-aside = Forged, borrowing a name, spam, or blocked. Nothing is deleted.
+lane-about-set-aside = Spam your provider found, or blocked senders. Nothing is deleted.
 lane-about-review = What your own spam filter caught waits here, never notified. Sioul learns from it as it is; if one is not spam, “Not spam” puts it back and teaches the filter.
 lane-about-hostile = Insults, harassment or threats to your public address. Their words stay hidden.
 lane-yourself = From yourself
@@ -13432,3 +13432,40 @@ refused-gone = This item is no longer waiting: its line has left.
 refused-busy = A sync of this account is under way: try again in a moment.
 refused-not-here = This way out does not apply to this item.
 refused-late = It reached its server meanwhile, so it stays as it is now.
+
+## Forged mail (forged.rs, porch.rs, view.rs, sioul forged; docs/porch.md, "Forged mail")
+lane-forged = Forged
+lane-about-forged = Not from who it claims to be: its domain says it did not send it, or it uses the name of a brand, a public service, your mail host or your own domain from elsewhere. Nothing is deleted, and nothing here is ever told.
+rule-forged-folder = Once you chose a folder for forged mail on an account, forged mail moves there on the server, apart from Junk, so that your spam filter never learns from it.
+rule-forged-genuine = If a message here is genuine, “It is genuine” moves it back to the inbox, and its sender's domain passes for that name from then on.
+folder-forged = Forged
+forged-folder-name = Forged
+forged-folder-missing = The folder “{ $folder }” is not on the server. Choose one it has, or make one with --create.
+forged-folder-purpose = The folder “{ $folder }” already has a purpose (inbox, Junk, trash, archive, Sent or drafts): forged mail needs a folder of its own.
+forged-folder-typed-empty = Type a name for the new folder.
+forged-folder-chosen = Forged mail goes into the folder “{ $folder }”.
+forged-folder-none = No folder is chosen for forged mail yet: it stays where it arrived. Choose one of the folders below with --use, or make one with --create { $name } (sioul forged folder { $id }).
+forged-genuine-nothing = Nothing in this message names an identity to remember.
+forged-says-it-is = says it is { $brand }; comes from { $domain }
+forged-disowned = { $domain } says it did not send it
+forged-scan-account = { $account }: { $n ->
+    [0] no forged message
+    [one] one forged message
+   *[other] { $n } forged messages
+}
+forged-scan-more = …and { $n } more.
+forged-scan-no-folder = No folder is chosen for forged mail on this account, so nothing moves. Choose or make one with: sioul forged folder { $id }
+forged-scan-would-move = With --move, these would go into “{ $folder }”.
+forged-scan-moved = { $n ->
+    [0] Nothing moved into “{ $folder }”.
+    [one] One message moved into “{ $folder }”.
+   *[other] { $n } messages moved into “{ $folder }”.
+}
+forged-undo-none = Nothing to move back.
+forged-undo-done = { $n ->
+    [0] Nothing was moved back.
+    [one] One message is back where it was.
+   *[other] { $n } messages are back where they were.
+}
+forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
+forged-genuine-back = “{ $subject }” is back in the inbox.
