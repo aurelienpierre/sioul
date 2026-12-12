@@ -1327,6 +1327,10 @@ pub fn part_format(part: &str) -> u32 {
     if part == "notes" && tests::BEFORE_NEVER.with(std::cell::Cell::get) {
         return 1;
     }
+    #[cfg(test)]
+    if part == "settings" && tests::SETTINGS_BEFORE_3.with(std::cell::Cell::get) {
+        return 2;
+    }
     match part {
         "settings" => SETTINGS_FORMAT,
         "time" | "projects" => 2,
@@ -12194,6 +12198,10 @@ mod tests {
         /// (0.1.0 up to 72e996b7): the notes read in format 1 only
         /// (`part_format`), and its stores built without the setting.
         pub(super) static BEFORE_NEVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// An exchange as a Sioul before the settings' format 3 (0.5.1): the
+        /// settings read in format 2 at most (`part_format`), so that a record of
+        /// format 3 holds them (`share-newer`), as that older code does.
+        pub(super) static SETTINGS_BEFORE_3: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// A computer of its own: its folders, its name, its memory.
