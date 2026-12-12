@@ -5758,13 +5758,14 @@ impl WholeList {
     /// known replaces it; an older other value is passed over.
     fn saw_values(&mut self, c: u64, values: &BTreeMap<String, String>) {
         for (name, h) in values {
-            match self.since.get(name) {
-                Some((known, at)) if known == h => {
-                    if c < *at {
+            let seen = self.since.get(name).cloned();
+            match seen {
+                Some((known, at)) if known == *h => {
+                    if c < at {
                         self.since.insert(name.clone(), (h.clone(), c));
                     }
                 }
-                Some((_, at)) if c < *at => {}
+                Some((_, at)) if c < at => {}
                 _ => {
                     self.since.insert(name.clone(), (h.clone(), c));
                 }
