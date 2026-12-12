@@ -14,12 +14,16 @@
 #
 # - A push to main (that changes the website, the notes, the code or this
 #   workflow) builds main and publishes it with every frozen version, as kept.
-# - A tag vX.Y.Z freezes that version first (job "freeze"), then publishes
-#   main with it. A version already frozen is never built again: nothing here
-#   removes or rewrites one.
+# - A tag vX.Y.Z freezes that version (job "freeze"), then starts this
+#   workflow on main, which publishes main with it: the environment
+#   github-pages takes deployments from main alone, and refused every tag's
+#   ("Tag v0.5.1 is not allowed to deploy to github-pages"). A version already
+#   frozen is never built again: nothing here removes or rewrites one.
 # - By hand (Actions, "Publish the website", "Run workflow"): main alone, or,
 #   with a tag named (v0.1.0), that version frozen first, for a version
 #   published before the site had versions.
+# - By hand on another branch: the site is built, checked and kept as the
+#   run's artifact github-pages (to download and measure), never published.
 #
 # The site's weight (website/sitesize.py): GitHub Pages refuses a site over
 # 1 GB and gives a publication ten minutes. A frozen version is published as
@@ -62,9 +66,10 @@ permissions:
   pages: write
   id-token: write
 
-# One publication at a time; one that started is let finish.
+# One publication at a time; one that started is let finish. Another
+# branch's run publishes nothing, and has a group of its own.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref_type == 'branch' && github.ref_name != github.event.repository.default_branch && github.ref_name || 'main' }}
   cancel-in-progress: false
 
 jobs:
@@ -78,6 +83,8 @@ jobs:
     permissions:
       # To add the version's folder to the branch website-versions.
       contents: write
+      # To start this workflow on main once the version is frozen.
+      actions: write
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
     steps:
@@ -151,11 +158,23 @@ jobs:
           git commit --quiet -m "The guide of Sioul $VERSION, frozen from tag v$VERSION."
           git push origin HEAD:website-versions
 
+      # A tag's run may not deploy (the environment github-pages takes main
+      # alone): main's own run publishes the version just frozen.
+      - name: Main published with it
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$MAIN"
+          echo "::notice title=Published by main's run::This tag's version is frozen; the run of \"Publish the website\" just started on $MAIN publishes it."
+
   build:
     name: Build the site
-    # After a version is frozen, or at once when none is; never after a freeze that failed.
+    # After a version is frozen, or at once when none is; never after a freeze
+    # that failed, and not on a tag: main's run, which the freeze starts, publishes it.
     needs: freeze
-    if: ${{ !cancelled() && (needs.freeze.result == 'success' || needs.freeze.result == 'skipped') }}
+    if: ${{ !cancelled() && github.ref_type != 'tag' && (needs.freeze.result == 'success' || needs.freeze.result == 'skipped') }}
     # The system build.yml builds the window on: its Qt and its packages are known to work there.
     runs-on: ubuntu-24.04
     # A first run builds every crate the docs need (a few cached ones after);
@@ -310,7 +329,9 @@ jobs:
     name: Publish it
     needs: build
     # Said outright: a freeze skipped above the build would skip this too.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # main alone: another branch's run is a trial, its site kept as the
+    # run's artifact (the environment github-pages refuses it anyway).
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
