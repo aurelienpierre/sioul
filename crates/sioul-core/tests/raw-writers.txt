@@ -561,6 +561,12 @@ sioul-core/src/languages.rs	mark_offered	1	crate::filelock::replace(path, text.a
 sioul-core/src/letters.rs	save_text	1	crate::files::write(folder.join(format!("{id}.txt")), text)
 sioul-core/src/letters.rs	file_away	1	crate::files::rename(&from, &target)
 sioul-core/src/letters.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
+# sioul-core/src/letters.rs: a letter's scan moved to its state's and its folder's place, with its source and signature beside it (the letters' folder): no item.
+sioul-core/src/letters.rs	move_file	1	crate::files::rename(from, to)
+# sioul-core/src/letter/written.rs: a written letter's source and PDF side by side in the letters' folder, and its signature taken out when it goes back to draft: no item.
+sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
+sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)
+sioul-core/src/letter/written.rs	back_to_draft	1	crate::files::remove_file(&signature)
 
 # sioul-core/src/links.rs: the links between things (a file of its own): no item.
 sioul-core/src/links.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)
@@ -1334,3 +1340,14 @@ sioul-core/src/bookmarks/mod.rs	export	1	crate::files::write(place.join(door::na
 # sioul-learn/src/lib.rs: fastText's model, written in the cache's learning folder, then through the store's door (data/spam): no item.
 sioul-learn/src/lib.rs	save_language	1	crate::files::remove_file(&plain)
 sioul-learn/src/lib.rs	save_language	1	crate::files::write_whole(&target, &target.with_extension("bin.new"), saved?)
+
+# sioul-app/src/writing.rs: the letter editor's previews in the cache, written, and the older ones pruned (cache): no item.
+sioul-app/src/writing.rs	preview	1	crate::files::write(&path, &rendered.pdf)
+sioul-app/src/writing.rs	prune	1	crate::files::remove_file(&path)
+
+# sioul-cli/src/letter.rs: `sioul letter render`, the PDF written where the person asked: no item.
+sioul-cli/src/letter.rs	run	1	crate::files::write(&out, &rendered.pdf)
+
+# sioul-cli/src/mcp/filing.rs: a file an agent files, as a paper (its source removed once the copy is whole) or as a letter (its scan placed in the letters' folder): no item.
+sioul-cli/src/mcp/filing.rs	add_paper	1	crate::files::remove_file(source)
+sioul-cli/src/mcp/filing.rs	add_letter	1	sioul_core::filelock::place_new(&source, &all.docs.folder, &names, false)
