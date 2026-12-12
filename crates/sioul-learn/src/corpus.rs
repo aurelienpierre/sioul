@@ -365,13 +365,13 @@ pub struct Place {
 }
 
 /// Whether a folder's mail enters the corpus: not the trash, drafts or what
-/// you sent, nor the folder of forged mail (`Role::Forged`: a fake teaches
-/// the filter the words of the genuine mail it copies, as spam or as ham;
-/// docs/spam-filter.md, "Forged mail"); Gmail's All Mail (`gmail`: the server is Gmail's, X-GM-EXT-1),
+/// you sent; the folder of forged mail is recorded (`Role::Forged`), so that
+/// the labels leave its messages out wherever else a copy of them was
+/// recorded before they moved (`labels::decide`); Gmail's All Mail (`gmail`: the server is Gmail's, X-GM-EXT-1),
 /// for the mail Gmail keeps only there; never another server's \All folder.
 pub fn kept(folder: &Folder, gmail: bool) -> bool {
     match folder.role {
-        Role::Trash | Role::Drafts | Role::Sent | Role::Forged => false,
+        Role::Trash | Role::Drafts | Role::Sent => false,
         Role::All => gmail,
         _ => true,
     }
@@ -1323,7 +1323,7 @@ async fn to_come(account: &Account, password: &str, dirs: &Dirs) -> Result<u64, 
     let mut session = imap::open(&Server::of(account)?, password).await?;
     let gmail = is_gmail(&mut session).await;
     let mut total = 0u64;
-    let listed = sioul_sync::mailbox::list(&mut session).await;
+    let listed = sioul_sync::mailbox::list(&mut session).await.map(|l| sioul_core::folders::with_forged(l, account.forged_folder.as_deref()));
     for folder in listed.iter().flatten().filter(|f| kept(f, gmail)) {
         let Ok(Ok(status)) = imap::within(COMMAND, session.status(&folder.name, "(MESSAGES UIDVALIDITY)")).await else { continue };
         let known = state.folders.get(&folder.name).filter(|f| status.uid_validity == Some(f.uidvalidity)).map_or(0, |f| read_ranges(&f.done).len() + read_ranges(&f.skipped).len());
@@ -1588,7 +1588,8 @@ async fn update_folders(
 ) -> Result<(), Stop> {
     let state_path = dir.join("state.toml");
     let mut state = AccountState::load(&state_path);
-    let listed = sioul_sync::mailbox::list(session).await?;
+    // The folder chosen for forged mail, marked as every sync marks it.
+    let listed = sioul_core::folders::with_forged(sioul_sync::mailbox::list(session).await?, account.forged_folder.as_deref());
     for folder in reading_order(&listed, gmail) {
         if cancel.cancelled() {
             update.cancelled = true;
@@ -2810,6 +2811,10 @@ mod tests {
             for (name, role) in [("Trash", Role::Trash), ("Drafts", Role::Drafts), ("Sent", Role::Sent)] {
                 assert!(!kept(&folder(name, Some("/"), Some(role)), gmail), "{name}");
             }
+            // The folder of forged mail is recorded: its messages' ids leave their other copies out of the labels.
+            let forged = sioul_core::folders::with_forged(vec![folder("Usurpations", Some("/"), None)], Some("Usurpations"));
+            assert_eq!(forged[0].role, Role::Forged);
+            assert!(kept(&forged[0], gmail));
         }
         // All Mail: Gmail's, where archived mail is, read; another server's \All, whose contents are its own, left out.
         let all = folder("[Gmail]/All Mail", Some("/"), Some(Role::All));
