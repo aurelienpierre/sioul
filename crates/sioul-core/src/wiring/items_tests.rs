@@ -267,7 +267,8 @@ fn deleted_item_memory_keeps_project_and_contact_provenance() {
 /// An AI agent's rule acts only on what agents may see, whatever its
 /// conditions say (review of the branch mcp-fix, 8 December 2026): held by
 /// "project is housing" with housing open, it leaves alone a task also in
-/// the closed project "taxes" and a health errand in housing, which the
+/// the closed project "taxes", and a health errand in housing while the
+/// person's own health is closed to agents (12 December 2026), which the
 /// same rule written by the person acts on.
 #[test]
 fn an_agents_rule_acts_only_on_what_agents_may_see() {
@@ -286,7 +287,7 @@ fn an_agents_rule_acts_only_on_what_agents_may_see() {
         task("t-tagged", "Write to the health insurer", "CATEGORIES:health\r\nREFID:housing\r\n"),
     ];
     assert_eq!(items[1].projects.len(), 2, "{:?}", items[1].projects);
-    let ran = |by: &str| {
+    let ran = |by: &str, own_health: bool| {
         let mut rules = Rules::default();
         rules.rules = vec![Rule { by: by.into(), ..rule("r-due", "task", "comes-due", vec![condition("project", "is", &["housing"])], ("none", "tell"), &[("level", "quiet")]) }];
         let mut config = crate::config::Config::default();
@@ -295,14 +296,18 @@ fn an_agents_rule_acts_only_on_what_agents_may_see() {
         }
         let mut engine = Engine::of(&config, "desk", &noon(), rules, None, crate::porch::Senders::default(), Vec::new());
         engine.rules.open_to_agents = ["housing".to_string()].into();
-        engine.place = engine::Place { device: "desk".into(), acts: dir.join(format!("{by}-acts")), ties: dir.join(format!("{by}-links.toml")), topics: dir.join("topics") };
+        engine.rules.own_health_to_agents = own_health;
+        let at = format!("{by}-{own_health}");
+        engine.place = engine::Place { device: "desk".into(), acts: dir.join(format!("{at}-acts")), ties: dir.join(format!("{at}-links.toml")), topics: dir.join("topics") };
         engine.tells_here = true;
-        let out = engine.on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join(format!("{by}-memory.json"))), &Translator::new("en"));
+        let out = engine.on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join(format!("{at}-memory.json"))), &Translator::new("en"));
         let mut objects: Vec<String> = out.done.iter().map(|d| d.act.object.clone()).collect();
         objects.sort();
         objects
     };
-    assert_eq!(ran(""), ["sioul:task/t-both", "sioul:task/t-errand", "sioul:task/t-rent", "sioul:task/t-tagged"], "the person's rule: every task its condition holds for");
-    assert_eq!(ran(crate::wiring::store::BY_AGENT), ["sioul:task/t-rent", "sioul:task/t-tagged"], "an agent's rule: never a closed project's task, never an errand Sioul made");
+    assert_eq!(ran("", false), ["sioul:task/t-both", "sioul:task/t-errand", "sioul:task/t-rent", "sioul:task/t-tagged"], "the person's rule: every task its condition holds for");
+    assert_eq!(ran(crate::wiring::store::BY_AGENT, false), ["sioul:task/t-rent", "sioul:task/t-tagged"], "an agent's rule: never a closed project's task, never an errand Sioul made while the person's own health is closed");
+    // The person's own health open to agents (12 December 2026): the errand too, never a closed project's task.
+    assert_eq!(ran(crate::wiring::store::BY_AGENT, true), ["sioul:task/t-errand", "sioul:task/t-rent", "sioul:task/t-tagged"], "an agent's rule, the person's health open");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -127,7 +127,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Whether it is health's: never named on the timeline, never given to an agent.
+    /// Whether it is health's: never named on the timeline, given to an agent
+    /// only while the person's own health is open to agents (`ForAgents::of`).
     pub fn is_health(self) -> bool {
         matches!(self, Kind::Meal | Kind::Nap | Kind::Night | Kind::Dose)
     }
@@ -297,7 +298,9 @@ pub enum Move {
 pub enum Privacy {
     /// Under each project's consent, for agents.
     Admin,
-    /// Never beyond the window: meals, naps, the night, doses, errands.
+    /// Meals, naps, the night, doses, errands, a prescription's dates: never
+    /// named on the timeline; to an agent only while the person's own health
+    /// is open to agents (`ForAgents::of`).
     Health,
     /// Your hours and the time kept for you: never beyond the window.
     Frame,
@@ -642,18 +645,22 @@ pub fn days_off(days_off: &crate::vacations::DaysOff) -> Vec<Item> {
 pub struct ForAgents(Vec<Item>);
 
 impl ForAgents {
-    /// Every health and frame item left out (meals, naps, the night, doses,
-    /// errands, your hours, the time kept for you), then what consent keeps
-    /// back (`allows`: false for an item an agent may not see); each item's
-    /// line and spoken name emptied, which Rust words from other things'
-    /// titles, but a date's line, its kind's words and the time left
-    /// (`dated::item`: "Notice day · four days left"). With how many things
-    /// consent kept back: distinct owners (a task's step, its block and its
-    /// date count once), never a health item.
-    pub fn of(items: Vec<Item>, allows: impl Fn(&Item) -> bool) -> (ForAgents, usize) {
+    /// Every frame item left out (your hours, the time kept for you), and
+    /// every health item (meals, naps, the night, doses, errands, a
+    /// prescription's dates) unless the person's own health is open to
+    /// agents (`own_health`: `persons::Persons::own_health_open`, open unless
+    /// closed on their own card, the owner's decision of 12 December 2026);
+    /// then what consent keeps back (`allows`: false for an item an agent may
+    /// not see); each item's line and spoken name emptied, which Rust words
+    /// from other things' titles, but a date's line, its kind's words and the
+    /// time left (`dated::item`: "Notice day · four days left"). With how many
+    /// things consent kept back: distinct owners (a task's step, its block and
+    /// its date count once), never a health item left out by the switch.
+    pub fn of(items: Vec<Item>, own_health: bool, allows: impl Fn(&Item) -> bool) -> (ForAgents, usize) {
         let mut kept_back = std::collections::BTreeSet::new();
         let mut out = Vec::new();
-        for mut item in items.into_iter().filter(|item| item.privacy == Privacy::Admin && !item.kind.is_health()) {
+        let health = |item: &Item| item.privacy == Privacy::Health || item.kind.is_health();
+        for mut item in items.into_iter().filter(|item| item.privacy != Privacy::Frame && (own_health || !health(item))) {
             if !allows(&item) {
                 kept_back.insert(if item.owner.is_empty() { item.address.clone() } else { item.owner.clone() });
                 continue;
@@ -1709,13 +1716,19 @@ mod tests {
         let dated = |key: &str| crate::dated::item(&crate::dated::Dated { kind: crate::dated::Kind::Task, key: key.into(), address: format!("sioul:task/{key}"), title: "Form".into(), date: day("2026-10-09"), at: None }, date, &tr);
         items.push(dated("open"));
         items.push(dated("closed"));
-        let (agents, kept) = ForAgents::of(items, |item| item.owner != "closed");
+        let (agents, kept) = ForAgents::of(items.clone(), false, |item| item.owner != "closed");
         let given: Vec<(&str, Kind)> = agents.items().iter().map(|i| (i.owner.as_str(), i.kind)).collect();
         assert_eq!(given, vec![("open", Kind::Step), ("open", Kind::Dated)]);
         assert_eq!(kept, 1, "the closed task's laid step, its unlaid part and its date count once");
         assert!(agents.items().iter().filter(|i| i.kind != Kind::Dated).all(|i| i.line.is_empty() && i.said.is_empty()));
         let date_line = &agents.items()[1].line;
         assert!(date_line.contains("four days left"), "{date_line}");
+        // The person's own health open to agents (12 December 2026): the meal comes, the
+        // frame (the time kept for you) never, consent counted as before.
+        let (agents, kept) = ForAgents::of(items, true, |item| item.owner != "closed");
+        let given: Vec<Kind> = agents.items().iter().map(|i| i.kind).collect();
+        assert_eq!(given, vec![Kind::Step, Kind::Meal, Kind::Dated], "{given:?}");
+        assert_eq!(kept, 1);
     }
 
     /// The days off: one item from their first day to their last, named by their label.
