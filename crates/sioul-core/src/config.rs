@@ -4951,7 +4951,7 @@ mod tests {
         let dir = crate::config::state_dir().join(format!("horizons-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
-        let before = "# mine\nformat = 4\n\n[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"link\"\nname = \"By link\"\nagendas = [\"cloud/personal\"]\nrounding = 15\nhorizon = 14\nclosing = false\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"cloud/personal\"]\nrounding = 0\nhorizon = 60\nclosing = false\n\n[[agenda.availabilities]]\nid = \"long\"\nname = \"Long\"\nagendas = [\"cloud/personal\"]\nhorizon = 366\n";
+        let before = "# mine\nlanguage = \"en\"\nformat = 4\n\n[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"link\"\nname = \"By link\"\nagendas = [\"cloud/personal\"]\nrounding = 15\nhorizon = 14\nclosing = false\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"cloud/personal\"]\nrounding = 0\nhorizon = 60\nclosing = false\n\n[[agenda.availabilities]]\nid = \"long\"\nname = \"Long\"\nagendas = [\"cloud/personal\"]\nhorizon = 366\n";
         std::fs::write(&path, before).unwrap();
         assert_eq!(format_at(&path), 4);
         assert!(migrate_horizons(&path, format_at(&path)).unwrap());
@@ -4959,7 +4959,7 @@ mod tests {
         let horizons: Vec<u32> = config.agenda.availabilities.iter().map(|a| a.horizon).collect();
         assert_eq!(horizons, [365, 365, 366]);
         assert_eq!((config.format, config.agenda.between, config.agenda.availabilities[0].rounding), (Some(FORMAT), Some(5), 15), "nothing else moved");
-        assert!(std::fs::read_to_string(&path).unwrap().starts_with("# mine"));
+        assert!(std::fs::read_to_string(&path).unwrap().starts_with("# mine\nlanguage = \"en\"\n"), "the file's own lines kept");
         // Once: shortened since by the person, it stays.
         let shortened = std::fs::read_to_string(&path).unwrap().replacen("horizon = 365", "horizon = 30", 1);
         std::fs::write(&path, &shortened).unwrap();
