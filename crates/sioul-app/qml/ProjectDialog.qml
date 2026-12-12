@@ -3,10 +3,9 @@
 
 // A project: its name, and for work done for someone, who it is for, what
 // an hour costs and which budget its invoices are expected in; what it is
-// for, by the switches used everywhere and two more of its own
-// (AreaSwitches.qml: work, your admin, personal, creative, leisure; nothing
-// ticked, none, whatever its client, docs/areas.md); where it stands (open,
-// waiting, closed, archived); for a new one,
+// for, by three switches (AreaSwitches.qml: work, your admin, personal, your
+// own time; nothing ticked, none, whatever its client, docs/areas.md); where
+// it stands (open, waiting, closed, archived); for a new one,
 // whether AI agents may read it and add to it (closed until opened,
 // docs/ai.md), changed afterwards on its page alone.
 
@@ -23,7 +22,7 @@ SafeDialog {
     required property var theme
     property string projectId: ""
     property string problem: ""
-    // What it is for, its kinds as the form shows them ("work+creative"); "" for unsaid: none, client or not.
+    // What it is for, its kinds as the form shows them ("work+personal"); "" for unsaid: none, client or not.
     property string area: ""
     readonly property var budgets: dialog.sioul.budgets ? JSON.parse(dialog.sioul.budgets).choices || [] : []
     // Where it stands (`projects::State`): a word no Sioul knows reads as closed, its state.
@@ -179,7 +178,7 @@ SafeDialog {
                 objectName: "projectArea"
                 Layout.fillWidth: true
                 sioul: dialog.sioul
-                kinds: ["work", "admin", "personal", "creative", "leisure"]
+                kinds: ["work", "admin", "personal"]
                 value: dialog.area
                 onPicked: value => dialog.area = value
             }

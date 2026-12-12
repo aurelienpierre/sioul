@@ -525,12 +525,12 @@ mod tests {
     fn a_stretch_of_time_is_for_its_project_s_area() {
         use crate::areas::{Area, TaskAreas};
         let entry = |project: &str, task: &str| Entry { key: String::new(), start: 0, day: Date::ZERO, minutes: 30, project: project.into(), task: task.into(), title: String::new(), note: String::new(), billable: false, invoice: String::new() };
-        let projects = [Project { id: "garden".into(), area: Some("leisure".into()), ..Project::default() }, Project { id: "lumen".into(), client: Some("Studio Lumen".into()), ..Project::default() }];
+        let projects = [Project { id: "garden".into(), area: Some("personal".into()), ..Project::default() }, Project { id: "lumen".into(), client: Some("Studio Lumen".into()), ..Project::default() }];
         let tasks = [Task { uid: "report".into(), categories: vec!["Travail".into()], ..Task::default() }, Task { uid: "forms".into(), ..Task::default() }];
         let areas = TaskAreas { work_categories: vec!["travail".into()], ..TaskAreas::usual() };
         let stretches = StretchAreas::of(&projects, &tasks, &areas);
         let of = |e: Entry| stretches.area_of(&e);
-        assert_eq!(of(entry("garden", "report")), Some(Area::LEISURE), "its project's, before its task's");
+        assert_eq!(of(entry("garden", "report")), Some(Area::PERSONAL), "its project's, before its task's");
         assert_eq!(of(entry("lumen", "")), None, "a client's project that says nothing, with no open task: none, its client aside");
         assert_eq!(of(entry("", "report")), Some(Area::WORK), "no project: its task's");
         assert_eq!(of(entry("", "forms")), Some(Area::ALL), "in no project, saying nothing: every area (B67)");

@@ -345,6 +345,16 @@ Item {
             form.close()
         }
 
+        // Three kinds (12 December 2026): work, your admin, personal.
+        function test_the_form_offers_three_kinds() {
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const form = page.editOpen()
+            tryVerify(() => form.opened)
+            compare(named(page, "projectArea").kinds, ["work", "admin", "personal"])
+            form.close()
+        }
+
         // Closed and archived projects leave the default view, one choice away each; the
         // search finds every project, whatever its state and the areas ticked.
         function test_closed_and_archived_are_one_choice_away_and_searched() {

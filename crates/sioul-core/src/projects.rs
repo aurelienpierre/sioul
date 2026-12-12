@@ -349,35 +349,107 @@ pub fn put_state_back(file: &Path, project_id: &str, was: &StateWas) -> Result<(
 }
 
 /// What a project's record says it is for (its `area`), whatever its
-/// client: the areas' words, `personal` (admin and leisure: your own time)
-/// and `creative` (leisure's time, unless work is said too:
-/// `areas::Area::parse`); none when unsaid, or in words no Sioul reads.
+/// client: its kinds (`area_words`: work, admin, personal, the older
+/// creative and leisure read as personal) as the hours' areas
+/// (`areas::Area::parse`): work's, admin's, and personal as admin and
+/// leisure, your own time; none when unsaid, or in words no Sioul reads.
 pub fn form_area(area: Option<&str>) -> Option<Area> {
-    Area::parse(area.map(str::trim)?)
+    Area::parse(&area_words(area))
 }
 
 /// The kinds a project's form offers, in its order (`AreaSwitches.qml`'s
-/// `kinds` for a project): work, your admin, personal, creative, leisure.
-pub const KINDS: [&str; 5] = ["work", "admin", "personal", "creative", "leisure"];
+/// `kinds` for a project): work, your admin, personal. Creative and leisure,
+/// offered until 12 December 2026, read as personal (`kind_of`) and are
+/// written so at the file's next write (`kinds_migrated`).
+pub const KINDS: [&str; 3] = ["work", "admin", "personal"];
+
+/// A word of a project's `area` as its kind (`KINDS`), French and older
+/// words read as theirs: "creative", "leisure" and their words as personal;
+/// "mixed" as itself (work and admin); none for a word no Sioul reads.
+fn kind_of(word: &str) -> Option<&'static str> {
+    match word.trim().to_lowercase().as_str() {
+        "work" | "travail" | "pro" => Some("work"),
+        "admin" | "démarches" | "demarches" => Some("admin"),
+        "personal" | "perso" | "personnel" => Some("personal"),
+        // Kinds of their own until 12 December 2026: one personal kind now, your own time.
+        "creative" | "créatif" | "creatif" | "créative" | "artistic" | "artistique" | "leisure" | "loisirs" | "fun" | "rest" => Some("personal"),
+        "mixed" => Some("mixed"),
+        _ => None,
+    }
+}
 
 /// A project's words as its form shows them: the kinds it says
-/// (`KINDS`, in their order, French and older words read as theirs), joined
-/// by "+"; "" for none, or for words no Sioul reads.
+/// (`KINDS`, in their order, French and older words read as theirs:
+/// `kind_of`), joined by "+"; "" for none, or for words no Sioul reads.
 pub fn area_words(area: Option<&str>) -> String {
-    let said: Vec<String> = area.unwrap_or_default().split(['+', ',', ' ', '/']).map(|w| w.trim().to_lowercase()).filter(|w| !w.is_empty()).collect();
-    let kind_of = |word: &str| -> Option<&'static str> {
-        match word {
-            "work" | "travail" | "pro" => Some("work"),
-            "admin" | "démarches" | "demarches" => Some("admin"),
-            "personal" | "perso" | "personnel" => Some("personal"),
-            "creative" | "créatif" | "creatif" | "créative" | "artistic" | "artistique" => Some("creative"),
-            "leisure" | "loisirs" | "fun" | "rest" => Some("leisure"),
-            "mixed" => Some("mixed"),
-            _ => None,
-        }
-    };
-    let found: Vec<&str> = said.iter().filter_map(|w| kind_of(w)).collect();
+    let found: Vec<&str> = area.unwrap_or_default().split(['+', ',', ' ', '/']).filter_map(kind_of).collect();
     KINDS.iter().filter(|k| found.contains(k) || (found.contains(&"mixed") && (**k == "work" || **k == "admin"))).copied().collect::<Vec<_>>().join("+")
+}
+
+/// Whether a word of an `area` is one of the kinds left on 12 December
+/// 2026 (creative, leisure and their words), which read as personal.
+fn is_former_kind(word: &str) -> bool {
+    kind_of(word) == Some("personal") && !matches!(word.trim().to_lowercase().as_str(), "personal" | "perso" | "personnel")
+}
+
+/// An `area` with the kinds left on 12 December 2026 written as personal
+/// ("admin+leisure" → "admin+personal", "creative" → "personal"), each
+/// other word kept as written, in its place, once; none when it holds none
+/// of them. The hours it reads as do not change for a combined value with
+/// admin (personal is admin and leisure); a lone creative or leisure, read
+/// as personal since, comes in admin's hours too.
+pub fn kind_migrated(area: &str) -> Option<String> {
+    let words: Vec<&str> = area.split(['+', ',', ' ', '/']).map(str::trim).filter(|w| !w.is_empty()).collect();
+    if !words.iter().any(|w| is_former_kind(w)) {
+        return None;
+    }
+    let mut out: Vec<String> = Vec::new();
+    for word in words {
+        let word = if is_former_kind(word) { "personal".to_string() } else { word.to_string() };
+        if !out.iter().any(|w| w.eq_ignore_ascii_case(&word) || (kind_of(w) == Some("personal") && word == "personal")) {
+            out.push(word);
+        }
+    }
+    Some(out.join("+"))
+}
+
+/// Every project's `area` in a file with the kinds left on 12 December
+/// 2026 written as personal (`kind_migrated`), in place; the projects whose
+/// `area` changed, by id. Done at each write of the file (`write_doc`), so
+/// that it travels with a change the person made and every device reads the
+/// same kinds; a device still on an older Sioul reads personal as admin and
+/// leisure, as it always did.
+fn kinds_migrated(doc: &mut DocumentMut) -> Vec<String> {
+    let mut changed = Vec::new();
+    for name in [TABLE, OLD_TABLE] {
+        let Some(list) = doc.get_mut(name).and_then(Item::as_array_of_tables_mut) else { continue };
+        for table in list.iter_mut() {
+            let Some(new) = table.get("area").and_then(Item::as_str).and_then(kind_migrated) else { continue };
+            changed.push(id_of(table).unwrap_or_default().to_string());
+            // Its comment on the same line, and its spacing, kept.
+            if let Some(value) = table.get_mut("area").and_then(Item::as_value_mut) {
+                let decor = value.decor().clone();
+                let mut written = toml_edit::Value::from(new);
+                *written.decor_mut() = decor;
+                *value = written;
+            }
+        }
+    }
+    changed
+}
+
+/// The projects' file with the kinds left on 12 December 2026 written as
+/// personal (`kinds_migrated`), at once: the projects whose `area` changed,
+/// by id; nothing written when none did.
+pub fn migrate_kinds(file: &Path) -> Result<Vec<String>, String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let changed = kinds_migrated(&mut doc);
+        if !changed.is_empty() {
+            write_doc(file, &doc)?;
+        }
+        Ok(changed)
+    })
 }
 
 /// What a record's `area` becomes when its form says `asked` (its kinds,
@@ -475,10 +547,14 @@ fn read_doc(file: &Path, missing_empty: bool) -> Result<DocumentMut, String> {
     text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))
 }
 
-/// Writes the file whole, through a file beside it, so that it is never half written.
+/// Writes the file whole, through a file beside it, so that it is never half
+/// written; the kinds left on 12 December 2026 written as personal on the
+/// way (`kinds_migrated`).
 fn write_doc(file: &Path, doc: &DocumentMut) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", file.display());
     let temporary = file.with_extension("toml.new");
+    let mut doc = doc.clone();
+    kinds_migrated(&mut doc);
     crate::files::write_whole(file, &temporary, doc.to_string()).map_err(fail)?;
     crate::changes::said(crate::changes::Kind::Projects);
     Ok(())
@@ -1400,8 +1476,9 @@ mod tests {
     /// A project is what its record says, whatever its client (decided
     /// 3 December 2026): unsaid, none, with a client or without; its tasks
     /// then come by what they say themselves, any hours when they say
-    /// nothing, never admin by default; personal is admin and leisure,
-    /// creative leisure's hours unless work is said too. The form shows the
+    /// nothing, never admin by default; personal is admin and leisure, and
+    /// so are creative and leisure, kinds of their own until 12 December
+    /// 2026 (`creative_and_leisure_become_personal`). The form shows the
     /// record's kinds and writes only what was changed; a word no Sioul
     /// reads stays.
     #[test]
@@ -1415,28 +1492,30 @@ mod tests {
         assert_eq!(of("garden").area_of(), Some(Area::PERSONAL));
         assert_eq!(of("lumen").area_of(), None, "a client's, unsaid: none, never work by its client");
         assert_eq!(of("taxes").area_of(), None, "unsaid without a client: none, never admin");
-        assert_eq!(of("choir").area_of(), Some(Area::WORK.with(Area::LEISURE)));
+        assert_eq!(of("choir").area_of(), Some(Area::ALL), "leisure is personal now: admin and leisure");
         assert_eq!(of("atelier").area_of(), Some(Area::PERSONAL), "what it says beside a client: its own words alone");
-        assert_eq!(of("paintings").area_of(), Some(Area::LEISURE), "creative: leisure's hours");
+        assert_eq!(of("paintings").area_of(), Some(Area::PERSONAL), "creative: personal now");
         assert_eq!(of("later").area_of(), None);
         // Its tasks: what it says; unsaid, by what they say, else any hours, never admin by default.
         let areas = TaskAreas::of_config(&crate::config::Config::default(), &store().projects);
         let of_task = |project: &str| areas.of(&crate::tasks::Task { projects: vec![project.to_string()], ..crate::tasks::Task::default() });
-        assert_eq!((of_task("garden"), of_task("lumen"), of_task("taxes"), of_task("choir"), of_task("paintings")), (Area::PERSONAL, Area::ALL, Area::ALL, Area::WORK.with(Area::LEISURE), Area::LEISURE));
+        assert_eq!((of_task("garden"), of_task("lumen"), of_task("taxes"), of_task("choir"), of_task("paintings")), (Area::PERSONAL, Area::ALL, Area::ALL, Area::ALL, Area::PERSONAL));
         assert_eq!(of_task(""), Area::ALL, "a task in no project that says nothing: every area (B67, 4 December 2026)");
         // The form's view of it, and saves.
         let form = |id: &str| ProjectEdit::of(&of(id));
         let area_in = |id: &str| store().get(id).unwrap().area.clone();
-        assert_eq!((form("garden").area, form("atelier").area, form("taxes").area, form("later").area, form("paintings").area), ("personal".to_string(), "personal".to_string(), String::new(), String::new(), "creative".to_string()));
+        assert_eq!((form("garden").area, form("atelier").area, form("taxes").area, form("later").area, form("paintings").area), ("personal".to_string(), "personal".to_string(), String::new(), String::new(), "personal".to_string()));
         let save = |id: &str, area: &str| save_project(&file, id, &ProjectEdit { area: area.into(), ..form(id) }).unwrap();
         save("garden", "personal");
         save("later", "");
         assert_eq!((area_in("garden"), area_in("later")), (Some("personal".into()), Some("someday".into())), "saved as shown: every word stays, one this Sioul does not read too");
         save("garden", "leisure+creative");
-        assert_eq!(area_in("garden"), Some("creative+leisure".into()), "the kinds ticked, in their order");
+        assert_eq!(area_in("garden"), Some("personal".into()), "the former kinds are personal: nothing changed, nothing written");
+        save("garden", "personal+work");
+        assert_eq!(area_in("garden"), Some("work+personal".into()), "the kinds ticked, in their order");
         save("taxes", "admin");
         save("lumen", "work+creative");
-        assert_eq!((area_in("taxes"), of("lumen").area_of()), (Some("admin".into()), Some(Area::WORK.with(Area::LEISURE))));
+        assert_eq!((area_in("taxes"), area_in("lumen"), of("lumen").area_of()), (Some("admin".into()), Some("work+personal".into()), Some(Area::ALL)));
         // A client added or taken out rewrites nothing.
         save_project(&file, "taxes", &ProjectEdit { kind: "project".into(), client: "Office".into(), ..form("taxes") }).unwrap();
         assert_eq!(area_in("taxes"), Some("admin".into()));
@@ -1444,7 +1523,7 @@ mod tests {
         assert_eq!((area_in("garden"), of("garden").area_of()), (None, None), "nothing ticked: unsaid");
         save("later", "someday");
         assert_eq!(area_in("later"), Some("someday".into()), "a word no Sioul reads is never written, nor taken out");
-        assert_eq!(area_words(Some("Travail, créatif")), "work+creative");
+        assert_eq!(area_words(Some("Travail, créatif")), "work+personal");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1552,6 +1631,37 @@ mod tests {
         assert!(store.route(&answer).is_empty());
         store.projects[0].status = Some("waiting".into());
         assert_eq!(store.route(&answer).first().map(|r| r.project.id.as_str()), Some("taxes"), "waiting is current: it takes mail");
+    }
+
+    /// Three kinds (12 December 2026): work, admin, personal. Creative and
+    /// leisure, and their words, read as personal (admin and leisure's
+    /// hours), and are written so at the file's next write, every other word
+    /// kept in its place; a combined value keeps its other parts.
+    #[test]
+    fn creative_and_leisure_become_personal() {
+        use crate::areas::Area;
+        assert_eq!(KINDS, ["work", "admin", "personal"]);
+        for (was, now) in [("creative", Some("personal")), ("leisure", Some("personal")), ("admin+leisure", Some("admin+personal")), ("work+creative", Some("work+personal")), ("creative+leisure", Some("personal")), ("personal+loisirs", Some("personal")), ("Travail, créatif", Some("Travail+personal")), ("leisure+someday", Some("personal+someday")), ("work", None), ("personal", None), ("someday", None), ("", None)] {
+            assert_eq!(kind_migrated(was).as_deref(), now, "{was}");
+        }
+        assert_eq!((area_words(Some("creative")), area_words(Some("admin+leisure")), area_words(Some("fun")), area_words(Some("mixed"))), ("personal".into(), "admin+personal".into(), "personal".into(), "work+admin".into()));
+        assert_eq!((form_area(Some("creative")), form_area(Some("leisure")), form_area(Some("admin+leisure")), form_area(Some("work"))), (Some(Area::PERSONAL), Some(Area::PERSONAL), Some(Area::PERSONAL), Some(Area::WORK)));
+        let dir = scratch("project-kinds");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "# Mine.\n[[project]]\nid = \"paintings\"\ntitle = \"Paintings\"\narea = \"creative\"\n\n[[case]]\nid = \"choir\"\ntitle = \"Choir\"\narea = \"admin+leisure\" # Tuesdays\n\n[[project]]\nid = \"later\"\ntitle = \"Later\"\narea = \"someday\"\n").unwrap();
+        // Read as personal before anything is written.
+        assert_eq!(ProjectStore::load(&dir).unwrap().get("paintings").unwrap().area_of(), Some(Area::PERSONAL));
+        assert_eq!(migrate_kinds(&file).unwrap(), ["paintings", "choir"]);
+        let area = |id: &str| ProjectStore::load(&dir).unwrap().get(id).unwrap().area.clone();
+        assert_eq!((area("paintings"), area("choir"), area("later")), (Some("personal".into()), Some("admin+personal".into()), Some("someday".into())));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("# Tuesdays"), "in place, comments kept");
+        assert!(migrate_kinds(&file).unwrap().is_empty(), "once");
+        // Any write carries it: an older device's "leisure" becomes personal at the next.
+        let text = std::fs::read_to_string(&file).unwrap().replace("area = \"personal\"", "area = \"leisure\"");
+        std::fs::write(&file, text).unwrap();
+        set_ai(&file, "later", true).unwrap();
+        assert_eq!(area("paintings"), Some("personal".into()));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The projects' file: a model and its route written in one step, read

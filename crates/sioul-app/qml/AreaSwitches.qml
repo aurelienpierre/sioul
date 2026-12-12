@@ -24,7 +24,7 @@ Flow {
     // One switch a line, each as wide as this: for a table's column.
     property bool stacked: false
     // The kinds offered, in their order: the three areas everywhere; a project's form
-    // adds personal and creative (decided 3 December 2026: a project is what you say it is).
+    // offers work, admin and personal (`projects::KINDS`, 12 December 2026).
     property var kinds: ["work", "admin", "leisure"]
 
     // A switch turned: every area ticked now, as written in files.
