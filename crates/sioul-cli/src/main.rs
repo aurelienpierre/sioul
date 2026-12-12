@@ -804,7 +804,8 @@ fn projects_command(s: &Session, store: Option<PathBuf>) -> Result<(), String> {
     };
     let missing = store.missing_files();
     for project in &store.projects {
-        let status = project.status.as_deref().map_or(String::new(), |st| format!(" [{}]", one_line(st)));
+        // Where it stands (`Project::state`): said unless open; archived said so, a word no Sioul knows as closed.
+        let status = Some(project.state()).filter(|st| *st != sioul_core::projects::State::Open).map_or(String::new(), |st| format!(" [{}]", st.id()));
         println!("{} · {}{status}", one_line(&project.id), one_line(&project.title));
         for file in &project.files {
             let gone = missing.iter().any(|(id, f)| id == &project.id && f == file);
