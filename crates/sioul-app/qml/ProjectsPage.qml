@@ -387,9 +387,10 @@ Item {
                     onClicked: page.open(row.modelData.id)
                     // On a touch screen, its menu at a long press, where the finger is.
                     onPressAndHold: {
+                        // Sioul's window keeps where the finger is (main.qml's menuAt); a bare window has no such place.
                         const window = row.Window.window
-                        if (window && window.menuAt !== undefined)
-                            window.menuAt = row.mapToItem(null, row.pressX, row.pressY)
+                        if (window && "menuAt" in window)
+                            window["menuAt"] = row.mapToItem(null, row.pressX, row.pressY)
                         page.menuOf(row.modelData)
                     }
                     TapHandler {

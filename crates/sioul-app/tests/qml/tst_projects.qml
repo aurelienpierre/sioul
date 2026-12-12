@@ -167,9 +167,11 @@ Item {
             shell.moment = { quiet: true, sleep: false, line: "Leisure until 22:00: what you enjoy." }
         }
 
-        // A row of the list, by its title.
+        // A row of the list, by its title, once the list has made it.
         function rowOf(page, title) {
-            return all(page, i => i.modelData !== undefined && i.modelData !== null && i.modelData.title === title && i.pressAndHold !== undefined)[0] || null
+            const find = () => all(page, i => i.modelData !== undefined && i.modelData !== null && i.modelData.title === title && i.pressAndHold !== undefined)[0] || null
+            tryVerify(() => find() !== null, 2000, "the row of " + title)
+            return find()
         }
 
         // The close dialog asked by the row menu's item `item`, `choice` for its open tasks, confirmed.
@@ -182,7 +184,10 @@ Item {
             if (choice !== "") {
                 const radio = named(page, "projectCloseTasks_" + choice)
                 verify(radio !== null && radio.visible, choice)
+                // Laid out under the first choice before it is clicked.
+                tryVerify(() => radio.y > named(page, "projectCloseTasks_leave").y, 2000, "laid out")
                 mouseClick(radio)
+                verify(radio.checked, choice + " chosen")
             }
             mouseClick(named(page, "projectCloseConfirm"))
         }
@@ -447,6 +452,7 @@ Item {
             verify(!named(page, "projectMailFold").visible, "its routes not edited")
             const reopen = named(page, "projectReopen")
             verify(reopen.visible)
+            tryVerify(() => reopen.y > 0 && reopen.height > 0, 2000, "laid out")
             mouseClick(reopen)
             compare(mock.stateCalls, [["thesis", "open", ""]])
             page.open("lumen")
