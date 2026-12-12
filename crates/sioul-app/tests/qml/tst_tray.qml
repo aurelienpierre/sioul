@@ -3,7 +3,7 @@
 
 // Sioul's icon in the tray (qml-desktop/Tray.qml): its menu holds Close the
 // work day (Work done for today) and the whole day (Day done, before sleep), each opening its sheet in the window, in
-// a short menu (the window, the two closings, Quit); a click on one of its
+// a short menu (the window, the two closings, "I'm eating now", Quit); a click on one of its
 // messages goes to the window, which opens what the notice offered (on
 // Windows, the end of work's and the night's notices: main.qml's
 // `trayMessageClicked`). On a stand-in for the window and for Sioul, which
@@ -58,6 +58,14 @@ TestCase {
         function dndToggle(on, minutes) {
             words.pressed = words.pressed.concat(["dnd " + on + " " + minutes])
         }
+        function eatNow(key) {
+            words.pressed = words.pressed.concat(["eat " + key])
+            return ""
+        }
+        function doneEating() {
+            words.pressed = words.pressed.concat(["done eating"])
+            return ""
+        }
     }
 
     Tray {
@@ -89,11 +97,29 @@ TestCase {
     }
 
     function test_the_menu_stays_short() {
-        // The window, the three states, letting everything through, the two closings, Quit: ten entries
-        // (two of the three "let everything through" shown at a time), four separators.
+        // The window, the three states, letting everything through, the two closings, "I'm eating
+        // now", Quit: eleven entries (two of the three "let everything through" shown at a time,
+        // the meal's while a meal is set), four separators.
         const entries = tray.menu.items.filter(item => !item.separator)
-        compare(entries.map(item => item.text), ["tray-hide", "reach-for-60", "reach-usual", "reach-menu-dnd", "through-quarter", "through-open", "through-stop", "review-close-work", "review-close-night", "tray-quit"])
-        compare(tray.menu.items.length, 14)
+        compare(entries.map(item => item.text), ["tray-hide", "reach-for-60", "reach-usual", "reach-menu-dnd", "through-quarter", "through-open", "through-stop", "review-close-work", "review-close-night", "meal-now", "tray-quit"])
+        compare(tray.menu.items.length, 15)
+    }
+
+    // "I'm eating now" (docs/health.md), as the status line's button: shown while a meal is set,
+    // the nearest meal started at a press; while one goes on, "I've finished" ends it.
+    function test_the_menu_starts_and_ends_a_meal() {
+        words.pressed = []
+        const meal = root.entry("trayMealNow")
+        verify(meal !== null && !meal.visible, "no meal set")
+        shownWindow.moment = { dnd: { on: false, state: "usual", paused: false }, meal: { offered: true, eating: false } }
+        verify(meal.visible)
+        compare(meal.text, "meal-now")
+        meal.triggered()
+        shownWindow.moment = { dnd: { on: false, state: "usual", paused: false }, meal: { offered: true, eating: true } }
+        compare(meal.text, "meal-done")
+        meal.triggered()
+        compare(words.pressed, ["eat ", "done eating"])
+        shownWindow.moment = { dnd: { on: false, state: "usual", paused: false } }
     }
 
     // "Let everything through" (docs/do-not-disturb.md): a quarter of an hour or until stopped while off;

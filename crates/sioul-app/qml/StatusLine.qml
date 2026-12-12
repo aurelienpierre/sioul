@@ -56,6 +56,8 @@ Item {
     readonly property alias reachButton: reachButton
     // The moment's menu (made the first time), for the window's pictures.
     readonly property alias modeMenu: modeMenu
+    // Which meal is now (made the first time), for the tests.
+    readonly property alias mealMenu: mealMenu
 
     implicitHeight: 36
 
@@ -72,6 +74,28 @@ Item {
         if (line.moment.reason !== "free-time" && !line.pauses.can_keep)
             return
         line.openModeMenu()
+    }
+
+    // "I'm eating now" (docs/health.md): `key`'s meal ("" for the nearest) starts now;
+    // what went wrong said on the line.
+    function eatNow(key: string) {
+        const problem = line.sioul.eatNow(key)
+        if (problem !== "")
+            line.sioul.status = problem
+    }
+
+    // "I've finished": the meal going on ends now.
+    function doneEating() {
+        const problem = line.sioul.doneEating()
+        if (problem !== "")
+            line.sioul.status = problem
+    }
+
+    // Which meal (made the first time): today's meals, from a right click or a long press.
+    function openMealMenu() {
+        mealMenu.active = true
+        const menu = mealMenu.item as SioulMenu
+        menu.popup()
     }
 
     // The sentence whole, for three seconds: a tap on it cut short (and the pictures').
@@ -231,6 +255,19 @@ Item {
                     line.sioul.status = problem
             }
         }
+        // A meal started by hand going on: the nearest other one instead, in one press
+        // ("Dinner instead"); the meal started a moment ago is put back.
+        LineButton {
+            readonly property var instead: line.moment.meal !== undefined && line.moment.meal.taken === true ? line.moment.meal.instead : null
+
+            objectName: "mealInstead"
+            visible: instead !== null && instead !== undefined
+            theme: line.theme
+            compact: line.compact
+            icon.name: "food"
+            text: visible ? line.sioul.textWith("meal-instead", "name", instead.name) : ""
+            onChosen: line.eatNow(instead.key)
+        }
         // A rule just saved that the Rules page's search hides: "Show it" clears the search and
         // lands on its row (RulesTab.qml's `land`).
         LineButton {
@@ -323,6 +360,54 @@ Item {
             tip: line.theme.plain(line.sioul.textWith("mode-work-now-tip", "until", line.moment.work_now_until || ""))
             onChosen: line.sioul.workNow()
         }
+        // "I'm eating now" (docs/health.md): the meal nearest in time starts now, for its
+        // usual length, whatever the clock says, even past its time or said "Not today";
+        // a switch while a meal's eating goes on, whose press ends it ("I've finished").
+        // Another meal at a right click or a long press. Shown while a meal is set.
+        LineButton {
+            id: mealButton
+
+            readonly property var meal: line.moment.meal !== undefined ? line.moment.meal : ({})
+            readonly property bool isOn: mealButton.meal.eating === true
+
+            objectName: "mealNow"
+            visible: mealButton.meal.offered === true
+            Layout.minimumWidth: implicitWidth
+            theme: line.theme
+            compact: line.compact
+            checkable: true
+            checked: mealButton.isOn
+            switchedOn: mealButton.isOn
+            tipOnHold: false
+            icon.name: "food"
+            text: mealButton.isOn ? line.sioul.text("meal-done") : line.sioul.text("meal-now")
+            tip: line.theme.plain(mealButton.isOn ? line.sioul.textWith("meal-done-tip", "name", mealButton.meal.name || "") : line.sioul.textWith("meal-now-tip", "name", mealButton.meal.next ? mealButton.meal.next.name : ""))
+            menuOpen: mealMenu.item !== null && (mealMenu.item as SioulMenu).opened
+            onChosen: {
+                if (mealButton.isOn)
+                    line.doneEating()
+                else
+                    line.eatNow("")
+                mealButton.checked = Qt.binding(() => mealButton.isOn)
+            }
+
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                // A touch has no buttons: on a touch screen, the long press below.
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onTapped: line.openMealMenu()
+            }
+            TapHandler {
+                id: mealHold
+
+                acceptedDevices: PointerDevice.TouchScreen
+                onLongPressed: {
+                    mealButton.held = true
+                    line.window.menuAt = mealHold.point.scenePosition
+                    line.openMealMenu()
+                }
+            }
+        }
         // Free time (docs/pauses.md): leisure whatever the hour, a switch
         // showing its state; its menu at a right click or a long press.
         LineButton {
@@ -376,6 +461,32 @@ Item {
             text: line.sioul.text("pause-button")
             tip: line.sioul.text("pause-tip")
             onChosen: line.sioul.pauseNow()
+        }
+    }
+
+    // Which meal is now (made the first time it is opened): today's meals, each started
+    // now at a press; "I've finished" while one goes on.
+    Loader {
+        id: mealMenu
+
+        active: false
+        sourceComponent: SioulMenu {
+            Repeater {
+                model: line.moment.meal !== undefined ? line.moment.meal.choices : []
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    text: line.sioul.textWith("meal-now-which", "name", modelData.name)
+                    onTriggered: line.eatNow(modelData.key)
+                }
+            }
+            MenuItem {
+                visible: line.moment.meal !== undefined && line.moment.meal.eating === true
+                height: visible ? implicitHeight : 0
+                text: line.sioul.text("meal-done")
+                onTriggered: line.doneEating()
+            }
         }
     }
 

@@ -976,8 +976,12 @@ fn day_view(health: &Health, state: &HealthState, records: &DoseRecords, knowled
         let detail = if alarm.is_empty() || alarm_skipped { detail } else { [detail, say("wake-at", &[("time", alarm.clone())])].into_iter().filter(|d| !d.is_empty()).collect::<Vec<_>>().join("  ·  ") };
         let changed = !added && change.is_some_and(|c| !c.at.is_empty() || !c.wake.is_empty() || c.minutes.is_some() || c.before.is_some() || c.after.is_some());
         let quiet = change.is_some_and(|c| c.quiet);
+        // Started by hand ("I'm eating now"): said so, its notices given with it.
+        let taken = change.is_some_and(|c| c.taken);
         let note = if off {
             tr().text("need-off", None)
+        } else if taken {
+            tr().text("need-taken", None)
         } else if added {
             tr().text("need-added", None)
         } else if changed {
@@ -987,7 +991,7 @@ fn day_view(health: &Health, state: &HealthState, records: &DoseRecords, knowled
         } else {
             String::new()
         };
-        let note = if quiet && !off { [note, tr().text("need-quiet", None)].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ") } else { note };
+        let note = if quiet && !off && !taken { [note, tr().text("need-quiet", None)].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ") } else { note };
         let note = if alarm_skipped { [note, tr().text("wake-none", None)].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ") } else { note };
         // On a computer: an alarm only this version rings (a night's on that night alone, a nap's),
         // which an older Sioul on a phone passes over (docs/health.md, "An older Sioul").
@@ -4505,12 +4509,7 @@ fn change_day_seen_at(date: &str, edit: &DayEdit, now: &Zoned) -> Result<(Date, 
             crate::wake::schedule();
             Ok((date, was, wrote))
         }
-        Err(DayProblem::Past) => Err(tr().text("need-past", None)),
-        Err(DayProblem::Times) => Err(tr().text("need-times-wrong", None)),
-        Err(DayProblem::TooShort) => Err(tr().text("need-too-short", None)),
-        Err(DayProblem::OtherDay) => Err(tr().text("need-other-day", None)),
-        Err(DayProblem::Over) => Err(tr().text("need-over", None)),
-        Err(DayProblem::Unknown) => Err(say("setting-unknown-key", &[("key", edit.action.clone())])),
+        Err(problem) => Err(problem_said(problem, &edit.action)),
     }
 }
 
@@ -4710,6 +4709,191 @@ pub(crate) fn every_day(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> Stri
         usual.err().unwrap_or(day)
     });
     String::new()
+}
+
+/// One "I'm eating now" or "I've finished" written on this device: its day,
+/// its meal, and that day's change of it before and after, for its Undo and
+/// for another meal chosen instead (`eat_now`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MealPressed {
+    pub(crate) date: Date,
+    pub(crate) key: String,
+    pub(crate) was: Option<sioul_core::needs::DayBlock>,
+    pub(crate) wrote: Option<sioul_core::needs::DayBlock>,
+}
+
+/// `key`'s change on `date` put back as it was (`was`; none: as usual that
+/// day) while it still holds what was written (`wrote`): a change made since,
+/// by another device or another press, stays. Whether it was put back.
+fn put_back_whole(days: &mut Days, date: Date, key: &str, was: Option<&sioul_core::needs::DayBlock>, wrote: Option<&sioul_core::needs::DayBlock>) -> bool {
+    if days.get(date, key) != wrote {
+        return false;
+    }
+    match was {
+        Some(block) => days.change(date, key, |b| *b = block.clone()),
+        None => days.forget(date, key),
+    }
+    true
+}
+
+/// A day's problem in the window's words.
+fn problem_said(problem: DayProblem, action: &str) -> String {
+    match problem {
+        DayProblem::Past => tr().text("need-past", None),
+        DayProblem::Times => tr().text("need-times-wrong", None),
+        DayProblem::TooShort => tr().text("need-too-short", None),
+        DayProblem::OtherDay => tr().text("need-other-day", None),
+        DayProblem::Over => tr().text("need-over", None),
+        DayProblem::Unknown => say("setting-unknown-key", &[("key", action.to_string())]),
+        DayProblem::NoMeal => tr().text("meal-now-no-meals", None),
+        DayProblem::NotEating => tr().text("meal-now-none", None),
+    }
+}
+
+/// "I'm eating now" written in the days' file (`path`, under its lock, which
+/// the sharing takes too), at `now`: `asked` (a meal's key; "" for the one
+/// nearest in time, `Needs::nearest_meal`) starts now for its usual length,
+/// whatever the clock says (`Needs::change_day`'s "now"). Another meal
+/// started by hand and going on gives way to it: put back as this device's
+/// last press found it (`pressed`), else as usual that day; that is how
+/// "Dinner instead" changes which meal it is. Returns the press, and the meal
+/// put back, each with its change before and after, or what went wrong.
+fn eat_now_written(path: &std::path::Path, needs: &Needs, asked: &str, pressed: Option<&MealPressed>, now: &Zoned, held: &[(i64, i64)]) -> Result<(MealPressed, Option<MealPressed>), String> {
+    let date = now.date();
+    Days::change_file(path, date, |days: &mut Days| -> Result<(MealPressed, Option<MealPressed>), String> {
+        // The meal that gives way, as it was before, and as it was put back.
+        let mut replaced: Option<(String, Option<sioul_core::needs::DayBlock>)> = None;
+        let mut put_back = |days: &mut Days, other: &str| {
+            replaced = Some((other.to_string(), days.get(date, other).cloned()));
+            pressed.filter(|p| p.date == date && p.key == other).is_some_and(|p| put_back_whole(days, date, other, p.was.as_ref(), p.wrote.as_ref()))
+        };
+        let before = days.clone();
+        let (key, _) = needs.eat_now(days, asked, now, held, &mut put_back).map_err(|problem| problem_said(problem, asked))?;
+        let replaced = replaced.map(|(other, was)| MealPressed { date, wrote: days.get(date, &other).cloned(), key: other, was });
+        Ok((MealPressed { date, key: key.clone(), was: before.get(date, &key).cloned(), wrote: days.get(date, &key).cloned() }, replaced))
+    })?
+}
+
+/// "I've finished" written in the days' file (`path`), at `now`: the meal
+/// whose eating goes on (one started by hand first, `Needs::eating`) ends now
+/// (`Needs::change_day`'s "finished"). Returns it, with its change before and
+/// after, or what went wrong.
+fn finished_written(path: &std::path::Path, needs: &Needs, now: &Zoned, held: &[(i64, i64)]) -> Result<MealPressed, String> {
+    let date = now.date();
+    Days::change_file(path, date, |days: &mut Days| -> Result<MealPressed, String> {
+        let before = days.clone();
+        let key = needs.done_eating(days, now, held).map_err(|problem| problem_said(problem, "finished"))?;
+        Ok(MealPressed { date, key: key.clone(), was: before.get(date, &key).cloned(), wrote: days.get(date, &key).cloned() })
+    })?
+}
+
+/// "I'm eating now" (the status line's button, beside Free time and the
+/// pause; docs/health.md, "I'm eating now"): `asked`, or the meal nearest in
+/// time, starts now for its usual length, whatever the clock says, before,
+/// during or after its time, said "Not today" or taken out; it replaces that
+/// day's meal, never adds one. Now is the meal (`quiet::mode`), on every
+/// device the days' file reaches; the plan goes around it; its notices are
+/// given. "Dinner instead" is the same press naming dinner: the meal started
+/// a moment ago is put back. Said with Undo. Returns what went wrong, else "".
+pub(crate) fn eat_now(qt: &QtThread, shared: &Arc<Shared>, asked: &str) -> String {
+    let now = Zoned::now();
+    let _ = days();
+    let pressed = shared.meal_pressed.lock().ok().and_then(|p| p.clone());
+    let (press, replaced) = match eat_now_written(&Days::default_path(), &load().needs, asked, pressed.as_ref(), &now, &held_on(now.date(), &now)) {
+        Ok(both) => both,
+        Err(problem) => return problem,
+    };
+    if let Ok(mut kept) = shared.meal_pressed.lock() {
+        *kept = Some(press.clone());
+    }
+    let zone = now.time_zone().clone();
+    let line = blocks_now(&load().needs, &days(), press.date, &now).iter().find(|k| k.key == press.key).map(|k| say("meal-started", &[("name", name_of(k)), ("until", clock(k.end, &zone))])).unwrap_or_else(|| tr().text("drag-done-plain", None));
+    crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+        let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| {
+            let mut back = put_back_whole(days, press.date, &press.key, press.was.as_ref(), press.wrote.as_ref());
+            if let Some(other) = replaced.as_ref() {
+                back |= put_back_whole(days, other.date, &other.key, other.was.as_ref(), other.wrote.as_ref());
+            }
+            back
+        });
+        if let Ok(mut kept) = shared.meal_pressed.lock() {
+            *kept = None;
+        }
+        meal_said(qt, shared);
+        match back {
+            Ok(true) => String::new(),
+            Ok(false) => tr().text("undo-too-late", None),
+            Err(e) => e,
+        }
+    });
+    String::new()
+}
+
+/// "I've finished": the meal going on ends now (`finished_written`), said
+/// with Undo. Returns what went wrong, else "".
+pub(crate) fn done_eating(qt: &QtThread, shared: &Arc<Shared>) -> String {
+    let now = Zoned::now();
+    let _ = days();
+    let ended = match finished_written(&Days::default_path(), &load().needs, &now, &held_on(now.date(), &now)) {
+        Ok(ended) => ended,
+        Err(problem) => return problem,
+    };
+    let name = blocks_now(&load().needs, &days(), ended.date, &now).iter().find(|k| k.key == ended.key).map(name_of).unwrap_or_default();
+    let line = say("meal-ended", &[("name", name), ("time", clock(now.timestamp().as_second(), now.time_zone()))]);
+    crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+        let back = Days::change_file(&Days::default_path(), Zoned::now().date(), |days| put_back_whole(days, ended.date, &ended.key, ended.was.as_ref(), ended.wrote.as_ref()));
+        meal_said(qt, shared);
+        match back {
+            Ok(true) => String::new(),
+            Ok(false) => tr().text("undo-too-late", None),
+            Err(e) => e,
+        }
+    });
+    String::new()
+}
+
+/// After a meal started, ended or put back: the time now, the plan and the
+/// page as the day has it, and your other devices told at once.
+pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
+    let mode = crate::backend::mode_json();
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().set_mode(QString::from(&mode)));
+    crate::work::show_work(qt, shared);
+    show_health(qt, shared);
+    crate::share::exchange(qt, shared);
+    // What reaches you follows the meal's row: the system's do-not-disturb too.
+    std::thread::spawn(crate::everywhere::apply);
+}
+
+/// "I'm eating now" as the status line shows it (`backend::mode_json`'s
+/// `meal`): whether any meal is set today (`offered`), the meal whose eating
+/// goes on (`eating`, its `key`, `name`, `until`, and whether it was `taken`
+/// now by hand), the meal a press starts (`next`), the nearest other one
+/// while a meal started by hand goes on ("Dinner instead", `instead`), and
+/// today's meals (`choices`), each {key, name}.
+pub(crate) fn meal_moment(now: &Zoned) -> serde_json::Value {
+    meal_moment_of(&needs(), &days(), &crate::hours::blocks(now).kept, now)
+}
+
+/// `meal_moment` from the needs, the days and the blocks kept around now: pure.
+fn meal_moment_of(needs: &Needs, days: &Days, kept: &[Kept], now: &Zoned) -> serde_json::Value {
+    let (zone, stamp) = (now.time_zone(), now.timestamp().as_second());
+    let choices = needs.meal_choices(now.date(), zone, days);
+    let named = |c: &sioul_core::needs::MealChoice| serde_json::json!({ "key": c.key, "name": block_name("meal", &c.key, &c.name) });
+    let eating = Needs::eating(kept, stamp);
+    let next = Needs::nearest_meal(&choices, stamp);
+    // Another meal than the one started by hand, the nearest by its time, taken or not.
+    let instead = eating.filter(|k| k.taken).and_then(|k| choices.iter().filter(|c| c.key != k.key).min_by_key(|c| ((c.usual - stamp).abs(), c.usual)));
+    serde_json::json!({
+        "offered": !choices.is_empty(),
+        "eating": eating.is_some(),
+        "key": eating.map(|k| k.key.clone()).unwrap_or_default(),
+        "name": eating.map(name_of).unwrap_or_default(),
+        "taken": eating.is_some_and(|k| k.taken),
+        "until": eating.map(|k| clock(k.end, zone)).unwrap_or_default(),
+        "next": next.map(named),
+        "instead": instead.map(named),
+        "choices": choices.iter().map(named).collect::<Vec<_>>(),
+    })
 }
 
 /// A drag's Undo (`drag_need`): what it wrote on that day's block (`was`
@@ -8258,9 +8442,9 @@ mod tests {
     fn a_phone_is_given_the_needs_alarms_while_they_may_come() {
         let zone = TimeZone::fixed(jiff::tz::offset(1));
         let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true };
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false };
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true };
+        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, taken: false };
         let kept = [lunch.clone(), nap, night.clone()];
         let none = |_: &Kept, _: &str| false;
         let alarms = needs_alarms(&kept, 15 * 60, false, at(9, 0), none);
@@ -8276,7 +8460,7 @@ mod tests {
         assert_eq!(needs_alarms(&kept, 15 * 60, false, at(9, 0), |block: &Kept, what: &str| block.key == "meal:0" && what == "heads-up").len(), 2, "given here already");
         assert_eq!(needs_alarms(&kept, 0, false, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30))], "no heads-up set");
         // Sleep turning do-not-disturb on (`[dnd] sleep`): a nap's own a minute before its start, a meal's at its time.
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, taken: false };
         let naps = [lunch.clone(), nap];
         assert_eq!(needs_alarms(&naps, 0, true, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30)), (format!("day:need:{}:nap:0:start", at(13, 59)), at(13, 59))]);
         // A meal's heads-up and its own share their place; the night's own keeps its day's.
@@ -8294,6 +8478,60 @@ mod tests {
     /// given on this device, its Undo gives back only those it marked; a
     /// meal of today not begun offers "Had it" (`need_item`'s `ahead`), one
     /// of another day never.
+    /// "I'm eating now" in the days' file, and the status line's moment: a
+    /// lunch said "Not today", long past, started at 15:10 as the meal
+    /// nearest in time; "Dinner instead" puts lunch back as it was before the
+    /// press, and, with no memory of a press here (another device's), as
+    /// usual that day; "I've finished" ends the meal going on; with no meal
+    /// set, nothing starts, and the button is not offered.
+    #[test]
+    fn eating_now_in_the_days_file_and_on_the_status_line() {
+        sioul_core::config::stand_ins_only();
+        let path = sioul_core::config::state_dir().join("meal-now-test.toml");
+        let _ = std::fs::remove_file(&path);
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let monday = jiff::civil::date(2026, 10, 5);
+        let at = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+        let moment = |now: &Zoned| {
+            let days = Days::load(&path);
+            let kept = needs.blocks_of(monday, &zone, &days, &|_| 0);
+            meal_moment_of(&needs, &days, &kept, now)
+        };
+        Days::change_file(&path, monday, |days| days.change(monday, "meal:1", |b| b.quiet = true)).unwrap();
+        assert_eq!(moment(&at(15, 0))["next"]["key"], "meal:1", "lunch, the nearest");
+        let (press, replaced) = eat_now_written(&path, &needs, "", None, &at(15, 10), &[]).unwrap();
+        assert_eq!((press.key.as_str(), replaced), ("meal:1", None));
+        assert_eq!(press.was.as_ref().map(|b| b.quiet), Some(true));
+        let now = moment(&at(15, 12));
+        assert_eq!((now["eating"].as_bool(), now["taken"].as_bool(), now["key"].as_str(), now["until"].as_str()), (Some(true), Some(true), Some("meal:1"), Some("15:40")), "{now}");
+        assert_eq!(now["instead"]["key"], "meal:2", "dinner, the nearest other: {now}");
+        assert_eq!(now["choices"].as_array().map(Vec::len), Some(3));
+        // Dinner instead: lunch as before the press ("Not today"), dinner now.
+        let (dinner, replaced) = eat_now_written(&path, &needs, "meal:2", Some(&press), &at(15, 12), &[]).unwrap();
+        assert_eq!((dinner.key.as_str(), replaced.map(|r| r.key)), ("meal:2", Some("meal:1".to_string())));
+        let days = Days::load(&path);
+        assert_eq!(days.get(monday, "meal:1"), press.was.as_ref(), "lunch as before the press");
+        assert!(days.get(monday, "meal:2").is_some_and(|b| b.taken && b.at == "15:12"));
+        // Another device's press, not known here: the meal given way to is as usual that day.
+        let (_, replaced) = eat_now_written(&path, &needs, "meal:1", None, &at(15, 14), &[]).unwrap();
+        assert_eq!(replaced.map(|r| r.key), Some("meal:2".to_string()));
+        assert_eq!(Days::load(&path).get(monday, "meal:2"), None);
+        assert_eq!(Days::load(&path).0[&monday].len(), 1, "one lunch, nothing added");
+        // "I've finished" at 15:30: lunch ends then; nothing goes on after.
+        let ended = finished_written(&path, &needs, &at(15, 30), &[]).unwrap();
+        assert_eq!(ended.key, "meal:1");
+        let after = moment(&at(15, 31));
+        assert_eq!((after["eating"].as_bool(), after["offered"].as_bool()), (Some(false), Some(true)));
+        assert_eq!(finished_written(&path, &needs, &at(15, 31), &[]), Err(tr().text("meal-now-none", None)));
+        // A meal not of that day: refused, nothing written.
+        assert!(eat_now_written(&path, &needs, "nap:0", None, &at(15, 31), &[]).is_err());
+        // No meal set: nothing to start, said why; not offered.
+        assert_eq!(eat_now_written(&path, &Needs::default(), "", None, &at(15, 31), &[]).map(|p| p.0.key), Err(tr().text("meal-now-no-meals", None)));
+        assert_eq!(meal_moment_of(&Needs::default(), &Days::default(), &[], &at(15, 31))["offered"], false);
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn a_block_moved_or_had_is_said_and_its_notices_kept() {
         let _files = health_files_held();
@@ -8301,9 +8539,9 @@ mod tests {
         let now = Zoned::now();
         let zone = now.time_zone().clone();
         let at = |h: i8, m: i8| now.date().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true };
+        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, taken: false };
         assert!(moved_line(&lunch, now.date(), None, None, &now).contains("13:30"));
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, taken: false };
         let bed = sioul_core::needs::DayBlock { at: "23:30".into(), ..Default::default() };
         let wake = sioul_core::needs::DayBlock { wake: "07:30".into(), ..Default::default() };
         assert!(moved_line(&night, now.date(), None, Some(&bed), &now).contains("23:30"), "its bedtime");

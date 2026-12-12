@@ -6490,6 +6490,7 @@ need-night-this-evening = this evening
 need-added = this day only
 need-pushed = moved after an event
 need-quiet = no notice that day; still kept free
+need-taken = started now, by your choice
 need-off = removed from this day
 need-added-meal = Meal
 need-added-nap = Rest
@@ -6866,6 +6867,17 @@ free-time-tip = Free time now: leisure whatever the hour; only your safe senders
 free-time-back = Come back from free time
 pause-button = Pause
 pause-tip = Pause: Sioul holds everything until you come back. It sends nothing.
+# "I'm eating now" (the status line, beside Free time and the pause; docs/health.md): a meal now, whatever the clock says.
+meal-now = I'm eating now
+meal-now-tip = { $name } starts now, for its usual length, whatever the time. Right click or long press: another meal.
+meal-now-which = { $name } now
+meal-done = I've finished
+meal-done-tip = { $name } ends now.
+meal-instead = { $name } instead
+meal-started = { $name } now, until { $until }.
+meal-ended = { $name } ended at { $time }.
+meal-now-none = No meal is going on.
+meal-now-no-meals = No meal is set: set yours in Settings ▸ Hours.
 # Free time's menu in the status line, and coming back from it.
 free-menu-keep = Keep my usual end ({ $time })
 free-menu-nothing = Nothing at all

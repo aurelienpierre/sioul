@@ -6521,6 +6521,7 @@ need-night-this-evening = ce soir
 need-added = ce jour seulement
 need-pushed = déplacé après un événement
 need-quiet = pas d’avis ce jour-là ; toujours gardé libre
+need-taken = commencé maintenant, à votre demande
 need-off = retiré de ce jour
 need-added-meal = Repas
 need-added-nap = Repos
@@ -6897,6 +6898,17 @@ free-time-tip = Temps libre maintenant : loisirs quelle que soit l’heure ;
 free-time-back = Revenir du temps libre
 pause-button = Pause
 pause-tip = Pause : Sioul garde tout en attente jusqu’à votre retour. Il n’envoie rien.
+# « Je mange maintenant » (la ligne d’état, à côté du Temps libre et de la pause ; docs/health.md) : un repas maintenant, quelle que soit l’heure.
+meal-now = Je mange maintenant
+meal-now-tip = { $name } commence maintenant, pour sa durée habituelle, quelle que soit l’heure. Clic droit ou appui long : un autre repas.
+meal-now-which = { $name } maintenant
+meal-done = J’ai fini
+meal-done-tip = { $name } se termine maintenant.
+meal-instead = Plutôt : { $name }
+meal-started = { $name } maintenant, jusqu’à { $until }.
+meal-ended = { $name } : terminé à { $time }.
+meal-now-none = Aucun repas n’est en cours.
+meal-now-no-meals = Aucun repas n’est réglé : réglez les vôtres dans Paramètres ▸ Heures.
 # Le menu du temps libre dans la ligne d’état, et le retour.
 free-menu-keep = Garder ma fin habituelle ({ $time })
 free-menu-nothing = Rien du tout
