@@ -354,7 +354,7 @@ Changing one occurrence's title or place (its time moves by hand) is planned. No
 - **An event made after its reminder's time** is not reminded: you have just seen it.
 - **A calendar file in a message**: an `.ics` that a message carries goes into your calendar with **Add to my calendar**.
 - **Two calendars, one event**: the same event in two of your calendars (the same UID at the same start) is not taken for two events at once.
-- **Categories' icons and colours**: the categories events and tasks share, each with an icon before its name and a colour if you want one (**Icon and colour…**, the same block as Mail's topics and Tasks' categories). An event's categories show on its card and in the rows of **What comes** and the **Month**, each with its look.
+- **Categories' icons and colours**: the categories events and tasks share, those of your open tasks and of the events in the coming days, each with an icon before its name and a colour if you want one (**Icon and colour…**, the same block as Mail's topics and Tasks' categories). An event's categories show on its card and in the rows of **What comes** and the **Month**, each with its look.
 
 ## Why it works this way {#why-it-works-this-way}
 
