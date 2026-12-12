@@ -6,6 +6,7 @@
 # from the sheet's left and top edges (1 inch = 25.4 mm). Nothing here was
 # tried on paper yet.
 name = "United States"
+country = "US"
 paper = "letter"
 language = "en"
 margins = [25.4, 25.4, 25.4, 25.4]

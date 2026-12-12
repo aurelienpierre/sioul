@@ -49,10 +49,18 @@ pub const SOURCE_EXTENSION: &str = "md";
 pub struct ProfileSender {
     /// The name letters write.
     pub name: String,
-    /// The place's address on lines, its own name first when it has one.
+    /// The place's address on lines as they print, when the profile gives
+    /// them so; empty: made from the fields below by the letter's format.
     pub lines: Vec<String>,
+    /// The place's own name, printed first ("Office", a school's name).
+    pub place_name: String,
+    /// The place's address in fields, as the household's records hold it.
+    pub street: Vec<String>,
+    pub postcode: String,
     /// The place's city, for the date line ("Lyon, le …").
     pub city: String,
+    /// The state or region, where the country's addresses carry one.
+    pub state: String,
     /// Its country (ISO 3166-1).
     pub country: String,
     pub phone: String,
@@ -281,6 +289,26 @@ pub fn render(source: &str, context: &Context) -> Result<Rendered, Unread> {
     Ok(Rendered { pdf, pages: laid.pages.len(), placed: laid.placed, remarks: laid.remarks, address: laid.address, address_size: laid.address_size })
 }
 
+impl ProfileSender {
+    /// The place's lines as they print in `format`: as the profile gives
+    /// them, else its name, then its address set by the format's rules, its
+    /// country named when it is not the format's own.
+    pub fn lines_in(&self, format: &Format, language: &str) -> Vec<String> {
+        if !self.lines.is_empty() {
+            return self.lines.clone();
+        }
+        let mut out: Vec<String> = Some(self.place_name.trim().to_string()).filter(|n| !n.is_empty()).into_iter().collect();
+        out.extend(address::from_fields(&self.street, &self.postcode, &self.city, &self.state, &self.country, &format.country, language, format));
+        out
+    }
+}
+
+/// The format a header names, else the context's, else France's.
+pub fn format_of(header: &Header, context: &Context) -> Format {
+    let wanted = if !header.format.is_empty() { header.format.clone() } else if !context.format.is_empty() { context.format.clone() } else { "fr".to_string() };
+    format::get(&wanted).or_else(|| format::get("fr")).unwrap_or_default()
+}
+
 /// The day a letter's header says, or today's; None with a date that does not read.
 pub fn date_of(header: &Header, today: Date) -> (Date, Option<Remark>) {
     let text = header.date.trim();
@@ -330,7 +358,9 @@ pub fn written_out(header: &Header, context: &Context, sent: Date, how: &str, tr
             h.from.name = found.name.clone();
         }
         if h.from.address.trim().is_empty() {
-            h.from.address = found.lines.join("\n");
+            let format = format_of(header, context);
+            let language = if header.language.is_empty() { format.language.clone() } else { header.language.clone() };
+            h.from.address = found.lines_in(&format, &language).join("\n");
         }
         if h.from.phone.trim().is_empty() {
             h.from.phone = found.phone.clone();

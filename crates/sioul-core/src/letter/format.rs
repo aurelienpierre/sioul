@@ -80,6 +80,8 @@ pub struct Format {
     #[serde(skip)]
     pub id: String,
     pub name: String,
+    /// The country it is for (ISO 3166-1): an address in another one is named last.
+    pub country: String,
     /// "a4" or "letter".
     pub paper: String,
     pub language: String,

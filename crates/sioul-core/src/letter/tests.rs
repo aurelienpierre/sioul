@@ -59,6 +59,7 @@ impl Profile for Invented {
             country: "FR".into(),
             phone: "04 00 00 00 00".into(),
             email: "camille@example.org".into(),
+            ..ProfileSender::default()
         })
     }
 }
@@ -516,4 +517,30 @@ fn a_source_changed_by_hand_is_read_again() {
     assert_eq!(letters.get(&letter.id).unwrap().reading.why, "Écrit à la main");
     assert!(letters.text(letters.get(&letter.id).unwrap()).contains("changé à la main"));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A profile that holds its place in fields: set by the letter's format
+/// (the US town line, the state, the ZIP), the country named only abroad.
+struct InFields;
+
+impl Profile for InFields {
+    fn sender(&self, _: &str, _: &str) -> Option<ProfileSender> {
+        Some(ProfileSender { name: "Pat Example".into(), place_name: "Example Studio".into(), street: vec!["742 Evergreen Terrace".into()], postcode: "62704".into(), city: "Springfield".into(), state: "IL".into(), country: "US".into(), ..ProfileSender::default() })
+    }
+}
+
+#[test]
+fn a_place_in_fields_is_set_by_the_format() {
+    let us = format::get("us").unwrap();
+    let fr = format::get("fr").unwrap();
+    let found = InFields.sender("me", "work").unwrap();
+    assert_eq!(found.lines_in(&us, "en"), vec!["Example Studio", "742 Evergreen Terrace", "SPRINGFIELD IL 62704"]);
+    let abroad = found.lines_in(&fr, "fr");
+    assert_eq!(abroad.len(), 4, "{abroad:?}");
+    assert!(abroad[2].starts_with("62704 "), "the French order for a French letter: {abroad:?}");
+    // Written out when sent, with the format's lines.
+    let mut h = Header { format: "us".into(), ..Header::default() };
+    h.from = Sender { person: "me".into(), place: "work".into(), ..Sender::default() };
+    let sent = written_out(&h, &context(&InFields), date(2026, 12, 14), "post", "");
+    assert_eq!(sent.from.address, "Example Studio\n742 Evergreen Terrace\nSPRINGFIELD IL 62704");
 }

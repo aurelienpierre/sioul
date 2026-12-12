@@ -386,7 +386,7 @@ pub fn lay_out(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     let found = context.profile.sender(if h.from.person.is_empty() { "me" } else { &h.from.person }, if h.from.place.is_empty() { "home" } else { &h.from.place });
     let pick = |written: &str, profile: Option<&str>| if written.trim().is_empty() { profile.unwrap_or("").to_string() } else { written.to_string() };
     let sender_name = pick(&h.from.name, found.as_ref().map(|f| f.name.as_str()));
-    let sender_lines: Vec<String> = if h.from.address.trim().is_empty() { found.as_ref().map(|f| f.lines.clone()).unwrap_or_default() } else { h.from.address.lines().map(str::to_string).collect() };
+    let sender_lines: Vec<String> = if h.from.address.trim().is_empty() { found.as_ref().map(|f| f.lines_in(&format, &language)).unwrap_or_default() } else { h.from.address.lines().map(str::to_string).collect() };
     let shows = h.from_shows.clone().unwrap_or_else(|| context.from_shows.clone());
     let phone = pick(&h.from.phone, found.as_ref().map(|f| f.phone.as_str()));
     let email = pick(&h.from.email, found.as_ref().map(|f| f.email.as_str()));

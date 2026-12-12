@@ -5,6 +5,7 @@
 # ("Letters: window envelopes"). Lengths in millimetres from the sheet's
 # left and top edges. Nothing here was tried on paper yet.
 name = "France"
+country = "FR"
 paper = "a4"
 language = "fr"
 # top, right, bottom, left
