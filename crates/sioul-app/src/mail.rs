@@ -2679,6 +2679,7 @@ mod tests {
             attachments: false,
             trust_level: "verified",
             trust: "Signed by example.org".into(),
+            checks: String::new(),
             spam: String::new(),
             flag: String::new(),
             hostile: false,
