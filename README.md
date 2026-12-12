@@ -160,6 +160,32 @@ Then the first steps with your own accounts: [First steps](https://sioul.aurelie
 - **The design notes**, for working on it, in [docs/](docs/): the [design](docs/design.md), [what the research says](docs/research.md), the [architecture](docs/architecture.md), [building](docs/building.md), the [roadmap](docs/roadmap.md), and a note for each part. They are also on the website, under [For developers](https://sioul.aurelienpierre.com/dev/index.html).
 - **The website itself** is in [website/](website/): `website/build.sh` builds it with Zensical.
 
+## Developer and maintainer scripts
+
+All in [tools/](tools/); most say how to run them in their first lines (`--help` or the header).
+
+**Everyday**
+- `tools/final-pass.sh`: the full check before a commit (tests of every crate, JVM checks, builds, messages, store door, QML lint and tests, rustdoc); logs in `~/.cache/sioul-final-pass/`. It trims the build cache with `tools/gc-target.py` (dry run by default; `--apply` prunes the oldest build units above 12 GiB).
+- `tools/affected-tests.py BASE [HEAD]`: only the tests a change can reach (`--dry-run`, `--ci`).
+- `tools/install.sh`: builds and installs the command line and the window into `~/.local`, refusing test-built programs (`tools/check-test-marks.sh`).
+- `tools/qml-test.sh` and `tools/lint-qml.sh`: the window's QML tests and `qmllint` (build `sioul-app` first); `tools/qml-stand-in.py` and `tools/google-tasks-stand-in.py` are the stand-in servers the tests use; `tools/qml-docs.py` writes the QML reference page.
+
+**Release**
+- `tools/release.sh X.Y.Z [--tag]`: sets the one version (`[workspace.package]` in `Cargo.toml`), lets Cargo update the lock file for Sioul's own crates, and commits; `--tag` adds `vX.Y.Z`. Then `git push origin HEAD vX.Y.Z` starts the release workflow. Never edit versions by hand or by text substitution in `Cargo.lock`.
+- `tools/check-holidays.py`, `tools/check-presets.py`, `tools/check-topic-presets.py`, `tools/check-word-packs.py`, `tools/check-sites.py`, `tools/check-colour.py`: data checks (some need the network), run before a release.
+
+**Repository guards** (also in CI)
+- `tools/check-messages.py` (every message in every language), `tools/check-plain-text.py` (outside words drawn as plain text), `tools/check-store-door.py` (no file call around the sealed store; `--lower` shrinks `store-door-allowed.txt`), `tools/check-test-marks.sh` (no test hook in shipped programs).
+
+**Generated assets**
+- `tools/make-icons.py`, `tools/bundle-icons.py`, `tools/make-symbols-font.py`, `tools/make-weather-drawables.py`, `tools/make-shaders.sh`, `tools/vendor-zxing.sh`, `tools/screening-numbers.py`; `tools/sounds/` (reference sounds), `tools/einvoice/validate.sh` (e-invoice validation).
+
+**Demos and measures**
+- `tools/demo/` (`make-demo.py` builds a demo profile, `run.sh` runs on it, `screenshots.sh`), `tools/measure-idle.py`, `tools/measure-load.py`, `tools/measure-memory.py`, `tools/web-downloads-probe/`, `tools/e2e/notifications`.
+
+**Phone**
+- `tools/android-files.sh`: reads Sioul's private files over USB for a diagnosis ([docs/android.md](docs/android.md)).
+
 ## For technical readers
 
 - **Every message checked on arrival**: SPF, DKIM, DMARC, ARC and reverse DNS, by Sioul itself. Forged mail is set aside with the reason; names borrowed from brands are caught, even written with look-alike letters.
