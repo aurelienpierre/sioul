@@ -819,7 +819,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1990,6 +1990,8 @@ fn health_never_reaches_an_agent() {
         ("edit_config", json!({ "action": "list" }), Answers),
         ("edit_config", json!({ "action": "read" }), Answers),
         ("hours", json!({ "action": "list" }), Answers),
+        // No meal goes on in this home (its meal is hours away): nothing to end, and never its name.
+        ("meal_now", json!({ "action": "end" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
         ("list_rules", json!({}), Answers),
@@ -4701,6 +4703,46 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     assert!(entry.put_back(), "Undo puts it back");
     assert!(std::fs::read_to_string(&path).unwrap().contains("start = \"09:00\""));
     let _ = std::fs::remove_file(path);
+}
+
+/// "I'm eating now" through `meal_now` (12 December 2026), only as the
+/// person asked an agent: refused, nothing changed, when the action is not
+/// one; the person's words for a meal read in English and French; on a
+/// days' file of this test's own, a lunch long past its time started now as
+/// the status line's button starts it, said in the window by its usual name
+/// with Undo, which puts the day back; started again and ended early; then
+/// nothing going on to end, and no meal set, nothing to start.
+#[test]
+fn an_agent_starts_or_ends_a_meal_as_asked() {
+    use super::settings::{meal_named, meal_written};
+    let home = home();
+    let mut server = server();
+    for (arguments, said) in [(json!({ "action": "eat" }), "action is start"), (json!({ "meal": "lunch" }), "“action” is needed")] {
+        let refused = call(&mut server, "meal_now", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    assert_eq!([meal_named("Lunch"), meal_named("déjeuner"), meal_named(" Dîner "), meal_named("petit-déjeuner"), meal_named(""), meal_named("added-7")], ["meal:1", "meal:1", "meal:2", "meal:0", "", "added-7"]);
+    let s = session();
+    let path = home.root.join("data/sioul/meal-now-agent-test.toml");
+    let _ = std::fs::remove_file(&path);
+    let needs = sioul_core::needs::Needs { meals_on: true, ..Default::default() };
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+    let monday = jiff::civil::date(2026, 10, 5);
+    let at = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+    let line = meal_written(&s, &path, &needs, "start", "", &at(15, 10), &[]).unwrap().expect("a change, said");
+    assert!(line.contains("“Lunch”") && line.contains("15:40"), "{line}");
+    assert!(sioul_core::needs::Days::load(&path).get(monday, "meal:1").is_some_and(|b| b.taken && b.at == "15:10"));
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    let entry = journal.into_iter().find(|said| said.line == line).expect("said in the window");
+    assert!(entry.put_back(), "Undo puts the day back");
+    assert!(sioul_core::needs::Days::load(&path).0.is_empty());
+    meal_written(&s, &path, &needs, "start", &meal_named("lunch"), &at(15, 10), &[]).unwrap();
+    let ended = meal_written(&s, &path, &needs, "end", "", &at(15, 22), &[]).unwrap().expect("ended, said");
+    assert!(ended.contains("“Lunch”") && ended.contains("15:22"), "{ended}");
+    assert_eq!(meal_written(&s, &path, &needs, "end", "", &at(15, 30), &[]), Err("No meal is going on now; nothing was changed.".to_string()));
+    assert_eq!(meal_written(&s, &path, &sioul_core::needs::Needs::default(), "start", "", &at(15, 30), &[]), Err("No meal is set in Sioul (Settings ▸ Hours); nothing was changed.".to_string()));
+    let _ = std::fs::remove_file(&path);
 }
 
 /// An agenda's own settings through `agenda_settings` (issue #3): listed

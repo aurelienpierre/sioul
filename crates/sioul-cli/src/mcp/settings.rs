@@ -207,6 +207,88 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: told(said.clone()), data: json!({ "kind": kind, "day": day, "changed": said.is_some(), "week": week_json(&after) }) })
 }
 
+// ---------------------------------------------------------------- meals
+
+/// A meal as the person names it to an agent: breakfast, lunch or dinner,
+/// in English or French (the day's first three meals, as their usual names
+/// say them), or a meal's key as `now` gives it ("meal:1"); none for the
+/// meal nearest in time.
+pub(super) fn meal_named(asked: &str) -> String {
+    match sioul_core::words::folded(asked.trim()).as_str() {
+        "" => String::new(),
+        "breakfast" | "petit-dejeuner" | "petit dejeuner" => "meal:0".into(),
+        "lunch" | "dejeuner" => "meal:1".into(),
+        "dinner" | "supper" | "diner" | "souper" => "meal:2".into(),
+        _ => asked.trim().to_string(),
+    }
+}
+
+/// A meal's usual name ("Lunch"), never the person's own for it: what a
+/// meal is called stays with Health (docs/mcp.md).
+fn meal_usual_name(s: &Session, kept: &sioul_core::needs::Kept) -> String {
+    match kept.index {
+        _ if sioul_core::needs::is_added(&kept.key) => s.tr.text("need-added-meal", None),
+        index @ 0..=2 => s.tr.text(&format!("need-meal-{index}"), None),
+        index => s.say("need-meal-n", &[("n", (index + 1).to_string())]),
+    }
+}
+
+/// What an agent is told when a meal cannot start or end; nothing changed.
+fn meal_refused(problem: sioul_core::needs::DayProblem) -> String {
+    use sioul_core::needs::DayProblem;
+    match problem {
+        DayProblem::NoMeal => "No meal is set in Sioul (Settings ▸ Hours); nothing was changed.",
+        DayProblem::NotEating => "No meal is going on now; nothing was changed.",
+        DayProblem::Unknown => "That is not one of today's meals: breakfast, lunch, dinner, or a key `now` gives; nothing was changed.",
+        _ => "That meal cannot change now; nothing was changed.",
+    }
+    .to_string()
+}
+
+/// "I'm eating now" or "I've finished" written in the days' file (`path`) at
+/// `now`, as the status line's button writes it (`Needs::eat_now`,
+/// `Needs::done_eating`): the meal named (`meal_named`), or the nearest,
+/// starts now for its usual length, a meal started by hand going on giving
+/// way, as usual that day; or the meal going on ends now. Said in the window
+/// with Undo. Answers the sentence said, none when nothing changed.
+pub(super) fn meal_written(s: &Session, path: &Path, needs: &sioul_core::needs::Needs, action: &str, asked: &str, now: &jiff::Zoned, held: &[(i64, i64)]) -> Result<Option<String>, String> {
+    use sioul_core::needs::Days;
+    let clock = |at: i64| jiff::Timestamp::from_second(at).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+    change_and_say(
+        path,
+        || {
+            Days::change_file(path, now.date(), |days| if action == "start" { needs.eat_now(days, asked, now, held, &mut |_, _| false).map(|(key, _)| key) } else { needs.done_eating(days, now, held) })?.map_err(meal_refused)
+        },
+        |key: &String| {
+            let days = Days::load(path);
+            let kept = needs.blocks_of(now.date(), now.time_zone(), &days, &|_| 0).into_iter().find(|k| &k.key == key);
+            match kept {
+                Some(k) if action == "start" => s.say("agent-meal-started", &[("name", meal_usual_name(s, &k)), ("until", clock(k.end))]),
+                Some(k) => s.say("agent-meal-ended", &[("name", meal_usual_name(s, &k)), ("time", clock(now.timestamp().as_second()))]),
+                None => String::new(),
+            }
+        },
+    )
+}
+
+/// "I'm eating now" (`start`) or "I've finished" (`end`), only when the
+/// person said so (docs/health.md, "I'm eating now"): written as the status
+/// line's button writes it, the meals pushed past today's events as the
+/// window has them, and said in the window with Undo.
+pub(super) fn meal_now(s: &Session, args: &Args) -> Result<Answer, String> {
+    let action = args.needed("action")?;
+    if !matches!(action.as_str(), "start" | "end") {
+        return Err("action is start (“I'm eating now”) or end (“I've finished”).".into());
+    }
+    let asked = meal_named(&args.text("meal")?.unwrap_or_default());
+    let now = sioul_core::zone::now();
+    let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
+    let midnight = now.date().to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
+    let held = sioul_core::plan::event_spans(&sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), 0);
+    let said = meal_written(s, &sioul_core::needs::Days::default_path(), &needs, &action, &asked, &now, &held)?;
+    Ok(Answer { text: told(said.clone()), data: json!({ "action": action, "changed": said.is_some() }) })
+}
+
 // ---------------------------------------------------------------- agendas
 
 /// The fields of an agenda an agent may set (issue #3), each as its row in
