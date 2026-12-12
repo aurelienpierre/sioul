@@ -393,7 +393,6 @@ copy-keys-help = A right click, a long press or the menu key opens its menu of c
 copy-email = Copy the email address
 copy-phone = Copy the phone number
 copy-link = Copy the link
-copy-postal = Copy the postal address
 copy-reference = Copy the reference
 copy-sender = Copy the sender's address
 people-more = { $n ->

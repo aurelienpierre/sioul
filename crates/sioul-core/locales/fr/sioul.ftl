@@ -411,7 +411,6 @@ copy-keys-help = Un clic droit, un appui long ou la touche menu ouvre son menu d
 copy-email = Copier l’adresse électronique
 copy-phone = Copier le numéro de téléphone
 copy-link = Copier le lien
-copy-postal = Copier l’adresse postale
 copy-reference = Copier la référence
 copy-sender = Copier l’adresse de l’expéditeur
 people-more = { $n ->
