@@ -437,8 +437,8 @@ msgstr "Se désabonner suit la preuve, pas le verdict. D’un expéditeur que Si
 
 #. paragraph
 #: docs/guide/mail.md:142
-msgid "A list you left shows **Unsubscribed**, and when. If its mail keeps coming, block the sender: ⋮ ▸ **How they reach you…** ▸ **Blocked**. The lists you left are in the Mail page's ⚙, under **Lists you left**, on this device."
-msgstr "Une liste quittée montre **Abonnement arrêté**, et depuis quand. Si ses courriels continuent d’arriver, bloquez l’expéditeur : ⋮ ▸ **Comment cette personne vous joint…** ▸ **Bloqué**. Les listes quittées sont dans le ⚙ de la page Courriels, sous **Listes quittées**, sur cet appareil."
+msgid "A list you left shows **Unsubscribed**, and when. If its mail keeps coming, block the sender: ⋮ ▸ **How they reach you…** ▸ **Blocked**. The lists you left are in the Mail page's ⚙, under **Lists you left**, on each of your devices once every one runs a Sioul that shares them; until then, on the device where you left them."
+msgstr "Une liste quittée montre **Abonnement arrêté**, et depuis quand. Si ses courriels continuent d’arriver, bloquez l’expéditeur : ⋮ ▸ **Comment cette personne vous joint…** ▸ **Bloqué**. Les listes quittées sont dans le ⚙ de la page Courriels, sous **Listes quittées**, sur chacun de vos appareils dès que tous ont un Sioul qui les partage ; jusque-là, sur l’appareil où vous les avez quittées."
 
 #. paragraph
 #: docs/guide/mail.md:144
