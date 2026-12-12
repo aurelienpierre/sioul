@@ -811,7 +811,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "letters",
         title: "Paper letters",
-        description: "Paper letters the person received, as Sioul read their scans, newest first: who sent each, what it is (a bill, a decision, a reminder…), when it came, the amount, the date by which something is asked and why, an appointment, its project and the task made for it. The letter's text is not given. Read-only.",
+        description: "Paper letters, received, sent or drafts, as Sioul read their scans, newest first: each by its address (sioul:letter/…), who sent it (or to whom, for one sent), what it is (a bill, a decision, a reminder…), its state and the person's own folder it is in, its date, when it came, the amount, the date by which something is asked and why, an appointment, its project and the task made for it. The letter's text is not given. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,

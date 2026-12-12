@@ -4926,8 +4926,10 @@ fn an_agent_files_letters_by_state_and_folder() {
     assert_eq!(priced["structuredContent"]["amount"], 12.5, "{priced}");
     let unpriced = call(&mut server, "update_letter", json!({ "letter": data["letter"], "amount": "none" }));
     assert_eq!(unpriced["structuredContent"]["amount"], Value::Null, "{unpriced}");
-    let listed = text(&call(&mut server, "letters", json!({})));
-    assert!(listed.contains("Health Office"), "{listed}");
+    let listed = call(&mut server, "letters", json!({}));
+    let answer_row = listed["structuredContent"]["letters"].as_array().unwrap().iter().find(|l| l["uri"] == address).unwrap_or_else(|| panic!("{listed}")).clone();
+    assert_eq!((answer_row["state"].as_str(), answer_row["folder"].as_str()), (Some("sent"), Some("Health Office")), "{listed}");
+    assert!(text(&listed).contains(&format!("<{address}>")), "{listed}");
     let tied = call(&mut server, "link", json!({ "from": address, "to": "sioul:task/receipt" }));
     assert_ne!(tied["isError"], true, "{tied}");
     let _ = said_about("Health Office");

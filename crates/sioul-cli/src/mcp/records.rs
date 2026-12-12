@@ -186,7 +186,11 @@ pub fn contracts(s: &Session, _args: &Args) -> Result<Answer, String> {
 
 pub fn letters(s: &Session, args: &Args) -> Result<Answer, String> {
     let limit = args.number("limit", 30, 1, 500)? as usize;
-    let all = letters::Letters::load(&store(s)?)?;
+    // Where this device keeps them, so that each one's folder reads from its scan's place.
+    let all = match s.config.places() {
+        Some(places) => letters::Letters::load_at(&places)?,
+        None => letters::Letters::load(&store(s)?)?,
+    };
     let (consent, _) = consent(s);
     // A letter is in its project; in none, as things outside projects are.
     // A letter for someone of the household kept from agents is kept too (`access::of`, docs/persons.md).
@@ -198,8 +202,15 @@ pub fn letters(s: &Session, args: &Args) -> Result<Answer, String> {
     for letter in shown.iter().take(limit) {
         let r = &letter.reading;
         let kind = s.tr.text(&format!("letter-kind-{}", r.kind.id()), None);
-        let mut said = vec![format!("{} · {kind}", if r.sender.is_empty() { "(sender not read)" } else { r.sender.as_str() })];
-        if let Some(received) = letter.received {
+        let folder = all.folder_of(letter);
+        let mut said = vec![format!("{} · {kind} · {}", if r.sender.is_empty() { "(sender not read)" } else { r.sender.as_str() }, letter.state.id())];
+        if !folder.is_empty() {
+            said.push(format!("in {folder}"));
+        }
+        if let Some(dated) = r.dated {
+            said.push(format!("dated {dated}"));
+        }
+        if let Some(received) = letter.received.filter(|_| letter.state == letters::State::Received) {
             said.push(format!("received {received}"));
         }
         if let Some(amount) = r.amount {
@@ -214,12 +225,13 @@ pub fn letters(s: &Session, args: &Args) -> Result<Answer, String> {
                 None => format!("appointment {date}"),
             });
         }
+        said.push(format!("<{}>", links::letter_uri(&letter.id)));
         lines.push(said.join(" · "));
         if !r.why.is_empty() {
             lines.push(format!("    {}", r.why));
         }
         out.push(json!({
-            "id": letter.id, "sender": r.sender, "kind": r.kind.id(), "kind_said": kind, "received": day(letter.received), "dated": day(r.dated),
+            "id": letter.id, "uri": links::letter_uri(&letter.id), "state": letter.state.id(), "folder": folder, "sender": r.sender, "kind": r.kind.id(), "kind_said": kind, "received": day(letter.received), "dated": day(r.dated),
             "deadline": day(r.deadline), "why": r.why, "amount": r.amount.map(|a| s.tr.money(a)), "registered": r.registered,
             "project": letter.project, "status": letter.status, "task": if letter.task.is_empty() { String::new() } else { links::task_uri(&letter.task) },
         }));
