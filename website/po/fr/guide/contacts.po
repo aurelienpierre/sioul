@@ -99,1685 +99,1695 @@ msgstr "Vos proches"
 
 #. paragraph
 #: docs/guide/contacts.md:35
-msgid "At the head of the page, **Your people** is a row of names: you first, then the people your admin is done for, a child, a parent you help, a partner, family, someone you help, and after a small gap a child's other parent. A name opens that person's page, in the place of a card; on a small screen it takes the page. Right click, or a long press on a touch screen, gives **Open**, **Rename** and **This is not a person**. **Add a person** at the end of the row adds one."
-msgstr "En tête de la page, **Proches** est une rangée de noms : vous d’abord, puis les personnes pour qui vous faites des démarches, un enfant, un parent que vous aidez, un ou une partenaire, de la famille, une personne que vous aidez, et après un petit espace l’autre parent d’un enfant. Un nom ouvre la page de cette personne, à la place d’une fiche ; sur un petit écran, elle prend la page. Un clic droit, ou un appui long sur un écran tactile, propose **Ouvrir**, **Renommer** et **Ce n’est pas une personne**. **Ajouter une personne**, au bout de la rangée, en ajoute une."
+msgid "At the head of the page, **Your people** is a row of names: you first, then the people your admin is done for, a child, a parent you help, a partner, family, someone you help, and after a small gap a child's other parent. A name opens that person's page, in the place of a card; on a small screen it takes the page. Right click, or a long press on a touch screen, gives **Open**, **Edit**, **Remove…** and **This is not a person**; a person's page has the same in its **⋮**. **Add a person** at the end of the row adds one."
+msgstr "En tête de la page, **Proches** est une rangée de noms : vous d’abord, puis les personnes pour qui vous faites des démarches, un enfant, un parent que vous aidez, un ou une partenaire, de la famille, une personne que vous aidez, et après un petit espace l’autre parent d’un enfant. Un nom ouvre la page de cette personne, à la place d’une fiche ; sur un petit écran, elle prend la page. Un clic droit, ou un appui long sur un écran tactile, propose **Ouvrir**, **Modifier**, **Retirer…** et **Ce n’est pas une personne** ; la page d’une personne a les mêmes dans son **⋮**. **Ajouter une personne**, au bout de la rangée, en ajoute une."
 
 #. paragraph
 #: docs/guide/contacts.md:37
+msgid "**Your details.** Your own page, **You**, has **Edit** too: your first name, your full name as papers write it, the name you go by, your date of birth, your phones, e-mail addresses and places (home, work, or a word of your own), each a postal address in its fields: the place's own name when it has one (an office, a school's name), the street, the postcode, the city, the state where addresses carry one, and the country. They fill in what asks for them: the From of your mail when an account has no name of its own, an invoice's seller when Settings ▸ Invoices leaves the name, address or e-mail address empty, the places your events offer while you type one (\"home\" gives your home's address), the country phone numbers are read in when Contacts ⚙ does not say one, the names your papers and letters know you by, and what an AI agent fills in a form for you. Nothing is sent anywhere."
+msgstr "**Vos coordonnées.** Votre propre page, **Vous**, a aussi **Modifier** : votre prénom, votre nom complet tel que l’écrivent les papiers, votre nom d’usage, votre date de naissance, vos téléphones, adresses électroniques et lieux (domicile, travail, ou un mot à vous), chacun une adresse postale en champs : le nom du lieu quand il en a un (un bureau, le nom d’une école), la rue, le code postal, la ville, l’État là où les adresses en portent un, et le pays. Ils remplissent ce qui les demande : l’expéditeur de vos courriels quand un compte n’a pas de nom à lui, le vendeur d’une facture quand Réglages ▸ Factures laisse vides le nom, l’adresse ou l’adresse électronique, les lieux que vos évènements proposent pendant que vous en tapez un (« domicile » donne l’adresse de votre domicile), le pays dans lequel se lisent les numéros de téléphone quand Contacts ⚙ n’en dit pas, les noms sous lesquels vos papiers et vos lettres vous connaissent, et ce qu’un agent d’IA remplit dans un formulaire pour vous. Rien n’est envoyé nulle part."
+
+#. paragraph
+#: docs/guide/contacts.md:39
+msgid "**Remove…** takes someone out for good. It says first what points at them (their papers, letters, budgets, sites, agendas and ties) and asks what becomes of it: **Make their papers, letters, sites and ties yours**, or **Leave them with no one**, the papers then keeping the name as written. Their budgets stay, for nobody, which makes them yours; their agendas stay under the name they have; their cards stay in your address book; their switches for AI agents go with them. Their name is then never made into a person again from an old paper. **Undo** stays beside the line for ten seconds, and puts everything back as long as nothing changed since. Your own page can be changed, never removed."
+msgstr "**Retirer…** retire une personne pour de bon. Il dit d’abord ce qui renvoie à elle (ses papiers, lettres, budgets, sites, agendas et liens) et demande ce qu’il en advient : **Faire vôtres ses papiers, lettres, sites et liens**, ou **Ne les donner à personne**, les papiers gardant alors le nom tel qu’il est écrit. Ses budgets restent, pour personne, donc pour vous ; ses agendas restent sous le nom qu’ils ont ; ses contacts restent dans votre carnet d’adresses ; ses interrupteurs pour les agents d’IA partent avec elle. Son nom ne redevient ensuite jamais une personne à partir d’un vieux papier. **Annuler** reste à côté de la ligne dix secondes, et remet tout comme avant tant que rien n’a changé depuis. Votre propre page se change, elle ne se retire jamais."
+
+#. paragraph
+#: docs/guide/contacts.md:41
 msgid "When Sioul makes people from what your agendas and papers already named (a child's agenda, a paper's holder), the Porch says once who it made, and from what, in your admin hours; there is nothing to answer."
 msgstr "Quand Sioul ajoute des proches d’après ce que nommaient déjà vos agendas et vos papiers (l’agenda d’un enfant, le titulaire d’un papier), le Porche dit une fois qui, et d’après quoi, pendant vos heures de démarches ; il n’y a rien à répondre."
 
 #. paragraph
-#: docs/guide/contacts.md:39
+#: docs/guide/contacts.md:43
 msgid "A person is not a contact. A contact is a card for reaching someone; a person is who your papers are for. A baby is a person with no card; someone with a home card and a work card is one person with two."
 msgstr "Une personne n’est pas un contact. Un contact est une fiche pour joindre quelqu’un ; une personne est celle pour qui sont vos papiers. Un bébé est une personne sans fiche ; quelqu’un qui a une fiche personnelle et une fiche professionnelle est une seule personne avec deux fiches."
 
 #. paragraph
-#: docs/guide/contacts.md:41
+#: docs/guide/contacts.md:45
 msgid "**A person's page** shows their name and one line, such as \"Child · 12 · lives with you\", then:"
 msgstr "**La page d’une personne** montre son nom et une ligne, par exemple « Enfant · 12 ans · vit avec vous », puis :"
 
 #. item
-#: docs/guide/contacts.md:43
+#: docs/guide/contacts.md:47
 msgid "**Papers**: the papers that are theirs, each with where it stands, as on the [Papers](papers.md#papers) page, and **Add a paper for Léa**;"
 msgstr "**Papiers** : les papiers qui sont les siens, chacun avec où il en est, comme sur la page des [Papiers](papers.md#papers), et **Ajouter un papier pour Léa** ;"
 
 #. item
-#: docs/guide/contacts.md:44
+#: docs/guide/contacts.md:48
 msgid "**Agendas**: their agendas, a child's with **Who does what**; for a child's other parent, the children's agendas they share;"
 msgstr "**Agendas** : ses agendas, celui d’un enfant avec **Qui fait quoi** ; pour l’autre parent d’un enfant, les agendas des enfants qu’il ou elle partage ;"
 
 #. item
-#: docs/guide/contacts.md:45
+#: docs/guide/contacts.md:49
 msgid "**Letters**: the letters addressed to them;"
 msgstr "**Lettres** : les lettres qui lui sont adressées ;"
 
 #. item
-#: docs/guide/contacts.md:46
+#: docs/guide/contacts.md:50
 msgid "**Money**: the budgets for them and the sites you open for them;"
 msgstr "**Argent** : les budgets pour cette personne et les sites que vous ouvrez pour elle ;"
 
 #. item
-#: docs/guide/contacts.md:47
+#: docs/guide/contacts.md:51
 msgid "**Contacts**: the cards that are them, each opening its card, with **How this contact reaches you** (its [sheet](notifications.md#a-persons-sheet)) and **Unlink**, and **Link a card…**; under them, \"Léa is one of your people.\": everyone here but you, a child's other parent and an ended relation has a line of their own in [What reaches you](notifications.md#by-person), their calls ringing at every time unless you change it. With no card linked, the page says that Sioul cannot recognise their mail, calls or messages until one is;"
 msgstr "**Contacts** : les fiches qui sont elle, chacune ouvrant sa fiche, avec **Comment ce contact vous joint** (sa [fiche](notifications.md#a-persons-sheet)) et **Délier**, et **Lier un contact…** ; dessous, « Léa fait partie de vos proches. » : chaque personne ici, sauf vous, l’autre parent d’un enfant et une relation qui a pris fin, a sa propre ligne dans [Ce qui vous joint](notifications.md#by-person), ses appels sonnant à tout moment tant que vous ne le changez pas. Sans contact lié, la page dit que Sioul ne peut reconnaître ni ses courriels, ni ses appels, ni ses messages tant qu’aucun ne l’est ;"
 
 #. item
-#: docs/guide/contacts.md:48
+#: docs/guide/contacts.md:52
 msgid "at the foot, quiet: **What Sioul keeps about Léa…**, one PDF of their papers, agendas and letters and a folder with the papers' files, saved where you choose, for you to hand to them (their budgets and the sites you open for them are not in it); **Ends…**, for anyone but a child: the day it ended, and for a partner, their own papers saved in a folder to hand back, then taken out of your papers if you say so; **Same as…**, to make two persons one (\"Léa\" and \"Léa M.\"); **This is not a person**, for a name read from a paper that is nobody (\"Banque\"), never made again;"
 msgstr "en bas, discrets : **Ce que Sioul garde sur Léa…**, un PDF de ses papiers, agendas et lettres et un dossier des fichiers de ses papiers, enregistrés où vous voulez, pour les lui remettre (ses budgets et les sites que vous ouvrez pour cette personne n’y sont pas) ; **Fin…**, pour toute personne sauf un enfant : le jour où cela a pris fin, et pour un ou une partenaire, ses propres papiers enregistrés dans un dossier pour les lui rendre, puis retirés de vos papiers si vous le dites ; **Même personne que…**, pour ne faire qu’une de deux personnes (« Léa » et « Léa M. ») ; **Ce n’est pas une personne**, pour un nom lu sur un papier qui n’est personne (« Banque »), plus jamais refait ;"
 
 #. item
-#: docs/guide/contacts.md:49
+#: docs/guide/contacts.md:53
 msgid "**Open to AI agents**, off until you turn it on. Your own page has no such switch: you are open as before."
 msgstr "**Ouvert aux agents d’IA**, éteint tant que vous ne l’allumez pas. Votre propre page n’a pas cet interrupteur : vous êtes ouvert comme avant."
 
 #. item
-#: docs/guide/contacts.md:50
+#: docs/guide/contacts.md:54
 msgid "**Health reaches AI agents**, under it once the person is open, off until you turn it on: their health papers, and the health and dentist appointments of their agendas, then reach the agents you opened them to. A child's too: it is your choice, case by case."
 msgstr "**La santé parvient aux agents d’IA**, dessous une fois la personne ouverte, éteint tant que vous ne l’allumez pas : ses papiers de santé, et les rendez-vous de santé et de dentiste de ses agendas, parviennent alors aux agents auxquels vous avez ouvert cette personne. Ceux d’un enfant aussi : c’est votre choix, au cas par cas."
 
 #. paragraph
-#: docs/guide/contacts.md:52
+#: docs/guide/contacts.md:56
 msgid "On a child's page, once each and in your admin hours, a line says what passes to them: at 16, that they can have a carte Vitale and a reimbursement account in their own name; at 18, that their papers are their own, with **What Sioul keeps about Léa…** beside. A paper whose name for someone names nobody here offers **Make a person of \"…\"** on its card."
 msgstr "Sur la page d’un enfant, une fois chacune et pendant vos heures de démarches, une ligne dit ce qui lui revient : à 16 ans, une carte Vitale et un compte de remboursement possibles à son nom ; à 18 ans, ses papiers qui lui reviennent, avec **Ce que Sioul garde sur Léa…** à côté. Un papier dont le nom pour quelqu’un ne nomme personne ici propose **Faire une personne de « … »** sur sa fiche."
 
 #. paragraph
-#: docs/guide/contacts.md:54
-msgid "**Edit** changes their name, how papers write it (\"Léa Martin\"), who they are to you, their date of birth, whether they live with you, and for a child's other parent, whose. A new name is also written into the papers that named the old one, so that a device on an older Sioul shows it too."
-msgstr "**Modifier** change son nom, la façon dont les papiers l’écrivent (« Léa Martin »), son type, sa date de naissance, si elle vit avec vous, et pour l’autre parent d’un enfant, de quel enfant. Un nouveau nom s’écrit aussi dans les papiers qui portaient l’ancien, pour qu’un appareil resté sur un Sioul plus ancien le montre aussi."
+#: docs/guide/contacts.md:58
+msgid "**Edit** changes their name, who they are to you, how papers write it (\"Léa Martin\"), the name they go by, their date of birth, whether they live with you, and for a child's other parent, whose; then their phones, e-mail addresses and places, each with its label (a child's school is the child's place labelled **School**, which the child's events then offer as their place). **Fill from the card** copies what a linked card says into the form, for you to keep or not; the card is never changed. A new name is also written into the papers that named the old one, so that a device on an older Sioul shows it too."
+msgstr "**Modifier** change son nom, son type, la façon dont les papiers l’écrivent (« Léa Martin »), son nom d’usage, sa date de naissance, si elle vit avec vous, et pour l’autre parent d’un enfant, de quel enfant ; puis ses téléphones, adresses électroniques et lieux, chacun avec son libellé (l’école d’un enfant est le lieu de l’enfant libellé **École**, que les évènements de l’enfant proposent alors comme lieu). **Remplir depuis le contact** copie dans le formulaire ce que dit un contact lié, à vous de le garder ou non ; le contact n’est jamais changé. Un nouveau nom s’écrit aussi dans les papiers qui portaient l’ancien, pour qu’un appareil resté sur un Sioul plus ancien le montre aussi."
 
 #. paragraph
-#: docs/guide/contacts.md:56
+#: docs/guide/contacts.md:60
 msgid "**On a contact's card**, **This is one of your people…** links the card to one of them, or makes a new person of it. Once linked, the button opens their page instead."
 msgstr "**Sur la fiche d’un contact**, **C’est une personne de vos proches…** lie la fiche à l’une d’elles, ou en fait une nouvelle personne. Une fois liée, le bouton ouvre plutôt sa page."
 
 #. paragraph
-#: docs/guide/contacts.md:58
+#: docs/guide/contacts.md:62
 msgid "**Where they come from.** The first time, Sioul reads the names your agendas and papers already gave: a child's agenda gives that child, and its other parent; a paper \"for Odile\" gives Odile. A paper with no name, or with yours, is yours. These persons count from then on; a wrong one is changed on its page. Nothing else is written."
 msgstr "**D’où elles viennent.** La première fois, Sioul lit les noms que vos agendas et vos papiers donnaient déjà : l’agenda d’un enfant donne cet enfant, et son autre parent ; un papier « pour Odile » donne Odile. Un papier sans nom, ou à votre nom, est le vôtre. Ces personnes comptent dès lors ; une erreur se corrige sur sa page. Rien d’autre n’est écrit."
 
 #. heading
-#: docs/guide/contacts.md:60
+#: docs/guide/contacts.md:64
 msgid "A contact"
 msgstr "Un contact"
 
 #. paragraph
-#: docs/guide/contacts.md:62
+#: docs/guide/contacts.md:66
 msgid "A contact opens on the right; on a phone, it takes the page:"
 msgstr "Un contact s’ouvre à droite ; sur un téléphone, il prend la page :"
 
 #. item
-#: docs/guide/contacts.md:64
+#: docs/guide/contacts.md:68
 msgid "under its name, its role and its organisation, then its **categories**, small labels: a click on one shows that category's list;"
 msgstr "sous son nom, sa fonction et son organisation, puis ses **catégories**, de petites étiquettes : un clic sur l’une d’elles montre la liste de cette catégorie ;"
 
 #. item
-#: docs/guide/contacts.md:65
+#: docs/guide/contacts.md:69
 msgid "its **e-mail addresses**, each with **Write**, and its **phone numbers**, each with **Call**, which hands the number to your phone, or on a computer to the program that answers phone links;"
 msgstr "ses **adresses électroniques**, chacune avec **Écrire**, et ses **numéros de téléphone**, chacun avec **Appeler**, qui donne le numéro à votre téléphone, ou sur un ordinateur au programme qui répond aux liens de téléphone ;"
 
 #. item
-#: docs/guide/contacts.md:66
+#: docs/guide/contacts.md:70
 msgid "on an office's card, beside its numbers, its **Opening hours**: what is true now, its hours day by day, and **Look them up…**, **Change**, **Call back…** ([Opening hours](#opening-hours), below); on another card, under **More**;"
 msgstr "sur la fiche d’un bureau, à côté de ses numéros, ses **Horaires d’ouverture** : ce qui est vrai maintenant, ses horaires jour par jour, et **Les chercher…**, **Modifier**, **Rappeler…** ([Horaires d’ouverture](#opening-hours), plus bas) ; sur une autre fiche, sous **Plus** ;"
 
 #. item
-#: docs/guide/contacts.md:67
+#: docs/guide/contacts.md:71
 msgid "**How they reach you**: who they are to you, in a sentence (\"Your contacts: in your address book, on no list.\"), and their sheet ([below](#how-they-reach-you));"
 msgstr "**Comment cette personne vous joint** : qui elle est pour vous, en une phrase (« Vos contacts : dans votre carnet d’adresses, sur aucune liste. »), et sa fiche ([plus bas](#how-they-reach-you)) ;"
 
 #. item
-#: docs/guide/contacts.md:68
+#: docs/guide/contacts.md:72
 msgid "**Address book**, once you have more than one: the book the card is in, where choosing another moves it (below); a card of a book you can only read names its book;"
 msgstr "**Carnet d’adresses**, dès que vous en avez plus d’un : le carnet où se trouve la fiche, où en choisir un autre la déplace (plus bas) ; une fiche d’un carnet en lecture seule nomme son carnet ;"
 
 #. item
-#: docs/guide/contacts.md:69
+#: docs/guide/contacts.md:73
 msgid "a small map with a pin at their address, once it is placed ([The map](#the-map));"
 msgstr "une petite carte avec une épingle à son adresse, une fois celle-ci placée ([La carte](#the-map)) ;"
 
 #. item
-#: docs/guide/contacts.md:70
+#: docs/guide/contacts.md:74
 msgid "folded under **More**: their postal addresses, birthday, notes and web sites, then, with a single address book, that book. **More** shows only on a card that has one of the first four. A card of a book you can only read offers neither **Edit** nor **Delete**;"
 msgstr "replié sous **Plus** : ses adresses postales, son anniversaire, ses notes et ses sites web, puis, avec un seul carnet d’adresses, ce carnet. **Plus** ne se montre que sur une fiche qui a l’un des quatre premiers. Une fiche d’un carnet en lecture seule ne propose ni **Modifier** ni **Supprimer** ;"
 
 #. item
-#: docs/guide/contacts.md:71
+#: docs/guide/contacts.md:75
 msgid "beside each postal address, **Directions**, which opens the way there as an event's place does ([Agenda](agenda.md#status-map-directions)): in your maps app when this system has one for `geo:` links, with the point the map placed it at when it has one, else on OpenStreetMap's page, or Apple's on a Mac;"
 msgstr "à côté de chaque adresse postale, **Itinéraire**, qui ouvre le chemin comme le fait le lieu d’un événement ([Agenda](agenda.md#status-map-directions)) : dans votre application de cartes quand ce système en a une pour les liens `geo:`, avec le point où la carte l’a placée quand elle l’a, sinon sur la page d’OpenStreetMap, ou celle d’Apple sur un Mac ;"
 
 #. item
-#: docs/guide/contacts.md:72
+#: docs/guide/contacts.md:76
 msgid "what is **tied to it**: the tasks that name them, the events they are invited to, the notes that mention them, and what you tied to them by hand. A message shows there when you tied it to them, and so does each message they sent you that Sioul proved comes from them; the [mail search](mail.md#searching) finds the rest, what you sent them among it."
 msgstr "**Lié à cela** : les tâches qui la nomment, les événements où elle est invitée, les notes qui la mentionnent, et ce que vous lui avez lié à la main. Un courriel s’y montre quand vous le lui avez lié, de même que chaque courriel qu’elle vous a envoyé et dont Sioul a prouvé qu’il vient d’elle ; la [recherche des courriels](mail.md#searching) trouve le reste, dont ce que vous lui avez envoyé."
 
 #. item
-#: docs/guide/contacts.md:73
+#: docs/guide/contacts.md:77
 msgid "**Bill this client**, which opens a draft invoice for them in Budgets ▸ Invoices, and **Client profile…**: what their invoices print (a business, a person or a public body, the legal name, the addresses, a SIREN or a VAT number, the language, currency and terms of their invoices), kept among Sioul's own lists beside your projects, never in the card on your contacts' server. Once made, the profile shows in one line above them, \"Client profile: A business · Belgium · BE0123456789 · invoices in French\"; with none yet, the button reads **Make its client profile…**, and starts from the card ([Your clients](time.md#your-clients))."
 msgstr "**Facturer ce client**, qui ouvre un brouillon de facture pour ce contact dans Budgets ▸ Factures, et **Fiche client…** : ce qu’impriment ses factures (une entreprise, un particulier ou un organisme public, la dénomination, les adresses, un SIREN ou un numéro de TVA, la langue, la devise et le délai de ses factures), gardé parmi les propres listes de Sioul à côté de vos projets, jamais dans la fiche sur votre serveur de contacts. Une fois faite, la fiche se montre en une ligne au-dessus d’eux, « Fiche client : Une entreprise · Belgique · BE0123456789 · factures en français » ; sans fiche encore, le bouton dit **Faire sa fiche client…**, et part de la fiche de contact ([Vos clients](time.md#your-clients))."
 
 #. paragraph
-#: docs/guide/contacts.md:75
+#: docs/guide/contacts.md:79
 msgid "**To change it**, **Edit**, then **Save**: it is changed in place. Under the name, **Title, given names, family name** opens the name's parts: its title (Mr, Mrs…), given names, family name and suffix, which other programs sort and address by. Parts you type are kept as you typed them; a card that gives none gets them from its name, a title at its start going to the title. On Android, **Back** leaves the form without saving. **To add one**, **New contact** above the list (a **+** alone beside an open card, and on a phone), or **New ▾ ▸ A contact**. When more than one address book can take it, the form asks which under **Address book**, one already chosen: the book the list is filtered on, else the one your last new contact went into on this device, else the first in the order Contacts ⚙ lists them. From a message, **Add to contacts** makes the sender a contact in one click, in that same book."
 msgstr "**Pour le changer**, **Modifier**, puis **Enregistrer** : il est modifié sur place. Sous le nom, **Civilité, prénoms, nom de famille** ouvre les parties du nom : sa civilité (M., Mme…), ses prénoms, son nom de famille et son suffixe, selon lesquels les autres programmes trient et s’adressent. Les parties que vous tapez sont gardées telles que vous les avez tapées ; une fiche qui n’en donne aucune les reçoit de son nom, une civilité au début allant à la civilité. Sur Android, **Retour** quitte le formulaire sans enregistrer. **Pour en ajouter un**, **Nouveau contact** au-dessus de la liste (un **+** seul à côté d’une fiche ouverte, et sur un téléphone), ou **Nouveau ▾ ▸ Un contact**. Quand plus d’un carnet d’adresses peut le recevoir, le formulaire demande lequel sous **Carnet d’adresses**, l’un déjà choisi : le carnet sur lequel la liste est filtrée, sinon celui où est allé votre dernier nouveau contact sur cet appareil, sinon le premier dans l’ordre où Contacts ⚙ les montre. Depuis un courriel, **Ajouter aux contacts** fait de l’expéditeur un contact en un clic, dans ce même carnet."
 
 #. paragraph
-#: docs/guide/contacts.md:77
+#: docs/guide/contacts.md:81
 msgid "**To delete one**, **Delete** under its card, beside **Edit**, or right click on its name in the list (a long press on a touch screen), then **Delete**: the card closes, and the contact waits ten seconds, with **Undo**. A card of an address book you can only read is never changed nor deleted: its card offers neither, and its row's menu says so."
 msgstr "**Pour en supprimer un**, **Supprimer** sous sa fiche, à côté de **Modifier**, ou un clic droit sur son nom dans la liste (un appui long sur un écran tactile), puis **Supprimer** : la fiche se ferme, et la suppression attend dix secondes, avec **Annuler**. Une fiche d’un carnet d’adresses en lecture seule n’est jamais modifiée ni supprimée : sa fiche ne propose ni l’un ni l’autre, et le menu de sa ligne le dit."
 
 #. paragraph
-#: docs/guide/contacts.md:79
+#: docs/guide/contacts.md:83
 msgid "**To move one** to another address book, across accounts too, choose it under **Address book** on its card, which shows the book it is in. When the other place would not keep something (Google keeps less than an open server), or when the move changes who may reach you, Sioul says what, and asks before moving. To move many, select them ([Many contacts at once](#many-at-once))."
 msgstr "**Pour en déplacer un** vers un autre carnet d’adresses, y compris d’un compte à l’autre, choisissez ce carnet sous **Carnet d’adresses**, sur sa fiche, qui montre le carnet où elle est. Quand l’autre endroit ne garderait pas quelque chose (Google garde moins qu’un serveur ouvert), ou quand le déplacement change qui peut vous joindre, Sioul dit quoi, et demande avant de le déplacer. Pour en déplacer plusieurs, sélectionnez-les ([Plusieurs contacts à la fois](#many-at-once))."
 
 #. paragraph
-#: docs/guide/contacts.md:81
+#: docs/guide/contacts.md:85
 msgid "When you write a message, addresses are completed from your contacts."
 msgstr "Quand vous écrivez un courriel, les adresses se complètent depuis vos contacts."
 
 #. heading
-#: docs/guide/contacts.md:83
+#: docs/guide/contacts.md:87
 msgid "Opening hours"
 msgstr "Horaires d’ouverture"
 
 #. paragraph
-#: docs/guide/contacts.md:85
+#: docs/guide/contacts.md:89
 msgid "An office's hours are written once, on its card, beside the number you call, and every task that involves that office follows them."
 msgstr "Les horaires d’un bureau s’écrivent une fois, sur sa fiche, à côté du numéro que vous appelez, et chaque tâche qui concerne ce bureau les suit."
 
 #. item
-#: docs/guide/contacts.md:87
+#: docs/guide/contacts.md:91
 msgid "**Where**: on the card of an organisation (a town hall, a tax office, a practice, a shop), or of any card that has hours, the section **Opening hours** comes right under its numbers; on another card, it is under **More**, with **Add opening hours** and one link, **This is an office, a shop or a practice**, which marks the card as an organisation's, as other programs read it (its name written as its organisation, or vCard 4.0's `KIND:org`); everything else on the card stays as it was. Marked by mistake, the card is put back as it was with **Undo** in the status line, or later, for thirty days, under **Done lately** in Contacts ▸ **Duplicates**."
 msgstr "**Où** : sur la fiche d’une organisation (une mairie, un centre des impôts, un cabinet, une boutique), ou de toute fiche qui a des horaires, la partie **Horaires d’ouverture** vient juste sous ses numéros ; sur une autre fiche, elle est sous **Plus**, avec **Ajouter des horaires d’ouverture** et un lien, **C’est un bureau, une boutique ou un cabinet**, qui marque la fiche comme celle d’une organisation, comme les autres programmes le lisent (son nom écrit comme son organisation, ou `KIND:org` en vCard 4.0) ; tout le reste de la fiche reste comme il était. Marquée par erreur, la fiche est remise comme avant avec **Annuler** dans la ligne d’état, ou plus tard, pendant trente jours, sous **Fait récemment** dans Contacts ▸ **Doublons**."
 
 #. item
-#: docs/guide/contacts.md:88
+#: docs/guide/contacts.md:92
 msgid "**What it says**: in one line, what is true now (\"Open until 12:00\", \"Closed: opens Monday at 9:00\", \"Closed for the public holiday: opens tomorrow at 9:00\"); then its hours day by day (\"Monday to Friday: 9:00–12:00, 14:00–17:00\"), and \"Closed on public holidays.\", the holidays Sioul knows (Settings ▸ Hours), or, when Sioul knows none yet, where to add their calendar; under **By phone**, when it answers the phone at other hours, those; its free line, for what Sioul cannot count (\"Closed in August, by appointment on Thursdays\"), shown and never counted; and where the hours come from: \"Typed by you on 20 November 2026\", or \"From the administration's directory (service-public.gouv.fr), checked on…\", or \"From OpenStreetMap (© OpenStreetMap contributors), checked on…\". Hours checked more than a year ago say so, quietly, and offer **Look them up again…**."
 msgstr "**Ce qu’elle dit** : en une ligne, ce qui est vrai maintenant (« Ouvert jusqu’à 12:00 », « Fermé : ouvre lundi à 9:00 », « Fermé pour le jour férié : ouvre demain à 9:00 ») ; puis ses horaires jour par jour (« Du lundi au vendredi : 9:00–12:00, 14:00–17:00 »), et « Fermé les jours fériés. », les jours fériés que Sioul connaît (Paramètres ▸ Heures), ou, quand Sioul n’en connaît encore aucun, où ajouter leur agenda ; sous **Au téléphone**, quand il répond au téléphone à d’autres heures, celles-là ; sa ligne libre, pour ce que Sioul ne sait pas compter (« Fermé en août, sur rendez-vous le jeudi »), montrée et jamais comptée ; et d’où viennent les horaires : « Saisis par vous le 20 novembre 2026 », ou « De l’annuaire de l’administration (service-public.gouv.fr), vérifiés le… », ou « D’OpenStreetMap (© les contributeurs d’OpenStreetMap), vérifiés le… ». Des horaires vérifiés il y a plus d’un an le disent, doucement, et proposent **Les chercher à nouveau…**."
 
 #. item
-#: docs/guide/contacts.md:89
+#: docs/guide/contacts.md:93
 msgid "**Change** (**Add opening hours** on a card without them) opens the week to fill in, a line per day, empty when closed, or the same typed short above it: days, then hours, \"mo-fr 9-12, 14-17; sa 9-12\" (days in two letters, in English or in French, \"lu-ve 9-12, 14-17\", or their full names; hours as \"9\", \"9:30\" or \"9h30\", each range after the one before); under it, what Sioul reads. A day Sioul cannot count keeps what you typed in its field, says so under it, and goes into the free line when you save. \"Di\" is Sunday among French days and Tuesday among German ones: written beside English days, Sioul does not guess, and says so. **Open on public holidays**, unticked, keeps the office closed on the public holidays Sioul knows; \"24/7\" ticks it. **Answers the phone at other hours** adds those, typed the same way. What Sioul cannot count goes into the free line when you save; nothing typed is dropped. Saved with its hours unchanged, the card is not written."
 msgstr "**Modifier** (**Ajouter des horaires d’ouverture** sur une fiche qui n’en a pas) ouvre la semaine à remplir, une ligne par jour, vide quand c’est fermé, ou la même chose saisie en bref au-dessus : les jours, puis les heures, « lu-ve 9-12, 14-17 ; sa 9-12 » (les jours en deux lettres, en français ou en anglais, « mo-fr 9-12, 14-17 », ou en toutes lettres ; les heures en « 9 », « 9:30 » ou « 9h30 », chaque plage après la précédente) ; dessous, ce que Sioul y lit. Un jour que Sioul ne sait pas compter garde ce que vous avez saisi dans son champ, le dit dessous, et va dans la ligne libre quand vous enregistrez. « Di » est dimanche parmi des jours français et mardi parmi des jours allemands : écrit à côté de jours anglais, Sioul ne devine pas, et le dit. **Ouvert les jours fériés**, décoché, garde le bureau fermé les jours fériés que Sioul connaît ; « 24/7 » le coche. **Répond au téléphone à d’autres heures** ajoute celles-là, saisies de la même façon. Ce que Sioul ne sait pas compter va dans la ligne libre quand vous enregistrez ; rien de ce qui est saisi n’est perdu. Enregistrée sans que ses horaires changent, la fiche n’est pas écrite."
 
 #. item
-#: docs/guide/contacts.md:90
+#: docs/guide/contacts.md:94
 msgid "**Look them up…** is offered only on a card that says it is an organisation's, or that already holds hours or a free line (typing them is your word that it is an office's). It opens what would be sent, the office's name and where it is, which you can correct, and to whom: the administration's directory (service-public.gouv.fr) for an office whose address is in France (a postal code with \"France\" after it, or your region France), and the map's search service, OpenStreetMap's unless you chose another in the Contacts settings. With the words go Sioul's name and version, and to the map the window's language. Nothing leaves before you press **Look up**; then one question goes to each, both at once. The answer is a short list, **Is it this one?**, each office with its address and hours, its source named. **This one** writes its hours on the card, with their source and the day, and \"Open on public holidays\" when the source says so; what it says that Sioul cannot count is added to the free line. A number or an address the card lacks is offered after (**Add its number … to the card**), never written by itself. Nothing found changes nothing, and a lookup never takes hours off a card. A person's card offers no lookup: a person's name is never sent anywhere. Google is not a source: its terms do not let hours it gives be kept on a card; hours read on its page can be typed in the short form."
 msgstr "**Les chercher…** n’est proposé que sur une fiche qui dit être celle d’une organisation, ou qui a déjà des horaires ou une ligne libre (les saisir, c’est dire que c’est celle d’un bureau). Il ouvre ce qui serait envoyé, le nom du bureau et où il est, que vous pouvez corriger, et à qui : l’annuaire de l’administration (service-public.gouv.fr) pour un bureau dont l’adresse est en France (un code postal suivi de « France », ou votre région la France), et le service de recherche de la carte, celui d’OpenStreetMap sauf si vous en avez choisi un autre dans les réglages des Contacts. Avec les mots partent le nom et la version de Sioul, et vers la carte la langue de la fenêtre. Rien ne part avant que vous appuyiez sur **Chercher** ; alors une question part vers chacun, les deux en même temps. La réponse est une courte liste, **Est-ce celui-ci ?**, chaque bureau avec son adresse et ses horaires, sa source nommée. **Celui-ci** écrit ses horaires sur la fiche, avec leur source et le jour, et « Ouvert les jours fériés » quand la source le dit ; ce qu’il dit que Sioul ne sait pas compter s’ajoute à la ligne libre. Un numéro ou une adresse qui manque à la fiche est proposé ensuite (**Ajouter son numéro … à la fiche**), jamais écrit tout seul. Rien de trouvé ne change rien, et une recherche n’ôte jamais d’horaires à une fiche. La fiche d’une personne ne propose aucune recherche : le nom d’une personne n’est jamais envoyé nulle part. Google n’est pas une source : ses conditions ne laissent pas garder sur une fiche les horaires qu’il donne ; des horaires lus sur sa page peuvent être saisis en bref."
 
 #. item
-#: docs/guide/contacts.md:91
+#: docs/guide/contacts.md:95
 msgid "**Call back…** makes the task \"Call ‹name›\" at once: a call, that office attached, proposed when it answers. One press, no form; a second press at once makes nothing more. On a card that is not an office's and has no hours, it is a plain call, proposed at any time."
 msgstr "**Rappeler…** crée tout de suite la tâche « Appeler ‹nom› » : un appel, ce bureau attaché, proposée quand il répond. Un appui, aucun formulaire ; un second appui aussitôt ne crée rien de plus. Sur une fiche qui n’est pas celle d’un bureau et n’a pas d’horaires, c’est un simple appel, proposé à toute heure."
 
 #. item
-#: docs/guide/contacts.md:92
+#: docs/guide/contacts.md:96
 msgid "**The tasks that follow them**: a task that needs an open office follows the hours typed on it, else those on the card of the first office it involves that has some (the phone's for a call), else offices' usual hours (Tasks ⚙). Changing the card changes every task of that office. A call or an outing given an office whose card has hours is ticked **Needs an open office** by itself, and so are the calls and outings already tied to an office when you first give its card hours on this device (typed or looked up; never when the card arrives from another device, where the tick was already made or not); untick it and it stays so. An unticked task says that it does not follow its office's hours, with **Follow them** ([Tasks](tasks.md#offices-have-hours))."
 msgstr "**Les tâches qui les suivent** : une tâche qui demande un bureau ouvert suit les horaires saisis sur elle, sinon ceux de la fiche du premier bureau qu’elle concerne qui en a (ceux du téléphone pour un appel), sinon les horaires habituels des bureaux (⚙ des tâches). Modifier la fiche modifie chaque tâche de ce bureau. Un appel ou une sortie à qui l’on donne un bureau dont la fiche a des horaires est coché **Demande un bureau ouvert** tout seul, comme les appels et sorties déjà liés à un bureau quand vous donnez pour la première fois des horaires à sa fiche sur cet appareil (saisis ou cherchés ; jamais quand la fiche arrive d’un autre appareil, où la coche a déjà été faite ou non) ; décochez-le et il le reste. Une tâche décochée dit qu’elle ne suit pas les horaires de son bureau, avec **Les suivre** ([Tâches](tasks.md#offices-have-hours))."
 
 #. item
-#: docs/guide/contacts.md:93
+#: docs/guide/contacts.md:97
 msgid "**An office abroad**: its hours are read on your device's clock, and the public holidays are those of your own calendars of public holidays; for an office in another country or time zone, type its hours as they fall on your clock, and its closing days in the free line."
 msgstr "**Un bureau à l’étranger** : ses horaires se lisent sur l’horloge de votre appareil, et les jours fériés sont ceux de vos agendas de jours fériés ; pour un bureau d’un autre pays ou d’un autre fuseau horaire, saisissez ses horaires tels qu’ils tombent sur votre horloge, et ses jours de fermeture dans la ligne libre."
 
 #. item
-#: docs/guide/contacts.md:94
+#: docs/guide/contacts.md:98
 msgid "**Where they are kept**: on the card, in lines of Sioul's own that other programs and an older Sioul keep as they are. A card of an address book you can only read shows its hours, and says they cannot be written there. Google's address books may not keep them: moving such a card there says so first."
 msgstr "**Où ils sont gardés** : sur la fiche, dans des lignes propres à Sioul, que les autres programmes et un Sioul plus ancien gardent telles qu’elles sont. La fiche d’un carnet que vous ne pouvez que lire montre ses horaires, et dit qu’ils ne peuvent pas y être écrits. Les carnets de Google pourraient ne pas les garder : y déplacer une telle fiche le dit d’abord."
 
 #. heading
-#: docs/guide/contacts.md:96
+#: docs/guide/contacts.md:100
 msgid "How they reach you"
 msgstr "Comment on vous joint"
 
 #. paragraph
-#: docs/guide/contacts.md:98
+#: docs/guide/contacts.md:102
 msgid "Everyone is on one list, and the same list holds for their mail, their calls and their messages in other apps:"
 msgstr "Chaque personne est sur une liste, et la même liste vaut pour ses courriels, ses appels et ses messages dans les autres applications :"
 
 #. item
-#: docs/guide/contacts.md:100
+#: docs/guide/contacts.md:104
 msgid "**Safe**: family, friends, chosen colleagues. Only you put someone there."
 msgstr "**Sûrs** : la famille, les amis, les collègues que vous choisissez. Vous seul y mettez quelqu’un."
 
 #. item
-#: docs/guide/contacts.md:101
+#: docs/guide/contacts.md:105
 msgid "**Your contacts** (once \"Neutral\"): anyone in your address books, until you choose otherwise."
 msgstr "**Vos contacts** (autrefois « Neutres ») : toute personne de vos carnets d’adresses, tant que vous n’en décidez pas autrement."
 
 #. item
-#: docs/guide/contacts.md:102
+#: docs/guide/contacts.md:106
 msgid "**Restricted**: people you would rather hear from only at times you choose."
 msgstr "**Restreints** : les personnes dont vous préférez n’avoir des nouvelles qu’aux moments que vous choisissez."
 
 #. item
-#: docs/guide/contacts.md:103
+#: docs/guide/contacts.md:107
 msgid "**Blocked**: never, on any channel. Their mail is set aside for good, and their calls are declined."
 msgstr "**Bloqués** : jamais, sur aucun canal. Leurs courriels sont mis de côté pour de bon, et leurs appels sont refusés."
 
 #. item
-#: docs/guide/contacts.md:104
+#: docs/guide/contacts.md:108
 msgid "**Strangers** (\"Everyone else\" in What reaches you): everyone in none of your address books and on no list. Their first message waits on [the Porch](porch.md#the-lanes), in the screener, until you let them in."
 msgstr "**Inconnus** (« Tous les autres » dans Ce qui vous joint) : toutes les personnes qui ne sont dans aucun de vos carnets d’adresses ni sur aucune liste. Leur premier courriel attend sur [le Porche](porch.md#the-lanes), dans le filtre des nouveaux expéditeurs, jusqu’à ce que vous les laissiez entrer."
 
 #. paragraph
-#: docs/guide/contacts.md:106
+#: docs/guide/contacts.md:110
 msgid "Your choice for the person comes first when it restricts or blocks them; then **Your people**, for a card linked to someone of [Your people](#household) (their own line in What reaches you, safe everywhere else), over Safe or Your contacts chosen by hand; then your other choices, then their categories, when a list names one of them (\"Friends\" are safe); then their address book. **How … reaches you** opens their sheet: their list and why, **Their list** to choose it (**As their groups say**, or one of the four lists), **Always through** for the few who should always get through, what reaches you from them at each time of your day, **Their own times** for their calls and their texts, their calls of the month, rung or declined, and their messages of the week when a phone of yours shares them ([A person's sheet](notifications.md#a-persons-sheet)). When each list's mail and messages reach you is yours to change, in Settings ▸ [What reaches you](notifications.md#by-person); calls are set for each phone, in Settings ▸ Devices ([Each phone its own calls](calls.md#calls-per-phone)). By default, for example, the mail of one of your contacts comes in your working and admin hours, and a stranger's call goes to your voicemail once a phone of yours screens calls."
 msgstr "Votre choix pour la personne passe d’abord quand il la restreint ou la bloque ; puis **Vos proches**, pour une fiche liée à quelqu’un de [Vos proches](#household) (sa propre ligne dans Ce qui vous joint, sûr partout ailleurs), au-dessus de Sûr ou de Vos contacts choisis à la main ; puis vos autres choix, puis ses catégories, quand une liste en nomme une (« Amis » sont sûrs) ; puis son carnet d’adresses. **Comment … vous joint** ouvre sa fiche : sa liste et pourquoi, **Sa liste** pour la choisir (**Comme le disent ses groupes**, ou l’une des quatre listes), **Passe toujours** pour les quelques personnes qui doivent toujours passer, ce qui vous joint de sa part à chaque moment de votre journée, **Leurs propres heures** pour ses appels et ses messages, ses appels du mois, sonnés ou refusés, et ses messages de la semaine quand un de vos téléphones les partage ([La fiche d’une personne](notifications.md#a-persons-sheet)). Quand les courriels et les messages de chaque liste vous joignent, c’est à vous de le changer, dans Paramètres ▸ [Ce qui vous joint](notifications.md#by-person) ; les appels se règlent pour chaque téléphone, dans Paramètres ▸ Appareils ([À chaque téléphone ses appels](calls.md#calls-per-phone)). Par défaut, par exemple, les courriels d’un de vos contacts viennent pendant vos heures de travail et de démarches, et l’appel d’un inconnu part sur votre messagerie dès qu’un de vos téléphones filtre les appels."
 
 #. heading
-#: docs/guide/contacts.md:108
+#: docs/guide/contacts.md:112
 msgid "Categories"
 msgstr "Les catégories"
 
 #. paragraph
-#: docs/guide/contacts.md:110
+#: docs/guide/contacts.md:114
 msgid "Categories are the groups Nextcloud Contacts shows: \"Family\", \"Friends\", \"Neighbours\"; a card can have several. In the form, under **Categories**, × takes one off, and the field after them adds one, chosen among those your cards already have or typed. \"amis\" and \"Amis\" are one category, written as your cards first wrote it. The filters, the changes to many contacts and What reaches you call them groups: they are the same thing."
 msgstr "Les catégories sont les groupes que montre Nextcloud Contacts : « Famille », « Amis », « Voisins » ; une fiche peut en avoir plusieurs. Dans le formulaire, sous **Catégories**, × en retire une, et le champ qui les suit en ajoute une, choisie parmi celles qu’ont déjà vos fiches ou tapée. « amis » et « Amis » sont une seule catégorie, écrite comme vos fiches l’ont écrite d’abord. Les filtres, les changements de plusieurs contacts et Ce qui vous joint les appellent des groupes : c’est la même chose."
 
 #. paragraph
-#: docs/guide/contacts.md:112
+#: docs/guide/contacts.md:116
 msgid "A category can show an icon before its name, and a colour if you want one, on the card and in the form: Contacts ⚙ lists the categories in use, each with **Icon and colour…**. Contacts keep their own set: a contact's \"Family\" and a note's tag \"family\" each have their own look. The icon and the colour stay in Sioul's settings; the card itself keeps only the category's name."
 msgstr "Une catégorie peut montrer une icône avant son nom, et une couleur si vous en voulez une, sur la fiche et dans le formulaire : Contacts ⚙ liste les catégories utilisées, chacune avec **Icône et couleur…**. Les contacts gardent leurs propres catégories : « Famille » d’un contact et l’étiquette « famille » d’une note ont chacune leur apparence. L’icône et la couleur restent dans les réglages de Sioul ; la fiche elle-même ne garde que le nom de la catégorie."
 
 #. paragraph
-#: docs/guide/contacts.md:114
+#: docs/guide/contacts.md:118
 msgid "They are saved in the card itself, so Nextcloud, your phone and other programs see them, and a card saved in Sioul keeps those it had. A list can name a category (Settings ▸ [What reaches you](notifications.md#who-is-on-which-list), under **Groups**): its people then reach you as that list says, by mail, by phone and through other apps' messages, unless you chose otherwise for them on their card. Nothing goes on a list by itself, family and friends included."
 msgstr "Elles sont enregistrées dans la fiche elle-même : Nextcloud, votre téléphone et les autres programmes les voient, et une fiche enregistrée dans Sioul garde celles qu’elle avait. Une liste peut nommer une catégorie (Paramètres ▸ [Ce qui vous joint](notifications.md#who-is-on-which-list), sous **Groupes**) : ses personnes vous joignent alors comme le dit cette liste, par courriel, par téléphone et par les messages des autres applications, sauf si vous avez choisi autre chose pour elles sur leur fiche. Rien ne va sur une liste tout seul, famille et amis compris."
 
 #. heading
-#: docs/guide/contacts.md:116
+#: docs/guide/contacts.md:120
 msgid "Address books"
 msgstr "Les carnets d’adresses"
 
 #. paragraph
-#: docs/guide/contacts.md:118
+#: docs/guide/contacts.md:122
 msgid "An address book is where cards are kept, and with whom they are shared: one on your Nextcloud, Google's, one on this device alone. Contacts ⚙ ▸ **Address books** lists each with where it is kept, how many contacts it holds, whose it is (\"Yours\", \"Shared with you by Sam\") and whether it can be written. A line opens to what may be done with it; what you choose or type in a line stays while a sync redraws the list:"
 msgstr "Un carnet d’adresses est l’endroit où des fiches sont gardées, et avec qui elles sont partagées : un sur votre Nextcloud, celui de Google, un sur cet appareil seulement. Contacts ⚙ ▸ **Carnets d’adresses** les montre chacun avec l’endroit où il est gardé, combien de contacts il contient, à qui il est (« À vous », « Partagé avec vous par Sam ») et s’il est modifiable. Une ligne s’ouvre sur ce qu’on peut en faire ; ce que vous choisissez ou tapez dans une ligne reste quand une synchronisation redessine la liste :"
 
 #. item
-#: docs/guide/contacts.md:120
+#: docs/guide/contacts.md:124
 msgid "**New address book…**: on an account whose server makes them, or on this device alone. It is made on the server at the next sync."
 msgstr "**Nouveau carnet d’adresses…** : sur un compte dont le serveur en crée, ou sur cet appareil seulement. Il est créé sur le serveur à la prochaine synchronisation."
 
 #. item
-#: docs/guide/contacts.md:121
+#: docs/guide/contacts.md:125
 msgid "**Rename**: here, and on the server at the next sync, with **Undo**."
 msgstr "**Renommer** : ici, et sur le serveur à la prochaine synchronisation, avec **Annuler**."
 
 #. item
-#: docs/guide/contacts.md:122
+#: docs/guide/contacts.md:126
 msgid "**Merge into…**: first it asks, saying how many contacts go into which book, what that book would not keep, and who sees it (\"“Professional” is shared with office\"). Then every contact moves into the other book, and the emptied book is removed, here and on its server once a whole answer of its server shows it empty. A book someone added contacts to on its server meanwhile is kept, and shows again here with them, saying why. **Undo** moves them all back, the book made again when it was on this device alone."
 msgstr "**Fusionner avec…** : d’abord la question, qui dit combien de contacts vont dans quel carnet, ce que ce carnet ne garderait pas, et qui le voit (« “Professionnel” est partagé avec bureau »). Puis tous les contacts vont dans l’autre carnet, et le carnet vidé est supprimé, ici et sur son serveur une fois qu’une réponse entière de son serveur le montre vide. Un carnet auquel quelqu’un a ajouté des contacts sur son serveur entre-temps est gardé, et revient ici avec eux, en disant pourquoi. **Annuler** les ramène tous, le carnet recréé quand il était sur cet appareil seulement."
 
 #. item
-#: docs/guide/contacts.md:123
+#: docs/guide/contacts.md:127
 msgid "**Export…**, on a computer: its contacts as one vCard file, where you choose: the copy to keep before a large change, or for another program. **With them… ▸ Export…** does the same for a selection. A phone does not offer it yet."
 msgstr "**Exporter…**, sur un ordinateur : ses contacts en un fichier vCard, là où vous le choisissez : la copie à garder avant un grand changement, ou pour un autre programme. **Avec eux… ▸ Exporter…** fait de même pour une sélection. Un téléphone ne le propose pas encore."
 
 #. item
-#: docs/guide/contacts.md:124
+#: docs/guide/contacts.md:128
 msgid "**Remove…**: an empty book goes at once. A book holding contacts asks where they go: moved to another book (asked as a merge is), or deleted with it, a copy of them kept on this device first. The count is this device's: on its server, the book goes for everyone it is shared with, and one that holds contacts added there since the last sync is kept and shows again here. **Undo** brings it back while its server has not deleted it; after that, the copy is there to import."
 msgstr "**Supprimer…** : un carnet vide part tout de suite. Un carnet qui contient des contacts demande où ils vont : déplacés vers un autre carnet (avec la même question qu’une fusion), ou supprimés avec lui, après une copie gardée sur cet appareil. Le compte est celui de cet appareil : sur son serveur, le carnet part pour tous ceux avec qui il est partagé, et un carnet qui contient des contacts ajoutés là-bas depuis la dernière synchronisation est gardé et revient ici. **Annuler** le fait revenir tant que son serveur ne l’a pas supprimé ; ensuite, la copie est là pour être importée."
 
 #. item
-#: docs/guide/contacts.md:125
+#: docs/guide/contacts.md:129
 msgid "**Share**, on a Nextcloud: a user or a group of that server, to read or to change contacts; the line says who has it, and **Stop** takes it back."
 msgstr "**Partager**, sur un Nextcloud : un utilisateur ou un groupe de ce serveur, pour lire ou pour modifier les contacts ; la ligne dit qui l’a, et **Arrêter** le reprend."
 
 #. item
-#: docs/guide/contacts.md:126
+#: docs/guide/contacts.md:130
 msgid "**Stop showing**, for a book someone else shares with you: it leaves this device, and stays theirs."
 msgstr "**Ne plus montrer**, pour un carnet que quelqu’un d’autre partage avec vous : il quitte cet appareil, et reste le sien."
 
 #. item
-#: docs/guide/contacts.md:127
+#: docs/guide/contacts.md:131
 msgid "**Its groups decide who may reach me**: on for a book only you can write, and for one whose server says neither whose it is nor with whom it is shared (its line says so: \"This server does not say who can write this book\"); off, until you turn it on, for a book someone else can write (one you share with others to write, or someone else's), because someone who can write it could otherwise add a card in a group that a list lets through. Off, its contacts stay yours, their groups are shown and filtered as ever, and a card's own place on a list still counts; only its groups are held back from the lists. When a book's writers change (shared to write here or elsewhere, a writer added or taken off), a notice says once that its groups stopped deciding (one notice naming every book when several stop at once), and its line says it too, with how to turn them on. **Add your safe senders**, under the Always through list ([Always through](notifications.md#always-through)), reads groups the same way. A group typed on a card of such a book says, under the groups, that it does not decide who may reach you there, with the way to the switch."
 msgstr "**Ses groupes décident qui peut me joindre** : activé pour un carnet que vous seul pouvez modifier, et pour un carnet dont le serveur ne dit ni à qui il est ni avec qui il est partagé (sa ligne le dit : « Ce serveur ne dit pas qui peut modifier ce carnet ») ; désactivé, jusqu’à ce que vous l’activiez, pour un carnet que quelqu’un d’autre peut modifier (un que vous partagez avec d’autres pour le modifier, ou celui de quelqu’un d’autre), parce que quelqu’un qui peut le modifier pourrait sinon y ajouter une fiche dans un groupe qu’une liste laisse passer. Désactivé, ses contacts restent les vôtres, leurs groupes sont montrés et filtrés comme avant, et la place d’une fiche elle-même sur une liste compte toujours ; seuls ses groupes sont tenus à l’écart des listes. Quand ceux qui peuvent modifier un carnet changent (partagé pour modification ici ou ailleurs, une personne ajoutée ou retirée), une notification le dit une fois (une seule, qui nomme chaque carnet, quand plusieurs cessent ensemble), et sa ligne aussi, avec comment réactiver ses groupes. **Ajouter vos expéditeurs sûrs**, sous la liste Passent toujours ([Passent toujours](notifications.md#always-through)), lit les groupes de la même façon. Un groupe tapé sur une fiche d’un tel carnet dit, sous les groupes, qu’il ne décide pas là qui peut vous joindre, avec le chemin vers l’interrupteur."
 
 #. paragraph
-#: docs/guide/contacts.md:129
+#: docs/guide/contacts.md:133
 msgid "Google keeps one address book: Sioul says so on its line and offers nothing it would refuse. Contacts move into it and out of it like any other."
 msgstr "Google garde un seul carnet d’adresses : Sioul le dit sur sa ligne et ne propose rien que Google refuserait. Les contacts y entrent et en sortent comme dans tout autre."
 
 #. heading
-#: docs/guide/contacts.md:131
+#: docs/guide/contacts.md:135
 msgid "Many contacts at once"
 msgstr "Plusieurs contacts à la fois"
 
 #. paragraph
-#: docs/guide/contacts.md:133
+#: docs/guide/contacts.md:137
 msgid "**Select**, above the list, gives each row a box; **Select the 132 shown** takes all that the filters show. Another filter or another search keeps ticked only the cards still shown, and **Done** puts the boxes away. On a phone, the bar keeps to one row: the count is itself a box, which takes all that the filters show, or none once they are all ticked. Then **With them…**:"
 msgstr "**Sélectionner**, au-dessus de la liste, donne une case à chaque ligne ; **Sélectionner les 132 montrés** prend tout ce que montrent les filtres. Un autre filtre ou une autre recherche ne laisse cochées que les fiches encore montrées, et **Terminé** range les cases. Sur un téléphone, la barre tient en une ligne : le compte est lui-même une case, qui prend tout ce que montrent les filtres, ou rien une fois tous cochés. Puis **Avec eux…** :"
 
 #. item
-#: docs/guide/contacts.md:135
+#: docs/guide/contacts.md:139
 msgid "**Move to an address book…**: each card keeps its identifier, so that nothing that points at it changes (a task, a person, a list naming it), and two cards with one identifier never land in one book. The question says who sees that book. Where its server has its own move, the card is moved there, a change not yet sent going first; else it is copied, and the old copy deleted only once the new one is there. A card someone changed on the server before your move reached it is kept in both books, as you left it and as they changed it, and said."
 msgstr "**Déplacer vers un carnet d’adresses…** : chaque fiche garde son identifiant, et rien de ce qui la désigne ne change (une tâche, une personne, une liste qui la nomme) ; deux fiches d’un même identifiant n’arrivent jamais dans un même carnet. La question dit qui voit ce carnet. Là où son serveur a son propre déplacement, la fiche y est déplacée, un changement pas encore envoyé partant d’abord ; sinon elle est copiée, et l’ancienne copie n’est supprimée qu’une fois la nouvelle arrivée. Une fiche que quelqu’un a changée sur le serveur avant que votre déplacement l’atteigne est gardée dans les deux carnets, telle que vous l’avez laissée et telle qu’il l’a changée, et c’est dit."
 
 #. item
-#: docs/guide/contacts.md:136
+#: docs/guide/contacts.md:140
 msgid "**Add to a group…** and **Remove from a group…**: a group in use, or a new one typed."
 msgstr "**Ajouter à un groupe…** et **Retirer d’un groupe…** : un groupe déjà utilisé, ou un nouveau tapé."
 
 #. item
-#: docs/guide/contacts.md:137
+#: docs/guide/contacts.md:141
 msgid "**Move the title into its field…**: a title at the start of a name (M., Mr, Mme, Mlle, Dr, Me, Pr, Mrs, Ms, Miss, Monsieur, Madame…) goes into the card's title field, and the name shown loses it. Each card shows its name before and after, with its own box: ticked when the word cannot be anything but a title (a full stop after it, or Mme, Mlle, Mrs, Ms, Miss followed by a name), unticked when it may be part of a name or a company (\"Me\", \"Pr\", \"M\" without a full stop, \"Dr\" on a company's card); you tick what you want. A name of two people (\"M. et Mme Dupont\", \"Mr and Mrs Smith\") is never changed, and said. The rest of the name's line (its other names, its parameters) is kept as it is. **Also add them to a group** gives them a group in the same step."
 msgstr "**Mettre la civilité dans son champ…** : une civilité au début d’un nom (M., Mr, Mme, Mlle, Dr, Me, Pr, Mrs, Ms, Miss, Monsieur, Madame…) va dans le champ de civilité de la fiche, et le nom montré la perd. Chaque fiche montre son nom avant et après, avec sa propre case : cochée quand le mot ne peut être qu’une civilité (suivi d’un point, ou Mme, Mlle, Mrs, Ms, Miss suivis d’un nom), décochée quand il peut faire partie d’un nom ou d’une entreprise (« Me », « Pr », « M » sans point, « Dr » sur la fiche d’une entreprise) ; vous cochez ce que vous voulez. Un nom de deux personnes (« M. et Mme Dupont », « Mr and Mrs Smith ») n’est jamais changé, et c’est dit. Le reste de la ligne du nom (ses autres noms, ses paramètres) reste tel quel. **Les ajouter aussi à un groupe** leur donne un groupe dans le même pas."
 
 #. item
-#: docs/guide/contacts.md:138
+#: docs/guide/contacts.md:142
 msgid "**Export…**, on a computer: the cards selected as one vCard file, where you choose ([Address books](#address-books)). It changes no card."
 msgstr "**Exporter…**, sur un ordinateur : les fiches sélectionnées en un fichier vCard, là où vous le choisissez ([Les carnets d’adresses](#address-books)). Aucune fiche n’est changée."
 
 #. item
-#: docs/guide/contacts.md:139
+#: docs/guide/contacts.md:143
 msgid "**Delete…**"
 msgstr "**Supprimer…**"
 
 #. paragraph
-#: docs/guide/contacts.md:141
+#: docs/guide/contacts.md:145
 msgid "Each says how many it will change before it runs, and why some cannot (\"its address book can only be read\"). It runs with its progress and a **Stop**, and ends by naming what it could not do, card by card. A card changed since it was counted is left as it is, and said. **Undo** in the status line takes the whole change back for ten seconds; then Contacts ⚙ ▸ Changes to many contacts lists those of the last thirty days, each with **Undo…**, asked first, or why it can no longer be undone. Undo puts back each card the change touched while it is as the change left it; a card changed, moved or deleted since stays as it is, and is named."
 msgstr "Chacune dit combien de fiches elle changera avant de commencer, et pourquoi certaines ne le peuvent pas (« son carnet d’adresses est en lecture seule »). Elle avance avec sa progression et un bouton **Arrêter**, et finit en nommant ce qu’elle n’a pas pu faire, fiche par fiche. Une fiche changée depuis qu’elle a été comptée reste telle quelle, et c’est dit. **Annuler**, dans la ligne d’état, reprend tout le changement pendant dix secondes ; ensuite, Contacts ⚙ ▸ Changements de nombreux contacts montre ceux des trente derniers jours, chacun avec **Annuler…**, demandé d’abord, ou la raison pour laquelle il ne peut plus l’être. Annuler remet chaque fiche touchée tant qu’elle est telle que le changement l’a laissée ; une fiche changée, déplacée ou supprimée depuis reste telle quelle, et est nommée."
 
 #. heading
-#: docs/guide/contacts.md:143
+#: docs/guide/contacts.md:147
 msgid "Importing contacts"
 msgstr "Importer des contacts"
 
 #. paragraph
-#: docs/guide/contacts.md:145
+#: docs/guide/contacts.md:149
 msgid "**Import…**, above the list (with its word; on a phone, in the list's **⋮**), reads a vCard file (`.vcf`, as Google, a phone or a Nextcloud writes it) or a CSV file (`.csv`, as a spreadsheet or an address book exports it). On a computer, a `.vcf` file opened with Sioul goes to the same window (a `.csv` file through \"Open with\"). On Android, **Import…** takes the file from wherever Android's file chooser reaches (Sioul reads a copy Android hands it, removed once read); opening the file with Sioul from where it is (Files, a message) works too. The file is read on this device; nothing is sent anywhere. A file of more than 32 MB is not read. The window says how it read it: its encoding, and any limit reached (20,000 cards or rows, 200 columns, a card of more than 2 MB, a cell of more than 64 KB), a quote never closed, a row with more cells than columns, each in a sentence."
 msgstr "**Importer…**, au-dessus de la liste (avec son mot ; sur un téléphone, dans le **⋮** de la liste), lit un fichier vCard (`.vcf`, comme l’écrivent Google, un téléphone ou un Nextcloud) ou un fichier CSV (`.csv`, comme l’exporte un tableur ou un carnet d’adresses). Sur un ordinateur, un fichier `.vcf` ouvert avec Sioul arrive dans la même fenêtre (un fichier `.csv` par « Ouvrir avec »). Sur Android, **Importer…** prend le fichier partout où va le sélecteur de fichiers d’Android (Sioul lit une copie qu’Android lui donne, retirée une fois lue) ; ouvrir le fichier avec Sioul depuis l’endroit où il est (Fichiers, un message) marche aussi. Le fichier est lu sur cet appareil ; rien n’est envoyé nulle part. Un fichier de plus de 32 Mo n’est pas lu. La fenêtre dit comment elle l’a lu : son encodage, et chaque limite atteinte (20 000 fiches ou lignes, 200 colonnes, une fiche de plus de 2 Mo, une cellule de plus de 64 Ko), un guillemet jamais fermé, une ligne avec plus de cellules que de colonnes, chacun en une phrase."
 
 #. item
-#: docs/guide/contacts.md:147
+#: docs/guide/contacts.md:151
 msgid "**For a CSV file, how its columns are separated** (semicolons, commas or tabs: found by its first line, and yours to change), then **which column is what**: each column is offered a field (title, given names, middle names, family name, the whole name, suffix, organisation, role, mobile, phone, e-mail address, street, postcode, town, region, country, the whole postal address, birthday, note, groups, web site) or **Leave out**, guessed from its heading in French or English and shown with its first values. Google's and Outlook's exports are recognised. The columns can be kept under a name, kept when you press **Import**, and come back by themselves for a file with the same headings."
 msgstr "**Pour un fichier CSV, comment ses colonnes sont séparées** (points-virgules, virgules ou tabulations : trouvé par sa première ligne, et à vous de le changer), puis **quelle colonne est quoi** : chaque colonne se voit proposer un champ (civilité, prénoms, autres prénoms, nom de famille, le nom entier, suffixe, organisation, fonction, portable, téléphone, adresse électronique, rue, code postal, ville, région, pays, l’adresse postale entière, anniversaire, note, groupes, site web) ou **Laisser de côté**, deviné d’après son titre en français ou en anglais et montré avec ses premières valeurs. Les exports de Google et d’Outlook sont reconnus. Les colonnes peuvent être gardées sous un nom, gardées quand vous appuyez sur **Importer**, et reviennent d’elles-mêmes pour un fichier aux mêmes titres."
 
 #. item
-#: docs/guide/contacts.md:148
+#: docs/guide/contacts.md:152
 msgid "**Where they go**: an address book that can be written, or a new one made in the same step, and groups added to every new contact (to those already here too, only when you tick it)."
 msgstr "**Où ils vont** : un carnet d’adresses modifiable, ou un nouveau créé dans le même pas, et des groupes ajoutés à chaque nouveau contact (à ceux déjà là aussi, seulement si vous cochez la case)."
 
 #. item
-#: docs/guide/contacts.md:149
+#: docs/guide/contacts.md:153
 msgid "**Those already here** are found by their identifier, or by the same name with the same e-mail address or number, two different titles being two people (\"M. Martin\" and \"Mme Martin\"): never written twice. The same number or address under another name is another person (a household, a switchboard), imported as their own card and counted. A card whose identifier is here under a clearly different name is listed as \"same identifier, another name\", left alone, with its own box to complete it all the same. A contact already here is left exactly as it is: the count lists each one with what the file would add to it, and **Complete them with what the file adds**, off at first, adds it. Nothing it holds is ever replaced. Two cards with the same name alone are both kept, for [Duplicates](#duplicates) to offer. The groups the file gives its new contacts are listed with how many; one of them that one of your lists reads is kept only when you tick \"Also keep the groups that decide who may reach you\"; the same box governs what \"Complete them\" gives a contact already here."
 msgstr "**Ceux déjà là** sont trouvés par leur identifiant, ou par le même nom avec la même adresse électronique ou le même numéro, deux civilités différentes étant deux personnes (« M. Martin » et « Mme Martin ») : jamais écrits deux fois. Le même numéro ou la même adresse sous un autre nom est une autre personne (un foyer, un standard), importée comme sa propre fiche et comptée. Une fiche dont l’identifiant est déjà là sous un nom clairement autre est listée comme « même identifiant, autre nom », laissée telle quelle, avec sa propre case pour la compléter quand même. Un contact déjà là reste exactement tel qu’il est : le compte les liste un par un avec ce que le fichier leur ajouterait, et **Les compléter avec ce que le fichier ajoute**, décoché d’abord, l’ajoute. Rien de ce qu’ils contiennent n’est jamais remplacé. Deux fiches au seul même nom sont gardées toutes deux, pour que [les doublons](#duplicates) les proposent. Les groupes que le fichier donne à ses nouveaux contacts sont listés, avec leur nombre ; l’un d’eux qu’une de vos listes lit n’est gardé que si vous cochez « Garder aussi les groupes qui décident qui peut vous joindre » ; la même case décide de ce que « Les compléter » donne à un contact déjà là."
 
 #. item
-#: docs/guide/contacts.md:150
+#: docs/guide/contacts.md:154
 msgid "**Count them** says what will happen before anything is written: how many rows were read as contacts, the new ones, those already here, those found twice in the file, those imported apart, numbers rewritten, birthdays that read two ways (kept as written in the card's note), and the lines that do not read. **Import** runs it with its progress, undone as a whole with **Undo**."
 msgstr "**Les compter** dit ce qui va se passer avant que rien ne soit écrit : combien de lignes ont été lues comme contacts, les nouveaux, ceux déjà là, ceux trouvés deux fois dans le fichier, ceux importés à part, les numéros réécrits, les anniversaires qui se lisent de deux façons (gardés tels qu’écrits dans la note de la fiche), et les lignes qui ne se lisent pas. **Importer** le fait avec sa progression, et s’annule d’un seul coup avec **Annuler**."
 
 #. paragraph
-#: docs/guide/contacts.md:152
+#: docs/guide/contacts.md:156
 msgid "Numbers written without their country are written with it (\"+33 6…\"), by the country set in the Contacts settings, when you tick it (ticked at first for a CSV file); the count says how many. A title column goes to the title field; a title at the start of a name moves there too when you tick it, where it cannot be anything but a title. A spreadsheet's own `.xlsx` file is not read: save it as CSV first."
 msgstr "Les numéros écrits sans leur indicatif sont écrits avec (« +33 6… »), selon le pays choisi dans les réglages des contacts, quand vous cochez la case (cochée d’abord pour un fichier CSV) ; le compte dit combien. Une colonne de civilité va au champ de civilité ; une civilité au début d’un nom y va aussi quand vous cochez la case, là où elle ne peut être qu’une civilité. Le fichier `.xlsx` d’un tableur n’est pas lu : enregistrez-le d’abord en CSV."
 
 #. heading
-#: docs/guide/contacts.md:154
+#: docs/guide/contacts.md:158
 msgid "Duplicates"
 msgstr "Les doublons"
 
 #. paragraph
-#: docs/guide/contacts.md:156
+#: docs/guide/contacts.md:160
 msgid "**Duplicates**, above the list, looks for two things, and changes nothing until you click:"
 msgstr "**Doublons**, au-dessus de la liste, cherche deux choses, et ne change rien avant votre clic :"
 
 #. item
-#: docs/guide/contacts.md:158
+#: docs/guide/contacts.md:162
 msgid "**A number or an e-mail address written twice on one card.** \"04 65 71 12 34\" and \"+33 4 65 71 12 34\" are one number: spaces, dots and the country's prefix aside. Each card concerned is listed with what would go, ticked; **Take the duplicates off** keeps one of each, the one written with its country, with what the others said of it (mobile, work)."
 msgstr "**Un numéro ou une adresse électronique écrits deux fois sur une même fiche.** « 04 65 71 12 34 » et « +33 4 65 71 12 34 » sont un seul numéro : les espaces, les points et l’indicatif du pays n’y changent rien. Chaque fiche concernée est listée avec ce qui partirait, coché ; **Retirer les doublons** garde un exemplaire de chaque, celui qui est écrit avec son pays, avec ce que les autres en disaient (mobile, travail)."
 
 #. item
-#: docs/guide/contacts.md:159
+#: docs/guide/contacts.md:163
 msgid "**Two cards that may be one person**: the same name (in any order, case and accents aside), the same number, or the same e-mail address. They come one pair at a time, side by side, with what they share. Choose the name kept, then **Merge**: one card keeps everything of both (numbers, e-mail and postal addresses, web sites, categories, notes, and the photo, organisation and birthday of the name kept when it has them), and the other is deleted, here and on the server. **Not the same** keeps them apart and never asks again, on this device and on your other devices once they share with it and all run a Sioul that knows it (a device still on 0.1.0 keeps its own); **Later** shows the next pair."
 msgstr "**Deux fiches qui pourraient être une seule personne** : le même nom (dans n’importe quel ordre, sans tenir compte des majuscules ni des accents), le même numéro, ou la même adresse électronique. Elles viennent une paire à la fois, côte à côte, avec ce qu’elles ont en commun. Choisissez le nom gardé, puis **Fusionner** : une fiche garde tout des deux (numéros, adresses électroniques et postales, sites web, catégories, notes, et la photo, l’organisation et l’anniversaire du nom gardé quand elle en a), et l’autre est supprimée, ici et sur le serveur. **Pas la même personne** les garde à part et ne le redemande jamais, sur cet appareil et sur vos autres appareils une fois qu’ils partagent avec lui et ont tous un Sioul qui le connaît (un appareil encore sous 0.1.0 garde les siennes) ; **Plus tard** montre la paire suivante."
 
 #. paragraph
-#: docs/guide/contacts.md:161
+#: docs/guide/contacts.md:165
 msgid "When the card kept sits in a book whose groups decide who may reach you and the other in one whose groups do not (someone else can write it), the groups only the other carries are left out: the merge names them, with one box, unticked, to take them too, and says what taking them would change."
 msgstr "Quand la fiche gardée est dans un carnet dont les groupes décident qui peut vous joindre et l’autre dans un carnet dont les groupes ne décident pas (quelqu’un d’autre peut le modifier), les groupes que seule l’autre porte sont laissés de côté : la fusion les nomme, avec une case, décochée, pour les prendre aussi, et dit ce que les prendre changerait."
 
 #. paragraph
-#: docs/guide/contacts.md:163
+#: docs/guide/contacts.md:167
 msgid "**Done lately** lists what was cleaned and merged, each with **Undo**, for thirty days: the cards come back as they were, here and on the server. Contacts kept on this device only are handled the same way."
 msgstr "**Fait récemment** liste ce qui a été nettoyé et fusionné, chacun avec **Annuler**, pendant trente jours : les fiches reviennent comme elles étaient, ici et sur le serveur. Les contacts gardés sur cet appareil seulement sont traités de la même façon."
 
 #. title
-#: docs/guide/contacts.md:165
+#: docs/guide/contacts.md:169
 msgid "Numbers written without their country"
 msgstr "Les numéros écrits sans leur pays"
 
 #. paragraph
-#: docs/guide/contacts.md:166
+#: docs/guide/contacts.md:170
 msgid "\"04 65 71 12 34\" has no country: Sioul reads it as a number of the country set in the Contacts settings, by default your system's (France for French). This only serves to compare numbers: your cards keep them as they are written."
 msgstr "« 04 65 71 12 34 » n’a pas de pays : Sioul le lit comme un numéro du pays choisi dans les réglages des contacts, par défaut celui de votre système (la France en français). Cela ne sert qu’à comparer les numéros : vos fiches les gardent tels qu’ils sont écrits."
 
 #. heading
-#: docs/guide/contacts.md:168
+#: docs/guide/contacts.md:172
 msgid "The map"
 msgstr "La carte"
 
 #. paragraph
-#: docs/guide/contacts.md:170
+#: docs/guide/contacts.md:174
 msgid "**Map**, above the list, shows everyone with a postal address on one map, a pin each; a pin opens the card, and **List** brings the list back."
 msgstr "**Carte**, au-dessus de la liste, montre sur une seule carte toutes les personnes qui ont une adresse postale, une épingle chacune ; une épingle ouvre la fiche, et **Liste** ramène la liste."
 
 #. paragraph
-#: docs/guide/contacts.md:172
+#: docs/guide/contacts.md:176
 msgid "To be placed, an address has to be turned into a point on the map. Sioul does not do it by itself: the first time, it asks."
 msgstr "Pour être placée, une adresse doit être transformée en un point sur la carte. Sioul ne le fait pas de lui-même : la première fois, il demande."
 
 #. title
-#: docs/guide/contacts.md:174
+#: docs/guide/contacts.md:178
 msgid "Placing your contacts"
 msgstr "Placer vos contacts"
 
 #. paragraph
-#: docs/guide/contacts.md:175
+#: docs/guide/contacts.md:179
 msgid "**Place them** sends your contacts' postal addresses to OpenStreetMap's geocoder (Nominatim), once each, one a second. An address it cannot read (a venue's name before its street) is asked once of the Base Adresse Nationale when your region is France, then of Photon, which tolerate words they don't know. Nothing else goes with them. The places found are kept on this device, and each address is asked only once."
 msgstr "**Les placer** envoie les adresses postales de vos contacts au géocodeur d’OpenStreetMap (Nominatim), une fois chacune, une par seconde. Une adresse qu’il ne sait pas lire (le nom d’un lieu avant sa rue) est demandée une fois à la Base Adresse Nationale quand votre région est la France, puis à Photon, qui tolèrent les mots qu’ils ne connaissent pas. Rien d’autre ne part avec. Les lieux trouvés sont gardés sur cet appareil, et chaque adresse n’est demandée qu’une fois."
 
 #. paragraph
-#: docs/guide/contacts.md:177
+#: docs/guide/contacts.md:181
 msgid "The map images come from OpenStreetMap, fetched sparingly and kept. You can give another source in the settings."
 msgstr "Les images de la carte viennent d’OpenStreetMap, demandées avec mesure et gardées. Vous pouvez donner une autre source dans les réglages."
 
 #. heading
-#: docs/guide/contacts.md:179
+#: docs/guide/contacts.md:183
 msgid "On Android"
 msgstr "Sur Android"
 
 #. paragraph
-#: docs/guide/contacts.md:181
+#: docs/guide/contacts.md:185
 msgid "On Android, Sioul syncs your address books itself and keeps its own copy of them, apart from the device's own contacts. With your leave (Settings ▸ Devices, this phone's card, **What Android must allow** ▸ **Contacts**), it reads the device's own contacts, and only for three things: to name a caller your address books do not know, to recognise who wrote in another app's notification, and to see which of your Always through people are starred for Android's do-not-disturb. It never writes a contact, a name or a number: for someone who should be starred, it opens their contact in your Contacts app, or that app's own form, filled, for you to save. It sets a star itself, and nothing else, only once you turn on **Starred contacts are Always through, both ways**, under your Always through list (off until you do; Android then asks whether Sioul may modify your contacts): a contact you star on the phone joins the list on every device, and everyone on the list is starred where their contact is. A favourite on a server that keeps favourites (a Nextcloud) counts the same way ([Always through](notifications.md#always-through)). When the phone screens your calls ([Calls](calls.md)), a blocked person's calls are declined before the phone rings."
 msgstr "Sous Android, Sioul synchronise lui-même vos carnets d’adresses et en garde sa propre copie, à part des contacts de l’appareil. Avec votre accord (Paramètres ▸ Appareils, la carte de ce téléphone, **Ce qu’Android doit permettre** ▸ **Contacts**), il lit les contacts de l’appareil, et seulement pour trois choses : nommer un appelant que vos carnets d’adresses ne connaissent pas, reconnaître qui a écrit dans la notification d’une autre application, et voir lesquelles des personnes qui passent toujours sont en favori pour le mode « Ne pas déranger » d’Android. Il n’écrit jamais un contact, un nom ni un numéro : pour une personne qui devrait être en favori, il ouvre son contact dans votre application Contacts, ou le propre formulaire de cette application, rempli, pour que vous l’enregistriez. Il ne met lui-même un favori, et rien d’autre, qu’une fois que vous activez **Les contacts favoris passent toujours, dans les deux sens**, sous votre liste Passent toujours (désactivé tant que vous ne l’activez pas ; Android demande alors si Sioul peut modifier vos contacts) : un contact que vous mettez en favori sur le téléphone rejoint la liste sur chaque appareil, et chaque personne de la liste est mise en favori là où se trouve son contact. Un favori sur un serveur qui garde les favoris (un Nextcloud) compte de la même façon ([Passent toujours](notifications.md#always-through)). Quand le téléphone filtre vos appels ([Les appels](calls.md)), les appels d’une personne bloquée sont refusés avant que le téléphone sonne."
 
 #. heading
-#: docs/guide/contacts.md:183
+#: docs/guide/contacts.md:187
 msgid "The Contacts settings"
 msgstr "Les réglages des contacts"
 
 #. paragraph
-#: docs/guide/contacts.md:185
+#: docs/guide/contacts.md:189
 msgid "The ⚙ above the list, after its buttons, has three parts, **Address books**, **Changes to many contacts, the last thirty days** and **Map and numbers**:"
 msgstr "Le ⚙ au-dessus de la liste, après ses boutons, a trois parties, **Carnets d’adresses**, **Changements de nombreux contacts, ces trente derniers jours** et **Carte et numéros** :"
 
 #. item
-#: docs/guide/contacts.md:187
+#: docs/guide/contacts.md:191
 msgid "**Address books**: each with where it is kept (an icon too: a disk for one on this device only, a cloud for one on a server, as in every list of address books), how many contacts, whose it is and whether it can be written; made, renamed, merged, removed and shared there ([Address books](#address-books)). Sioul never adds an address book by itself: only you do, here."
 msgstr "**Carnets d’adresses** : chacun avec l’endroit où il est gardé (une icône aussi : un disque pour celui sur cet appareil seulement, un nuage pour celui sur un serveur, comme dans chaque liste de carnets), combien de contacts, à qui il est et s’il est modifiable ; créés, renommés, fusionnés, supprimés et partagés là ([Les carnets d’adresses](#address-books)). Sioul n’ajoute jamais de carnet de lui-même : c’est vous qui le faites, ici."
 
 #. item
-#: docs/guide/contacts.md:188
+#: docs/guide/contacts.md:192
 msgid "**New contacts go into**: the address book a new contact is put in; the contact's form can choose another. Unset, the book the list shows alone, else the last one used on this device, else the first."
 msgstr "**Les nouveaux contacts vont dans** : le carnet où va un nouveau contact ; le formulaire du contact peut en choisir un autre. Sans choix, le carnet que la liste montre seul, sinon le dernier utilisé sur cet appareil, sinon le premier."
 
 #. item
-#: docs/guide/contacts.md:189
+#: docs/guide/contacts.md:193
 msgid "**Changes to many contacts**: those of the last thirty days, the newest first, each with what it did and when, and **Undo…** or why it can no longer be undone ([Many contacts at once](#many-at-once))."
 msgstr "**Changements de nombreux contacts** : ceux des trente derniers jours, le plus récent d’abord, chacun avec ce qu’il a fait et quand, et **Annuler…** ou la raison pour laquelle il ne peut plus l’être ([Plusieurs contacts à la fois](#many-at-once))."
 
 #. item
-#: docs/guide/contacts.md:190
+#: docs/guide/contacts.md:194
 msgid "**Place contacts on the map**: on or off."
 msgstr "**Placer les contacts sur la carte** : activé ou désactivé."
 
 #. item
-#: docs/guide/contacts.md:191
+#: docs/guide/contacts.md:195
 msgid "**The map's search service**: where Sioul asks where an address is (the contacts' map, an event's map) and where an office is and its hours (**Look them up…**), only when you ask: by default OpenStreetMap's (Nominatim); another address (`https://…`), or **None**, which stops both. OpenStreetMap's rules ask that an application can be moved off its service, or stopped, without an update: Sioul is never switched from afar, by design, so this setting is that switch; it travels with your settings to your other devices. When the service asks Sioul to wait (it answers 403 or 429), Sioul says so once and asks it nothing more that day, for both uses."
 msgstr "**Le service de recherche de la carte** : là où Sioul demande où se trouve une adresse (la carte des contacts, celle d’un événement) et où est un bureau et ses horaires (**Les chercher…**), seulement quand vous le demandez : par défaut celui d’OpenStreetMap (Nominatim) ; une autre adresse (`https://…`), ou **Aucun**, qui arrête les deux. Les règles d’OpenStreetMap demandent qu’une application puisse quitter son service, ou s’arrêter, sans mise à jour : Sioul n’est jamais commandé à distance, par principe, et ce réglage est donc cet interrupteur ; il suit vos réglages sur vos autres appareils. Quand le service demande à Sioul d’attendre (il répond 403 ou 429), Sioul le dit une fois et ne l’interroge plus de la journée, pour les deux usages."
 
 #. item
-#: docs/guide/contacts.md:192
+#: docs/guide/contacts.md:196
 msgid "**Map tiles**: where map images come from, as `https://…/{z}/{x}/{y}.png`. Empty: OpenStreetMap's."
 msgstr "**Tuiles de carte** : d’où viennent les images de la carte, en `https://…/{z}/{x}/{y}.png`. Vide : celles d’OpenStreetMap."
 
 #. item
-#: docs/guide/contacts.md:193
+#: docs/guide/contacts.md:197
 msgid "**Country for phone numbers written without one**: the country \"04 65 71 12 34\" belongs to, to find the same number written \"+33 4 65 71 12 34\". By default, your system's, when it is one of the 34 countries and territories whose numbering Sioul knows; else such numbers are compared as they are written, until you choose a country."
 msgstr "**Pays des numéros de téléphone écrits sans indicatif** : le pays auquel appartient « 04 65 71 12 34 », pour retrouver le même numéro écrit « +33 4 65 71 12 34 ». Par défaut, celui de votre système, quand c’est l’un des 34 pays et territoires dont Sioul connaît la numérotation ; sinon ces numéros sont comparés tels qu’ils sont écrits, jusqu’à ce que vous choisissiez un pays."
 
 #. heading
-#: docs/guide/contacts.md:195
+#: docs/guide/contacts.md:199
 msgid "Where contacts live"
 msgstr "Où vivent les contacts"
 
 #. paragraph
-#: docs/guide/contacts.md:197
+#: docs/guide/contacts.md:201
 msgid "On your contacts server, as standard cards: your phone and other programs see them. Editing in Sioul changes only what you changed: a photo or another program's fields stay as they were. When a card was changed both here and on the server between two syncs, the server's version is kept, and yours is set aside among the earlier versions (**Settings ▸ Sharing ▸ Show earlier versions**, under **Your calendars and contacts**), on Android too, to put back if you prefer it; the status line says so."
 msgstr "Sur votre serveur de contacts, en fiches standard : votre téléphone et les autres programmes les voient. Modifier un contact dans Sioul ne change que ce que vous avez changé : une photo ou les champs d’un autre programme restent tels qu’ils étaient. Quand une fiche a été modifiée ici et sur le serveur entre deux synchronisations, la version du serveur est gardée, et la vôtre est mise de côté parmi les versions précédentes (**Paramètres ▸ Partage ▸ Voir les versions précédentes**, sous **Vos agendas et contacts**), sur Android aussi, à remettre si vous la préférez ; la ligne d’état le dit."
 
 #. paragraph
-#: docs/guide/contacts.md:199
+#: docs/guide/contacts.md:203
 msgid "Google contacts work the same way, with less kept: Sioul writes them as Google reads them, and says what would be lost before moving a contact there."
 msgstr "Les contacts Google marchent de la même façon, en gardant moins : Sioul les écrit comme Google les lit, et dit ce qui serait perdu avant d’y déplacer un contact."
 
 #. heading
-#: docs/guide/contacts.md:201
+#: docs/guide/contacts.md:205
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. paragraph
-#: docs/guide/contacts.md:203
+#: docs/guide/contacts.md:207
 msgid "Changing a contact's photo in Sioul is planned. Sioul makes no calendar of your contacts' birthdays, and keeps no bin for deleted contacts beyond **Undo**: ten seconds in the status line, thirty days for a change to many at once (Contacts ⚙ ▸ Changes to many contacts)."
 msgstr "Changer la photo d’un contact dans Sioul est prévu. Sioul ne fait pas d’agenda des anniversaires de vos contacts, et ne garde pas de corbeille pour les contacts supprimés au-delà d’**Annuler** : dix secondes dans la ligne d’état, trente jours pour un changement de plusieurs contacts à la fois (Contacts ⚙ ▸ Changements de nombreux contacts)."
 
 #. heading
-#: docs/guide/contacts.md:205
+#: docs/guide/contacts.md:209
 msgid "Going further"
 msgstr "Pour aller plus loin"
 
 #. item
-#: docs/guide/contacts.md:207
+#: docs/guide/contacts.md:211
 msgid "**When two cards are taken for one person**: a number, an e-mail address or a name that more than four cards share (a switchboard, an office, a common name) says nothing of one person, so it makes no pair. The pairs that share most come first. Cards you can only read are never cleaned nor merged."
 msgstr "**Quand deux fiches sont prises pour une seule personne** : un numéro, une adresse électronique ou un nom que partagent plus de quatre fiches (un standard, un bureau, un nom courant) ne dit rien d’une personne, et ne forme donc aucune paire. Les paires qui ont le plus en commun viennent d’abord. Les fiches que vous ne pouvez que lire ne sont jamais nettoyées ni fusionnées."
 
 #. item
-#: docs/guide/contacts.md:208
+#: docs/guide/contacts.md:212
 msgid "**What a merge keeps**: the card of the name kept stays as it is, and takes from the other what it lacks: numbers, e-mail and postal addresses, web sites, chat addresses, categories, nicknames, public keys; the notes of both, joined; the other's photo, organisation and birthday only when the kept card has none; and the other program's fields it holds, unless the kept card has the same."
 msgstr "**Ce que garde une fusion** : la fiche du nom gardé reste telle qu’elle est, et prend à l’autre ce qui lui manque : numéros, adresses électroniques et postales, sites web, adresses de messagerie instantanée, catégories, surnoms, clés publiques ; les notes des deux, mises bout à bout ; la photo, l’organisation et l’anniversaire de l’autre seulement quand la fiche gardée n’en a pas ; et les champs d’autres programmes qu’elle porte, sauf si la fiche gardée a les mêmes."
 
 #. item
-#: docs/guide/contacts.md:209
+#: docs/guide/contacts.md:213
 msgid "**Undo after a sync**: when a card changed after its cleaning or merge (a sync, an edit), its new version is set aside in a file before the older one is written back, so nothing is lost either way."
 msgstr "**Annuler après une synchronisation** : quand une fiche a changé après son nettoyage ou sa fusion (une synchronisation, une modification), sa nouvelle version est mise de côté dans un fichier avant que l’ancienne soit réécrite : rien n’est perdu, dans un sens comme dans l’autre."
 
 #. item
-#: docs/guide/contacts.md:210
+#: docs/guide/contacts.md:214
 msgid "**Who decides a person's list**, the most precise first: their own address or number on a list; their card; their categories; a domain or the start of a number (`*@example.org`, a switchboard's first digits); then Your contacts, when they are in an address book or you let them in. At the same level, blocked comes before restricted, your contacts and safe."
 msgstr "**Qui décide de la liste d’une personne**, le plus précis d’abord : son adresse ou son numéro sur une liste ; sa fiche ; ses catégories ; un domaine ou le début d’un numéro (`*@example.org`, les premiers chiffres d’un standard) ; puis Vos contacts, quand elle est dans un carnet d’adresses ou que vous l’avez laissée entrer. À niveau égal, bloqué passe avant restreint, vos contacts et sûr."
 
 #. item
-#: docs/guide/contacts.md:211
+#: docs/guide/contacts.md:215
 msgid "**A card's photo** is read from the card itself. A card whose photo is a web address (`https` only) never has it fetched by itself: the card offers **Load the photo**, naming the server. Pressed, Sioul asks that server once (twenty seconds and one megabyte at most, a picture only) and keeps the copy here, which the card shows from then on."
 msgstr "**La photo d’une fiche** est lue dans la fiche elle-même. Une fiche dont la photo est une adresse web (`https` seulement) ne la fait jamais venir d’elle-même : la fiche propose **Charger la photo**, en nommant le serveur. Si vous appuyez, Sioul le demande une fois à ce serveur (vingt secondes et un mégaoctet au plus, une image seulement) et en garde la copie ici, que la fiche montre ensuite."
 
 #. heading
-#: docs/guide/contacts.md:213
+#: docs/guide/contacts.md:217
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/contacts.md:215
+#: docs/guide/contacts.md:219
 msgid "**Books for keeping and sharing, groups for deciding.** An address book says where a card is kept and with whom it is shared; a group says what the person is to you (a client, a supplier, family). Only groups, with your own choices, decide who reaches you, never a book (one exception, about trust: the groups of a book someone else can write count only once you say so for that book, since they could otherwise add a card in a group that a list lets through): sorting contacts between books whose groups count never changes who can reach you, and a card moved to another book keeps its identifier, its groups and its list. A move, a merge, a group given or an import that crosses into or out of a book whose groups are held back says, with counts, what it changes before it runs. Groups travel inside each card to every app, and to Google, which keeps a single address book; so the same rule holds wherever your contacts are."
 msgstr "**Les carnets pour garder et partager, les groupes pour décider.** Un carnet d’adresses dit où une fiche est gardée et avec qui elle est partagée ; un groupe dit ce que la personne est pour vous (un client, un fournisseur, la famille). Seuls les groupes, avec vos propres choix, décident de qui vous joint, jamais un carnet (une exception, de confiance : les groupes d’un carnet que quelqu’un d’autre peut modifier ne comptent qu’une fois que vous le dites pour ce carnet, puisqu’il pourrait sinon y ajouter une fiche dans un groupe qu’une liste laisse passer) : ranger des contacts entre des carnets dont les groupes comptent ne change jamais qui peut vous joindre, et une fiche déplacée vers un autre carnet garde son identifiant, ses groupes et sa liste. Un déplacement, une fusion, un groupe donné ou un import qui entre dans un carnet dont les groupes sont tenus à l’écart, ou qui en sort, dit avant de commencer, chiffres à l’appui, ce qu’il change. Les groupes voyagent dans chaque fiche vers toutes les applications, et vers Google, qui ne garde qu’un carnet d’adresses ; la même règle vaut donc partout où sont vos contacts."
 
 #. paragraph
-#: docs/guide/contacts.md:217
+#: docs/guide/contacts.md:221
 msgid "A person is not a card. A card is for reaching someone, and every app of your phone reads it, as does the server that keeps it; a baby has no card, and one person may have two. So a person is Sioul's own record, kept on your devices, linked to the cards that are them."
 msgstr "Une personne n’est pas une fiche. Une fiche sert à joindre quelqu’un, et toutes les applications de votre téléphone la lisent, comme le serveur qui la garde ; un bébé n’a pas de fiche, et une personne peut en avoir deux. Une personne est donc une fiche de Sioul, gardée sur vos appareils, liée aux contacts qui sont elle."
 
 #. paragraph
-#: docs/guide/contacts.md:219
+#: docs/guide/contacts.md:223
 msgid "Nothing is written into your cards. vCard has a line for relations (RFC 6350), but no address book keeps it as a link that every app follows: Google keeps a name and a type, Apple a labelled name, Nextcloud a typed text, and Google's contacts server has no place for it at all. Written into a card, \"Léa: child\" would be read by every app that reads your contacts, and the people closest to us are the ones who can misuse such details: abusive partners turn ordinary family features into watching (Freed et al. 2018; Levy & Schneier 2020)."
 msgstr "Rien n’est écrit dans vos fiches. Le format vCard a une ligne pour les liens entre personnes (RFC 6350), mais aucun carnet d’adresses ne la garde comme un lien que toutes les applications suivent : Google garde un nom et un type, Apple un nom étiqueté, Nextcloud un texte typé, et le serveur de contacts de Google n’a aucune place pour elle. Écrit dans une fiche, « Léa : enfant » serait lu par toutes les applications qui lisent vos contacts, et ce sont les plus proches qui peuvent mal user de tels détails : des partenaires violents font des fonctions familiales ordinaires un moyen de surveiller (Freed et al. 2018 ; Levy et Schneier 2020)."
 
 #. paragraph
-#: docs/guide/contacts.md:221
+#: docs/guide/contacts.md:225
 msgid "Each person is closed to AI agents until you open them. Keeping your family's papers on your own devices is a household matter, which data protection law leaves to you (GDPR art. 2(2)(c)); what an agent reads goes to the company that runs its model, outside your household, and children's data deserve particular protection (GDPR recital 38). So an agent sees a person's papers only once you open that person, and their health only once you also turn on its own switch. For someone with executive dysfunction, an agent can be how the care of a child or a parent gets planned at all: that is why it is a switch you set, never a refusal written into Sioul. Sioul never turns it on by itself, and no agent can."
 msgstr "Chaque personne est fermée aux agents d’IA tant que vous ne l’ouvrez pas. Garder les papiers de votre famille sur vos propres appareils est une affaire domestique, que le droit des données vous laisse (RGPD, art. 2, § 2, c) ; ce qu’un agent lit part chez l’entreprise qui fait tourner son modèle, hors de votre foyer, et les données des enfants méritent une protection particulière (RGPD, considérant 38). Un agent ne voit donc les papiers d’une personne qu’une fois cette personne ouverte, et sa santé qu’une fois son propre interrupteur allumé aussi. Pour une personne qui vit avec un trouble des fonctions exécutives, un agent peut être ce qui permet de planifier les soins d’un enfant ou d’un parent : c’est pourquoi c’est un interrupteur que vous réglez, jamais un refus écrit dans Sioul. Sioul ne l’allume jamais de lui-même, et aucun agent ne le peut."
 
 #. paragraph
-#: docs/guide/contacts.md:223
+#: docs/guide/contacts.md:227
 msgid "Sioul watches nobody: no location, no \"last seen\", no reading of anyone's messages, no tally of what was done for whom. Children rated parental monitoring apps one star in three reviews out of four, and more control went with more risk, not less (Ghosh et al. 2018); adult children wanted sensors and tracking more than their mothers did (Berridge & Wetle 2020). Care ends in the answer of the one cared for (Tronto 1993): Sioul keeps nothing about someone that you could not show them."
 msgstr "Sioul ne surveille personne : pas de position, pas de « vu à », pas de lecture des messages de quiconque, pas de compte de ce qui a été fait pour qui. Les enfants ont mis une étoile aux applications de contrôle parental dans trois avis sur quatre, et plus de contrôle allait avec plus de risques, non moins (Ghosh et al. 2018) ; des enfants adultes voulaient des capteurs et du suivi plus que leurs mères (Berridge et Wetle 2020). Le soin s’achève dans la réponse de qui le reçoit (Tronto 1993) : Sioul ne garde rien sur quelqu’un que vous ne pourriez lui montrer."
 
 #. paragraph
-#: docs/guide/contacts.md:225
+#: docs/guide/contacts.md:229
 msgid "More in [what the research says](../dev/research.md), findings 55 to 60."
 msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 55 à 60."
 
 #. heading
-#: docs/guide/contacts.md:227
+#: docs/guide/contacts.md:231
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/contacts.md:229
+#: docs/guide/contacts.md:233
 msgid "**Finding duplicates is not Sioul's alone.** Google Contacts suggests merges under \"Merge & fix\". Apple Contacts looks for duplicates on the Mac, and on iPhone and iPad finds cards with the same first and last name. KAddressBook finds cards with the same name or nickname, or a shared e-mail address, and Proton Contacts offers to merge cards with the same name. What Sioul does its own way:"
 msgstr "**Trouver les doublons n’est pas propre à Sioul.** Google Contacts propose des fusions sous « Fusionner et corriger ». Apple Contacts cherche les doublons sur le Mac, et sur iPhone et iPad trouve les fiches qui ont le même prénom et le même nom. KAddressBook trouve les fiches qui ont le même nom ou le même surnom, ou une adresse électronique en commun, et Proton Contacts propose de fusionner les fiches qui portent le même nom. Ce que Sioul fait à sa façon :"
 
 #. item
-#: docs/guide/contacts.md:231
+#: docs/guide/contacts.md:235
 msgid "**It merges the cards themselves, on the server that keeps them**, your own or Google's, so that your phone and every other app then see one card. KAddressBook does too; GNOME Contacts and Fossify only show two cards as one, in their own window."
 msgstr "**Il fusionne les fiches elles-mêmes, sur le serveur qui les garde**, le vôtre ou celui de Google, pour que votre téléphone et toutes les autres applications ne voient ensuite qu’une fiche. KAddressBook le fait aussi ; GNOME Contacts et Fossify ne font que montrer deux fiches comme une seule, dans leur propre fenêtre."
 
 #. item
-#: docs/guide/contacts.md:232
+#: docs/guide/contacts.md:236
 msgid "**It compares numbers by each country's numbering plan**, so that \"04 65 71 12 34\" and \"+33 4 65 71 12 34\" are one number, where GNOME Contacts compares their last seven digits."
 msgstr "**Il compare les numéros selon le plan de numérotation de chaque pays**, pour que « 04 65 71 12 34 » et « +33 4 65 71 12 34 » soient un seul numéro, là où GNOME Contacts compare leurs sept derniers chiffres."
 
 #. item
-#: docs/guide/contacts.md:233
+#: docs/guide/contacts.md:237
 msgid "**It leaves out what many cards share**: a number, an e-mail address or a name on more than four cards makes no pair."
 msgstr "**Il laisse de côté ce que beaucoup de fiches partagent** : un numéro, une adresse électronique ou un nom présents sur plus de quatre fiches ne forment aucune paire."
 
 #. item
-#: docs/guide/contacts.md:234
+#: docs/guide/contacts.md:238
 msgid "**It undoes each merge on its own, for thirty days**, here and on the server, where Google, and Apple on iCloud.com, can only put the whole address book back to an earlier moment, and KAddressBook, Proton and Nextcloud describe no undo."
 msgstr "**Il annule chaque fusion à part, pendant trente jours**, ici et sur le serveur, là où Google, et Apple sur iCloud.com, ne peuvent que remettre tout le carnet d’adresses à un moment antérieur, et où KAddressBook, Proton et Nextcloud ne décrivent aucune annulation."
 
 #. paragraph
-#: docs/guide/contacts.md:236
+#: docs/guide/contacts.md:240
 msgid "As of October 2026, from each app's own documentation."
 msgstr "En octobre 2026, d’après la documentation de chaque application."
 
 #. paragraph
-#: docs/guide/contacts.md:238
+#: docs/guide/contacts.md:242
 msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
 msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
 
 #. paragraph
-#: docs/guide/contacts.md:240
+#: docs/guide/contacts.md:244
 msgid "=== \"Everyday\""
 msgstr "=== \"Au quotidien\""
 
 #. cell
-#: docs/guide/contacts.md:242 docs/guide/contacts.md:299
+#: docs/guide/contacts.md:246 docs/guide/contacts.md:303
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/contacts.md:242 docs/guide/contacts.md:299
+#: docs/guide/contacts.md:246 docs/guide/contacts.md:303
 msgctxt "table: "
 msgid "Google"
 msgstr "Google"
 
 #. cell
-#: docs/guide/contacts.md:242 docs/guide/contacts.md:299
+#: docs/guide/contacts.md:246 docs/guide/contacts.md:303
 msgctxt "table: "
 msgid "Apple"
 msgstr "Apple"
 
 #. cell
-#: docs/guide/contacts.md:242 docs/guide/contacts.md:299
+#: docs/guide/contacts.md:246 docs/guide/contacts.md:303
 msgctxt "table: "
 msgid "Outlook"
 msgstr "Outlook"
 
 #. cell
-#: docs/guide/contacts.md:242 docs/guide/contacts.md:299
+#: docs/guide/contacts.md:246 docs/guide/contacts.md:303
 msgctxt "table: "
 msgid "Thunderbird"
 msgstr "Thunderbird"
 
 #. cell
-#: docs/guide/contacts.md:242 docs/guide/contacts.md:299
+#: docs/guide/contacts.md:246 docs/guide/contacts.md:303
 msgctxt "table: "
 msgid "DAVx⁵ + Fossify"
 msgstr "DAVx⁵ + Fossify"
 
 #. cell
-#: docs/guide/contacts.md:244
+#: docs/guide/contacts.md:248
 msgid "Finds duplicates and merges them when you say so"
 msgstr "Trouve les doublons et les fusionne quand vous le dites"
 
 #. cell
-#: docs/guide/contacts.md:244
+#: docs/guide/contacts.md:248
 msgctxt "column: Outlook"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/contacts.md:244
+#: docs/guide/contacts.md:248
 msgctxt "column: Thunderbird"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/contacts.md:244
+#: docs/guide/contacts.md:248
 msgctxt "column: DAVx⁵ + Fossify"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/contacts.md:245
+#: docs/guide/contacts.md:249
 msgid "Takes \"04 65 71 12 34\" and \"+33 4 65 71 12 34\" as one number"
 msgstr "Prend « 04 65 71 12 34 » et « +33 4 65 71 12 34 » pour un seul numéro"
 
 #. cell
-#: docs/guide/contacts.md:245
+#: docs/guide/contacts.md:249
 msgctxt "column: Thunderbird"
 msgid "partly⁵"
 msgstr "en partie⁵"
 
 #. cell
-#: docs/guide/contacts.md:245
+#: docs/guide/contacts.md:249
 msgctxt "column: DAVx⁵ + Fossify"
 msgid "partly⁶"
 msgstr "en partie⁶"
 
 #. cell
-#: docs/guide/contacts.md:246
+#: docs/guide/contacts.md:250
 msgid "Undoes a merge later"
 msgstr "Annule une fusion plus tard"
 
 #. cell
-#: docs/guide/contacts.md:246
+#: docs/guide/contacts.md:250
 msgctxt "column: Google"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/contacts.md:246 docs/guide/contacts.md:253
+#: docs/guide/contacts.md:250 docs/guide/contacts.md:257
 msgctxt "column: Apple"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/contacts.md:247
+#: docs/guide/contacts.md:251
 msgid "Shows your contacts on a map"
 msgstr "Montre vos contacts sur une carte"
 
 #. cell
-#: docs/guide/contacts.md:247
+#: docs/guide/contacts.md:251
 msgctxt "column: Google"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/contacts.md:247
+#: docs/guide/contacts.md:251
 msgctxt "column: Apple"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/contacts.md:247
+#: docs/guide/contacts.md:251
 msgctxt "column: DAVx⁵ + Fossify"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/contacts.md:248
+#: docs/guide/contacts.md:252
 msgid "Groups that follow you to your other devices"
 msgstr "Des groupes qui vous suivent sur vos autres appareils"
 
 #. cell
-#: docs/guide/contacts.md:248
+#: docs/guide/contacts.md:252
 msgctxt "column: Google"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/contacts.md:248
+#: docs/guide/contacts.md:252
 msgctxt "column: Thunderbird"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/contacts.md:249
+#: docs/guide/contacts.md:253
 msgid "Blocks someone on every channel at once"
 msgstr "Bloque quelqu’un sur tous les canaux à la fois"
 
 #. cell
-#: docs/guide/contacts.md:249
+#: docs/guide/contacts.md:253
 msgctxt "column: Google"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/contacts.md:249
+#: docs/guide/contacts.md:253
 msgctxt "column: Outlook"
 msgid "partly²¹"
 msgstr "en partie²¹"
 
 #. cell
-#: docs/guide/contacts.md:249
+#: docs/guide/contacts.md:253
 msgctxt "column: Thunderbird"
 msgid "partly²¹"
 msgstr "en partie²¹"
 
 #. cell
-#: docs/guide/contacts.md:249
+#: docs/guide/contacts.md:253
 msgctxt "column: DAVx⁵ + Fossify"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/contacts.md:250
+#: docs/guide/contacts.md:254
 msgid "Lets chosen people through at chosen times"
 msgstr "Laisse passer les personnes choisies aux moments choisis"
 
 #. cell
-#: docs/guide/contacts.md:250
+#: docs/guide/contacts.md:254
 msgctxt "column: Google"
 msgid "partly²⁴"
 msgstr "en partie²⁴"
 
 #. cell
-#: docs/guide/contacts.md:250
+#: docs/guide/contacts.md:254
 msgctxt "column: Outlook"
 msgid "partly²⁵"
 msgstr "en partie²⁵"
 
 #. cell
-#: docs/guide/contacts.md:250
+#: docs/guide/contacts.md:254
 msgctxt "column: DAVx⁵ + Fossify"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/contacts.md:251
+#: docs/guide/contacts.md:255
 msgid "Lists the tasks, events and notes tied to the person"
 msgstr "Liste les tâches, les événements et les notes liés à la personne"
 
 #. cell
-#: docs/guide/contacts.md:251 docs/guide/contacts.md:252
+#: docs/guide/contacts.md:255 docs/guide/contacts.md:256
 msgctxt "column: Google"
 msgid "partly²⁷"
 msgstr "en partie²⁷"
 
 #. cell
-#: docs/guide/contacts.md:251
+#: docs/guide/contacts.md:255
 msgctxt "column: Outlook"
 msgid "partly²⁸"
 msgstr "en partie²⁸"
 
 #. cell
-#: docs/guide/contacts.md:252
+#: docs/guide/contacts.md:256
 msgid "Lists the mail you exchanged with them"
 msgstr "Liste les courriels échangés avec elle"
 
 #. cell
-#: docs/guide/contacts.md:252
+#: docs/guide/contacts.md:256
 msgctxt "column: Sioul"
 msgid "partly³⁰"
 msgstr "en partie³⁰"
 
 #. cell
-#: docs/guide/contacts.md:252
+#: docs/guide/contacts.md:256
 msgctxt "column: Thunderbird"
 msgid "partly²⁹"
 msgstr "en partie²⁹"
 
 #. cell
-#: docs/guide/contacts.md:253
+#: docs/guide/contacts.md:257
 msgid "Gets a deleted contact back"
 msgstr "Retrouve un contact supprimé"
 
 #. cell
-#: docs/guide/contacts.md:253
+#: docs/guide/contacts.md:257
 msgctxt "column: Sioul"
 msgid "partly³¹"
 msgstr "en partie³¹"
 
 #. cell
-#: docs/guide/contacts.md:254
+#: docs/guide/contacts.md:258
 msgid "Imports and exports vCard files"
 msgstr "Importe et exporte des fichiers vCard"
 
 #. cell
-#: docs/guide/contacts.md:254
+#: docs/guide/contacts.md:258
 msgctxt "column: Outlook"
 msgid "partly³³"
 msgstr "en partie³³"
 
 #. cell
-#: docs/guide/contacts.md:255
+#: docs/guide/contacts.md:259
 msgid "Puts your contacts' birthdays in your calendar"
 msgstr "Met les anniversaires de vos contacts dans votre agenda"
 
 #. cell
-#: docs/guide/contacts.md:256
+#: docs/guide/contacts.md:260
 msgid "For other people: the people your admin is done for"
 msgstr "Pour d’autres personnes : celles pour qui vous faites des démarches"
 
 #. cell
-#: docs/guide/contacts.md:256
+#: docs/guide/contacts.md:260
 msgctxt "column: Google"
 msgid "partly³⁷"
 msgstr "en partie³⁷"
 
 #. cell
-#: docs/guide/contacts.md:256
+#: docs/guide/contacts.md:260
 msgctxt "column: Apple"
 msgid "partly³⁸"
 msgstr "en partie³⁸"
 
 #. item
-#: docs/guide/contacts.md:258
+#: docs/guide/contacts.md:262
 msgid "New Outlook and Outlook on the web hide a card that is an exact copy or a subset of another, without asking and without merging; classic Outlook asks only when you save or import a duplicate."
 msgstr "Le nouvel Outlook et Outlook sur le web cachent une fiche qui est la copie exacte d’une autre, ou une partie d’une autre, sans demander et sans fusionner ; Outlook classique ne demande que quand vous enregistrez ou importez un doublon."
 
 #. item
-#: docs/guide/contacts.md:259
+#: docs/guide/contacts.md:263
 msgid "Only with the Duplicate Contacts Manager add-on, made by someone else: you edit or delete one card of each pair."
 msgstr "Seulement avec le module complémentaire Duplicate Contacts Manager, fait par quelqu’un d’autre : vous modifiez ou supprimez une fiche de chaque paire."
 
 #. item
-#: docs/guide/contacts.md:260
+#: docs/guide/contacts.md:264
 msgid "Fossify shows cards with the same name as one entry, without asking; the stored cards are not merged."
 msgstr "Fossify montre les fiches qui portent le même nom comme une seule entrée, sans demander ; les fiches enregistrées ne sont pas fusionnées."
 
 #. item
-#: docs/guide/contacts.md:261
+#: docs/guide/contacts.md:265
 msgid "Google keeps each number's international form, but does not say whether it finds duplicates by it."
 msgstr "Google garde la forme internationale de chaque numéro, mais ne dit pas s’il s’en sert pour trouver les doublons."
 
 #. item
-#: docs/guide/contacts.md:262
+#: docs/guide/contacts.md:266
 msgid "With the add-on of note 2, once given a country code; numbers are compared, never rewritten."
 msgstr "Avec le module de la note 2, une fois qu’on lui a donné un indicatif de pays ; les numéros sont comparés, jamais réécrits."
 
 #. item
-#: docs/guide/contacts.md:263
+#: docs/guide/contacts.md:267
 msgid "On a contact's screen, numbers that end with the same nine digits are shown once."
 msgstr "Sur l’écran d’un contact, les numéros qui finissent par les mêmes neuf chiffres ne sont montrés qu’une fois."
 
 #. item
-#: docs/guide/contacts.md:264
+#: docs/guide/contacts.md:268
 msgid "Each cleaning and each merge on its own, for thirty days."
 msgstr "Chaque nettoyage et chaque fusion à part, pendant trente jours."
 
 #. item
-#: docs/guide/contacts.md:265
+#: docs/guide/contacts.md:269
 msgid "\"Undo changes\" puts the whole address book back to a moment of the last 30 days, undoing every later change."
 msgstr "« Annuler les modifications » remet tout le carnet d’adresses à un moment des 30 derniers jours, en annulant chaque changement fait depuis."
 
 #. item
-#: docs/guide/contacts.md:266
+#: docs/guide/contacts.md:270
 msgid "No undo of a merge and no bin are described; iCloud.com can put back a whole earlier copy of your contacts."
 msgstr "Aucune annulation de fusion ni aucune corbeille ne sont décrites ; iCloud.com peut remettre une copie antérieure de tous vos contacts."
 
 #. item
-#: docs/guide/contacts.md:267
+#: docs/guide/contacts.md:271
 msgid "New Outlook merges nothing; classic Outlook describes no undo of its \"Update information of selected contact\"."
 msgstr "Le nouvel Outlook ne fusionne rien ; Outlook classique ne décrit aucune annulation de sa mise à jour d’un contact existant."
 
 #. item
-#: docs/guide/contacts.md:268
+#: docs/guide/contacts.md:272
 msgid "Nothing is merged in storage: turning the setting off shows the cards apart again."
 msgstr "Rien n’est fusionné dans les fiches enregistrées : désactiver le réglage montre de nouveau les fiches séparées."
 
 #. item
-#: docs/guide/contacts.md:269
+#: docs/guide/contacts.md:273
 msgid "One contact's address opens in Google Maps, or in Apple's Maps; a map of all your contacts is not described."
 msgstr "L’adresse d’un contact s’ouvre dans Google Maps, ou dans Plans d’Apple ; une carte de tous vos contacts n’est pas décrite."
 
 #. item
-#: docs/guide/contacts.md:270
+#: docs/guide/contacts.md:274
 msgid "\"Get Map\" went away with the new address book of Thunderbird 102; the request to bring it back is open."
 msgstr "« Get Map » a disparu avec le nouveau carnet d’adresses de Thunderbird 102 ; la demande pour le faire revenir est ouverte."
 
 #. item
-#: docs/guide/contacts.md:271
+#: docs/guide/contacts.md:275
 msgid "A postal address opens in the map app you installed."
 msgstr "Une adresse postale s’ouvre dans l’application de cartes que vous avez installée."
 
 #. item
-#: docs/guide/contacts.md:272
+#: docs/guide/contacts.md:276
 msgid "Labels show in Gmail and in Google's Android app; Google's CardDAV does not carry them to other apps."
 msgstr "Les libellés s’affichent dans Gmail et dans l’application Android de Google ; le CardDAV de Google ne les transmet pas aux autres applications."
 
 #. item
-#: docs/guide/contacts.md:273
+#: docs/guide/contacts.md:277
 msgid "Within Outlook's apps on the same Microsoft account."
 msgstr "Entre les applications d’Outlook, sur le même compte Microsoft."
 
 #. item
-#: docs/guide/contacts.md:274
+#: docs/guide/contacts.md:278
 msgid "Mailing lists, in address books kept on the computer only; a server's groups are not shown yet."
 msgstr "Des listes de diffusion, dans les carnets gardés sur l’ordinateur seulement ; les groupes d’un serveur ne s’affichent pas encore."
 
 #. item
-#: docs/guide/contacts.md:275
+#: docs/guide/contacts.md:279
 msgid "Their mail is set aside, their messages in other apps never come, and their calls are declined on an Android phone that screens calls."
 msgstr "Leurs courriels sont mis de côté, leurs messages dans les autres applications ne viennent jamais, et leurs appels sont refusés sur un téléphone Android qui filtre les appels."
 
 #. item
-#: docs/guide/contacts.md:276
+#: docs/guide/contacts.md:280
 msgid "Android's Contacts app blocks a contact's calls and texts; Gmail blocks mail apart, and neither applies to the other."
 msgstr "L’application Contacts d’Android bloque les appels et les SMS d’un contact ; Gmail bloque les courriels à part, et l’un ne s’applique pas à l’autre."
 
 #. item
-#: docs/guide/contacts.md:277
+#: docs/guide/contacts.md:281
 msgid "One block covers Phone, FaceTime, Messages and Mail, on every device of the same Apple Account."
 msgstr "Un seul blocage couvre Téléphone, FaceTime, Messages et Mail, sur tous les appareils du même compte Apple."
 
 #. item
-#: docs/guide/contacts.md:278
+#: docs/guide/contacts.md:282
 msgid "Mail only, through a block list or a filter; it handles no calls."
 msgstr "Les courriels seulement, par une liste de blocage ou un filtre ; il ne gère pas les appels."
 
 #. item
-#: docs/guide/contacts.md:279
+#: docs/guide/contacts.md:283
 msgid "Calls and texts, through Android's blocked numbers; no mail."
 msgstr "Les appels et les SMS, par les numéros bloqués d’Android ; pas les courriels."
 
 #. item
-#: docs/guide/contacts.md:280
+#: docs/guide/contacts.md:284
 msgid "Mail on every device; calls and other apps' messages on an Android phone that runs Sioul."
 msgstr "Les courriels sur chaque appareil ; les appels et les messages des autres applications sur un téléphone Android où Sioul tourne."
 
 #. item
-#: docs/guide/contacts.md:281
+#: docs/guide/contacts.md:285
 msgid "Android's modes let chosen people's calls and messages through; mail is apart."
 msgstr "Les modes d’Android laissent passer les appels et les messages de personnes choisies ; les courriels sont à part."
 
 #. item
-#: docs/guide/contacts.md:282
+#: docs/guide/contacts.md:286
 msgid "Its phone app mutes its notifications on a schedule; letting chosen people through is not described."
 msgstr "Son application pour téléphone coupe ses notifications selon un horaire ; laisser passer des personnes choisies n’est pas décrit."
 
 #. item
-#: docs/guide/contacts.md:283
+#: docs/guide/contacts.md:287
 msgid "Android's do-not-disturb can let starred contacts through."
 msgstr "Le mode « Ne pas déranger » d’Android peut laisser passer les contacts en favori."
 
 #. item
-#: docs/guide/contacts.md:284
+#: docs/guide/contacts.md:288
 msgid "For work and school accounts only: mail conversations and meetings with people of your organisation."
 msgstr "Pour les comptes professionnels et scolaires seulement : les conversations et les réunions avec les personnes de votre organisation."
 
 #. item
-#: docs/guide/contacts.md:285
+#: docs/guide/contacts.md:289
 msgid "The profile card in Outlook's phone app shows the events you share."
 msgstr "La fiche de profil, dans l’application d’Outlook pour téléphone, montre les événements que vous partagez."
 
 #. item
-#: docs/guide/contacts.md:286
+#: docs/guide/contacts.md:290
 msgid "A button searches the contact's mail, another makes an event with them; the card lists nothing."
 msgstr "Un bouton cherche les courriels du contact, un autre crée un événement avec lui ; la fiche ne liste rien."
 
 #. item
-#: docs/guide/contacts.md:287
+#: docs/guide/contacts.md:291
 msgid "The messages they sent you that Sioul proved are theirs, and those you tied to them; what you sent them, through the mail search."
 msgstr "Les courriels qu’elle vous a envoyés et dont Sioul a prouvé qu’ils viennent d’elle, et ceux que vous lui avez liés ; ce que vous lui avez envoyé, par la recherche des courriels."
 
 #. item
-#: docs/guide/contacts.md:288
+#: docs/guide/contacts.md:292
 msgid "**Undo** for ten seconds after **Delete**; contacts deleted through a selection come back for thirty days (Contacts ⚙ ▸ Changes to many contacts); no bin."
 msgstr "**Annuler** pendant dix secondes après **Supprimer** ; les contacts supprimés depuis une sélection reviennent pendant trente jours (Contacts ⚙ ▸ Changements de nombreux contacts) ; pas de corbeille."
 
 #. item
-#: docs/guide/contacts.md:289
+#: docs/guide/contacts.md:293
 msgid "vCard and CSV files are imported, those already here found by their identifier or their name and left as they are unless you ask to complete them; a book or a selection is exported as one vCard file, on a computer."
 msgstr "Les fichiers vCard et CSV s’importent, ceux déjà là trouvés par leur identifiant ou leur nom et laissés tels quels sauf si vous demandez de les compléter ; un carnet ou une sélection s’exporte en un fichier vCard, sur un ordinateur."
 
 #. item
-#: docs/guide/contacts.md:290
+#: docs/guide/contacts.md:294
 msgid "Classic Outlook opens and saves single vCards; new Outlook and the web import and export CSV only."
 msgstr "Outlook classique ouvre et enregistre des vCard une par une ; le nouvel Outlook et le web importent et exportent du CSV seulement."
 
 #. item
-#: docs/guide/contacts.md:291
+#: docs/guide/contacts.md:295
 msgid "Sioul makes no birthday calendar; one your server keeps (Nextcloud keeps one) shows as any other calendar you can only read."
 msgstr "Sioul ne fait pas d’agenda des anniversaires ; celui que garde votre serveur (Nextcloud en garde un) s’affiche comme tout agenda que vous ne pouvez que lire."
 
 #. item
-#: docs/guide/contacts.md:292
+#: docs/guide/contacts.md:296
 msgid "In Fossify Calendar; Etar has none."
 msgstr "Dans Fossify Calendar ; Etar n’en a pas."
 
 #. item
-#: docs/guide/contacts.md:293
+#: docs/guide/contacts.md:297
 msgid "Persons kept by you, on your devices, linked to their papers and their cards, each closed to AI agents until opened ([Your people](#household))."
 msgstr "Des personnes gardées par vous, sur vos appareils, liées à leurs papiers et à leurs fiches, chacune fermée aux agents d’IA tant qu’elle n’est pas ouverte ([Vos proches](#household))."
 
 #. item
-#: docs/guide/contacts.md:294
+#: docs/guide/contacts.md:298
 msgid "A contact's \"Relation\" keeps another person's name and a type, as text; Family Link makes a child's account part of a family group, whose parent sees its location."
 msgstr "La « relation » d’un contact garde le nom d’une autre personne et un type, en texte ; Family Link fait du compte d’un enfant un membre d’un groupe familial, dont le parent voit la position."
 
 #. item
-#: docs/guide/contacts.md:295
+#: docs/guide/contacts.md:299
 msgid "\"Related names\" are labelled names that link to no card; Family Sharing's organizer sees members' Screen Time, and members share their location unless they turn it off."
 msgstr "Les « noms associés » sont des noms étiquetés, liés à aucune fiche ; l’organisateur du Partage familial voit le Temps d’écran des membres, et les membres partagent leur position à moins de l’éteindre."
 
 #. paragraph
-#: docs/guide/contacts.md:297
+#: docs/guide/contacts.md:301
 msgid "=== \"Technical\""
 msgstr "=== \"Technique\""
 
 #. cell
-#: docs/guide/contacts.md:301
+#: docs/guide/contacts.md:305
 msgid "Any CardDAV server, read and write"
 msgstr "Tout serveur CardDAV, en lecture et en écriture"
 
 #. cell
-#: docs/guide/contacts.md:301
+#: docs/guide/contacts.md:305
 msgctxt "column: Google"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/contacts.md:302
+#: docs/guide/contacts.md:306
 msgid "Google contacts, read and write"
 msgstr "Les contacts Google, en lecture et en écriture"
 
 #. cell
-#: docs/guide/contacts.md:302
+#: docs/guide/contacts.md:306
 msgctxt "column: Apple"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/contacts.md:302
+#: docs/guide/contacts.md:306
 msgctxt "column: Outlook"
 msgid "partly⁴"
 msgstr "en partie⁴"
 
 #. cell
-#: docs/guide/contacts.md:303
+#: docs/guide/contacts.md:307
 msgid "Keeps groups inside each card, where other apps find them"
 msgstr "Garde les groupes dans chaque fiche, où les autres applications les trouvent"
 
 #. cell
-#: docs/guide/contacts.md:303
+#: docs/guide/contacts.md:307
 msgctxt "column: Outlook"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/contacts.md:304
+#: docs/guide/contacts.md:308
 msgid "Contacts encrypted end to end"
 msgstr "Contacts chiffrés de bout en bout"
 
 #. cell
-#: docs/guide/contacts.md:305
+#: docs/guide/contacts.md:309
 msgid "Free software"
 msgstr "Logiciel libre"
 
 #. cell
-#: docs/guide/contacts.md:305
+#: docs/guide/contacts.md:309
 msgctxt "column: Sioul"
 msgid "✓ GPL-3.0+"
 msgstr "✓ GPL-3.0+"
 
 #. cell
-#: docs/guide/contacts.md:305
+#: docs/guide/contacts.md:309
 msgctxt "column: Thunderbird"
 msgid "✓ MPL-2.0"
 msgstr "✓ MPL-2.0"
 
 #. cell
-#: docs/guide/contacts.md:305
+#: docs/guide/contacts.md:309
 msgctxt "column: DAVx⁵ + Fossify"
 msgid "✓ GPL-3.0"
 msgstr "✓ GPL-3.0"
 
 #. item
-#: docs/guide/contacts.md:307
+#: docs/guide/contacts.md:311
 msgid "Other apps reach Google's contacts by CardDAV; Google Contacts cannot add another server's address book."
 msgstr "Les autres applications joignent les contacts de Google par CardDAV ; Google Contacts ne peut pas ajouter le carnet d’adresses d’un autre serveur."
 
 #. item
-#: docs/guide/contacts.md:308
+#: docs/guide/contacts.md:312
 msgid "Microsoft lists no CardDAV among the accounts Outlook adds, and says Outlook for Mac does not support it."
 msgstr "Microsoft ne cite pas CardDAV parmi les comptes qu’ajoute Outlook, et dit qu’Outlook pour Mac ne le prend pas en charge."
 
 #. item
-#: docs/guide/contacts.md:309
+#: docs/guide/contacts.md:313
 msgid "Read and write on iPhone and iPad; read only on the Mac."
 msgstr "En lecture et en écriture sur iPhone et iPad ; en lecture seule sur le Mac."
 
 #. item
-#: docs/guide/contacts.md:310
+#: docs/guide/contacts.md:314
 msgid "New Outlook and Outlook's phone app copy a Gmail account's contacts into Microsoft's cloud; classic Outlook imports a CSV export."
 msgstr "Le nouvel Outlook et l’application d’Outlook pour téléphone copient les contacts d’un compte Gmail dans le nuage de Microsoft ; Outlook classique importe un export CSV."
 
 #. item
-#: docs/guide/contacts.md:311
+#: docs/guide/contacts.md:315
 msgid "Through Google's CardDAV and Google's sign-in; labels do not come through."
 msgstr "Par le CardDAV de Google et la connexion de Google ; les libellés ne passent pas."
 
 #. item
-#: docs/guide/contacts.md:312
+#: docs/guide/contacts.md:316
 msgid "Through Android's own Google account, or through DAVx⁵, which calls it \"not officially supported\"; labels do not come through."
 msgstr "Par le propre compte Google d’Android, ou par DAVx⁵, qui le dit « pas officiellement pris en charge » ; les libellés ne passent pas."
 
 #. item
-#: docs/guide/contacts.md:313
+#: docs/guide/contacts.md:317
 msgid "Groups are objects of their own (Google's labels, Apple's groups), not words in each card."
 msgstr "Les groupes sont des objets à part (les libellés de Google, les groupes d’Apple), pas des mots dans chaque fiche."
 
 #. item
-#: docs/guide/contacts.md:314
+#: docs/guide/contacts.md:318
 msgid "Categories are kept on each contact, in Microsoft's own format."
 msgstr "Les catégories sont gardées sur chaque contact, dans le format propre à Microsoft."
 
 #. item
-#: docs/guide/contacts.md:315
+#: docs/guide/contacts.md:319
 msgid "A server's groups and categories are not shown yet."
 msgstr "Les groupes et les catégories d’un serveur ne s’affichent pas encore."
 
 #. item
-#: docs/guide/contacts.md:316
+#: docs/guide/contacts.md:320
 msgid "DAVx⁵ keeps groups as categories in each card, or as cards of their own, as you choose for each account."
 msgstr "DAVx⁵ garde les groupes en catégories dans chaque fiche, ou en fiches à part, comme vous le choisissez pour chaque compte."
 
 #. item
-#: docs/guide/contacts.md:317
+#: docs/guide/contacts.md:321
 msgid "Contacts on a server can be read by that server, as with every CardDAV app. What Sioul shares between your devices (who is on which list, the calls screened, the address books kept on a device) is sealed."
 msgstr "Les contacts d’un serveur peuvent être lus par ce serveur, comme avec toute application CardDAV. Ce que Sioul partage entre vos appareils (qui est sur quelle liste, les appels filtrés, les carnets d’adresses gardés sur un appareil) est scellé."
 
 #. item
-#: docs/guide/contacts.md:318
+#: docs/guide/contacts.md:322
 msgid "Not with Advanced Data Protection either: Apple says CardDAV has no end-to-end encryption built in."
 msgstr "Pas non plus avec la protection avancée des données : Apple dit que CardDAV n’a pas de chiffrement de bout en bout intégré."
 
 #. item
-#: docs/guide/contacts.md:319
+#: docs/guide/contacts.md:323
 msgid "Encrypted on the way and on Microsoft's disks, with keys Microsoft holds."
 msgstr "Chiffrés en chemin et sur les disques de Microsoft, avec des clés que Microsoft détient."
 
 #. paragraph
-#: docs/guide/contacts.md:321
+#: docs/guide/contacts.md:325
 msgid "**Other address books.** GNOME Contacts suggests linking two cards that share a number, an e-mail address or a similar name, remembers a \"no\", and lets you unlink them at any time; it leaves both cards as they are in their address books. Nextcloud Contacts merges two cards you pick, side by side, field by field, and keeps groups in each card as Sioul reads them; it does not look for duplicates by itself. Proton Contacts encrypts every field of a card end to end, except the name and the e-mail addresses, and has no CardDAV."
 msgstr "**Les autres carnets d’adresses.** GNOME Contacts propose de lier deux fiches qui ont un numéro, une adresse électronique ou un nom proche en commun, se souvient d’un « non », et vous laisse les délier à tout moment ; il laisse les deux fiches telles qu’elles sont dans leurs carnets. Nextcloud Contacts fusionne deux fiches que vous choisissez, côte à côte, champ par champ, et garde les groupes dans chaque fiche, comme Sioul les lit ; il ne cherche pas les doublons de lui-même. Proton Contacts chiffre de bout en bout chaque champ d’une fiche, sauf le nom et les adresses électroniques, et n’a pas de CardDAV."
 
 #. title
-#: docs/guide/contacts.md:323
+#: docs/guide/contacts.md:327
 msgid "Sources"
 msgstr "Sources (en anglais)"
 
 #. item
-#: docs/guide/contacts.md:324
+#: docs/guide/contacts.md:328
 msgid "Google Contacts: merging duplicates (\"Merge & fix\"), <https://support.google.com/contacts/answer/7078226>, read 8 October 2026."
 msgstr "Google Contacts : fusionner les doublons (« Fusionner et corriger »), <https://support.google.com/contacts/answer/7078226>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:325
+#: docs/guide/contacts.md:329
 msgid "Google Contacts: deleting, restoring and blocking contacts, and undoing changes, <https://support.google.com/contacts/answer/7280886>, read 8 October 2026."
 msgstr "Google Contacts : supprimer, restaurer et bloquer des contacts, et annuler des modifications, <https://support.google.com/contacts/answer/7280886>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:326
+#: docs/guide/contacts.md:330
 msgid "Google Contacts: contacts on Android, grouped and labelled, <https://support.google.com/contacts/answer/30970>, read 8 October 2026."
 msgstr "Google Contacts : les contacts sous Android, regroupés et libellés, <https://support.google.com/contacts/answer/30970>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:327
+#: docs/guide/contacts.md:331
 msgid "Google Maps: a contact's address on the map, <https://support.google.com/maps/answer/3131570>, read 8 October 2026."
 msgstr "Google Maps : l’adresse d’un contact sur la carte, <https://support.google.com/maps/answer/3131570>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:328
+#: docs/guide/contacts.md:332
 msgid "Google Account: blocked users, and what a block covers, <https://support.google.com/accounts/answer/6388749>, read 8 October 2026."
 msgstr "Compte Google : les utilisateurs bloqués, et ce que couvre un blocage, <https://support.google.com/accounts/answer/6388749>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:329
+#: docs/guide/contacts.md:333
 msgid "Gmail: blocking a sender, <https://support.google.com/mail/answer/8151>, read 8 October 2026."
 msgstr "Gmail : bloquer un expéditeur, <https://support.google.com/mail/answer/8151>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:330
+#: docs/guide/contacts.md:334
 msgid "Android: modes and do-not-disturb, <https://support.google.com/android/answer/9069335>, read 8 October 2026."
 msgstr "Android : les modes et « Ne pas déranger », <https://support.google.com/android/answer/9069335>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:331
+#: docs/guide/contacts.md:335
 msgid "Phone by Google: Call Screen, <https://support.google.com/phoneapp/answer/9118387>, read 8 October 2026."
 msgstr "Téléphone de Google : le filtrage des appels, <https://support.google.com/phoneapp/answer/9118387>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:332
+#: docs/guide/contacts.md:336
 msgid "Google Workspace Updates: the contact page for work accounts (June 2021), <https://workspaceupdates.googleblog.com/2021/06/update-google-contacts-experience.html>, read 8 October 2026."
 msgstr "Google Workspace Updates : la page d’un contact pour les comptes professionnels (juin 2021), <https://workspaceupdates.googleblog.com/2021/06/update-google-contacts-experience.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:333
+#: docs/guide/contacts.md:337
 msgid "Google Calendar: birthdays, <https://support.google.com/calendar/answer/6084659>, read 8 October 2026."
 msgstr "Google Agenda : les anniversaires, <https://support.google.com/calendar/answer/6084659>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:334
+#: docs/guide/contacts.md:338
 msgid "Google People API: CardDAV, <https://developers.google.com/people/carddav>, read 8 October 2026."
 msgstr "API Google People : CardDAV, <https://developers.google.com/people/carddav>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:335
+#: docs/guide/contacts.md:339
 msgid "Google People API: the person resource (numbers' international form), <https://developers.google.com/people/api/rest/v1/people>, read 8 October 2026."
 msgstr "API Google People : la ressource « person » (la forme internationale des numéros), <https://developers.google.com/people/api/rest/v1/people>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:336
+#: docs/guide/contacts.md:340
 msgid "Google People API: contact groups, <https://developers.google.com/people/api/rest/v1/contactGroups>, read 8 October 2026."
 msgstr "API Google People : les groupes de contacts, <https://developers.google.com/people/api/rest/v1/contactGroups>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:337
+#: docs/guide/contacts.md:341
 msgid "Apple Contacts for Mac: merging contact cards, <https://support.apple.com/guide/contacts/merge-contact-cards-adrbk1456/mac>, read 8 October 2026."
 msgstr "Contacts pour Mac : fusionner des fiches, <https://support.apple.com/guide/contacts/merge-contact-cards-adrbk1456/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:338
+#: docs/guide/contacts.md:342
 msgid "iPhone User Guide: merging or hiding duplicate contacts, <https://support.apple.com/guide/iphone/merge-or-hide-duplicate-contacts-iph2ab28320d/ios>, read 8 October 2026."
 msgstr "Guide de l’iPhone : fusionner ou masquer des contacts en double, <https://support.apple.com/guide/iphone/merge-or-hide-duplicate-contacts-iph2ab28320d/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:339
+#: docs/guide/contacts.md:343
 msgid "iCloud User Guide: restoring contacts, <https://support.apple.com/guide/icloud/restore-contacts-mm1d9cfdb498/icloud>, read 8 October 2026."
 msgstr "Guide d’iCloud : restaurer des contacts, <https://support.apple.com/guide/icloud/restore-contacts-mm1d9cfdb498/icloud>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:340
+#: docs/guide/contacts.md:344
 msgid "Apple Contacts for Mac: a contact's address on a map, <https://support.apple.com/guide/contacts/show-a-contacts-address-on-a-map-adrb183385bb/mac>, read 8 October 2026."
 msgstr "Contacts pour Mac : l’adresse d’un contact sur une carte, <https://support.apple.com/guide/contacts/show-a-contacts-address-on-a-map-adrb183385bb/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:341
+#: docs/guide/contacts.md:345
 msgid "Apple Personal Safety User Guide: blocking calls and messages, <https://support.apple.com/guide/personal-safety/block-calls-and-messages-ipsac1e87c54/web>, read 8 October 2026."
 msgstr "Guide de sécurité personnelle d’Apple : bloquer les appels et les messages, <https://support.apple.com/guide/personal-safety/block-calls-and-messages-ipsac1e87c54/web>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:342
+#: docs/guide/contacts.md:346
 msgid "iPhone User Guide: Focus, allowing people, <https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios>, read 8 October 2026."
 msgstr "Guide de l’iPhone : laisser passer des personnes avec un mode Concentration, <https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:343
+#: docs/guide/contacts.md:347
 msgid "iPhone User Guide: screening and blocking calls, <https://support.apple.com/guide/iphone/screen-and-block-calls-iphe4b3f7823/ios>, read 8 October 2026."
 msgstr "Guide de l’iPhone : filtrer et bloquer les appels, <https://support.apple.com/guide/iphone/screen-and-block-calls-iphe4b3f7823/ios>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:344
+#: docs/guide/contacts.md:348
 msgid "Apple Calendar for Mac: holidays and birthdays, <https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac>, read 8 October 2026."
 msgstr "Calendrier pour Mac : les jours fériés et les anniversaires, <https://support.apple.com/guide/calendar/show-holidays-and-birthdays-iclead4e0ec3/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:345
+#: docs/guide/contacts.md:349
 msgid "Apple Contacts for Mac: accounts and what they let you change, <https://support.apple.com/guide/contacts/update-contact-information-adrbk1515/mac>, read 8 October 2026."
 msgstr "Contacts pour Mac : les comptes et ce qu’ils laissent modifier, <https://support.apple.com/guide/contacts/update-contact-information-adrbk1515/mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:346
+#: docs/guide/contacts.md:350
 msgid "Apple Developer: CNGroup, <https://developer.apple.com/documentation/contacts/cngroup>, read 8 October 2026."
 msgstr "Apple Developer : CNGroup, <https://developer.apple.com/documentation/contacts/cngroup>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:347
+#: docs/guide/contacts.md:351
 msgid "Apple: iCloud data security overview, <https://support.apple.com/en-us/102651>, read 8 October 2026."
 msgstr "Apple : vue d’ensemble de la sécurité des données iCloud, <https://support.apple.com/en-us/102651>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:348
+#: docs/guide/contacts.md:352
 msgid "Outlook: managing duplicate contacts, <https://support.microsoft.com/en-us/Outlook/people/manage-duplicate-contacts-in-outlook>, read 8 October 2026."
 msgstr "Outlook : gérer les contacts en double, <https://support.microsoft.com/en-us/Outlook/people/manage-duplicate-contacts-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:349
+#: docs/guide/contacts.md:353
 msgid "Outlook on the web: contacts and lists, <https://support.microsoft.com/en-us/outlook/using-contacts-people-in-outlook-on-the-web>, read 8 October 2026."
 msgstr "Outlook sur le web : contacts et listes, <https://support.microsoft.com/en-us/outlook/using-contacts-people-in-outlook-on-the-web>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:350
+#: docs/guide/contacts.md:354
 msgid "Outlook: blocking senders, <https://support.microsoft.com/en-us/Outlook/mail/block-or-unblock-senders-in-outlook>, read 8 October 2026."
 msgstr "Outlook : bloquer des expéditeurs, <https://support.microsoft.com/en-us/Outlook/mail/block-or-unblock-senders-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:351
+#: docs/guide/contacts.md:355
 msgid "Outlook: notifications on a phone, <https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off>, read 8 October 2026."
 msgstr "Outlook : les notifications sur un téléphone, <https://support.microsoft.com/en-us/outlook/how-can-i-turn-push-notifications-and-sounds-on-or-off>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:352
+#: docs/guide/contacts.md:356
 msgid "Microsoft 365: profile cards, <https://support.microsoft.com/en-us/Outlook/profile-cards-in-microsoft-365>, read 8 October 2026."
 msgstr "Microsoft 365 : les fiches de profil, <https://support.microsoft.com/en-us/Outlook/profile-cards-in-microsoft-365>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:353
+#: docs/guide/contacts.md:357
 msgid "Outlook.com: contacts and contact lists, <https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook-com>, read 8 October 2026."
 msgstr "Outlook.com : contacts et listes de contacts, <https://support.microsoft.com/en-us/outlook/create-view-and-edit-contacts-and-contact-lists-in-outlook-com>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:354
+#: docs/guide/contacts.md:358
 msgid "Outlook: restoring a deleted contact, <https://support.microsoft.com/en-us/Outlook/people/restore-or-recover-a-deleted-contact-in-outlook>, read 8 October 2026."
 msgstr "Outlook : restaurer un contact supprimé, <https://support.microsoft.com/en-us/Outlook/people/restore-or-recover-a-deleted-contact-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:355
+#: docs/guide/contacts.md:359
 msgid "Outlook: importing vCards, <https://support.microsoft.com/en-us/outlook/import-vcards-to-outlook-contacts>, read 8 October 2026."
 msgstr "Outlook : importer des vCard, <https://support.microsoft.com/en-us/outlook/import-vcards-to-outlook-contacts>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:356
+#: docs/guide/contacts.md:360
 msgid "Outlook for Mac: iCloud calendars, and no CalDAV or CardDAV, <https://support.microsoft.com/en-us/outlook/sync-your-icloud-calendar-with-outlook-for-mac>, read 8 October 2026."
 msgstr "Outlook pour Mac : les agendas iCloud, et ni CalDAV ni CardDAV, <https://support.microsoft.com/en-us/outlook/sync-your-icloud-calendar-with-outlook-for-mac>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:357
+#: docs/guide/contacts.md:361
 msgid "Outlook: accounts synced through the Microsoft cloud, <https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud>, read 8 October 2026."
 msgstr "Outlook : les comptes synchronisés par le nuage de Microsoft, <https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:358
+#: docs/guide/contacts.md:362
 msgid "Microsoft Purview: encryption in Microsoft 365, <https://learn.microsoft.com/en-us/purview/encryption>, read 8 October 2026."
 msgstr "Microsoft Purview : le chiffrement dans Microsoft 365, <https://learn.microsoft.com/en-us/purview/encryption>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:359
+#: docs/guide/contacts.md:363
 msgid "Outlook: a birthday calendar, <https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook>, read 8 October 2026."
 msgstr "Outlook : un agenda des anniversaires, <https://support.microsoft.com/en-us/outlook/calendar/add-a-birthday-calendar-and-reminder-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:360
+#: docs/guide/contacts.md:364
 msgid "Thunderbird: bug 259531, merging duplicate contacts (open since 2004), <https://bugzilla.mozilla.org/show_bug.cgi?id=259531>, read 8 October 2026."
 msgstr "Thunderbird : bogue 259531, fusionner les contacts en double (ouvert depuis 2004), <https://bugzilla.mozilla.org/show_bug.cgi?id=259531>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:361
+#: docs/guide/contacts.md:365
 msgid "Thunderbird add-ons: Duplicate Contacts Manager, <https://addons.thunderbird.net/en-US/thunderbird/addon/duplicate-contacts-manager/>, read 8 October 2026."
 msgstr "Modules de Thunderbird : Duplicate Contacts Manager, <https://addons.thunderbird.net/en-US/thunderbird/addon/duplicate-contacts-manager/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:362
+#: docs/guide/contacts.md:366
 msgid "Thunderbird: bug 94407, undo for a deleted card, <https://bugzilla.mozilla.org/show_bug.cgi?id=94407>, read 8 October 2026."
 msgstr "Thunderbird : bogue 94407, annuler la suppression d’une fiche, <https://bugzilla.mozilla.org/show_bug.cgi?id=94407>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:363
+#: docs/guide/contacts.md:367
 msgid "Thunderbird: bug 1781076, \"Get Map\" in the new address book, <https://bugzilla.mozilla.org/show_bug.cgi?id=1781076>, read 8 October 2026."
 msgstr "Thunderbird : bogue 1781076, « Get Map » dans le nouveau carnet d’adresses, <https://bugzilla.mozilla.org/show_bug.cgi?id=1781076>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:364
+#: docs/guide/contacts.md:368
 msgid "Thunderbird: bug 1764184, a CardDAV server's groups, <https://bugzilla.mozilla.org/show_bug.cgi?id=1764184>, read 8 October 2026."
 msgstr "Thunderbird : bogue 1764184, les groupes d’un serveur CardDAV, <https://bugzilla.mozilla.org/show_bug.cgi?id=1764184>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:365
+#: docs/guide/contacts.md:369
 msgid "Thunderbird Support: blocking a sender, <https://support.mozilla.org/en-US/kb/blocking-sender>, read 8 October 2026."
 msgstr "Assistance de Thunderbird : bloquer un expéditeur, <https://support.mozilla.org/en-US/kb/blocking-sender>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:366
+#: docs/guide/contacts.md:370
 msgid "Thunderbird Support: junk mail and your address books, <https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages>, read 8 October 2026."
 msgstr "Assistance de Thunderbird : les indésirables et vos carnets d’adresses, <https://support.mozilla.org/en-US/kb/thunderbird-and-junk-spam-messages>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:367
+#: docs/guide/contacts.md:371
 msgid "Thunderbird blog: the address book of Thunderbird 102, <https://blog.thunderbird.net/2022/05/7-great-new-features-coming-to-thunderbird-102/>, read 8 October 2026."
 msgstr "Blog de Thunderbird : le carnet d’adresses de Thunderbird 102, <https://blog.thunderbird.net/2022/05/7-great-new-features-coming-to-thunderbird-102/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:368
+#: docs/guide/contacts.md:372
 msgid "Thunderbird: bug 151994, a birthday calendar from the address book, <https://bugzilla.mozilla.org/show_bug.cgi?id=151994>, read 8 October 2026."
 msgstr "Thunderbird : bogue 151994, un agenda des anniversaires tiré du carnet d’adresses, <https://bugzilla.mozilla.org/show_bug.cgi?id=151994>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:369
+#: docs/guide/contacts.md:373
 msgid "Fossify Commons: ContactsHelper.kt, same-name cards shown as one, <https://github.com/FossifyOrg/Commons/blob/main/commons/src/main/kotlin/org/fossify/commons/helpers/ContactsHelper.kt>, read 8 October 2026."
 msgstr "Fossify Commons : ContactsHelper.kt, les fiches de même nom montrées comme une seule, <https://github.com/FossifyOrg/Commons/blob/main/commons/src/main/kotlin/org/fossify/commons/helpers/ContactsHelper.kt>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:370
+#: docs/guide/contacts.md:374
 msgid "Fossify Contacts: issue 607, merging by name only, <https://github.com/FossifyOrg/Contacts/issues/607>, read 8 October 2026."
 msgstr "Fossify Contacts : ticket 607, la fusion par le nom seul, <https://github.com/FossifyOrg/Contacts/issues/607>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:371
+#: docs/guide/contacts.md:375
 msgid "Fossify Contacts: ViewContactActivity.kt, numbers compared on nine digits, <https://github.com/FossifyOrg/Contacts/blob/main/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt>, read 8 October 2026."
 msgstr "Fossify Contacts : ViewContactActivity.kt, les numéros comparés sur neuf chiffres, <https://github.com/FossifyOrg/Contacts/blob/main/app/src/main/kotlin/org/fossify/contacts/activities/ViewContactActivity.kt>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:372
+#: docs/guide/contacts.md:376
 msgid "Android Developers: BlockedNumberContract, <https://developer.android.com/reference/android/provider/BlockedNumberContract>, read 8 October 2026."
 msgstr "Android Developers : BlockedNumberContract, <https://developer.android.com/reference/android/provider/BlockedNumberContract>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:373
+#: docs/guide/contacts.md:377
 msgid "Android Developers: NotificationManager.Policy, <https://developer.android.com/reference/android/app/NotificationManager.Policy>, read 8 October 2026."
 msgstr "Android Developers : NotificationManager.Policy, <https://developer.android.com/reference/android/app/NotificationManager.Policy>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:374
+#: docs/guide/contacts.md:378
 msgid "Fossify Calendar: its strings (\"Add contact birthdays\"), <https://github.com/FossifyOrg/Calendar/blob/main/app/src/main/res/values/strings.xml>, read 8 October 2026."
 msgstr "Fossify Calendar : ses chaînes (« Add contact birthdays »), <https://github.com/FossifyOrg/Calendar/blob/main/app/src/main/res/values/strings.xml>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:375
+#: docs/guide/contacts.md:379
 msgid "Etar: issue 234, birthdays, <https://github.com/Etar-Group/Etar-Calendar/issues/234>, read 8 October 2026."
 msgstr "Etar : ticket 234, les anniversaires, <https://github.com/Etar-Group/Etar-Calendar/issues/234>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:376
+#: docs/guide/contacts.md:380
 msgid "DAVx⁵: tested with Google, <https://www.davx5.com/tested-with/google>, read 8 October 2026."
 msgstr "DAVx⁵ : essayé avec Google, <https://www.davx5.com/tested-with/google>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:377
+#: docs/guide/contacts.md:381
 msgid "DAVx⁵ manual: technical information (groups), <https://manual.davx5.com/technical_information.html>, read 8 October 2026."
 msgstr "Manuel de DAVx⁵ : informations techniques (les groupes), <https://manual.davx5.com/technical_information.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:378
+#: docs/guide/contacts.md:382
 msgid "KAddressBook: its page, <https://apps.kde.org/kaddressbook/>, read 8 October 2026."
 msgstr "KAddressBook : sa page, <https://apps.kde.org/kaddressbook/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:379
+#: docs/guide/contacts.md:383
 msgid "KAddressBook: the duplicate search's code, <https://invent.kde.org/pim/kdepim-addons/-/blob/master/kaddressbook/plugins/mergelib/job/searchpotentialduplicatecontactjob.cpp>, read 8 October 2026."
 msgstr "KAddressBook : le code de la recherche des doublons, <https://invent.kde.org/pim/kdepim-addons/-/blob/master/kaddressbook/plugins/mergelib/job/searchpotentialduplicatecontactjob.cpp>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:380
+#: docs/guide/contacts.md:384
 msgid "KAddressBook Handbook: the command reference, <https://docs.kde.org/stable_kf6/en/kaddressbook/kaddressbook/commands.html>, read 8 October 2026."
 msgstr "Manuel de KAddressBook : les commandes, <https://docs.kde.org/stable_kf6/en/kaddressbook/kaddressbook/commands.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:381
+#: docs/guide/contacts.md:385
 msgid "Proton: merging contacts, <https://proton.me/support/merge-contacts>, read 8 October 2026."
 msgstr "Proton : fusionner des contacts, <https://proton.me/support/merge-contacts>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:382
+#: docs/guide/contacts.md:386
 msgid "Proton: Proton Contacts and its encryption, <https://proton.me/support/proton-contacts>, read 8 October 2026."
 msgstr "Proton : Proton Contacts et son chiffrement, <https://proton.me/support/proton-contacts>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:383
+#: docs/guide/contacts.md:387
 msgid "Proton: adding and importing contacts, <https://proton.me/support/adding-contacts>, read 8 October 2026."
 msgstr "Proton : ajouter et importer des contacts, <https://proton.me/support/adding-contacts>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:384
+#: docs/guide/contacts.md:388
 msgid "GNOME Help: linking and unlinking contacts, <https://help.gnome.org/gnome-help/contacts-link-unlink.html>, read 8 October 2026."
 msgstr "Aide de GNOME : lier et délier des contacts, <https://help.gnome.org/gnome-help/contacts-link-unlink.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:385
+#: docs/guide/contacts.md:389
 msgid "GNOME Contacts: contacts-store.vala, <https://gitlab.gnome.org/GNOME/gnome-contacts/-/blob/main/src/contacts-store.vala>, read 8 October 2026."
 msgstr "GNOME Contacts : contacts-store.vala, <https://gitlab.gnome.org/GNOME/gnome-contacts/-/blob/main/src/contacts-store.vala>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:386
+#: docs/guide/contacts.md:390
 msgid "GNOME folks: phone-details.vala, numbers compared on seven digits, <https://gitlab.gnome.org/GNOME/folks/-/blob/main/folks/phone-details.vala>, read 8 October 2026."
 msgstr "GNOME folks : phone-details.vala, les numéros comparés sur sept chiffres, <https://gitlab.gnome.org/GNOME/folks/-/blob/main/folks/phone-details.vala>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:387
+#: docs/guide/contacts.md:391
 msgid "GNOME Contacts: issue 145, linking two cards of one Nextcloud address book, <https://gitlab.gnome.org/GNOME/gnome-contacts/-/issues/145>, read 8 October 2026."
 msgstr "GNOME Contacts : ticket 145, lier deux fiches d’un même carnet Nextcloud, <https://gitlab.gnome.org/GNOME/gnome-contacts/-/issues/145>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:388
+#: docs/guide/contacts.md:392
 msgid "Nextcloud user manual: Contacts, <https://docs.nextcloud.com/server/latest/user_manual/en/groupware/contacts.html>, read 8 October 2026."
 msgstr "Manuel de Nextcloud : Contacts, <https://docs.nextcloud.com/server/latest/user_manual/en/groupware/contacts.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/contacts.md:389
+#: docs/guide/contacts.md:393
 msgid "Nextcloud Contacts: issue 5619, finding duplicates, <https://github.com/nextcloud/contacts/issues/5619>, read 8 October 2026."
 msgstr "Nextcloud Contacts : ticket 5619, trouver les doublons, <https://github.com/nextcloud/contacts/issues/5619>, lu le 8 octobre 2026."
 
 #. heading
-#: docs/guide/contacts.md:391
+#: docs/guide/contacts.md:395
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. item
-#: docs/guide/contacts.md:393
+#: docs/guide/contacts.md:397
 msgid "**vCard**: Sioul reads vCard 4.0 (RFC 6350) and 3.0 (RFC 2426), through calcard, and writes new cards in 3.0. An edit rewrites only the lines that changed: an unchanged card comes back byte for byte, and Apple's grouped labels (`item1.X-ABLabel`), photos and other programs' fields are kept. Categories are the card's `CATEGORIES` lines, as Nextcloud Contacts writes its groups. Groups kept as cards of their own (vCard 4's `KIND:group`, Apple's `X-ADDRESSBOOKSERVER-KIND`) show as cards, not as categories ([Works with](compatibility.md#calendars-tasks-and-contacts))."
 msgstr "**vCard** : Sioul lit vCard 4.0 (RFC 6350) et 3.0 (RFC 2426), avec calcard, et écrit les nouvelles fiches en 3.0. Une modification ne réécrit que les lignes qui ont changé : une fiche inchangée revient octet pour octet, et les libellés groupés d’Apple (`item1.X-ABLabel`), les photos et les champs des autres programmes sont gardés. Les catégories sont les lignes `CATEGORIES` de la fiche, comme Nextcloud Contacts écrit ses groupes. Les groupes gardés comme des fiches à part (le `KIND:group` de vCard 4, le `X-ADDRESSBOOKSERVER-KIND` d’Apple) s’affichent comme des fiches, pas comme des catégories ([Fonctionne avec](compatibility.md#calendars-tasks-and-contacts))."
 
 #. item
-#: docs/guide/contacts.md:394
+#: docs/guide/contacts.md:398
 msgid "**CardDAV** (RFC 6352, over WebDAV, RFC 4918): discovery by `/.well-known/carddav` (RFC 6764) and the current user's principal (RFC 5397); changes fetched with the sync token (RFC 6578), else by ETags, in `addressbook-multiget` batches of 50; writes with `If-Match`, so nothing is overwritten silently, and `If-None-Match: *` for a new card. When both sides changed a card, the server's version wins and yours is kept among this device's earlier versions, to put back from the window. An interrupted sync resumes."
 msgstr "**CardDAV** (RFC 6352, sur WebDAV, RFC 4918) : découverte par `/.well-known/carddav` (RFC 6764) et le principal de l’utilisateur (RFC 5397) ; changements relevés avec le jeton de synchronisation (RFC 6578), sinon par les ETag, par lots `addressbook-multiget` de 50 ; écritures avec `If-Match`, pour que rien ne soit écrasé en silence, et `If-None-Match: *` pour une nouvelle fiche. Quand les deux côtés ont changé une fiche, la version du serveur l’emporte et la vôtre est gardée parmi les versions précédentes de cet appareil, à remettre depuis la fenêtre. Une synchronisation interrompue reprend."
 
 #. item
-#: docs/guide/contacts.md:395
+#: docs/guide/contacts.md:399
 msgid "**Transport**: HTTPS only (an `http://` address is refused), TLS by rustls with the system's root certificates. During discovery, a redirect to another domain is not followed, so your password never goes to a host your domain merely points at. Basic authentication, over TLS only."
 msgstr "**Le transport** : HTTPS seulement (une adresse `http://` est refusée), TLS par rustls avec les certificats racine du système. Pendant la découverte, une redirection vers un autre domaine n’est pas suivie : votre mot de passe ne part jamais vers un hôte vers lequel votre domaine ne fait que pointer. Authentification Basic, par TLS seulement."
 
 #. item
-#: docs/guide/contacts.md:396
+#: docs/guide/contacts.md:400
 msgid "**Google contacts** go through Google's own CardDAV, signed in with OAuth 2.0 for native apps (RFC 8252, a loopback redirect) and PKCE (RFC 7636): the refresh token in the keyring, the access token in memory only. Cards are written as vCard 3.0 for Google: labels, birthdays without a year and newer fields are lost there, which Sioul says before a move."
 msgstr "**Les contacts Google** passent par le propre CardDAV de Google, avec une connexion OAuth 2.0 pour les applications natives (RFC 8252, une redirection en boucle locale) et PKCE (RFC 7636) : le jeton de renouvellement dans le trousseau, le jeton d’accès en mémoire seulement. Les fiches sont écrites en vCard 3.0 pour Google : les libellés, les anniversaires sans année et les champs plus récents s’y perdent, ce que Sioul dit avant un déplacement."
 
 #. item
-#: docs/guide/contacts.md:397
+#: docs/guide/contacts.md:401
 msgid "**Secrets**: passwords in the Secret Service (KWallet, GNOME Keyring), the macOS Keychain, the Windows Credential Manager, or Android's KeyStore. Passwords never travel between your devices: an account shared from another device asks for its password, which the server checks before this device's keyring keeps it."
 msgstr "**Les secrets** : les mots de passe dans le Secret Service (KWallet, GNOME Keyring), le trousseau de macOS, le gestionnaire d’identifiants de Windows, ou le KeyStore d’Android. Les mots de passe ne voyagent jamais entre vos appareils : un compte partagé depuis un autre appareil demande son mot de passe, que le serveur vérifie avant que le trousseau de cet appareil le garde."
 
 #. item
-#: docs/guide/contacts.md:398
+#: docs/guide/contacts.md:402
 msgid "**Phone numbers** are compared by an E.164 key, built from a table of the numbering plans of 34 countries and territories (the trunk prefix, the international prefix, the numbers' lengths, the French overseas departments), not by libphonenumber. Short codes (\"112\", \"3631\") and numbers with letters are compared as written. Values are never rewritten."
 msgstr "**Les numéros de téléphone** sont comparés par une clé E.164, faite à partir d’une table des plans de numérotation de 34 pays et territoires (le préfixe national, le préfixe international, la longueur des numéros, les départements d’outre-mer), pas par libphonenumber. Les numéros courts (« 112 », « 3631 ») et ceux qui contiennent des lettres sont comparés tels qu’ils sont écrits. Les valeurs ne sont jamais réécrites."
 
 #. item
-#: docs/guide/contacts.md:399
+#: docs/guide/contacts.md:403
 msgid "**Duplicates**: names are compared with case, accents, ligatures (ß, æ, œ) and punctuation folded and their words sorted; a name, number or e-mail address shared by two to four cards makes pairs, ranked by how many kinds of evidence they share. \"Not the same\" is kept by UID in `$XDG_STATE_HOME/sioul/contacts-not-the-same.toml`. A merge keeps the kept card's single-valued properties (`ORG`, `TITLE`, `BDAY`, `PHOTO`, `TZ`, `GEO`…) and adds the multi-valued ones it lacks (`ADR`, `URL`, `IMPP`, `RELATED`, `NICKNAME`, `KEY`, `CALURI`…); a vCard 4.0 line going into a 3.0 card is converted. Every change is first recorded, with the cards before and after, in `$XDG_STATE_HOME/sioul/contacts-undo`, for thirty days; a failed write rolls back the ones before it."
 msgstr "**Les doublons** : les noms sont comparés sans tenir compte des majuscules, des accents, des ligatures (ß, æ, œ) ni de la ponctuation, leurs mots triés ; un nom, un numéro ou une adresse électronique que partagent de deux à quatre fiches forment des paires, classées selon le nombre de sortes d’indices qu’elles partagent. « Pas la même personne » est gardé par UID dans `$XDG_STATE_HOME/sioul/contacts-not-the-same.toml`. Une fusion garde les propriétés à valeur unique de la fiche gardée (`ORG`, `TITLE`, `BDAY`, `PHOTO`, `TZ`, `GEO`…) et ajoute les propriétés à plusieurs valeurs qui lui manquent (`ADR`, `URL`, `IMPP`, `RELATED`, `NICKNAME`, `KEY`, `CALURI`…) ; une ligne vCard 4.0 qui entre dans une fiche 3.0 est convertie. Chaque changement est d’abord noté, avec les fiches avant et après, dans `$XDG_STATE_HOME/sioul/contacts-undo`, pendant trente jours ; une écriture qui échoue défait celles qui la précèdent."
 
 #. item
-#: docs/guide/contacts.md:400
+#: docs/guide/contacts.md:404
 msgid "**Who someone is**: their own address or number on a list, then their card (`contact:<UID>`), then their categories, then the most precise pattern (`*@example.org`, `tel:+3319900*`), then Your contacts (`neutral` in the files) when they are in an address book or were let in, else a stranger; at the same precision, blocked before restricted, your contacts and safe. The lists are plain text files; numbers are matched by their E.164 key."
 msgstr "**Qui est une personne** : son adresse ou son numéro sur une liste, puis sa fiche (`contact:<UID>`), puis ses catégories, puis le motif le plus précis (`*@example.org`, `tel:+3319900*`), puis Vos contacts (`neutral` dans les fichiers) quand elle est dans un carnet d’adresses ou a été laissée entrer, sinon inconnue ; à précision égale, bloqué avant restreint, vos contacts et sûr. Les listes sont de simples fichiers texte ; les numéros sont reconnus par leur clé E.164."
 
 #. item
-#: docs/guide/contacts.md:401
+#: docs/guide/contacts.md:405
 msgid "**Proof before lists**: a message whose SPF and DKIM both fail, with no DMARC pass, is judged a stranger's whatever list its address is on, unless an ARC seal (RFC 8617) from your own provider or domain vouches for it once forwarded. A DMARC failure under a `quarantine` or `reject` policy is judged forged and set aside before that. Blocked is checked first and always holds. A name read in another app's notification can only lower someone's standing, never raise it, since anyone can pick any name in a chat."
 msgstr "**La preuve avant les listes** : un courriel dont SPF et DKIM échouent tous les deux, sans DMARC réussi, est jugé comme celui d’un inconnu quelle que soit la liste de son adresse, sauf si un sceau ARC (RFC 8617) de votre propre fournisseur ou de votre domaine s’en porte garant une fois le courriel transféré. Un échec DMARC sous une politique `quarantine` ou `reject` est jugé falsifié et mis de côté avant cela. Bloqué est vérifié d’abord et vaut toujours. Un nom lu dans la notification d’une autre application ne peut que faire baisser le rang de quelqu’un, jamais l’élever, puisque n’importe qui peut prendre n’importe quel nom dans une discussion."
 
 #. item
-#: docs/guide/contacts.md:402
+#: docs/guide/contacts.md:406
 msgid "**Geocoding** follows Nominatim's usage policy: a User-Agent that names Sioul, one request every 1.1 seconds, over HTTPS only (redirects included), the address alone (its lines joined), at the address of the map's search service (`[map] search`, Contacts ⚙; `none` stops it; after a 403 or a 429, nothing more that local day, kept in `$XDG_STATE_HOME/sioul/map-search-wait`); an address it finds nothing for is asked once of the Base Adresse Nationale (region France), then of Photon, their first answer kept (`sioul_sync::geocode::locate`); the answers, found or not, are kept in `$XDG_CACHE_HOME/sioul/places.toml`. The map is Qt Location's OpenStreetMap plugin, with Qt's online lookup of providers turned off; the full map loads tiles only once at least one address is placed. The tile server, as with any web map, sees which areas you look at."
 msgstr "**Le géocodage** suit la politique d’utilisation de Nominatim : un User-Agent qui nomme Sioul, une demande toutes les 1,1 seconde, par HTTPS seulement (redirections comprises), l’adresse seule (ses lignes mises bout à bout), à l’adresse du service de recherche de la carte (`[map] search`, réglages des Contacts ; `none` l’arrête ; après un 403 ou un 429, plus rien de la journée locale, gardé dans `$XDG_STATE_HOME/sioul/map-search-wait`) ; une adresse pour laquelle il ne trouve rien est demandée une fois à la Base Adresse Nationale (région France), puis à Photon, leur première réponse gardée (`sioul_sync::geocode::locate`) ; les réponses, trouvées ou non, sont gardées dans `$XDG_CACHE_HOME/sioul/places.toml`. La carte est le greffon OpenStreetMap de Qt Location, avec la recherche de fournisseurs en ligne de Qt désactivée ; la grande carte ne charge des tuiles qu’une fois au moins une adresse placée. Le serveur de tuiles, comme pour toute carte en ligne, voit quelles zones vous regardez."
 
 #. item
-#: docs/guide/contacts.md:403
+#: docs/guide/contacts.md:407
 msgid "**Showing a card**: a card comes from a server or from anyone's vCard, so it is shown without markup: notes as plain text, web sites as links only when they are `http` or `https`, their text escaped. An embedded photo is kept in the cache, named by its content."
 msgstr "**L’affichage d’une fiche** : une fiche vient d’un serveur ou du vCard de n’importe qui, elle est donc montrée sans balisage : les notes en texte brut, les sites web en liens seulement quand ils sont en `http` ou `https`, leur texte échappé. Une photo intégrée est gardée dans le cache, nommée d’après son contenu."
 
 #. item
-#: docs/guide/contacts.md:404
+#: docs/guide/contacts.md:408
 msgid "**Storage**: one `.vcf` file per card in vdir folders (`~/.local/share/sioul/contacts`), which khard and vdirsyncer read too; the sync's state is kept apart. Sioul does not encrypt them on the disk: your disk encryption does. Sioul's data, state and cache folders are made, or narrowed, to mode 0700 at each start on Linux and macOS, so that other accounts on the computer cannot read them; on Android, they are in the app's private storage."
 msgstr "**Le stockage** : un fichier `.vcf` par fiche dans des dossiers vdir (`~/.local/share/sioul/contacts`), que khard et vdirsyncer lisent aussi ; l’état de la synchronisation est gardé à part. Sioul ne les chiffre pas sur le disque : le chiffrement de votre disque s’en charge. Les dossiers de données, d’état et de cache de Sioul sont créés, ou restreints, au mode 0700 à chaque démarrage sous Linux et macOS, pour que les autres comptes de l’ordinateur ne puissent pas les lire ; sous Android, ils sont dans le stockage privé de l’application."
 
 #. item
-#: docs/guide/contacts.md:405
+#: docs/guide/contacts.md:409
 msgid "**Address books**: made by an extended MKCOL (RFC 5689) at the next sync, renamed by PROPPATCH, deleted by DELETE (a book emptied by a merge only once its server holds none of its cards); a card moved between two books of one server by WebDAV's MOVE (RFC 4918 §9.9) with `If-Match` and `Overwrite: F`, else sent anew with `If-None-Match: *` and its old copy deleted once the new one has its ETag. Shared through Nextcloud's sharing (`oc:share`, `oc:invite`), as agendas are. Every writer of a card goes through one door that refuses a book its server makes read only."
 msgstr "**Carnets d’adresses** : créés par un MKCOL étendu (RFC 5689) à la prochaine synchronisation, renommés par PROPPATCH, supprimés par DELETE (un carnet vidé par une fusion seulement quand son serveur n’en garde plus aucune fiche) ; une fiche déplacée entre deux carnets d’un même serveur par le MOVE de WebDAV (RFC 4918, § 9.9) avec `If-Match` et `Overwrite: F`, sinon envoyée à nouveau avec `If-None-Match: *` et son ancienne copie supprimée une fois la nouvelle dotée de son ETag. Partagés par le partage de Nextcloud (`oc:share`, `oc:invite`), comme les agendas. Tout ce qui écrit une fiche passe par une seule porte, qui refuse un carnet que son serveur met en lecture seule."
 
 #. item
-#: docs/guide/contacts.md:406
+#: docs/guide/contacts.md:410
 msgid "**Many at once**: a batch keeps the whole plan, each card as it was, in `$XDG_STATE_HOME/sioul/contacts-batches/` before it runs (thirty days), then changes one card after the other; a note beside it says each step done. Its Undo takes back each step that was done while its card is as the step left it, and leaves the others. The filters are kept in `$XDG_STATE_HOME/sioul/contacts-view.toml` (never the search), the import's kept columns in `contacts-import.toml` beside it. Titles are data (`crates/sioul-core/data/titles.toml`), and go to `N`'s honorific prefix (RFC 6350 §6.2.2); `TITLE`, the job, is not touched."
 msgstr "**Plusieurs à la fois** : un lot garde tout son plan, chaque fiche telle qu’elle était, dans `$XDG_STATE_HOME/sioul/contacts-batches/` avant de commencer (trente jours), puis change une fiche après l’autre ; une note à côté dit chaque pas fait. Son Annuler reprend chaque pas fait tant que sa fiche est telle que le pas l’a laissée, et laisse les autres. Les filtres sont gardés dans `$XDG_STATE_HOME/sioul/contacts-view.toml` (jamais la recherche), les colonnes gardées de l’import dans `contacts-import.toml` à côté. Les civilités sont des données (`crates/sioul-core/data/titles.toml`), et vont au préfixe honorifique de `N` (RFC 6350, § 6.2.2) ; `TITLE`, la fonction, n’est pas touché."
 
 #. item
-#: docs/guide/contacts.md:407
+#: docs/guide/contacts.md:411
 msgid "**Import**: vCard 2.1, 3.0 and 4.0 read by calcard (folded lines, quoted-printable, charsets); a 2.1 card is written as 3.0, the others as they come, each keeping its UID or given one. CSV: the byte-order mark dropped, UTF-16 when it says so, UTF-8 else Windows-1252, the separator found among semicolon, comma and tab (or chosen), quoted cells with line breaks; the headings' table is data (`contact-columns.toml`). At most 32 MB, 20,000 cards or rows, 200 columns, 2 MB a card, 64 KB a cell. A card is the one here with its UID, or with its name and an address or a number."
 msgstr "**Import** : vCard 2.1, 3.0 et 4.0 lus par calcard (lignes repliées, quoted-printable, jeux de caractères) ; une fiche 2.1 est écrite en 3.0, les autres telles qu’elles viennent, chacune gardant son UID ou en recevant un. CSV : marque d’ordre des octets retirée, UTF-16 quand elle le dit, UTF-8 sinon Windows-1252, séparateur trouvé parmi point-virgule, virgule et tabulation (ou choisi), cellules entre guillemets avec retours à la ligne ; la table des titres de colonnes est une donnée (`contact-columns.toml`). 32 Mo au plus, 20 000 fiches ou lignes, 200 colonnes, 2 Mo par fiche, 64 Ko par cellule. Une fiche est celle d’ici qui a son UID, ou son nom et une adresse ou un numéro."
 
 #. item
-#: docs/guide/contacts.md:408
+#: docs/guide/contacts.md:412
 msgid "**Your people**: `persons.toml` in Sioul's data folder (`~/.local/share/sioul/`), beside the ties, never in the notes folder, a card or a contacts server ([the design note](../dev/persons.md))."
 msgstr "**Vos proches** : `persons.toml` dans le dossier de données de Sioul (`~/.local/share/sioul/`), à côté des liens, jamais dans le dossier de notes, une fiche ni un serveur de contacts ([la note de conception](../dev/persons.md), en anglais)."
 
 #. item
-#: docs/guide/contacts.md:409
+#: docs/guide/contacts.md:413
 msgid "**Sealed sharing**: each record is encrypted with XChaCha20-Poly1305, under a key made from your passphrase by Argon2id and kept in each device's keyring; the shared folder's server sees which device wrote, when and how much, never what. The part **Senders** carries the four lists, the senders let in, Always through and others' public keys; **Calls** carries the screened calls, never a blocked number's; **Lists kept here** carries the address books kept on a device only; **Settings and accounts** carries your people, each field of each person apart, so that a name changed on one device and a date of birth added on another both stay. Contacts on a server are not in the sharing: they travel by their server ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 msgstr "**Le partage scellé** : chaque enregistrement est chiffré avec XChaCha20-Poly1305, sous une clé faite à partir de votre phrase de passe par Argon2id et gardée dans le trousseau de chaque appareil ; le serveur du dossier partagé voit quel appareil a écrit, quand et combien, jamais quoi. La partie **Expéditeurs** porte les quatre listes, les expéditeurs laissés entrer, les personnes qui passent toujours et les clés publiques des autres ; **Appels** porte les appels filtrés, jamais ceux d’un numéro bloqué ; **Listes gardées ici** porte les carnets d’adresses gardés sur un seul appareil ; **Réglages et comptes** porte vos proches, chaque champ de chaque personne à part, pour qu’un nom changé sur un appareil et une date de naissance ajoutée sur un autre restent tous les deux. Les contacts d’un serveur ne sont pas dans le partage : ils voyagent par leur serveur ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 
 #. item
-#: docs/guide/contacts.md:410
+#: docs/guide/contacts.md:414
 msgid "**Android**: Sioul syncs address books into its private storage, not into Android's contacts provider. It asks for `READ_CONTACTS`, and for `WRITE_CONTACTS` only once you turn on starred contacts both ways (`[dnd] stars`, off unless you turn it on): it then writes one column, `Contacts.STARRED`, of a contact that exists, and never creates, edits nor deletes a contact. On a server that keeps a favourite per card (Nextcloud's `favorite` property), the same switch sets that property on the cards of your own books, and nothing else, once the server has answered one as its own. Calls are screened as Android's \"Caller ID & spam app\" (`CallScreeningService`), from a table Rust writes ahead and Java reads in milliseconds, without the network; a call that cannot be decided rings."
 msgstr "**Android** : Sioul synchronise les carnets d’adresses dans son stockage privé, pas dans les contacts d’Android. Il demande `READ_CONTACTS`, et `WRITE_CONTACTS` seulement une fois que vous activez les favoris dans les deux sens (`[dnd] stars`, désactivé tant que vous ne l’activez pas) : il écrit alors une seule colonne, `Contacts.STARRED`, d’un contact qui existe, et ne crée, ne modifie ni ne supprime jamais un contact. Sur un serveur qui garde un favori par fiche (la propriété `favorite` de Nextcloud), le même interrupteur écrit cette propriété sur les fiches de vos propres carnets, et rien d’autre, une fois que le serveur en a donné une comme la sienne. Les appels sont filtrés en tant qu’« appli numéro de l’appelant et spam » d’Android (`CallScreeningService`), d’après une table que Rust écrit à l’avance et que Java lit en quelques millisecondes, sans le réseau ; un appel qui ne peut pas être décidé sonne."
