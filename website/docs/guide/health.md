@@ -143,6 +143,8 @@ Then Sioul makes the errands, once each:
 
 They go into the list you choose under **Errands go to**, in the page's settings (⚙), so that your phone has them. **Fetched today** counts the next visit from today. On the day one starts, a line on the page says so.
 
+Only the errands Sioul makes are errands: Sioul marks each task it makes for a prescription, and remembers it. A task you tag "health" yourself, or title "Pharmacy: …", stays your own task: the agenda shows it by its own title, and rules and an AI agent treat it as any other task.
+
 !!! note "Errands are tasks"
     The errands' titles name the medicine, and they go to your task list, on your calendar server when the list is there. Choose a list on this device only if you would rather keep them here.
 
