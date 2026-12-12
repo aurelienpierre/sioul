@@ -90,7 +90,9 @@ Item {
                 letters: [{ id: "l-1", sender: "Collège de l’Exemple", kind_label: "A request for documents", received: "Monday 2 November" }],
                 handover: mock.handover, handover_age: mock.handover === "" ? 0 : 16,
                 can_end: false, partner: false, ended: "",
-                same_as: [{ id: "p-lea-m", name: "Léa M." }]
+                same_as: [{ id: "p-lea-m", name: "Léa M." }],
+                details: { phones: [{ id: "ph1", label: "mobile", said: "Mobile", value: "+33 6 00 00 00 02" }], emails: [{ id: "em1", label: "personal", said: "Personal", value: "lea@example.org" }],
+                           places: [{ id: "pl1", label: "school", said: "School", value: "Collège de l’Exemple\n3 rue de l’École\n75011 Paris" }] }
             })
         }
         function whoDoesWhat(from, child, mine) {
@@ -395,6 +397,18 @@ Item {
             mock.handover = "From 16, Léa can have a carte Vitale and a reimbursement account in Léa’s own name."
             mock.noe = false
             mock.personsChanged()
+        }
+
+        // A person's phones, e-mail addresses and places are selected and copied as their
+        // kind is (CopyText.qml): a number, an address to write to, a postal address.
+        function test_a_person_s_details_copy_as_their_kind() {
+            person.personId = ""
+            person.personId = "p-lea"
+            waitForRendering(person)
+            const values = CardCheck.all(person, c => c.objectName === "personDetailValue" && c.visible === true)
+            compare(values.map(v => v.kind), ["phone", "email", "address"])
+            compare(values[0].text, "+33 6 00 00 00 02")
+            compare(values[2].oneLine, "Collège de l’Exemple, 3 rue de l’École, 75011 Paris", "an address on one line from its menu")
         }
 
         // A person's page shows their papers, letters, budgets, sites and

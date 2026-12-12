@@ -204,7 +204,7 @@ Panel {
 
                 // Their phones, e-mail addresses and places, each under its heading when there is one.
                 Repeater {
-                    model: page.shown && page.shown.details ? [{ head: "person-section-phones", rows: page.shown.details.phones }, { head: "person-section-emails", rows: page.shown.details.emails }, { head: "person-section-places", rows: page.shown.details.places }].filter(s => s.rows.length > 0) : []
+                    model: page.shown && page.shown.details ? [{ head: "person-section-phones", kind: "phone", rows: page.shown.details.phones }, { head: "person-section-emails", kind: "email", rows: page.shown.details.emails }, { head: "person-section-places", kind: "address", rows: page.shown.details.places }].filter(s => s.rows.length > 0) : []
 
                     delegate: ColumnLayout {
                         id: detail
@@ -241,11 +241,16 @@ Panel {
                                     elide: Text.ElideRight
                                     color: page.theme.muted
                                 }
-                                Label {
+                                // Selected and copied as its kind is (CopyText.qml): a number as
+                                // written or international, an address on one line or as a block.
+                                CopyText {
+                                    objectName: "personDetailValue"
                                     Layout.fillWidth: true
+                                    sioul: page.sioul
+                                    theme: page.theme
+                                    kind: detail.modelData.kind
                                     text: line.modelData.value
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
+                                    wrapMode: TextEdit.Wrap
                                     color: page.theme.text
                                 }
                             }
