@@ -1439,6 +1439,77 @@ pub struct MessageView {
     /// report's address (`undelivered`), which its mark opens; the window fills it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub undelivered: String,
+    /// Not from who it claims to be: the banner above its text (`forged_view`); the window fills it.
+    pub forged: Option<ForgedView>,
+}
+
+/// A forged message's banner, above its text, before anything else
+/// (docs/porch.md, "Forged mail"): who it claims to be, where the claim was
+/// read, where it really comes from, which domains that identity uses, and
+/// two buttons, "It is genuine" and "Block". The window adds its account's
+/// folder for forged mail, or the first-time question when none is chosen.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ForgedView {
+    /// "This message is not from Exemple." / "web.example says it did not send this message."
+    pub title: String,
+    /// Where the claim was read and where it comes from, the identity's own domains, and that nothing was deleted.
+    pub text: String,
+    /// The identity it borrows, which "It is genuine" lets its domain pass for; empty when its own domain disowns it.
+    pub claims: String,
+    /// What "Block" offers: `@domain`, the domain it comes from.
+    pub block: String,
+    /// Its account's id, and the folder chosen there for forged mail ("" until chosen).
+    pub account: String,
+    pub folder: String,
+    /// The account's folders that could hold forged mail: their server names and their names as read.
+    pub choices: Vec<(String, String)>,
+    /// The name a new folder is offered under: « Usurpations », "Forged".
+    pub suggested: String,
+}
+
+/// The banner of a message the Porch found forged (`triaged`: a DMARC
+/// failure, or a borrowed identity, read again with `words` to say where
+/// the claim is), or of one in the account's forged-mail folder
+/// (`in_folder`, put there by hand). None for any other message.
+pub fn forged_view(triaged: &Triaged, words: &crate::words::Words, in_folder: bool, tr: &Translator) -> Option<ForgedView> {
+    let say = |id: &str, pairs: &[(&str, &str)]| {
+        let mut args = i18n::args();
+        for (key, value) in pairs {
+            args.set(key.to_string(), value.to_string());
+        }
+        tr.text(id, Some(&args))
+    };
+    let from = triaged.card.sender_domain().unwrap_or_default().to_ascii_lowercase();
+    // Block only a sender its own domain proved: a forged address belongs to
+    // someone else, whom blocking it would block. At a provider millions
+    // share, its address alone, never the whole domain.
+    let shared = words.brands.shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&from));
+    let block = match (triaged.trust == Trust::Verified && !from.is_empty(), shared) {
+        (true, false) => format!("@{from}"),
+        (true, true) => triaged.card.from_address.clone().unwrap_or_default(),
+        (false, _) => String::new(),
+    };
+    let aside = tr.text("forged-banner-aside", None);
+    let reason = triaged.reasons.iter().find(|r| matches!(r, Reason::Forged | Reason::Impersonation { .. }));
+    match reason {
+        Some(Reason::Impersonation { brand, domain }) => {
+            let claim = crate::lookalike::claimed(&words.brands, triaged.card.from_name.as_deref(), &triaged.card.subject, triaged.card.sender_domain(), &[]).filter(|c| c.brand == *brand).map(|c| c.claim);
+            let read_in = match claim {
+                Some(crate::lookalike::Claim::Subject) => "forged-banner-subject",
+                Some(crate::lookalike::Claim::NameDomain) => "forged-banner-name-domain",
+                _ => "forged-banner-name",
+            };
+            let theirs: Vec<String> = words.brands.brands.iter().find(|(n, _)| crate::words::folded(n) == crate::words::folded(brand)).map(|(_, d)| d.iter().take(3).cloned().collect()).unwrap_or_default();
+            let mut text = say(read_in, &[("brand", brand.as_str()), ("domain", domain.as_str())]);
+            if !theirs.is_empty() {
+                text = format!("{text} {}", say("forged-banner-theirs", &[("brand", brand.as_str()), ("domains", theirs.join(", ").as_str())]));
+            }
+            Some(ForgedView { title: say("forged-banner-title", &[("brand", brand.as_str())]), text: format!("{text} {aside}"), claims: brand.clone(), block, ..ForgedView::default() })
+        }
+        Some(_) => Some(ForgedView { title: say("forged-banner-disowned-title", &[("domain", from.as_str())]), text: format!("{} {aside}", tr.text("forged-banner-disowned", None)), block, ..ForgedView::default() }),
+        None if in_folder => Some(ForgedView { title: tr.text("forged-banner-in-folder", None), text: tr.text("forged-banner-in-folder-text", None), block, ..ForgedView::default() }),
+        None => None,
+    }
 }
 
 /// A part of a message's text (see `reading::Part`), with its rich text.
@@ -1543,6 +1614,7 @@ pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: 
         protection: pgp.map(|p| protection_line(&p, tr)),
         unsubscribe: None,
         undelivered: String::new(),
+        forged: None,
     })
 }
 
@@ -2221,6 +2293,36 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A forged message's banner: who it claims to be, where the claim was
+    /// read, the identity's own domains, Block for a proven sender only (its
+    /// address alone at a shared provider), nothing for other mail; one its
+    /// own domain disowns offers no Block.
+    #[test]
+    fn the_forged_banner_says_who_and_where() {
+        let tr = Translator::new("en");
+        let config: Config = toml::from_str("[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { Exemple = [\"exemple.example\"] }\n").unwrap();
+        let words = crate::words::Words::of(&config);
+        let judged = |from: &str, subject: &str, trust: Trust, reasons: Vec<Reason>| {
+            let card = Card::from_bytes(format!("From: {from}\r\nSubject: {subject}\r\n\r\nx\r\n").as_bytes()).unwrap();
+            Triaged { card, lane: Lane::Forged, trust, code: None, reasons, priority: Priority::Average, checks: None, assessment: None }
+        };
+        let borrowed = vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }];
+        let by_subject = forged_view(&judged("service client <a@web.example>", "[EXEMPLE] Votre domaine", Trust::Verified, borrowed.clone()), &words, false, &tr).unwrap();
+        assert_eq!(by_subject.title, "This message is not from Exemple.");
+        assert!(by_subject.text.contains("subject") && by_subject.text.contains("web.example") && by_subject.text.contains("exemple.example"), "{}", by_subject.text);
+        assert_eq!((by_subject.claims.as_str(), by_subject.block.as_str()), ("Exemple", "@web.example"));
+        let by_name = forged_view(&judged("Exemple <a@web.example>", "Votre compte", Trust::Unverified, borrowed.clone()), &words, false, &tr).unwrap();
+        assert!(by_name.text.starts_with("Its name says it is Exemple"), "{}", by_name.text);
+        assert_eq!(by_name.block, "", "not proven: no Block");
+        let shared = forged_view(&judged("Exemple <someone@gmail.com>", "Votre compte", Trust::Verified, vec![Reason::Impersonation { brand: "Exemple".into(), domain: "gmail.com".into() }]), &words, false, &tr).unwrap();
+        assert_eq!(shared.block, "someone@gmail.com", "never a whole shared provider");
+        let disowned = forged_view(&judged("Banque <alerts@bank.example>", "Votre compte", Trust::Forged, vec![Reason::Forged]), &words, false, &tr).unwrap();
+        assert_eq!(disowned.title, "bank.example says it did not send this message.");
+        assert_eq!((disowned.claims.as_str(), disowned.block.as_str()), ("", ""));
+        assert!(forged_view(&judged("Jane <jane@example.org>", "Lunch", Trust::Verified, vec![]), &words, false, &tr).is_none());
+        assert!(forged_view(&judged("Jane <jane@example.org>", "Lunch", Trust::Verified, vec![]), &words, true, &tr).is_some(), "put in the folder by hand");
+    }
 
     /// A search's results by conversation: each under its newest result, the
     /// rest oldest first, an unread answer making the whole one unread;

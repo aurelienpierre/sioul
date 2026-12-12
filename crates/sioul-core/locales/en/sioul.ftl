@@ -13467,5 +13467,27 @@ forged-undo-done = { $n ->
     [one] One message is back where it was.
    *[other] { $n } messages are back where they were.
 }
+forged-banner-title = This message is not from { $brand }.
+forged-banner-name = Its name says it is { $brand }, but it comes from { $domain }.
+forged-banner-subject = Its subject says it comes from { $brand }, but it comes from { $domain }.
+forged-banner-name-domain = Its name shows { $brand }, but it comes from { $domain }.
+forged-banner-theirs = { $brand } writes from { $domains }.
+forged-banner-disowned-title = { $domain } says it did not send this message.
+forged-banner-disowned = Someone else wrote it under that address.
+forged-banner-aside = Sioul set it aside; nothing was deleted.
+forged-banner-in-folder = This message is in your folder for forged mail.
+forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
+forged-genuine = It is genuine
+forged-block = Block { $who }
+forged-move = Move it with forged mail
+forged-folder-choose = Choose where forged mail goes…
+forged-folder-ask = Forged mail of this account stays where it arrived until you choose a folder for it, apart from Junk. Use one of your folders, or make one under the name you type.
+forged-folder-use = Use this folder
+forged-folder-create = Make this folder
+forged-folder-made = Forged mail of { $account } goes into “{ $folder }” from now on.
+forged-folder-first = Choose where forged mail goes first: open a forged message and press “Choose where forged mail goes…”.
+forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
+undo-forged = Moved into “{ $folder }”.
+undo-genuine = Back in the inbox.
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.

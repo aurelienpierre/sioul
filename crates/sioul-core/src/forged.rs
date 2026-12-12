@@ -280,7 +280,7 @@ mod tests {
         let item = |dir: &str, from: &str, lane: Lane, reasons: Vec<Reason>| {
             let mut card = crate::card::Card::from_bytes(format!("From: {from}\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
             card.path = Some(root.join(dir).join("cur").join(format!("{}.eml", from.len())));
-            Triaged { card, lane, trust: crate::trust::Trust::Verified, code: None, reasons, priority: crate::porch::Priority::Average, checks: None, assessment: None }
+            Triaged { card, lane, trust: crate::trust::Trust::Verified, code: None, reasons, priority: crate::config::Priority::Average, checks: None, assessment: None }
         };
         let borrowed = || vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }];
         let judged = vec![

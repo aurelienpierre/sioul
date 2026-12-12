@@ -596,9 +596,17 @@ pub mod qobject {
 
         /// Does something to a message: "read", "unread", "flag", "unflag" at once;
         /// "archive", "trash", "junk", "not-junk", "not-spam" (mail set aside as
-        /// spam, back in its lane), "move" (to `target`) after ten seconds to undo.
+        /// spam, back in its lane), "move" (to `target`) after ten seconds to undo;
+        /// "forged" (into its account's folder for forged mail) and "genuine"
+        /// (its sender passes for the name it used, back in the inbox).
         #[qinvokable]
         fn act(self: Pin<&mut Sioul>, key: &QString, action: &QString, target: &QString);
+
+        /// The folder forged mail of `account` goes into: one of its folders
+        /// (`name`), or one made under the name typed (`create`). Never made
+        /// by Sioul by itself (docs/porch.md, "Forged mail").
+        #[qinvokable]
+        fn forged_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString, create: bool);
 
         /// The same act on several messages (a JSON list of keys; a mailbox row's
         /// keys as a list within it, one message), under one "Undo".
@@ -5639,7 +5647,8 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     std::thread::spawn(move || {
-        let moved = crate::spam::after_fetch(&account, &new, false);
+        // Forged mail first, into its folder once chosen (docs/porch.md, "Forged mail"): never judged as spam.
+        let moved = crate::spam::forged_after_fetch(&account, &new, false) + crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);
@@ -6098,8 +6107,21 @@ fn message_json(key: &str) -> String {
             None => (None, None),
         };
         let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection)?;
-        shown.role = mail::locate(key).and_then(|(account, file)| sioul_sync::mailbox::folder_of(&account, &file)).map(|f| f.role);
+        let located = mail::locate(key);
+        shown.role = located.as_ref().and_then(|(account, file)| sioul_sync::mailbox::folder_of(account, file)).map(|f| f.role);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
+        // Forged: its banner, with its account's folder for forged mail, or the first-time question (docs/porch.md, "Forged mail").
+        let in_folder = shown.role == Some(sioul_core::folders::Role::Forged);
+        shown.forged = view::forged_view(&triaged, &sioul_core::words::Words::of(&world.config), in_folder, tr()).map(|mut banner| {
+            if let Some((account, _)) = &located {
+                let listed = sioul_sync::mailbox::folders(&account.id);
+                banner.account = account.id.clone();
+                banner.folder = account.forged_folder.clone().unwrap_or_default();
+                banner.choices = listed.iter().filter(|f| sioul_core::forged::refused(&listed, &f.name).is_none()).map(|f| (f.name.clone(), f.display.clone())).collect();
+                banner.suggested = sioul_core::forged::suggested(tr());
+            }
+            banner
+        });
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
             shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();
@@ -7072,6 +7094,10 @@ impl qobject::Sioul {
 
     fn act(self: Pin<&mut Self>, key: &QString, action: &QString, target: &QString) {
         mail::act(&self.qt_thread(), &self.shared(), &key.to_string(), &action.to_string(), &target.to_string());
+    }
+
+    fn forged_folder(self: Pin<&mut Self>, account: &QString, name: &QString, create: bool) {
+        mail::forged_folder(&self.qt_thread(), &self.shared(), account.to_string(), name.to_string(), create);
     }
 
     fn act_many(self: Pin<&mut Self>, keys: &QString, action: &QString) {

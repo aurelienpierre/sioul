@@ -130,6 +130,7 @@ fn main() {
         "qml/SettingRow.qml",
         "qml/SpamFilter.qml",
         "qml/LeaveSpam.qml",
+        "qml/ForgedBanner.qml",
         "qml/MailFilters.qml",
         "qml/AttentionGrid.qml",
         "qml/ExceptionCard.qml",

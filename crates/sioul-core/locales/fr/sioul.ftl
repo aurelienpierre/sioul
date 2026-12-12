@@ -10097,11 +10097,11 @@ cli-spam-import--remove = Retire cette source : le prochain entraînement appr
 cli-spam-why = Pourquoi le filtre juge un courriel comme il le fait : les mots et les faits d’en-tête qui ont pesé (pour vous : il montre les mots du courriel)
 cli-topics = Les thèmes des courriels mesurés sur cet ordinateur : les thèmes que proposeraient vos dossiers, vos projets et les catégories de vos contacts, et comment un modèle de ces thèmes trie vos courriels
 cli-topics-train = Entraîne le modèle des thèmes sur chaque courriel gardé ici, vos thèmes et ce que vous en avez dit (ce que fait la tâche de chaque semaine après le filtre à indésirables) : les thèmes qui passent le seuil (20 courriels de 3 expéditeurs, ou 50 d’un seul organisme) appris, la table remplacée seulement si elle n’est pas moins bonne, puis les courriels gardés ici jugés par elle. --no-replace mesure sans rien écrire
-cli-forged = Les courriels usurpés, pas de qui ils disent venir : ce que chaque compte en a, déplacés dans un dossier à eux à l’écart des indésirables, leur dossier choisi ou créé, les déplacements annulés, un courriel dit authentique
-cli-forged-scan = Ce que le Porche trouve usurpé dans la réception, les indésirables, les archives et vos propres dossiers de chaque compte, avec ses premières lignes ; avec --move, déplacé dans le dossier des usurpations du compte (`sioul forged folder`), à l’écart des indésirables. Rien ne bouge sans --move
-cli-forged-folder = Le dossier où vont les usurpations d’un compte : dit avec les dossiers qu’il pourrait être, choisi parmi ceux du serveur (--use), ou créé sous le nom que vous tapez (--create)
-cli-forged-undo = Remet là où ils étaient les courriels que le dernier passage a déplacés (--all : chaque déplacement gardé)
-cli-forged-genuine = Un courriel est authentique : de retour dans la boîte de réception de son compte, et le domaine de son expéditeur passe pour l’identité qu’il nommait, sur chaque appareil
+cli-forged = Les courriels usurpés, pas de qui ils disent venir : ce que chaque compte en a, déplacés dans un dossier à eux à l’écart des indésirables, leur dossier choisi ou créé, les déplacements annulés, un courriel dit authentique
+cli-forged-scan = Ce que le Porche trouve usurpé dans la réception, les indésirables, les archives et vos propres dossiers de chaque compte, avec ses premières lignes ; avec --move, déplacé dans le dossier des usurpations du compte (`sioul forged folder`), à l’écart des indésirables. Rien ne bouge sans --move
+cli-forged-folder = Le dossier où vont les usurpations d’un compte : dit avec les dossiers qu’il pourrait être, choisi parmi ceux du serveur (--use), ou créé sous le nom que vous tapez (--create)
+cli-forged-undo = Remet là où ils étaient les courriels que le dernier passage a déplacés (--all : chaque déplacement gardé)
+cli-forged-genuine = Un courriel est authentique : de retour dans la boîte de réception de son compte, et le domaine de son expéditeur passe pour l’identité qu’il nommait, sur chaque appareil
 cli-rules = Vos règles : les anciens réglages (les routes des projets et leurs tâches, les expéditeurs des thèmes, les règles qu’un Sioul plus ancien a enregistrées) convertis en règles de la liste, `migrate --dry-run` disant ce qui change ; les règles qui font ce qu’une autre fait, listées par `twins --dry-run` et retirées par `twins`
 cli-rules-migrate = Les anciens réglages (les routes des projets et leurs tâches, les expéditeurs des thèmes, les règles qu’un Sioul plus ancien a enregistrées) deviennent des règles de la liste, chacune faisant ce qu’il faisait ; ce qui ne le peut pas reste où il est, et dit pourquoi. Rien ne change avec --dry-run
 cli-rules-twins = Les règles qui font exactement ce qu’une autre fait (deux appareils convertissant les mêmes réglages en ont fait) : chacune dite avec celle gardée, puis retirée. Celle gardée est celle qui agit. Rien ne change avec --dry-run
@@ -13884,31 +13884,31 @@ refused-late = Il a atteint son serveur entre-temps : il reste tel qu’il est
 
 ## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
 lane-forged = Usurpations
-lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
+lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
 rule-forged-folder = Une fois un dossier choisi pour les usurpations d’un compte, elles y sont déplacées sur le serveur, à l’écart des indésirables, pour que votre filtre à indésirables n’en apprenne jamais rien.
-rule-forged-genuine = Si un courriel d’ici est authentique, « C’est authentique » le remet dans la boîte de réception, et le domaine de son expéditeur passe pour ce nom désormais.
+rule-forged-genuine = Si un courriel d’ici est authentique, « C’est authentique » le remet dans la boîte de réception, et le domaine de son expéditeur passe pour ce nom désormais.
 folder-forged = Usurpations
 forged-folder-name = Usurpations
-forged-folder-missing = Le dossier « { $folder } » n’est pas sur le serveur. Choisissez-en un qu’il a, ou créez-en un avec --create.
-forged-folder-purpose = Le dossier « { $folder } » a déjà un rôle (réception, indésirables, corbeille, archives, envoyés ou brouillons) : les usurpations ont besoin d’un dossier à elles.
+forged-folder-missing = Le dossier « { $folder } » n’est pas sur le serveur. Choisissez-en un qu’il a, ou créez-en un avec --create.
+forged-folder-purpose = Le dossier « { $folder } » a déjà un rôle (réception, indésirables, corbeille, archives, envoyés ou brouillons) : les usurpations ont besoin d’un dossier à elles.
 forged-folder-typed-empty = Tapez un nom pour le nouveau dossier.
-forged-folder-chosen = Les usurpations vont dans le dossier « { $folder } ».
-forged-folder-none = Aucun dossier n’est encore choisi pour les usurpations : elles restent là où elles sont arrivées. Choisissez un des dossiers ci-dessous avec --use, ou créez-en un avec --create { $name } (sioul forged folder { $id }).
+forged-folder-chosen = Les usurpations vont dans le dossier « { $folder } ».
+forged-folder-none = Aucun dossier n’est encore choisi pour les usurpations : elles restent là où elles sont arrivées. Choisissez un des dossiers ci-dessous avec --use, ou créez-en un avec --create { $name } (sioul forged folder { $id }).
 forged-genuine-nothing = Rien dans ce courriel ne nomme une identité à retenir.
-forged-says-it-is = se dit { $brand } ; vient de { $domain }
+forged-says-it-is = se dit { $brand } ; vient de { $domain }
 forged-disowned = { $domain } dit ne pas l’avoir envoyé
-forged-scan-account = { $account } : { $n ->
+forged-scan-account = { $account } : { $n ->
     [0] aucune usurpation
     [one] une usurpation
    *[other] { $n } usurpations
 }
 forged-scan-more = …et { $n } de plus.
-forged-scan-no-folder = Aucun dossier n’est choisi pour les usurpations de ce compte, donc rien ne bouge. Choisissez-en ou créez-en un avec : sioul forged folder { $id }
-forged-scan-would-move = Avec --move, ils iraient dans « { $folder } ».
+forged-scan-no-folder = Aucun dossier n’est choisi pour les usurpations de ce compte, donc rien ne bouge. Choisissez-en ou créez-en un avec : sioul forged folder { $id }
+forged-scan-would-move = Avec --move, ils iraient dans « { $folder } ».
 forged-scan-moved = { $n ->
-    [0] Rien n’a été déplacé dans « { $folder } ».
-    [one] Un courriel déplacé dans « { $folder } ».
-   *[other] { $n } courriels déplacés dans « { $folder } ».
+    [0] Rien n’a été déplacé dans « { $folder } ».
+    [one] Un courriel déplacé dans « { $folder } ».
+   *[other] { $n } courriels déplacés dans « { $folder } ».
 }
 forged-undo-none = Rien à remettre en place.
 forged-undo-done = { $n ->
@@ -13916,5 +13916,27 @@ forged-undo-done = { $n ->
     [one] Un courriel est revenu là où il était.
    *[other] { $n } courriels sont revenus là où ils étaient.
 }
+forged-banner-title = Ce courriel ne vient pas de { $brand }.
+forged-banner-name = Son nom dit { $brand }, mais il vient de { $domain }.
+forged-banner-subject = Son objet dit qu’il vient de { $brand }, mais il vient de { $domain }.
+forged-banner-name-domain = Son nom affiche { $brand }, mais il vient de { $domain }.
+forged-banner-theirs = { $brand } écrit depuis { $domains }.
+forged-banner-disowned-title = { $domain } dit ne pas avoir envoyé ce courriel.
+forged-banner-disowned = Quelqu’un d’autre l’a écrit sous cette adresse.
+forged-banner-aside = Sioul l’a mis de côté ; rien n’a été supprimé.
+forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
+forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
+forged-genuine = C’est authentique
+forged-block = Bloquer { $who }
+forged-move = Le ranger avec les usurpations
+forged-folder-choose = Choisir où vont les usurpations…
+forged-folder-ask = Les usurpations de ce compte restent là où elles arrivent tant que vous ne leur avez pas choisi un dossier, à l’écart des indésirables. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
+forged-folder-use = Prendre ce dossier
+forged-folder-create = Créer ce dossier
+forged-folder-made = Les usurpations de { $account } vont désormais dans « { $folder } ».
+forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez un courriel usurpé et appuyez sur « Choisir où vont les usurpations… ».
+forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
+undo-forged = Déplacé dans « { $folder } ».
+undo-genuine = De retour dans la boîte de réception.
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
-forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.
+forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.

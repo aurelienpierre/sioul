@@ -973,6 +973,10 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
         return;
     };
     let folder = mailbox::folder_of(&account, &file);
+    // Forged mail (docs/porch.md, "Forged mail"): into the account's folder for it, or genuine.
+    if action == "forged" || action == "genuine" {
+        return forged_act(qt, shared, account, file, action == "genuine");
+    }
     let in_junk = folder.as_ref().is_some_and(|f| f.role == Role::Junk);
     let Some(action) = action_of(action, target, in_junk) else { return };
     let line = match &action {
@@ -1014,6 +1018,102 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
     if said_spam {
         leave_after_spam(qt, shared, vec![spam_file]);
     }
+}
+
+/// "It is forged": the message moves into its account's folder for forged
+/// mail, under ten seconds and Undo; with no folder chosen yet, the status
+/// line says to choose one first (the reader's banner asks). "It is genuine":
+/// its sender's domain joins the identity it named in your words
+/// (`forged::vouch_for`, on every device), and a message in the forged-mail
+/// folder goes back to the inbox, under ten seconds and Undo.
+fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, genuine: bool) {
+    if !genuine {
+        let Some(folder) = account.forged_folder.clone().filter(|f| !f.trim().is_empty()) else {
+            set_status(qt, tr().text("forged-folder-first", None));
+            return;
+        };
+        if mailbox::folder_of(&account, &file).is_some_and(|f| f.name == folder) {
+            return;
+        }
+        let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
+        return schedule(qt, shared, Work::Act { account, file, action: Action::Move(folder) }, say("undo-forged", &[("folder", title)]));
+    }
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    std::thread::spawn(move || {
+        let config = load_config();
+        let senders = sioul_core::porch::Senders::load(&config);
+        let judged = sioul_core::porch::judge(std::slice::from_ref(&file), &config.mail_sources(), None, &sioul_core::porch::KnownSenders::default(), &senders, jiff::Timestamp::now().as_second());
+        let claimed = judged.iter().flat_map(|t| &t.reasons).find_map(|r| match r {
+            sioul_core::porch::Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
+            _ => None,
+        });
+        if let Some((brand, domain)) = &claimed
+            && let Err(e) = sioul_core::forged::vouch_for(&config_path(), &config, brand, domain)
+        {
+            set_status(&qt, if e.starts_with("forged-") { tr().text(&e, None) } else { e });
+            return;
+        }
+        let line = match &claimed {
+            Some((brand, domain)) => say("forged-genuine-done", &[("brand", brand.clone()), ("domain", domain.clone())]),
+            None => tr().text("undo-genuine", None),
+        };
+        let in_forged = mailbox::folder_of(&account, &file).is_some_and(|f| f.role == Role::Forged);
+        if in_forged {
+            schedule(&qt, &shared, Work::Act { account, file, action: Action::Move("INBOX".into()) }, line);
+        } else {
+            set_status(&qt, line);
+            show(&qt, &shared);
+        }
+    });
+}
+
+/// The folder for forged mail of the account `id`, chosen among its folders
+/// (`name`, its server name or its name as read), or made under the name you
+/// typed (`create`: under the inbox where the server keeps its folders
+/// there): written in the account's settings, and the folders kept here
+/// marked at once. Sioul never makes it by itself (docs/porch.md, "Forged mail").
+pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    std::thread::spawn(move || {
+        let config = load_config();
+        let Some(account) = config.account(&id).filter(|a| a.syncs()).cloned() else { return };
+        let listed = mailbox::folders(&account.id);
+        let typed = name.trim().to_string();
+        if typed.is_empty() {
+            set_status(&qt, tr().text("forged-folder-typed-empty", None));
+            return;
+        }
+        let chosen = match sioul_core::forged::named(&listed, &typed) {
+            Some(there) => there.name.clone(),
+            None if create => {
+                let on_server = sioul_core::forged::server_name(&listed, &typed);
+                let made = secret::password(&account).and_then(|password| mailbox::create_folder(&account, &password, &on_server));
+                if let Err(e) = made {
+                    set_status(&qt, e.sentence(tr(), &account.id));
+                    return;
+                }
+                on_server
+            }
+            None => {
+                set_status(&qt, say("forged-folder-missing", &[("folder", typed.clone())]));
+                return;
+            }
+        };
+        if let Some(why) = sioul_core::forged::refused(&mailbox::folders(&account.id), &chosen) {
+            set_status(&qt, say(why, &[("folder", typed)]));
+            return;
+        }
+        if let Err(e) = sioul_core::config::set_value(&config_path(), &format!("account.{}.forged_folder", account.id), &sioul_core::config::SettingValue::Text(chosen.clone())) {
+            set_status(&qt, e);
+            return;
+        }
+        let mut marked = account.clone();
+        marked.forged_folder = Some(chosen.clone());
+        let _ = mailbox::mark_forged(&marked);
+        let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == chosen).map_or(chosen, |f| f.display);
+        set_status(&qt, say("forged-folder-made", &[("account", account.address.clone().unwrap_or(account.id.clone())), ("folder", title)]));
+        show(&qt, &shared);
+    });
 }
 
 /// What saying Spam of `files` also leaves (docs/client.md, "Unsubscribing"),

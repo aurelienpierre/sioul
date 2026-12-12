@@ -110,6 +110,8 @@ Panel {
     property bool historyShown: false
     // The link under the pointer, said in full before anyone clicks it.
     property string hoveredLink: ""
+    // A forged message's link pressed once: said where it really goes; a second press opens it.
+    property string linkWarned: ""
     // What the message is tied to (tasks made from it, notes), read when it opens.
     // A message set aside as hostile shows nothing of itself until you choose to read it.
     property bool revealed: false
@@ -163,6 +165,11 @@ Panel {
             return
         if (reader.hoveredLink !== link) {
             reader.hoveredLink = link
+            return
+        }
+        // Forged (docs/porch.md, "Forged mail"): a first press says where the link really goes, the second opens it.
+        if (reader.reading && reader.reading.forged && reader.linkWarned !== link) {
+            reader.linkWarned = link
             return
         }
         if (/^mailto:/i.test(link))
@@ -231,6 +238,7 @@ Panel {
         reader.attachmentsShown = false
         reader.historyShown = false
         reader.hoveredLink = ""
+        reader.linkWarned = ""
         // Read off the window's thread, so that a large or hostile message
         // never holds the window: `messageRead` brings it.
         reader.reading = null
@@ -955,6 +963,23 @@ Panel {
                             wrapMode: Text.Wrap
                             color: reader.theme.text
                         }
+                        // Not from who it claims to be: said before its text (docs/porch.md, "Forged mail").
+                        ForgedBanner {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            sioul: reader.sioul
+                            theme: reader.theme
+                            forged: reader.reading ? (reader.reading.forged || null) : null
+                            role: reader.role
+                            onActed: action => {
+                                if (action === "block") {
+                                    reader.sioul.blockFrom(reader.reading.forged.block, reader.key)
+                                    reader.closeRequested()
+                                } else {
+                                    reader.act(action)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1473,6 +1498,15 @@ Panel {
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
                 color: reader.theme.text
+            }
+            // A forged message's link: where it really goes, said before it opens.
+            Label {
+                objectName: "readerLinkForged"
+                visible: reader.reading !== null && !!reader.reading.forged
+                text: reader.reading && reader.reading.forged ? reader.sioul.textWith("forged-link", "host", reader.linkHost(reader.hoveredLink)) : ""
+                textFormat: Text.PlainText
+                font.pixelSize: 12
+                color: reader.theme.warm
             }
             // The whole address on one line, cut in its middle.
             Label {
