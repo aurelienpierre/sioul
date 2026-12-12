@@ -941,6 +941,8 @@ pub(crate) fn show_mail_here(qt: &QtThread, shared: &Arc<Shared>) {
             }
         });
     }
+    // The senders' pictures these rows wait for, asked now rather than at the next minute.
+    crate::faces::tick(qt, shared);
     let pages = views.mailbox.take().map(|m| m.texts);
     let _ = qt.queue(move |mut sioul| {
         // Only the newest (see `backend::show`).
