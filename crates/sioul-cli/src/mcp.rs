@@ -61,6 +61,7 @@ mod spam;
 mod tools;
 mod transport;
 mod write;
+mod written;
 
 #[cfg(test)]
 pub(crate) mod tests;

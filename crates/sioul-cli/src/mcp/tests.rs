@@ -768,7 +768,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "contracts",
-    "letters", "time", "invoices", "books", "reminders", "now", "docs",
+    "letters", "time", "invoices", "books", "reminders", "now", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -819,7 +819,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_paper", "update_paper", "add_letter", "update_letter", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2063,6 +2063,10 @@ fn health_never_reaches_an_agent() {
         ("update_paper", json!({ "paper": "sioul:paper/none-such" }), Refused),
         ("add_letter", json!({ "file": "relative.pdf" }), Refused),
         ("update_letter", json!({ "letter": "sioul:letter/none-such" }), Refused),
+        ("draft_letter", json!({ "to": [{ "name": "Water Board", "address": "1 rue A\n69001 Lyon" }], "subject": "Hello", "body": "Hello.", "links": ["sioul:task/errand-category"] }), Kept),
+        ("update_letter_draft", json!({ "letter": "sioul:letter/none-such", "subject": "x" }), Refused),
+        ("render_letter", json!({ "letter": "sioul:letter/none-such" }), Refused),
+        ("check_address", json!({ "address": "Water Board\n1 rue A\n69001 Lyon" }), Answers),
         ("time", json!({}), Answers),
         ("invoices", json!({}), Answers),
         ("books", json!({}), Answers),
@@ -4931,6 +4935,67 @@ fn an_agent_files_letters_by_state_and_folder() {
     let tied = call(&mut server, "link", json!({ "from": address, "to": "sioul:task/receipt" }));
     assert_ne!(tied["isError"], true, "{tied}");
     let _ = said_about("Health Office");
+}
+
+/// `draft_letter`, `update_letter_draft`, `render_letter`, `check_address`
+/// (docs/mcp.md, "Written letters"): a draft written as the window writes
+/// one, its source and its PDF side by side under draft/ and listed; changed
+/// and rendered again, said in the window; the blocks' places given on
+/// demand; the signature's picture refused; an address checked by its
+/// form and its window alone. Nothing is sent.
+#[test]
+fn an_agent_drafts_renders_and_checks_letters() {
+    let home = home();
+    let mut server = server();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Caisse des eaux du Val", "attention": "Service clients", "address": "12 rue des Tilleuls\n69003 Lyon" }], "subject": "Résiliation du contrat 48-2231", "opening": "Madame, Monsieur,", "body": "Je résilie le contrat cité en référence.\n\n- la facture de clôture ;\n- la confirmation écrite.", "closing": "Salutations distinguées.", "date": "2026-12-12", "envelope": "dl", "folder": "Water", "registered": true }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let data = &drafted["structuredContent"];
+    assert_eq!((data["state"].as_str(), data["pages"].as_u64()), (Some("draft"), Some(1)), "{drafted}");
+    let source = data["source"].as_str().unwrap().to_string();
+    let pdf = data["pdf"].as_str().unwrap().to_string();
+    assert!(source.starts_with("letters/draft/Water/2026/2026-12-12 caisse-des-eaux-du-val") && source.ends_with(".md"), "{source}");
+    assert_eq!(source.replace(".md", ".pdf"), pdf);
+    let store = home.root.join("store");
+    assert!(std::fs::read(store.join(&pdf)).unwrap().starts_with(b"%PDF-"));
+    let written = std::fs::read_to_string(store.join(&source)).unwrap();
+    assert!(written.starts_with("---\nletter: 1\n") && written.contains("registered: true") && written.contains("Je résilie"), "{written}");
+    assert_eq!(data["address"][3], "69003 LYON", "{drafted}");
+    assert!(data["remarks"].as_array().unwrap().iter().any(|r| r["id"] == "fits"), "{drafted}");
+    assert!(text(&drafted).contains("Nothing was sent"), "{drafted}");
+    let _ = said_about("Caisse des eaux du Val");
+    let address = data["letter"].as_str().unwrap().to_string();
+    // Listed among the letters, a draft.
+    let listed = text(&call(&mut server, "letters", json!({})));
+    assert!(listed.contains("Caisse des eaux du Val"), "{listed}");
+    // Changed: rendered again; the picture of the signature stays the person's.
+    let changed = call(&mut server, "update_letter_draft", json!({ "letter": address, "subject": "Résiliation", "body": "Nouveau texte, *en italique*." }));
+    assert_ne!(changed["isError"], true, "{changed}");
+    assert!(std::fs::read_to_string(store.join(&source)).unwrap().contains("Nouveau texte"));
+    let refused = call(&mut server, "update_letter_draft", json!({ "letter": address, "signature_picture": true }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    // Rendered on demand, with the blocks' places.
+    let rendered = call(&mut server, "render_letter", json!({ "letter": address, "placed": true }));
+    assert_ne!(rendered["isError"], true, "{rendered}");
+    let placed = rendered["structuredContent"]["placed"].as_array().unwrap();
+    let recipient = placed.iter().find(|p| p["part"] == "recipient").unwrap();
+    assert!(recipient["left_mm"].as_f64().unwrap() >= 102.0 && recipient["bottom_mm"].as_f64().unwrap() <= 77.0, "{recipient}");
+    // A scan is no written letter.
+    let inbox = drop_box("written");
+    std::fs::write(inbox.join("scan.pdf"), b"%PDF scan").unwrap();
+    let scan = call(&mut server, "add_letter", json!({ "file": inbox.join("scan.pdf").display().to_string(), "sender": "Health Office" }));
+    let scan = scan["structuredContent"]["letter"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "update_letter_draft", json!({ "letter": scan, "subject": "x" }))["isError"], true);
+    assert_eq!(call(&mut server, "render_letter", json!({ "letter": scan }))["isError"], true);
+    // An address's form: too wide for any French window at 9 pt; a US one by its own rules.
+    let wide = call(&mut server, "check_address", json!({ "address": format!("{}\n1 rue A\n69001 Lyon", "W".repeat(38)), "format": "fr" }));
+    assert_ne!(wide["isError"], true, "{wide}");
+    assert_eq!(wide["structuredContent"]["fits"].as_array().unwrap().len(), 0, "{wide}");
+    assert!(wide["structuredContent"]["remarks"].as_array().unwrap().iter().any(|r| r["id"] == "too-wide"), "{wide}");
+    let us = call(&mut server, "check_address", json!({ "address": "Pat Example\n742 Evergreen Terrace\nSpringfield IL 62704", "format": "us" }));
+    assert_eq!(us["structuredContent"]["lines"][2], "SPRINGFIELD IL 62704", "{us}");
+    assert_eq!(us["structuredContent"]["fits"][0], "US #10", "{us}");
+    assert!(text(&us).contains("whether the address exists is not"), "{us}");
+    assert_eq!(call(&mut server, "check_address", json!({ "format": "fr" }))["isError"], true, "nothing to check");
 }
 
 /// Things outside projects reach agents while `[mcp] outside_projects` is

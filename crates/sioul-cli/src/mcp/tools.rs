@@ -13,7 +13,7 @@
 //! listed after the others, unless the person keeps them from agents
 //! (`[mcp] spam = false`).
 
-use super::{filing, items, money, phone, read, records, write};
+use super::{filing, items, money, phone, read, records, write, written};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -897,6 +897,27 @@ pub const TOOLS: &[Tool] = &[
         },
         run: super::docs::docs,
     },
+    Tool {
+        name: "check_address",
+        title: "Check an address's form",
+        description: "Checks the form of a postal address on this computer, as a written letter would print it: the lines as the country format writes them (France: at most 6 lines of 38 characters, the last in capitals without accents or punctuation; the United States: city, state and ZIP), the size it prints at, and whether it shows through each window envelope of the format (DL, C5; US #10), by measure. Give its lines, a card (sioul:contact/…) or a person (sioul:person/…). Whether the address exists is not checked, and nothing is sent anywhere.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "address": { "type": "string", "description": "The address's lines, the name first, one per line." },
+                    "contact": { "type": "string", "description": "A card's address, sioul:contact/…: its first postal address." },
+                    "person": { "type": "string", "description": "A person's address, sioul:person/…" },
+                    "format": { "type": "string", "enum": ["fr", "us"], "description": "The country format; the one of the Letters page otherwise." },
+                    "envelope": { "type": "string", "enum": ["dl", "c5", "us10", "none"], "description": "The envelope to lay it out for; the format's own otherwise." },
+                }),
+                &[],
+            )
+        },
+        run: written::check_address,
+    },
     // Writing: adding, marking done, drafting, tying, and changing settings.
     Tool {
         name: "edit_config",
@@ -1545,6 +1566,99 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: filing::update_letter,
+    },
+    Tool {
+        name: "draft_letter",
+        title: "Write a draft letter",
+        description: "Writes a new paper letter as a draft, as the Letters page's \"Write a letter\" does: its source (Markdown with a YAML header) and its PDF side by side in the letters' folder, under draft/, an optional folder of the person's own and its year, laid out by the country format with the address inside the envelope's window. reply_to, a received letter's address, takes its sender as the recipient, its reference as yours, its project and its folder. Answers with the letter's address, its files, its pages and the remarks (an address too wide for the window, a placeholder not known…). It changes nothing else, and NEVER sends, prints or signs: the person does. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            let mut properties = json!({
+                    "from": { "type": "string", "description": "The sender: me/home (the default), me/work, or a person's id and place." },
+                    "subject": { "type": "string" },
+                    "opening": { "type": "string", "description": "The greeting, as \"Madame, Monsieur,\"; never guessed from a name." },
+                    "closing": { "type": "string", "description": "The closing formula." },
+                    "body": { "type": "string", "description": "The body in Markdown: paragraphs, emphasis, lists, quotations. Placeholders {to.name}, {to.attention}, {from.name}, {place}, {date}, {subject}, {our_ref}, {your_ref}." },
+                    "date": { "type": "string", "description": "The letter's date, as 2026-12-12; today's at each render otherwise." },
+                    "place": { "type": "string", "description": "The place on the date line; the city of the sender's place otherwise." },
+                    "our_ref": { "type": "string" },
+                    "your_ref": { "type": "string" },
+                    "signature": { "type": "string", "description": "The printed name under the signature, on one or two lines." },
+                    "enclosures": { "type": "array", "items": { "type": "string" } },
+                    "cc": { "type": "array", "items": { "type": "string" } },
+                    "ps": { "type": "string" },
+                    "registered": { "type": ["boolean", "string"], "description": "true prints the format's registered-mail mention; a text prints that text." },
+                    "format": { "type": "string", "enum": ["fr", "us"] },
+                    "language": { "type": "string", "enum": ["fr", "en"] },
+                    "envelope": { "type": "string", "enum": ["dl", "c5", "us10", "none"] },
+                    "paper": { "type": "string", "enum": ["a4", "letter"] },
+                    "font_size": { "type": "number", "description": "8 to 12 points; 11 otherwise." },
+                    "to": { "type": "array", "items": { "type": ["string", "object"] }, "description": "The recipients: a card's or a person's address, or { name, attention, address } with the address's lines; a picked card's address is written out in the letter." },
+                    "folder": { "type": "string", "description": "A folder of the person's own inside draft/, as \"Water\"." },
+                    "project": { "type": "string", "description": "Its project, by id or address." },
+                    "links": { "type": "array", "items": { "type": "string" }, "description": "Other addresses tied to it." },
+                    "reply_to": { "type": "string", "description": "A received letter's address, sioul:letter/…, this one answers." },
+            });
+            properties["signature_picture"] = json!({ "type": "boolean", "description": "Refused: the signature's picture is placed by the person alone." });
+            object(properties, &[])
+        },
+        run: written::draft_letter,
+    },
+    Tool {
+        name: "update_letter_draft",
+        title: "Change a draft letter",
+        description: "Changes what is given of one written draft letter, the rest kept: its recipients, sender, subject, greeting, closing, body, references, date, place, enclosures, copies, post-scriptum, registered mention, format, envelope, paper or size; then renders its PDF again. Refused for a scan, and for a letter sent (it stays as it left). It changes nothing else and sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            let mut properties = json!({
+                    "letter": { "type": "string", "description": "Its address, sioul:letter/…, or its id." },
+                    "from": { "type": "string", "description": "The sender: me/home (the default), me/work, or a person's id and place." },
+                    "subject": { "type": "string" },
+                    "opening": { "type": "string", "description": "The greeting, as \"Madame, Monsieur,\"; never guessed from a name." },
+                    "closing": { "type": "string", "description": "The closing formula." },
+                    "body": { "type": "string", "description": "The body in Markdown: paragraphs, emphasis, lists, quotations. Placeholders {to.name}, {to.attention}, {from.name}, {place}, {date}, {subject}, {our_ref}, {your_ref}." },
+                    "date": { "type": "string", "description": "The letter's date, as 2026-12-12; today's at each render otherwise." },
+                    "place": { "type": "string", "description": "The place on the date line; the city of the sender's place otherwise." },
+                    "our_ref": { "type": "string" },
+                    "your_ref": { "type": "string" },
+                    "signature": { "type": "string", "description": "The printed name under the signature, on one or two lines." },
+                    "enclosures": { "type": "array", "items": { "type": "string" } },
+                    "cc": { "type": "array", "items": { "type": "string" } },
+                    "ps": { "type": "string" },
+                    "registered": { "type": ["boolean", "string"], "description": "true prints the format's registered-mail mention; a text prints that text." },
+                    "format": { "type": "string", "enum": ["fr", "us"] },
+                    "language": { "type": "string", "enum": ["fr", "en"] },
+                    "envelope": { "type": "string", "enum": ["dl", "c5", "us10", "none"] },
+                    "paper": { "type": "string", "enum": ["a4", "letter"] },
+                    "font_size": { "type": "number", "description": "8 to 12 points; 11 otherwise." },
+                    "to": { "type": "array", "items": { "type": ["string", "object"] }, "description": "The recipients: a card's or a person's address, or { name, attention, address } with the address's lines; a picked card's address is written out in the letter." },
+            });
+            properties["signature_picture"] = json!({ "type": "boolean", "description": "Refused: the signature's picture is placed by the person alone." });
+            object(properties, &["letter"])
+        },
+        run: written::update_letter_draft,
+    },
+    Tool {
+        name: "render_letter",
+        title: "Render a letter's PDF",
+        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's path on this computer, its pages and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF is the record of what left: it is never rendered again, and its path comes back as it is. It changes the draft's PDF alone, nothing else, and sends nothing.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "letter": { "type": "string", "description": "Its address, sioul:letter/…, or its id." },
+                    "placed": { "type": "boolean", "description": "Also say where each block was placed." },
+                }),
+                &["letter"],
+            )
+        },
+        run: written::render_letter,
     },
     // Money movements: records, never payments.
     Tool {
