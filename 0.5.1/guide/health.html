@@ -1,0 +1,6431 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Health in Sioul - meals, rest and sleep kept free before any work and changed for one day in a tap, medicines reminded once and quietly on the device you use, never "not taken" when Sioul cannot know, prescriptions and their errands, even days for an illness that limits energy; no score, nothing in red, nothing about food.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.1/guide/health.html">
+      
+      
+        <link rel="prev" href="./papers.html">
+      
+      
+        <link rel="next" href="./sites.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Health - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#health" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.5.1, published on 12 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.1" rel="noopener">Download 0.5.1</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Health
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What do you want to do?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="health.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protected by default
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-day-and-the-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The day, and the week
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#medicines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Medicines
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Medicines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-to-a-doctor-or-pharmacist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show to a doctor or pharmacist
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#today" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Today
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reminders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On several devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#meals-rest-and-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Meals, rest and sleep
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before sleep
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prescriptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Prescriptions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Chats
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#even-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Even days
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it is kept
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going further
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Going further">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-wake-up-alarm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The wake-up alarm
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-an-ai-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an AI agent sees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/translating.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Translating the website
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notes-folder.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dev/mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In short
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protected by default
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-day-and-the-week" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The day, and the week
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#medicines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Medicines
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Medicines">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-to-a-doctor-or-pharmacist" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show to a doctor or pharmacist
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#today" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Today
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reminders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On several devices
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#meals-rest-and-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Meals, rest and sleep
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#before-sleep" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Before sleep
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prescriptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Prescriptions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Moving
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Chats
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#even-days" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Even days
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it is kept
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going further
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Going further">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-wake-up-alarm" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The wake-up alarm
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-an-ai-agent-sees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What an AI agent sees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why it works this way
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compared with other apps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        For technical readers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="health">Health<a class="headerlink" href="#health" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">In short<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Health keeps your day's needs first. Your meals, rests and nights are set once and kept free: Sioul plans your work around them, and a day that differs is changed in a tap. Your medicines are reminded once and quietly, on the device you are using; a dose marked on one of your devices is known on the others, and when Sioul cannot know, it says so rather than "not taken". Nothing about food, weight or what was missed is asked or kept: no score, no streak, nothing turns red. Sioul keeps time and reminds you; it gives no medical advice and makes no health claim.</p>
+<figure>
+  <a href="../assets/screens/health.png" title="Open the picture at full size"><img alt="The Health page: &quot;Today, Monday 5 October&quot; between two arrows; &quot;The week, in the agenda&quot; and the settings' gear. The day as a list: each meal with its times and &quot;eating from…&quot;, a dose &quot;Taken at 07:41&quot;, the next ones with Taken, dinner and the night with &quot;15 min later&quot; and a menu; then &quot;Add a meal or a rest…&quot;. Under it, the medicines, each with its dose, its times and Edit, and the prescriptions." loading="lazy" src="../assets/screens/health.png" /></a>
+<br />
+<figcaption>The day at a glance, as a list.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protected by default<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>On your devices only.</strong> Your medicines, doses, meals and nights stay on your devices, in files that only you can read there. There is no server of Sioul's.</li>
+<li><strong>Sealed between your devices.</strong> Your devices exchange doses only through a folder your own sync app carries, sealed: the folder and its server can read nothing of it (<a href="sharing.html">Sharing</a>).</li>
+<li><strong>One reminder, from one device.</strong> Only the device you are using reminds you, so a dose is not reminded twice; and when Sioul cannot know whether a dose was taken on another device, it says so rather than "not taken", because a dose taken twice can harm.</li>
+<li><strong>Discreet on a lock screen.</strong> A notice about a meal or a rest shows only its name and its time, so that it can be read on a lock screen or a shared desk.</li>
+<li><strong>Out of the recent apps.</strong> On a phone with Android 13 or later, while this page, a dose's question, a prescription's date or a pharmacy or renewal errand is open, the list of recent apps shows Sioul's icon and name instead of the page. Older Android versions show the page there: their only way to hide it would also stop your own screenshots.</li>
+<li><strong>Out of an AI agent's reach.</strong> An AI agent you connect has no tool that reads this page, and the pharmacy and renewal errands are kept from it too. It is only told when now is a meal, a nap or sleep, and until when.</li>
+<li><strong>The errands are tasks.</strong> The pharmacy and doctor errands go to your task list, and their titles name the medicine: they are kept wherever that list is. Choose a list kept on this device if you would rather they stay here.</li>
+</ul>
+<h2 id="the-day-and-the-week">The day, and the week<a class="headerlink" href="#the-day-and-the-week" title="Permanent link">&para;</a></h2>
+<p>The page opens on today: <strong>‹ Today, Monday 5 October ›</strong>, a day at a time with the arrows (a week back at most: past days are shown as they were), <strong>Today</strong> to come back.</p>
+<p>The day is a list: your meals, naps and night, and your doses, in time order, each with its times, how that day has it, and what changes it; a tap on a meal, a nap or the night also opens its card, with what changes it that day, as in the <a href="agenda.html">agenda</a>. Then come your <a href="#medicines">medicines</a> and <a href="#prescriptions">prescriptions</a>: under the list, or in a column of their own on a wide screen. The same day drawn in time, among your appointments and the plan's steps, is the agenda's <a href="agenda.html#day-and-week">Day</a>; <strong>The week, in the agenda</strong> opens its Week, where a day that is going to differ (a lunch out, no nap, a late night) is fixed ahead the same way.</p>
+<p><strong>After midnight, tonight is still tonight.</strong> Until you wake, today's list shows first the night going on, begun the evening before, said "going on, since yesterday evening": changing it changes that night, its waking and that morning's alarm included. This evening's night stays at its place, said "this evening", since both read the same times. The night's notice (<strong>Options…</strong>) and the agenda's What comes mean the night going on too.</p>
+<p><strong>Change a day</strong>, that day only, without a question: <strong>15 min later</strong> (as often as you like), <strong>Move to…</strong> another time, <strong>Change its times…</strong> (from, to; for a meal the minutes to get it ready, for a nap the minutes to come back, for the night bedtime and waking), <strong>Not today</strong> (no notice that day, but its time stays free of tasks; <strong>Today after all</strong> takes it back), <strong>Back to usual</strong>, and <strong>Remove from today</strong>: its time goes back to your tasks, and the row stays, quiet, with <strong>Put back</strong>. <strong>Add a meal or a rest…</strong> adds one for that day alone. A meal or a nap of today that has not begun yet also has <strong>Had it…</strong> in its card: its block moves to when it was, and no notice comes for it any more (<a href="agenda.html#had-it">Agenda</a>). The night and a nap also have a switch for their alarm, that one alone (<a href="#the-wake-up-alarm">The wake-up alarm</a>). Your usual meals, naps and night never change from here: they are in <a href="settings.html#hours">Settings ▸ Hours</a>. Your other devices get these changes too, when you share with them.</p>
+<p><strong>Move it by hand</strong> in the agenda's Day or Week: drag a meal, a nap or the night to another time on its day; it keeps its length. Drag its bottom edge to change how long a meal or a nap lasts; the night's top edge is bedtime, its bottom edge waking. While you drag, its new times show above it, by five minutes. Let go: it is that day's change, as <strong>Move to…</strong> makes it, and <strong>Undo</strong> waits ten seconds in the status line, and puts back only what the drag changed; let go where it was, and nothing changes. Past days and what is already over stay as they are (the night going on, after midnight, still moves); a meal stays on its own day. With a mouse, press and drag; on a touch screen, hold it until it lifts, then slide it (a plain swipe scrolls; held and let go without moving, it opens its menu). On a phone, the agenda's Day has hours tall enough for a finger.</p>
+<p>The menus (<strong>Move to…</strong>, <strong>Change its times…</strong>) do the same from the keyboard.</p>
+<p>If doses were due while Sioul was closed, the question about them comes above the day.</p>
+<h2 id="medicines">Medicines<a class="headerlink" href="#medicines" title="Permanent link">&para;</a></h2>
+<p>On the page, after the day (under its list, or beside it on a wide screen), <strong>Add a medicine</strong>: its <strong>Brand name, or your word</strong> for it, which reminders say; if you like, its <strong>Generic name (INN)</strong>, the molecule ("levothyroxine"), and its <strong>Strength</strong> ("75 µg", "500 mg per tablet"), which a doctor or a pharmacist reads; its <strong>Dose</strong> for each take ("1 tablet"); and <strong>When</strong>:</p>
+<ul>
+<li><strong>At set times each day</strong>: its <strong>Takes</strong>, one row each, with the hour and the minute picked from short lists (Tab and the arrow keys reach them too). <strong>Add a take</strong> adds a row; the button at the end of a row takes it out. A take has its own amount only when it differs from the dose: for one tablet at 08:00 and two at 20:00, write "1 tablet" as the dose and "2 tablets" in the 20:00 row;</li>
+<li><strong>Every few days</strong>, at a time, from a day: "every other day at 08:00";</li>
+<li><strong>Every few hours</strong>, from a time: "every 6 hours, from 18:30".</li>
+</ul>
+<p>Then <strong>Until</strong> a day, or for as long as it goes; <strong>Taken since</strong>, if you know when it started; the <strong>Prescription</strong> it comes from; <strong>Paused for now</strong>.</p>
+<p>Each medicine is then listed there with its name, generic name and strength ("Thyrolan — levothyroxine 75 µg"), its dose and its times ("07:30", "12:30 · 20:00"), or each take with its own amount when they differ ("08:00 · 1 tablet, 20:00 · 2 tablets"), and until when; one paused, or past its last day, a little quieter. <strong>Edit</strong> opens its form again, where <strong>Take it out</strong> removes it after one question. Whether today's doses were taken is said in the day's list, not here. Each dose says its take's amount wherever it shows: the day's list, its reminder, the Porch, your phone's home screen; those keep the short name.</p>
+<h3 id="show-to-a-doctor-or-pharmacist">Show to a doctor or pharmacist<a class="headerlink" href="#show-to-a-doctor-or-pharmacist" title="Permanent link">&para;</a></h3>
+<p>At the pharmacy or with a doctor, <strong>Show to a doctor or pharmacist</strong>, under your medicines, fills the screen with all those you take now; on a prescription, with its medicines. Large type, to read at arm's length, one medicine a block: its generic name and strength first, then the name on the box, each take with its time and amount, how long you have taken it, who prescribed it. It is read-only: one button, <strong>Close</strong>, and Back closes it too, so nothing changes if someone taps it.</p>
+<h3 id="today">Today<a class="headerlink" href="#today" title="Permanent link">&para;</a></h3>
+<p>Each dose of the day, in the day's list with <strong>Taken</strong>, and in the agenda's Day as a mark. A dose taken says when; one click takes it back. A dose not marked is simply not marked. Another day shows its doses plainly: no record of the past.</p>
+<p><strong>Taken late</strong>: more than half an hour past its time, <strong>Taken…</strong> asks when you took it (now, unless you change it), or lets you say it was not taken.</p>
+<p><strong>Two kinds of medicines.</strong> Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back.</p>
+<h3 id="reminders">Reminders<a class="headerlink" href="#reminders" title="Permanent link">&para;</a></h3>
+<p>On a computer, one notification per dose, within half an hour of its time, without sound, with <strong>Taken</strong> (on Windows and macOS the notification has no button: mark the dose on this page). Never repeated. Reminders come in quiet time too: they are yours. They come while you sleep as well, since you set their times; to keep them silent then, add an exception in Settings ▸ <a href="notifications.html#doses">What reaches you</a>: <strong>What</strong>, Doses; <strong>When it reaches you</strong>, your own times, <strong>Later</strong> at Sleep. Each then comes when you wake, and so does the question on doses due while Sioul was closed. Sioul never silences a dose without that choice.</p>
+<p><strong>On a phone</strong>, Android stops apps it does not show, so Sioul gives each dose of the next two days, ahead, to Android's alarm clock. At the dose's time the phone wakes Sioul for a moment, even when it was stopped: Sioul first reads what your other devices marked, on your Nextcloud itself where the sharing folder is found there, else asking your sync app to look now when it can; then it reminds you, or says nothing if the dose was marked elsewhere, or says <strong>Check first</strong> when it cannot tell. <strong>Taken</strong> marks it from the notification; more than half an hour late, a tap opens Sioul to ask when you took it. Tapping the notification opens the dose in Sioul, and a dose marked anywhere takes its notification away. These reminders come through Android's "Doses" channel, with the phone's usual notification sound unless you change it in Android's settings. If Android does not let Sioul set exact alarms (Settings ▸ Apps ▸ Sioul ▸ Alarms &amp; reminders), reminders can come late, up to an hour, and this page says so.</p>
+<p>If Sioul was closed at the time, a dose of the last twelve hours that was neither marked nor reminded is asked about on the Porch at the next start, and on this page: with <strong>Taken…</strong> (when you took it) and <strong>Not taken</strong>. It is a question about the past, never a reminder to take one now.</p>
+<p><strong>One plain reminder; every other says "Check first".</strong> A dose's reminder comes plainly only from the device that knows it is the first: your computer at the dose's time (or when you wake, or come back from a pause), once your phone has said it saw that computer open; or your phone's alarm once your other devices have said they did not remind you of it. Every other reminder of the same dose, on any device, begins with <strong>Check first</strong> and says why: you may have been reminded already, or taken it without marking it. Two phones, a phone switched off, a computer stuck for a while, Sioul started again just before a dose: at most one more <strong>Check first</strong>, never a second plain reminder, but for these few cases:</p>
+<ul>
+<li>a computer opened without network that has never seen your phone in the shared folder takes itself as alone, and both remind you plainly; the same with two computers and no phone, one of them opened offline;</li>
+<li>a computer that stays on while it cannot reach the sharing either way (its network or the server down), said off on your phone within the two hours after it lost touch;</li>
+<li>a phone you forgot on a computer while it still rings;</li>
+<li>a computer you say is off on your phone while it in fact runs (it hears your phone but cannot send), less time before a dose than your phone's news takes to reach it: until that news comes, it may remind you plainly too, whatever the clocks;</li>
+<li>quitting Sioul on the computer in the very minute of a dose.</li>
+</ul>
+<p><strong>When a computer's reminder may not have reached you.</strong> Sioul never counts a reminder it does not know appeared, and never reminds you of a dose twice without saying so:</p>
+<ul>
+<li>the computer's notification showed: that is the reminder; your phone stays silent once it knows;</li>
+<li>a computer opened just before the dose (or woken from sleep), before every phone of yours could say it saw it open: it keeps quiet until your phone's alarm has rung, then reminds you beginning with <strong>Check first</strong>, saying that your phone may have reminded you too; the same while any phone in your shared folder has not said so, even one silent for days or that a device of yours counts as off (only a phone you forgot on that computer, or that stopped sharing, is not asked);</li>
+<li>it surely did not show (that computer's notifications were not working): the computer tries again for a few minutes, each time beginning with <strong>Check first</strong>; with a phone sharing your doses, it then keeps quiet until the phone's alarm has rung, ten minutes after the dose's time, and the phone reminds you plainly if the computer said it showed nothing, else beginning with <strong>Check first</strong>; after that, if nothing was marked or reminded anywhere, the computer tries again, beginning with <strong>Check first</strong>, until half an hour after the dose; asked about later, "Due while Sioul ran, but their reminder could not be shown";</li>
+<li>it may have shown (the desktop did not answer in time): should the desktop say later that it showed, that is the reminder, its words turned into <strong>Check first</strong> ("was not confirmed in time"), its <strong>Taken</strong> still working, once; your phone reminds you ten minutes after the dose's time, beginning with <strong>Check first</strong>: "desk may have shown its reminder at 08:00. Check before taking it."; asked about later, it says "their reminder may not have been shown";</li>
+<li>with two phones (a new one and the old one, or a tablet), each phone's alarm begins with <strong>Check first</strong>: the other may have reminded you too. A tablet rings the doses as a phone does, since Android rings them, but Sioul names it by its name, as a computer, never "the phone", so the phone beside it is still "the phone"; set it to phone in Settings ▸ Devices, <strong>What this device is</strong>, and it is the phone again;</li>
+<li>a notification still on the screen goes away once the dose is marked on another device.</li>
+</ul>
+<p>What this costs: a phone that never gives its word (an older Sioul, a phone dead or flat, a tablet rarely opened, the entry of an old phone) makes each dose come from the computer fifteen minutes after its time, beginning with <strong>Check first</strong>, until you forget that phone in Settings ▸ Devices, on its card (offered once it is silent a week, or said off); a phone whose news comes only through a sync app (Sioul's own pull off) begins every alarm with <strong>Check first</strong> while a computer shares your doses; and a computer that has not heard from your phone for two hours is not the first either: your phone reminds you of the dose plainly, ten minutes after its time, and the computer, quiet until then, says nothing once it knows, or else reminds you a quarter of an hour after the dose's time, beginning with <strong>Check first</strong>; with the computer offline, both begin with <strong>Check first</strong>. That happens after an hour or so without network on either side before a dose, at most doses when Sioul does not keep your devices in step in the background on the phone, and most nights when only a sync app carries the phone's files, unless Android's battery optimisation is off for that app.</p>
+<p><strong>On the Porch</strong> too, each dose of the day not marked yet waits from its time on, whether its notification reached you or not: its time, its name and <strong>Taken</strong> (more than half an hour late, <strong>Taken…</strong> asks when you took it). It shows whatever your hours, and stays until you mark it, the day ends or twelve hours have passed; while you sleep with doses kept silent, it waits for your waking.</p>
+<h3 id="on-several-computers">On several devices<a class="headerlink" href="#on-several-computers" title="Permanent link">&para;</a></h3>
+<p>Only the device you are using reminds you. A dose marked taken on one goes to the others at once. For that, share between your devices (<a href="sharing.html">Sharing</a>); without it, the page says the doses are known to this device only.</p>
+<p><strong>When Sioul can't tell.</strong> A dose taken twice can harm, so Sioul never says a dose was not taken unless it knows. Your devices exchange through a folder another program syncs, sometimes late: a phone's sync can bring files only every half hour. When another of your devices has not shared since the dose was due, or not lately, Sioul says so under the dose, on the Porch and on this page, naming it: "Sioul can't tell whether it was taken: the phone was in use and last shared at 07:45. Check before taking it." The same when part of what a device wrote could not be read, or this device's own record of doses could not be read. And, for a minute or two after the dose, when a device closed before it could have been picked up right then to mark it, its news slow to come: Sioul measures how late that device's news usually comes when it opens, and waits that long, plus two minutes for clocks. A reminder in that case first waits up to ten minutes for news, then comes titled <strong>Check first</strong>. Look at the other device, or at your pill box, before taking the dose. How each device knows: <a href="#for-technical-readers">below</a>.</p>
+<p>The doubt goes by itself as soon as that device shares again, or closes properly. If the device is off (a flat battery, a laptop that stopped without closing), say so: <strong>This device is off</strong>, under the doubt. Sioul then leaves it aside until it starts again, and says so on this page; it never takes that as an answer: the dose stays yours to mark. Say it only of a device really off: said of a computer that still runs but no longer reaches the sharing, it may remind you of the dose plainly at the same time as your phone, for the two hours after it lost touch, or, while it still hears your phone, until your phone's news reaches it. A device silent for a week no longer counts either. <a href="sharing.html#your-devices">Settings ▸ Devices</a> lists your devices, how each one is, and when it last shared.</p>
+<p><strong>Answered differently on two devices.</strong> Each dose that falls due is a record your devices share: not taken yet, until one of them captures your answer. If two devices captured different answers (taken on the phone, not taken here), both are kept and both said, never one picked for you: "Marked taken on the phone at 08:02, skipped here at 08:10. Check which is right before taking it." Choose with <strong>Taken</strong> or <strong>Not taken</strong>.</p>
+<h2 id="meals-rest-and-sleep">Meals, rest and sleep<a class="headerlink" href="#meals-rest-and-sleep" title="Permanent link">&para;</a></h2>
+<p>Times kept free, set before any work: Sioul plans no task in them, and plans the rest of the day around them.</p>
+<p>Set once in <a href="settings.html#hours">Settings ▸ Hours</a>, under <strong>Meals, rest and sleep</strong>, since every page follows them (the card of a meal, a nap or the night has <strong>Your usual meals and naps…</strong>, which opens them there), then changed for a day on this page (above, "Change a day"). Each of the three is kept only once you tick it:</p>
+<ul>
+<li><strong>Meals</strong>: three to begin with (breakfast, lunch, dinner), each at the time you choose, with the minutes it takes to get it ready and to eat. <strong>Add a meal or a snack</strong> for more. If two meals are planned more than four hours apart, it is said there, quietly.</li>
+<li><strong>Naps</strong>: one to begin with: when, how long, and a few minutes to come back after it. <strong>Add a nap</strong> for more.</li>
+<li><strong>The night</strong>: bedtime, waking, and the time to wind down before bed.</li>
+</ul>
+<p>Name each meal and each nap as you like, and choose its weekdays; the night is every day. Turn the notices of any of them off if you would rather not have them: it stays kept free. Under them, <strong>Notice before, in minutes</strong> sets how long before each one its first notice comes, and <strong>“Later” moves it by, in minutes</strong> how far <strong>15 min later</strong> moves one: a quarter of an hour each, unless you change it.</p>
+<p>A meal that would fall in an event moves after it by itself, on that day, with the time to come back from it (the event's <strong>After</strong>); not one whose time you set for that day.</p>
+<p><strong>Notices</strong>: two at most for each, each once. First, a quarter of an hour before (you choose), "No new big task" with its name and time, so you do not start something you would have to leave. Then one at the time. On Linux and on a phone, each has <strong>Options…</strong>: later (pressed once a meal or a rest is over, it starts again within five minutes, as long as it was: not had, it is still needed), at another time, not today, and one line on where you stopped, shown again when you are back; on a Mac and on Windows the notification has no button: a click on it brings Sioul forward (on Windows, opens the same question), and the same moves are on the page's day. On a phone they come only while you are not at one of your computers (the computer you are at tells them); "Time to move" never comes on a phone. Moving a meal never brings more notices. Nothing during a meeting, nothing in a pause or in Free time unless you change it (<a href="notifications.html#sioul-s-own">What reaches you</a>), nothing for one not today, nothing when one passes. A notice shows only a name and a time.</p>
+<p><strong>While you sleep</strong>, from winding down to waking and during a nap, almost nothing disturbs: no notification but doses (above, "Reminders"), an event's alarm that falls then, and the calls and messages of your Always through people (<a href="notifications.html#what-comes-through-anyway">What reaches you</a>). The night's own notice comes at its start; when sleep turns do-not-disturb on (What reaches you ▸ Do not disturb comes on by itself ▸ <strong>While I sleep</strong>), a minute before it, as a nap's does, so that the do-not-disturb it begins does not hold it: it is something to know, which never passes do-not-disturb (<a href="notifications.html#to-know-or-to-do">What reaches you</a>). Without a night set, nothing keeps notifications away at night: the Porch asks for it in a card. See <a href="hours.html#sleep">Hours</a>. On an Android phone, the night can also end with an alarm: <a href="#the-wake-up-alarm">The wake-up alarm</a>.</p>
+<p>Nothing about what you eat or how you sleep is asked or recorded: no counts, no history. Why it works this way, and what the research behind it can and cannot say: <a href="#why-it-works-this-way">below</a>.</p>
+<h2 id="before-sleep">Before sleep<a class="headerlink" href="#before-sleep" title="Permanent link">&para;</a></h2>
+<p>When the wind-down begins, the night's notice has <strong>Day done, before sleep</strong> beside <strong>Options…</strong>, as long as that day is not closed: as buttons on Linux and on a phone; on a Mac and on Windows the notification has no button, and a click on it brings Sioul forward (on Windows, opens the sheet). Pressed the next day, it opens nothing. On a phone it comes on time only with Android's "Alarms &amp; reminders" allowed (Settings ▸ Devices, this phone's card): without it, it mostly does not come. In the evening, from three hours before the wind-down, the status line offers it too; and on this page, under today, <strong>Day done, before sleep</strong> in the evening and during the night.</p>
+<p>It opens the same sheet as at the end of work, over the whole day: what you said of the morning, the end of work as you said it then, tomorrow's first step if one was named, and what the day asked and gave, in words only ("Thinking: heavy for you.", "Some time gave back."). Then how the day felt, its mix, and a note, each optional. <strong>Day done, before sleep</strong> keeps them; <strong>Not now</strong> changes nothing.</p>
+<p>No number, no score, no colour. Under each day before, on this page, the words you said then and your notes. From the wind-down on, the status line offers nothing more.</p>
+<h2 id="prescriptions">Prescriptions<a class="headerlink" href="#prescriptions" title="Permanent link">&para;</a></h2>
+<p>On the page, under your medicines, <strong>Add a prescription</strong>: what it is for, who wrote it, until when it is valid, how many days the pharmacy gives at a time, when it was last fetched, and a note if you like; and <strong>Its scanned paper</strong>, one of your <a href="papers.html">Papers</a> (those of Health first), if you scanned it. Each is then listed with who wrote it, the next visit to the pharmacy and the day to renew it by, in words ("pharmacy from Tuesday 27 October · renew by Thursday 4 February 2027"), and the medicines that come with it; <strong>Open its paper</strong> opens the scan, on a device where its file is (the choice of paper stays on the device where you made it); <strong>Edit</strong> opens it again.</p>
+<p>Its medicines are in its form too, a row each: the name, the dose, and the takes, each with its time and its own amount when it differs, as in a medicine's own form. <strong>Add a medicine</strong> adds a row; a row left empty is not kept. The button at the end of a row takes the medicine out: one added there goes at once; one saved before says that it goes when you save, with no more reminders for it, and <strong>Keep it</strong> puts it back. A medicine taken every few days or hours shows when, in words; its own form changes that. A medicine made there is like any other: listed on the page, reminded, its doses in the day. If something cannot be saved (a row without a name, two takes at one time), the form says which medicine, and nothing changes.</p>
+<p>Then Sioul makes the errands, once each:</p>
+<ul>
+<li>two days before the medicines run out, a task "Pharmacy: …";</li>
+<li>two weeks before the prescription ends, a task "Doctor: renew the prescription for …".</li>
+</ul>
+<p>They go into the list you choose under <strong>Errands go to</strong>, in the page's settings (⚙), so that your phone has them. <strong>Fetched today</strong> counts the next visit from today. On the day one starts, a line on the page says so.</p>
+<div class="admonition note">
+<p class="admonition-title">Errands are tasks</p>
+<p>The errands' titles name the medicine, and they go to your task list, on your calendar server when the list is there. Choose a list on this device only if you would rather keep them here.</p>
+</div>
+<h2 id="moving">Moving<a class="headerlink" href="#moving" title="Permanent link">&para;</a></h2>
+<p><strong>A pause to move</strong>, every 45 minutes unless you change it in the page's settings (⚙): a quiet notification says it is time to move and stretch, even with the window hidden, only while you are at the computer (away, the minutes count again from your return); one at a time, gone after a few minutes (<a href="notifications.html#to-know-or-to-do">What reaches you</a>); on Linux, its <strong>Where I stopped…</strong> leaves a line for when you are back. As usual it does not come while you sleep, in a pause or in Free time: the minutes count again when that time ends. During a focus session, the pause is offered, never imposed: <strong>Pause now</strong> pauses the session and lets you note in one line where you stopped; <strong>Not now</strong> goes on, and asks again later. If you miss it, the session keeps counting. <strong>Back to it</strong> starts it again.</p>
+<p>Sioul does not take moving to be good for everyone: the pause is yours to set, or to turn off in ⚙. With <a href="#even-days">even days</a> on, Free time stops offering movement and exercise unless you ask for them; the pause to move stays as you set it.</p>
+<h2 id="chats">Chats<a class="headerlink" href="#chats" title="Permanent link">&para;</a></h2>
+<p><strong>A limit a day on chats</strong>, off unless you turn it on in the page's settings (⚙). Once the minutes you chose are used (counted while a chat is in front of you), the chats in <a href="sites.html">Sites</a> are covered, muted and silent, for the time you chose. Then they come back by themselves, whatever happens.</p>
+<h2 id="even-days">Even days<a class="headerlink" href="#even-days" title="Permanent link">&para;</a></h2>
+<p><strong>Even days</strong> spreads the week's load so that each day holds about the same, rather than full days and empty ones. It is meant for an illness that limits energy, such as ME/CFS or long COVID. It is set with the plan, in the Tasks ⚙, under <a href="tasks.html#what-a-day-holds">What a day holds</a>, and is off unless you turn it on.</p>
+<p>What a day holds is learned from the days you said were too much, about right or too empty: it rises slowly, only after a stable week, and falls at once when a day that was too much follows a full one. <strong>Lighter</strong> or <strong>Much lighter</strong>, in the same place, start below your usual hours. With even days on, Free time stops offering movement and exercise unless you ask for them.</p>
+<h2 id="where-it-is-kept">Where it is kept<a class="headerlink" href="#where-it-is-kept" title="Permanent link">&para;</a></h2>
+<p>On this device, in files of Sioul's own folders that only you can read: what you enter, the days that differ, the doses marked, each dose that fell due with the answers your devices gave, and what each device did to remind you of it. They go nowhere, unless you share between your devices: then they travel sealed, through your own synced folder (<a href="sharing.html">Sharing</a>). The errands are the exception: they are tasks, and go to your task list.</p>
+<h2 id="going-further">Going further<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<h3 id="the-wake-up-alarm">The wake-up alarm<a class="headerlink" href="#the-wake-up-alarm" title="Permanent link">&para;</a></h3>
+<p>On a phone with Sioul for Android: under the night in <a href="settings.html#hours">Settings ▸ Hours</a>, tick the mornings it rings on. It rings when the night ends, as each night is on the page: a night changed that day rings at its own waking, a night removed that day does not ring, and the night's menu and card have a switch, <strong>Alarm for this night</strong>, to turn it off for that morning only, or on for a morning you did not tick, even after midnight. A nap can ring at its end too, before its minutes to come back: every day it is kept, with <strong>Alarm at its end</strong> in its settings, or that day alone with the switch <strong>Alarm at the end of this nap</strong> in its menu and card. An older Sioul on a phone rings only the mornings ticked (the page says so on a computer, beside such an alarm), and forgets an alarm turned on for one night or one nap when it changes a day, and a nap's usual alarm whenever it writes anything of Health: update all your devices. It rings with the phone's alarm sound, very low at first and rising over half a minute, over the lock screen, until <strong>Stop</strong> or <strong>10 min later</strong>, and ten minutes at most: then it stops by itself, as Stop does. It vibrates only when <strong>Vibrate as it rings</strong> is ticked, under the mornings (off at first). Tapping the next alarm in Android's notification shade opens your clock app's alarms, where Sioul's is among the others. Android's do-not-disturb lets alarms through. Android must let Sioul set exact alarms (Alarms &amp; reminders): the setting says when it does not, with a button to allow it. Set on any of your devices, it rings on the phone only. On the phone, <strong>Try the alarm</strong> rings it ten seconds later, as a waking would, without changing anything: your night and your next alarm stay as they are; when Android refuses what it needs, it says why instead. Not yet tried on a phone.</p>
+<p><strong>On several phones or tablets</strong>, one rings and the others show the waking without a sound ("Your alarm at 07:00 rings on …"). It rings on the one you use most (Sioul opened there on the most days of the last two weeks), leaving out any device where Settings ▸ Devices says nothing comes while you sleep: to keep a tablet quiet at night, set its sleep cell to Nothing. Until the chosen device says it rings that alarm, both ring; and if the chosen device has not been heard from for two hours (its battery died in the night, it is switched off or lost), the others ring too. A device with an older Sioul rings every waking, as before.</p>
+<p><strong>Your clock app's own alarms are yours.</strong> Sioul never sets, moves or removes them, its do-not-disturb modes always let alarms through, and it never holds nor silences your clock app's notifications.</p>
+<h3 id="what-an-ai-agent-sees">What an AI agent sees<a class="headerlink" href="#what-an-ai-agent-sees" title="Permanent link">&para;</a></h3>
+<p>An AI agent you connect (<a href="ai-agent.html">Using an AI agent</a>) has no tool that reads this page: not your medicines, your doses, your meals nor your nights. The pharmacy and renewal errands are kept from it too, whatever their projects: their tasks, their steps and the time planned for them are left out of what it lists, and it cannot change them. One thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when.</p>
+<h2 id="why-it-works-this-way">Why it works this way<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Health follows trauma-informed computing (Chen et al. 2022), which asks software for safety, trust and the person's own choice. In practice: one reminder, never repeated; nothing that says "missed"; everything set by you, and changed for one day in a tap; and when Sioul cannot know, it says why ("the phone was in use and last shared at 07:45").</p>
+<p>The meals are designed with eating disorders in mind, from the research on them and on meal reminders. Eating at planned times, rather than waiting for hunger, is a shared first step of tested treatments for several eating disorders (CBT-E; NICE NG69), and hunger is an unreliable cue in several conditions, ADHD and depression among them. But in the studies of people who used meal reminders, the same reminder helped some and got in the way of others, and food numbers, logs, streaks, colours and "missed" messages are linked to harm in people at risk. So the meals keep time and nothing else: times you set, two notices at most, in words about the work rather than the food, names you choose, silence when a meal passes, and no calories, portions, weights, counts, streaks or colours. Nothing records whether a meal was eaten.</p>
+<p>For an illness that limits energy, NICE's guidance (NG206) is to find a level of activity you can keep up, and not to raise it by fixed steps. Even days and what a day holds are built on that guidance.</p>
+<p>What the research can and cannot say: the strong evidence supports regular eating and regular sleep themselves; how reminders should be designed rests mostly on small qualitative studies, of 11 to 41 people each; the evidence for pacing is thin, and most of the thresholds are informed guesses. Sioul has not yet been tested with the people it is made for: the research supports its design, not yet its outcome. People differ more than any default, which is why every part can be changed or turned off. The details, with the strength of each finding: <a href="../dev/research/meal-prompts.html">meals, naps and sleep</a>, <a href="../dev/capacity.html">what a day holds</a>, <a href="../dev/research/capacity-budget.html">the research on it</a>.</p>
+<h2 id="compared-with-other-apps">Compared with other apps<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>As of October 2026, from each app's own documentation. This compares what each app does, not how well it helps anyone.</p>
+<p>✓ documented; <strong>partly</strong>, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code.</p>
+<p><strong>For everyone</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Medisafe</th>
+<th>MyTherapy</th>
+<th>Apple Health</th>
+<th>Visible</th>
+<th>Bearable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reminds each dose</td>
+<td>✓¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Reminds again until the dose is logged</td>
+<td>✗²</td>
+<td>✗</td>
+<td>partly³</td>
+<td>✓⁴</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>A dose marked on one device is known on your others</td>
+<td>✓⁵</td>
+<td>✓⁶</td>
+<td>✗</td>
+<td>✓</td>
+<td>—</td>
+<td>partly⁷</td>
+</tr>
+<tr>
+<td>Someone who helps you is told about your doses</td>
+<td>✗⁸</td>
+<td>✓⁹</td>
+<td>✗</td>
+<td>partly¹⁰</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>A history of doses, and a report for your doctor</td>
+<td>✗¹¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>—</td>
+<td>partly¹²</td>
+</tr>
+<tr>
+<td>Refills and prescription renewals</td>
+<td>✓¹³</td>
+<td>✓</td>
+<td>✓</td>
+<td>✗</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Warns of drug interactions</td>
+<td>✗</td>
+<td>✓</td>
+<td>✗</td>
+<td>✓¹⁴</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Meals, naps and the night kept free in your day's plan</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>partly¹⁵</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Shows no calories, portions or weight</td>
+<td>✓</td>
+<td>✗¹⁶</td>
+<td>✗¹⁶</td>
+<td>✗¹⁷</td>
+<td>—</td>
+<td>partly¹⁸</td>
+</tr>
+<tr>
+<td>A pause to move after sitting</td>
+<td>✓¹⁹</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓²⁰</td>
+<td>✗²¹</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Plans for an illness that limits energy</td>
+<td>✓²²</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓²³</td>
+<td>partly²⁴</td>
+</tr>
+<tr>
+<td>Shows a score, a ring or a streak</td>
+<td>✗²⁵</td>
+<td>partly²⁶</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+<td>partly²⁷</td>
+</tr>
+<tr>
+<td>Reads a watch</td>
+<td>✗²⁸</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓²⁹</td>
+<td>✓³⁰</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Once, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped.</li>
+<li>By choice: one reminder; the dose then waits on the Porch until you answer, the day ends or twelve hours pass.</li>
+<li>Several snooze options.</li>
+<li>A follow-up 30 minutes later when a dose is not logged; Critical Alerts sound even when the phone is muted.</li>
+<li>Sealed, through your own synced folder; only the device you are using reminds.</li>
+<li>Through its account: "Synchronizes the family's medicine pillboxes to one place, in real time."</li>
+<li>"Restore across devices", in its own App Store description.</li>
+<li>By choice: nothing about your doses goes to anyone.</li>
+<li>Medfriend, "a family member or loved one who gets notified if you miss a dose".</li>
+<li>Your list of medications can be shared with a loved one.</li>
+<li>By choice: the page keeps no record of past doses.</li>
+<li>What you entered can be exported.</li>
+<li>As tasks: the pharmacy two days before the medicines run out, the doctor two weeks before the prescription ends.</li>
+<li>In the U.S. only, including factors such as alcohol.</li>
+<li>A sleep schedule with Wind Down reminders and a wake-up alarm; no plan for the rest of the day.</li>
+<li>Weight is among the measurements it records.</li>
+<li>The Move ring counts active calories.</li>
+<li>It records them, and lets you hide calorie counts and weight: "a deliberate choice made to protect our community".</li>
+<li>Every 45 minutes unless you change it, offered, never imposed; it can be turned off.</li>
+<li>The Stand ring: standing and moving at least one minute in each hour, with reminders.</li>
+<li>It tells you when you are over-exerting.</li>
+<li>Even days, and what a day holds learned from the days you describe.</li>
+<li>A daily PacePoints budget from heart rate, which its support team can adjust after your first four days, and a morning score out of 5.</li>
+<li>Energy is recorded through the day, with correlations.</li>
+<li>By choice: no goal, no score, no streak, nothing in red.</li>
+<li>Daily, weekly and monthly progress.</li>
+<li>An "energy score", the average of the energy levels you entered that day.</li>
+<li>Taken out on 8 October 2026: a watch's health figures are not shown to be accurate, and Garmin offers no official way to read them.</li>
+<li>Its own band, made by Polar.</li>
+<li>Through Apple Health, Google Fit or Fitbit.</li>
+</ol>
+<p><strong>For technical readers</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Medisafe</th>
+<th>MyTherapy</th>
+<th>Apple Health</th>
+<th>Visible</th>
+<th>Bearable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Says when it cannot know whether a dose was taken on another device</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>—</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Where your health data is kept</td>
+<td>your devices, in files only you can read</td>
+<td>Medisafe's servers, with an account</td>
+<td>not stated</td>
+<td>your devices; iCloud if you sync</td>
+<td>Visible's servers, "an encrypted database"</td>
+<td>Bearable's servers, encrypted before backup</td>
+</tr>
+<tr>
+<td>Encrypted end to end between your devices</td>
+<td>✓¹</td>
+<td>✗²</td>
+<td>✗</td>
+<td>✓³</td>
+<td>✗</td>
+<td>✓⁴</td>
+</tr>
+<tr>
+<td>Free software</td>
+<td>✓ GPL-3.0+</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>XChaCha20-Poly1305, with a key made from your passphrase by Argon2id; through a folder your own sync app carries.</li>
+<li>It lists HIPAA, SOC 2 Type II, GDPR and ISO 27001; end-to-end encryption is not mentioned.</li>
+<li>"If you have the default two-factor authentication enabled."</li>
+<li>"Your data is encrypted and thus cannot be read by anyone but yourself."</li>
+</ol>
+<p>Others do more in places: Apple reminds again until a dose is logged, with alerts that sound when the phone is muted; Medisafe's Medfriend tells someone who helps you about a missed dose; Medisafe, MyTherapy and Apple keep a history of doses and make a report for your doctor; Medisafe warns of drug interactions, and so does Apple in the U.S.; Visible gives a pacing budget from your heart rate, made for ME/CFS and long COVID; MyTherapy and Bearable record many more kinds of measurement and symptom.</p>
+<details class="info">
+<summary>Sources</summary>
+<p>All read on 8 October 2026.</p>
+<ul>
+<li><strong>Medisafe</strong>, its pages for patients and for downloading the app, and its own description in Apple's App Store (its help centre could not be read): <a href="https://www.medisafe.com/solutions/for-patients">https://www.medisafe.com/solutions/for-patients</a>, <a href="https://www.medisafe.com/download-the-app">https://www.medisafe.com/download-the-app</a>, <a href="https://apps.apple.com/us/app/medisafe-pill-med-reminder/id573916946">https://apps.apple.com/us/app/medisafe-pill-med-reminder/id573916946</a></li>
+<li><strong>MyTherapy</strong>, its home page and its own description in Apple's App Store: <a href="https://www.mytherapyapp.com/">https://www.mytherapyapp.com/</a>, <a href="https://apps.apple.com/us/app/mytherapy-pill-reminder/id662170995">https://apps.apple.com/us/app/mytherapy-pill-reminder/id662170995</a></li>
+<li><strong>Apple Health</strong>, Apple's iPhone and Apple Watch user guides on medications, sleep schedules, sleep and daily activity, and its Health page: <a href="https://support.apple.com/guide/iphone/track-your-medications-iph811670c81/ios">https://support.apple.com/guide/iphone/track-your-medications-iph811670c81/ios</a>, <a href="https://support.apple.com/guide/iphone/learn-more-about-your-medications-iph2fcefa8d6/ios">https://support.apple.com/guide/iphone/learn-more-about-your-medications-iph2fcefa8d6/ios</a>, <a href="https://support.apple.com/guide/watch/medications-apd3dd24d78b/watchos">https://support.apple.com/guide/watch/medications-apd3dd24d78b/watchos</a>, <a href="https://support.apple.com/guide/watch/set-up-sleep-schedules-apd830528336/watchos">https://support.apple.com/guide/watch/set-up-sleep-schedules-apd830528336/watchos</a>, <a href="https://support.apple.com/guide/watch/track-your-sleep-crpxel1lvun9/watchos">https://support.apple.com/guide/watch/track-your-sleep-crpxel1lvun9/watchos</a>, <a href="https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos">https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos</a>, <a href="https://www.apple.com/ios/health/">https://www.apple.com/ios/health/</a></li>
+<li><strong>Visible</strong>, its home page, its FAQ, its article on the Morning Stability Score and its help on POTS: <a href="https://www.makevisible.com/">https://www.makevisible.com/</a>, <a href="https://www.makevisible.com/faqs">https://www.makevisible.com/faqs</a>, <a href="https://www.makevisible.com/blog/introducing-the-morning-stability-score">https://www.makevisible.com/blog/introducing-the-morning-stability-score</a>, <a href="https://help.makevisible.com/en/articles/10632758-can-i-use-visible-if-i-have-pots">https://help.makevisible.com/en/articles/10632758-can-i-use-visible-if-i-have-pots</a></li>
+<li><strong>Bearable</strong>, its home page, its help on entering data, and its own description in Apple's App Store: <a href="https://bearable.app/">https://bearable.app/</a>, <a href="https://bearable.app/support/howto/configure-and-enter-data-into-bearable/">https://bearable.app/support/howto/configure-and-enter-data-into-bearable/</a>, <a href="https://apps.apple.com/us/app/bearable-symptom-tracker/id1482581097">https://apps.apple.com/us/app/bearable-symptom-tracker/id1482581097</a></li>
+</ul>
+</details>
+<h2 id="for-technical-readers">For technical readers<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<p><strong>Files.</strong> <code>health.toml</code> (what you enter) and <code>health-days.toml</code> (the days that differ) in Sioul's data folder (<code>~/.local/share/sioul/</code> on Linux); <code>health-state.toml</code> (doses marked, reminders given, errands made, chat minutes), <code>health-doses.toml</code> (each dose that fell due, and each device's answer), <code>health-reminders.toml</code> (what each device did to remind each dose, kept two days) and <code>health-back.toml</code> (for a medicine taken every few hours, the next doses to put back when a mark is taken back or its time corrected, kept a week) in its state folder (<code>~/.local/state/sioul/</code>). There too, <code>needs-today.toml</code> notes which of the day's meal, nap and night notices this device gave; it is not shared. On Linux and macOS, each is written whole beside its place, then moved into it, readable by you only (mode 0600), in folders only you can open (0700), whatever the system's default; on Windows, in your profile's own folders.</p>
+<p><strong>Doses as records.</strong> Each dose that falls due is a record your devices share. The device that sees it fall due opens it; the first to capture your answer writes it, with when you took it. Each device writes only its own entries, so the sharing never has two devices overwriting one another; answers are merged when read, the earliest first, and answers that differ are all kept. Records are kept nine days.</p>
+<p><strong>How Sioul knows.</strong> Each device says of itself, in the sharing folder, when it started, whether it closed cleanly, whether it is in use, and when it last shared. A dose due at a time T is known not taken only when every other device that counts either closed cleanly (everything it wrote has been read here; closed before T, once the news of its openings, as measured lately while this device's own news came in time, and two minutes for clocks, had the time to come) or is in use and has shared since T and within the last five minutes, allowing two minutes for clocks. A device in use and silent for an hour may have stopped without closing: Sioul doubts. One silent for seven days stops counting. A device is declared off by you, never by a guess. A reminder in doubt waits up to ten minutes for news, then comes titled <strong>Check first</strong>.</p>
+<p><strong>One device reminds.</strong> The device you used most recently keeps the medicines' reminders, through a lease in the sharing folder that follows you, and acts once it has kept them a minute and a half, time for the others to know (<a href="sharing.html#some-things-one-device-at-a-time">Sharing</a>).</p>
+<p><strong>A record that never reads as empty.</strong> The record of doses is changed under a lock shared with the sharing. If it cannot be read, is empty though it was written, or vanished though a witness file says it existed (one beside it, one with your medicines), it is rebuilt from every device's records, the broken one is kept aside, and the doses of the day before and of the rest of that day stay "not known": a dose can be marked ahead of its time, so its mark may have been in what was lost.</p>
+<p><strong>On an Android phone.</strong> The next two days of doses (48 hours) are given to Android's alarm clock as exact alarms, which wake Sioul at each one, even when it was stopped; Sioul reads your other devices' news on your Nextcloud first, where the sharing folder is found there, else asks your sync app to look first, when the app offers a way. When neither brings anything at the dose's time (the phone offline), a device last known closed is no longer taken as closed: the reminder says to check first, with when that device closed. Without permission for exact alarms, a reminder can come up to an hour late, and the page says so. The "Doses" channel has Android's default importance.</p>
+<p><strong>Sealed between devices.</strong> The <strong>Health</strong> part of Sioul's sharing carries the six health files named above, merged entry by entry, sealed as every part is: XChaCha20-Poly1305 (a random 192-bit nonce each), each record bound to the device that wrote it, its place and its time, under a key made from your passphrase (12 characters at least) by Argon2id (64 MiB, three passes), and kept as the derived key in each device's keyring (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Sharing</a>).</p>
+<p><strong>Even days.</strong> The plan is made once to see the week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget (<a href="../dev/capacity.html">What a day holds</a>).</p>
+<p><strong>What leaves the device.</strong> Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (<code>sioul mcp</code>) include none for Health and leave the errands out of every list; <code>now</code> says only that now is a meal, a nap or sleep, and until when.</p>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./papers.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Papers and letters">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Papers and letters
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./sites.html" class="md-footer__link md-footer__link--next" aria-label="Next: Sites">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Sites
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="../dev/index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

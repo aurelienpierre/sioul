@@ -1,0 +1,3322 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Les sites dans Sioul – les messageries sécurisées des banques et des organismes, les discussions et les appels vidéo, connectés une fois, leurs notifications gardées pour vos heures ; votre clé de sécurité et Bitwarden à l’intérieur ; comparés aux autres applications qui réunissent des services web dans une fenêtre.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.1/fr/guide/sites.html">
+      
+      
+        <link rel="prev" href="./health.html">
+      
+      
+        <link rel="next" href="./bookmarks.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les sites - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sites" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.5.1, publiée le 12 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.1" rel="noopener">Télécharger la 0.5.1</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les sites
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="sites.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pinning-a-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Épingler un site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La liste
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-site-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un site ouvert
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-sites-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le menu d’un site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone-or-a-tablet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur un téléphone ou une tablette
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notifications-at-your-pace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notifications à votre rythme
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les fichiers qu’un site propose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#colours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les couleurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les clés de sécurité
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logins-from-bitwarden" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les identifiants de Bitwarden
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où c’est gardé
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pinning-a-site" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Épingler un site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La liste
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-site-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un site ouvert
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-sites-menu" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le menu d’un site
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#on-a-phone-or-a-tablet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur un téléphone ou une tablette
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notifications-at-your-pace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les notifications à votre rythme
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les appels
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les fichiers qu’un site propose
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#colours" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les couleurs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les clés de sécurité
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logins-from-bitwarden" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les identifiants de Bitwarden
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Où c’est gardé
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="sites">Les sites<a class="headerlink" href="#sites" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Certains courriers ne quittent jamais leur site : la messagerie sécurisée d’une banque, celle de l’hôpital, des impôts, de l’assurance maladie. Les discussions, les appels vidéo et les sites de rencontre vivent aussi dans le navigateur. La page Sites les garde épinglés et connectés, à part de votre navigateur habituel, et retient leurs notifications jusqu’aux heures que vous leur gardez. Votre clé de sécurité marche à l’intérieur, et Bitwarden remplit leurs identifiants quand vous le demandez.</p>
+<p>Ces messageries sécurisées existent parce que le courriel ordinaire n’était pas assez confidentiel pour les courriers d’une banque ou d’un organisme. Leur réponse a été de vous faire venir à elles, chacune avec son identifiant et son code, pendant que votre boîte reçoit tout au plus un avis : quelque chose vous attend. Sioul les garde ici, en un seul endroit, pour que vous n’ayez plus à les surveiller une à une ; et ses courriels chiffrés sont là pour que ces courriers puissent vous revenir par courriel, scellés pour vous seul (<a href="privacy-security.html#why-sioul-encrypts-mail">Pourquoi Sioul chiffre les courriels</a>).</p>
+<figure>
+  <a href="../assets/screens/fr/sites.png" title="Ouvrir l’image en grand"><img alt="La page Sites : au-dessus de la liste, un entonnoir, un bouton de tri et un bouton qui replie la liste ; les sites de ces heures-ci, une discussion avec un point pour ses nouvelles et des appels vidéo, puis « Autres heures : 3 » ouvert sur une banque, les impôts et une assurance maladie, estompés ; Épingler un site, Sites courants et les réglages de la page (⚙) sous la liste." loading="lazy" src="../assets/screens/fr/sites.png" /></a>
+<br />
+<figcaption>Messageries sécurisées et discussions, connectées une fois.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Vos sites vivent à part de votre navigateur habituel, dans un navigateur propre à Sioul : ce qu’ils gardent (connexions, cookies, fichiers) reste là.</li>
+<li>Un site ne s’épingle qu’à une adresse <code>https://</code> : ce que vous y tapez est chiffré en chemin.</li>
+<li>Le micro, la caméra et le partage de l’écran restent coupés pour les banques, les organismes et les autres messageries sécurisées tant que vous ne les activez pas ; un site qui les demande alors est refusé, et la ligne d’état dit où les activer. L’endroit où vous êtes n’est jamais donné à aucun site.</li>
+<li>L’icône de chaque site est demandée au site lui-même, jamais à un service d’icônes qui apprendrait quels sites vous gardez.</li>
+<li>Votre clé de sécurité vous connecte au site qui la demande, que la boîte de dialogue de Sioul nomme ; ses secrets ne quittent jamais la clé.</li>
+<li>Bitwarden : Sioul lit votre coffre lui-même et n’y écrit jamais. Votre mot de passe principal et vos clés ne sont jamais gardés, et un identifiant n’est rempli que quand vous le demandez.</li>
+</ul>
+<h2 id="pinning-a-site">Épingler un site<a class="headerlink" href="#pinning-a-site" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sites courants ▾</strong> ouvre les sites que l’on garde le plus souvent, environ 400 : pour la France, le Canada (avec le Québec) et les États-Unis (État par État là où cela compte), par groupe : démarches, banques, énergie, téléphone et internet ; et, quel que soit votre pays, discussions, appels vidéo, réseaux sociaux, rencontres. Chaque groupe commence par <strong>Tous</strong>, qui épingle tout le groupe d’un coup ; un site déjà épinglé est coché et laissé tel quel. Ailleurs, épinglez vos organismes et votre banque à la main.</li>
+<li><strong>Épingler un site</strong> en trouve un par un mot (« banque », « ameli », « discussion »), dans un pays, une région ou un type quand vous les choisissez, remplit son nom, son adresse, son type, ses catégories et ce à quoi il sert en un clic, ou prend n’importe quel site à la main : un nom et une adresse qui commence par <code>https://</code>.</li>
+</ul>
+<p>Vous vous connectez une fois, sur le site lui-même. Sioul garde la connexion ; il ne garde jamais lui-même le mot de passe du site.</p>
+<p>Sur Android aussi, un site s’ouvre dans Sioul, dans un écran à lui, ou dans votre navigateur là où l’appareil ne peut pas le porter : voir <a href="#on-a-phone-or-a-tablet">Sur un téléphone ou une tablette</a>. Les sites épinglés sur un ordinateur viennent avec les réglages quand vous <a href="sharing.html">partagez entre vos appareils</a>.</p>
+<h2 id="the-list">La liste<a class="headerlink" href="#the-list" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Les sites de ces heures-ci</strong> viennent d’abord. Les autres se replient sous une ligne, « Autres heures : 3 », qui s’ouvre d’un clic. Voir <a href="hours.html">Les heures</a>.</li>
+<li><strong>Dans votre ordre</strong> : le menu d’un site ▸ <strong>Monter</strong>, <strong>Descendre</strong>. Le bouton de tri les montre plutôt <strong>groupés par type</strong>.</li>
+<li><strong>L’entonnoir</strong> (« Quels sites ») filtre selon ce à quoi sert un site (travail, vos démarches, loisirs), selon son type, ou selon l’une de vos catégories ; <strong>Montrer tous les sites</strong> annule le filtre.</li>
+<li><strong>L’icône de chaque site</strong> est demandée au site lui-même, jamais à un service d’icônes qui apprendrait quels sites vous gardez.</li>
+<li><strong>La liste se replie sur ses icônes</strong> quand vous voulez plus de place pour le site.</li>
+</ul>
+<h2 id="a-site-open">Un site ouvert<a class="headerlink" href="#a-site-open" title="Permanent link">&para;</a></h2>
+<p>Quand un site est ouvert, une rangée au-dessus de lui porte : retour, recharger, le nom du site, <strong>Temps réel</strong> quand le site est une discussion (ses notifications tout de suite), le bouton caméra tant que le site a un appel (<a href="#calls">Les appels</a>), <strong>Couper ses sons</strong>, <strong>Remplir l’identifiant</strong> (depuis Bitwarden, plus bas) et le menu du site, ⋮.</p>
+<h2 id="a-sites-menu">Le menu d’un site<a class="headerlink" href="#a-sites-menu" title="Permanent link">&para;</a></h2>
+<p>Le ⋮ du site ouvert, ou un clic droit sur n’importe quel site de la liste :</p>
+<ul>
+<li><strong>son type</strong> : espaces personnels (messageries sécurisées, espaces clients), discussions, appels vidéo, réseaux sociaux, rencontres et amitié, autres sites ;</li>
+<li><strong>Ses liens</strong> : ce à quoi le site est lié, en une chaîne (<a href="ties.html">Les liens</a>) ;</li>
+<li><strong>Le garder ouvert, pour en être prévenu</strong> : les discussions restent ouvertes par défaut ; un autre site se charge quand vous l’ouvrez pour la première fois, et ne peut dire ses nouvelles qu’à partir de là. Ce que cela coûte, caché : un site gardé ouvert continue de travailler un peu pendant que vous regardez ailleurs ou que Sioul reste dans la zone de notification (le navigateur ralentit ses minuteries, une fois par seconde, puis une fois par minute), et ses notifications arrivent ; un site non gardé ouvert est mis en sommeil une minute après que vous l’avez quitté, n’utilise plus le processeur jusqu’à votre retour, ne dit aucune nouvelle entre-temps, et se réveille aussitôt là où vous l’aviez laissé, sans se recharger. Allumez-le pour les sites dont vous attendez des nouvelles, coupez-le pour les autres ;</li>
+<li><strong>Pour</strong> ▸ travail, vos démarches, loisirs, ou plusieurs (si vous ne dites rien, selon le type du site) ;</li>
+<li><strong>Micro, pour les appels</strong>, <strong>Caméra, pour les appels</strong>, <strong>Partage de l’écran, pour les appels</strong> : activés pour les discussions, les appels vidéo et les sites de rencontre, coupés pour les autres jusqu’à ce que vous les activiez ;</li>
+<li><strong>Périphériques d’appel…</strong> : la caméra, le micro et le haut-parleur des appels, pris dans la liste de votre système ;</li>
+<li><strong>Monter</strong>, <strong>Descendre</strong>, <strong>Lier à…</strong> une tâche, une note, un contact ou un projet ;</li>
+<li><strong>Choisir un identifiant…</strong>, dans le menu du site ouvert : n’importe quel identifiant de votre coffre Bitwarden (<a href="#logins-from-bitwarden">plus bas</a>) ;</li>
+<li><strong>Nom et adresse…</strong> : son nom, son adresse, son type, vos propres catégories (« Banque », « Santé »), et <strong>Ouvert pour</strong> une personne de vos proches, pour un compte que vous ouvrez pour elle (« le compte ameli d’Odile ») : il se montre sur sa page (<a href="contacts.html#household">Vos proches</a>) ;</li>
+<li><strong>Retirer ce site</strong> : il quitte Sioul ; rien ne change sur le site lui-même.</li>
+</ul>
+<figure>
+  <a href="../assets/screens/fr/sites-menu.png" title="Ouvrir l’image en grand"><img alt="Le menu d’un site ouvert, de haut en bas : les six types, « Discussions » coché ; Ses liens ; Le garder ouvert, pour en être prévenu ; Pour ; Micro, Caméra et Partage de l’écran, pour les appels, cochés tous les trois ; Périphériques d’appel… ; Monter ; Descendre ; Lier à… ; Nom et adresse… ; Retirer ce site." loading="lazy" src="../assets/screens/fr/sites-menu.png" /></a>
+<br />
+<figcaption>Tout ce qui concerne un site, dans son menu.</figcaption>
+</figure>
+<h2 id="on-a-phone-or-a-tablet">Sur un téléphone ou une tablette<a class="headerlink" href="#on-a-phone-or-a-tablet" title="Permanent link">&para;</a></h2>
+<p>Sur Android, la page Sites est celle de l’ordinateur : <strong>Épingler un site</strong>, <strong>Sites courants ▾</strong>, les sites de ces heures d’abord, l’entonnoir et l’ordre, l’icône de chaque site et ses nouvelles, et le menu d’un site par un appui long (son type, ce à quoi il sert, sa place dans votre ordre, <strong>Lier à…</strong>, <strong>Nom et adresse…</strong>, <strong>Retirer ce site</strong>). Sous le nom de chaque site, une ligne dit où il s’ouvre.</p>
+<ul>
+<li><strong>Dans Sioul</strong> : un toucher ouvre le site dans un écran de Sioul, par-dessus la fenêtre, un site à la fois. Une barre fine reste en vue : retour, le nom du site et l’hôte de la page affichée (la page réellement chargée, jamais une page seulement demandée), recharger, et un menu avec <strong>Remplir depuis Bitwarden</strong> et <strong>Choisir un identifiant…</strong> (une fois votre compte Bitwarden réglé, <a href="#logins-from-bitwarden">plus bas</a>), <strong>Ouvrir dans le navigateur</strong>, <strong>Partager l’adresse de la page</strong>, <strong>Chercher dans la page</strong> et <strong>Fermer</strong>. Quand la page affichée est celle d’un autre site (un fournisseur de connexion, un lien parti ailleurs), son hôte vient en premier, en gras, et le nom du site passe dessous : « depuis <em>votre site</em> ». Retour revient en arrière dans le site, puis le ferme. Une notification, un rappel, un partage, la carte de l’écran d’accueil ou l’icône de Sioul ferme le site et montre aussitôt ce que vous avez touché ; le site reste connecté, et se rouvre depuis la liste. Revenir par les applications récentes montre au contraire le site tel que vous l’avez laissé. Tourner la tablette, ou partager son écran avec une autre application, garde la page. Un message ou une question de la page s’affiche par-dessus avec l’adresse du site pour titre, et <strong>Fermer ce site</strong> est toujours là.</li>
+<li><strong>Connecté une fois</strong> : tous les sites partagent une seule réserve sur cet appareil, comme sur un ordinateur ; ce qu’un site intègre d’autres sites ne garde aucun cookie, si bien qu’ils ne peuvent pas vous suivre d’un site à l’autre. Un site quitté puis rouvert est toujours connecté, même après qu’Android a fermé Sioul. Les connexions ne quittent jamais l’appareil : ni une sauvegarde ni le passage à un nouveau téléphone ne les emportent. Un site qui ne vous garde connecté que tant que sa page est ouverte redemande la connexion une fois son écran fermé.</li>
+<li><strong>Fichiers</strong> : l’envoi d’un fichier passe par le sélecteur de fichiers d’Android, et seul un fichier qu’une autre application prête parvient au site : jamais les fichiers de Sioul ; Avant tout téléchargement, Sioul demande : le nom du fichier (vous pouvez le changer), sa taille quand le site la dit, le site d’où il vient, et où il va, <strong>Téléchargements</strong> ou <strong>Un dossier que je choisis…</strong> ; <strong>Annuler</strong> n’enregistre rien. Puis Sioul le récupère lui-même, avec la connexion du site : une ligne sous la barre le suit, avec <strong>Ouvrir</strong> une fois qu’il y est. Votre connexion ne va jamais à une autre application, ni à une autre adresse d’où le fichier serait envoyé. Un fichier qu’un site fabrique pour un formulaire, un lien valable une seule fois, ou un fichier que la page fabrique elle-même ne peuvent pas être redemandés : la ligne le dit, avec <strong>Ouvrir dans le navigateur</strong>.</li>
+<li><strong>Fenêtres et liens</strong> : une fenêtre de connexion qu’un site ouvre quand vous touchez s’affiche par-dessus sa page, et s’en va une fois la connexion faite. Un lien vers un autre site, touché, s’ouvre dans votre navigateur, de même qu’un lien qui ouvre un nouvel onglet sur un autre site. Un lien que le site fait d’abord passer par sa propre adresse (comme beaucoup de messageries) reste dans Sioul : l’adresse de l’autre site s’affiche alors en gras au-dessus de la page, avec « depuis <em>votre site</em> » dessous.</li>
+<li><strong>Les identifiants de Bitwarden</strong> : <strong>Remplir depuis Bitwarden</strong> remplit la page aussitôt quand votre coffre est ouvert et que le site a un seul identifiant. Sinon, la fenêtre de Sioul passe devant : la première fois dans une session, pour ouvrir votre coffre (votre mot de passe principal, puis le code d’une application ou reçu par courriel : Sioul ne peut pas demander de clé de sécurité sur Android) ; et le choix de l’identifiant, quand le site en a plusieurs ou aucun, ou quand vous avez demandé <strong>Choisir un identifiant…</strong>. Une fois l’identifiant choisi, le site revient, rempli ; <strong>Annuler</strong> le ramène sans rien remplir. La fenêtre attend votre choix dix minutes : passé ce temps, elle ferme sa fiche et le site revient sans rien de rempli, en le disant. Un identifiant n’est rempli que dans la page d’où vous l’avez demandé : si la page est passée à un autre site entre-temps, rien n’est rempli et Sioul le dit.</li>
+<li><strong>Retirer ce site</strong> oublie aussi sa connexion sur cet appareil. Là où la vue web de l’appareil ne peut pas tout effacer pour un seul site, une ligne dit ce qui reste et comment l’effacer.</li>
+<li><strong>Dans votre navigateur, et pourquoi</strong> : là où la vue web de l’appareil (le moteur d’Android pour les pages dans les applications) manque, est antérieure à la version 120, ou dessine les pages dans Sioul lui-même (où le plantage d’une page fermerait Sioul), un site s’ouvre dans votre navigateur, comme avant, et sa ligne dit pourquoi. Réglages ▸ Appareils, la carte de cet appareil, dit la version de la vue web et ce qu’elle ne peut pas porter.</li>
+</ul>
+<p>Ce qu’Android ne donne pas, quoi que fasse Sioul :</p>
+<ul>
+<li><strong>Les nouvelles d’un site</strong> viennent de sa propre application, ou de Sioul sur un ordinateur. Un site dans Sioul ne dit rien tant que son écran est fermé ou derrière une autre application, et cette version ne recueille encore aucune de ses notifications.</li>
+<li><strong>La caméra, le micro et votre position</strong> sont refusés dans cette version ; le menu au-dessus du site dit que le site les a demandés. Une prochaine version vous le demandera, site par site.</li>
+<li><strong>Pas de clé de sécurité, pas de clé d’accès</strong> dans Sioul, et <strong>pas de partage d’écran</strong> dans un appel : cela passe par <strong>Ouvrir dans le navigateur</strong>, comme un site qui refuse de s’ouvrir dans une application (Sioul dit honnêtement aux sites qu’il en est une, sans le modèle de votre appareil).</li>
+<li><strong>Couper ses sons</strong> et les couleurs plus calmes restent ceux d’un ordinateur pour l’instant ; les appels et les pages plus sombres viennent dans une prochaine version.</li>
+</ul>
+<h2 id="notifications-at-your-pace">Les notifications à votre rythme<a class="headerlink" href="#notifications-at-your-pace" title="Permanent link">&para;</a></h2>
+<p>Les notifications de chaque site sont acceptées, puis gardées par Sioul ; le site lui-même ne les montre jamais.</p>
+<ul>
+<li>Du site devant vous : rien de plus.</li>
+<li>D’une discussion en <strong>Temps réel</strong> (sa case, dans la rangée au-dessus d’elle) : une notification sur le bureau, tout de suite, avec l’icône du site. Un clic dessus ouvre le site sur cette conversation ; le message suivant de la même conversation prend sa place ; elle s’en va après quelques minutes, un appel quand le site y met fin ; chaque message reste sur le Porche jusqu’à ce que vous ouvriez son site, dit ou non (<a href="notifications.html#to-know-or-to-do">Ce qui vous joint</a>). Les notifications de chaque site viennent tout de suite de la même façon tant que <strong>Le courrier chaque minute</strong> est coché (<a href="porch.html#real-time">le Porche</a>).</li>
+<li><strong>Un appel</strong> (« appel entrant ») vient tout de suite, sauf si les sons du site sont coupés. Un appel manqué attend comme le reste.</li>
+<li>Tout le reste attend sur <a href="porch.html#above-the-lanes">le Porche</a>, sous <strong>Sites</strong> : une ligne par site, avec ses dernières lignes et <strong>Ouvrir</strong>. Ouvrir le site efface ses nouvelles.</li>
+</ul>
+<p>À heures fixes (09:00, 13:00 et 18:00, sauf si vous en réglez d’autres), une seule notification, « Vos sites ont des nouvelles », rassemble les sites qui ont du nouveau depuis la précédente, avec <strong>Ouvrir le Porche</strong> : chaque nouvelle est nommée une fois, et attend sur le Porche jusqu’à ce que vous ouvriez son site. Elle nomme les sites de ces heures-ci dont les sons ne sont pas coupés. Trois par jour ont le plus aidé dans un essai en conditions réelles (Fitz et al. 2019).</p>
+<p>Ces heures sont <strong>Regroupées à</strong>, dans Paramètres ▸ Ce qui vous joint ▸ Les notifications sur cet ordinateur (<a href="notifications.html#the-gathered-times">Les heures de regroupement</a>). Une exception pour les notifications regroupées de vos sites, <strong>Quand vous ne dormez pas</strong>, fait venir les nouvelles de chaque site dès qu’elles arrivent, dans ces mêmes heures ; <strong>Jamais</strong> ne fait aucune notification regroupée.</p>
+<p>Un site dont les heures ne sont pas venues garde ses notifications, temps réel et appels compris, jusqu’à ce qu’elles viennent.</p>
+<p>Un courriel venu du domaine d’un site (« vous avez un nouveau message dans votre espace sécurisé ») reçoit un bouton au-dessus de lui : <strong>Ouvrir</strong> le site.</p>
+<h2 id="calls">Les appels<a class="headerlink" href="#calls" title="Permanent link">&para;</a></h2>
+<p>Les discussions, les appels vidéo et les sites de rencontre ont le micro et la caméra. Un appel commence avec la caméra et le micro choisis dans <strong>Périphériques d’appel…</strong>, et fait passer son son par le haut-parleur choisi, dès le tout premier appel d’un site.</p>
+<p>Tant qu’un site a un appel, un bouton caméra apparaît dans la rangée au-dessus de lui, à côté de <strong>Couper ses sons</strong>. Il ouvre les listes des caméras, des micros et des haut-parleurs. Un choix vaut tout de suite dans chaque appel ouvert dans Sioul, dès que le nouveau périphérique s’est ouvert, sans couper l’appel, et il reste pour les appels suivants. Les appels dans une fenêtre surgissante, ou dans un cadre d’un autre site, changent aussi. Pendant un appel, un périphérique que vous choisissez dans le menu du site lui-même reste pour cet appel ; ce menu peut encore nommer l’ancien périphérique après un changement dans Sioul.</p>
+<p><strong>Celui du système</strong> suit votre système : sous Linux, choisir un autre micro ou haut-parleur par défaut dans les réglages du son de votre bureau déplace tout de suite un appel qui utilise celui du système. Un appel sur un périphérique que vous avez nommé, dans Sioul ou dans le site, y reste.</p>
+<p>Quand un périphérique ne peut pas s’ouvrir, parce qu’un autre programme le tient ou qu’il est débranché, la ligne au-dessus du site le dit, et l’appel garde le périphérique qu’il avait.</p>
+<p><strong>Partager dans l’appel</strong> vous laisse choisir tout un écran, une fenêtre, ou rien. Quand un site demande le micro alors qu’il est coupé, la ligne d’état le dit, avec l’endroit où l’activer. L’endroit où vous êtes n’est jamais donné à aucun site.</p>
+<h2 id="downloads">Les fichiers qu’un site propose<a class="headerlink" href="#downloads" title="Permanent link">&para;</a></h2>
+<p>Sur un ordinateur, quand un site propose un fichier (un relevé, une facture, un formulaire), une carte s’ouvre par-dessus le site, ou par-dessus la fenêtre surgissante qui l’a proposé, et demande où va le fichier. Pendant ce temps, le fichier arrive dans le dossier privé de Sioul et y attend ; il ne va nulle part ailleurs avant que vous ayez dit où, et <strong>Annuler</strong> le supprime.</p>
+<ul>
+<li><strong>Le fichier</strong> : son nom, que vous pouvez changer ; sa taille quand le site la donne ; le site d’où il vient. Un programme (un installateur, un script) est dit comme tel, avec un mot de prudence : gardez-le seulement si vous faites confiance au site. Sioul n’en lance jamais, et n’en range jamais dans Notes, Papiers ou Courrier.</li>
+<li><strong>Où</strong>, un endroit parmi cinq, chacun disant où il va ou pourquoi il ne peut pas prendre ce fichier :<ul>
+<li><strong>Téléchargements</strong> : le dossier Téléchargements de votre système.</li>
+<li><strong>Un dossier que je choisis…</strong> : la fenêtre « Enregistrer sous » de votre système, pour le dossier et le nom.</li>
+<li><strong>Notes</strong> : le dossier où vont les nouvelles notes, pour ce que Notes affiche : images, PDF, sons, textes et documents bureautiques. Le fichier s’affiche dans <a href="notes.html#pictures-pdfs-and-sounds">Notes</a> et se lie comme toute note.</li>
+<li><strong>Papiers</strong> : le dossier des papiers, et un papier créé aussitôt, avec un titre et un type devinés d’après le nom du fichier. Si vous êtes encore sur la page Sites, <a href="papers.html">sa fiche</a> s’ouvre pour les corriger ; la fermer garde le papier.</li>
+<li><strong>Courrier</strong> : là où arrivent les scans, comme un courrier reçu ; il est lu d’ici une minute là où cet ordinateur lit les scans. Des PDF et des images seulement.</li>
+</ul>
+</li>
+<li><strong>Enregistrer</strong>, ou <strong>Annuler</strong> : ce qui est arrivé est supprimé.</li>
+</ul>
+<p>Au clavier, les flèches déplacent le choix entre les endroits, et Entrée sur un endroit y enregistre.</p>
+<p>L’endroit choisi en dernier pour un site est proposé en premier la fois suivante : les relevés d’une banque qui vont toujours dans Papiers prennent un seul appui. Plusieurs fichiers à la fois sont demandés l’un après l’autre ; trois d’un même site attendent au plus, et un site qui propose sans cesse des fichiers peut être refusé en entier, jusqu’à ce que vous le fermiez ou le rechargiez. Un fichier proposé pendant que vous êtes sur une autre page attend dans Sites, et la ligne d’état le dit.</p>
+<p>Pendant qu’un fichier arrive, la ligne d’état le dit. Une fois là, une notification le nomme, avec <strong>Ouvrir</strong> et <strong>Afficher dans son dossier</strong> pour les dossiers de votre système ; pour Notes, Papiers et Courrier, elle l’ouvre là, dans Sioul. Un fichier qui échoue ou s’interrompt a sa notification aussi, et rien d’à moitié écrit ne reste nulle part. Un endroit qui ne peut pas prendre un fichier une fois arrivé (un disque plein, un dossier fermé) redemande où il va. Un nom déjà pris reçoit un numéro (« relevé (2).pdf ») : aucun fichier n’est jamais remplacé.</p>
+<!-- colour: the sites' colours (docs/colour.md). -->
+<h2 id="colours">Les couleurs<a class="headerlink" href="#colours" title="Permanent link">&para;</a></h2>
+<p>Un écran plus large que sRGB, comme en ont beaucoup d’ordinateurs portables pour la photo et certains moniteurs, rend les couleurs des sites plus criardes que leurs auteurs ne l’ont voulu : un vert sort plus saturé, un rouge plus éclatant. Sur un ordinateur, Sioul montre chaque site dans les couleurs propres à votre écran, lues dans son profil de couleurs, et peut adoucir encore les couleurs vives.</p>
+<ul>
+<li><strong>Couleurs adaptées à l’écran</strong>, dans le ⚙ de cette page (sous la liste des sites, après <strong>Sites courants</strong>) : activé tant que vous ne le désactivez pas. Sous Linux avec X11, Sioul convertit les sites vers le profil que votre bureau publie pour chaque écran (avec colord, <code>xiccd</code> ou le service de couleurs de KDE), et suit une fenêtre qui passe sur un autre écran. Sous Wayland et sous macOS, votre bureau adapte lui-même les couleurs, et Sioul le laisse faire, pour que rien ne soit converti deux fois. La phrase sous le réglage dit lequel.</li>
+<li><strong>Couleurs plus calmes sur les sites</strong>, juste dessous : Non, Un peu, Davantage. Les couleurs vives sont adoucies, leur clarté et leur teinte gardées ; les gris, les teintes douces et les visages bougent à peine. Cela marche sur tout ordinateur, avec ou sans profil.</li>
+<li>Les deux changent aussitôt tous les sites ouverts, leurs fenêtres surgissantes aussi, sans rien recharger. La fenêtre de Sioul autour des sites garde ses couleurs.</li>
+</ul>
+<h2 id="security-keys">Les clés de sécurité<a class="headerlink" href="#security-keys" title="Permanent link">&para;</a></h2>
+<p>Quand un site demande votre clé de sécurité (une YubiKey ou une autre clé FIDO2, pour se connecter à GitHub, Google ou Proton), la boîte de dialogue propre à Sioul nomme le site qui la demande, vous laisse choisir parmi les comptes de la clé quand elle en garde plusieurs, demande son code PIN quand elle en a un (ou un nouveau, quand la clé le demande), dit quand la toucher, et dit en mots simples pourquoi cela a échoué (clé non enregistrée, code PIN bloqué, trop tard), avec <strong>Réessayer</strong>. Les clés d’accès gardées sur la clé fonctionnent. Celles gardées dans un téléphone ou dans le système ne fonctionnent pas, sous Linux et macOS ; sous Windows, la boîte de dialogue de Windows prend la clé.</p>
+<h2 id="logins-from-bitwarden">Les identifiants de Bitwarden<a class="headerlink" href="#logins-from-bitwarden" title="Permanent link">&para;</a></h2>
+<p>Sioul remplit les identifiants depuis votre coffre Bitwarden, lu par Sioul lui-même : rien d’autre à installer.</p>
+<ol>
+<li>Dans Comptes ▸ Vos comptes, tout en haut, sous <strong>Gestionnaire de mots de passe</strong> (<a href="accounts.html#your-password-manager">Comptes</a>) : l’adresse de votre compte Bitwarden, et son serveur quand ce n’est pas bitwarden.com (bitwarden.eu, ou le vôtre, Vaultwarden aussi), puis <strong>Ajouter votre compte Bitwarden</strong>. Il se règle une seule fois, pour toute l’application, sur cette seule fiche ; un identifiant demandé ici avant cela le dit, avec <strong>Ajouter votre compte Bitwarden</strong>, qui ouvre la fiche.</li>
+<li>Sur la page de connexion d’un site, <strong>Remplir l’identifiant</strong> (sur un téléphone, <strong>Remplir depuis Bitwarden</strong> dans le menu au-dessus du site : <a href="#on-a-phone-or-a-tablet">Sur un téléphone ou une tablette</a>).</li>
+<li>La première fois dans une session, ouvrez le coffre : avec <strong>votre clé de sécurité</strong> seule (quand Bitwarden la connaît comme clé d’accès utilisée pour le chiffrement), ou avec votre mot de passe principal, puis la deuxième étape que demande votre compte (une clé de sécurité, le code d’une application d’authentification, un code par courriel, le code d’une YubiKey, un code de récupération). Duo ne peut pas servir ici. Le coffre reste ensuite ouvert jusqu’à ce que vous le verrouilliez, qu’il soit resté sans usage le temps que vous avez choisi, ou que Sioul se ferme.</li>
+<li>Pour le verrouiller, dans la même fiche : <strong>Bitwarden sur cet appareil</strong> dit s’il est ouvert, avec <strong>Verrouiller</strong>, ou verrouillé, avec <strong>Déverrouiller</strong> ; <strong>Verrouiller Bitwarden</strong> le verrouille après un temps sans usage (l’ouvrir, un identifiant cherché ou rempli), de cinq minutes à quatre heures, comme les applications de Bitwarden. Tant que vous n’avez pas choisi, il reste ouvert jusqu’à la fermeture de Sioul.</li>
+</ol>
+<p>Sioul remplit tout de suite l’identifiant fait pour l’adresse même qui est devant vous (le même hôte, avec ou sans « www. »), quand c’est le seul du site, ou l’identifiant que vous avez choisi en dernier à cette adresse. Quand un site a plusieurs identifiants, ou aucun, ou que son seul identifiant a été fait pour une autre adresse du même site, la liste de vos identifiants s’ouvre ; une fois choisi là, cet identifiant est rempli tout de suite à cette adresse la fois suivante. <strong>Choisir un identifiant…</strong>, dans le menu du site ouvert (⋮), ouvre la liste à tout moment. Sa première ligne dit dans quel site l’identifiant sera rempli. Un identifiant fait pour une autre adresse n’est rempli que si vous le choisissez, et la liste dit pour quelle adresse il a été fait, pour qu’un site qui en imite un autre se remarque. Deux champs trouvent les identifiants, chacun facultatif, les deux ensemble quand les deux sont remplis :</p>
+<ul>
+<li><strong>Site</strong> : le domaine du site pour commencer, sa propre adresse en premier. Changez-le pour une connexion sur un autre site (accounts.google.com, pour un site qui se connecte avec Google), ou tapez des mots : « ameli » trouve ameli.fr et assure.ameli.fr, pas camelia.com ; un identifiant sans site se trouve par son nom. Jamais par un nom d’utilisateur : « gmail » trouve les identifiants de Gmail, pas tous ceux qui ont une adresse Gmail.</li>
+<li><strong>Nom d’utilisateur</strong> : n’importe quelle partie, seul ou avec un site.</li>
+</ul>
+<p>L’identifiant choisi en dernier sur un site vient en premier la fois suivante, son domaine dans Site quand il a été fait pour un autre. Tab passe d’un champ à l’autre, Entrée prend le premier identifiant (ou celui où vous êtes allé avec les flèches), Échap ferme.</p>
+<p>Pour le mot de passe d’un compte de courriel (<strong>Mot de passe…</strong> ▸ <strong>Depuis Bitwarden…</strong>, dans la page Comptes), Nom d’utilisateur porte le nom avec lequel le compte se connecte (son adresse, le plus souvent) et Site est vide au départ : l’adresse d’un serveur de courriel (imap.gmail.com) est rarement celle où votre fournisseur garde l’identifiant (accounts.google.com). Les identifiants faits pour le domaine même de l’adresse sont listés aussi, quel que soit leur nom d’utilisateur : l’identifiant de votre fournisseur gardé sous un numéro de client ou une autre adresse est trouvé quand même, après ceux dont le nom d’utilisateur est l’adresse. Un téléphone prend les mots de passe de cette façon aussi ; son coffre s’ouvre avec votre mot de passe principal et un code, car Sioul ne peut pas demander de clé de sécurité sur Android (<a href="accounts.html#your-password-manager">Comptes</a>).</p>
+<p>Sur une page qui demande un code à usage unique, <strong>Remplir l’identifiant</strong> écrit le code que donne en ce moment le secret gardé dans votre coffre.</p>
+<p>Votre mot de passe principal et vos clés ne sont jamais gardés. Les identifiants restent en mémoire tant que le coffre est ouvert, et la quittent quand il se verrouille. Rien n’est jamais écrit dans votre coffre.</p>
+<h2 id="where-it-is-kept">Où c’est gardé<a class="headerlink" href="#where-it-is-kept" title="Permanent link">&para;</a></h2>
+<p>L’adresse et les choix de chaque site sont dans les réglages de Sioul. Les cookies et les fichiers des sites vivent dans un profil de navigateur propre à Sioul, à part de votre navigateur habituel. Leurs notifications attendent dans le dossier d’état de Sioul jusqu’à ce que vous regardiez.</p>
+<p>Quand Sioul se ferme, il ferme chaque site comme un navigateur ferme ses onglets : un site qui garde votre connexion dans la page ouverte, comme Discord, la retrouve la fois suivante.</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Ce à quoi sert un site</strong> (⋮ ▸ <strong>Pour</strong> : travail, vos démarches, loisirs, ou plusieurs) décide des heures où il vient en avant (<a href="hours.html">Les heures</a>). Si vous ne dites rien, il suit son type : les messageries sécurisées sont vos démarches ; les discussions, les réseaux sociaux et les rencontres sont des loisirs.</li>
+<li><strong>Les personnes de vos listes</strong> : quand la notification d’une discussion nomme quelqu’un que vos contacts connaissent, la ligne de cette personne dans <a href="notifications.html#by-person">Ce qui vous joint</a> peut la retenir plus longtemps, jamais moins : les notifications de discussion d’une personne bloquée ne viennent jamais.</li>
+<li><strong>Une limite par jour pour les discussions</strong>, sur la page <a href="health.html#chats">Santé</a> : une fois les minutes choisies écoulées, les discussions sont couvertes et silencieuses pendant le temps choisi.</li>
+<li><strong>Lier à…</strong> lie un site à une tâche, une note, un contact ou un projet ; le lien ouvre le site.</li>
+<li><strong>Les fenêtres surgissantes</strong>, comme une fenêtre de connexion ou celle d’un appel, s’ouvrent dans une fenêtre à elles, avec les droits du site qui les a ouvertes.</li>
+<li><strong>Un seul profil pour tous les sites</strong> : chaque site garde sa propre connexion, mais deux comptes du même service (deux numéros WhatsApp) ne peuvent pas être ouverts côte à côte.</li>
+<li><strong>Vos sites épinglés voyagent avec vos réglages</strong>, chaque site à part : deux sites épinglés sur deux appareils au même moment restent tous les deux. Tant que l’un de vos appareils tourne encore sur un Sioul plus ancien, ils voyagent en une seule liste, et seule la liste la plus récente est gardée (<a href="sharing.html#devices-on-different-versions">Des appareils sur des versions différentes de Sioul</a>).</li>
+<li><strong>Votre propre liste de sites courants</strong> : la liste est un simple fichier (<code>sites.json</code>) que chacun peut corriger sans reconstruire Sioul ; une copie dans <code>~/.local/share/sioul/presets/</code> est prise quand elle est plus récente que celle de Sioul. Voir <a href="https://sioul.aurelienpierre.com/dev/sites.html#presets">les notes des développeurs, « Presets » (en anglais)</a>.</li>
+<li><strong>Les limites</strong> : se connecter avec Google à l’intérieur d’un site peut être refusé, car Google bloque les connexions dans les navigateurs qu’il prend pour des navigateurs intégrés ; un appel ne peut pas passer en plein écran. Ce qui a été essayé, et avec quels sites : <a href="compatibility.html#sites">Fonctionne avec</a>.</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Les organismes qui ont mis leur courrier sur leur propre site ont reporté sur les personnes le travail de le suivre : un espace personnel non consulté à temps expose à une « rupture des droits » (Défenseur des droits 2022), et se souvenir de mots de passe et recopier des codes est « une charge très lourde, voire impossible » pour certaines personnes (WCAG 2.2, critère 3.3.8). Chaque site se connecte donc une fois, Bitwarden remplit sa connexion quand vous le demandez, et ses nouvelles attendent vos heures, dites en une ligne sur le Porche.</p>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constat 37.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p><strong>Des notifications pour vos heures, et les organismes prêts à épingler.</strong> Les applications qui réunissent des services web dans une fenêtre, et un navigateur avec des conteneurs, comparés. Aucune autre documentation ne décrit des notifications retenues jusqu’à vos heures puis données ensemble à heures fixes : Ferdium et Rambox les coupent selon un horaire, Wavebox pendant un temps fixé. Sioul a les espaces sécurisés des banques, des assurances et des organismes publics prêts à épingler pour la France, le Canada et les États-Unis ; il remplit les identifiants de Bitwarden sans rien à installer ; sa propre boîte de dialogue demande le code PIN d’une clé de sécurité sous Linux, là où Electron, sur lequel Ferdium et Rambox sont construits, refuse une telle demande ; et il garde vos sites à jour entre vos ordinateurs sans compte chez une entreprise. D’autres font plus ailleurs : ils ouvrent deux comptes d’un même service côte à côte, prennent les extensions de navigateur et les bloqueurs de publicité, et sur Android Sioul montre vos sites sans leurs notifications.</p>
+<p>En octobre 2026, d’après la documentation de chaque application.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Au quotidien</label><label for="__tabbed_1_2">Technique</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Ferdium</th>
+<th>Rambox</th>
+<th>Shift</th>
+<th>Wavebox</th>
+<th>Firefox + conteneurs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Notifications retenues pour vos heures, puis données ensemble à heures fixes</td>
+<td>✓</td>
+<td>en partie¹</td>
+<td>en partie²</td>
+<td>✗³</td>
+<td>en partie⁴</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Les espaces sécurisés des banques, des assurances et des organismes publics, prêts à épingler</td>
+<td>✓⁵</td>
+<td>✗⁶</td>
+<td>✗⁶</td>
+<td>?</td>
+<td>?</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Une liste toute faite de services à épingler</td>
+<td>✓⁷</td>
+<td>✓⁷</td>
+<td>✓⁷</td>
+<td>✓⁷</td>
+<td>✓⁷</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Micro, caméra et partage de l’écran permis site par site</td>
+<td>✓</td>
+<td>en partie⁸</td>
+<td>en partie⁸</td>
+<td>✓</td>
+<td>✓⁹</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Deux comptes d’un même service, côte à côte</td>
+<td>✗¹⁰</td>
+<td>✓</td>
+<td>✓¹¹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Extensions de navigateur, blocage des publicités</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓¹¹</td>
+<td>✓</td>
+<td>✓¹²</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Sur Android</td>
+<td>en partie¹³</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>en partie¹⁴</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Une plage « ne pas déranger » chaque jour, d’une heure à une autre ; pas de regroupement à heures fixes.</li>
+<li>Des heures de travail pour chaque espace de travail, en dehors desquelles ses notifications sont coupées, et un mode Focus ; pas de regroupement à heures fixes.</li>
+<li>Des notifications permises ou bloquées application par application.</li>
+<li>Un mode Focus pendant un temps fixé, par groupe d’applications.</li>
+<li>Pour la France, le Canada (avec le Québec) et les États-Unis ; ailleurs, ajoutez les vôtres à la main.</li>
+<li>Aucun parmi ses services tout faits ; n’importe quel site peut s’ajouter à la main.</li>
+<li>Sioul environ 400 ; Ferdium 441 et Rambox 782, comptés dans leurs listes ; Wavebox plus de 2 500 et Shift 4 500, d’après eux.</li>
+<li>Les notifications et le son service par service, mais pas de réglage de la caméra ni du micro service par service (Rambox les permet pour toute l’application, dans les réglages du système).</li>
+<li>La caméra et le micro, site par site.</li>
+<li>Un seul profil de navigateur garde tous les sites : chacun garde sa propre connexion, mais pas deux comptes du même service.</li>
+<li>Avec la formule Pro.</li>
+<li>N’importe quelle extension de Chrome ; pas de bloqueur de publicité à lui.</li>
+<li>Vos sites, ajoutés et modifiés là aussi, s’ouvrent dans Sioul là où la vue web de l’appareil peut les porter, sinon dans son navigateur ; sans leurs notifications, ni clé de sécurité, ni caméra, ni micro pour l’instant.</li>
+<li>Firefox tourne sous Android et iOS ; ses conteneurs non.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Ferdium</th>
+<th>Rambox</th>
+<th>Shift</th>
+<th>Wavebox</th>
+<th>Firefox + conteneurs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Une clé de sécurité (FIDO2) avec son code PIN, dans les sites</td>
+<td>✓¹</td>
+<td>en partie²</td>
+<td>en partie³</td>
+<td>en partie⁴</td>
+<td>✓⁵</td>
+<td>✓⁶</td>
+</tr>
+<tr>
+<td>Identifiants remplis depuis Bitwarden</td>
+<td>✓⁷</td>
+<td>✗⁸</td>
+<td>✓⁹</td>
+<td>✓¹⁰</td>
+<td>✓¹⁰</td>
+<td>✓¹⁰</td>
+</tr>
+<tr>
+<td>Vos sites sur vos autres ordinateurs, sans compte chez une entreprise</td>
+<td>✓¹¹</td>
+<td>✓¹²</td>
+<td>✗¹³</td>
+<td>✗¹³</td>
+<td>✗¹³</td>
+<td>✗¹⁴</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓ GPL-3.0+</td>
+<td>✓ Apache-2.0</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓ MPL-2.0</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>La boîte de dialogue propre à Sioul sous Linux et macOS, avec le code PIN de la clé ; sous Windows, la boîte de dialogue de Windows. Attendu avec GitHub, Google, Proton et Bitwarden (<a href="compatibility.html#sites">Fonctionne avec</a>).</li>
+<li>Electron, sur lequel Ferdium est construit, refuse une demande quand la clé demande son code PIN. Ferdium a ajouté une autre bibliothèque pour les clés d’accès sous Linux dans sa version 7.2.0 ; un signalement ouvert dit qu’une clé FIDO2 ne connecte pas à Microsoft Teams là.</li>
+<li>Son aide dit que les clés de sécurité marchent sous Windows, pas entièrement sous macOS ni sur certains systèmes Linux.</li>
+<li>Pour l’authentification unique, sous Windows seulement ; décrite comme ne marchant pas en deuxième étape.</li>
+<li>« Exactement comme dans n’importe quel autre navigateur » ; le code PIN de la clé n’est pas mentionné.</li>
+<li>Les clés FIDO2 USB sous macOS et Linux depuis Firefox 114, avec leur code PIN.</li>
+<li>Lu par Sioul lui-même, rien à installer, jamais écrit ; le coffre s’ouvre aussi avec votre seule clé de sécurité.</li>
+<li>Ses responsables l’ont refusé comme hors de son but.</li>
+<li>Par l’extension de Bitwarden, avec la formule Pro.</li>
+<li>Par l’extension de Bitwarden.</li>
+<li>Scellés, à travers un dossier que transporte votre propre application de synchronisation.</li>
+<li>Avec le serveur de Ferdium, que vous faites tourner vous-même.</li>
+<li>Avec un compte chez Rambox, Shift ou Wavebox.</li>
+<li>Avec un compte Mozilla.</li>
+</ol>
+</div>
+</div>
+</div>
+<p><strong>Les autres applications.</strong> Franz (Windows, macOS, Linux) marche comme Ferdium et Rambox : chaque service dans un conteneur à lui, environ 75 services tout faits, le remplissage par 1Password avec sa formule Pro, un interrupteur qui coupe tous les services, et pas d’heures pour les notifications. Station n’a plus de site pour son produit ; sa dernière version stable date du 1er décembre 2024. Choisir la caméra, le micro et le haut-parleur des appels, et les changer pendant un appel, ce que fait Sioul, est laissé hors des tableaux : la documentation des autres applications ne dit pas comment elles le font.</p>
+<details class="info">
+<summary>Sources (en anglais)</summary>
+<ul>
+<li>Ferdium : sa page d’accueil, <a href="https://ferdium.org/">https://ferdium.org/</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : questions et réponses, <a href="https://ferdium.org/faq">https://ferdium.org/faq</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : les chaînes anglaises de son interface (version 7.2.3), <a href="https://github.com/ferdium/ferdium-app/blob/develop/src/i18n/locales/en-US.json">https://github.com/ferdium/ferdium-app/blob/develop/src/i18n/locales/en-US.json</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : ses services tout faits (recettes), <a href="https://github.com/ferdium/ferdium-recipes/tree/main/recipes">https://github.com/ferdium/ferdium-recipes/tree/main/recipes</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : la version 7.2.0, <a href="https://github.com/ferdium/ferdium-app/releases/tag/v7.2.0">https://github.com/ferdium/ferdium-app/releases/tag/v7.2.0</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : ticket 2539, une clé FIDO2 et Microsoft Teams sous Linux, <a href="https://github.com/ferdium/ferdium-app/issues/2539">https://github.com/ferdium/ferdium-app/issues/2539</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : ticket 1468, Bitwarden, refusé comme hors de son but, <a href="https://github.com/ferdium/ferdium-app/issues/1468">https://github.com/ferdium/ferdium-app/issues/1468</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : ticket 135, les extensions de navigateur, <a href="https://github.com/ferdium/ferdium-app/issues/135">https://github.com/ferdium/ferdium-app/issues/135</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : son serveur, <a href="https://github.com/ferdium/ferdium-server">https://github.com/ferdium/ferdium-server</a>, lu le 8 octobre 2026.</li>
+<li>Ferdium : son code et sa licence, <a href="https://github.com/ferdium/ferdium-app">https://github.com/ferdium/ferdium-app</a>, lu le 8 octobre 2026.</li>
+<li>Electron : demande de fusion 54355, une demande WebAuthn annulée quand la clé demande son code PIN (fusionnée le 25 septembre 2026), <a href="https://github.com/electron/electron/pull/54355">https://github.com/electron/electron/pull/54355</a>, lu le 8 octobre 2026.</li>
+<li>Rambox : les fonctions, <a href="https://rambox.app/features/">https://rambox.app/features/</a>, lu le 8 octobre 2026.</li>
+<li>Rambox : les prix, <a href="https://rambox.app/pricing/">https://rambox.app/pricing/</a>, lu le 8 octobre 2026.</li>
+<li>Rambox : sa liste d’applications, <a href="https://rambox.app/apps/">https://rambox.app/apps/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : profils et sessions, <a href="https://support.rambox.app/support/solutions/articles/42000094794-profiles-session-management">https://support.rambox.app/support/solutions/articles/42000094794-profiles-session-management</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : les espaces de travail, <a href="https://support.rambox.app/support/solutions/articles/42000027659-how-to-create-and-configure-workspaces-">https://support.rambox.app/support/solutions/articles/42000027659-how-to-create-and-configure-workspaces-</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : le mode Focus, <a href="https://support.rambox.app/support/solutions/articles/42000027999-focus-mode">https://support.rambox.app/support/solutions/articles/42000027999-focus-mode</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : clés d’accès et authentification à deux facteurs, <a href="https://support.rambox.app/support/solutions/articles/42000110024-passkeys-and-two-factor-authentication-2fa-doesn-t-work-">https://support.rambox.app/support/solutions/articles/42000110024-passkeys-and-two-factor-authentication-2fa-doesn-t-work-</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : les extensions, <a href="https://support.rambox.app/support/solutions/articles/42000092789-extensions-how-to-add-and-configure-them">https://support.rambox.app/support/solutions/articles/42000092789-extensions-how-to-add-and-configure-them</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : partager sa caméra, son micro ou son écran, <a href="https://support.rambox.app/support/solutions/articles/42000093043-issues-sharing-your-camera-microphone-or-screen-">https://support.rambox.app/support/solutions/articles/42000093043-issues-sharing-your-camera-microphone-or-screen-</a>, lu le 8 octobre 2026.</li>
+<li>Rambox : questions et réponses, <a href="https://rambox.app/faqs/">https://rambox.app/faqs/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Rambox : comment marche Rambox, <a href="https://support.rambox.app/support/solutions/articles/42000081279-how-does-rambox-work-">https://support.rambox.app/support/solutions/articles/42000081279-how-does-rambox-work-</a>, lu le 8 octobre 2026.</li>
+<li>Rambox : son contrat de licence, <a href="https://rambox.app/eula/">https://rambox.app/eula/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : cookies et partitions, <a href="https://support.shift.com/hc/en-us/articles/39174004970004-How-Cookies-and-Partitions-are-Handled-in-Shift">https://support.shift.com/hc/en-us/articles/39174004970004-How-Cookies-and-Partitions-are-Handled-in-Shift</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : plusieurs comptes, <a href="https://support.shift.com/hc/en-us/articles/39236976528916-How-to-Log-Into-Multiple-Accounts-in-Shift">https://support.shift.com/hc/en-us/articles/39236976528916-How-to-Log-Into-Multiple-Accounts-in-Shift</a>, lu le 8 octobre 2026.</li>
+<li>Shift : ses applications, <a href="https://shift.com/apps/">https://shift.com/apps/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : les notifications, <a href="https://support.shift.com/hc/en-us/articles/39195849411220-Managing-notifications-in-Shift-Browser">https://support.shift.com/hc/en-us/articles/39195849411220-Managing-notifications-in-Shift-Browser</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : authentification à deux facteurs et authentification unique, <a href="https://support.shift.com/hc/en-us/articles/39170248336020-Using-2FA-and-SSO-in-Shift">https://support.shift.com/hc/en-us/articles/39170248336020-Using-2FA-and-SSO-in-Shift</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : les extensions, <a href="https://support.shift.com/hc/en-us/articles/28587706143252-How-to-add-extensions-in-Shift">https://support.shift.com/hc/en-us/articles/28587706143252-How-to-add-extensions-in-Shift</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : le module Blocker, <a href="https://support.shift.com/hc/en-us/articles/45561439081748-All-about-Shift-Browser-s-Blocker-Add-on">https://support.shift.com/hc/en-us/articles/45561439081748-All-about-Shift-Browser-s-Blocker-Add-on</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : les permissions de la caméra, du micro et du partage de l’écran, <a href="https://support.shift.com/hc/en-us/articles/39167776055316-How-to-Fix-Camera-Microphone-and-Screen-Sharing-Permissions">https://support.shift.com/hc/en-us/articles/39167776055316-How-to-Fix-Camera-Microphone-and-Screen-Sharing-Permissions</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : les réglages de synchronisation, <a href="https://support.shift.com/hc/en-us/articles/35017689014676-How-to-manage-your-Sync-settings-in-Shift-Browser">https://support.shift.com/hc/en-us/articles/35017689014676-How-to-manage-your-Sync-settings-in-Shift-Browser</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Shift : sur un téléphone ou une tablette, <a href="https://support.shift.com/hc/en-us/articles/38736611711380-Is-Shift-available-on-mobile-or-tablet">https://support.shift.com/hc/en-us/articles/38736611711380-Is-Shift-available-on-mobile-or-tablet</a>, lu le 8 octobre 2026.</li>
+<li>Shift : les prix, <a href="https://shift.com/pricing/">https://shift.com/pricing/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : les fonctions, <a href="https://wavebox.io/features">https://wavebox.io/features</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : les prix, <a href="https://wavebox.io/pricing">https://wavebox.io/pricing</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : le mode Focus, <a href="https://hub.wavebox.io/focus-mode/">https://hub.wavebox.io/focus-mode/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : les clés d’accès, <a href="https://hub.wavebox.io/passkeys/">https://hub.wavebox.io/passkeys/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : les gestionnaires de mots de passe, <a href="https://hub.wavebox.io/password-manager/">https://hub.wavebox.io/password-manager/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : les permissions du micro et de la caméra, <a href="https://hub.wavebox.io/microphone-camera-permissions/">https://hub.wavebox.io/microphone-camera-permissions/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : la synchronisation du profil, <a href="https://hub.wavebox.io/profile-sync/">https://hub.wavebox.io/profile-sync/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : le bloqueur de publicités, <a href="https://hub.wavebox.io/ad-blocker/">https://hub.wavebox.io/ad-blocker/</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : le téléchargement, <a href="https://wavebox.io/download">https://wavebox.io/download</a>, lu le 8 octobre 2026.</li>
+<li>Wavebox : son ancien dépôt, sans fichier de licence, <a href="https://github.com/wavebox/waveboxapp">https://github.com/wavebox/waveboxapp</a>, lu le 8 octobre 2026.</li>
+<li>Firefox Multi-Account Containers : la page du module, <a href="https://addons.mozilla.org/en-US/firefox/addon/multi-account-containers/">https://addons.mozilla.org/en-US/firefox/addon/multi-account-containers/</a>, lu le 8 octobre 2026.</li>
+<li>Firefox Multi-Account Containers : ses détails par l’API des modules, <a href="https://addons.mozilla.org/api/v5/addons/addon/multi-account-containers/">https://addons.mozilla.org/api/v5/addons/addon/multi-account-containers/</a>, lu le 8 octobre 2026.</li>
+<li>Firefox : les politiques d’entreprise, les permissions, <a href="https://github.com/mozilla/policy-templates/blob/master/docs/index.md">https://github.com/mozilla/policy-templates/blob/master/docs/index.md</a>, lu le 8 octobre 2026.</li>
+<li>Firefox 114 : les notes de version (clés FIDO2 par USB), <a href="https://www.firefox.com/en-US/firefox/114.0/releasenotes/">https://www.firefox.com/en-US/firefox/114.0/releasenotes/</a>, lu le 8 octobre 2026.</li>
+<li>Bitwarden pour Firefox : la page du module, <a href="https://addons.mozilla.org/en-US/firefox/addon/bitwarden-password-manager/">https://addons.mozilla.org/en-US/firefox/addon/bitwarden-password-manager/</a>, lu le 8 octobre 2026.</li>
+<li>Firefox Multi-Account Containers : ses chaînes anglaises, <a href="https://github.com/mozilla-l10n/multi-account-containers-l10n/blob/main/en/messages.json">https://github.com/mozilla-l10n/multi-account-containers-l10n/blob/main/en/messages.json</a>, lu le 8 octobre 2026.</li>
+<li>Firefox : sous Android et iOS, <a href="https://www.mozilla.org/en-US/firefox/browsers/mobile/">https://www.mozilla.org/en-US/firefox/browsers/mobile/</a>, lu le 8 octobre 2026.</li>
+<li>Mozilla : les licences, <a href="https://www.mozilla.org/en-US/foundation/licensing/">https://www.mozilla.org/en-US/foundation/licensing/</a>, lu le 8 octobre 2026.</li>
+<li>Firefox : les fonctions, <a href="https://www.mozilla.org/en-US/firefox/features/">https://www.mozilla.org/en-US/firefox/features/</a>, lu le 8 octobre 2026.</li>
+<li>Franz : sa page d’accueil, <a href="https://meetfranz.com/">https://meetfranz.com/</a>, lu le 8 octobre 2026.</li>
+<li>Franz : les prix, <a href="https://meetfranz.com/pricing">https://meetfranz.com/pricing</a>, lu le 8 octobre 2026.</li>
+<li>Franz : les fonctions, <a href="https://meetfranz.com/features">https://meetfranz.com/features</a>, lu le 8 octobre 2026.</li>
+<li>Franz : son dépôt (Franz 5), <a href="https://github.com/meetfranz/franz">https://github.com/meetfranz/franz</a>, lu le 8 octobre 2026.</li>
+<li>Station : ses versions, <a href="https://github.com/getstation/desktop-app/releases">https://github.com/getstation/desktop-app/releases</a>, lu le 8 octobre 2026.</li>
+<li>Station : son dépôt, <a href="https://github.com/getstation/desktop-app">https://github.com/getstation/desktop-app</a>, lu le 8 octobre 2026.</li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Le navigateur</strong> : Qt WebEngine (Chromium). Chaque site vit dans un seul profil persistant propre à Sioul, <code>sioul-sites</code>, à part de votre navigateur habituel : ses cookies gardés, un cache disque de 512 Mo au plus, ses permissions enregistrées. Sioul ne pose pas de filtre de cookies à lui. L’agent utilisateur et les indications du client (« client hints ») taisent le nom de Qt, car certaines discussions et la connexion de Google refusent les navigateurs qu’elles prennent pour des navigateurs intégrés.</li>
+<li><strong>Les permissions</strong> : les notifications sont accordées à chaque site et recueillies par Sioul ; le presse-papiers, en lecture et en écriture, est accordé sauf si ⋮ ▸ <strong>Lecture du presse-papiers</strong> du site est coupé (allumé au départ), car Qt WebEngine ne demande qu’une permission pour les deux : coupé, le site ne peut ni lire ce que vous avez copié ailleurs, ni copier depuis sa page ; sur un ordinateur, ⋮ ▸ <strong>Le libérer après une heure caché, pour économiser la mémoire</strong> (coupé au départ ; pas proposé pour un site gardé ouvert pour en avoir des nouvelles) libère la page d’un site resté caché une heure, et elle se recharge quand vous l’ouvrez, en redemandant peut-être votre connexion ; le micro, la caméra et la capture de l’écran suivent les interrupteurs du site, et une demande faite quand ils sont coupés est refusée et dite dans la ligne d’état ; tout le reste (la position, les polices de l’ordinateur, le verrouillage du pointeur) est refusé.</li>
+<li><strong>Les adresses</strong> : un site ne s’épingle qu’à une adresse <code>https://</code> : Sioul refuse toute autre, car la connexion à un site ne doit jamais circuler en clair.</li>
+<li><strong>Les clés de sécurité</strong> : WebAuthn par la propre demande de Qt WebEngine (le code FIDO de Chromium, par USB HID). Sous Linux, cela marche avec un Qt WebEngine construit avec udev et les règles de systemd pour les clés, sans règle à ajouter ; le Flatpak a besoin de <code>--device=all</code>. Un script d’une ligne retire <code>PublicKeyCredential.getClientCapabilities()</code> de chaque page, car Qt 6.10 et 6.11 n’y répondent jamais (QTBUG-149575) et les sites attendraient sans fin. Sous Windows, la boîte de dialogue de Windows prend la clé.</li>
+<li><strong>Les couleurs</strong> : l’image de chaque site passe par un shader qui cherche chaque pixel dans une table faite pour l’écran : 33 × 33 × 33 entrées des valeurs linéaires de l’écran, puis sa courbe de tons en 1 024 entrées, en demi-flottants, faites avec Little CMS d’après le profil ICC de l’écran (les atomes X11 <code>_ICC_PROFILE</code>, attribués aux écrans grâce à colord) ; les couleurs plus calmes limitent doucement la chroma en OKLCh avant cela. À un code 8 bits près de la transformation de Little CMS elle-même. Le détail : <a href="https://sioul.aurelienpierre.com/dev/colour.html">colour.md</a>.</li>
+<li><strong>Les périphériques d’appel</strong> : un script tourne dans chaque page et chaque cadre d’un site. Pour chaque appel, il donne à la page une piste relais pour sa caméra et une pour son micro (le <code>MediaStreamTrackGenerator</code> de Chromium, nourri par le vrai périphérique au travers d’un <code>MediaStreamTrackProcessor</code>). Un changement remplace ce qui nourrit le relais, jamais les pistes de l’appel lui-même : le bouton muet du site, son indicateur de voix, ses effets et le raccrochage marchent toujours. Les périphériques sont demandés par leur nom, puisque les identifiants du navigateur sont propres à chaque site. Avant qu’un site ait eu droit à un périphérique, il n’en connaît pas les noms : l’appel passe au périphérique choisi juste après cette première permission, avant que la page le voie. Le haut-parleur est donné, par <code>setSinkId</code>, à chaque élément et chaque contexte audio par lesquels la page joue un son. Un site qui n’a droit ni au micro ni à la caméra ne reçoit jamais les noms. C’est vérifié avec les faux périphériques de Chromium, dans un bac à sable où aucune vraie caméra et aucun vrai micro ne peuvent s’ouvrir.</li>
+<li><strong>Les fichiers proposés</strong> : chaque demande de Qt WebEngine est acceptée aussitôt dans un dossier à elle du cache de Sioul (<code>~/.cache/sioul/downloads/</code>, à vous seul), sous son nom fait d’un seul nom de fichier simple : pas de séparateur, pas de « .. », pas de point au début, aucun caractère qu’un système de fichiers refuse, aucune marque qui retourne le texte de droite à gauche, aucun remplissage invisible, 120 caractères au plus, son extension gardée (et celle de son type quand il n’en avait pas). Il y attend votre réponse, jamais au-delà de ses limites (trois par site, 1 Go, 200 Mo laissés libres), et tout le dossier est vidé au démarrage de Sioul ; quitter annule ce qui arrive encore. Le moteur du navigateur commence lui-même chaque téléchargement comme un fichier caché de votre dossier Téléchargements, un instant (des millisecondes ; jusqu’à une demi-seconde quand un gros fichier vient de la même machine), puis le passe à Sioul : Sioul ne peut pas l’empêcher, et ne balaie jamais ce dossier, puisque d’autres navigateurs nomment leurs fichiers cachés de la même façon ; après un plantage ou une coupure de courant pendant cet instant, un tel fichier caché peut y rester. Placé, un fichier est vérifié par votre antivirus quand il y en a un, écrit à côté de sa place sous un nom caché, synchronisé, puis nommé par un lien qui échoue quand le nom est pris (ou créé neuf là où les liens ne se font pas), si bien qu’aucun fichier n’est jamais remplacé ; il reçoit la marque que votre système donne aux fichiers venus d’Internet. Quand il n’y a pas d’antivirus, ou que le fichier est plus gros que ce qu’il examine, la ligne d’état et la notification disent qu’il n’a pas été vérifié, et pourquoi. Papiers et Courrier le prennent par leurs propres entrées. La page d’une demande est lue une fois, quand elle est proposée. L’endroit choisi en dernier pour chaque site est gardé sur cet ordinateur, dans <code>~/.local/state/sioul/downloads.toml</code>. La fenêtre « Enregistrer sous » de votre système peut demander « Remplacer ? » d’elle-même : Sioul donne quand même un numéro au nom.</li>
+<li><strong>Les icônes</strong> : le <code>&lt;link rel="icon"&gt;</code> du site lui-même, le plus grand, sinon <code>/favicon.ico</code>, par HTTPS seulement, redirections comprises ; gardées une semaine dans <code>~/.cache/sioul/favicons/</code>.</li>
+<li><strong>Les notifications</strong> : gardées dans <code>~/.local/state/sioul/site-notices.toml</code>, les 200 plus récentes, 300 caractères chacune ; ce qui vous joint et quand suit <a href="notifications.html">Ce qui vous joint, et quand</a>.</li>
+<li><strong>Bitwarden, comme le font ses propres clients</strong> : la clé principale est faite à partir de votre mot de passe principal par PBKDF2-SHA256 ou Argon2id, comme le dit votre compte, les réglages du serveur tenus dans les bornes de Bitwarden lui-même (PBKDF2, de 5 000 à 2 000 000 d’itérations ; Argon2id, au moins 2 passes, de 16 à 1 024 Mio, de 1 à 16 voies), pour qu’un serveur ne puisse pas rendre votre mot de passe moins cher à deviner. La connexion envoie une empreinte du mot de passe, jamais le mot de passe. La clé de l’utilisateur s’ouvre par des clés étirées par HKDF ; chaque élément AES-256-CBC est vérifié par son HMAC-SHA256 avant que quoi que ce soit soit déchiffré, et les éléments des comptes plus récents sont lus aussi (COSE : XChaCha20-Poly1305, AES-256-GCM) ; la clé d’une organisation passe par votre clé RSA (RSA-OAEP).</li>
+<li><strong>Votre seule clé de sécurité</strong> ouvre le coffre par l’extension PRF de WebAuthn, salée comme les applications de Bitwarden la salent, qui ouvre la clé que Bitwarden garde pour cette clé d’accès ; la clé d’accès d’un autre compte Bitwarden est refusée. En deuxième étape, la clé répond à la propre page de clé de sécurité de Bitwarden, tenue invisible dans la boîte de dialogue, car une clé ne signe que pour l’adresse du coffre lui-même. Les codes à usage unique suivent RFC 6238 (SHA-1, SHA-256, SHA-512, et les cinq caractères de Steam).</li>
+<li><strong>Ce qui part vers Bitwarden</strong> : HTTPS seulement, et seulement la version du serveur, la préconnexion, la connexion, les options de la clé d’accès, le code par courriel quand vous choisissez cette étape, et le coffre lui-même (<code>/sync</code>). Rien n’écrit dans le coffre. Le mot de passe principal et les clés vivent en mémoire et sont effacés une fois lâchés ; le trousseau ne garde que le jeton « se souvenir de cet appareil » ; l’identifiant choisi en dernier pour chaque site est gardé par l’identifiant de son élément, sans aucun secret.</li>
+<li><strong>Le remplissage</strong> : l’identifiant passe comme des données dans un court script, jamais comme du code, et s’écrit dans le champ du mot de passe de la page et dans le champ du nom qui le précède, comme le ferait la frappe, ou dans le champ du code à usage unique. Un identifiant n’est rempli tout de suite que s’il est le seul du site et qu’il est fait pour l’adresse même de la page (son hôte et son port, avec ou sans « www. »), ou que vous l’y avez choisi en dernier. La page vérifie elle-même sa propre adresse avant que rien ne soit écrit : une page passée à un autre site entre-temps ne reçoit rien.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./health.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: La santé">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                La santé
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./bookmarks.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les signets">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les signets
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

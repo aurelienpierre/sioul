@@ -1,0 +1,6191 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Sioul adapts the demands of work, institutions and money to the person: mail, tasks and everyday admin planned around attention, energy, health and rest, on your own devices.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.1/dev/notes-folder.html">
+      
+      
+        <link rel="prev" href="./clients.html">
+      
+      
+        <link rel="next" href="./virtual-secretary.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>The notes folder - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-notes-folder" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">This is the guide of Sioul 0.5.1, published on 12 December 2026, as it was that day.
+      <a href="/">The guide of the version in development</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.1" rel="noopener">Download 0.5.1</a>
+  <label class="sioul-version__choice" hidden>Guide for
+    <select data-sioul-versions data-lang="en"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The notes folder
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light colours"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light colours" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark colours"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark colours" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Colours as the system has them"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Colours as the system has them" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Go to repository" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  About Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why Sioul works this way
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is built
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Built on research, and on refusals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul's words
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What do you want to do?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window and signing in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Going further
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A second device
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul for…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul for…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Consultants and freelancers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Co-working
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Beauticians
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Craftsmen and artists
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health professionals
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The window
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  The window
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contacts and the map
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time and invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets and bank accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers and letters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules: what Sioul does when something happens
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Across Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Across Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hours: work, your admin, leisure, meals, sleep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pauses: Free time and Pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Calls: who may ring, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts: read and sent from your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ties: the chain from any thing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing between your devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Using an AI agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What is built, and how far it was tried
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How Sioul is tested
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Works with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your admin stays usable without Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every app that reads what you keep
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy and security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A security plan you can live with
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health data and a certified host
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For technical readers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers: the design notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Privacy policy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Terms of use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Support Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./start-here.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A map of the code
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rust.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qt-quick.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Qt Quick and QML
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./cxx-qt.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The bridge: CXX-Qt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./fluent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Strings: Fluent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./translating.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Translating the website
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android-basics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android, the basics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./end-to-end.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A feature, end to end
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Design
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./design.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the research says
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./roadmap.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Research
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Research
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The research notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Starting and keeping up with tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/done-for-the-day.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Done for today
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/life-admin.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Life admin, beyond tasks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wearables.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One's own watch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/platform.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google, security keys, GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/bundling.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bitwarden, antivirus, sounds, weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/capacity-budget.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A day's capacity
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/wellbeing-gain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Well-being gain as a budget
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/time-estimation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  How long things take
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/meal-prompts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Meals, naps and sleep prompts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/emergency-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pause for overwhelming moments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/global-pause.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Free time, the good moment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/call-screening.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Screening phone calls
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-chats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats on Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/sms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts and notifications on the computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-providers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android's providers and DAVx⁵
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The spam filter's evidence
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/openpgp-card.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpenPGP on a security key
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Devices of calls in sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/secure-mailboxes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure mailboxes and their record
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/agendas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Parents, children and two homes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/availability-sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sharing one's availability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Budgets from one income to the next
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/money-ledger.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money movements, fees and payouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The persons one does admin for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/mail-topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sorting mail by topic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/link-graph.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The chain of ties
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/android-holding.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holding other apps' notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/devices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A device for each part of life
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/invoicing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Invoices: the law and the standard
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research/calendar-contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An event's contact and categories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Building
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./building.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building and running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./android.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Android
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./architecture.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./i18n.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Languages
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./words.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The words Sioul looks for
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./qml.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QML files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Mail
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Porch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./spam-filter.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your own spam filter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./topics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail topics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./client.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mail, contacts, calendars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./servers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What Sioul asks of a server
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./persons.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Persons
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Clients and their files
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="notes-folder.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The notes folder
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-set-and-when-there-is-none" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it is set, and when there is none
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where it is set, and when there is none">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-blank-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A blank profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The manifest
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#its-first-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Its first name
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#routes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Routes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#routes-that-make-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Routes that make tasks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-the-standards" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the standards
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-lives-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What lives where
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What lives where">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The places
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-move-and-what-makes-each-step-safe-to-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The move, and what makes each step safe to stop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-take-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The take-out
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-they-travel-afterwards" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How they travel afterwards
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The guard
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trying-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trying it
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./virtual-secretary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Virtual Secretary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks and time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tasks and time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tasks, notes, links, focus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./capacity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What a day holds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The two pauses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./attention.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What reaches you, and when
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Notifications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./do-not-disturb.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Do not disturb
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reviews.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The end of the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./areas.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Areas and hours
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reminders.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reminders
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projects, time, invoices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sounds.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sounds
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and papers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and papers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accounting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Papers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Supplies
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Elsewhere
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Elsewhere
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./formats.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Formats and the way out
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Compatibility
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./extensions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./google.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Google
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./microsoft.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Microsoft
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./github.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GitHub
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bookmarks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./colour.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Colours on the screen
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Health
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./database.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several devices
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./store.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The sealed store
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Texts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mcp.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI agents (MCP)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-set-and-when-there-is-none" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it is set, and when there is none
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Where it is set, and when there is none">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On a phone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-blank-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A blank profile
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The manifest
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#its-first-name" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Its first name
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#routes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Routes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#routes-that-make-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Routes that make tasks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-the-standards" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the standards
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-lives-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What lives where
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What lives where">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The places
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-move-and-what-makes-each-step-safe-to-stop" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The move, and what makes each step safe to stop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-take-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The take-out
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-they-travel-afterwards" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How they travel afterwards
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The guard
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trying-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Trying it
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="the-notes-folder">The notes folder<a class="headerlink" href="#the-notes-folder" title="Permanent link">&para;</a></h1>
+<p>Your notes folder is a folder of <strong>your own Markdown files</strong>: an Obsidian vault, the folder of Nextcloud Notes, a git repository, a folder of notes. The configuration names it with <code>case_store</code>, its first key, kept so that every configuration reads as before. Sioul links to the notes and never owns them: you, or an AI agent helping you, keep writing in your files as before.</p>
+<p>Sioul's own lists are plain files too: the projects (<code>sioul-projects.toml</code>, below), budgets and bank accounts (<code>sioul-budgets.toml</code>, <code>sioul-bank.toml</code>: <a href="accounting.html">accounting.md</a>), money movements (<code>sioul-movements.toml</code>), contracts (<code>sioul-contracts.toml</code>), the clients' profiles for invoices (<code>sioul-clients.toml</code>: <a href="projects.html#clients">projects.md</a>), the papers' list (<code>sioul-papers.toml</code>: <a href="papers.html">papers.md</a>) and the letters' list and texts. Every release before the move kept them at the root of the notes folder, with the papers' files in its <code>papers/</code> and the scanned letters in its <code>letters/</code>. Once a device has moved them (below, "What lives where"), they are in Sioul's data folder, the papers and letters in folders of their own, and the notes folder holds the person's notes alone.</p>
+<p>A project is any matter you follow: a tax return, a health-cover request, a bill to contest, or work for a client (<a href="projects.html">projects.md</a>). Its detailed record lives in your notes.</p>
+<h2 id="where-it-is-set-and-when-there-is-none">Where it is set, and when there is none<a class="headerlink" href="#where-it-is-set-and-when-there-is-none" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Set on the Notes page</strong>, the first row of its ⚙ ("The notes folder", the configuration's <code>case_store</code>), above "New notes go into". It is this device's own (<code>CONFIG_LOCAL</code> in the sharing): each device says where its copy is. Settings ▸ Sharing keeps one line saying which folder it is, since your notes travel from it, with a button to that row; every link to it by its key (<code>settings:case_store</code>, the Porch's own door, the sharing's line) opens it there (<code>settings::page_of</code>, <code>SettingDoor.qml</code>).</li>
+<li><strong>Its state</strong> (<code>Config::notes_folder</code>): ready (set, and it reads), unreadable (set, and <code>read_dir</code> fails: a drive not plugged in, a folder moved or renamed), or unset (none set; on a phone, its own <code>files/Notes</code> counts as set, and is made when missing: below, "On a phone"). The window holds it as the property <code>notesFolder</code> (JSON: <code>{"state", "path"}</code>), found off the window's thread at the start, when the folder is chosen, and at each minute, so that a drive plugged in is seen within a minute and a drive that does not answer never holds the window.</li>
+<li><strong>Asked for in the Notes page's place</strong> while it is not ready (<code>FolderNeeded.qml</code>), never an empty list: unset, one sentence on what the folder is (plain Markdown notes that stay yours, which other programs may open and sync, which Sioul links to and never owns); unreadable, the folder by its path, and why it may not read. Under it, "Choose a folder…" ("Choose again…"), which opens the system's folder chooser right there; on Android, Sioul's own (<code>FolderBrowser.qml</code>), which asks for "All files access" as the sharing's chooser does. Chosen, it is written as <code>case_store</code> and the page fills; refused, the reason is said under the button. The page's ⚙ stays one press away while the prompt hides the page's head: beside the prompt's title on a computer (<code>settingsHere</code>), in the window's bar on a phone (<code>NotesPage.barSettings</code>, as Money's). Tested by <code>tst_folderneeded.qml</code>, and on the real page at 1400 and at 412 points by <code>tst_mailopen.qml</code>.</li>
+<li><strong>Never a page with nothing on it</strong>: ready, the list shows its head (the search, New note, the ⚙) whatever it holds; while the folder's first reading has not come yet (long for a large folder on a phone), a line says it is being read (<code>note-reading</code>); read and holding no note, a line names the folder and says so (<code>note-folder-empty</code>); a note open on a phone takes the page, with Back in the bar; a note gone meanwhile leaves the list. <code>tst_androidset.qml</code> holds each state at a phone's size on the phone's own set of files: from 3 to 26 November 2026 the phone never made the page at all (its <code>qml/android/PdfView.qml</code> lacked three properties the page gives the PDF view, and QML refused the whole page there), which no test on a computer's files could see (<a href="qt-quick.html#a-computer-a-tablet-and-a-phone">qt-quick.md</a>).</li>
+</ul>
+<h3 id="on-a-phone">On a phone<a class="headerlink" href="#on-a-phone" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Written down once</strong> (<code>config::settle_phone_notes</code>, at the window's first start on a phone): a phone with no notes folder set gets <code>case_store</code> written, the whole path of Sioul's own <code>files/Notes</code> (private storage, which no other app reads), made when missing; never derived again at each read. An install from before (a configuration, <code>files/Notes</code>, or the lists' move already there) keeps its folder that way; nothing moves.</li>
+<li><strong>A blank phone keeps its lists private from the start</strong>: it starts as if the lists' move were made, with nothing to move (<code>storage.toml</code> written moved, its <code>from</code> empty), so its projects, budgets, bank lines, clients and the papers' and letters' lists are in <code>&lt;data&gt;/records/</code>, never in a notes folder that may go to <code>Documents</code>.</li>
+<li><strong><code>Documents/Notes</code>, offered once</strong> (decided on 2 December 2026): on a blank phone, the Notes page shows one card, "Keep notes in Documents, readable by your other apps" (<code>notes-documents-title</code>), with <strong>Keep them in Documents</strong> and <strong>Keep them in Sioul</strong>. Yes asks Android for "All files access" (the switch Android shows), and once given writes <code>Documents/Notes</code> as the notes folder (<code>config::notes_to_documents</code>), its papers' and letters' folders written down first (<code>Documents/Papers</code> and <code>Documents/Letters</code> while there are none yet; else where they are). No, or Android's access refused, closes the offer for good (<code>&lt;state&gt;/notes-documents.toml</code>, <code>config::DocumentsOffer</code>). Notes ▸ ⚙ keeps the choice on every phone: <strong>Notes in Documents</strong> (<code>notes_documents</code>), which asks the access first, and off sets the notes back to <code>files/Notes</code>. Nothing is copied either way: notes already written stay where they are.</li>
+<li><strong>Sioul's lists never go to <code>Documents</code></strong>: a phone whose lists are still in its notes folder (an install from before that has not made the lists' move) is refused <code>Documents/Notes</code>, and any folder of the shared storage in Notes ▸ ⚙ (<code>app::storage::check_notes_folder</code>), with the way: the lists' move first (Settings ▸ Sharing ▸ Where Sioul keeps its lists).</li>
+<li><strong>Why the access first</strong> (<a href="research.html">research.md</a>, 89): without "All files access", Sioul would list in <code>Documents/Notes</code> only the files it wrote itself; a note another app (an editor, a sync app such as eDrive) wrote or rewrote there, and Sioul's own notes after a reinstall, would be missing from its list without a word.</li>
+<li><strong>The access taken back later</strong>: the page says so in one line under the list (<code>note-folder-limited</code>), naming the folder and that notes other apps put there are hidden until the access is given again, with <strong>Allow access</strong>; never "holds no note".</li>
+<li><strong>The phone's folders in tests</strong>: every choice takes the system's folders as an argument (<code>config::Phone</code>; <code>notes_root_path_on</code>, <code>notes_folder_on</code>, <code>places_on</code>, <code>papers_folder_on</code>, <code>storage::documents_on</code>), the <code>cfg</code> wrappers passing <code>Phone::here()</code>; the blank-profile test runs a blank phone and a phone from before through them on a computer (<code>a_blank_phone_keeps_its_notes_private_until_documents_is_chosen</code>, <code>an_older_phone_keeps_its_private_notes_folder</code>); <code>tst_androidset.qml</code> runs the card and the line on the phone's set of files.</li>
+<li><strong>A second Android user</strong>: the shared storage is that user's own (<code>config::phone_shared_storage</code>, <code>/sdcard</code> resolved to <code>/storage/emulated/&lt;user&gt;</code>), and the sharing's guess of a sync app carrying the notes folder reads it the same way.</li>
+</ul>
+<h3 id="a-blank-profile">A blank profile<a class="headerlink" href="#a-blank-profile" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Nothing there yet is "nothing yet"</strong>, never an error: every list Sioul reads at its first use (the projects, budgets, papers, letters, contracts, clients, bank, movements, supplies, rules) reads as empty while its file is not there and its folder is (<code>files::read_list</code>). Version 0.0.1 failed "New project" on Windows and on a phone with <code>…\Notes\sioul-projects.toml: file not found</code>: the list was read before its first project made it.</li>
+<li><strong>A folder that is missing is said, never made</strong>: a notes folder chosen and not there now (a drive not plugged in, a network folder not mounted) reads as "The folder X is not reachable" (<code>files::unreachable</code>) for every list, never as no project or no budget, and no write makes it again on the wrong disk: <code>files::write_whole</code>, <code>files::create_parent</code> and the lists' locks (<code>filelock::with_lock</code>) make only Sioul's own folders (inside its four, as <code>&lt;data&gt;/records</code>), and a list's subfolder (<code>letters/</code>, the supplies' movements) only while the lists' folder is there (<code>files::create_below</code>). Only Sioul's own default notes folders on a phone are made when missing.</li>
+<li><strong>Written whole, on the disk</strong>: <code>files::write_whole</code> writes the temporary beside the list, puts it on the disk (<code>sync_all</code>), renames it over the list and puts the folder's entry on the disk too (Unix), the list's rights the person's alone (0600 on Unix). A list found empty while a copy of it lies beside it (<code>&lt;name&gt;.new</code>, <code>.before-rename</code>: a write cut short by the system) is an error, never an empty list written over.</li>
+<li><strong>Paths are joined, never written as text</strong>: a folder named with <code>/</code> on Windows (as Qt's dialog gives it, <code>C:/Users/&lt;name&gt;/Documents/Notes</code>) reads with the system's <code>\</code> (<code>config::expand_home</code>), so that a path has one style in every message.</li>
+<li><strong>Tested from blank folders</strong> (<code>crates/sioul-core/tests/blank_profile.rs</code>, run on Linux, Windows and macOS by the CI's tests of the core): four new empty folders, marked as made for tests, then through the functions the window calls, a project, the task list new tasks go into, a note, a paper with its file, a rule, a word, a budget and an account switched off, each file checked there and read back; with the notes folder chosen and empty (Windows' case, named with <code>/</code>), chosen and missing (said, never made), on a blank phone and a phone from before (above), and with Sioul's files sealed from the start.</li>
+</ul>
+<h2 id="the-manifest">The manifest<a class="headerlink" href="#the-manifest" title="Permanent link">&para;</a></h2>
+<p>One file among Sioul's lists, <code>sioul-projects.toml</code>, names the projects (example: <a href="https://github.com/aurelienpierre/sioul/blob/main/examples/sioul-projects.toml">../examples/sioul-projects.toml</a>): in <code>records/</code> of the data folder once the device moved, at the root of the notes folder before. A project's <code>files</code> stay named from the notes folder's root, wherever the list is.</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[[project]]</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"taxes-2025"</span><span class="w">            </span><span class="c1"># short and stable: tasks, events and notes refer to it</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Income tax 2025"</span><span class="w">    </span><span class="c1"># shown in the interface</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">files</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"admin/taxes-2025.md"</span><span class="p">]</span><span class="w">   </span><span class="c1"># the record, relative to the notes folder's root</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"open"</span><span class="w">              </span><span class="c1"># open, waiting, closed</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="k">[[project.route]]</span><span class="w">            </span><span class="c1"># which mail belongs here</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">from_domains</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"impots.example"</span><span class="p">]</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="k">[[project.route]]</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">from_domains</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"hospital.example"</span><span class="p">]</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">subject_contains</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"certificate"</span><span class="p">,</span><span class="w"> </span><span class="s2">"attestation"</span><span class="p">]</span>
+</span></code></pre></div>
+<h2 id="its-first-name">Its first name<a class="headerlink" href="#its-first-name" title="Permanent link">&para;</a></h2>
+<p>Before projects and cases became one thing, the file was <code>sioul-cases.toml</code> and each entry <code>[[case]]</code>. Nothing written then is lost (<code>sioul_core::projects</code>):</p>
+<ul>
+<li><strong>Read as before</strong>: Sioul reads <code>sioul-projects.toml</code>, and <code>sioul-cases.toml</code> when only that one is there (<code>file_in</code>); <code>[[project]]</code> and <code>[[case]]</code> both read.</li>
+<li><strong>Written under the file's own names</strong>: a change goes into the file read, under the table name it already uses, so that a device with an older Sioul still reads it. A new file is <code>sioul-projects.toml</code>, with <code>[[project]]</code>.</li>
+<li><strong>Renamed when you say so</strong>: the Notes page's ⚙ ▸ "Rename to sioul-projects.toml" writes the file under the new names in one write, every field, route and comment kept, and checked to be so before anything is written; the old file stays beside it, as <code>sioul-cases.toml.before-rename</code> (<code>rename_file</code>). It is never done by itself: an older Sioul reads only the first name, so it waits until every device is updated.</li>
+<li><strong>Both files there</strong>: Settings says so; Sioul reads <code>sioul-projects.toml</code> and leaves <code>sioul-cases.toml</code> as it is.</li>
+<li><strong>Shared</strong>: the sharing's records keep the first names, <code>notes/sioul-cases.toml</code> and <code>case</code>, which every version reads; each device writes them into its own file under that file's names (<a href="database.html">database.md</a>).</li>
+<li><strong>Addresses</strong>: a project is <code>sioul:project/&lt;id&gt;</code>. <code>sioul:case/&lt;id&gt;</code>, as Sioul wrote it before, opens the same project, wherever it is written: a note, <code>links.toml</code>, a task, an agent's request. A note's front matter <code>case: &lt;id&gt;</code> still ties the note to the project.</li>
+</ul>
+<h2 id="routes">Routes<a class="headerlink" href="#routes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A message belongs to a project</strong> if any of its routes matches.</li>
+<li><strong>A route matches</strong> when every list it fills has at least one match:<ul>
+<li><code>from_domains</code>: the sender's domain or any subdomain ("finances.example" covers "dgfip.finances.example", not "notfinances.example");</li>
+<li><code>from_addresses</code>: an exact address, case ignored;</li>
+<li><code>subject_contains</code> and <code>text_contains</code>: whole words or phrases, case and accents ignored;</li>
+<li><code>attachment_contains</code>: words in an attachment's file name ("devis" takes <code>Devis_2026.pdf</code>), case and accents ignored.</li>
+</ul>
+</li>
+<li><strong>Several projects may match</strong>: the first in the file is the message's home; the others are listed as "also concerns".</li>
+<li><strong>A conversation follows its project</strong>: a message that answers or cites one of a project's (In-Reply-To, References), or one tied to it by hand, goes to the same project ("in a conversation of this project"), unless it was set aside, is a code or is hostile.</li>
+<li><strong>Mail is tied to its project when it arrives</strong> (<code>links.toml</code>, <code>mid:</code> ↔ <code>sioul:project/</code>, <code>how = "project"</code>), so the project's page shows it whatever the route needed (the text, an attachment) and later replies follow it. Changing a project's routes ties the mail already here that its text or attachment routes take, as the Porch would take it (<code>porch::Gate::routed</code>): never what it sets aside. A tie you make by hand is <code>how = "link"</code>.</li>
+<li><strong>The Porch's checks hold everywhere a project takes mail</strong> (<code>porch::admission</code>): its lanes, a project's page, the ties made when routes change, the agents' <code>list_projects</code> and what agents may read of each project (<code>consent::Consent::of</code>), the project a task made from a message is given. What it sets aside joins no project; what nothing authenticates joins by no route on its sender.</li>
+<li><strong>Every routing keeps its reason</strong> ("sender's domain: impots.example"), shown on request.</li>
+<li><strong>Routes are edited</strong> on the project's page ("Mail that comes here by itself") or in the Porch's lane for the project.</li>
+<li><strong>A route may make a task of each message it takes</strong> (<code>makes</code>): below, "Routes that make tasks".</li>
+<li><strong>Routes are rules too</strong>: the Rules page shows each route, and each route that makes tasks with its model, as a rule of the same shape, read-only and edited here; the engine never runs them a second time (<a href="rules.html#what-exists-read-as-rules">rules.md</a>). Mail is tied to its projects and route tasks are made by the one function every device runs when mail arrives, the phone's background step included (<a href="rules.html#where-rules-run">rules.md</a>).</li>
+</ul>
+<h2 id="routes-that-make-tasks">Routes that make tasks<a class="headerlink" href="#routes-that-make-tasks" title="Permanent link">&para;</a></h2>
+<p>The design of 23 November 2026, part 2 (Supplies: <a href="supplies.html">supplies.md</a>): mail from an identified sender, with given words in its subject ("[New sale]"), becomes a task in a project and a list, so that what needs a hand enters the plan. Code: <code>sioul_core::routetasks</code> (the making), <code>sioul_core::projects</code> (the model and the route in the file), <code>crates/sioul-app/src/routetasks.rs</code> and <code>qml/RouteTask.qml</code> (the window).</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[[project.route]]</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"route-…"</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">from_addresses</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"shop@example.org"</span><span class="p">]</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">subject_contains</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"New sale"</span><span class="p">]</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">makes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"send-a-gift-card"</span><span class="w">     </span><span class="c1"># the model of task it makes of each message</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">[[project.model]]</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"send-a-gift-card"</span><span class="w">        </span><span class="c1"># short, stable, unique among the project's models</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Send a gift card"</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">list</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"nextcloud/work"</span><span class="w">        </span><span class="c1"># a task list, "account/id"; unsaid: the usual one</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="n">prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Send:"</span><span class="w">               </span><span class="c1"># in front of each task's title; may be unsaid</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="n">business_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w">              </span><span class="c1"># the date asked: so many business days after the mail came; required</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="n">estimate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">15</span><span class="w">                  </span><span class="c1"># the first estimate, in minutes; may be unsaid</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="n">supplies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"stamps"</span><span class="p">,</span><span class="w"> </span><span class="n">quantity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"cards"</span><span class="p">,</span><span class="w"> </span><span class="n">quantity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}]</span><span class="w">   </span><span class="c1"># what each task plans to use</span>
+</span></code></pre></div>
+<ul>
+<li><strong>A model of task, apart from what makes it</strong>: the model is the project's (<code>[[project.model]]</code>), the route points at it (<code>makes</code>), so that a second route can make the same tasks, and a shop's orders later too (the design's section 7: not designed yet). A model that does not read is left out, never the whole file (<code>projects::model_of</code>); a route whose <code>makes</code> names no model of its project makes nothing. Written by <code>projects::save_route_task</code> (the model and the route in one write, under the file's lock: the route by its id, else one of the same words, else a new one) and by the routes' editor (<code>set_routes</code>, which writes <code>makes</code> and keeps every key a newer Sioul wrote in a route).</li>
+<li><strong>Which mail</strong>: the route as it is, where mail is tied to its project as it arrives (sioul-app's <code>tie_to_projects</code>, then <code>routetasks::arrived</code>), under the same gate as that tie: the message as the Porch admits it (<code>porch::Gate::admission</code>, <code>Admission::for_routes</code>): nothing it sets aside (blocked, forged, a borrowed name, spam no route protects, hostile), and by a route on the sender only mail whose sender is authenticated; a route on the subject alone takes mail nothing authenticates, as the Porch's lanes do. Mail from your own addresses makes none. Every project whose route takes the message makes its own task, the first of its routes that makes one.</li>
+<li><strong>The task</strong>: its title the subject with the route's <code>subject_contains</code> words taken off, whole words, case and accents aside, the brackets around them too when they hold nothing else, and what is left at either end of a separator (<code>routetasks::title</code>: "[New sale] Gift card 50 €" gives "Gift card 50 €"); the model's prefix in front ("Send: Gift card 50 €"); nothing left, the subject; no subject, the model's name. In the project (<code>X-SIOUL-REFID</code>), so what it is for is the project's (<a href="projects.html#what-a-project-is-for">projects.md</a>). In the model's list when it is there and can be written, else the usual one (Tasks ⚙, "New tasks go into"), else the first made for tasks (<code>routetasks::list_for</code>). Its date asked always set (below); its first estimate and its planned supplies the model's (<code>X-SIOUL-SUPPLY</code>: <a href="supplies.html">supplies.md</a>). Where it came from kept on it, <code>X-SIOUL-ORIGIN:mid:&lt;Message-ID&gt;</code> (<a href="compatibility.html">compatibility.md</a>); tied to its message in <code>links.toml</code>, <code>how = "made"</code>, read as "Made from" from the task and "Made into" from the message, the message weighed as a route's tie is (never through mail set aside since). <strong>Nothing of the mail's text is copied</strong>: the message is one press away in the task's ties, with everything to print.</li>
+<li><strong>The date asked</strong>: the mail's arrival (<code>porch::sent</code>: its Date, never later than it reached the provider), plus <code>business_days</code>, counted from the day after the mail came; 0 is the first business day on or after the day it came (<code>Workdays::date_asked</code>). A date, without an hour. <strong>Business days</strong> are the days with working hours in the person's week (<code>Config::week_hours</code>, the hours of kind work; none set at all: Monday to Friday; admin's hours alone are none), less every day off as <code>vacations::DaysOff::on</code> says it: the periods typed in Settings ▸ Hours ▸ Vacations and holidays, and the whole days of each subscribed calendar of holidays that counts as days off (<a href="areas.html">areas.md</a>, "Vacations and holidays"). <strong>Public holidays come from that calendar</strong>: Sioul knows them once their calendar is subscribed and this device has read it once; before, a public holiday is a business day. With no business day for ten years (every day off), the day so many days after. A model written by hand without the number (<code>business_days</code> missing or not a number) makes its tasks for the first business day after the mail, and the route's line in the editor says the number is missing.</li>
+<li><strong>Once, on every device</strong>: the task's UID is <code>uuid_v5("made\n&lt;project id&gt;\n&lt;bare Message-ID&gt;")</code> (a message without one, its address <code>sioul:mail/&lt;account&gt;/&lt;digest&gt;</code>, the same on every device), its file <code>&lt;UID&gt;.ics</code>: two devices that get the mail write one file, never two tasks (what the CalDAV sync does with two pushes of one name is untried, as for the tasks to resupply). The same message twice in one fetch (two folders) makes one.</li>
+<li><strong>Never twice</strong>: the tie says a task was made (<code>routetasks::made_before</code>), and <code>links.toml</code> travels between devices (Settings and accounts, <a href="database.html">database.md</a>): a task the person deleted is never made again, whether the mail comes again to another device or "Also for…" is asked. A task known by its UID (moved to another list) is not made again either. Untied by hand and deleted, a task could be made again by "Also for…" only.</li>
+<li><strong>Mail already here makes nothing by itself</strong>: not when the route is set, nor at an address's first fetch (the mail of its last days). "Also for the 12 messages already here", offered once the route is saved, makes theirs, once (<code>routetasks::already_here</code>, <code>for_already_here</code>): the mail index's messages whose sender and subject the route takes (a route that needs the text or an attachment, only among the messages tied to the project, as they arrived or when its routes changed), each read and judged as on arrival, none made before.</li>
+<li><strong>In the window</strong>: the project's routes ("Mail that comes here by itself") each have <strong>Make a task of each message</strong>; ticked, the form opens (<code>RouteTask.qml</code>), and saved, the box stays ticked with the model in one line ("Send a gift card · Asked three business days after the mail · About 15 minutes · Uses: 1 Stamps · in Work") and <strong>Change…</strong>; unticked, the route keeps its words and makes nothing more, its model kept on the project. From a message, ⋮ ▸ <strong>Make a task of mail like this…</strong> opens the same form, filled with its sender and the words between brackets in its subject, in its project (a route of one takes it, or it is tied to one), or a new project named there. The form: which mail (the project; an existing route's words in one line, a new route's addresses or domains and words of the subject), the task (made as another model of the project or a new one, its name, the title's prefix with the title a message like it gets, its list, the date asked in business days, filled with 3, its first estimate), and the supplies it will use (shown once the person keeps supplies). Each task made is said once in the status line ("“Gift card 50 €” is in Work, made from a message, asked for Wednesday 25 November."), its account told and the plan made again, so its planned supplies count in what is free at once.</li>
+<li><strong>Older versions</strong>: a Sioul before this one reads the file as before and leaves <code>[[project.model]]</code> and <code>makes</code> alone, but its routes' editor writes a project's routes again without <code>makes</code>: that route then makes no task on any device. Update every device before setting such a route.</li>
+<li><strong>Not done</strong>: fields read out of the mail (the amount, the name to print) and a card printed from a template; the agents' tools; a project's page listing the supplies its routes use; shops' orders. Each on its own word.</li>
+</ul>
+<h2 id="in-the-standards">In the standards<a class="headerlink" href="#in-the-standards" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A project's tasks and events carry its id in <code>X-SIOUL-REFID</code> (RFC 9253's <code>REFID</code> under Sioul's own name, which a phone's account manager can send back: <a href="compatibility.html">compatibility.md</a>, "A phone's ical4j"; <code>REFID</code> is read too), so other CalDAV clients keep the grouping.</li>
+<li>Notes refer to messages by <code>mid:</code> URIs (RFC 2392) and to tasks, events, contacts, projects and drafts by <code>sioul:</code> addresses (<code>sioul:task/&lt;UID&gt;</code>), in a Markdown link or the front matter (<a href="tasks.html">tasks.md</a>). Sioul reads the folder as a vault: wikilinks, links back, tags.</li>
+<li><code>sioul projects</code> lists the projects and flags files the manifest names but that are not there (<code>sioul cases</code>, its first name, still works).</li>
+</ul>
+<h2 id="what-lives-where">What lives where<a class="headerlink" href="#what-lives-where" title="Permanent link">&para;</a></h2>
+<p>Sioul's own lists leave the notes folder for a place of their own, once on each device, on the person's word, so that the notes folder holds the person's notes alone. Code: <code>sioul_core::storage</code> (the places, the move, the take-out), <code>sioul_sync::share</code> (the gate, the moved stores, the guard), <code>crates/sioul-app/src/storage.rs</code> and <code>qml/StorageMove.qml</code> (the window). Decided on 18 November 2026: papers and letters in <code>Documents/Papers</code> and <code>Documents/Letters</code> by default; nothing taken out of the notes folder until every device has moved, and then (19 November, after the review) only on the person's press, each old file against its copy; the papers' and letters' folders empty when chosen; the lists travel by Sioul's sharing alone afterwards; they stay plain text files, editable by hand (a database would be another work).</p>
+<h3 id="the-places">The places<a class="headerlink" href="#the-places" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Thing</th>
+<th>Before the move (every release before)</th>
+<th>After this device moved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lists: projects (<code>sioul-projects.toml</code>, or <code>sioul-cases.toml</code> and its <code>.before-rename</code> copies), client profiles, supplies and each device's file of their movements (<code>sioul-supplies-moves/</code>), budgets, the bank's lines, movements, contracts, the papers' list</td>
+<td>the notes folder's root</td>
+<td><code>&lt;data&gt;/records/</code>, under the same names (<code>~/.local/share/sioul/records/</code> on Linux)</td>
+</tr>
+<tr>
+<td>The letters' list and texts</td>
+<td><code>letters/letters.toml</code>, <code>letters/&lt;id&gt;.txt</code> in the notes folder</td>
+<td><code>&lt;data&gt;/records/letters/</code></td>
+</tr>
+<tr>
+<td>Papers' files</td>
+<td><code>papers/…</code> in the notes folder, <code>file = "papers/x.pdf"</code></td>
+<td>the papers' folder (<code>[papers] folder</code>, <code>Documents/Papers</code> by default), <code>file = "x.pdf"</code></td>
+</tr>
+<tr>
+<td>Letters' scans and the folder scans arrive in</td>
+<td><code>letters/&lt;year&gt;/…</code>, <code>letters/inbox/</code> in the notes folder</td>
+<td>the letters' folder (<code>[letters] folder</code>, <code>Documents/Letters</code> by default), <code>file = "&lt;year&gt;/…"</code>, <code>inbox/</code> (unless <code>[letters] inbox</code> names another)</td>
+</tr>
+<tr>
+<td>Lock files</td>
+<td>beside each list, in the notes folder</td>
+<td>beside each list, in <code>records/</code></td>
+</tr>
+<tr>
+<td>A project's notes</td>
+<td><code>files</code>, from the notes folder's root</td>
+<td>unchanged</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>One way to read them</strong> (<code>Config::places()</code>): <code>Places::under(notes)</code> before the move, <code>Places::apart(records, notes, papers, letters)</code> after; lists are read from <code>records_root()</code>, the notes themselves still from <code>notes_root_path()</code>. Before the move a device with no notes folder has no lists; once moved, the lists need none.</li>
+<li><strong>Paths read both ways</strong> (<code>Docs::path_of</code>): a device moved and one not yet read each other's <code>file</code> fields (<code>papers/x.pdf</code> and <code>x.pdf</code>), since the papers' list travels between devices at different steps; a path written by hand from the notes folder is still found; an absolute path stays as it is.</li>
+<li><strong>Where this device stands</strong>: <code>storage.toml</code> in the state folder (<code>Storage</code>: <code>moved</code>, <code>from</code>, <code>cleaned</code>), read by <code>Config::load</code>, never from <code>config.toml</code>, so that nothing that travels can move it. Gone while the journal is closed (<code>Journal::switched</code>) and every copy it names is there: the move is taken as made (<code>adopted</code>) and the file written again (<code>Storage::recover</code>), nothing copied or deleted. A file there that does not read, a journal that does not read, or a closed journal whose copies are not all there (a papers' folder on a drive not plugged in): <code>Storage::lost</code>, never "not moved" (the old files may be long gone) nor "moved"; <code>Config::places()</code> is then none, the sharing reads and writes no list, papers, letters or notes (<code>stores_of</code>), no move starts, and Settings ▸ Sharing and the window say what is missing (rule 3: absence proves nothing).</li>
+<li><strong>Defaults</strong>: the documents folder as each system names it; on a phone, the folder the notes are in when they are on its shared storage (<code>storage::phone_documents</code>: <code>Documents/Papers</code> and <code>Documents/Letters</code> beside <code>Documents/Notes</code>), else Sioul's own storage.</li>
+<li><strong>The papers' and letters' folders</strong> are each device's own (<code>CONFIG_LOCAL</code>), set in Papers ▸ ⚙ and Letters ▸ ⚙ (<code>settings::for_view</code>, views <code>papers</code> and <code>letters</code>), read only once moved. A folder chosen there goes through the move's own checks (<code>check_folders</code>, resolved; an emptied row refused). Chosen again after the move, it must be empty or not exist yet; <code>storage::move_documents</code> then copies every file to it and checks each byte for byte, switches the setting with every exchange held, then names the list's absolute paths into the old folder from the new one. The old folder stays as it was. The notes folder chosen again once moved is checked against them too (<code>app::storage::check_notes_folder</code>).</li>
+</ul>
+<h3 id="the-gate">The gate<a class="headerlink" href="#the-gate" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Each device says what it knows</strong> in its sealed entry (<code>devices::Entry::storage</code>): 1 (<code>STORAGE_KNOWS</code>) once its Sioul knows the new places, 2 (<code>STORAGE_MOVED</code>) once it moved.</li>
+<li><strong>Nothing moves anywhere until every other device that counts says 1</strong> (<code>share::storage_stand</code>; <code>present</code>: not left, not forgotten, not said replaced, heard from within 180 days). An older Sioul would go on editing the copy left behind, so the window names it and asks to update it. With no sharing set up, there is nothing to wait for; a sharing set up whose key the keyring does not give now (<code>StorageStand::unreadable</code>) opens nothing, as a device missing would (<code>app::storage::move_gate</code>).</li>
+<li><strong>The window</strong> (<code>StorageMove.qml</code>) shows itself once, when the move is open and this device has not moved (<code>offer</code>, the view flag <code>storage-move-said</code>, set by any close); Settings ▸ Sharing has a line saying where the lists are, and "Where Sioul keeps its lists" opens it at any time; a move begun and not finished (<code>storage::begun</code>, or a failure said in this run) shows one card on the Porch that opens it. It says what moves and where, what stays under <code>papers/</code> and <code>letters/</code>, the two folders to choose and, under each, a sync program known to carry it (<code>share::carrier_of</code>); "Move every device the same day" with the devices still to move. Nothing moves before "Move now". With no sharing set up, it says that lists carried until then by a synced notes folder will no longer travel, and asks to set up the sharing on each device first. A notes folder set and not read now (<code>Config::notes_folder</code>, unreadable) holds the move and the window's own showing; one unset has nothing to move.</li>
+</ul>
+<h3 id="the-move-and-what-makes-each-step-safe-to-stop">The move, and what makes each step safe to stop<a class="headerlink" href="#the-move-and-what-makes-each-step-safe-to-stop" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Plan</strong> (<code>survey</code>, <code>plan</code>): only what Sioul's lists name. The lists at the notes folder's root (the projects' file under both names, its <code>.before-rename</code> copies); each <code>[[paper]]</code>'s <code>file</code> under <code>papers/</code> (relative <code>papers/x</code>, absolute inside it, or a bare <code>x</code> found there and not at the root, as <code>Docs::path_of</code> reads it: <code>old_place</code>); the letters' list, each <code>[[letter]]</code>'s <code>&lt;id&gt;.txt</code>, and its <code>file</code> under <code>letters/</code> unless <code>linked</code>. Everything else under <code>papers/</code> and <code>letters/</code> (a note, a scan not read yet in <code>inbox/</code>, a text no letter has) stays and is listed (<code>Survey::left</code>). A notes folder that does not list, or holds nothing at all (an unmounted mount point), refuses (<code>notes-unreadable</code>, <code>notes-empty</code>); a list that does not parse refuses (<code>list-unreadable</code>). A link on the way to a file to move is refused (<code>plain_below</code>). <code>check_folders</code>: each folder absolute and its own, compared as resolved (<code>resolved</code>: links, <code>..</code>, case), none inside the notes folder nor holding it, none inside Sioul's own folders nor holding them. <code>check_empty</code>: the papers' and letters' folders hold nothing but what this move's journal says it wrote there (hidden files passed over): everything in them is shared by Sioul.</li>
+<li><strong>Copy</strong> (<code>fill</code>): each file goes through a hidden name beside its place (<code>.&lt;name&gt;.sioul-move</code>), its bytes synced, compared with the source byte for byte, dated as the source; then the journal (<code>storage-move.toml</code>, in the state folder) names it as this move's, synced, <strong>before</strong> it is renamed into place. Whatever is at a copy's place and is not this move's by its journal is refused (<code>records-taken</code>), never adopted; a place that is the source itself under another name (<code>same_file</code>) is refused. Stopped anywhere, the hidden copy is removed at the next run, and a file the journal names that holds its bytes is the move's own. A journal entry no longer planned (its source removed between two tries) keeps its copy and its dated copy (<code>Entry::alone</code>), said.</li>
+<li><strong>Check</strong> (<code>check</code>): every copy against its source, byte for byte, again.</li>
+<li><strong>Dated copy</strong> (<code>keep</code>): <code>&lt;data&gt;/moved/&lt;day&gt;/&lt;path&gt;</code>, a copy of its own (<code>std::fs::copy</code>: a copy-on-write clone where the file system gives one), flushed, checked to be another file with the same bytes. Never a hard link: an editor writing the old file in place would write it too.</li>
+<li><strong>Paths named</strong> (<code>name_paths</code>): in the copies of the papers' and letters' lists only, a record whose file the move copied takes its path in the new folder (<code>named_from</code>, by <code>old_place</code>); any other is unchanged, checked to change nothing but <code>file</code> fields (<code>same_but_files</code>). The journal notes the new bytes' SHA-256 before the file is replaced.</li>
+<li>
+<p><strong>Switch</strong> (<code>switch</code>), with every exchange held (<code>hold_exchanges</code>: this Sioul's own exchanges told to hurry and waited for, and the exchanges' lock) and every old list's own lock held: planned again, what came since is copied and checked; each source is looked at again (a list by its bytes, a paper or a scan by size and time); one changed since its copy is copied again, checked, kept, its paths named again; then the journal is closed (<code>switched</code>), then <code>storage.toml</code> is written, synced: <strong>the one step after which the device reads the new places.</strong> Its entry then says 2.</p>
+</li>
+<li>
+<p><strong>The whole move holds the move's own lock</strong> (<code>storage-move.toml</code>'s lock file): two Sioul on one device never move at once, nor take out while moving.</p>
+</li>
+<li><strong>A failure before the switch</strong> (<code>move_now</code>) takes back what this run made, and only that (<code>undo_run</code>: marks kept in memory, never on disk): a copy it made while its source is still there with the bytes copied, the dated copies it made, the folders it left empty. Never a copy an earlier run made. The old places were never touched, and the window says why in one sentence naming the file (<code>storage-*</code>, <code>$what</code>). <strong>Killed instead</strong>, nothing is taken back, and the next run finishes, tested at each of about fifty points (<code>each_point_stopped_then_run_again_finishes_once</code>). A closed journal is never work to do again (<code>open</code> refuses it).</li>
+<li><strong>The sharing never takes the moved stores for new ones</strong>: each says where the memory knew it before (<code>Store::was</code>), honoured in the first exchange that reads them all after the move (<code>Memory::relocated</code>), so that a change made just before the move and not sent yet goes out, never replaced by an older record (<code>two_devices_at_different_steps_stay_in_step</code>).</li>
+</ol>
+<h3 id="the-take-out">The take-out<a class="headerlink" href="#the-take-out" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Only on the person's press</strong>: once this device moved, Settings ▸ Sharing shows "Sioul's old files are still in your notes folder" with their count (<code>storage::old_files</code>) and "Take them out" (<code>app::storage::take_out</code>), greyed until every device that counts says 2 (or none is known), naming those still to move. Nothing takes them out by itself, nothing guesses whether a sync program carries the notes folder, and no device is chosen to do it.</li>
+<li><strong>What</strong> (<code>clean</code>, rule 1): an old file goes only when it is as copied, reached through no link (<code>plain_below</code>), not the same file as its copy, its copy at the new place as a plain file reached through no link (<code>Journal::reached</code>), and the same bytes at that moment: a paper's or a scan's copy itself; a list's dated copy (its copy in <code>records/</code> changes by use). Any other stays, said by why (<code>Cleaned::changed</code>, <code>Cleaned::kept</code>). Then its lock file, then <code>papers/</code> and <code>letters/</code> once empty, never through a link. A notes folder that does not read takes out nothing.</li>
+<li><strong>Said done</strong> (<code>Storage::cleaned</code>, <code>Journal::cleaned</code>) only once nothing is left; the dated copies go thirty days after that (<code>sweep_kept</code>, after each exchange and each minute's look), never while the old files are still there.</li>
+<li><strong>An old file changed after the switch</strong> (<code>changed_since</code>: size and time, then bytes) is named on the Porch once per change, merged with nothing; the take-out leaves it.</li>
+</ul>
+<h3 id="how-they-travel-afterwards">How they travel afterwards<a class="headerlink" href="#how-they-travel-afterwards" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Sioul's lists travel by the sealed sharing alone</strong>, in the part "projects" (Projects and money), which once moved also carries the papers' list and the letters' list and texts (before: in "papers" and "notes"), so that they are on wherever sharing is on and never refused for a carried folder. Their records keep their names (<code>notes/sioul-cases.toml</code>, <code>notes/sioul-papers.toml</code>, <code>files/notes/letters/letters.toml</code>, <code>files/notes/letters/&lt;id&gt;.txt</code>). The part is on by default once moved (<code>shared_by_default</code>), but a recorded "off" stands, so the window offers to switch it on, ticked, saying why (<code>app::storage::move_now(…, carry)</code>).</li>
+<li><strong>Papers' files</strong> travel in "papers" under <code>files/papers/…</code>; <strong>the letters' scans</strong> under a name of their own, <code>files/letters/…</code> (<code>LETTERS_FILES</code>), since their list and texts kept the old prefix in the records; it is written only once every device knows it (the gate), and <code>known_part</code> lets a device not moved pass those records over. "papers" is refused while a sync app carries the papers' or the letters' folder (<code>app::share::carried_for</code>): one carrier for a file.</li>
+<li><strong>The notes folder's switch</strong> "a sync app carries my notes" then speaks of the notes alone; the old files that stay there until the take-out are left out of the notes part (<code>NOT_NOTES_MOVED</code>), and so is any folder named <code>papers</code> or <code>letters</code> at its top, for good: those names stand for Sioul's records.</li>
+<li><strong>A device that does not know the new places</strong> (an older Sioul, one forgotten or silent that comes back) may take a list it can no longer follow for one emptied and send its elements out as removed: on a moved device, removals that would leave one of Sioul's own lists with one element at most, two or more being there, from a device whose entry does not say 1, are held for good (<code>list_removals_held</code>, <code>Memory::lists_held_there</code>), said (<code>share-list-held</code>); an element that comes back with a value ends its hold.</li>
+</ul>
+<h3 id="the-guard">The guard<a class="headerlink" href="#the-guard" title="Permanent link">&para;</a></h3>
+<p>A list this device read before, now gone or of no bytes but blanks, is never read as "everything taken out": <a href="database.html">database.md</a>, "Sioul's own lists". What no guard brings back: a change written to a list and not sent yet when that list is lost on its device.</p>
+<h3 id="trying-it">Trying it<a class="headerlink" href="#trying-it" title="Permanent link">&para;</a></h3>
+<p><code>sioul move-lists --notes … --records … --papers … --letters … --kept … --state …</code> runs the move on the folders given, without the window or the sharing: a trial on a copy of real files. Every folder is given; the command refuses any that is, holds or sits inside this device's own configuration, data or state folder, or its notes, papers or letters folder, as each resolves (<code>storage::clash</code>). <code>--plan</code> lists <code>from → to</code> and what stays, without copying; <code>--clean</code> then takes the old files out, each against its copy. Afterwards every list in <code>records/</code> equals its source byte for byte, except <code>sioul-papers.toml</code> and <code>letters/letters.toml</code>, whose <code>file</code> fields are named from their new folders. Tests: <code>crates/sioul-core/src/storage_tests.rs</code> (the move on stand-in folders made from <code>tests/fixtures/old-layout/</code>), <code>crates/sioul-sync/src/share_lists_tests.rs</code> (the guard), <code>share_move_tests.rs</code> (devices at different steps, an older build, offline through the move, a removal carried, a whole list's removal from a device that does not know the new places).</p>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A writer that took the old path before the switch</strong> and waited on that list's lock writes the old file after the switch: that change stays in the old file, named on the Porch, not in the new one.</li>
+<li><strong>A list removed and written again with one entry</strong> by a Sioul writer before the next exchange looks is taken as that one entry: the guard sees only gone or blank files.</li>
+<li><strong>A device whose lists travelled only by a notes folder's sync</strong> (part "projects" off) diverges from the moved devices until it moves too; when it does, its part goes on and it joins, the records' values winning for an entry both changed. The window says to move every device the same day.</li>
+<li><strong>Between the moves of two devices</strong>, a scan made on one reaches the other only once both moved; its list entry comes at once.</li>
+<li><strong>Tasks' and events' <code>file://</code> links to a scan</strong> (made by "A task for that date" and "Into the agenda") are not rewritten: they live on CalDAV servers, and an event may be a meeting. Opened, a link that points under the old <code>papers/</code> or <code>letters/</code> opens the moved file, from the move's own journal.</li>
+<li><strong>A device that sent a whole list's removal while it did not know the new places</strong> keeps its own view of that list until an element changes on a moved device: its removals are held there, not undone everywhere.</li>
+<li><strong>A blank letters' list</strong> written again from the records leaves a "(conflict …)" copy of the blank file beside it.</li>
+<li><strong>On Windows</strong>, <code>sync_dir</code> does nothing; on Android without "All files access", a notes folder lists only what Sioul made, and a file not seen counts as not there for the take-out.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="./clients.html" class="md-footer__link md-footer__link--prev" aria-label="Previous: Clients and their files">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Clients and their files
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./virtual-secretary.html" class="md-footer__link md-footer__link--next" aria-label="Next: Virtual Secretary">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Virtual Secretary
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul is free software, under the GPL-3.0-or-later licence.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="More about Sioul">
+      <a href="../privacy.html">Privacy policy</a>
+      <a href="../terms.html">Terms of use</a>
+      <a href="./index.html">For developers</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Source code on GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions and reports, on GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Made with
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Sioul&#x27;s sources and issues, on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

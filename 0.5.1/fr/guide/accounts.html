@@ -1,0 +1,3282 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="La page Comptes de Sioul – une fiche par adresse, un interrupteur pour chacun de ses services ; Google connecté sur la page de Google ; les mots de passe dans le trousseau de votre système, ou venus de Bitwarden ; vos clés OpenPGP, sur cet appareil ou sur une clé de sécurité ; comparée aux autres logiciels de courriel.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.1/fr/guide/accounts.html">
+      
+      
+        <link rel="prev" href="./rules.html">
+      
+      
+        <link rel="next" href="./settings.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Les comptes - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#accounts" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.5.1, publiée le 12 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.1" rel="noopener">Télécharger la 0.5.1</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Les comptes
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./time.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="accounts.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos comptes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Vos comptes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-password-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Votre gestionnaire de mots de passe
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-mail-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une adresse électronique
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-did-not-reach-its-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui n’a pas atteint son serveur
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removing-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Retirer un compte
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-account-from-your-other-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un compte venu de votre autre appareil
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#googles-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les courriels de Google
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#microsofts-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les courriels de Microsoft
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-an-account" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ajouter un compte
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#senders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Qui peut vous joindre
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Chiffrement
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Chiffrement">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#security-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Clé de sécurité
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos comptes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Vos comptes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-password-manager" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Votre gestionnaire de mots de passe
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-mail-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Une adresse électronique
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-did-not-reach-its-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce qui n’a pas atteint son serveur
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removing-one" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Retirer un compte
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-account-from-your-other-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un compte venu de votre autre appareil
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#googles-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les courriels de Google
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#microsofts-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les courriels de Microsoft
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-an-account" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ajouter un compte
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#senders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Qui peut vous joindre
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#encryption" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Chiffrement
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Chiffrement">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#security-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Clé de sécurité
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="accounts">Les comptes<a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p><strong>Comptes</strong> est l’icône de personne en bas de la colonne de gauche. La page tient une fiche par adresse, avec un interrupteur pour chacun de ses services : les courriels, les agendas et les contacts, ceux de Google. Les mots de passe vont dans le trousseau de votre système et ne voyagent jamais entre vos appareils ; Google se connecte sur sa propre page ; Bitwarden peut donner son mot de passe à un compte. L’onglet <strong>Chiffrement</strong> tient vos clés OpenPGP, gardées sur cet appareil ou sur une clé de sécurité comme une YubiKey.</p>
+<p>Qui peut vous joindre, et quand, est dans Paramètres ▸ <a href="notifications.html">Ce qui vous joint</a>. Les sites (messageries sécurisées, discussions) ne sont pas des comptes : ils se créent et se modifient sur la page <a href="sites.html">Sites</a>.</p>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Chaque mot de passe va dans le trousseau de votre système, jamais dans un fichier. Les mots de passe ne voyagent jamais entre vos appareils : chaque appareil le demande une fois.</li>
+<li>Sioul ne parle à vos serveurs de courriel, d’agendas et de contacts que par des connexions chiffrées : aucun réglage ne permet de s’en passer.</li>
+<li>Google : vous vous connectez sur la page de Google elle-même, dans votre navigateur habituel, avec ce que Google y demande (votre mot de passe, votre clé de sécurité, une clé d’accès). Sioul ne voit jamais votre mot de passe Google, et retirer le compte rend l’accès à Google.</li>
+<li>Bitwarden peut donner son mot de passe à un compte : Sioul lit votre coffre lui-même et n’y écrit jamais.</li>
+<li>Vos clés OpenPGP restent sur cet appareil, ou sur votre clé de sécurité ; les personnes à qui vous écrivez reçoivent votre clé publique avec vos courriels, pour pouvoir vous répondre chiffré.</li>
+<li>Sur une clé de sécurité, vos clés ne la quittent jamais. Son code PIN est gardé en mémoire un quart d’heure sans usage sur un ordinateur, tapé à chaque usage sur Android, et jamais écrit nulle part.</li>
+<li>Chercher la clé de quelqu’un dit à un serveur quelle clé vous cherchez : Sioul ne le fait que quand vous le demandez.</li>
+</ul>
+<h2 id="your-accounts">Vos comptes<a class="headerlink" href="#your-accounts" title="Permanent link">&para;</a></h2>
+<figure>
+  <a href="../assets/screens/fr/accounts.png" title="Ouvrir l’image en grand"><img alt="L’onglet « Vos comptes » : en haut, la fiche « Gestionnaire de mots de passe », avec une ligne, les champs de l’adresse et du serveur et « Ajouter votre compte Bitwarden » ; puis « Jusqu’où remontent les courriels et l’agenda », réglé sur 2 semaines, et « Relever toutes les », 5 minutes ; en dessous, la fiche d’une adresse : « Ce que ce serveur offre » en haut, son service de courriel avec son serveur, un interrupteur et Retirer, « Réglages de cette adresse », replié, sa priorité, « Nom et signature… », sa couleur, et « Serveur et dossiers », replié." loading="lazy" src="../assets/screens/fr/accounts.png" /></a>
+<br />
+<figcaption>Une fiche par adresse, chacun de ses services avec un interrupteur.</figcaption>
+</figure>
+<p><strong>Vos comptes</strong> est l’onglet sur lequel la page s’ouvre. En haut, <strong>Gestionnaire de mots de passe</strong> : votre compte Bitwarden, un seul pour toute l’application (<a href="#your-password-manager">plus bas</a>).</p>
+<p>Puis <strong>Jusqu’où remontent les courriels et l’agenda</strong> : d’une semaine à un an, ou tout. Les courriels plus anciens arrivent au prochain relevé ; « Tout » peut prendre du temps, et de la place sur le disque.</p>
+<p>Puis <strong>Relever toutes les</strong> : la fréquence à laquelle les dossiers autres que la boîte de réception sont relevés, pour chaque adresse dont la fiche ne dit rien d’autre, de 1 à 240 minutes, 5 tant que vous ne la changez pas. La boîte de réception arrive dès que le serveur signale du nouveau.</p>
+<p>Puis une fiche par adresse, avec chacun de ses services : <strong>Courriels</strong> ; <strong>Agendas, tâches et contacts</strong> ; <strong>Google : agendas, contacts et tâches</strong>. Chacun a :</p>
+<ul>
+<li><strong>un interrupteur</strong> : éteint, le service garde ses réglages et n’est ni synchronisé ni montré ;</li>
+<li>son serveur, et ce qu’a dit sa dernière relève, en une phrase ;</li>
+<li><strong>Retirer</strong>.</li>
+</ul>
+<p><strong>Ce que ce serveur offre</strong>, en haut de la fiche, demande au serveur ce qu’il a d’autre : des agendas et des contacts à côté des courriels, et pour un Nextcloud, sa version et ses applications, chacune dite dans Sioul ou pas encore (elles sont listées une fois ses agendas ici : c’est leur mot de passe qui les demande). Ce dont Sioul peut se servir s’ajoute de là : les courriels en un clic, avec le mot de passe de ses agendas, ou avec un autre mot de passe ; les agendas et les contacts par <strong>Les ajouter</strong>, qui ouvre leur formulaire dans <a href="#add-an-account">Ajouter un compte</a>, l’adresse remplie, pour leur mot de passe.</p>
+<h3 id="your-password-manager">Votre gestionnaire de mots de passe<a class="headerlink" href="#your-password-manager" title="Permanent link">&para;</a></h3>
+<p>Sioul remplit les identifiants des sites et les mots de passe des comptes depuis votre coffre Bitwarden, lu par Sioul lui-même : rien d’autre à installer. Sa fiche, en haut de <strong>Vos comptes</strong>, tient :</p>
+<ul>
+<li><strong>Compte Bitwarden</strong> : son adresse ; <strong>Serveur Bitwarden</strong> : vide pour bitwarden.com, ou bitwarden.eu, ou l’adresse de votre propre serveur (Vaultwarden aussi).</li>
+<li><strong>Bitwarden sur cet appareil</strong> : « Bitwarden est ouvert. » avec <strong>Verrouiller</strong>, ou « Bitwarden est verrouillé. » avec <strong>Déverrouiller</strong>. Déverrouiller ouvre le coffre pour la session : avec votre seule clé de sécurité, ou avec votre mot de passe principal et la deuxième étape que demande votre compte (<a href="sites.html#logins-from-bitwarden">Sites</a> dit chacune). Sur un téléphone, par le mot de passe principal et un code : celui d’une application d’authentification, d’un courriel, d’une YubiKey, un code de récupération.</li>
+<li><strong>Verrouiller Bitwarden</strong> : après un temps sans usage, de cinq minutes à quatre heures, comme les applications de Bitwarden ; tant que vous n’avez pas choisi, il reste ouvert jusqu’à la fermeture de Sioul.</li>
+</ul>
+<p>Sans compte, la fiche le demande elle-même : une ligne, l’adresse de votre compte Bitwarden, son serveur quand ce n’est pas bitwarden.com, et <strong>Ajouter votre compte Bitwarden</strong>, qui ouvre aussitôt le coffre. Il se règle et se change sur cette seule fiche. Le compte suit vos réglages sur vos autres appareils, quand vous les <a href="sharing.html">partagez</a> ; le coffre lui-même ne quitte jamais l’appareil qui l’a ouvert. Sur un ordinateur, la page Sites remplit ses identifiants depuis le même coffre (un identifiant demandé avant qu’un compte soit réglé le dit, avec un bouton vers cette fiche) ; sur Android, où les sites s’ouvrent dans le navigateur, le coffre ne sert qu’aux mots de passe des comptes.</p>
+<h3 id="a-mail-address">Une adresse électronique<a class="headerlink" href="#a-mail-address" title="Permanent link">&para;</a></h3>
+<p>Sur sa fiche, <strong>Réglages de cette adresse</strong>, replié tant que vous ne l’ouvrez pas :</p>
+<ul>
+<li><strong>À quoi sert cette adresse</strong> : travail, vos démarches, loisirs, plusieurs à la fois. Ses courriels sont notifiés aux heures de ce à quoi elle sert ; ceux de vos expéditeurs sûrs s’affichent sur le Porche à leurs moments et sont notifiés quand ces heures commencent, et ceux des personnes qui passent toujours viennent tout de suite. Sans rien de coché, elle compte comme du travail, pour que les courriels des autres n’atteignent jamais vos soirées ; ceux de vos expéditeurs sûrs sont toujours notifiés à leurs moments. Voir <a href="hours.html">Les heures</a>.</li>
+<li><strong>Jusqu’où remonter</strong> : combien de semaines des courriels de cette adresse ses dossiers montrent, ou comme les autres adresses.</li>
+<li><strong>Relever toutes les</strong> : à quel rythme ses dossiers autres que la boîte de réception sont relevés ; 0 suit les autres adresses, dont le rythme est <strong>Relever toutes les</strong> en haut de Vos comptes. Une adresse publique peut être relevée deux fois par jour (720 minutes).</li>
+<li><strong>Protégée contre le harcèlement</strong>, et une fois cette protection activée, <strong>Laisser l’IA le lire d’abord</strong> (pas proposé pour une adresse Microsoft professionnelle ou scolaire : sa fiche dit pourquoi). Voir <a href="porch.html#a-public-address-protected">le Porche</a>.</li>
+</ul>
+<p>Toujours en vue en dessous :</p>
+<ul>
+<li><strong>Priorité</strong> : <em>Plus important</em>, <em>Normal</em> ou <em>Moins important</em>. Voir <a href="porch.html#some-addresses-first-others-last">le Porche</a>.</li>
+<li><strong>Nom et signature…</strong> : votre nom, tel que les destinataires le voient, et votre signature, en Markdown.</li>
+<li><strong>Sa couleur</strong>, dès que vous avez plus d’une adresse : l’une de huit pour le carré qui marque ses courriels dans <a href="mail.html#all-addresses">Toutes les adresses</a>, ou <strong>Selon son rang</strong>. Vos autres appareils dessinent la même.</li>
+</ul>
+<p>Puis <strong>Serveur et dossiers</strong>, replié : le serveur, le nom sous lequel votre fournisseur consigne ses vérifications des expéditeurs (<strong>Vérification des expéditeurs</strong>, appris de vos courriels), et l’endroit où ses courriels sont gardés sur cet appareil.</p>
+<p>Sous les fiches, dès qu’une adresse laisse l’IA la lire d’abord, <strong>Clé de l’API d’Anthropic</strong> prend la clé du service d’Anthropic, utilisée seulement par ces adresses : collez-la et choisissez <strong>Garder</strong>. Elle est gardée dans le trousseau de votre système, jamais dans un fichier ; <strong>Oublier la clé</strong> la retire.</p>
+<h3 id="what-did-not-reach-its-server">Ce qui n’a pas atteint son serveur<a class="headerlink" href="#what-did-not-reach-its-server" title="Permanent link">&para;</a></h3>
+<p>Un élément que son serveur a refusé, ou n’a pas encore pris, reste sur votre appareil et figure dans une liste, une ligne par élément : rendez-vous, tâches et contacts d’un compte d’agendas et de contacts, et notes, papiers et courriers gardés comme fichiers sur votre serveur. Sur la fiche du compte, une ligne discrète dit <strong>Des éléments n’ont pas encore atteint ce serveur</strong>, avec <strong>Ce qui n’a pas atteint son serveur…</strong>. Dans Agenda ⚙, la colonne <strong>Synchronisé</strong> de la liste ou de l’agenda qui contient un tel élément mène à ses lignes, et la fiche de l’élément dit <strong>Pas encore sur son serveur · Pourquoi</strong>.</p>
+<p>Chaque ligne ouvre une fiche qui dit ce qui s’est passé (ce que Sioul a essayé, la réponse du serveur en mots simples, son code en petits caractères, quand il a été refusé la première fois, le dernier essai et leur nombre), la cause probable, et les issues qui s’appliquent, chacune en une phrase :</p>
+<ul>
+<li><strong>Réessayer maintenant.</strong></li>
+<li><strong>L’envoyer comme nouvel élément</strong> : une nouvelle adresse, et une nouvelle identité quand le serveur peut encore garder l’ancienne (Nextcloud garde un élément supprimé dans sa corbeille pendant 30 jours).</li>
+<li><strong>Le déplacer</strong> dans un autre de vos agendas ou listes.</li>
+<li><strong>Le garder sur cet appareil seulement</strong> : Sioul cesse de l’envoyer ; il reste, marqué.</li>
+<li><strong>Prendre la version du serveur</strong>, ou <strong>Garder la mienne et la renvoyer</strong>, quand le serveur en garde une autre version.</li>
+<li><strong>L’ouvrir</strong>, et <strong>Le retirer d’ici</strong>, pour un nouvel élément que son serveur n’a jamais eu : cet appareil seulement.</li>
+</ul>
+<p>Chaque issue prise est dite sur la ligne d’état, avec <strong>Annuler</strong> là où cela s’applique. Un élément refusé trois fois de la même façon est réessayé moins souvent, d’une heure jusqu’à une fois par jour, et sa ligne dit quand ; il n’est jamais abandonné. Une ligne s’en va d’elle-même dès que son élément atteint son serveur. La liste est propre à cet appareil : chacun de vos appareils envoie ses propres modifications.</p>
+<h3 id="removing-one">Retirer un compte<a class="headerlink" href="#removing-one" title="Permanent link">&para;</a></h3>
+<p><strong>Retirer</strong> demande d’abord. Le mot de passe d’un compte de courriel quitte le trousseau ; ses courriels restent sur votre disque et sur le serveur. Pour Google, l’accès est rendu à Google : celui des courriels et celui des agendas à part, pour que retirer l’un laisse son accès à l’autre. Pour Microsoft, sa connexion est oubliée sur cet appareil, et <strong>Retirer</strong> demande aussi s’il faut supprimer les courriels que Sioul garde sur cet appareil pour ce compte : oui, sauf si vous décochez. Microsoft n’offre aux applications aucun moyen de rendre un accès : la ligne que Sioul montre ensuite nomme la page de Microsoft où vous le retirez.</p>
+<h3 id="an-account-from-your-other-device">Un compte venu de votre autre appareil<a class="headerlink" href="#an-account-from-your-other-device" title="Permanent link">&para;</a></h3>
+<p><a href="sharing.html">Le partage entre vos appareils</a> apporte vos comptes, jamais leurs mots de passe. Un tel compte dit qu’il n’a pas encore de mot de passe ici, avec <strong>Mot de passe…</strong> sur sa fiche : tapez-le, ou choisissez <strong>Depuis Bitwarden…</strong> (montré une fois votre <a href="#your-password-manager">gestionnaire de mots de passe</a> réglé). Les identifiants dont le nom d’utilisateur est cette adresse sont listés, puis ceux faits pour son domaine sous un autre nom d’utilisateur (un numéro de client, une autre adresse), ceux du serveur en premier ; choisissez-en un, ou tapez un site pour les restreindre (<a href="sites.html#logins-from-bitwarden">Sites</a>). Le mot de passe est essayé auprès du serveur, puis gardé dans le trousseau de cet appareil, et le compte se synchronise de nouveau aussitôt. Tout compte qui se connecte avec un mot de passe garde <strong>Mot de passe…</strong> sur sa fiche, quoi que dise sa ligne : vous pouvez toujours le redonner. Quand un serveur du compte a refusé celui qui est gardé, à sa synchronisation ou à un envoi, le bouton ressort, et une ligne le dit si celle du compte ne le dit pas. Chez Yahoo et Gmail, il s’appelle <strong>Mot de passe d’application…</strong>, avec à côté <strong>Créer un mot de passe d’application</strong>, qui ouvre la page du fournisseur. Sioul n’envoie plus de lui-même un mot de passe refusé, jusqu’à ce que vous le redonniez.</p>
+<p>Depuis cette page, votre coffre Bitwarden s’ouvre comme depuis la page Sites : avec votre clé de sécurité, seule ou en deuxième étape, ou avec votre mot de passe principal et le code d’une application, celui d’un courriel, celui d’une YubiKey, un code de récupération. Il reste ensuite ouvert pour toutes les pages jusqu’à ce que vous le verrouilliez, jusqu’à la fin du temps sans usage choisi sous <strong>Verrouiller Bitwarden</strong>, ou jusqu’à la fermeture de Sioul. Sur Android, une clé de sécurité ne peut pas encore ouvrir le coffre : prenez une autre deuxième étape de votre compte Bitwarden.</p>
+<h3 id="googles-mail">Les courriels de Google<a class="headerlink" href="#googles-mail" title="Permanent link">&para;</a></h3>
+<p>Le compte de courriel Gmail ou Google Workspace connecté avec Google dit quand Google met fin à l’accès (votre mot de passe Google changé, votre propre application Google supprimée, un projet Google laissé en test). Sur sa fiche, <strong>Se reconnecter</strong> ouvre le formulaire des courriels dans <a href="#add-an-account">Ajouter un compte</a>, son adresse remplie : <strong>Se connecter avec Google</strong> y rouvre la page de Google, dans votre navigateur ; <strong>Mot de passe d’application…</strong> lui donne un mot de passe d’application à la place. Les agendas, contacts et tâches de Google ont aussi <strong>Se reconnecter</strong> quand Google a mis fin à leur accès : il ouvre la page de Google tout de suite. Sioul ne demande jamais le mot de passe de votre compte Google. Voir <a href="first-steps.html#gmail-and-google-workspace">La fenêtre et les connexions</a>.</p>
+<h3 id="microsofts-mail">Les courriels de Microsoft<a class="headerlink" href="#microsofts-mail" title="Permanent link">&para;</a></h3>
+<p>Le compte de courriel Outlook.com, Hotmail, Live, MSN ou Microsoft 365 connecté avec Microsoft dit quand Microsoft met fin à l’accès (votre mot de passe changé, quatre-vingt-dix jours sans usage, les règles de votre organisation), ou quand la boîte reste fermée aux logiciels de courriel, avec ce qu’il faut faire. Sur sa fiche, <strong>Se reconnecter</strong> ouvre le formulaire des courriels dans <a href="#add-an-account">Ajouter un compte</a>, son adresse remplie : <strong>Se connecter avec Microsoft</strong> y rouvre la page de Microsoft, dans votre navigateur. Une adresse ajoutée avant avec un mot de passe, sur le serveur de Microsoft, montre <strong>Se connecter avec Microsoft</strong> au lieu de <strong>Mot de passe…</strong>, qui mène au même formulaire : Microsoft ne prend plus aucun mot de passe, mots de passe d’application compris, et se connecter oublie celui qui était gardé. Sioul ne demande jamais votre mot de passe Microsoft. Sous <strong>Serveur et dossiers</strong>, sa fiche dit <strong>Connexion</strong> : avec Microsoft, comme compte personnel ou comme compte professionnel ou scolaire. Voir <a href="first-steps.html#outlook-and-microsoft-365">La fenêtre et les connexions</a>.</p>
+<h2 id="add-an-account">Ajouter un compte<a class="headerlink" href="#add-an-account" title="Permanent link">&para;</a></h2>
+<p>L’onglet <strong>Ajouter un compte</strong> tient trois formulaires, l’un après l’autre (une fois un compte ajouté, la page revient à <strong>Vos comptes</strong>) :</p>
+<ul>
+<li><strong>Ajouter un compte de courriel</strong> : votre adresse, <strong>Trouver le serveur</strong>, votre mot de passe, <strong>Se connecter et ajouter</strong>. Pour Gmail et Google Workspace, <strong>Utiliser un mot de passe d’application</strong> ou <strong>Se connecter avec Google</strong> au lieu d’un mot de passe (pour Workspace, la connexion est la façon fiable : Google peut ne pas lui proposer de mot de passe d’application) ; pour Yahoo Mail, un mot de passe d’application comme mot de passe (<strong>Créer un mot de passe d’application</strong> ouvre la page de sécurité de votre compte Yahoo) ; pour Outlook.com, Hotmail, Live, MSN et Microsoft 365, <strong>Se connecter avec Microsoft</strong>. Quand rien n’est trouvé pour une adresse professionnelle ou scolaire gardée chez Microsoft 365, <strong>Cette adresse est chez Microsoft</strong>, sous le formulaire, amène la connexion de Microsoft. Pour un domaine à vous gardé chez un hébergeur, Sioul cherche le serveur de l’hébergeur ; s’il n’en trouve pas, le formulaire s’ouvre vide pour le nom de serveur que donne votre hébergeur, et <strong>Serveur d’envoi, s’il ne se trouve pas</strong> prend un autre serveur pour l’envoi (<a href="first-steps.html#your-own-domain-at-a-host">Votre propre domaine chez un hébergeur</a>).</li>
+<li><strong>Ajouter des contacts et agendas</strong> : depuis un serveur CalDAV et CardDAV, comme Nextcloud, Fastmail, iCloud ou votre hébergeur : votre adresse, son mot de passe, <strong>Se connecter et ajouter</strong> ; <strong>Adresse du serveur, s’il ne se trouve pas</strong>, replié, prend l’adresse du serveur et son identifiant. Ses carnets d’adresses et ses agendas se gèrent ensuite là où ils servent : Contacts ⚙ ▸ <strong>Carnets d’adresses</strong> (<a href="contacts.html#address-books">Les contacts</a>) et Agenda ⚙ ▸ <strong>Vos agendas</strong> (<a href="agenda.html#agendas-on-their-servers">L’agenda</a>). Un agenda lu par son adresse web (l’emploi du temps d’un établissement scolaire, les jours fériés) n’est pas un compte : on s’y abonne là, avec <strong>S’abonner à un agenda…</strong> (<a href="agenda.html#calendars-by-their-address">Les agendas par leur adresse</a>).</li>
+<li><strong>Agendas, contacts et tâches Google</strong> : <strong>Se connecter avec Google</strong>, sur la page de Google elle-même.</li>
+</ul>
+<p>Chaque champ de mot de passe de ces formulaires a <strong>Depuis Bitwarden…</strong> en dessous, une fois votre gestionnaire de mots de passe réglé : le coffre s’ouvre s’il est verrouillé, puis ses identifiants sont listés par le nom avec lequel le compte se connecte, et celui que vous choisissez donne son mot de passe ; le bouton dit alors de quel identifiant il vient. Ce mot de passe ne reste dans le champ que tant que le coffre est ouvert et le formulaire à l’écran : verrouiller le coffre (ou son temps sans usage), quitter Ajouter un compte, ou ajouter le compte vide le champ, et Annuler comme Rétablir n’en ramènent rien, même après que vous l’avez vidé à la main. Si vous avez tapé votre propre mot de passe par-dessus, le vôtre reste, sans celui du coffre derrière lui. Un champ que le coffre n’a jamais rempli garde ce que vous y avez tapé.</p>
+<p>Sur Android, <strong>Depuis les comptes du téléphone…</strong> (de la tablette, sur une tablette), au-dessus d’eux, ouvre la liste d’Android des comptes que l’appareil connaît. Une adresse Google remplit le formulaire de Google et celui des courriels, avec les deux façons de Google ; toute autre remplit le formulaire des courriels, dont Sioul cherche alors le serveur, et celui des contacts et agendas. Android ne prête aucun mot de passe : Sioul le demande une fois.</p>
+<p>Pas à pas : <a href="first-steps.html#add-your-mail">La fenêtre et les connexions</a>. Les mots de passe vont dans le trousseau de votre système, nulle part ailleurs, et Sioul ne parle à vos serveurs que par des connexions chiffrées.</p>
+<p>Les adresses Outlook.com, Hotmail, Live, MSN et Microsoft 365 se connectent sur la page de Microsoft elle-même, dans votre navigateur : Microsoft ne prend aucun mot de passe des autres logiciels de courriel. Une adresse professionnelle ou scolaire peut demander l’approbation de son organisation, une fois (<a href="first-steps.html#outlook-and-microsoft-365">La fenêtre et les connexions</a> ; <a href="compatibility.html#mail">Fonctionne avec</a>).</p>
+<h2 id="senders">Qui peut vous joindre<a class="headerlink" href="#senders" title="Permanent link">&para;</a></h2>
+<p>Qui peut vous joindre, et quand, par courriel et par les messages des autres applications, et qui est dans quel cercle (sûrs, restreints, bloqués, avec des adresses, des numéros, des motifs comme <code>*@example.org</code>, les personnes mises sur une liste et vos groupes ; vos contacts sont toute personne de vos carnets d’adresses) : Paramètres ▸ <strong>Ce qui vous joint</strong>, sous <strong>Personnes</strong> et <strong>Qui est dans quel cercle</strong> (<a href="notifications.html#by-person">Ce qui vous joint, et quand</a>). Les groupes d’un carnet d’adresses que quelqu’un d’autre peut modifier n’y comptent qu’une fois que vous le dites, dans Contacts ⚙ ▸ <strong>Carnets d’adresses</strong> (<a href="contacts.html#address-books">Les contacts</a>). Pour une personne, sa fiche, depuis sa fiche de contact ou un message : <strong>Comment … vous joint</strong> (<a href="notifications.html#a-persons-sheet">La fiche d’une personne</a>). Ce à quoi sert chaque adresse reste sur sa fiche, plus haut : les courriels d’une adresse pour un autre moment attendent ce moment.</p>
+<h2 id="encryption">Chiffrement<a class="headerlink" href="#encryption" title="Permanent link">&para;</a></h2>
+<p>Avec une clé à vous, n’importe qui, un organisme compris, peut vous écrire de façon que vous seul puissiez le lire, dans votre propre boîte plutôt que sur son portail (<a href="privacy-security.html#why-sioul-encrypts-mail">pourquoi</a>).</p>
+<p>Vos clés OpenPGP, pour signer et chiffrer vos courriels (<a href="mail.html#signing-and-encrypting">Les courriels</a>) :</p>
+<ul>
+<li><strong>Créer une clé pour</strong> une adresse : une nouvelle clé, valable trois ans ; sa phrase secrète est faite au hasard et gardée dans votre trousseau, si bien que rien n’est demandé à chaque courriel.</li>
+<li><strong>Importer une clé…</strong> : une clé exportée de GnuPG, avec sa phrase secrète, demandée une fois.</li>
+<li><strong>Enregistrer la clé publique</strong> : dans vos téléchargements, pour la donner aux autres.</li>
+<li><strong>Enregistrer le certificat de révocation</strong>, pour une clé créée ici : une copie dans vos téléchargements, à garder en lieu sûr, ailleurs que sur cet appareil. C’est lui qui déclare la clé hors d’usage, si elle est un jour perdue ou volée ; qui le détient peut le faire. Sioul le garde à côté de la clé, lisible par vous seulement (<a href="mail.html">Les courriels, OpenPGP</a>), et ne sait pas encore révoquer une clé.</li>
+<li><strong>Clés des autres</strong>, replié : celles venues avec leurs courriels, ou d’un fichier, ou trouvées par <strong>Chercher leurs clés</strong> dans la fenêtre d’écriture. Chacune ne sert que l’adresse pour laquelle elle est venue, ou toutes les adresses d’un fichier que vous importez. Une clé que Sioul gardait avant le 19 octobre 2026 et qui nomme plus d’une adresse, dans l’un quelconque de ses identifiants, n’en sert aucune jusqu’à ce qu’elle revienne : le prochain courriel de son propriétaire, <strong>Chercher leurs clés</strong>, ou le fichier importé de nouveau. Une clé que son propriétaire a révoquée n’en sert aucune non plus. <strong>Retirer</strong>, à côté de chacune, l’enlève.</li>
+</ul>
+<p>Vos propres clés restent sur cet appareil. Elles ne sont pas partagées avec vos autres appareils : copiez-les à la main si vous en avez besoin là-bas. La partie publique d’une clé de sécurité fait exception : elle voyage (ci-dessous).</p>
+<h3 id="security-key">Clé de sécurité<a class="headerlink" href="#security-key" title="Permanent link">&para;</a></h3>
+<p>Vos clés OpenPGP peuvent rester sur une clé de sécurité, comme une YubiKey ou une Nitrokey : elle signe et ouvre vos courriels elle-même, après son code PIN, et ses clés privées ne la quittent jamais. Sioul n’en garde que la partie publique. Cela marche sur un ordinateur, branchée, et sur un téléphone ou une tablette, tenue contre son dos (NFC) ou branchée sur son port USB-C. Sur Android, c’est construit et testé avec une carte de remplacement, pas encore essayé avec une vraie clé.</p>
+<p>Vos autres appareils apprennent cette partie publique de l’ordinateur qui a lu la clé, scellée avec le reste de ce qu’ils partagent, jamais une clé privée ni le code PIN. Un téléphone ou une tablette chiffre alors aussi pour vous ce que vous envoyez, pour que vous puissiez relire vos courriels envoyés sur chacun de vos appareils, et donne votre clé à ceux à qui vous écrivez. Lue une fois sur le téléphone ou la tablette (<strong>Utiliser une clé de sécurité</strong>, la clé tenue contre son dos ou branchée), elle y signe aussi ; d’ici là, <strong>Signer</strong> y reste désactivé, avec la raison. Un téléphone ou une tablette sans NFC ni port USB-C qui prenne une clé dit « Chiffré pour votre clé de sécurité : ouvrez-le sur un ordinateur pour l’instant » pour un courriel qui attend la clé. Un autre de vos ordinateurs qui a appris la clé ainsi chiffre lui aussi pour vous et donne votre clé, mais ne signe avec elle qu’une fois que vous l’y branchez et l’y lisez : d’ici là, il dit « Lue sur un autre de vos ordinateurs », et <strong>Signer</strong> reste désactivé. Sous vos clés, il ne propose jamais une seconde clé pour cette adresse, mais <strong>Utiliser une clé de sécurité</strong>, pour la lire là.</p>
+<ol>
+<li>Branchez la clé, puis choisissez <strong>Utiliser une clé de sécurité</strong>. Sioul la lit sans son code PIN : son nom et son numéro de série, et ce avec quoi elle signe et déchiffre.</li>
+<li>Sioul a besoin de la partie publique de ces clés, que la clé ne contient pas. <strong>La chercher</strong> interroge l’adresse écrite sur la clé, l’annuaire de clés de votre domaine, puis keys.openpgp.org ; cela dit à ces serveurs que quelqu’un cherche votre clé. <strong>Importer depuis GnuPG</strong> la prend à GnuPG sur cet ordinateur, s’il l’a. Ou <strong>Importer un fichier…</strong> ; sous <strong>À la main</strong>, la commande GnuPG qui l’écrit dans un fichier, prête à copier.</li>
+<li>Sioul ne la garde que si c’est bien celle de la clé : les mêmes clés, les mêmes parties publiques. Votre clé de sécurité signe alors, seule, pour les adresses qu’elle nomme parmi les vôtres (une clé créée ou importée ici pour la même adresse n’ouvre plus que les anciens courriels), et ouvre ce qui lui est chiffré.</li>
+</ol>
+<p>Quand vous envoyez un courriel signé ou ouvrez un courriel chiffré, Sioul demande la clé là où vous êtes : branchez-la, tapez son code PIN, et touchez-la quand Sioul le dit. Gardez le doigt sur la clé une seconde ou deux : un toucher bref n’est souvent pas pris, sa lumière en dit peu, et elle attend environ quinze secondes. Si la clé s’en va pendant qu’elle signe, rien n’est envoyé et le courriel reste dans les Brouillons (<a href="mail.html#signing-and-encrypting">Les courriels</a>). S’il ne reste à la clé qu’un essai de code PIN (les autres dépensés ailleurs), Sioul n’envoie rien d’abord et le dit : retapez le code PIN seulement si vous en êtes sûr, car un code faux verrouillerait la clé.</p>
+<p>Sur Android, Sioul demande d’abord le code PIN, puis la clé : tenez-la à plat contre le dos du téléphone ou de la tablette, ou branchez-la sur son port USB-C, et gardez-la là jusqu’à ce que Sioul dise que c’est fini. Tenue, le contact vaut toucher, quel que soit le réglage de toucher de la clé ; branchée, touchez-la quand Sioul le dit, comme sur un ordinateur. Si la clé s’éloigne ou est débranchée avant la fin, Sioul le dit, et rien n’a été envoyé. Le NFC désactivé propose <strong>Ouvrir les réglages NFC</strong> ; une clé branchée est prise quand même. Android demande une fois, à chaque branchement, si Sioul peut utiliser la clé : refusé, Sioul dit de la débrancher, de la rebrancher et de choisir Autoriser. Si une autre application tient la clé (Yubico Authenticator, OpenKeychain), Sioul le dit. Sioul ne lit les clés que pendant qu’il en demande une, et seulement la partie carte à puce de la clé : les autres applications et les codes à usage unique de la clé (Yubico OTP) marchent comme avant. Un code que la clé tape quand on la touche, pendant que le champ du code PIN attend, n’est jamais donné à la clé comme son code PIN. Le code PIN n’est jamais gardé sur l’appareil : vous le tapez à chaque usage, l’écran caché des captures pendant ce temps. Si aucune clé ne vient en une minute, Sioul oublie le code PIN tapé et le redemande.</p>
+<p>Chaque clé montre pour quoi elle signe, si elle demande un toucher, d’où vient sa partie publique et quand elle expire. Sioul dit un mois avant qu’elle va expirer ; une fois expirée, les courriels ne peuvent plus être signés avec elle avant qu’elle soit renouvelée, et les anciens courriels s’ouvrent toujours. <strong>Renouveler pour deux ans</strong> la renouvelle avec GnuPG sur cet ordinateur, quand GnuPG connaît la clé : GnuPG demande le code PIN de la clé dans une fenêtre à lui, puis Sioul dit quand toucher la clé, le doigt gardé dessus une seconde ou deux, pendant que GnuPG renouvelle la clé puis ses sous-clés ; Sioul garde ensuite la partie publique renouvelée. Si la clé a attendu un toucher en vain, Sioul le dit, avec <strong>Réessayer</strong>. Là où GnuPG ne le peut pas (un Flatpak, Android, un ordinateur sans GnuPG), les deux commandes qui la renouvellent sont sous <strong>À la main</strong>, prêtes à copier. <strong>Chercher une version plus récente</strong> rapporte la partie publique renouvelée depuis les serveurs, <strong>Importer depuis GnuPG</strong> depuis GnuPG, ou <strong>Importer un fichier…</strong> depuis un nouvel export. <strong>L’envoyer à keys.openpgp.org</strong> y met votre clé publique, après une phrase qui dit ce qui devient public : chacun peut alors la trouver par son empreinte, et keys.openpgp.org envoie à chacune de ses adresses un lien qui, une fois ouvert, rend cette adresse trouvable ; Sioul ne l’envoie que quand vous choisissez <strong>L’envoyer</strong>. <strong>Oublier le code PIN maintenant</strong> oublie le code PIN que Sioul garde. <strong>Ne plus utiliser cette clé de sécurité</strong> la met de côté sur cet appareil ; vos autres ordinateurs qui l’ont lue continuent de l’utiliser jusqu’à ce que vous cessiez de l’utiliser là-bas aussi. Sur un ordinateur, lire la clé de nouveau la reprend. Un téléphone ou une tablette la relit de la même façon, tenue contre lui ou branchée. Un téléphone ou une tablette qui ne peut atteindre aucune clé ne le propose pas pour une clé lue sur un ordinateur, puisqu’il ne pourrait pas la reprendre : cessez de l’utiliser sur un ordinateur qui l’a lue, et elle quitte aussi le téléphone.</p>
+<p>Chaque commande que Sioul montre, ici et ailleurs (pour démarrer le service des cartes à puce, installer un antivirus ou le lecteur des numérisations), est dans un champ que vous pouvez sélectionner, avec <strong>Copier</strong> à côté.</p>
+<p>Si un autre programme garde la clé (GnuPG, le plus souvent), Sioul le dit et propose <strong>Laisser GnuPG la libérer</strong> (<a href="#for-technical-readers">Côté technique</a>) ; après ses propres étapes GnuPG, Sioul libère la clé lui-même. Pour que GnuPG et Sioul partagent la clé durablement, ajoutez la ligne <code>pcsc-shared</code> à <code>scdaemon.conf</code> dans le dossier de GnuPG (<code>~/.gnupg</code>).</p>
+<p>Quand une partie de la clé a expiré, Sioul dit laquelle et depuis quand (« Sa sous-clé de chiffrement (B81A…BF8C) a expiré le 8 avril 2025 : personne ne peut plus vous chiffrer avec elle. »), et propose <strong>Renouveler pour deux ans</strong>, qui renouvelle la clé principale et chaque sous-clé, celles déjà expirées aussi, puis dit la nouvelle date de chaque partie.</p>
+<p>Sioul ne fait qu’utiliser la clé : il ne demande jamais son code PIN d’administration, ne change ni ne débloque jamais un code PIN, ne charge ni ne crée jamais de clé dessus. Ce qui a été essayé jusqu’ici : <a href="compatibility.html#logins-and-keys">Fonctionne avec</a>.</p>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Une clé Google à vous</strong> : Google ne donne l’accès aux courriels de Gmail qu’aux applications qu’il a examinées. Tant que celle de Sioul ne l’est pas, <strong>Se connecter avec Google</strong> prend, pour les courriels, l’identifiant client et le secret d’une application Google que vous créez une fois dans Google Cloud (environ un quart d’heure ; <strong>Faire votre clé Google</strong> déplie les étapes). Une copie de Sioul construite sans clé Google à elle demande la vôtre pour les agendas aussi ; les copies publiées jusqu’ici sont construites sans. Une copie construite avec une clé montre <strong>Utiliser une clé Google à moi</strong>, à cocher d’abord. Cette « clé » est le nom et le secret d’une application, pas une clé de sécurité (<a href="first-steps.html#gmail-and-google-workspace">La fenêtre et les connexions</a>).</li>
+<li><strong>Un mot de passe d’application</strong> pour Gmail marche aussi, sans la connexion de Google. Il demande la validation en deux étapes ; l’aide de Google dit que le réglage peut ne pas être disponible avec des clés de sécurité pour seule seconde étape, pour le compte d’un travail, d’un établissement scolaire ou d’une autre organisation (une adresse Google Workspace), ou avec la Protection Avancée. Changer le mot de passe de votre compte Google révoque tous les mots de passe d’application.</li>
+<li><strong>La clé du bouclier IA</strong>, pour les adresses qui laissent l’IA les lire d’abord, est gardée dans le trousseau comme un mot de passe ; <strong>Oublier la clé</strong> la retire (<a href="porch.html#a-public-address-protected">le Porche</a>).</li>
+<li><strong>Partager la clé de sécurité avec GnuPG</strong> : ajoutez la ligne <code>pcsc-shared</code> à <code>~/.gnupg/scdaemon.conf</code>, et les deux se servent de la clé à tour de rôle.</li>
+</ul>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Se souvenir de mots de passe et recopier des codes est « une charge très lourde, voire impossible » pour certaines personnes ayant un handicap cognitif, et un gestionnaire de mots de passe est un remède nommé (WCAG 2.2, critère 3.3.8 ; W3C 2021). Chaque appareil demande donc un mot de passe une fois et le trousseau de votre système le garde, ou Bitwarden le donne. Votre propre clé est ce qui permet aux organismes de vous écrire chiffré, dans votre boîte plutôt que derrière leurs portails (<a href="privacy-security.html#why-sioul-encrypts-mail">pourquoi</a>).</p>
+<p>Vos appareils partagent souvent un même compte, et ses serveurs se protègent : Nextcloud ralentit, puis refuse, tous les appareils derrière une même adresse après dix connexions échouées en une demi-heure, et les serveurs de courriel n’acceptent que quelques connexions par personne et par adresse. Sioul demande donc peu et patiente quand on le lui demande. Le courriel reste sur une seule connexion ouverte, que le serveur réveille quand un message arrive, au lieu de demander chaque minute. Les agendas et les contacts sont regardés environ tous les quarts d’heure, chaque appareil à un moment un peu différent, et seul ce qui a changé est rapatrié. Un ordinateur lit le dossier de partage chaque minute tant que vous y êtes ou que quelque chose change, puis toutes les deux, cinq et dix minutes, et dit qu’il tourne encore toutes les dix minutes plutôt que chaque minute (<a href="sharing.html#when-the-sync-app-is-late">Le partage</a>). Quand un serveur demande à Sioul de patienter (une réponse 429 ou 503), toutes les parties de cet appareil attendent l’heure qu’il a donnée, sinon une minute, puis plus longtemps à chaque fois, jusqu’à une heure ; la ligne du compte dit quand il réessaie. Un mot de passe refusé par le serveur n’est jamais renvoyé de lui-même : le compte vous le demande une fois, et rien n’est tenté avant que vous le donniez à nouveau ou actualisiez tout (F5). Mesures et détails : <a href="https://sioul.aurelienpierre.com/dev/servers.html">servers.md (en anglais)</a>.</p>
+<p>Sioul ne cache jamais un refus et n’efface jamais rien sur un serveur. Un élément refusé par un serveur reste le vôtre : le laisser tomber en silence perdrait du travail, et effacer sur le serveur pour faire de la place pourrait perdre celui de quelqu’un d’autre. Chacun reste donc sur votre appareil, listé avec ce que le serveur a dit et ce que vous pouvez faire, et chaque issue agit sur cet appareil ou renvoie votre élément ; les copies du serveur ne sont jamais retirées. Un refus qui dure coûte moins avec le temps sans se taire : ses essais s’espacent, et sa ligne reste jusqu’à ce qu’il soit résolu.</p>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constat 37.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p><strong>Vos mots de passe et vos clés, gardés par votre système et votre clé de sécurité.</strong> Sioul garde les mots de passe des comptes dans le trousseau de votre système, là où Thunderbird garde sa propre réserve. Il laisse Bitwarden donner son mot de passe à un compte, ce qu’aucun autre logiciel de courriel ici ne décrit. Il se sert des clés OpenPGP directement depuis une clé de sécurité, sans GnuPG, là où Thunderbird a besoin de GnuPG et d’un réglage caché, et qualifie cela d’expérimental. D’autres font plus ailleurs : Sioul n’a pas S/MIME, a besoin d’une application Google à vous, ou d’un mot de passe d’application, pour les courriels de Gmail, et n’a pas encore essayé sa connexion Microsoft avec un vrai compte Microsoft ; sa clé de sécurité OpenPGP n’a été essayée avec une vraie clé que sous Linux, et sur Android qu’avec une carte de remplacement.</p>
+<p>En octobre 2026, d’après la documentation de chaque application.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Au quotidien</label><label for="__tabbed_1_2">Technique</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Thunderbird</th>
+<th>Gmail</th>
+<th>Outlook</th>
+<th>Apple Mail</th>
+<th>Evolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Google connecté sur la page de Google elle-même</td>
+<td>en partie¹</td>
+<td>✓</td>
+<td>—</td>
+<td>✓</td>
+<td>?</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Les adresses Outlook.com et Microsoft 365</td>
+<td>en partie²</td>
+<td>✓</td>
+<td>✓³</td>
+<td>✓</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Un gestionnaire de mots de passe donne son mot de passe à un compte</td>
+<td>✓⁴</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>?</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Un service d’un compte éteint, ses réglages gardés</td>
+<td>✓</td>
+<td>en partie⁵</td>
+<td>—</td>
+<td>?</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>La page de Google s’ouvre dans votre navigateur. Les courriels de Gmail demandent une application Google à vous (un projet Google Cloud gratuit, environ un quart d’heure, une fois) ou un mot de passe d’application ; les agendas demandent aussi une application Google à vous, dans une copie de Sioul construite sans clé à elle.</li>
+<li>La page de Microsoft s’ouvre dans votre navigateur. Pas encore essayé avec un vrai compte Microsoft. Dans une copie de Sioul construite sans sa propre application Microsoft, une application à vous, inscrite une fois (les étapes sont dans le formulaire). Une adresse professionnelle ou scolaire peut demander l’approbation de son organisation, une fois (<a href="compatibility.html#mail">Fonctionne avec</a>).</li>
+<li>Dans l’application Gmail d’un téléphone.</li>
+<li>Bitwarden, lu par Sioul lui-même. Bitwarden lui-même ne décrit le remplissage que dans les navigateurs et sur les téléphones.</li>
+<li>Les agendas seulement.</li>
+</ol>
+</div>
+<div class="tabbed-block">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Thunderbird</th>
+<th>Gmail</th>
+<th>Outlook</th>
+<th>Apple Mail</th>
+<th>Evolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les mots de passe gardés dans le trousseau de votre système</td>
+<td>✓</td>
+<td>✗¹</td>
+<td>?</td>
+<td>?</td>
+<td>en partie²</td>
+<td>✓³</td>
+</tr>
+<tr>
+<td>Votre clé de sécurité quand vous vous connectez à Google</td>
+<td>✓⁴</td>
+<td>en partie⁵</td>
+<td>✓</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>OpenPGP : créer des clés, trouver les clés des autres</td>
+<td>✓</td>
+<td>✓⁶</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>en partie⁷</td>
+</tr>
+<tr>
+<td>Les clés OpenPGP gardées sur une clé de sécurité</td>
+<td>✓⁸</td>
+<td>en partie⁹</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Certificats S/MIME</td>
+<td>✗</td>
+<td>✓</td>
+<td>en partie¹⁰</td>
+<td>en partie¹¹</td>
+<td>✓¹²</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓ GPL-3.0+</td>
+<td>✓ MPL-2.0</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✓ LGPL-2.1+</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Sa propre réserve de mots de passe, protégée par un mot de passe principal si vous en mettez un.</li>
+<li>Gardés par le trousseau iCloud, comme le dit Apple pour les comptes tenus à jour entre vos appareils.</li>
+<li>Sous Linux.</li>
+<li>La page de Google s’ouvre dans votre navigateur, qui demande la clé.</li>
+<li>Les anciennes clés U2F marchent dans sa fenêtre de connexion ; les clés qui demandent un code PIN, et les clés d’accès, sont des demandes ouvertes.</li>
+<li>Autocrypt en partie, ce que Thunderbird appelle une « compatibilité limitée ».</li>
+<li>Par GnuPG, qui crée les clés ; Autocrypt et l’annuaire de clés Web Key Directory depuis 2022–2023.</li>
+<li>Sur un ordinateur, par le service des cartes à puce du système, essayé avec une YubiKey 5 le 8 octobre 2026 ; sur un téléphone ou une tablette, tenue contre lui (NFC) ou branchée (USB-C), testé avec une carte de remplacement seulement (<a href="compatibility.html#logins-and-keys">Fonctionne avec</a>).</li>
+<li>Seulement avec GnuPG installé et un réglage caché activé ; GnuPG signe et déchiffre alors ; dit expérimental.</li>
+<li>Dans les éditions de Google Workspace seulement, activé par un administrateur.</li>
+<li>Décrit pour les comptes professionnels ou scolaires.</li>
+<li>Sur un Mac.</li>
+</ol>
+</div>
+</div>
+</div>
+<details class="info">
+<summary>Sources (en anglais)</summary>
+<ul>
+<li>Assistance de Thunderbird : Thunderbird et Gmail, <a href="https://support.mozilla.org/en-US/kb/thunderbird-and-gmail">https://support.mozilla.org/en-US/kb/thunderbird-and-gmail</a>, lu le 8 octobre 2026 (par sa dernière copie sur web.archive.org).</li>
+<li>Assistance de Thunderbird : la connexion OAuth de Microsoft, <a href="https://support.mozilla.org/en-US/kb/microsoft-oauth-authentication-and-thunderbird-202">https://support.mozilla.org/en-US/kb/microsoft-oauth-authentication-and-thunderbird-202</a>, lu le 8 octobre 2026 (par web.archive.org).</li>
+<li>Assistance de Thunderbird : le gestionnaire de mots de passe, <a href="https://support.mozilla.org/en-US/kb/password-manager-remember-delete-change-tb">https://support.mozilla.org/en-US/kb/password-manager-remember-delete-change-tb</a>, lu le 8 octobre 2026 (par web.archive.org).</li>
+<li>Assistance de Thunderbird : le mot de passe principal, <a href="https://support.mozilla.org/en-US/kb/protect-your-thunderbird-passwords-primary-password">https://support.mozilla.org/en-US/kb/protect-your-thunderbird-passwords-primary-password</a>, lu le 8 octobre 2026 (par web.archive.org).</li>
+<li>Thunderbird : bogue 1562324, les mots de passe dans la réserve du système (ouvert), <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1562324">https://bugzilla.mozilla.org/show_bug.cgi?id=1562324</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 1444101, les clés de sécurité dans la fenêtre de connexion (corrigé en 2018), <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1444101">https://bugzilla.mozilla.org/show_bug.cgi?id=1444101</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 1868343, le code PIN d’une clé FIDO2 dans la fenêtre de connexion (ouvert), <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1868343">https://bugzilla.mozilla.org/show_bug.cgi?id=1868343</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : bogue 1864917, les clés d’accès (ouvert), <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1864917">https://bugzilla.mozilla.org/show_bug.cgi?id=1864917</a>, lu le 8 octobre 2026.</li>
+<li>Assistance de Thunderbird : OpenPGP, mode d’emploi et questions, <a href="https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq">https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq</a>, lu le 8 octobre 2026 (par web.archive.org).</li>
+<li>Wiki de Mozilla : les cartes à puce OpenPGP dans Thunderbird (modifié le 23 juillet 2021), <a href="https://wiki.mozilla.org/Thunderbird:OpenPGP:Smartcards">https://wiki.mozilla.org/Thunderbird:OpenPGP:Smartcards</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : les chaînes de l’agenda, <a href="https://searchfox.org/comm-central/source/calendar/locales/en-US/calendar/calendar.ftl">https://searchfox.org/comm-central/source/calendar/locales/en-US/calendar/calendar.ftl</a>, lu le 8 octobre 2026.</li>
+<li>Thunderbird : sa licence, <a href="https://searchfox.org/comm-central/source/LICENSE">https://searchfox.org/comm-central/source/LICENSE</a>, lu le 8 octobre 2026.</li>
+<li>Assistance de Thunderbird : la configuration automatique des comptes, <a href="https://support.mozilla.org/en-US/kb/automatic-account-configuration">https://support.mozilla.org/en-US/kb/automatic-account-configuration</a>, lu le 8 octobre 2026 (par web.archive.org).</li>
+<li>Aide de Bitwarden : premiers pas avec l’application de bureau, <a href="https://bitwarden.com/help/getting-started-desktop/">https://bitwarden.com/help/getting-started-desktop/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Bitwarden : ce que l’application de bureau prend en charge, <a href="https://bitwarden.com/help/desktop-app-feature-support/">https://bitwarden.com/help/desktop-app-feature-support/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Bitwarden : le remplissage sous Android, <a href="https://bitwarden.com/help/auto-fill-android/">https://bitwarden.com/help/auto-fill-android/</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Gmail : Gmail dans d’autres logiciels de courriel, <a href="https://support.google.com/mail/answer/6078445">https://support.google.com/mail/answer/6078445</a>, lu le 8 octobre 2026.</li>
+<li>Aide de Gmail : ajouter d’autres comptes dans l’application Gmail, <a href="https://support.google.com/mail/answer/21289">https://support.google.com/mail/answer/21289</a>, lu le 8 octobre 2026.</li>
+<li>Aide du compte Google : les mots de passe d’application, <a href="https://support.google.com/accounts/answer/185833">https://support.google.com/accounts/answer/185833</a>, lu le 17 novembre 2026.</li>
+<li>Aide des administrateurs Google Workspace : contrôler l’accès des applications moins sécurisées, <a href="https://knowledge.workspace.google.com/admin/apps/control-access-to-less-secure-apps">https://knowledge.workspace.google.com/admin/apps/control-access-to-less-secure-apps</a>, lu le 17 novembre 2026.</li>
+<li>Aide du compte Google : les clés de sécurité pour la validation en deux étapes, <a href="https://support.google.com/accounts/answer/6103523">https://support.google.com/accounts/answer/6103523</a>, lu le 8 octobre 2026.</li>
+<li>Aide du compte Google : les clés d’accès, <a href="https://support.google.com/accounts/answer/13548313">https://support.google.com/accounts/answer/13548313</a>, lu le 8 octobre 2026.</li>
+<li>Administration de Google Workspace : S/MIME hébergé, <a href="https://knowledge.workspace.google.com/admin/gmail/advanced/turn-on-hosted-s-mime-for-message-encryption">https://knowledge.workspace.google.com/admin/gmail/advanced/turn-on-hosted-s-mime-for-message-encryption</a>, lu le 8 octobre 2026.</li>
+<li>Administration de Google Workspace : le chiffrement côté client, <a href="https://knowledge.workspace.google.com/admin/security/about-client-side-encryption">https://knowledge.workspace.google.com/admin/security/about-client-side-encryption</a>, lu le 8 octobre 2026.</li>
+<li>Administration de Google Workspace : le chiffrement par clé matérielle pour Gmail, <a href="https://knowledge.workspace.google.com/admin/security/gmail-only-set-up-and-manage-hardware-key-encryption">https://knowledge.workspace.google.com/admin/security/gmail-only-set-up-and-manage-hardware-key-encryption</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : ajouter un compte Gmail à Outlook pour Windows, <a href="https://support.microsoft.com/en-us/outlook/getstarted/add-a-gmail-account-to-outlook-for-windows">https://support.microsoft.com/en-us/outlook/getstarted/add-a-gmail-account-to-outlook-for-windows</a>, lu le 8 octobre 2026.</li>
+<li>Outlook : les comptes synchronisés par le nuage de Microsoft, <a href="https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud">https://support.microsoft.com/en-us/Outlook/getstarted/sync-your-account-in-outlook-to-the-microsoft-cloud</a>, lu le 8 octobre 2026.</li>
+<li>Microsoft Purview : le chiffrement des courriels, <a href="https://learn.microsoft.com/en-us/purview/email-encryption">https://learn.microsoft.com/en-us/purview/email-encryption</a>, lu le 8 octobre 2026.</li>
+<li>Assistance Microsoft : chiffrer des courriels, <a href="https://support.microsoft.com/en-us/office/encrypt-email-messages-373339cb-bf1a-4509-b296-802a39d801dc">https://support.microsoft.com/en-us/office/encrypt-email-messages-373339cb-bf1a-4509-b296-802a39d801dc</a>, lu le 8 octobre 2026.</li>
+<li>Outlook sur le web : S/MIME, <a href="https://support.microsoft.com/en-us/office/encrypt-messages-by-using-s-mime-in-outlook-on-the-web-878c79fc-7088-4b39-966f-14512658f480">https://support.microsoft.com/en-us/office/encrypt-messages-by-using-s-mime-in-outlook-on-the-web-878c79fc-7088-4b39-966f-14512658f480</a>, lu le 8 octobre 2026.</li>
+<li>Compte Microsoft : Windows Hello et les clés de sécurité (redirigé aujourd’hui vers « Configurer Windows Hello »), <a href="https://support.microsoft.com/en-us/account-billing/sign-in-to-your-microsoft-account-with-windows-hello-or-a-security-key-800a8c01-6b61-49f5-0660-c2159bea4d84">https://support.microsoft.com/en-us/account-billing/sign-in-to-your-microsoft-account-with-windows-hello-or-a-security-key-800a8c01-6b61-49f5-0660-c2159bea4d84</a>, lu le 8 octobre 2026.</li>
+<li>Microsoft Learn : présentation du nouvel Outlook pour Windows, <a href="https://learn.microsoft.com/en-us/microsoft-365-apps/outlook/overview-new-outlook-windows">https://learn.microsoft.com/en-us/microsoft-365-apps/outlook/overview-new-outlook-windows</a>, lu le 8 octobre 2026.</li>
+<li>Mail pour Mac : ajouter et gérer des comptes, <a href="https://support.apple.com/guide/mail/add-and-manage-email-accounts-mail35803/mac">https://support.apple.com/guide/mail/add-and-manage-email-accounts-mail35803/mac</a>, lu le 8 octobre 2026.</li>
+<li>Guide de l’iPhone : les comptes de courriel, de contacts et de calendrier, <a href="https://support.apple.com/guide/iphone/add-mail-contacts-and-calendar-accounts-ipha0d932e96/ios">https://support.apple.com/guide/iphone/add-mail-contacts-and-calendar-accounts-ipha0d932e96/ios</a>, lu le 8 octobre 2026.</li>
+<li>Trousseaux d’accès : ce que c’est, <a href="https://support.apple.com/guide/keychain-access/what-is-keychain-access-kyca1083/mac">https://support.apple.com/guide/keychain-access/what-is-keychain-access-kyca1083/mac</a>, lu le 8 octobre 2026.</li>
+<li>Mail pour Mac : les certificats personnels, <a href="https://support.apple.com/guide/mail/use-personal-certificates-mlhlp1179/mac">https://support.apple.com/guide/mail/use-personal-certificates-mlhlp1179/mac</a>, lu le 8 octobre 2026.</li>
+<li>Guide de l’iPhone : ajouter et supprimer des comptes de courriel, <a href="https://support.apple.com/guide/iphone/add-and-remove-email-accounts-iph44d1ae58a/ios">https://support.apple.com/guide/iphone/add-and-remove-email-accounts-iph44d1ae58a/ios</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Evolution : un compte Gmail, <a href="https://help.gnome.org/evolution/mail-access-gmail-imap-account.html">https://help.gnome.org/evolution/mail-access-gmail-imap-account.html</a>, lu le 8 octobre 2026.</li>
+<li>Evolution : le code de sa connexion à Google, <a href="https://gitlab.gnome.org/GNOME/evolution-data-server/-/raw/master/src/libedataserver/e-oauth2-service-google.c">https://gitlab.gnome.org/GNOME/evolution-data-server/-/raw/master/src/libedataserver/e-oauth2-service-google.c</a>, lu le 8 octobre 2026.</li>
+<li>Evolution : le code de sa réserve de secrets, <a href="https://gitlab.gnome.org/GNOME/evolution-data-server/-/raw/master/src/libedataserver/e-secret-store.c">https://gitlab.gnome.org/GNOME/evolution-data-server/-/raw/master/src/libedataserver/e-secret-store.c</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Evolution : le premier lancement, <a href="https://help.gnome.org/evolution/intro-first-run.html">https://help.gnome.org/evolution/intro-first-run.html</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Evolution : le chiffrement, <a href="https://help.gnome.org/evolution/mail-encryption.html">https://help.gnome.org/evolution/mail-encryption.html</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Evolution : préparer GnuPG, <a href="https://help.gnome.org/evolution/mail-encryption-gpg-set-up.html">https://help.gnome.org/evolution/mail-encryption-gpg-set-up.html</a>, lu le 8 octobre 2026.</li>
+<li>Evolution : son fichier NEWS, <a href="https://gitlab.gnome.org/GNOME/evolution/-/raw/master/NEWS">https://gitlab.gnome.org/GNOME/evolution/-/raw/master/NEWS</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Evolution : les certificats S/MIME, <a href="https://help.gnome.org/evolution/mail-encryption-s-mime-manage.html">https://help.gnome.org/evolution/mail-encryption-s-mime-manage.html</a>, lu le 8 octobre 2026.</li>
+<li>Aide d’Evolution : les types de comptes, <a href="https://help.gnome.org/evolution/intro-account-types.html">https://help.gnome.org/evolution/intro-account-types.html</a>, lu le 8 octobre 2026.</li>
+<li>Evolution : son code et sa licence, <a href="https://gitlab.gnome.org/GNOME/evolution">https://gitlab.gnome.org/GNOME/evolution</a>, lu le 8 octobre 2026.</li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Les connexions</strong> : les courriels en TLS dès le premier octet (préféré, RFC 8314) ou en STARTTLS, sans réglage non chiffré ; un STARTTLS qui échoue met fin à la connexion au lieu de continuer en clair. Les certificats sont vérifiés d’après ceux du système (la liste de Mozilla quand le système n’en a pas), avec rustls. CalDAV et CardDAV en HTTPS seulement.</li>
+<li><strong>Trouver le serveur</strong> : <code>autoconfig.&lt;domaine&gt;</code>, puis <code>&lt;domaine&gt;/.well-known/autoconfig</code>, puis la liste des fournisseurs de Thunderbird d’après votre domaine ; puis, comme le fait Thunderbird, la même liste d’après les noms des serveurs qui reçoivent les courriels de votre domaine (ses enregistrements MX ; on dit à la liste le domaine, puis ces noms, jamais l’adresse) ; puis <code>imap.&lt;domaine&gt;</code> et <code>mail.&lt;domaine&gt;</code> ; puis les enregistrements SRV de votre domaine (RFC 6186), que rien ne signe. Ce que la liste donne d’après ces noms, une supposition et un enregistrement ne sont proposés que si leur serveur présente un certificat valable pour son propre nom (l’alias du serveur d’un hébergeur ne le présente pas), et sont dits comme à vérifier. HTTPS seulement, car un fichier de réglages venu en clair pourrait envoyer votre mot de passe ailleurs. Les domaines Google Workspace et Microsoft 365 sont reconnus par leurs enregistrements MX. 28 secondes au plus en tout ; une recherche que le réseau a ralentie le dit. Le serveur d’envoi se trouve au premier courriel envoyé : les réglages HTTPS du domaine, puis le serveur d’où viennent vos courriels (465, puis 587), puis l’entrée de l’hébergeur, les enregistrements (RFC 6186, RFC 8314) et <code>smtp.&lt;domaine&gt;</code>, chacun vérifié, et ce que nomme le DNS seulement chez le même fournisseur que le serveur de réception. Il est gardé une fois qu’il a pris un courriel, jamais avant.</li>
+<li><strong>Google</strong> : OAuth 2.0 pour les applications natives (RFC 8252) : votre navigateur s’ouvre sur la page de Google, la réponse revient à une adresse en boucle locale sur un port tiré au hasard, et PKCE (S256, RFC 7636) avec un <code>state</code> tiré au hasard prouve que c’est le même programme. Les courriels (IMAP et SMTP, SASL XOAUTH2) ont leur propre autorisation, à part des agendas, des contacts et des tâches, pour que l’un puisse être retiré seul. Le jeton de renouvellement est gardé dans le trousseau, le jeton d’accès en mémoire seulement ; retirer un compte révoque son jeton chez Google.</li>
+<li><strong>Le trousseau</strong> : le Secret Service sous Linux (KWallet, GNOME Keyring), le trousseau de macOS, le gestionnaire d’identifiants de Windows, le KeyStore d’Android sur un téléphone ou une tablette. Chaque entrée est rangée sous <code>sioul</code>, en « <em>identifiant</em> on <em>serveur</em> », facile à retrouver, vérifier ou retirer là.</li>
+<li><strong>OpenPGP</strong> : RFC 9580, avec Sequoia-PGP et sa cryptographie en Rust pur. Une clé créée ici est Ed25519 pour signer et Curve25519 pour chiffrer, valable trois ans, ses parties secrètes chiffrées par une phrase secrète tirée au hasard et gardée dans le trousseau. Autocrypt niveau 1 : vos courriels portent votre clé ; une clé trouvée dans l’en-tête d’un expéditeur n’est gardée que si elle nomme cet expéditeur, parties publiques seulement. Les clés des autres ne sont cherchées que quand vous le demandez : dans le Web Key Directory de leur domaine, puis sur keys.openpgp.org, en HTTPS seulement. Pas de S/MIME.</li>
+<li><strong>La clé de sécurité</strong> : la spécification de carte OpenPGP 3.4, par le service des cartes à puce du système, PC/SC (pcscd sous Linux, que la plupart des systèmes démarrent quand un programme le demande ; le service Carte à puce sous Windows ; CryptoTokenKit sous macOS). La clé est ouverte pour une seule opération, puis remise à zéro, pour que son code PIN ne reste pas donné à un autre programme ; les lecteurs sont joints en mode partagé. Le code PIN est gardé en mémoire, chiffré, pendant quinze minutes sans usage, jamais écrit. Une signature que fait la clé est vérifiée d’après sa partie publique avant que le courriel parte. Les journaux des bibliothèques sont bridés, pour qu’aucun code PIN ni aucune clé de session ne puisse atteindre un journal.</li>
+<li><strong>GnuPG</strong> : son service de cartes à puce garde la clé pour lui après s’en être servi, sauf si <code>scdaemon.conf</code> dit <code>pcsc-shared</code>. <strong>Laisser GnuPG la libérer</strong> lance <code>gpgconf --kill scdaemon</code>, à ce clic seulement, et Sioul aussi à la fin de son propre renouvellement par GnuPG, pour nettoyer derrière lui ; gpg le redémarre quand il a besoin de la clé, et redemande alors son code PIN. Sioul ne change jamais les réglages de GnuPG.</li>
+<li><strong>Bitwarden depuis cette page</strong> : le coffre s’ouvre comme depuis la page Sites. Sur un ordinateur, la fenêtre tient le profil web des sites et la page de Bitwarden elle-même qui demande une clé de sécurité, invisible, faits la première fois qu’il en faut un, pour les boîtes de dialogue des deux pages ; sur Android, qui n’a pas de moteur web pour cela, le mot de passe principal et une deuxième étape autre qu’une clé. Comment le coffre est lu : <a href="sites.html#for-technical-readers">Sites, côté technique</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./rules.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les règles : ce que fait Sioul quand quelque chose arrive">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les règles : ce que fait Sioul quand quelque chose arrive
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./settings.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les paramètres">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les paramètres
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>

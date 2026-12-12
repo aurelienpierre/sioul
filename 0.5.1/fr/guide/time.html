@@ -1,0 +1,3624 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Le temps passé et les factures dans Sioul – le temps du minuteur de concentration et celui noté à la main, gardé pour facturer les clients et pour apprendre combien de temps les choses prennent vraiment ; ce qui reste à facturer, un export en tableur, et des factures numérotées sans trou, le tout dans des fichiers sur vos appareils.">
+      
+      
+        <meta name="author" content="Aurélien Pierre">
+      
+      
+        <link rel="canonical" href="https://sioul.aurelienpierre.com/0.5.1/fr/guide/time.html">
+      
+      
+        <link rel="prev" href="./supplies.html">
+      
+      
+        <link rel="next" href="./budgets.html">
+      
+      
+        
+          <link rel="alternate" href="/0.5.1/" hreflang="en">
+        
+          <link rel="alternate" href="/0.5.1/fr/" hreflang="fr">
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.svg">
+      <meta name="generator" content="zensical-0.0.67">
+    
+    
+      
+        <title>Le temps et les factures - Sioul</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.96d1a7e4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  
+  <meta name="robots" content="noindex">
+  
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#time-and-invoices" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            <div class="sioul-version">Ce guide est celui de Sioul 0.5.1, publiée le 12 décembre 2026, tel qu’il était ce jour-là.
+      <a href="/fr/">Le guide de la version en développement</a> ·
+      <a href="https://github.com/aurelienpierre/sioul/releases/tag/v0.5.1" rel="noopener">Télécharger la 0.5.1</a>
+  <label class="sioul-version__choice" hidden>Version du guide
+    <select data-sioul-versions data-lang="fr"></select>
+  </label>
+  </div>
+  <script>
+  (function () {
+    var select = document.querySelector("[data-sioul-versions]");
+    if (!select || !window.fetch) return;
+    var french = select.getAttribute("data-lang") === "fr";
+    fetch("/versions.json").then(function (answer) {
+      return answer.ok ? answer.json() : Promise.reject();
+    }).then(function (versions) {
+      // The version this page belongs to: the folder its address starts with, else main (the root).
+      function split() {
+        var rest = location.pathname.replace(/^\//, ""), here = "";
+        versions.forEach(function (v) { if (v.path && rest.indexOf(v.path) === 0) here = v.path; });
+        return { here: here, page: rest.slice(here.length) };
+      }
+      var now = split();
+      versions.forEach(function (v) {
+        var option = document.createElement("option"), title = v.version;
+        if (!v.path) {
+          title = french ? "en développement (main)" : "in development (main)";
+        } else if (v.date) {
+          var day = new Date(v.date + "T12:00:00");
+          title += " (" + day.toLocaleDateString(french ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ")";
+        }
+        option.value = v.path;
+        option.textContent = title;
+        option.selected = v.path === now.here;
+        select.appendChild(option);
+      });
+      select.parentNode.hidden = false;
+      select.addEventListener("change", function () {
+        var page = split().page;
+        var home = "/" + select.value + (page.indexOf("fr/") === 0 ? "fr/" : "");
+        var target = "/" + select.value + page;
+        fetch(target, { method: "HEAD" }).then(function (answer) {
+          location.href = answer.ok ? target : home;
+        }, function () { location.href = home; });
+      });
+    }).catch(function () {});
+  })();
+  </script>
+
+          </div>
+          
+        </aside>
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="./.." title="Sioul" class="md-header__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Sioul
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Le temps et les factures
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs claires"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs claires" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715M16 12a4 4 0 0 0-4-4M19 5l-1.256 1.256M20 12h2"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Passer aux couleurs sombres"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Passer aux couleurs sombres" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Couleurs comme le système les a"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Couleurs comme le système les a" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Sélectionner la langue">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/0.5.1/fr/" hreflang="fr" class="md-select__link">
+              Français
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Recherche">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Recherche">
+  <button type="button" class="md-search__button">
+    Recherche
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Sioul" class="md-nav__button md-logo" aria-label="Sioul" data-md-component="logo">
+      
+  <img src="../assets/images/logo.svg" alt="Sioul">
+
+    </a>
+    Sioul
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aurelienpierre/sioul" title="Aller au dépôt" class="md-source" rel="noopener">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    aurelienpierre/sioul
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Accueil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_2" id="__nav_1_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  À propos de Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  À propos de Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./why.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pourquoi Sioul fonctionne ainsi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./how-it-is-built.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est construit
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./research.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fondé sur la recherche, et sur des refus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les mots de Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_3" id="__nav_1_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Pour commencer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./find-your-way.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Que voulez-vous faire ?
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./getting-started.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour commencer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./first-steps.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre et les connexions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./going-further.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aller plus loin
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./second-device.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un deuxième appareil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sioul pour…
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Sioul pour…
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-parents.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les parents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./clients.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les consultants et indépendants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-developers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les développeurs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-coworking.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le coworking
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-beauticians.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les esthéticiennes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-makers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les artisans et artistes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./for-health-professionals.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les soignants
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1_5" id="__nav_1_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La fenêtre
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  La fenêtre
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./porch.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le Porche
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./mail.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les courriels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tasks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les tâches
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./agenda.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  L’agenda
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./contacts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les contacts et la carte
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notes.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./projects.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les projets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./supplies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les stocks
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="time.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Le temps et les factures
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-time-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La page Temps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-time-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        D’où vient le temps
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="D’où vient le temps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#billed-or-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Facturé ou non
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-long-things-take" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Combien de temps prennent les choses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-spreadsheet-of-billable-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un tableur du temps facturable
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les factures
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les factures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’éditeur
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issued" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que garde une facture émise
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-issued-invoice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le volet d’une facture émise
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#write-the-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Écrire le courriel
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paid-and-credit-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Payée, et les avoirs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les acomptes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#invoices-on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur un téléphone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-countrys-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les règles de votre pays
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos clients
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur plusieurs appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-quiet-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Selon vos heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-plan-learns-from-your-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment le plan apprend de votre temps
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En ligne de commande
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./budgets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les budgets et les comptes bancaires
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./papers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les papiers et les lettres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  La santé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sites.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les sites
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./bookmarks.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les signets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les règles : ce que fait Sioul quand quelque chose arrive
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./accounts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les comptes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les paramètres
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_6" id="__nav_1_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Dans tout Sioul
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Dans tout Sioul
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./hours.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les heures : travail, démarches, loisirs, repas, sommeil
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./notifications.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui vous joint, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./pauses.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les pauses : temps libre et pause
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./calls.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les appels : qui peut sonner, et quand
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./texts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les SMS : lus et envoyés depuis votre ordinateur
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ties.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Les liens : la chaîne de chaque chose
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./sharing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Partager entre vos appareils
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./ai-agent.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Avec un agent d’IA
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_7" id="__nav_1_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Référence
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Référence
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./status.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ce qui est construit, et jusqu’où c’est essayé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./testing.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comment Sioul est testé
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./compatibility.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fonctionne avec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./without-sioul.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Votre administratif reste utilisable sans Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./every-app.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Toutes les applications qui lisent ce que vous gardez
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./privacy-security.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Vie privée et sécurité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./security-plan.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Un plan de sécurité qu’on peut tenir
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./health-data.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Données de santé et hébergeur certifié
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Côté technique
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://sioul.aurelienpierre.com/dev/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pour qui développe : les notes de conception (en anglais)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../privacy.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Politique de confidentialité
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terms.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Conditions d’utilisation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../support.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Soutenir Sioul
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-short" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En bref
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-protected" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Protégé par défaut
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-time-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        La page Temps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-time-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        D’où vient le temps
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="D’où vient le temps">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#billed-or-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Facturé ou non
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-long-things-take" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Combien de temps prennent les choses
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-spreadsheet-of-billable-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Un tableur du temps facturable
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invoices" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les factures
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Les factures">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        L’éditeur
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#issued" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ce que garde une facture émise
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#an-issued-invoice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Le volet d’une facture émise
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#write-the-mail" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Écrire le courriel
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paid-and-credit-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Payée, et les avoirs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deposits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les acomptes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#invoices-on-a-phone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur un téléphone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-countrys-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Les règles de votre pays
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-clients" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Vos clients
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-several-computers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sur plusieurs appareils
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-quiet-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Selon vos heures
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-there-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pas encore là
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-further" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pour aller plus loin
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pour aller plus loin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-plan-learns-from-your-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comment le plan apprend de votre temps
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#from-the-command-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        En ligne de commande
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-it-works-this-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pourquoi cela fonctionne ainsi
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compared-with-other-apps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Comparé à d’autres applications
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#for-technical-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Côté technique
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="time-and-invoices">Le temps et les factures<a class="headerlink" href="#time-and-invoices" title="Permanent link">&para;</a></h1>
+<h2 id="in-short">En bref<a class="headerlink" href="#in-short" title="Permanent link">&para;</a></h2>
+<p>Sioul note le temps que vous passez, pendant que vous travaillez ou après coup, à la main, et le garde pour deux usages. Pour les clients, il devient des factures : ce qui reste à facturer reste en vue, chaque heure n’est facturée qu’une fois, et les numéros de facture se suivent sans trou. Pour vous, mis à côté de vos estimations, il montre combien de temps les choses prennent vraiment, et le plan de vos journées en tient compte (<a href="#how-long-things-take">Combien de temps prennent les choses</a>). Votre temps et vos factures restent dans des fichiers lisibles, sur vos propres appareils.</p>
+<figure>
+  <a href="../assets/screens/fr/time.png" title="Ouvrir l’image en grand"><img alt="La page Temps sur « Semaine » : une barre par jour, empilée par projet en quelques couleurs calmes ; dessous, les heures de chaque projet et ce qui reste à facturer, puis chaque plage de temps, de la plus récente à la plus ancienne." loading="lazy" src="../assets/screens/fr/time.png" /></a>
+<br />
+<figcaption>Une semaine de temps, par projet, et ce qui reste à facturer.</figcaption>
+</figure>
+<h2 id="what-is-protected">Protégé par défaut<a class="headerlink" href="#what-is-protected" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Votre temps, vos clients et vos factures restent dans des fichiers lisibles sur vos appareils. Pas de compte à ouvrir, pas d’abonnement, pas de serveur de Sioul.</li>
+<li>Un numéro de facture n’est jamais donné deux fois, même avec plusieurs appareils : un seul appareil numérote les factures, et Sioul attend plutôt que de risquer un numéro en double. Sioul note le dernier numéro donné, si bien qu’un numéro reste donné même si son fichier est supprimé.</li>
+<li>Une facture émise n’est jamais changée : un avoir qui la cite la corrige. Si son enregistrement ou son fichier est changé hors de Sioul, Sioul le dit.</li>
+<li>Le temps déjà facturé ne peut plus être changé, ni facturé de nouveau.</li>
+<li>Les tableurs pour votre comptable ne peuvent pas porter de formule cachée : un titre de tâche ou un nom de client venu d’un courriel de quelqu’un est écrit comme du simple texte.</li>
+<li>Un paiement compte une fois, quoi qu’aient fait vos appareils : la case Payée cochée sur deux appareils, le même export de la banque pris sur deux, ou le même paiement tapé sur deux compte une fois ; et quand votre banque montre le virement d’une facture que vous avez déjà marquée payée, ce virement compte à la place de la case Payée, au lieu de s’y ajouter.</li>
+<li>Quand vos appareils partagent, votre temps et vos factures voyagent scellés, par un dossier que votre propre synchronisation transporte : le dossier et son serveur voient que quelque chose a changé, jamais quoi (<a href="sharing.html">Le partage</a>).</li>
+</ul>
+<h2 id="the-time-page">La page Temps<a class="headerlink" href="#the-time-page" title="Permanent link">&para;</a></h2>
+<p><strong>Semaine</strong>, <strong>Mois</strong> ou <strong>Année</strong>, les onglets en haut de la page, pour <strong>Tous les projets</strong> ou un seul ; <strong>Aujourd’hui</strong> et les flèches ◂ ▸ font avancer ou reculer dans le temps :</p>
+<ul>
+<li>une barre par jour (par mois, sur une année), empilée par projet ; pointez une barre pour lire son jour et son temps ;</li>
+<li><strong>Fait pendant cette période, par domaine</strong> : pour les tâches faites pendant la période, le temps passé dessus à côté de ce que vous aviez d’abord estimé, une ligne pour le travail, vos démarches et les loisirs, pour voir où vos estimations s’écartent (chaque tâche compte une fois : une tâche de loisirs dans un projet personnel compte en loisirs). Le tableau s’affiche dès qu’une tâche faite pendant la période a une estimation et du temps noté ; un domaine sans tâche de ce type n’a pas de ligne ;</li>
+<li>les heures de chaque projet, et ce qui reste à facturer, en heures et en argent à son taux, l’argent compté ligne par ligne comme sa facture le comptera, pour que les deux s’accordent au centime près ;</li>
+<li>puis chaque plage de temps, de la plus récente à la plus ancienne.</li>
+</ul>
+<p>Sur un écran étroit, comme celui d’un téléphone, le nom de la période et le choix du projet passent sous les flèches, <strong>Noter du temps</strong> ne montre que son icône, et chaque plage de temps tient sur deux lignes.</p>
+<h2 id="where-time-comes-from">D’où vient le temps<a class="headerlink" href="#where-time-comes-from" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Le minuteur de concentration</strong> : les minutes d’une <a href="tasks.html#starting-and-stopping">séance de concentration</a> comptent pour sa tâche, et pour le projet de la tâche. N’importe quelle tâche, quel que soit son usage et quelle que soit l’heure : vos démarches et vos loisirs comptent comme le travail, avec ou sans projet.</li>
+<li><strong>Noter du temps</strong>, sur cette page, sur la page d’un projet, ou avec <strong>Nouveau ▾ ▸ Du temps passé</strong> : une réunion, un appel, un travail fait loin du minuteur. <strong>Tâche</strong> (ou <em>Pas de tâche</em>), <strong>Pour</strong> (un projet ; <em>Le projet de la tâche</em> tant que vous n’en choisissez pas un), <strong>Quand</strong>, <strong>De</strong> et <strong>À</strong> (le formulaire s’ouvre sur la demi-heure qui vient de passer, et dit la durée que cela fait), <strong>Ce que c’était</strong>, et <strong>Ne pas facturer</strong>, qui s’affiche une fois que <strong>Pour</strong> nomme le projet d’un client. Le temps se note pour un projet ou pour une tâche, l’un des deux au moins. Une fin placée avant le début se lit comme après minuit.</li>
+</ul>
+<p>Pendant une séance de concentration, sous Linux et sur Android, une notification la montre : sa tâche, depuis quand, et <strong>Pause</strong> (<strong>Reprendre</strong> une fois en pause) et <strong>Arrêter</strong>, qui font ce que font les boutons de la fenêtre de concentration. Sur un bureau Linux, elle reste parmi les notifications du bureau tant que Sioul est ouvert (dans KDE Plasma, sous la cloche une fois sa bulle partie), et s’en va quand Sioul se ferme. Sur Android, un chronomètre y tourne, et ses boutons marchent avec Sioul en arrière-plan ou fermé. Mise en pause ou arrêtée ailleurs, dans la fenêtre de concentration ou sur un autre appareil, elle suit. Sous Windows et macOS, seule la fenêtre de concentration montre le temps qui court, pour l’instant.</p>
+<p>Cliquez sur n’importe quel moment, chronométré ou noté à la main, pour le changer : sa tâche, son projet, son jour, de quand à quand, et ce que c’était ; le temps que le minuteur a gardé après une pause manquée se corrige ainsi. Un clic droit, ou un appui long sur un écran tactile, propose <strong>Modifier ce temps</strong> et <strong>Enlever ce temps</strong>. Le temps déjà sur une facture reste tel qu’il a été facturé.</p>
+<p>Un minuteur oublié est coupé quand vous l’arrêtez : au-delà du double du temps choisi (ou de ce temps et une demi-heure de plus, si c’est plus long), seul le temps choisi compte ; une séance sans fin fixée compte trois heures au plus.</p>
+<p>Chaque moment dit discrètement comment ses minutes ont été connues :</p>
+<ul>
+<li><em>chronométré</em> ;</li>
+<li><em>noté à la main</em> ;</li>
+<li><em>chronométré, puis corrigé</em>, une fois que vous avez changé la durée d’un moment chronométré, ou que Sioul a coupé un minuteur resté lancé ;</li>
+<li><em>on ne sait pas comment</em>, pour le temps noté avant que Sioul ne le garde.</li>
+</ul>
+<h3 id="billed-or-not">Facturé ou non<a class="headerlink" href="#billed-or-not" title="Permanent link">&para;</a></h3>
+<p>Le travail pour un client se facture. Une tâche peut dire autre chose, sous <strong>Facturé</strong> dans son panneau : <em>Comme son projet</em>, <em>Son temps se facture</em>, ou <em>Non facturé</em>.</p>
+<h2 id="how-long-things-take">Combien de temps prennent les choses<a class="headerlink" href="#how-long-things-take" title="Permanent link">&para;</a></h2>
+<p>Le <strong>Prend environ</strong> d’une tâche est une estimation. Le temps noté pour elle est ce qu’elle a pris. Sioul met les deux côte à côte, et corrige vos estimations dans le plan seulement : chaque tâche prend sa durée corrigée dans le plan et dans la journée, tandis que <strong>Prend environ</strong> reste tel que vous l’avez écrit. Le minuteur de concentration dure le temps que vous choisissez en appuyant sur <strong>Commencer</strong>, quel que soit le <strong>Prend environ</strong> de la tâche. Seules les tâches finies lui apprennent, les récentes le plus ; les minutes notées à la main comptent moins que celles qui sont chronométrées, parce que les durées dont on se souvient sont moins sûres. Comment il apprend, en détail : <a href="#how-the-plan-learns-from-your-time">plus bas</a>.</p>
+<p>Il ne vous note jamais, ne montre jamais rien en retard, ne remplit jamais <strong>Prend environ</strong> à votre place, et ne vous compare jamais à personne.</p>
+<p>Chronométrer vos démarches et vos loisirs, c’est à vous de voir, et cela apprend au plan comme le travail : les tâches de chaque domaine apprennent leur propre durée. Les trous ne posent pas de problème : le temps non noté est laissé de côté, il ne compte contre rien.</p>
+<h2 id="a-spreadsheet-of-billable-time">Un tableur du temps facturable<a class="headerlink" href="#a-spreadsheet-of-billable-time" title="Permanent link">&para;</a></h2>
+<p>Le bouton d’export, en haut à droite de la page Temps : <strong>Le temps facturable, en tableur (CSV)…</strong>, pour un projet et une période (cette semaine, la semaine dernière, ce mois-ci, le mois dernier, depuis toujours, ou d’un jour à un autre). Une ligne par tâche, avec ses heures, le taux horaire et le montant, puis le total. En français, le fichier utilise <code>;</code> et la virgule décimale, comme les tableurs français les lisent. Un titre de tâche venu d’un courriel de quelqu’un est écrit comme du simple texte : un tableur ne l’exécute jamais comme une formule.</p>
+<h2 id="invoices">Les factures<a class="headerlink" href="#invoices" title="Permanent link">&para;</a></h2>
+<p>Toutes les factures et tous les brouillons attendent dans <strong>Budgets ▸ Factures</strong>, le cinquième onglet de la page <a href="budgets.html">Budgets</a>. Les brouillons viennent d’abord, puis vos factures, de la plus récente à la plus ancienne. Chaque ligne donne le client et le montant ; dessous, le numéro, le jour et où en est la facture : <em>brouillon</em>, <em>pas encore payée</em>, <em>payée en partie</em>, <em>payée</em>, <em>annulée par un avoir</em>, <em>avoir</em> ou <em>à rembourser</em>, avec ce qui reste (« 120,00 € restent à payer ») et le jour de son envoi. Une facture dont l’échéance est passée se lit simplement <em>pas encore payée</em>. Dès que vous avez plusieurs clients, plusieurs années ou plusieurs états, les choix au-dessus de la liste en montrent un seul.</p>
+<figure>
+  <a href="../assets/screens/fr/invoices.png" title="Ouvrir l’image en grand"><img alt="Budgets ▸ Factures : les cinq onglets de la page, Factures enfoncé ; Nouvelle et Pour la déclaration au-dessus de la liste ; puis chaque facture et chaque brouillon, son client et son montant sur sa première ligne, son numéro, son jour et où il en est dessous." loading="lazy" src="../assets/screens/fr/invoices.png" /></a>
+<br />
+<figcaption>Toutes les factures et tous les brouillons, chacun disant où il en est.</figcaption>
+</figure>
+<p>Trois façons d’en commencer une :</p>
+<ul>
+<li><strong>Faire la facture</strong>, sur la page d’un projet, quand du temps facturable attend (sur la page Temps, le même bouton à côté d’un projet ouvre sa page) : un brouillon de ce temps, une ligne par tâche au taux du projet. Si le projet a déjà un brouillon, Sioul ouvre celui qui garde son temps et n’y ajoute que le temps qu’aucun brouillon ne garde encore, en laissant de côté le temps que vous en avez retiré ; le temps noté depuis pour une tâche va dans la ligne de cette tâche, quand le brouillon l’a encore avec les mêmes mots et le même prix de l’heure, et la ligne d’état dit ce qui a été ajouté (« 2 lignes de temps ajoutées au brouillon (1 h 30). »). Les mêmes heures ne sont donc jamais dans deux brouillons, et le brouillon s’accorde au centime près avec ce que le projet dit rester à facturer.</li>
+<li><strong>Facturer ce client</strong>, sur la page d’un contact : un brouillon vierge pour ce client (<a href="#your-clients">Vos clients</a>).</li>
+<li><strong>Nouvelle</strong>, au-dessus de la liste : un brouillon vierge. Vous y choisissez son client.</li>
+</ul>
+<p>Chacun s’ouvre dans l’éditeur. Son <strong>⋮</strong>, sur un téléphone aussi, montre ce que vous pouvez faire d’une ligne (un appui long ou un clic droit aussi) : <strong>Ouvrir</strong>, <strong>Payée…</strong>, <strong>Écrire le courriel</strong>, <strong>Imprimer à nouveau</strong>, <strong>Avoir…</strong>, ou <strong>Supprimer</strong> pour un brouillon. Un brouillon écrit par une version plus récente de Sioul est en lecture seule ici aussi : son menu n’a pas de <strong>Supprimer</strong>. <strong>Pour la déclaration</strong>, au-dessus de la liste, ouvre vos livres (<a href="budgets.html#the-declaration">La déclaration</a>) ; son <strong>Retour</strong> vous ramène ici.</p>
+<h3 id="the-editor">L’éditeur<a class="headerlink" href="#the-editor" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/fr/invoice-editor.png" title="Ouvrir l’image en grand"><img alt="L’éditeur d’un brouillon fait par Faire la facture d’un projet : Garder en brouillon et le titre du brouillon en haut ; Client, avec le nom du client, puis s’il est une entreprise, son pays et son courriel, un champ pour facturer un autre client et Type et pays… ; « Émise le …, quand vous appuyez sur Émettre. » ; Prestation, avec son premier et son dernier jour ; Lignes, les lignes de temps repliées sous une seule ; + Une ligne ; Conditions, notes, langue et devise, replié ; les totaux et le montant dû ; Émettre, Facture d’acompte… et Supprimer ; Aperçu, replié." loading="lazy" src="../assets/screens/fr/invoice-editor.png" /></a>
+<br />
+<figcaption>Un brouillon tel qu’il serait émis aujourd’hui, gardé pendant que vous tapez.</figcaption>
+</figure>
+<p>L’éditeur montre le brouillon tel qu’il serait émis aujourd’hui. Il garde ce que vous tapez au fur et à mesure, dans les lignes comme dans les notes, le bon de commande, les conditions et la devise : il n’y a pas de bouton Enregistrer. Ce que vous venez de taper est écrit avant que vous quittiez le brouillon et avant que Sioul se ferme (sur un téléphone, aussi quand vous mettez Sioul en arrière-plan), si bien que fermer la fenêtre ne perd rien. Si un enregistrement échoue, la ligne d’état dit pourquoi, et ce que vous avez tapé attend d’être écrit de nouveau ; <strong>Retour</strong> garde alors l’éditeur ouvert une fois, et dit qu’un second <strong>Retour</strong> quitte sans ces changements. Si le brouillon a été supprimé ou émis ailleurs entre-temps, il n’y a rien à réessayer : la ligne d’état le dit, et <strong>Retour</strong> quitte aussitôt.</p>
+<p>À chaque fois, l’éditeur n’envoie que ce que vous avez changé. Quand le brouillon a changé entre-temps sur cet appareil, par un changement que votre partage a déjà apporté ou en ligne de commande, ces changements sont gardés avec les vôtres, et la ligne d’état le dit ; une ligne que vous avez changée et qui a été retirée ailleurs reste retirée, et la ligne d’état le dit aussi. Quand le brouillon ouvert a changé ailleurs alors que rien de ce que vous aviez tapé n’attendait, ou pendant que vous étiez sur une autre page, l’éditeur le relit et le dit (« Ce brouillon a changé ailleurs : il est montré tel qu’il est maintenant. »). Entre vos appareils, un brouillon voyage comme un seul fichier entier : quand deux appareils changent chacun le même brouillon avant d’échanger, la version la plus récente remplace l’autre en entier (<a href="#on-several-computers">Sur plusieurs appareils</a>). Un brouillon écrit par une version plus récente de Sioul s’ouvre en lecture seule, et dit pourquoi : mettez Sioul à jour sur cet appareil pour le modifier.</p>
+<ul>
+<li><strong>Client</strong> : tapez quelques lettres d’un client, d’un contact ou d’une organisation, puis choisissez ; ou facturez un nom tel que vous l’avez écrit. Sous le nom, l’éditeur dit si le client est une entreprise, un particulier ou un organisme public, son pays et son courriel. <strong>Type et pays…</strong> change le type et le pays. Sioul les écrit dans la fiche du client, et en fait une quand il n’y en a pas, pour que la facture suivante les connaisse aussi.</li>
+<li><strong>Le jour de l’émission</strong> : « Émise le 17 novembre 2026, quand vous appuyez sur Émettre. » Vous ne le choisissez pas : c’est le jour où vous appuyez sur <strong>Émettre</strong>.</li>
+<li><strong>Prestation</strong> : le jour, ou le premier et le dernier jour, de ce que vous facturez. Laissée vide, c’est le jour de l’émission, et l’éditeur le dit. Une facture d’acompte n’en a pas, puisque sa prestation est encore à venir.</li>
+<li><strong>Lignes</strong> : les lignes de temps attendent repliées sous une seule (« 2 lignes de temps »). Dépliez-la pour voir chaque tâche avec ses heures et son prix de l’heure. Toute autre ligne a ce que c’est, une quantité, une unité (heures, jours, unités, mois, kilomètres, forfait) et un prix unitaire. Tapez les nombres comme la langue de votre fenêtre les écrit : « 1 500,50 » en français, « 1,500.50 » en anglais. Ce que chaque nombre donne se montre à côté de son champ pendant que vous tapez : un prix ou une remise avec sa devise (« = 1 500,00 € »), une quantité ou un taux sans devise (« = 2,5 »). Un nombre qui ne se lit pas le dit à côté de son champ, et une quantité, un prix ou un taux laissé vide aussi (« Saisissez un nombre. ») : il reste tel que vous l’avez tapé, il n’est pas enregistré, et <strong>Émettre</strong> attend, en disant pourquoi dessous (« Un nombre ci-dessus ne se lit pas, donc n’a pas été enregistré : corrigez-le, puis émettez. »). Quand la fenêtre est en français, un point suivi d’exactement trois chiffres, comme « 1.500 », est refusé plutôt que deviné, puisque certaines mains y écrivent mille cinq cents et d’autres un et demi : écrivez « 1500 » ou « 1 500 », ou « 1,5 » ; « 12.50 » et « 1.5 » restent des décimales, et une espace ne groupe que trois chiffres (« 12 5 » est refusé). <strong>Plus</strong>, sous une ligne, garde ses détails (imprimés dessous), une remise, une prestation de services ou des biens, l’activité dont elle relève quand vous en avez deux, et sa taxe. La taxe suit les règles de votre pays, et l’éditeur la dit en mots (« Sa taxe : TVA 20 % ») ; <strong>Sa propre taxe, pas la règle de votre pays</strong> permet d’en choisir une autre, et de dire en mots pourquoi la ligne ne porte pas de TVA : <strong>TVA à un taux</strong> prend le taux normal de votre pays, montré tel quel, que vous pouvez changer ; sous <strong>Ailleurs</strong>, qui n’a pas de taux à lui, vous tapez le taux. <strong>+ Une ligne</strong> ajoute une ligne ; <strong>×</strong> en retire une. Une ligne de temps retirée laisse son temps pour une facture suivante : <strong>Faire la facture</strong> ne le remet pas dans ce brouillon. Une ligne discrète sous les lignes dit alors combien de temps a été retiré (« 1 h 30 de temps retiré de ce brouillon, non facturé ici. »), avec <strong>Remettre</strong>, qui redonne au brouillon les lignes de ce temps.</li>
+<li><strong>Acomptes qu’elle déduit</strong>, sur une facture : les factures d’acompte du même client et de la même devise qu’aucune facture ne déduit encore, chacune pour ce qui en reste après ses avoirs ; celle qui déduit moins que ce qu’elle a facturé dit pourquoi (« sur 300,00 €, ses avoirs ont rendu le reste »). Cochez celles qu’elle déduit (<a href="#deposits">Les acomptes</a>). Ce que chacune déduit est compté de nouveau tel qu’il est maintenant chaque fois que le brouillon se montre ou change, pour que l’éditeur, l’aperçu et la facture émise s’accordent.</li>
+<li><strong>Conditions, notes, langue et devise</strong>, replié : payable sous tant de jours, ou fin de mois, avec le jour que cela donne (« Payable au plus tard le 17 décembre 2026 ») ; le bon de commande du client ; la langue et la devise de la facture ; vos notes, imprimées sous les lignes ; et les mentions que votre pays imprime pour ce client.</li>
+<li><strong>Les totaux</strong> : le total ou, quand la facture porte de la TVA, le montant hors TVA, la TVA de chaque taux et le montant TTC ; puis les acomptes déduits, et le montant dû.</li>
+<li><strong>Ce qui manque</strong>, sous les totaux, chaque chose en une phrase. Ce que les règles de votre pays exigent vient d’abord (« L’adresse du client (code de commerce, L441-9). »), et <strong>Émettre</strong> attend qu’il n’en reste rien. La taxe d’une ligne doit convenir à votre régime de TVA le jour de l’émission : une ligne qui facture de la TVA alors que vous êtes en franchise, ou sans régime de TVA, retient <strong>Émettre</strong>, puisqu’une TVA portée sur une facture est due, et une ligne « TVA à un taux » sans son taux aussi. Les conseils viennent dessous, plus discrets, et ne retiennent rien : « Le SIREN du client : demandé sur les factures aux entreprises françaises à partir de septembre 2027. », un PDF qui ne portera pas de données électroniques, un IBAN avec un caractère faux, une facture d’acompte de ce client pas encore déduite.</li>
+<li><strong>Aperçu de la facture</strong>, replié : la facture telle qu’elle s’imprimera, dans sa propre langue.</li>
+</ul>
+<figure>
+  <a href="../assets/screens/fr/invoice-preview.png" title="Ouvrir l’image en grand"><img alt="Le même éditeur, descendu jusqu’à son Aperçu : la facture telle qu’elle s’imprimera, « Brouillon de facture », les dates de la prestation, la date de paiement et le projet, puis chaque ligne de temps avec sa quantité, son prix de l’heure et son montant, le total, la mention de TVA, vos coordonnées bancaires et comment payer, et ce que coûte un retard de paiement." loading="lazy" src="../assets/screens/fr/invoice-preview.png" /></a>
+<br />
+<figcaption>L’aperçu, tel que la facture s’imprimera.</figcaption>
+</figure>
+<p>L’unité de chaque ligne est une unité que Sioul connaît, aucun prix unitaire n’est sous zéro (moins à payer, c’est une remise, ou un avoir), et un pays s’écrit en deux lettres ou par son nom. L’écriture de droite à gauche (hébreu, arabe) ne s’imprime pas encore : Sioul demande des lettres latines.</p>
+<p>Quand le brouillon est prêt :</p>
+<ul>
+<li><strong>Garder en brouillon</strong>, en haut, vous ramène à la liste. Le brouillon est déjà gardé, avec ce que vous venez de taper ; si cela n’a pas pu être enregistré, l’éditeur reste ouvert une fois et dit pourquoi (ci-dessus). Un brouillon que <strong>Nouvelle</strong> ou <strong>Facturer ce client</strong> vient de faire, laissé tel qu’il a été fait, est retiré sans un mot quand vous le quittez ; dès que vous y avez choisi ou tapé quelque chose, il reste.</li>
+<li><strong>Émettre</strong> donne son numéro à la facture, fait son PDF et le garde, en met une copie là où vont vos factures, et l’ouvre dans votre lecteur de PDF. Le volet de la facture s’ouvre ensuite. Si quelque chose la retient, l’éditeur dit pourquoi à côté d’<strong>Émettre</strong> et dans la ligne d’état, et garde le brouillon. <strong>Émettre</strong> numérote le brouillon tel que l’éditeur le montre : si le brouillon a changé ailleurs depuis que l’éditeur l’a lu, rien n’est émis, et l’éditeur le relit et le dit (« Ce brouillon a changé ailleurs depuis sa lecture : il est relu ici ; regardez-le, puis émettez. »). Si vos factures sont numérotées sur un autre de vos appareils, il le dit là et propose <strong>Faire les factures sur cet appareil</strong> (<a href="#on-several-computers">Sur plusieurs appareils</a>).</li>
+<li><strong>Facture d’acompte…</strong> fait une facture d’acompte pour le client de ce brouillon (<a href="#deposits">Les acomptes</a>).</li>
+<li><strong>Supprimer</strong> jette le brouillon, avec <strong>Annuler</strong> dans la ligne d’état, qui remet son fichier exactement tel qu’il était.</li>
+</ul>
+<p>Une facture émise ne s’ouvre plus jamais dans l’éditeur : elle n’est jamais changée. Un avoir y répond (<a href="#paid-and-credit-notes">Payée, et les avoirs</a>).</p>
+<h3 id="issued">Ce que garde une facture émise<a class="headerlink" href="#issued" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Les numéros.</strong> Avec la numérotation habituelle, l’année puis trois chiffres, les numéros repartent de 001 chaque mois de janvier : 2026-001, 2026-002. Avec une numérotation qui ne repart jamais de 1 (ou votre propre préfixe, dans des réglages faits avant novembre 2026), ils continuent après le dernier numéro émis, d’une année sur l’autre : choisi après 2025-041 et 2026-016, <strong>jamais depuis 1 à nouveau</strong> donne ensuite 2026-017 (2027-017 si cette facture est émise l’année suivante), jamais 2026-042. Sioul note le dernier numéro donné dans chaque série : un numéro n’est jamais donné deux fois, même si son fichier est supprimé à la main, et un numéro sans facture sur cet appareil est signalé, jamais redonné. Une facture ne peut pas être supprimée depuis Sioul.</li>
+<li><strong>Les lignes</strong> : celles du temps, une par tâche (ou par temps noté sans tâche), avec son temps au taux du projet, au centime près ; les autres telles que vous les avez écrites dans l’éditeur.</li>
+<li><strong>Facturé une fois</strong> : le temps facturé est listé dans sa facture, et porte son numéro ; la facture suivante le laisse de côté, et ce temps ne peut plus être changé. Ce que listent vos factures émises fait foi : avant chaque nouvelle facture, Sioul marque de nouveau votre temps d’après elles, pour qu’une même heure ne soit jamais facturée deux fois, même après un plantage.</li>
+<li><strong>Ce qu’elle imprime</strong>, comme le disent <a href="#your-countrys-rules">les règles de votre pays</a> : votre nom, suivi de « EI » pour un entrepreneur individuel en France, votre adresse et vos identifiants (votre SIREN ou votre SIRET en France) ; le nom, l’adresse et les identifiants du client, et l’adresse de livraison des biens quand elle est autre ; son numéro ; le jour où elle est émise, la date ou la période de la prestation (le premier et le dernier jour des séances qu’elle facture, ou leur seul jour ; pour une facture qui n’est pas faite de temps, le jour où elle est émise, sauf si un jour a été donné), et le jour où le paiement est dû ; ce qu’elle vend (des prestations de services, des biens, ou les deux) ; chaque ligne avec sa quantité, son unité, son prix unitaire et son montant ; la TVA par taux quand vous y êtes assujetti, et les totaux ; la mention de la franchise en base de TVA quand vous en relevez (« TVA non applicable, article 293 B du CGI » en France), ou, pour une entreprise à l’étranger, les mots qui disent où la TVA est due ; pour un client professionnel, les mentions sur le retard de paiement (en France : pas d’escompte pour paiement anticipé, des pénalités au taux de la BCE majoré de 10 points, gardé avec la facture, et l’indemnité forfaitaire de 40 € pour frais de recouvrement), aucune pour un particulier, ni pour un organisme public, dont les règles propres échappent aux sources de Sioul ; vos modalités de paiement et vos propres lignes ; sur une facture en euros avec votre IBAN, un code QR qu’une application bancaire scanne pour remplir le virement.</li>
+<li><strong>Dans sa propre langue et sa propre devise</strong> : le français ou l’anglais, et la devise de la fiche du client, sinon celle de vos réglages, quelle que soit la langue de la fenêtre. Ses montants s’affichent dans cette devise partout dans Sioul.</li>
+<li><strong>Le fichier.</strong> Une facture émise est un PDF/A-3 (A4), la forme de PDF faite pour être gardée, qui porte aussi la facture en données électroniques (Factur-X, dans le profil de la norme européenne) : la même facture, lue par un programme. En franchise en base de TVA sans numéro de TVA, votre SIREN est donné là où la norme demande un numéro fiscal. Sioul le fait une fois, quand la facture est émise, le garde à côté de la facture avec son empreinte, et en met une copie dans <code>Factures</code> de votre dossier Documents, ou dans le dossier choisi. <strong>Imprimer à nouveau</strong> rend ce fichier-là, jamais un nouveau : un fichier changé ou absent depuis est refait tel qu’il a été émis, quand Sioul le peut ; sinon rien n’est remis, et Sioul dit où sont la facture et son fichier. Si le dossier des copies ne peut pas être écrit (un disque débranché), la facture est émise quand même, et la ligne d’état le dit. Si une émission s’est arrêtée en chemin (l’ordinateur éteint), la suivante met son fichier de côté dans le dossier <code>leftovers</code> des factures, et le dit une fois. Il va sur vos autres appareils avec vos factures. Les factures faites avant novembre 2026 s’impriment comme elles l’ont toujours fait.</li>
+<li><strong>Le code QR</strong>, sur les factures en euros avec un IBAN : le montant dû, le titulaire et l’IBAN de votre compte, et le numéro de la facture comme référence du virement, les mêmes qu’imprimés à côté. <strong>Le QR code de paiement sur les factures en euros</strong>, dans <a href="settings.html#invoices">Paramètres ▸ Factures</a>, l’éteint.</li>
+<li><strong>Votre budget</strong> : le montant dû est attendu dans le budget du projet le jour de son échéance : trente jours plus tard, sauf si vos réglages ou la fiche du client disent autre chose. Vos budgets comptent en euros : une facture dans une autre devise n’y est pas attendue, pour l’instant.</li>
+</ul>
+<p>Votre nom, vos identifiants, votre compte bancaire, votre numérotation et votre taux horaire se règlent une fois, dans <a href="settings.html#invoices">Paramètres ▸ Factures</a>.</p>
+<h3 id="an-issued-invoice">Le volet d’une facture émise<a class="headerlink" href="#an-issued-invoice" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/fr/invoice-issued.png" title="Ouvrir l’image en grand"><img alt="Le volet d’une facture émise : Retour et son titre en haut ; son client, son projet et son jour ; son montant, « pas encore payée » et ce qui reste ; « Payable au plus tard le … » ; Payée…, Écrire le courriel, Imprimer à nouveau et Avoir… ; puis ses lignes, chacune avec le temps qu’elle facture." loading="lazy" src="../assets/screens/fr/invoice-issued.png" /></a>
+<br />
+<figcaption>Une facture émise, où elle en est, et ce que vous pouvez en faire.</figcaption>
+</figure>
+<p>Ouvrez une facture depuis la liste, ou depuis la page de son projet, et son volet montre son client, son projet et son jour ; son montant, où elle en est, ce qui reste et le jour de son envoi ; ses paiements, chacun avec son jour et son moyen ; les avoirs qui la créditent ; ses lignes, avec le temps que chacune facture. Ce que vous pouvez faire :</p>
+<ul>
+<li><strong>Payée…</strong> : un paiement reçu (<a href="#paid-and-credit-notes">Payée, et les avoirs</a>). Sur un avoir qui a de l’argent à rendre, <strong>Remboursé…</strong>.</li>
+<li><strong>Écrire le courriel</strong> : un courriel au client, prêt dans la fenêtre d’écriture, le PDF de la facture joint (<a href="#write-the-mail">Écrire le courriel</a>).</li>
+<li><strong>Imprimer à nouveau</strong> : le fichier émis lui-même, copié là où vont vos factures, et ouvert.</li>
+<li><strong>Avoir…</strong> : un avoir pour toutes ses lignes, ou pour certaines (<a href="#paid-and-credit-notes">Payée, et les avoirs</a>).</li>
+<li><strong>Facture finale…</strong>, sur une facture d’acompte : la facture qui la déduit (<a href="#deposits">Les acomptes</a>).</li>
+</ul>
+<p><strong>Retour</strong> revient à la liste.</p>
+<p><strong>Modifiée hors de Sioul.</strong> Quand une facture est émise, Sioul garde une empreinte de son enregistrement et de son fichier. Si l’un des deux est changé ensuite, à la main ou par un autre programme, le volet le dit, calmement, et sa ligne dans la liste dit « modifiée hors de Sioul ». Pour l’enregistrement : « L’enregistrement de cette facture a été modifié hors de Sioul depuis son émission (…) : une facture émise ne se modifie jamais ; un avoir y répond. » Pour le fichier : « Le fichier de cette facture a été modifié hors de Sioul depuis son émission (…) : Imprimer à nouveau rend le fichier émis, refait depuis son enregistrement. » Sioul ne remet rien en place de lui-même. Une facture émise avec une version plus ancienne de Sioul n’a pas d’empreinte de son enregistrement : seul son fichier est vérifié ; une facture faite avant novembre 2026 ne l’est pas.</p>
+<h3 id="write-the-mail">Écrire le courriel<a class="headerlink" href="#write-the-mail" title="Permanent link">&para;</a></h3>
+<p><strong>Écrire le courriel</strong>, dans le volet d’une facture ou le menu de sa ligne, prépare un courriel au client dans la fenêtre d’écriture :</p>
+<ul>
+<li>à l’adresse du client telle que la facture la garde, sinon à celle de sa fiche client ou de sa fiche de contact ;</li>
+<li>depuis votre adresse qu’impriment vos factures, sinon depuis votre premier compte ;</li>
+<li>dans la langue de la facture : « Bonjour, Vous trouverez en pièce jointe : Facture n° 2026-001, d’un montant de 1 200,00 €, à régler au plus tard le 17 décembre 2026. Bien cordialement, » puis votre nom et la signature de votre compte ;</li>
+<li>le PDF de la facture joint : le fichier émis lui-même, refait d’abord s’il a disparu.</li>
+</ul>
+<p>Relisez-le, changez-le, et envoyez-le quand vous le choisissez. La facture est marquée envoyée le jour où un courriel quitte Sioul en portant son PDF, le fichier émis lui-même, à son client. Pour le courriel qu’<strong>Écrire le courriel</strong> a préparé, c’est dès que son serveur a accepté au moins un destinataire qui n’est pas l’une de vos propres adresses : une adresse que vous y avez tapée compte, pour un client dont Sioul ne connaît pas l’adresse aussi, alors qu’une copie envoyée à vous-même seulement ne compte pas. Pour tout autre courriel lié à la facture et portant le fichier, son serveur doit avoir accepté une adresse que Sioul connaît pour le client : celle de la facture, de sa fiche de client ou de sa fiche de contact. Un courriel sans le fichier, comme une relance, ne marque rien ; un envoi dont le serveur a refusé toutes ces adresses non plus, ni un brouillon écrit ou gardé. Pour une facture faite avant novembre 2026, Sioul joint sa copie imprimée : appuyez d’abord sur <strong>Imprimer à nouveau</strong> s’il n’y en a pas.</p>
+<p>À partir du 1er septembre 2027, vos factures aux entreprises françaises passent par une plateforme agréée, et vos ventes aux particuliers y sont déclarées à la place (e-reporting). Nommez la vôtre dans <a href="settings.html#invoices">Paramètres ▸ Factures</a> ; tant que Sioul n’envoie pas par elle, déposez-y le PDF de ces factures.</p>
+<h3 id="paid-and-credit-notes">Payée, et les avoirs<a class="headerlink" href="#paid-and-credit-notes" title="Permanent link">&para;</a></h3>
+<figure>
+  <a href="../assets/screens/fr/invoice-paid.png" title="Ouvrir l’image en grand"><img alt="La fenêtre Payée… au-dessus du volet d’une facture : Le, la date du jour ; Par, Virement ; Montant, ce qui reste à payer ; une phrase qui dit qu’une partie est un paiement partiel, les paiements s’additionnant ; Payée et Annuler." loading="lazy" src="../assets/screens/fr/invoice-paid.png" /></a>
+<br />
+<figcaption>Un paiement reçu : son jour, son moyen, son montant.</figcaption>
+</figure>
+<ul>
+<li><strong>Payée…</strong>, dans le volet d’une facture : <strong>Le</strong> (aujourd’hui, sauf si vous choisissez un autre jour), <strong>Par</strong> (un virement, sauf si vous choisissez une carte, des espèces, un chèque, un prélèvement ou autre chose) et <strong>Montant</strong> (ce qui reste, écrit comme la langue de votre fenêtre écrit un montant, et lu ainsi, comme dans l’éditeur). Donnez un montant plus petit pour un paiement partiel : les paiements s’additionnent, et le reste attend d’être payé. Quand la facture est payée en entier, l’argent qu’elle devait apporter devient réel dans votre budget, ce jour-là. La ligne d’état le dit (« 400,00 € reçus sur la facture 2026-001. »), avec <strong>Annuler</strong>, qui reprend le paiement. Quand ce paiement a rendu l’argent réel dans votre budget, <strong>Annuler</strong> le prévoit de nouveau tel qu’il était, tant que votre budget le garde tel que Payée… l’a écrit ; s’il a changé depuis, rien n’est défait, et la ligne d’état dit qu’il est trop tard.</li>
+<li><strong>Payée</strong>, la case sur la page d’un projet ou sur la carte de la facture dans l’agenda, dit que la facture est payée, par virement, à la date du jour, en couvrant tout ce qui reste à payer, et l’argent compte dans le budget ; <strong>Annuler</strong> revient en arrière. Une fois la case décochée, ce que vous aviez indiqué à la main est retiré ; ce que votre banque a montré reste.</li>
+<li><strong>Depuis votre banque</strong> : quand vous prenez l’export de votre banque (<strong>Prendre un export…</strong>), un virement que Sioul rapproche de vos factures les paie, au jour de la banque : une facture, ou plusieurs quand un seul virement les paie ensemble, réparti entre elles, de la plus ancienne à la plus récente. Une facture ne reçoit jamais plus que ce qui lui reste à payer, et ce qui est arrivé en plus est dit. Une facture que vous avez déjà marquée <strong>Payée</strong> ne reçoit pas de second paiement : le virement compte, et <strong>Payée</strong> ne couvre que ce qu’il laisse. Un paiement que vous avez inscrit avec son montant prend pour lui le virement de ce montant exact, sinon le plus proche en jours, et garde son propre jour ; un paiement indiqué en espèces ne le fait jamais. Par PayPal ou Stripe, ce que le client a payé compte, au jour où il l’a payé, quand l’export du prestataire de paiement le dit, sa commission à part ; quand seul ce qui est arrivé sur votre compte est connu, un montant inférieur à ce que demande la facture d’au plus la commission habituelle du prestataire la paie quand même, et la différence est dite comme cette commission. La ligne d’état le dit (« Payée, d’après votre banque : facture 2026-004. »), avec <strong>Annuler</strong>, qui reprend ces paiements et garde désormais ce virement à part des factures ; <strong>Pas le même paiement</strong>, sur ce mouvement dans <a href="budgets.html">Les budgets</a>, fait de même plus tard. Il n’y a rien à confirmer. Sioul rapproche un virement d’une facture dont l’argent est attendu dans un budget, le champ <strong>Factures attendues dans</strong> du projet, et dans la devise de la facture seulement : un virement en euros ne paie jamais une facture en dollars.</li>
+<li><strong>Payée en partie</strong> : les paiements s’additionnent ; tant qu’ils n’atteignent pas le montant dû, la facture est payée en partie, et sa ligne dit ce qui reste. Un paiement n’est jamais plus grand que ce qui reste à payer. Sioul ne dit jamais d’une facture qu’elle est en retard.</li>
+<li><strong>Payée dans une autre devise</strong> : vos livres comptent en euros (en France ; ailleurs, dans la monnaie de votre pays), si bien qu’un paiement sur une facture en dollars, en livres ou en francs y compte pour ce qui vous est parvenu en euros. Dites-le une fois, en ligne de commande : <code>sioul invoices received 2026-031 92.50</code>, ou <code>--received 92.50</code> avec <code>sioul invoices pay</code> (<a href="#from-the-command-line">plus bas</a>). D’ici là, le paiement se montre dans sa propre devise dans votre livre des recettes et ne compte dans aucun total, aucune déclaration ni aucun seuil, et là où son montant serait, Sioul dit ce qui attend : « 1 000 $ US reçus : dites ce que cela a donné en euros », dans la déclaration, sur le Porche et dans l’Aperçu, jamais « déclarez 0 € ». Une fois dit, la ligne de ces euros sur votre banque est ce même paiement, jamais comptée de nouveau. Sioul ne convertit jamais à un taux à lui.</li>
+<li><strong>Une facture erronée</strong> n’est jamais changée : <strong>Avoir…</strong>, dans son volet, fait un avoir qui la cite. Toutes les lignes viennent cochées, ce qui annule la facture ; décochez-en pour ne corriger que les autres. L’avoir s’ouvre dans l’éditeur, où vous le vérifiez et appuyez sur <strong>Émettre</strong>. Chaque ligne garde la TVA dont elle a été facturée. Il prend le numéro suivant de la même série. Émis, il règle ce qu’il crédite, et le temps de chaque ligne qu’il annule en entier peut être facturé de nouveau. Il ne crédite jamais plus que ce qui reste à créditer sur la facture : un avoir au-delà, comme un second avoir pour une facture déjà annulée en entier, est refusé, et les avoirs déjà émis sont nommés. Une facture d’acompte qu’une facture déduit déjà se crédite à travers cette facture : un avoir sur l’acompte lui-même attend, et l’éditeur dit comment faire (« La facture d’acompte 2026-010 est déduite par la facture 2026-020 : faites plutôt un avoir sur la facture 2026-020, ou annulez-la d’abord. »). Un avoir n’est jamais payé ni impayé : il dit quelle facture il crédite. Quand cette facture a été payée au-delà de ce qu’elle demande désormais, l’avoir dit aussi ce que vous avez à rembourser (« 120,00 € à rembourser ») ; <strong>Remboursé…</strong>, dans son volet, dit ce que vous avez rendu, quel jour et comment, comme le fait Payée… (la case <strong>Remboursé</strong> sur la page de son projet dit tout rendu, aujourd’hui). L’argent que la facture devait apporter à votre budget baisse du montant de l’avoir, ou s’en va quand la facture est annulée en entier, pour que le prochain virement du client ne lui soit jamais rapproché. Une facture annulée en partie et pas payée n’est pas « payée en partie » : il lui reste simplement moins à payer.</li>
+<li><strong>Les remboursements</strong> : l’argent que vous rendez à un client sur un avoir est une ligne en dessous de zéro dans votre livre des recettes, le jour où il repart. Votre déclaration le compte avec l’argent qu’il rend : les paiements que la facture créditée a reçus, le plus récent d’abord, après ce que ses remboursements précédents ont rendu. Un remboursement peut donc compter en parts, chacune avec son propre paiement. Une part rendue dans le même mois ou le même trimestre que son paiement baisse cette période. Rendue plus tard, elle baisse la période où cet argent est arrivé, tant que cette période n’est pas encore déclarée : vous ne l’avez pas dite <strong>Déclarée</strong> (<a href="budgets.html#the-declaration">La déclaration</a>), et son jour pour déclarer n’est pas passé. Une part de l’argent d’une période déjà déclarée ne baisse aucune période, et la déclaration de la propre période du remboursement dit de corriger celle que vous avez faite : « La fiche de l’Urssaf dit de corriger la déclaration déjà faite pour cet argent (Troisième trimestre 2026) : 300 € hors TVA rendus le 8 octobre 2026, comptés dans aucune période ici. » Pour une facture payée 900 € en septembre et 100 € en octobre, puis entièrement remboursée en octobre après que vous avez déclaré le troisième trimestre, le quatrième trimestre baisse de 100 €, et sa déclaration dit de corriger celle du troisième trimestre de 900 €. Cela suit la fiche de l’URSSAF elle-même, que la recherche de Sioul n’a pu lire qu’à travers le résumé d’un moteur de recherche : vérifiez-la auprès de l’URSSAF avant de vous y fier (<a href="#why-it-works-this-way">Pourquoi cela fonctionne ainsi</a>). Seul l’argent rendu compte : un avoir pour ce que le client n’a jamais payé n’a pas besoin de remboursement, baisse ce qui est dû, et ne compte pour rien. Une période où plus a été rendu qu’encaissé déclare 0 €, et dit que le reste n’est pas déduit. Quand vous êtes redevable de la TVA, la TVA sur les services est ôtée le jour où l’argent repart, et un avoir sur des services avec de l’argent encore à rendre est nommé dans votre récapitulatif de TVA.</li>
+</ul>
+<h3 id="deposits">Les acomptes<a class="headerlink" href="#deposits" title="Permanent link">&para;</a></h3>
+<p>Une facture d’acompte facture une part d’un travail avant qu’il soit fait. Dans l’éditeur d’un brouillon de facture, <strong>Facture d’acompte…</strong> demande une part du total hors TVA du brouillon (30 % est proposé) ou un montant hors TVA, tapé comme la langue de votre fenêtre l’écrit, et ce qu’elle paie d’avance ; elle fait un brouillon de facture d’acompte pour le même client et le même projet, que vous émettez comme toute facture, et elle se souvient du brouillon dont elle vient. Elle n’a pas de jour de prestation : la prestation est encore à venir.</p>
+<p>Une fois qu’elle est émise, <strong>Facture finale…</strong>, dans son volet, ouvre la facture qui la déduit, jamais un second brouillon à côté de celui qui garde le travail : le brouillon dont l’acompte vient, tant que ce brouillon est là ; sinon le brouillon du projet qui garde son temps, le temps noté depuis ajouté, ce que la ligne d’état dit comme le fait <strong>Faire la facture</strong> ; sinon un nouveau brouillon du temps du projet pas encore facturé ; sinon un nouveau brouillon pour le client. L’acompte sur lequel vous avez appuyé y vient coché, et les autres coches du brouillon restent comme vous les avez laissées : un acompte que vous avez décoché n’est pas coché de nouveau. C’est seulement quand cet appui vient de faire le brouillon qu’il coche aussi les autres acomptes du projet pas encore déduits, et ceux faits depuis le même brouillon. Les autres acomptes du client pas encore déduits, ceux d’un autre projet compris, sont nommés sous les totaux comme un conseil, à cocher ou à laisser. Dans l’éditeur de cette facture, <strong>Acomptes qu’elle déduit</strong> les liste, chacune pour ce qui en reste après ses avoirs, et les totaux retirent celles qui sont cochées : décochez-en une que cette facture ne déduit pas. Un acompte d’un autre client ou d’une autre devise n’est jamais déduit : si vous changez le client ou la devise du brouillon, il est décoché, et la ligne d’état le dit. Un brouillon de facture qui laisse un acompte de son client non déduit le dit sous les totaux, comme un conseil : « La facture d’acompte 2026-010 de ce client n’est pas encore déduite : cochez-la sous Acomptes si cette facture est la facture finale. » Un acompte n’est déduit qu’une fois, sauf si un avoir annule en entier sa facture finale, et une fois qu’une facture le déduit, un avoir se fait sur cette facture, pas sur l’acompte (<a href="#paid-and-credit-notes">Payée, et les avoirs</a>) ; vos livres ne comptent aussi son argent qu’une fois, comme ce que vend la facture finale. Le volet propose <strong>Facture finale…</strong> tant qu’aucune facture finale ne déduit l’acompte (une facture finale annulée en entier le rend) et qu’il en reste quelque chose.</p>
+<h3 id="invoices-on-a-phone">Sur un téléphone<a class="headerlink" href="#invoices-on-a-phone" title="Permanent link">&para;</a></h3>
+<p>Sur un téléphone, les cinq noms d’onglets de la page Budgets restent sur une ligne : faites-la glisser de côté pour atteindre <strong>Factures</strong>. L’éditeur, le volet d’une facture et leurs fenêtres tiennent en une colonne, chaque champ dans la largeur de l’écran. Un appui long sur une ligne montre son menu. <strong>Retour</strong>, celui du téléphone ou la flèche en haut, ferme l’éditeur, le volet d’une facture, un budget ouvert ou la vue de la déclaration, et vous ramène à la liste, ce que vous avez tapé écrit d’abord ; si cela n’a pas pu être enregistré, l’éditeur reste ouvert une fois et dit pourquoi (<a href="#the-editor">L’éditeur</a>).</p>
+<div class="grid">
+<figure>
+  <a href="../assets/screens/fr/invoices-phone.png" title="Ouvrir l’image en grand"><img alt="Budgets ▸ Factures sur un téléphone : la ligne d’onglets glissée jusqu’à Factures, puis Nouvelle et la liste, chaque facture sur deux lignes." loading="lazy" src="../assets/screens/fr/invoices-phone.png" /></a>
+<br />
+<figcaption>La liste.</figcaption>
+</figure>
+<figure>
+  <a href="../assets/screens/fr/invoice-editor-phone.png" title="Ouvrir l’image en grand"><img alt="L’éditeur sur un téléphone, en une colonne : Garder en brouillon et le titre du brouillon, puis le client, le jour de l’émission et la prestation, l’un sous l’autre." loading="lazy" src="../assets/screens/fr/invoice-editor-phone.png" /></a>
+<br />
+<figcaption>L’éditeur.</figcaption>
+</figure>
+<figure>
+  <a href="../assets/screens/fr/invoice-issued-phone.png" title="Ouvrir l’image en grand"><img alt="Le volet d’une facture émise sur un téléphone : Retour et son titre, son client et son jour, son montant et où elle en est, ses boutons dessous." loading="lazy" src="../assets/screens/fr/invoice-issued-phone.png" /></a>
+<br />
+<figcaption>Une facture émise.</figcaption>
+</figure>
+</div>
+<h3 id="your-countrys-rules">Les règles de votre pays<a class="headerlink" href="#your-countrys-rules" title="Permanent link">&para;</a></h3>
+<p>Ce qu’une facture doit dire dépend de votre pays, et en France de trois choses qui ne s’impliquent pas l’une l’autre : votre forme juridique (entrepreneur individuel, micro-entrepreneur compris, ou société), votre régime d’imposition (micro ou réel), et votre régime de TVA (la franchise en base, ou redevable de la TVA), qui peut changer à un jour donné. La facture d’un micro-entrepreneur redevable de la TVA porte « EI » et la TVA par taux ; celle d’une société en franchise porte la mention de la franchise, sa forme et son capital.</p>
+<p>Sioul connaît les règles de la France, de l’Allemagne, de la Belgique, du Royaume-Uni et de la Suisse, et <strong>Ailleurs</strong>, pour tout autre pays : aucune affirmation juridique, chaque identifiant et chaque ligne sont les vôtres. Les règles de chaque pays sont des données que Sioul lit, avec leurs sources :</p>
+<ul>
+<li><strong>L’Espagne et l’Italie ne sont pas prises en charge</strong>, et Sioul dit pourquoi plutôt que d’offrir un modèle qui y serait illégal : l’Espagne demande un logiciel de facturation certifié, aux factures chaînées et signées (VERI*FACTU) ; les factures italiennes passent par le système d’échange de l’État (SdI), dans son propre format.</li>
+<li><strong>La Belgique</strong> : entre entreprises belges, les factures sont des factures électroniques structurées, envoyées par Peppol depuis 2026, et un PDF par courriel ne suffit plus. Sioul n’atteint pas Peppol : il fait le PDF, et envoyer la facture par votre point d’accès vous revient. En franchise, écrivez-en vous-même la mention : Sioul ne connaît pas la formulation exacte qu’exige la loi.</li>
+<li><strong>La France, redevable de la TVA, avec des clients particuliers</strong> : un logiciel qui enregistre leurs paiements doit être certifié ou attesté (article 286 I 3° bis du CGI), et Sioul n’a ni l’un ni l’autre. En franchise, rien n’est demandé.</li>
+<li><strong>La France, la mention de la franchise</strong> : le droit de la TVA passe dans un nouveau code, le CIBS, le 1er janvier 2027, et l’article à y citer n’est pas encore tranché (L. 223-3 ou L. 233-3). « TVA non applicable, article 293 B du CGI » reste valable jusqu’au 30 juin 2028 et est la mention par défaut ; vous pouvez en écrire une autre.</li>
+<li><strong>Les taux de TVA</strong> : Sioul livre ceux de chaque pays tels qu’ils étaient connus à la mi-2026 ; vérifiez-les avant de vous y fier.</li>
+<li><strong>Des clients dans d’autres pays</strong> : là où la TVA est due dépend de l’endroit où est le client, de ce qu’il est une entreprise ou non, et de ce que vous vendez, et les règles de votre pays placent chaque ligne. En France, une prestation de services à une entreprise d’un autre pays de l’UE porte « Autoliquidation » et les deux numéros de TVA, en franchise aussi ; redevable de la TVA, des biens vendus à une telle entreprise portent « Exonération, art. 262 ter I du CGI » et les deux numéros de TVA ; une prestation de services à une entreprise hors de l’UE porte « TVA non applicable – article 259-1 du CGI ». Là où les sources de Sioul ne donnent pas les mots (une exportation de biens ; dans les autres pays, tous les cas sauf l’autoliquidation de l’UE, comme une prestation de services à une entreprise hors de l’UE, en Allemagne et en Belgique sous leur régime de franchise des petites entreprises aussi), Sioul vous demande de les écrire sur la ligne avant que la facture soit émise. Un numéro de TVA est vérifié selon les règles de son propre pays.</li>
+<li><strong>Le pays du client</strong> vient de sa fiche, sinon de la dernière ligne de l’adresse de son contact quand elle nomme un pays, dans l’une des langues courantes (« Belgique », « Deutschland », « Maroc »), sinon des deux lettres par lesquelles commence son numéro de TVA. Une adresse dont la dernière ligne est un code postal et une ville est prise pour une adresse de votre propre pays, et Sioul le dit avant que la facture soit émise. Quand cette ligne ne nomme aucun pays que Sioul connaisse, ou qu’il n’y a aucune adresse, Sioul demande le pays du client avant que la facture soit émise, partout où les règles de votre pays placent la TVA selon lui. Un client à Monaco est facturé comme un client en France pour la TVA, et son adresse dit Monaco. Le pays s’imprime par son nom, dans la langue de la facture.</li>
+</ul>
+<p>Ces choix sont dans <a href="settings.html#invoices">Paramètres ▸ Factures</a> : votre pays d’abord, puis ce qu’il demande. Les réglages des factures faits avant continuent de fonctionner comme avant : une mention de TVA qui cite l’article 293 B veut dire la France, le régime micro et la franchise ; toute autre mention veut dire Ailleurs, ses lignes imprimées comme avant. Avec une mention qui cite l’article 293 B, votre forme juridique est demandée une fois, en haut de Paramètres ▸ Factures, avant que votre prochaine facture soit émise : une société en franchise ne doit pas porter « EI », si bien que « EI » n’est imprimé qu’une fois que vous avez choisi <em>Entrepreneur individuel (micro-entrepreneur compris)</em>. Si vos modalités de paiement parlent déjà de pénalités de retard, comme le demandait l’aide d’avant de Sioul, Sioul vous demande de garder soit vos mots, soit ses propres mentions, pour qu’une facture n’indique jamais deux taux (<a href="settings.html#invoices">Paramètres ▸ Factures</a>).</p>
+<h3 id="your-clients">Vos clients<a class="headerlink" href="#your-clients" title="Permanent link">&para;</a></h3>
+<p>Un client peut avoir une fiche, liée à son contact et gardée dans <code>sioul-clients.toml</code>, parmi les propres listes de Sioul (dans votre dossier de notes tant que vous ne les avez pas déplacées : <a href="sharing.html#where-sioul-keeps-its-lists">Où Sioul garde ses listes</a>) : une entreprise, un particulier ou un organisme public ; la dénomination ; l’adresse de facturation et, quand elle est autre, l’adresse de livraison ; ses identifiants (un SIREN, un numéro de TVA) ; la langue, la devise et le délai de paiement de ses factures ; l’adresse où elles sont envoyées ; un bon de commande à imprimer.</p>
+<figure>
+  <a href="../assets/screens/fr/project-client.png" title="Ouvrir l’image en grand"><img alt="Le projet d’un client sur la page Projets : sous son titre, la fiche du client en une ligne, avec Fiche client… à côté ; Faire la facture parmi les boutons du projet ; son temps et ses factures plus bas." loading="lazy" src="../assets/screens/fr/project-client.png" /></a>
+<br />
+<figcaption>Le projet d’un client, avec la fiche de son client.</figcaption>
+</figure>
+<p>Sur la page de chaque contact, <strong>Facturer ce client</strong> commence un brouillon pour ce contact, et <strong>Fiche client…</strong> ouvre sa fiche de client. Une fois faite, la fiche se montre en une ligne au-dessus de ces boutons (« Fiche client : Une entreprise · Belgique · BE0123456789 · factures en français ») ; sans fiche encore, le bouton dit <strong>Faire sa fiche client…</strong>, et le formulaire part de sa fiche de contact. Un projet pour un client montre la même ligne, ou « Pas encore de fiche client : les factures le facturent comme une entreprise, d’après sa fiche de contact. », et le même bouton. Un projet dont le <strong>Pour</strong> nomme ce contact, ou le nom de la fiche, facture avec elle. Dans l’éditeur, <strong>Type et pays…</strong> écrit aussi ces deux-là dans la fiche (<a href="#the-editor">L’éditeur</a>).</p>
+<p>Le formulaire donne l’adresse de livraison champ par champ, comme l’adresse de facturation (rue, code postal, ville, pays), et chaque identifiant avec <strong>Imprimé</strong> ; un identifiant d’un type que le formulaire ne propose pas se montre sous son propre nom, et un type de client que le formulaire ne propose pas aussi, qui reste tant que vous n’en choisissez pas un autre. Enregistrer n’écrit que ce que vous avez changé : ce que le fichier garde d’autre, comme vos commentaires, un identifiant que vous avez laissé non imprimé ou ce qu’un Sioul plus récent a écrit, reste tel qu’il a été écrit. Si la fiche a été retirée ailleurs pendant que son formulaire était ouvert, l’enregistrement est refusé plutôt que de faire une fiche partielle : « Cette fiche a changé ailleurs : rouvrez-la. »</p>
+<p>Sans fiche, une facture prend le nom du contact et sa première adresse postale, et facture le client comme une entreprise, quoi que porte le contact. Seule une fiche qui dit <em>Un particulier</em> facture un particulier, dont l’adresse est alors conseillée plutôt qu’exigée, car un particulier peut demander qu’elle ne soit pas imprimée. Jusqu’à son émission, un brouillon suit la fiche de son client, ou sa fiche de contact : une fiche changée entre-temps compte.</p>
+<h3 id="on-several-computers">Sur plusieurs appareils<a class="headerlink" href="#on-several-computers" title="Permanent link">&para;</a></h3>
+<p>Un numéro de facture ne doit jamais être donné deux fois. Quand vous <a href="sharing.html">partagez entre vos appareils</a>, un seul appareil numérote les factures : un autre dit « Les factures sont numérotées sur … », et <strong>Faire les factures sur cet appareil</strong> les reprend, après une minute et demie, une fois que vos autres appareils le savent. Si votre dossier de partage ne peut pas être écrit, ou si un autre appareil ne s’est pas manifesté depuis quelques minutes, Sioul attend plutôt que de risquer un numéro en double.</p>
+<p>Chaque appareil dit aussi aux autres le dernier numéro qu’il a donné dans chaque série, juste après chaque facture et quand Sioul se ferme, si bien qu’un appareil dont les factures ne sont pas encore arrivées ne redonne jamais l’un de ces numéros. Un appareil qui partage, mais laisse de côté <strong>Brouillons et factures</strong>, n’émet aucune facture : il le dit, et vous les émettez sur un appareil qui les partage. Un appareil dont le partage ne peut pas lire sa clé, par exemple quand le trousseau est verrouillé, n’en émet pas non plus : il attend de pouvoir la lire. Le partage allumé, <code>sioul invoices issue</code> ne numérote une facture que tant que la fenêtre de Sioul tourne sur cet ordinateur et y garde les factures, selon les mêmes règles que la fenêtre, et dit aussitôt le nouveau numéro à vos autres appareils.</p>
+<p>Un paiement compte une fois, quoi qu’aient fait vos appareils : la case <strong>Payée</strong> cochée sur deux appareils, le même export de la banque pris sur les deux, ou le même paiement (son jour, son montant et son moyen) tapé sur les deux avant qu’ils échangent compte une fois. Chaque appareil écrit ce qui arrive à vos factures dans un fichier à lui (leurs paiements, le jour de leur envoi, ce que vous avez dit de chaque déclaration), et une facture émise n’est elle-même jamais réécrite. <strong>Déclarée</strong> et <strong>Pas déclarée</strong> sont des mots datés : le dernier que vous avez dit compte sur chaque appareil, si bien qu’un <strong>Annuler</strong> plus ancien sur un autre appareil ne reprend jamais un <strong>Déclarée</strong> plus récent. Un mot que vous dites sur un appareil qui a déjà reçu celui de l’autre est le plus récent, même si l’horloge de cet appareil retarde ; deux appareils qui n’ont pas encore échangé suivent leurs horloges. Un brouillon voyage entre vos appareils comme un seul fichier entier : quand deux appareils changent chacun le même brouillon avant d’échanger, la version la plus récente remplace l’autre en entier. L’appareil dont la version a été remplacée la garde parmi ses versions précédentes (<a href="sharing.html#putting-back-an-older-version">Le partage</a>), et quand vous aviez changé ce brouillon dans sa fenêtre depuis le dernier échange, sa ligne d’état le dit : « Le brouillon pour Studio Lumen a été changé sur un autre appareil avant que vos changements d’ici soient partis : sa version a remplacé la vôtre, gardée parmi les versions précédentes. » Sioul ne se souvient des brouillons que vous avez changés que tant que sa fenêtre reste ouverte : si vous fermez Sioul avant l’échange, rien n’est dit. Laissez donc vos appareils échanger avant de continuer un brouillon sur un autre. Si deux appareils donnaient malgré tout un même numéro au même moment, Budgets ▸ Factures et <code>sioul invoices list</code> le disent, et une ligne calme sur le Porche aussi, pendant vos heures de travail : émettez un avoir pour l’une des deux factures, puis facturez-la à nouveau. Les fiches des clients voyagent avec vos projets, une fois que chacun de vos appareils a un Sioul qui les connaît.</p>
+<h2 id="in-quiet-time">Selon vos heures<a class="headerlink" href="#in-quiet-time" title="Permanent link">&para;</a></h2>
+<p>La page Temps a le filtre de la page <a href="projects.html#in-quiet-time">Projets</a>, et partage ses cases : le temps d’un projet dont l’usage n’est pas coché se replie hors des barres, des projets et de la liste, et celui d’un projet sans usage coché ne s’affiche que sous Tous les domaines ; le temps sans projet compte selon l’usage de sa tâche ; le temps noté sur rien s’affiche toujours. Choisir un projet montre son temps quelles que soient les cases, et le bouton du filtre quitte la page pendant ce temps. Le tableau <strong>Fait pendant cette période, par domaine</strong> suit aussi : il compte les tâches des domaines cochés, ou celles du projet choisi. Ce qui se replie est dit : le total donne le tout à côté de ce qui s’affiche (« 12 h pour ce qui est coché, 31 h en tout » ; tout replié, « Rien de noté pour ce qui est coché ; 31 h en tout. »), et la ligne du temps sans projet dit quand une part s’en replie (« 45 min sur 2 h »). Ce qui reste à facturer ne se replie jamais, ni l’export. Rien ne couvre la page. Voir <a href="hours.html">Les heures</a>.</p>
+<h2 id="not-there-yet">Pas encore là<a class="headerlink" href="#not-there-yet" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>L’envoi des factures électroniques.</strong> À partir du 1er septembre 2027, une micro-entreprise française, en franchise de TVA aussi, doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée, en UBL, en CII ou dans un format mixte comme Factur-X, avec le SIREN du client ; à partir de la même date, les données des ventes aux particuliers et à l’étranger doivent être transmises (e-reporting). Une facture que Sioul émet porte sa Factur-X, que la plupart des plateformes acceptent en fichier : nommez votre plateforme dans <a href="settings.html#invoices">Paramètres ▸ Factures</a>, et à partir de cette date déposez-y le PDF de vos factures aux entreprises françaises. L’envoi par votre plateforme depuis Sioul est prévu avant septembre 2027.</li>
+<li>Les devis.</li>
+<li>Fusionner un brouillon changé sur deux appareils avant qu’ils échangent : pour l’instant la version la plus récente remplace l’autre en entier, Sioul le dit sur l’appareil dont les changements ont été remplacés, et garde cette version parmi ses versions précédentes (<a href="#on-several-computers">Sur plusieurs appareils</a>).</li>
+<li>Dire dans la fenêtre ce qu’un paiement dans une autre devise a donné en euros : pour l’instant, <code>sioul invoices received</code> le dit (<a href="#paid-and-credit-notes">Payée, et les avoirs</a>).</li>
+<li>Retirer la fiche d’un client depuis la fenêtre : pour l’instant, supprimez-la de <code>sioul-clients.toml</code>, parmi les propres listes de Sioul (<code>~/.local/share/sioul/records/</code> sous Linux, ou votre dossier de notes tant que les listes de Sioul n’ont pas été déplacées).</li>
+<li>Le temps qui court dans les notifications de Windows et de macOS : seule la fenêtre de concentration le montre là.</li>
+</ul>
+<h2 id="going-further">Pour aller plus loin<a class="headerlink" href="#going-further" title="Permanent link">&para;</a></h2>
+<h3 id="how-the-plan-learns-from-your-time">Comment le plan apprend de votre temps<a class="headerlink" href="#how-the-plan-learns-from-your-time" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Votre première estimation est gardée.</strong> La première fois qu’une tâche reçoit une durée, Sioul la garde avec la tâche et ne la change jamais, même quand vous changez <strong>Prend environ</strong> ensuite. Une tâche qui avait une durée avant que cela existe n’en a pas de gardée ; sa durée actuelle sert à la place.</li>
+<li><strong>Seules les tâches finies lui apprennent</strong>, chacune avec son temps passé face à sa première estimation, tous ses moments additionnés, ceux de ses étapes avec eux : un minuteur tourne sur l’étape que vous faites, donc une tâche faite par ses étapes apprend de leur temps, face à sa propre estimation. Une étape seule n’apprend rien, et apprend par sa tâche une fois celle-ci faite.<ul>
+<li>Les minutes chronométrées comptent pleinement, corrigées aussi.</li>
+<li>Les minutes notées à la main comptent pour un quart, parce que les durées dont on se souvient sont moins sûres.</li>
+<li>Les tâches abandonnées ne comptent jamais.</li>
+</ul>
+</li>
+<li><strong>Les tâches récentes comptent le plus</strong> : le poids d’une tâche diminue de moitié tous les quatre ou cinq jours.</li>
+<li><strong>Peu de tâches, peu de correction.</strong> Tant qu’environ neuf tâches ne sont pas derrière elle, la correction penche vers « un peu plus long que prévu ».</li>
+<li><strong>Selon ce à quoi servent les tâches</strong> : le travail, vos démarches et les loisirs ont chacun leur correction, rapprochée de la vôtre tant qu’ils n’ont pas assez de tâches à eux.</li>
+<li><strong>Le plan s’en sert ; vous voyez la vôtre.</strong> Chaque tâche prend sa durée corrigée dans le plan et dans la journée, tandis que <strong>Prend environ</strong> reste tel que vous l’avez écrit ; le minuteur de concentration dure le temps que vous choisissez avec <strong>Commencer</strong>.</li>
+<li><strong>La marge est celle de la journée, pas de chaque tâche.</strong> Chaque jour garde un peu de temps libre après sa dernière étape pour les étapes qui débordent : à peu près de quoi couvrir une journée qui va moins bien que d’habitude, jamais plus du tiers de la journée. Une fois les premières tâches d’aujourd’hui finies, une journée qui avance plus lentement en garde davantage. L’étape suivante garde toujours une part d’aujourd’hui.</li>
+<li><strong>Sur demande</strong>, dans le panneau d’une tâche, une ligne comme « Les tâches de ce type prennent d’habitude environ 1,3× la première estimation ; le plan en tient déjà compte », seulement une fois que assez de tâches sont derrière elle.</li>
+</ul>
+<p>Le détail, avec ce qui vient de la recherche et ce qui est une supposition : <a href="https://sioul.aurelienpierre.com/dev/capacity.html">les notes de conception (en anglais)</a>.</p>
+<h3 id="from-the-command-line">En ligne de commande<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
+<p><code>sioul focus start &lt;task&gt; [--minutes 25]</code>, <code>sioul focus status</code> et <code>sioul focus stop [--done] [--note "…"]</code> mènent le minuteur de concentration depuis un terminal ; ses minutes comptent comme celles de la fenêtre.</p>
+<p>Vos factures, depuis un terminal :</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>sioul invoices [list] [--client &lt;mots&gt;] [--year 2026] [--status draft|issued|sent|partly-paid|paid|credited|credit-note|to-pay-back]
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sioul invoices show &lt;numéro ou brouillon&gt;
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>sioul invoices export [--year 2026] | --html &lt;numéro&gt; | --pdf &lt;numéro&gt;
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>sioul invoices draft &lt;projet&gt;
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>sioul invoices issue &lt;brouillon&gt;
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sioul invoices discard &lt;brouillon&gt;
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>sioul invoices credit &lt;numéro&gt; [--line 2]…
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>sioul invoices pay &lt;numéro&gt; [--day 2026-11-16] [--amount 120.50] [--means transfer|card|cash|cheque|direct-debit|other] [--received 92.50]
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>sioul invoices received &lt;numéro&gt; &lt;montant&gt; [--day 2026-11-16]
+</span></code></pre></div>
+<p><code>list</code> donne d’abord vos brouillons, puis vos factures, de la plus récente à la plus ancienne, chacune avec où elle en est ; la liste dit aussi un numéro donné deux fois, un fichier écrit par un Sioul plus récent, et un brouillon qui est une copie qu’a faite votre application de synchronisation d’un autre brouillon. <code>show</code> donne les lignes, les totaux et les paiements d’une facture, son client et s’il est facturé comme une entreprise, un particulier ou un organisme public, le jour ou la période de la prestation, et pour un brouillon ce qui lui manque encore avant de pouvoir l’émettre. <code>export</code> écrit toutes les factures en tableur (le nom d’un client comme du simple texte, jamais comme une formule), la page à imprimer d’une facture (<code>--html</code>), ou met son fichier, tel qu’émis, là où vont vos factures et dit où (<code>--pdf</code>). <code>draft</code> fait un brouillon du temps d’un projet pas encore facturé, en laissant de côté le temps qu’un brouillon garde déjà et celui que vous avez retiré d’un des brouillons du projet : rien n’est numéroté. <code>issue</code> numérote un brouillon et le garde avec son fichier, comme le fait la fenêtre : seulement sur l’appareil qui numérote vos factures, et, le partage allumé, seulement tant que la fenêtre de Sioul y tourne (<a href="#on-several-computers">Sur plusieurs appareils</a>) ; un brouillon n’est jamais émis deux fois, ni la copie d’un brouillon émis depuis. <code>discard</code> jette un brouillon : rien n’était numéroté. <code>credit</code> fait un brouillon d’avoir, de toutes les lignes d’une facture ou de celles données, que <code>issue</code> émet ensuite, jamais pour plus que ce qui reste à créditer. <code>pay</code> inscrit un paiement reçu, ou, sur un avoir, de l’argent remboursé : ce qui reste, sauf si vous donnez un montant, et jamais plus que ce qui reste; pour une facture dans une autre devise, <code>--received</code> dit ce qui vous est parvenu en euros. <code>received</code> le dit après coup : pour le paiement du jour donné, sinon le dernier dont rien n’a encore été dit.</p>
+<p>Vos livres, depuis un terminal, en lecture seule : rien n’est déclaré ni déposé.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sioul books
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sioul books receipts [--year 2026 | --from 2026-10-01 [--to 2026-12-31]] [--csv | --html]
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>sioul books declarations [--year 2026]
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>sioul books vat [--year 2026]
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>sioul books thresholds
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>sioul books des [--year 2026]
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>sioul receipts [--from 2026-10-01 --to 2026-12-31] [--budget travail] [--csv | --html]
+</span></code></pre></div>
+<p><code>sioul books</code> dit ce qui est à faire maintenant : les déclarations à faire et celle en cours, les DES à faire, la TVA de la période en cours quand vous en êtes redevable, où en est chaque seuil, et les totaux de l’année. <code>receipts</code> donne votre livre des recettes, celui d’une année ou des jours demandés, en lignes, en tableur ou en page à imprimer ; <code>declarations</code>, <code>vat</code> et <code>des</code> ceux d’une année, jusqu’à aujourd’hui ; <code>thresholds</code> ceux de cette année. <code>sioul receipts</code> donne le livre de la période de déclaration qui contient aujourd’hui, la déclaration d’abord ; <code>--budget</code> ne garde, des paiements qu’aucune facture ne décrit, que ceux de ce budget.</p>
+<h2 id="why-it-works-this-way">Pourquoi cela fonctionne ainsi<a class="headerlink" href="#why-it-works-this-way" title="Permanent link">&para;</a></h2>
+<p>Le temps suit vos heures comme les Projets, et rien ne le couvre : une liste sert à gérer, aussi tout est-il à une case près.</p>
+<p>Votre estimation de la durée d’une tâche porte une information, avec un biais : l’erreur typique est de 20 à 30 %, les tâches courtes surestimées, les longues sous-estimées, et le total d’une journée déborde (Halkjelsvik et Jørgensen 2012). On se souvient mal de la durée des tâches passées, et voir les temps mesurés de tâches semblables aide (Roy, Christenfeld et McKenzie 2005). Votre estimation est donc gardée et corrigée dans le plan, jamais remplacée ; les minutes chronométrées comptent plus que celles dont on se souvient ; et la marge est celle de la journée, pas de chaque tâche.</p>
+<p>Le droit français donne à chaque facture un numéro d’une série continue au moment où elle est émise, et une facture émise n’est jamais changée : un avoir qui cite son numéro et sa date la corrige (CGI, annexe II, art. 242 nonies A ; CGI, art. 289 ; BOFiP, BOI-TVA-DECLA-30-20-20-10 et -20). Un brouillon n’a donc pas de numéro, l’émission le numérote et le fige, le dernier numéro donné est noté à part des factures elles-mêmes, et une facture erronée trouve sa réponse dans un avoir. Les numéros suivent l’ordre des jours : le jour imprimé est donc celui où vous appuyez sur <strong>Émettre</strong>, jamais un jour que vous choisissez, et une facture numérotée aujourd’hui ne porte jamais un jour plus ancien que la précédente. Les pays diffèrent par ce qu’une facture doit dire, pas par ce dont elle est faite : la norme européenne de la facture électronique, EN 16931, nomme chacune de ses parties, et les factures électroniques de la France et de l’Allemagne portent exactement ces parties (Factur-X 1.09.2). Un seul enregistrement garde donc une facture dans les termes de cette norme, les règles de chaque pays sont des données, et l’Espagne et l’Italie, dont les factures demandent un logiciel certifié ou le canal de l’État, sont dites hors d’atteinte plutôt que dotées d’un modèle qui y serait illégal.</p>
+<p>Un micro-entrepreneur déclare ce que ses clients ont payé, quand ils l’ont payé (URSSAF ; CGI, art. 50-0 et 102 ter), et ce que la loi demande sur une facture à un professionnel (les pénalités, l’indemnité de 40 €) ne l’est pas sur une facture à un particulier (code de commerce, L441-10). Un paiement que montre votre banque est donc inscrit sur sa facture de lui-même, avec Annuler, sans rien attendre de vous ; les mentions pour les professionnels ne vont qu’aux professionnels ; et une facture pas encore payée est dite telle, jamais « en retard », jamais en rouge : les mêmes chiffres en rouge font attendre le pire (Bazley, Cronqvist et Mormann 2021), et l’on détourne les yeux de ses comptes quand ils vont mal (Olafsson et Pagel 2017).</p>
+<p>Une facture peut être écrite dans n’importe quelle devise, mais la taxe due se fixe en euros (CGI, art. 289 IV), et vos livres et vos déclarations comptent en euros ; convertir au taux du jour du paiement est un usage courant, pas un texte. Alors un paiement dans une autre devise compte pour ce qui vous est parvenu en euros, que vous dites, jamais à un taux que Sioul choisirait.</p>
+<p>L’URSSAF compte ce qui a été encaissé dans chaque période (autoentrepreneur.urssaf.fr). Sa fiche « Déterminer mon chiffre d’affaires » dit qu’un remboursement fait avant la déclaration la baisse, et qu’un remboursement fait après demande de corriger la déclaration déjà faite. La recherche de Sioul n’a pu lire cette fiche qu’à travers le résumé d’un moteur de recherche, car le site de l’URSSAF refusait la lecture automatique : il reste à une personne de lire la fiche elle-même pour confirmer la règle. Chaque part de l’argent rendu compte donc avec le paiement qu’elle rend tant que vous n’avez pas dit la période de ce paiement <strong>Déclarée</strong> et que son jour n’est pas passé ; après, aucune période n’est baissée dans votre dos, et la déclaration suivante dit de corriger celle que vous avez faite. Quel paiement rend un remboursement, quand une facture a été payée en plusieurs fois, les sources ne le disent pas : Sioul prend le plus récent d’abord, puisque l’argent rendu est le dernier reçu. <strong>Déclarée</strong> est votre parole : Sioul ne voit pas ce que vous avez envoyé à l’URSSAF, et ne déclare rien lui-même.</p>
+<p>Une facture se garde telle qu’elle a été émise, dix ans, et une entreprise française la recevra bientôt en données (code de commerce, L123-22 ; CGI, art. 289). Le fichier fait à l’émission est donc celui qui est gardé et rendu, jamais un nouveau rendu dans les mots du jour ; c’est un PDF/A-3, fait pour rester lisible, qui porte la même facture en données Factur-X, comme la France et l’Allemagne la lisent ; et là où manque la règle qu’une personne doit lire (quel numéro donne une franchise sans numéro de TVA), Sioul laisse les données de côté et le dit plutôt que deviner. Pour la même raison, Sioul garde une empreinte de l’enregistrement et du fichier de chaque facture, et dit calmement quand l’un a été changé hors de lui, plutôt que de s’y fier ou de le réparer en silence. Le code QR de paiement porte les données du virement pour que rien ne soit retapé, et le nom du titulaire du compte lui-même, pour que la vérification du bénéficiaire par la banque du payeur n’alerte pas (EPC069-12 ; règlement (UE) 2024/886).</p>
+<p>Un brouillon n’a pas de numéro et n’engage personne : l’éditeur le garde donc pendant que vous tapez, sans rien à enregistrer, et rien n’est perdu si la fenêtre ou Sioul se ferme. Un brouillon peut changer pendant qu’il est ouvert, par un changement que votre partage apporte ou en ligne de commande : l’éditeur n’envoie donc que ce que vous avez changé, et un changement déjà arrivé sur cet appareil est gardé, jamais écrasé. Entre deux appareils qui n’ont pas encore échangé, un brouillon voyage quand même comme un seul fichier entier, le plus récent remplaçant l’autre : Sioul le dit et garde la version remplacée, plutôt que de promettre une fusion qu’il ne fait pas encore. Une facture émise ne peut plus être changée : <strong>Émettre</strong> ne numérote donc que ce que l’éditeur montre : un nombre qui ne se lit pas le retient jusqu’à ce qu’il soit corrigé, et un brouillon qui a changé ailleurs depuis sa lecture est montré de nouveau avant que rien ne soit numéroté. Jusqu’à son émission, un brouillon prend son client dans la fiche du client chaque fois qu’il s’affiche, pour qu’une fiche que vous corrigez compte ; un type ou un pays changé dans le seul brouillon serait défait à ce moment-là : l’éditeur les écrit donc dans la fiche, où la facture suivante les trouve aussi. Ce que les règles de votre pays exigent retient <strong>Émettre</strong>, puisqu’une facture émise ne peut plus être changée ; un conseil est dit et ne retient rien. Une TVA portée sur une facture est due, même là où aucune ne l’était (CGI, art. 283-3) : une ligne qui facture de la TVA en franchise retient donc <strong>Émettre</strong> elle aussi.</p>
+<p>Plus de détails dans <a href="https://sioul.aurelienpierre.com/dev/research.html">ce que dit la recherche (en anglais)</a>, constats 24 et 76 à 82, et dans <a href="https://sioul.aurelienpierre.com/dev/research/time-estimation.html">Time estimation (en anglais)</a> et <a href="https://sioul.aurelienpierre.com/dev/research/invoicing.html">Invoices (en anglais)</a>.</p>
+<h2 id="compared-with-other-apps">Comparé à d’autres applications<a class="headerlink" href="#compared-with-other-apps" title="Permanent link">&para;</a></h2>
+<p>En octobre 2026, d’après la documentation de chaque application.</p>
+<p>✓ documenté ; <strong>en partie</strong>, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code.</p>
+<p><strong>Le temps et les factures</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Toggl Track</th>
+<th>Clockify</th>
+<th>Harvest</th>
+<th>Kimai</th>
+<th>Freebe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Un minuteur, et du temps noté à la main</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Un minuteur oublié est rattrapé</td>
+<td>en partie¹</td>
+<td>✓²</td>
+<td>✓²</td>
+<td>?</td>
+<td>en partie³</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Facturable ou non, avec des taux horaires</td>
+<td>✓</td>
+<td>✓⁴</td>
+<td>✓⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Ce qui reste à facturer, par projet</td>
+<td>✓</td>
+<td>✗⁵</td>
+<td>en partie⁶</td>
+<td>✓</td>
+<td>en partie⁷</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Des factures faites du temps</td>
+<td>✓</td>
+<td>en partie⁸</td>
+<td>✓⁹</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Chaque heure facturée une fois, jamais deux</td>
+<td>✓</td>
+<td>✗⁵</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Des numéros de facture qui se suivent d’eux-mêmes</td>
+<td>✓¹⁰</td>
+<td>✗¹¹</td>
+<td>✓¹²</td>
+<td>✓¹²</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Devis, frais ou montants de TVA</td>
+<td>en partie¹³</td>
+<td>en partie¹⁴</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓¹⁵</td>
+</tr>
+<tr>
+<td>Avoirs et factures d’acompte</td>
+<td>✓¹⁶</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>✓¹⁵</td>
+</tr>
+<tr>
+<td>Un tableur pour votre comptable</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+<td>?</td>
+<td>✓</td>
+<td>?</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>Coupé quand vous l’arrêtez : au-delà du double du temps choisi (ou de ce temps et une demi-heure), le temps choisi compte ; sans fin fixée, trois heures au plus. Rien ne surveille si vous êtes devant votre ordinateur.</li>
+<li>La détection d’inactivité : Toggl Track dans ses applications de bureau et son extension de navigateur ; Clockify sur Mac, Windows et dans Chrome.</li>
+<li>Une entrée la plus longue, de 8 heures sauf si l’administrateur la change.</li>
+<li>Les taux facturables à partir de l’offre Starter de Toggl Track et de l’offre Basic de Clockify.</li>
+<li>Toggl Track ne marque pas le temps comme facturé ; son aide propose d’étiqueter à la main les entrées facturées.</li>
+<li>Les entrées facturées portent une marque « Invoiced » dans le rapport détaillé ; un total de ce qui reste à facturer n’est pas décrit.</li>
+<li>Les enregistrements pas encore exportés sont ce que prend la facture suivante ; un montant restant à facturer n’est pas décrit.</li>
+<li>Un PDF fait d’un rapport, chaque champ modifiable ; la facture n’est pas gardée dans Toggl Track.</li>
+<li>À partir de l’offre Standard.</li>
+<li>Jamais donnés deux fois, aussi entre vos appareils : un seul appareil les numérote, et le dernier numéro donné est noté. Avec le modèle habituel, la série repart chaque année.</li>
+<li>Le numéro de facture se tape à la main.</li>
+<li>Automatique par défaut ; il peut se changer.</li>
+<li>La TVA par taux quand vous y êtes assujetti ; toute ligne à côté du temps, dans l’éditeur (un forfait, des jours, des frais, des biens) ; pas de devis.</li>
+<li>Un champ de taxe, tapé sur la facture.</li>
+<li>Devis, avoirs et factures d’acompte.</li>
+<li>Un avoir qui cite la facture, pour toutes ses lignes ou certaines ; les factures d’acompte, et la facture finale qui les déduit.</li>
+</ol>
+<p><strong>La France, et où vivent vos données</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Sioul</th>
+<th>Toggl Track</th>
+<th>Clockify</th>
+<th>Harvest</th>
+<th>Kimai</th>
+<th>Freebe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Les mentions légales françaises imprimées pour vous</td>
+<td>✓¹</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?²</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Des factures électroniques pour la France (Factur-X, UBL, CII)</td>
+<td>en partie³</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>en partie⁴</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Les déclarations à l’URSSAF, d’après les paiements reçus</td>
+<td>✓⁸</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Fonctionne sans connexion</td>
+<td>✓</td>
+<td>✓⁵</td>
+<td>✓⁵</td>
+<td>?</td>
+<td>?</td>
+<td>?</td>
+</tr>
+<tr>
+<td>Votre temps sur vos propres appareils, sans compte</td>
+<td>✓</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>en partie⁶</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Logiciel libre</td>
+<td>✓</td>
+<td>✗⁷</td>
+<td>✗⁷</td>
+<td>✗⁷</td>
+<td>✓</td>
+<td>✗⁷</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>D’après vos réglages et la fiche du client : « EI » après le nom d’un entrepreneur individuel, le SIREN ou le SIRET, la forme, le capital et le registre d’une société, la mention de la franchise de TVA ou la TVA par taux, le SIREN et le numéro de TVA du client, l’adresse de livraison, la date ou la période de la prestation, la nature de l’opération ; pour les clients professionnels seulement, pas d’escompte pour paiement anticipé, les pénalités de retard et l’indemnité de 40 €. Ce qui manque est dit avant que la facture soit émise.</li>
+<li>Ses modèles de facture sont à modifier vous-même ; aucun modèle français n’a été confirmé.</li>
+<li>Chaque facture émise est un PDF/A-3 qui porte sa Factur-X (profil EN 16931), gardé tel qu’émis. À partir du 1er septembre 2027, une micro-entreprise française doit émettre ses factures aux entreprises françaises sous forme électronique, par une plateforme agréée : Paramètres ▸ Factures nomme la vôtre, où vous déposez le PDF de ces factures ; les y envoyer depuis Sioul viendra plus tard.</li>
+<li>Avec une extension payante, 99 € par an : Factur-X, ZUGFeRD, XRechnung, UBL et CII.</li>
+<li>Les applications de bureau de Toggl Track ; Clockify sur Mac, Windows, Linux, Android et iOS. Les deux envoient le temps à leurs serveurs une fois de nouveau en ligne.</li>
+<li>Sur votre propre serveur, ou dans le nuage de Kimai.</li>
+<li>Un service hébergé, selon ses propres conditions ; aucune licence libre n’est publiée pour lui.</li>
+<li>Le chiffre d’affaires de chaque période par activité, une période sans rien d’encaissé aussi, le jour pour déclarer et les cotisations estimées, d’après votre livre des recettes ; la TVA collectée quand vous en êtes redevable ; la DES ; un mot, une fois chacun, quand vous approchez et dépassez les seuils de la franchise en base de TVA ou les plafonds du régime micro. Préparé, jamais déposé : vous déclarez sur le site de l’URSSAF.</li>
+</ol>
+<p>D’autres en font plus pour la facturation elle-même : la détection d’inactivité (Toggl Track, Clockify) ; les devis, les frais et les liens de paiement (Clockify, Harvest, Kimai, Freebe) ; les factures électroniques de la réforme française (Freebe, et Kimai avec une extension) ; les équipes, les validations et les intégrations (les quatre services commerciaux). Sioul garde ce qui reste à facturer, ne facture chaque heure qu’une fois, numérote sans double même d’un appareil à l’autre, imprime ce que demande votre pays d’après des règles gardées comme des données, inscrit sur chaque facture les paiements que montre votre banque, en fait votre livre des recettes et vos déclarations, donne ce même temps au plan de vos journées, et garde le tout sur vos propres appareils.</p>
+<details class="info">
+<summary>Sources</summary>
+<p>Toutes lues le 8 octobre 2026.</p>
+<ul>
+<li><strong>Toggl Track</strong>, son aide sur les factures et sur l’application de bureau pour Windows, sa page des applications de bureau et ses prix : <a href="https://support.toggl.com/creating-invoices-in-toggl-track">https://support.toggl.com/creating-invoices-in-toggl-track</a>, <a href="https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-windows-5w1y5/">https://support.toggl.com/en-us/article/toggl-track-desktop-app-for-windows-5w1y5/</a>, <a href="https://toggl.com/track/toggl-desktop/">https://toggl.com/track/toggl-desktop/</a>, <a href="https://toggl.com/track/pricing/">https://toggl.com/track/pricing/</a></li>
+<li><strong>Clockify</strong>, son aide sur les factures et sur la facturation du temps suivi, ses pages sur la facturation et les applications, et ses prix : <a href="https://clockify.me/help/projects/invoicing">https://clockify.me/help/projects/invoicing</a>, <a href="https://clockify.me/help/projects/invoicing-tracked-time-expenses">https://clockify.me/help/projects/invoicing-tracked-time-expenses</a>, <a href="https://clockify.me/features/invoicing">https://clockify.me/features/invoicing</a>, <a href="https://clockify.me/apps">https://clockify.me/apps</a>, <a href="https://clockify.me/pricing">https://clockify.me/pricing</a></li>
+<li><strong>Harvest</strong>, sa page sur la facturation, la documentation de son API (rapport du non-facturé, factures, entrées de temps), ses applications et ses prix : <a href="https://www.getharvest.com/features/invoicing">https://www.getharvest.com/features/invoicing</a>, <a href="https://help.getharvest.com/api-v2/reports-api/reports/uninvoiced-report/">https://help.getharvest.com/api-v2/reports-api/reports/uninvoiced-report/</a>, <a href="https://help.getharvest.com/api-v2/invoices-api/invoices/invoices/">https://help.getharvest.com/api-v2/invoices-api/invoices/invoices/</a>, <a href="https://help.getharvest.com/api-v2/timesheets-api/timesheets/time-entries/">https://help.getharvest.com/api-v2/timesheets-api/timesheets/time-entries/</a>, <a href="https://www.getharvest.com/apps">https://www.getharvest.com/apps</a>, <a href="https://www.getharvest.com/pricing">https://www.getharvest.com/pricing</a></li>
+<li><strong>Kimai</strong>, sa documentation sur les factures, les exports et les feuilles de temps, son extension de facture électronique et son dépôt : <a href="https://www.kimai.org/documentation/invoices.html">https://www.kimai.org/documentation/invoices.html</a>, <a href="https://www.kimai.org/documentation/export.html">https://www.kimai.org/documentation/export.html</a>, <a href="https://www.kimai.org/documentation/timesheet.html">https://www.kimai.org/documentation/timesheet.html</a>, <a href="https://www.kimai.org/store/invoice-bundle.html">https://www.kimai.org/store/invoice-bundle.html</a>, <a href="https://github.com/kimai/kimai">https://github.com/kimai/kimai</a></li>
+<li><strong>Freebe</strong>, sa page d’accueil, ses pages sur le temps et sur les factures, et ses prix : <a href="https://www.freebe.me/">https://www.freebe.me/</a>, <a href="https://www.freebe.me/fonctionnalite/gestion-du-temps">https://www.freebe.me/fonctionnalite/gestion-du-temps</a>, <a href="https://www.freebe.me/fonctionnalite/facture-client">https://www.freebe.me/fonctionnalite/facture-client</a>, <a href="https://www.freebe.me/tarifs">https://www.freebe.me/tarifs</a></li>
+<li><strong>Le droit français</strong>, la fiche de service-public.gouv.fr sur les mentions obligatoires d’une facture (mise à jour le 11 août 2026), le BOFiP sur la numérotation des factures, la page d’impots.gouv.fr sur la facturation électronique (modifiée le 26 mai 2026), et l’actualité de service-public.gouv.fr du 2 septembre 2026 : <a href="https://entreprendre.service-public.gouv.fr/vosdroits/F31808">https://entreprendre.service-public.gouv.fr/vosdroits/F31808</a>, <a href="https://bofip.impots.gouv.fr/bofip/140-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-10-20131018">https://bofip.impots.gouv.fr/bofip/140-PGP.html/identifiant=BOI-TVA-DECLA-30-20-20-10-20131018</a>, <a href="https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique">https://www.impots.gouv.fr/professionnel/je-decouvre-la-facturation-electronique</a>, <a href="https://entreprendre.service-public.gouv.fr/actualites/A18953">https://entreprendre.service-public.gouv.fr/actualites/A18953</a></li>
+</ul>
+</details>
+<h2 id="for-technical-readers">Côté technique<a class="headerlink" href="#for-technical-readers" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Le temps noté</strong> : du TOML, un fichier par mois (<code>~/.local/share/sioul/time/2026-10.toml</code> sous Linux), la séance en cours dans <code>time/running.toml</code>, pour que fermer la fenêtre ne perde rien. Chaque enregistrement dit comment ses minutes ont été connues (<code>kind</code> : mesuré, tapé, corrigé).</li>
+<li><strong>Un minuteur oublié</strong> : une séance au-delà de <code>max(2 × choisi, choisi + 30)</code> minutes compte le temps choisi ; une séance sans fin fixée compte 180 minutes au plus ; l’une ou l’autre est alors marquée corrigée.</li>
+<li><strong>Les factures</strong> : un enregistrement chacune (<code>invoices/&lt;numéro&gt;.toml</code>), dans les termes de la norme européenne EN 16931 (format 2 depuis novembre 2026 : types 380, 381 et 386, montants en centimes entiers, arrondis au plus loin de zéro), écrit une seule fois et plus jamais ensuite, jamais par-dessus un autre fichier, qui garde vos coordonnées et celles du client telles qu’elles étaient ce jour-là. Ce qui lui arrive ensuite est gardé à part, chaque appareil dans son propre fichier (<code>invoices/life/&lt;appareil&gt;.toml</code>) : ses paiements, chacun avec un identifiant fait de ce qu’il dit (tapé à la main : la facture, le jour, le montant et le moyen ; venu de la banque : le compte, le jour et le montant de la ligne, et une empreinte de son libellé), « Payée » à un jour donné, qui couvre ce que les autres laissent, le jour de son envoi (écrit quand un courriel quitte Sioul en portant son PDF gardé, reconnu par son SHA-256, dès que son serveur a accepté une adresse connue du client ou, pour le courriel qu’<strong>Écrire le courriel</strong> a préparé, qui nomme sa facture, un destinataire qui n’est pas l’une de vos propres adresses), et ce qui a été repris ; lu comme l’union de tous, chaque identifiant une fois, si bien que deux appareils ne changent jamais un même fichier et qu’un paiement indiqué sur deux compte une fois ; vos livres y écrivent aussi ce qu’un paiement dans une autre devise a donné en euros (<code>[[booked]]</code>, le dernier dit comptant), chaque étape d’un seuil déjà dite (<code>[[told]]</code>), et chaque mot que vous avez dit d’une déclaration (<code>[[declared]]</code> : <strong>Déclarée</strong> ou <strong>Pas déclarée</strong>, daté à la milliseconde, le plus récent comptant sur chaque appareil, chacun daté après le dernier mot que son appareil a lu pour cette déclaration, quoi que dise son horloge). Les brouillons dans <code>invoices/drafts/&lt;id&gt;.toml</code>, nommés par le moment où ils ont été faits (des lettres, des chiffres et des tirets), jamais par un numéro ; chaque ligne a son propre identifiant, et un brouillon garde le temps qu’on en a retiré (<code>set_aside</code>). Lire un brouillon ne l’écrit jamais : une ligne sans identifiant, dans un brouillon d’avant que les lignes en aient un, est nommée d’après l’identifiant du brouillon et la place de la ligne, de la même façon sur chaque appareil. Entre les appareils, un brouillon voyage comme un seul fichier entier, le plus récent remplaçant l’autre. Un enregistrement fait avant novembre 2026 se lit tel qu’il est et n’est jamais écrit : son propre « payée » compte comme « Payée », qui couvre ce que les autres paiements laissent, au jour de sa ligne de banque quand votre banque l’a montrée, son remboursement placé d’après ce jour aussi ; un enregistrement qui ne se lit plus garde quand même son numéro ; un fichier écrit par un Sioul plus récent se lit là où il le peut, sans jamais être réécrit, et un brouillon ainsi écrit s’ouvre en lecture seule, dans la liste aussi, qui ne propose pas <strong>Supprimer</strong> pour lui. Le fichier émis, <code>invoices/&lt;numéro&gt;.pdf</code>, est un PDF/A-3b écrit en Rust (krilla), en A4 avec des marges de 18 mm, Liberation Sans incorporée, son XML Factur-X joint (<code>factur-x.xml</code>, relation Alternative, profil EN 16931) et, en euros, le code QR de l’EPC dessiné en carrés ; son SHA-256 est dans l’enregistrement, et imprimer à nouveau le copie tel quel. Les factures d’avant novembre 2026 sont imprimées par le <code>QPdfWriter</code> de Qt à partir d’un <code>QTextDocument</code>, comme avant ; des factures d’exemple de chaque pays sont vérifiées en CI par Mustang (veraPDF, les règles d’EN 16931 et celles de la France).</li>
+<li><strong>La numérotation</strong> : un modèle (<code>{YYYY}-{N:3}</code> par défaut) et son recommencement, chaque année ou jamais ; chaque numéro vaut un de plus que le plus grand du journal des séries (<code>invoices/series/&lt;appareil&gt;.toml</code>, celui de chaque appareil, le dernier numéro de chaque série, lu comme le plus grand de tous), des enregistrements et du bail de chaque appareil. Avec l’année dans la numérotation et jamais depuis 1 à nouveau, le compteur continue après le dernier numéro émis (celui de la facture la plus récente par son jour, jamais en dessous du plus grand de cette année), et non après le plus grand de toutes les années. Un préfixe vide donne l’année et trois chiffres, qui repartent chaque année ; un préfixe à vous continue simplement. Le recommencement que vous choisissez vaut pour l’un et l’autre, mais repartir de 1 chaque année est refusé, en mots, pour un préfixe sans l’année. Le journal garde aussi, pour chaque numéro que son appareil a émis, le SHA-256 des octets de l’enregistrement tels qu’ils ont été écrits (<code>records</code>) : un enregistrement qui ne le donne plus a été modifié hors de Sioul, et le SHA-256 du fichier, dans l’enregistrement, dit de même du fichier.</li>
+<li><strong>Émise tout ou rien</strong> : le numéro, l’enregistrement et son fichier, le journal, le temps marqué et la ligne du budget (pour un avoir, celle de la facture créditée, baissée) s’écrivent ensemble ; une étape qui échoue défait celles d’avant. L’éditeur envoie chaque changement à mesure qu’il est fait (ce qui est tapé 600 ms après la fin de la frappe, un choix aussitôt), dans le propre fichier du brouillon (<code>invoices/drafts/&lt;id&gt;.toml</code>) : seulement les champs changés, chaque ligne nommée par son identifiant, avec la révision qu’il a lue (le SHA-256 du fichier du brouillon), fusionnés dans le fichier du brouillon tel qu’il est sur cet appareil, lu, changé et écrit sous son verrou, celui que prend le partage, pour qu’un changement déjà arrivé sur cet appareil soit gardé et dit. Deux appareils qui changent chacun un brouillon avant d’échanger ne sont pas fusionnés : le fichier voyage entier, le plus récent remplaçant l’autre, et un brouillon changé dans cette fenêtre qu’un échange a remplacé est dit, sa version gardée parmi les versions précédentes. <strong>Émettre</strong> est demandé avec la révision que l’éditeur a lue, et n’émet rien quand le fichier a bougé depuis. Un brouillon gardé ne prévient que les vues des factures : aucune autre donnée n’est relue, et le plan de la journée n’est pas refait ; une facture émise, payée ou autrement changée prévient aussi les liens entre les choses et la page Temps.</li>
+<li><strong>Les pays</strong> : un fichier de règles par pays (<code>crates/sioul-core/data/invoice-presets/</code>), lu par le même code : les identifiants et leur vérification (un SIREN ou un SIRET par sa clé de Luhn), ce qui est exigé, les régimes et les taux de TVA, les mentions avec leurs codes de sujet EN 16931, les délais de paiement, les seuils datés.</li>
+<li><strong>Facturé une fois</strong> : les enregistrements émis listent les séances qu’ils facturent, et une nouvelle facture laisse de côté toute séance qu’un enregistrement facture ; chaque séance porte aussi le numéro de sa facture, une marque refaite d’après les enregistrements avant chaque émission ; un avoir libère les séances des lignes qu’il annule en entier.</li>
+<li><strong>Un seul appareil numérote</strong> : un bail dans le dossier de partage (<code>leases/invoices/&lt;appareil&gt;.lease</code>, scellé comme les enregistrements), renouvelé toutes les dix minutes et valable trente, qui porte le dernier numéro de chaque série, mis à jour aussi juste après chaque émission et quand Sioul se ferme ; un autre appareil n’agit qu’après 90 secondes d’attente, et seulement si les autres appareils se sont manifestés récemment ; la ligne de commande ne numérote que tant que la fenêtre de son ordinateur tient le bail, renouvelé dans les vingt dernières minutes et jamais fermé, selon les mêmes règles que la fenêtre (<a href="sharing.html#some-things-one-device-at-a-time">Le partage</a>).</li>
+<li><strong>Les tableurs</strong> (le temps facturable, et <code>sioul invoices export</code>) : les guillemets de la RFC 4180 ; une cellule qui commence par <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, une tabulation ou un retour chariot reçoit une apostrophe devant, pour qu’un tableur ne l’exécute jamais comme une formule (injection CSV) ; <code>;</code> et la virgule décimale en français.</li>
+<li><strong>Le partage</strong> : la partie <strong>Temps</strong> porte le temps noté, la séance en cours et les revues du jour ; <strong>Brouillons et factures</strong> porte les enregistrements des factures et ce qui leur arrive ensuite, leurs brouillons et les journaux des séries ; <strong>Projets et argent</strong> porte les fiches des clients (<code>sioul-clients.toml</code>), une fois que le Sioul de chaque appareil les connaît. Chaque enregistrement est scellé avec XChaCha20-Poly1305 sous une clé tirée de votre phrase de passe par Argon2id (64 Mio, 3 passes) et gardée dans le trousseau de chaque appareil (<a href="sharing.html#what-it-protects-and-what-it-cannot-hide">Le partage</a>).</li>
+<li><strong>Combien de temps prennent les choses, en chiffres</strong> : y = ln(temps passé ÷ première estimation) sur les tâches finies ; les poids diminuent de moitié tous les 4,5 jours ; les minutes tapées pèsent un quart ; rapproché de 1,1× tant qu’il n’y a pas environ neuf tâches, et par domaine, de la vôtre ; robuste aux valeurs aberrantes (trois écarts médians mis à l’échelle, tenu entre ×8 et ÷8) ; chaque jour garde comme temps libre le 85e centile d’une simulation à graine, au plus un tiers de la journée (<a href="https://sioul.aurelienpierre.com/dev/capacity.html">les notes de conception, en anglais</a>).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Pied de page" >
+        
+          
+          <a href="./supplies.html" class="md-footer__link md-footer__link--prev" aria-label="Précédent: Les stocks">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Précédent
+              </span>
+              <div class="md-ellipsis">
+                Les stocks
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="./budgets.html" class="md-footer__link md-footer__link--next" aria-label="Suivant: Les budgets et les comptes bancaires">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Suivant
+              </span>
+              <div class="md-ellipsis">
+                Les budgets et les comptes bancaires
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Aurélien Pierre · Sioul est un logiciel libre, sous licence GPL-3.0-or-later.
+    </div>
+  
+  
+    <nav class="sioul-footer-links" aria-label="Plus sur Sioul">
+      <a href="../privacy.html">Politique de confidentialité</a>
+      <a href="../terms.html">Conditions d’utilisation</a>
+      <a href="../../dev/index.html" hreflang="en">Pour les développeurs (en anglais)</a>
+      <a href="https://github.com/aurelienpierre/sioul" rel="noopener">Le code source sur GitHub</a>
+      <a href="https://github.com/aurelienpierre/sioul/issues" rel="noopener">Questions et signalements, sur GitHub</a>
+    </nav>
+  
+  
+    <div class="sioul-footer-made">
+      Fait avec
+      <a href="https://zensical.org/" target="_blank" rel="noopener">Zensical</a>
+    </div>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/aurelienpierre/sioul" target="_blank" rel="noopener" title="Les sources de Sioul et ses questions, sur GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","content.tooltips","navigation.footer","navigation.instant","navigation.sections","navigation.tabs","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copié dans le presse-papier","clipboard.copy":"Copier dans le presse-papier","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 de plus sur cette page","search.result.more.other":"# de plus sur cette page","search.result.none":"Aucun document trouvé","search.result.one":"1 document trouvé","search.result.other":"# documents trouvés","search.result.placeholder":"Taper pour démarrer la recherche","search.result.term.missing":"Non trouvé","select.version":"Sélectionner la version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.67a597eb.min.js"></script>
+      
+    
+  </body>
+</html>
