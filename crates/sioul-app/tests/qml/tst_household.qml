@@ -126,8 +126,16 @@ Item {
         function personCardChoices(query) {
             return "[]"
         }
+        property var saved: []
         function savePerson(id, edit) {
+            mock.saved.push(JSON.parse(edit))
             return JSON.stringify({ id: id })
+        }
+        function personCardDetails(id) {
+            return JSON.stringify({ phones: [{ label: "mobile", value: "+33 6 00 00 00 09" }], emails: [], places: [] })
+        }
+        function textCounted(key, n) {
+            return key + ": " + n
         }
         function text(key) {
             return key
@@ -161,6 +169,15 @@ Item {
             persons: [{ id: "p-lea", name: "Léa" }, { id: "p-tom", name: "Tom" }]
             onChosen: id => chooser.picked = id
             onNewAsked: chooser.asked += 1
+        }
+        PersonDialog {
+            id: personForm
+
+            sioul: mock
+            theme: testTheme
+            window: root
+            relations: [{ id: "child", label: "Child" }, { id: "", label: "In your household" }]
+            labels: ({ place: [{ id: "home", label: "Home" }, { id: "work", label: "Work" }, { id: "school", label: "School" }, { id: "other", label: "Other" }], phone: [{ id: "mobile", label: "Mobile" }, { id: "work", label: "Work" }], email: [{ id: "personal", label: "Personal" }, { id: "work", label: "Work" }] })
         }
         PersonPage {
             id: person
@@ -399,6 +416,31 @@ Item {
             verify(!find(person, "personAgents").visible, "you are always open, as before")
             verify(!find(person, "personLinkCard").visible, "no card to link to you")
             verify(find(person, "personAddPaper").visible)
+            verify(find(person, "personFoot").visible, "your own page has Edit")
+            verify(find(person, "personAddDetails").visible, "your details asked for, nothing said yet")
+        }
+
+        // Your form: no relation, nothing required; a phone, a place with a word of your
+        // own kept as typed, a line added, one filled from the card; Save gives every list.
+        function test_your_form_with_its_lines() {
+            mock.saved = []
+            personForm.edit({ id: "me", me: true, name: "persons-you", form_name: "", full_name: "Alix Exemplaire", usual_name: "", relation: "me", born: "", lives_with: false, of: [], cards: ["c-me"],
+                details: { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }], emails: [], places: [{ id: "pl1", label: "Atelier", lines: "1 rue de l'Exemple", postcode: "75011", city: "Paris", country: "FR" }] } })
+            waitForRendering(personForm.contentItem)
+            verify(!find(personForm.contentItem, "personRelation").visible, "you have no relation")
+            find(personForm.contentItem, "personAdd:email").clicked()
+            find(personForm.contentItem, "personFillFromCard").clicked()
+            find(personForm.contentItem, "personSave").clicked()
+            compare(mock.saved.length, 1)
+            const edit = mock.saved[0]
+            compare(edit.full_name, "Alix Exemplaire")
+            compare(edit.phones.length, 2, "yours and the card's")
+            compare(edit.phones[0].id, "ph1")
+            compare(edit.phones[1].value, "+33 6 00 00 00 09")
+            compare(edit.emails.length, 1, "a line added, empty: the backend leaves it out")
+            compare(edit.emails[0].label, "personal")
+            compare(edit.places[0].label, "Atelier", "a label of your own, as typed")
+            compare(edit.places[0].id, "pl1")
         }
     }
 }

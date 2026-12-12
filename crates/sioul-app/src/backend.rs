@@ -417,6 +417,10 @@ pub mod qobject {
         #[qinvokable]
         fn not_a_person(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
+        /// What a person's linked cards say, for "Fill from the card" (`persons::card_details`).
+        #[qinvokable]
+        fn person_card_details(self: &Sioul, id: &QString) -> QString;
+
         /// "Same as…": `other` joined into `keep`; returns what went wrong, else "".
         #[qinvokable]
         fn same_person(self: Pin<&mut Sioul>, keep: &QString, other: &QString) -> QString;
@@ -6657,6 +6661,10 @@ impl qobject::Sioul {
 
     fn not_a_person(self: Pin<&mut Self>, id: &QString) -> QString {
         QString::from(&crate::persons::not_a_person(&id.to_string()))
+    }
+
+    fn person_card_details(&self, id: &QString) -> QString {
+        QString::from(&crate::persons::card_details(&id.to_string()))
     }
 
     fn same_person(self: Pin<&mut Self>, keep: &QString, other: &QString) -> QString {

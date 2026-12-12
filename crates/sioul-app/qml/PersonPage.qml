@@ -185,6 +185,66 @@ Panel {
                     color: page.theme.muted
                 }
 
+                // Their phones, e-mail addresses and places, each under its heading when there is one.
+                Repeater {
+                    model: page.shown && page.shown.details ? [{ head: "person-section-phones", rows: page.shown.details.phones }, { head: "person-section-emails", rows: page.shown.details.emails }, { head: "person-section-places", rows: page.shown.details.places }].filter(s => s.rows.length > 0) : []
+
+                    delegate: ColumnLayout {
+                        id: detail
+
+                        required property var modelData
+
+                        objectName: "personDetails"
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        spacing: 2
+
+                        Label {
+                            text: page.sioul.text(detail.modelData.head)
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
+                            color: page.theme.accent
+                        }
+                        Repeater {
+                            model: detail.modelData.rows
+
+                            delegate: RowLayout {
+                                id: line
+
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Label {
+                                    Layout.preferredWidth: 90
+                                    Layout.alignment: Qt.AlignTop
+                                    text: line.modelData.said
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: page.theme.muted
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: line.modelData.value
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: page.theme.text
+                                }
+                            }
+                        }
+                    }
+                }
+                Button {
+                    objectName: "personAddDetails"
+                    visible: page.shown !== null && page.shown.me === true && (!page.shown.details || page.shown.details.phones.length + page.shown.details.emails.length + page.shown.details.places.length === 0)
+                    flat: true
+                    icon.name: "document-edit"
+                    icon.color: page.theme.text
+                    text: page.sioul.text("person-me-title")
+                    onClicked: page.editAsked(page.shown)
+                }
+
                 // Their papers, each with where it stands, as on the Papers page.
                 Label {
                     visible: page.shown !== null && page.shown.holds_papers && page.shown.papers.length > 0
@@ -573,10 +633,10 @@ Panel {
                 }
             }
         }
-        // Its own action under it, none on your own page: the body then reaches the bottom.
+        // Its own action under it: Edit, on your own page too.
         RowLayout {
             objectName: "personFoot"
-            visible: page.shown !== null && !page.shown.me
+            visible: page.shown !== null
             Layout.fillWidth: true
             spacing: page.theme.gap
 

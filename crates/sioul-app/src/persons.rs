@@ -209,7 +209,32 @@ pub(crate) fn household() -> String {
     persons.extend(inside.into_iter().map(|p| chip(&store, p, today)));
     let others: Vec<Chip> = others.into_iter().map(|p| chip(&store, p, today)).collect();
     let relations: Vec<Choice> = Relation::CHOSEN.iter().map(|r| Choice { id: r.id(), label: tr().text(&format!("person-relation-{}", match r { Relation::Unsaid => "unsaid", Relation::OtherParent => "other-parent-alone", other => other.id() }), None) }).collect();
-    json(&serde_json::json!({ "persons": persons, "others": others, "relations": relations }))
+    json(&serde_json::json!({ "persons": persons, "others": others, "relations": relations, "labels": labels() }))
+}
+
+/// The labels the form offers, by list ("place", "phone", "email"): {id, label}.
+fn labels() -> serde_json::Value {
+    let list = |kind: &str, ids: &[&str]| ids.iter().map(|id| serde_json::json!({ "id": id, "label": crate::eventplace::label_said(id, kind) })).collect::<Vec<_>>();
+    serde_json::json!({ "place": list("place", &persons::PLACE_LABELS), "phone": list("phone", &persons::PHONE_LABELS), "email": list("email", &persons::EMAIL_LABELS) })
+}
+
+/// A person's phones, e-mail addresses and places as the page and the form
+/// show them: each with its id, its label as stored and as said, and its value.
+fn details(person: &Person) -> serde_json::Value {
+    let reach = |list: &BTreeMap<String, persons::Reach>, kind: &str| {
+        let mut rows: Vec<(&String, &persons::Reach)> = list.iter().filter(|(_, r)| !r.value.trim().is_empty()).collect();
+        rows.sort_by_key(|(id, r)| (r.order, (*id).clone()));
+        rows.into_iter().map(|(id, r)| serde_json::json!({ "id": id, "label": r.label, "said": crate::eventplace::label_said(&r.label, kind), "value": r.value })).collect::<Vec<_>>()
+    };
+    let mut places: Vec<(&String, &persons::Place)> = person.places.iter().filter(|(_, p)| !p.is_empty()).collect();
+    places.sort_by_key(|(id, p)| (p.order, (*id).clone()));
+    let language = tr().language().to_string();
+    let home = person.country().unwrap_or_default();
+    let places: Vec<serde_json::Value> = places
+        .into_iter()
+        .map(|(id, p)| serde_json::json!({ "id": id, "label": p.label, "said": crate::eventplace::label_said(&p.label, "place"), "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "country": p.country, "value": p.text(&home, &language) }))
+        .collect();
+    serde_json::json!({ "phones": reach(&person.phones, "phone"), "emails": reach(&person.emails, "email"), "places": places })
 }
 
 /// The persons a paper may be for, as the form's chooser offers them: you,
@@ -235,12 +260,15 @@ pub(crate) fn page(id: &str) -> String {
     let config = load_config();
     let today = sioul_core::zone::now().date();
     let me = id == ME;
-    let person = if me { Person { id: ME.into(), name: you(), ..Person::default() } } else {
+    // You: as your page says you (`[me]`), shown as "You".
+    let person = if me { store.me() } else {
         match store.get(id) {
             Some(p) => p.clone(),
             None => return "null".into(),
         }
     };
+    let own_name = person.name.clone();
+    let person = if me { Person { name: you(), ..person } } else { person };
     let own = own_names(&config);
     let local = LocalLinks::load(&LocalLinks::default_path());
     let papers: Vec<serde_json::Value> = match config.places().map(|places| Wallet::load_at(&places)) {
@@ -275,7 +303,11 @@ pub(crate) fn page(id: &str) -> String {
         "id": person.id,
         "me": me,
         "name": person.name,
+        // The name the form edits: yours as you said it, theirs.
+        "form_name": own_name,
         "full_name": person.full_name,
+        "usual_name": person.usual_name,
+        "details": details(&person),
         "relation": person.relation().id(),
         "line": if me { String::new() } else { line_of(&store, &person, today) },
         "born": person.born.map(|d| d.to_string()).unwrap_or_default(),
@@ -414,6 +446,107 @@ struct PersonEdit {
     /// A card to link at once (a contact's "This is one of your people…").
     #[serde(default)]
     card: String,
+    /// The name they go by (format 3).
+    #[serde(default)]
+    usual_name: String,
+    /// Their phones, e-mail addresses and places, in the form's order; each
+    /// with the id it had (none for a new one). Missing: left as they are.
+    #[serde(default)]
+    phones: Option<Vec<ReachEdit>>,
+    #[serde(default)]
+    emails: Option<Vec<ReachEdit>>,
+    #[serde(default)]
+    places: Option<Vec<PlaceEdit>>,
+}
+
+#[derive(Deserialize)]
+struct ReachEdit {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    value: String,
+}
+
+#[derive(Deserialize)]
+struct PlaceEdit {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    label: String,
+    /// The street, on lines.
+    #[serde(default)]
+    lines: String,
+    #[serde(default)]
+    postcode: String,
+    #[serde(default)]
+    city: String,
+    /// An ISO code, or a country's name in English or French.
+    #[serde(default)]
+    country: String,
+}
+
+/// A form's phones or e-mail addresses made the person's list, each keeping its id and what a later version wrote in it.
+fn reaches_of(given: Vec<ReachEdit>, before: &BTreeMap<String, persons::Reach>) -> BTreeMap<String, persons::Reach> {
+    let given: Vec<(String, persons::Reach)> = given
+        .into_iter()
+        .filter(|r| !r.value.trim().is_empty())
+        .map(|r| {
+            let kept = before.get(r.id.trim()).cloned().unwrap_or_default();
+            (r.id, persons::Reach { label: r.label.trim().to_string(), value: r.value.trim().to_string(), ..kept })
+        })
+        .collect();
+    persons::keyed(given, before, |r, at| r.order = at)
+}
+
+/// A form's places made the person's list, as `reaches_of`.
+fn places_of(given: Vec<PlaceEdit>, before: &BTreeMap<String, persons::Place>) -> BTreeMap<String, persons::Place> {
+    let given: Vec<(String, persons::Place)> = given
+        .into_iter()
+        .map(|p| {
+            let kept = before.get(p.id.trim()).cloned().unwrap_or_default();
+            let country = p.country.trim();
+            let country = sioul_core::clients::country(country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
+            let place = persons::Place { label: p.label.trim().to_string(), lines: p.lines.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), postcode: p.postcode.trim().to_string(), city: p.city.trim().to_string(), country, ..kept };
+            (p.id, place)
+        })
+        .filter(|(_, p)| !p.is_empty())
+        .collect();
+    persons::keyed(given, before, |p, at| p.order = at)
+}
+
+/// The profile's fields of a form set on a person: the name they go by,
+/// and each list the form gave.
+fn set_profile(person: &mut Person, edit: &mut PersonEdit) {
+    person.usual_name = edit.usual_name.trim().to_string();
+    if let Some(phones) = edit.phones.take() {
+        person.phones = reaches_of(phones, &person.phones);
+    }
+    if let Some(emails) = edit.emails.take() {
+        person.emails = reaches_of(emails, &person.emails);
+    }
+    if let Some(places) = edit.places.take() {
+        person.places = places_of(places, &person.places);
+    }
+}
+
+/// You saved from your page's form: your names, date of birth, phones,
+/// e-mail addresses and places (`[me]`); nothing is required. Returns
+/// {"id": "me"} or {"error"}.
+fn save_me(mut edit: PersonEdit, born: Option<jiff::civil::Date>) -> String {
+    let saved = persons::change(&Persons::default_path(), |store| {
+        let mut me = store.me();
+        me.name = edit.name.trim().to_string();
+        me.full_name = edit.full_name.trim().to_string();
+        me.born = born;
+        set_profile(&mut me, &mut edit);
+        store.put(me)
+    });
+    match saved {
+        Ok(id) => serde_json::json!({ "id": id }).to_string(),
+        Err(error) => serde_json::json!({ "error": error }).to_string(),
+    }
 }
 
 /// A person saved from the form: new when `id` is empty. A new name
@@ -424,14 +557,10 @@ pub(crate) fn save(id: &str, edit: &str) -> String {
         Ok(id) => serde_json::json!({ "id": id }).to_string(),
         Err(error) => serde_json::json!({ "error": error }).to_string(),
     };
-    let edit: PersonEdit = match serde_json::from_str(edit) {
+    let mut edit: PersonEdit = match serde_json::from_str(edit) {
         Ok(edit) => edit,
         Err(e) => return answer(Err(e.to_string())),
     };
-    let name = edit.name.trim().to_string();
-    if name.is_empty() {
-        return answer(Err(tr().text("person-no-name", None)));
-    }
     let born = match edit.born.trim() {
         "" => None,
         text => match text.parse::<jiff::civil::Date>() {
@@ -439,6 +568,13 @@ pub(crate) fn save(id: &str, edit: &str) -> String {
             Err(_) => return answer(Err(say("papers-bad-date", &[("date", text.to_string())]))),
         },
     };
+    if id == ME {
+        return save_me(edit, born);
+    }
+    let name = edit.name.trim().to_string();
+    if name.is_empty() {
+        return answer(Err(tr().text("person-no-name", None)));
+    }
     let relation = Relation::parse(&edit.relation);
     // The store as old texts read it first, so that a new person never takes a name read from them.
     let _ = store();
@@ -462,6 +598,9 @@ pub(crate) fn save(id: &str, edit: &str) -> String {
         person.born = born;
         person.lives_with = edit.lives_with.then_some(true).or(person.lives_with.map(|_| false));
         person.of = if relation == Relation::OtherParent { edit.of.iter().filter(|c| store.get(c).is_some_and(|p| p.relation() == Relation::Child)).cloned().collect() } else { Vec::new() };
+        set_profile(&mut person, &mut edit);
+        // Made or named by hand: a person, whatever was said of the name before.
+        store.a_person_again(&person.names());
         let id = store.put(person);
         if !edit.card.trim().is_empty() {
             store.link_card(&id, &edit.card);
@@ -926,6 +1065,27 @@ pub(crate) fn keeps_html(shown: &serde_json::Value) -> String {
     html
 }
 
+// ---------------------------------------------------------------- your details from a card, a person removed
+
+/// "Fill from the card": what the cards linked to a person say (their
+/// phones, e-mail addresses and postal addresses, `persons::from_card`), as
+/// the form's rows take them: {phones: [{label, value}], emails, places:
+/// [{label, lines, postcode, city, country}]}. Nothing is written: the form
+/// keeps what you keep.
+pub(crate) fn card_details(id: &str) -> String {
+    let store = store();
+    let Some(person) = store.profile(id) else { return "null".into() };
+    let contacts = sioul_core::contacts::all();
+    let (mut phones, mut emails, mut places) = (Vec::new(), Vec::new(), Vec::new());
+    for card in person.cards.iter().filter_map(|uid| contacts.iter().find(|c| &c.uid == uid)) {
+        let (p, e, a) = persons::from_card(card);
+        phones.extend(p.into_iter().map(|r| serde_json::json!({ "label": r.label, "value": r.value })));
+        emails.extend(e.into_iter().map(|r| serde_json::json!({ "label": r.label, "value": r.value })));
+        places.extend(a.into_iter().map(|p| serde_json::json!({ "label": p.label, "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "country": p.country })));
+    }
+    json(&serde_json::json!({ "phones": phones, "emails": emails, "places": places }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1171,5 +1331,42 @@ mod tests {
         let again = store().holder_named("Banque Pellucid", &[]).unwrap();
         own.made(&again);
         assert!(!store().not_a_person("banque pellucid"));
+    }
+
+    /// You, saved from your page's form: your names, phones, e-mail
+    /// addresses and places, nothing required, the country read to its
+    /// code, a place keeping its id when changed, a list the form did not
+    /// give left as it is.
+    #[test]
+    fn you_are_saved_from_your_page_s_form() {
+        let _own = OwnSetup::new("persons-you");
+        // You as you were, put back whatever happens: other tests read your names.
+        struct Me(Person);
+        impl Drop for Me {
+            fn drop(&mut self) {
+                let was = self.0.clone();
+                let _ = persons::change(&Persons::default_path(), |s| s.me = was);
+            }
+        }
+        let _me = Me(Persons::load(&Persons::default_path()).me);
+        let saved = |id: &str, edit: serde_json::Value| -> serde_json::Value { serde_json::from_str(&save(id, &edit.to_string())).unwrap() };
+        let me = saved(ME, serde_json::json!({ "name": "", "full_name": "Alix Exemplaire", "usual_name": "Alix Démo",
+            "phones": [{ "label": "mobile", "value": "+33 6 00 00 00 01" }, { "label": "work", "value": "  " }],
+            "emails": [{ "label": "work", "value": "a.exemplaire@example.com" }],
+            "places": [{ "label": "home", "lines": "1 rue de l'Exemple\nBâtiment B", "postcode": "75011", "city": "Pari", "country": "France" }] }));
+        assert_eq!(me["id"], ME, "{me}");
+        let page_of = |id: &str| serde_json::from_str::<serde_json::Value>(&page(id)).unwrap();
+        let mine = page_of(ME);
+        assert_eq!((mine["name"].as_str(), mine["form_name"].as_str(), mine["usual_name"].as_str()), (Some(you().as_str()), Some(""), Some("Alix Démo")));
+        assert_eq!(mine["details"]["phones"].as_array().unwrap().len(), 1, "an empty number is no phone: {mine}");
+        let home = mine["details"]["places"][0].clone();
+        assert_eq!((home["country"].as_str(), home["lines"].as_str()), (Some("FR"), Some("1 rue de l'Exemple\nBâtiment B")));
+        let home_id = home["id"].as_str().unwrap().to_string();
+        saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire", "places": [{ "id": home_id, "label": "home", "lines": "1 rue de l'Exemple", "postcode": "75011", "city": "Paris", "country": "" }] }));
+        let again = Persons::load(&Persons::default_path()).me();
+        assert_eq!(again.places.get(&home_id).map(|p| p.city.as_str()), Some("Paris"), "the same place, changed");
+        // (Its country taken out again at once: your home's country is the region other tests read numbers in.)
+        assert_eq!(again.phones.len(), 1, "a list the form did not give stays");
+        assert!(own_names(&load_config()).contains(&"Alix Exemplaire".to_string()), "your names name you");
     }
 }

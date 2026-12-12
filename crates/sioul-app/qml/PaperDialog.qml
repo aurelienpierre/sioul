@@ -224,6 +224,7 @@ SafeDialog {
                     onClicked: {
                         const dialog = newPerson.now()
                         dialog.relations = (JSON.parse(form.sioul.household() || "{}").relations || []).filter(r => r.id !== "other-parent")
+                        dialog.labels = JSON.parse(form.sioul.household() || "{}").labels || dialog.labels
                         dialog.begin("", "", "")
                     }
                 }
