@@ -3008,7 +3008,7 @@ pub(crate) fn link(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) ->
     }
     // Already tied, in any way (a task made from a message holds it as its source): said, nothing written twice.
     if world.related(&from).iter().any(|r| r.uri == to) {
-        return say("link-already", &[("title", world.describe(&to).title)]);
+        return say("link-already-tied", &[("title", world.describe(&to).title)]);
     }
     // Worked out and written with the notes' lock held: the note (or task, or
     // event) is read again then, so a change an agent made meanwhile stays.
