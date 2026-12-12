@@ -419,6 +419,7 @@ mailbox-spam-provider = your provider: spam
 # Proven mail from someone you deal with (spam::vouched): your provider's word on it, one quiet mark.
 mail-provider-marked = Your provider marked it as spam.
 mail-provider-junked = Your provider put it in Spam.
+mail-subject-tagged = Your provider's filter wrote “{ $tags }” before its subject.
 mailbox-title = All addresses
 mailbox-chip-all = All
 mailbox-chip-unread = Unread

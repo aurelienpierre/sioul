@@ -1534,6 +1534,11 @@ pub fn message_from(
     let mut reading = reading::read_bytes_with(raw, fetched)?;
     // The words of the configuration loaded: the reader sees none (`words::current`).
     let words = crate::words::current();
+    // The subject shown, and the tags a filter on the way wrote before it, said with the checks.
+    let (tags, subject) = {
+        let (tags, shown) = crate::subject::split(&words, &reading.subject);
+        (tags.to_string(), shown.to_string())
+    };
     // A signature, or the encrypted payload, is not something to open.
     reading.attachments.retain(|a| !matches!(a.mime.to_ascii_lowercase().as_str(), "application/pgp-signature" | "application/pgp-encrypted" | "application/pgp-keys"));
     let mut people: Vec<String> = reading
@@ -1571,7 +1576,7 @@ pub fn message_from(
             .and_then(|s| Timestamp::from_second(s).ok())
             .map_or_else(|| tr.text("no-date", None), |t| tr.date(&t.to_zoned(crate::zone::current()), false)),
         // Without a filter's tags before it (`subject::shown`): the reader's title too.
-        subject: crate::subject::shown(&words, &reading.subject).to_string(),
+        subject,
         attachments: reading
             .attachments
             .iter()
@@ -1580,7 +1585,7 @@ pub fn message_from(
         can_open: triaged.lane != Lane::SetAside,
         parts: reading.parts.into_iter().map(PartView::from).collect(),
         html: reading.html,
-        checks: checks(triaged.checks.as_ref(), tr),
+        checks: with_tags(checks(triaged.checks.as_ref(), tr), &tags, tr),
         block_domain: triaged.card.sender_domain().map(|d| format!("@{}", d.to_ascii_lowercase())),
         block_address: address,
         // A message nothing authenticates says nothing of the address it shows: no list changes from it.
@@ -1601,6 +1606,20 @@ pub fn message_from(
             && !matches!(triaged.lane, Lane::SetAside | Lane::Review | Lane::Hostile)
             && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
     })
+}
+
+/// The shield's checks, then the tags a filter on the way wrote before the
+/// subject, when there were any: the evidence the subject shown leaves out,
+/// said quietly where the checks are ("Your provider's filter wrote
+/// “***SPAM***” before its subject.").
+fn with_tags(checks: String, tags: &str, tr: &Translator) -> String {
+    if tags.is_empty() {
+        return checks;
+    }
+    let mut args = i18n::args();
+    args.set("tags", tags.to_string());
+    let said = tr.text("mail-subject-tagged", Some(&args));
+    if checks.is_empty() { said } else { format!("{checks}\n{said}") }
 }
 
 /// What OpenPGP found, said in a line next to the sender.
@@ -2651,6 +2670,14 @@ host = "imap.example.com"
         assert_eq!(row.subject, "Your parcel");
         let reader = message_from(raw, std::path::Path::new("parcel.eml"), &t, &[], &tr, None, None).unwrap();
         assert_eq!(reader.subject, "Your parcel");
+        // The tags are said where the shield's checks are, after them.
+        assert!(reader.checks.ends_with("Your provider's filter wrote “***Potentiel-SPAM*** [SPAM]” before its subject."), "{}", reader.checks);
+        assert!(reader.checks.starts_with(&checks(None, &tr)), "{}", reader.checks);
+        let plain = b"From: Desk <desk@quick-parcels.test>\r\nSubject: Your parcel\r\n\r\nHi.\r\n";
+        let untagged = message_from(plain, std::path::Path::new("plain.eml"), &t, &[], &tr, None, None).unwrap();
+        assert_eq!(untagged.checks, checks(None, &tr));
+        let french = message_from(raw, std::path::Path::new("parcel.eml"), &t, &[], &Translator::new("fr"), None, None).unwrap();
+        assert!(french.checks.contains("***Potentiel-SPAM*** [SPAM]") && !french.checks.contains("mail-subject-tagged"), "{}", french.checks);
         let bare = Card::from_bytes(b"From: Desk <desk@quick-parcels.test>\r\nSubject: ***SPAM***\r\n\r\nHi.\r\n").unwrap();
         assert_eq!(mail_item(&bare, Role::Inbox, false, "", &[], &[], crate::words::Words::builtin_ref(), &tr).subject, tr.text("mail-no-subject", None));
         // "[EXTERNAL]" is no spam filter's: it stays.

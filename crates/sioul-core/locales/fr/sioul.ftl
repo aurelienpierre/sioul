@@ -443,6 +443,7 @@ mailbox-spam-provider = votre fournisseur : indésirable
 # Proven mail from someone you deal with (spam::vouched): your provider's word on it, one quiet mark.
 mail-provider-marked = Votre fournisseur l’a marqué comme indésirable.
 mail-provider-junked = Votre fournisseur l’a mis dans les indésirables.
+mail-subject-tagged = Le filtre de votre fournisseur a écrit « { $tags } » devant son objet.
 mailbox-title = Toutes les adresses
 mailbox-chip-all = Tout
 mailbox-chip-unread = Non lus
@@ -8874,7 +8875,7 @@ words-line-senders = Expéditeurs automatiques
 words-line-senders-help = Un expéditeur dont l’adresse contient l’un de ces mots est automatique : ses courriels sont rangés avec les infolettres. Retirez un mot, et ces courriels arrivent comme les autres.
 words-line-replies = Réponses et transferts
 words-line-replies-help = Un objet qui commence par l’un de ces préfixes n’en reçoit pas un second quand vous répondez ou transférez ; l’historique d’un courriel après ces lignes est replié. Retirez-en un, et le préfixe se double, ou l’historique reste ouvert.
-words-line-subjects = Les marques d’objet de votre hébergeur
+words-line-subjects = Les marques d’objet de votre fournisseur
 words-line-subjects-help = Une marque qu’un filtre en chemin écrit devant un objet (« ***SPAM*** », « [SPAM] ») n’est pas montrée : la boîte de réception, la lecture, le Porche, les notifications et vos réponses montrent l’objet sans elle, et le courriel la garde. Écrivez une marque comme elle s’affiche ; _SCORE_ tient lieu d’un score.
 words-line-folders = Dossiers de courriels
 words-line-folders-help = Un dossier qui porte l’un de ces noms, quand son serveur ne dit pas à quoi il sert, est celui des envoyés, des brouillons, des indésirables, la corbeille ou les archives. Retirez un nom, et ce dossier est un dossier comme les autres.
