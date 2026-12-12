@@ -33,7 +33,13 @@ const PAGE: u64 = 2 * 1024 * 1024;
 const REDIRECTS: usize = 8;
 /// At most this many addresses asked for one icon, pages and icons together.
 const ASKS: usize = 24;
-const AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0";
+/// Sioul says who it is. It once said it was Firefox, but its client (ureq)
+/// writes its headers' names in lower case, as no browser does over HTTP/1.1:
+/// a site's bot guard (Cloudflare's) refuses that mismatch with a 403, and
+/// a question site's icon never came (12 December 2026). Tried by hand on
+/// 298 home pages of senders' domains, this name was refused nowhere the
+/// browser's was answered, and answered on eight that refused the browser's.
+const AGENT: &str = concat!("Sioul/", env!("CARGO_PKG_VERSION"));
 
 /// Where a site's icon is kept: `<dir>/<host>.<png|ico|svg|…>`, if it is.
 pub fn cached(dir: &Path, host: &str) -> Option<PathBuf> {
@@ -860,6 +866,13 @@ mod tests {
         assert!(fetch_domain_with(&web, "plain-too.example", &dir).is_err());
         assert!(!web.asked("http://plain-too.example/"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Sioul says who it is, never a browser it is not (a bot guard refuses
+    /// a browser's name on a client whose headers no browser writes).
+    #[test]
+    fn sioul_says_who_it_is() {
+        assert!(AGENT.starts_with("Sioul/") && !AGENT.contains("Mozilla") && !AGENT.contains("Firefox"), "{AGENT}");
     }
 
     /// Each address asked is written down with its answer, a late host and
