@@ -1546,7 +1546,7 @@ pub(crate) fn alarm_news_with(memory: &Path, folder: &Path, own: &str, key: [u8;
     let before = said_by_each(folder, &key, own);
     let mut pulling = {
         let (memory, folder, own, clock) = (memory.to_path_buf(), folder.to_path_buf(), own.to_string(), std::sync::Arc::clone(&clock));
-        Some(std::thread::spawn(move || pull_since_with(&memory, &folder, &own, login.as_ref(), lock, since, begun, until, &*clock, limits)))
+        Some(sioul_core::thread_names::spawn_named("remote", move || pull_since_with(&memory, &folder, &own, login.as_ref(), lock, since, begun, until, &*clock, limits)))
     };
     let mut went = None;
     let mut asked: Option<Instant> = None;
@@ -4769,10 +4769,10 @@ pub(crate) mod fake {
                 app_passwords: Mutex::new(Vec::new()),
             });
             let serving = Arc::clone(&fake);
-            std::thread::spawn(move || {
+            sioul_core::thread_names::spawn_named("remote", move || {
                 for stream in listener.incoming().filter_map(Result::ok) {
                     let fake = Arc::clone(&serving);
-                    std::thread::spawn(move || fake.exchange(stream));
+                    sioul_core::thread_names::spawn_named("remote", move || fake.exchange(stream));
                 }
             });
             fake

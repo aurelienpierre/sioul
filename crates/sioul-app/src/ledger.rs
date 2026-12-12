@@ -433,7 +433,7 @@ fn mail_row(ledger: &sioul_core::budget::Ledger, r: &moneyindex::MailRow, today:
 pub(crate) fn ask_mail(qt: &QtThread, asked: String) {
     let generation = ASKED.fetch_add(1, Ordering::Relaxed) + 1;
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("ledger", move || {
         let give = |page: String| {
             let _ = qt.queue(move |mut sioul| {
                 if ASKED.load(Ordering::Relaxed) == generation {

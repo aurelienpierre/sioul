@@ -412,7 +412,7 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
         return;
     }
     let shared = Arc::clone(shared);
-    std::thread::spawn(move || {
+    crate::spawn_named("reviews", move || {
         static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         let active = shared.active.load(std::sync::atomic::Ordering::Relaxed);

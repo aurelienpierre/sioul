@@ -63,7 +63,7 @@ pub(super) fn presence() -> Presence {
     {
         return presence.clone();
     }
-    let products = std::thread::spawn(products).join().ok().flatten();
+    let products = sioul_core::thread_names::spawn_named("antivirus-windows", products).join().ok().flatten();
     let health = if products.is_none() { provider_health() } else { None };
     let presence = security_center(products.as_deref(), health);
     if let Ok(mut known) = KNOWN.lock() {
@@ -80,7 +80,7 @@ pub(super) fn presence_now() -> Presence {
     match known {
         Some((when, presence)) if when.elapsed() < KEPT => presence,
         stale => {
-            std::thread::spawn(presence);
+            sioul_core::thread_names::spawn_named("antivirus-windows", presence);
             stale.map_or(Presence::Unknown, |(_, presence)| presence)
         }
     }
@@ -212,7 +212,7 @@ fn amsi(bytes: &[u8], file: &Path) -> Answer {
 /// program does, then whether the file is still there with the same bytes.
 fn attachment_service(bytes: &[u8], file: &Path) -> Answer {
     let path = file.to_path_buf();
-    let saved = std::thread::spawn(move || {
+    let saved = sioul_core::thread_names::spawn_named("antivirus-windows", move || {
         // SAFETY: COM opened and closed on this thread, around an object dropped before it closes.
         unsafe {
             let apartment = CoInitializeEx(None, COINIT_APARTMENTTHREADED);

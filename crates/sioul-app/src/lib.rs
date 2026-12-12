@@ -343,9 +343,11 @@ pub(crate) fn timing(what: &str) {
 /// `/proc/<pid>/task/*/comm`, which keeps 15 bytes of a name) says whose it
 /// is: an unnamed thread shows as the program's name, and at rest 18 of 76
 /// did (docs/research/idle-cpu-2026-12-08.md). As `std::thread::spawn`, it
-/// panics when the system refuses a thread.
+/// panics when the system refuses a thread. Every thread of the window is
+/// started so, or through `sioul_core::thread_names` (whose test refuses a
+/// thread without a name).
 pub(crate) fn spawn_named<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> std::thread::JoinHandle<T> {
-    std::thread::Builder::new().name(name.to_string()).spawn(work).expect("failed to spawn thread")
+    sioul_core::thread_names::spawn_named(name, work)
 }
 
 /// The window's log file on Windows: `%LOCALAPPDATA%\state\sioul\log\sioul.log`.
@@ -785,7 +787,7 @@ pub fn run() -> i32 {
     // with SIOUL_STORE_WINDOW=1, so that none is left on it.
     sioul_core::sealed::mark_window_thread();
     after_store();
-    std::thread::spawn(read_ahead);
+    crate::spawn_named("sioul-app", read_ahead);
     let mut engine = QQmlApplicationEngine::new();
     // SAFETY: the engine exists and outlives the call, which gives it an interceptor that lives as long as the program.
     unsafe { sioul_style_overrides(engine.as_mut_ptr().cast()) };
@@ -800,7 +802,7 @@ pub fn run() -> i32 {
     timing("the window loaded");
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
-    std::thread::spawn(devices::window_opened);
+    crate::spawn_named("sioul-app", devices::window_opened);
     let code = match app.as_mut() {
         Some(app) => app.exec(),
         None => 1,
@@ -1011,8 +1013,8 @@ fn after_store() {
     // place; files the move left in clear, tried again away from the window.
     #[cfg(not(target_os = "android"))]
     storegate::forget_opened();
-    std::thread::spawn(work::settle_memos_left);
-    std::thread::spawn(|| {
+    crate::spawn_named("sioul-app", work::settle_memos_left);
+    crate::spawn_named("sioul-app", || {
         if let Ok(store) = sioul_core::sealed::opened()
             && let Ok(left) = store.retry_left()
             && left > 0
@@ -1041,11 +1043,11 @@ fn after_store() {
     // (until 19 October 2026) encrypted again, off the window's start; after
     // the environment is set, which that thread reads (review of 19 October
     // 2026, F10).
-    std::thread::spawn(crypto::seal_clear_drafts);
+    crate::spawn_named("sioul-app", crypto::seal_clear_drafts);
     // The meetings you organize that an older Sioul wrote its own lines into,
     // written without them once, through the door opened above (review of
     // 1e8551e, F5).
-    std::thread::spawn(pim::tidy_meetings);
+    crate::spawn_named("sioul-app", pim::tidy_meetings);
 }
 
 #[cfg(test)]

@@ -152,7 +152,7 @@ pub fn watch_inhibited(quiet: Arc<Mutex<Instant>>, told: Box<dyn Fn(bool) + Send
     let seen: Arc<Mutex<Option<bool>>> = Arc::default();
     let alive = Arc::new(AtomicBool::new(true));
     let (noted, living) = (Arc::clone(&seen), Arc::clone(&alive));
-    std::thread::spawn(move || {
+    sioul_core::thread_names::spawn_named("dnd", move || {
         follow_inhibited(&noted, &quiet, &*told, &stopped, &ready);
         living.store(false, Ordering::Relaxed);
     });
@@ -267,7 +267,7 @@ pub fn inhibit(desktop_entry: &str, reason: &str) -> Result<Inhibition, String> 
     let alive = Arc::new(AtomicBool::new(true));
     let (entry, reason, living) = (desktop_entry.to_string(), reason.to_string(), Arc::clone(&alive));
     // The D-Bus connection cannot change threads, so it is made where it waits.
-    std::thread::spawn(move || {
+    sioul_core::thread_names::spawn_named("dnd", move || {
         hold(&entry, &reason, &asked, &ready);
         living.store(false, Ordering::Relaxed);
     });
@@ -386,7 +386,7 @@ fn watch(key: &str, told: Option<Box<dyn Fn() + Send>>) -> Result<Changes, Strin
     let heard: Arc<Mutex<Vec<Instant>>> = Arc::default();
     let alive = Arc::new(AtomicBool::new(true));
     let (key, noted, living) = (key.to_string(), Arc::clone(&heard), Arc::clone(&alive));
-    std::thread::spawn(move || {
+    sioul_core::thread_names::spawn_named("dnd", move || {
         listen(&key, &noted, told, &stopped, &ready);
         living.store(false, Ordering::Relaxed);
     });

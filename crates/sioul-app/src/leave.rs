@@ -44,7 +44,7 @@ static LAST_TRY: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 /// The lists to leave as they stand now, brought by `leave_spam_found`.
 pub(crate) fn look(qt: &QtThread, shared: &Arc<Shared>, ended: bool) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("leave", move || {
         let said = crate::mail::said_now(&shared);
         let found = sioul_sync::unsubscribe::spam_lists_here(&load_config(), &said, &Record::load(&Record::default_path()), None);
         let count = found.lists.len();

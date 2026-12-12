@@ -87,7 +87,7 @@ pub(crate) fn locate(qt: &QtThread, shared: &Arc<Shared>) {
         let _ = qt.queue(|mut sioul| sioul.as_mut().places_changed());
     };
     changed(&qt);
-    std::thread::spawn(move || {
+    crate::spawn_named("map", move || {
         let path = Places::default_path();
         let language = tr().text("qt-locale", None).replace('_', "-");
         let mut asked = 0;

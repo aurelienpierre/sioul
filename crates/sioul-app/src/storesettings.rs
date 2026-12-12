@@ -165,7 +165,7 @@ pub(crate) fn seal_now(held: &Held) -> bool {
         *prepared(held) = Some(ready);
         return false;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("storesettings", move || {
         let said = match storekey::seal_prepared(ready, "window", &crate::phonestore::progress) {
             Ok(moved) => {
                 let mut said = tr().text("store-sealed-done", None);
@@ -207,7 +207,7 @@ pub(crate) fn change_passphrase(current: String, new: String, sharing: bool) -> 
     if !sealed() || !crate::phonestore::begin("passphrase") {
         return false;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("storesettings", move || {
         let folders = Folders::of_profile();
         let had = storekey::ways(&folders).iter().any(|w| w.kind == "passphrase");
         let done = if had || !current.is_empty() {
@@ -228,7 +228,7 @@ pub(crate) fn remove_way(kind: String, card: String, current: String, accept_los
     if !sealed() || !crate::phonestore::begin("way") {
         return false;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("storesettings", move || {
         let folders = Folders::of_profile();
         let out = WayOut { kind: &kind, card: (!card.is_empty()).then_some(card.as_str()) };
         // A security key that opens nothing any more is no way left (`stale_cards`).
@@ -337,7 +337,7 @@ pub(crate) fn export(url: &str, clients: bool) -> bool {
     if !crate::phonestore::begin("exporting") {
         return false;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("storesettings", move || {
         let said = match sioul_core::sealed::export::export_profile(&store, &to, clients, &crate::phonestore::progress) {
             Ok(done) => {
                 let mut lines = vec![say("store-copy-done", &[("count", done.written.to_string()), ("folder", to.display().to_string())])];
@@ -365,7 +365,7 @@ pub(crate) fn check(repair: bool) -> bool {
     if !crate::phonestore::begin("checking") {
         return false;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("storesettings", move || {
         let said = store.check(repair).map(|report| summary(&report)).map_err(|e| KeyError::Other(e.to_string()));
         finish(said);
     });

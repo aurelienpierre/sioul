@@ -114,7 +114,7 @@ fn add_to_batch(letters: Vec<Letter>, window: Option<Window>, opens: bool) {
         !std::mem::replace(&mut batch.waiting, true)
     };
     if start {
-        std::thread::spawn(close_batch);
+        crate::spawn_named("mailnote", close_batch);
     }
 }
 
@@ -466,7 +466,7 @@ pub(crate) fn tick() {
 
 /// The same, from the window's minute: off its thread.
 pub(crate) fn tick_in_window(window: Window) {
-    std::thread::spawn(move || tick_from(Some(window)));
+    crate::spawn_named("mailnote", move || tick_from(Some(window)));
 }
 
 fn tick_from(window: Option<Window>) {

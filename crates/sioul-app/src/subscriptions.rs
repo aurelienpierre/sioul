@@ -151,7 +151,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     }
     let Some(running) = Running::take() else { return };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("subscriptions", move || {
         let done = round(opening, None);
         drop(running);
         after(&qt, &shared, &done);
@@ -163,7 +163,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) fn refresh_now(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
     let Some(running) = Running::take() else { return tr().text("subscribe-reading", None) };
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("subscriptions", move || {
         let done = round(false, Some(&id));
         drop(running);
         let said = match done.first().map(|(_, taken)| taken) {

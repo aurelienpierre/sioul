@@ -1828,7 +1828,7 @@ pub(crate) fn before_exchange(qt: Option<&QtThread>) {
     }
     if vault.is_some() && !crate::steps::in_service() && !WORKING.swap(true, Ordering::AcqRel) {
         let qt = qt.cloned();
-        std::thread::spawn(move || {
+        crate::spawn_named("texts", move || {
             let mut came = false;
             if let Some((here, seal, Some(vault))) = sealed() {
                 came = if phone() { heavy_step(&here, &seal, &vault, sioul_core::reach::region(&load_config())) } else { fetch_media(&seal, &vault) };

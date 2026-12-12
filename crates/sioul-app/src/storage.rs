@@ -419,7 +419,7 @@ pub(crate) fn change_folder(qt: &QtThread, shared: &Arc<Shared>, key: &str, fold
         return Ok(());
     }
     let (qt, shared, key) = (qt.clone(), shared.clone(), key.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("storage", move || {
         let moved = storage::move_documents(&from, &chosen, &list, table, || {
             let _held = crate::share::hold_exchanges()?;
             sioul_core::config::set_value(&path, &key, &text(&chosen))

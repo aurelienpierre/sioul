@@ -517,7 +517,7 @@ pub(crate) fn toggle(mut sioul: Pin<&mut Sioul>, on: bool, minutes: i32) {
         return;
     }
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
-    std::thread::spawn(move || {
+    crate::spawn_named("everywhere", move || {
         apply();
         let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
         crate::share::exchange(&qt, &shared);
@@ -642,7 +642,7 @@ pub(crate) fn choose(mut sioul: Pin<&mut Sioul>, state: &str, length: &str) {
         return;
     }
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
-    std::thread::spawn(move || {
+    crate::spawn_named("everywhere", move || {
         apply();
         let _ = qt.queue(|mut sioul| sioul.as_mut().set_mode(QString::from(&mode_json())));
         crate::backend::follow_reachable(&qt, &shared);
@@ -811,7 +811,7 @@ pub(crate) fn started(qt: &QtThread, shared: &Arc<Shared>) {
     if window.is_none() {
         *window = Some((qt.clone(), Arc::clone(shared)));
         crate::dnd::listen(Arc::new(|on| {
-            std::thread::spawn(move || heard_from_system(on));
+            crate::spawn_named("everywhere", move || heard_from_system(on));
         }));
     }
 }
@@ -1133,7 +1133,7 @@ pub(crate) fn change(verb: &str, json: &str) -> (String, bool) {
     let changes = matches!(verb, "add-safe" | "add-contact" | "add" | "edit" | "remove" | "gnome" | "stars");
     let answer = change_here(verb, json);
     if verb == "gnome" {
-        std::thread::spawn(apply);
+        crate::spawn_named("everywhere", apply);
     }
     (answer, changes)
 }
@@ -1234,7 +1234,7 @@ fn change_here(verb: &str, json: &str) -> String {
         }
         // "Silence this device again" (the switch's menu): the person's earlier "off" in the system set aside.
         "again" => {
-            std::thread::spawn(again);
+            crate::spawn_named("everywhere", again);
             String::new()
         }
         // On a phone: a person's contact (to star it), Android's form to add one, the permission.

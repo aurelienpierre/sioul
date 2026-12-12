@@ -415,7 +415,7 @@ impl qobject::StoreGate {
                 tell(&qt, Some("first"), String::new());
             }
             Begin::Move { made } => {
-                std::thread::spawn(move || {
+                crate::spawn_named("storegate", move || {
                     if let Ok(store) = sioul_core::sealed::opened() {
                         PROCEEDING.store(true, Ordering::Release);
                         move_in(&qt, &store, made);
@@ -429,7 +429,7 @@ impl qobject::StoreGate {
                     return;
                 }
                 // The keyring asked once (it may ask to be opened), then looked at again each second, quietly.
-                std::thread::spawn(move || {
+                crate::spawn_named("storegate", move || {
                     let folders = sioul_core::sealed::Folders::of_profile();
                     let mut asked = false;
                     while !PROCEEDING.load(Ordering::Acquire) {
@@ -470,7 +470,7 @@ impl qobject::StoreGate {
         self.as_mut().set_busy(true);
         self.as_mut().set_answer(QString::default());
         let qt = self.qt_thread();
-        std::thread::spawn(move || {
+        crate::spawn_named("storegate", move || {
             let folders = sioul_core::sealed::Folders::of_profile();
             match recover(&folders) {
                 Ok(key) => proceed(&qt, &key, true, false),
@@ -482,7 +482,7 @@ impl qobject::StoreGate {
     fn start_again(mut self: Pin<&mut Self>) {
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
-        std::thread::spawn(move || {
+        crate::spawn_named("storegate", move || {
             let folders = sioul_core::sealed::Folders::of_profile();
             // Asked again now: never while the keyring is merely locked, which would open it by itself.
             match storekey::root_key(&folders) {
@@ -545,7 +545,7 @@ impl qobject::StoreGate {
             return false;
         }
         let qt = self.qt_thread();
-        std::thread::spawn(move || match sioul_core::sealed::opened() {
+        crate::spawn_named("storegate", move || match sioul_core::sealed::opened() {
             // The ways back were chosen before: the window opens once sealed.
             Ok(store) => move_in(&qt, &store, false),
             Err(e) => {

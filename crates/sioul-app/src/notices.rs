@@ -125,7 +125,7 @@ impl ReadPath for Paths<'_> {
                 {
                     pending.push((self.at, conversations));
                     let at = self.at;
-                    std::thread::spawn(move || {
+                    crate::spawn_named("notices", move || {
                         std::thread::sleep(UNDO);
                         read_texts(at);
                     });

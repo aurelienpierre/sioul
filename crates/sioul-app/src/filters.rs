@@ -405,7 +405,7 @@ fn inboxes(config: &Config, limit: Option<usize>) -> (Vec<(Account, Vec<PathBuf>
 /// "Try it": what one filter, as it is being edited (JSON), takes in the
 /// inboxes now, the newest messages first; `mail_filters_found` brings it.
 pub(crate) fn try_one(qt: QtThread, one: String) {
-    std::thread::spawn(move || {
+    crate::spawn_named("filters", move || {
         let edited: Edited = serde_json::from_str(&one).unwrap_or_default();
         let mut filter = edited.filter();
         filter.enabled = true;
@@ -431,7 +431,7 @@ pub(crate) fn try_one(qt: QtThread, one: String) {
 /// "Run them on the inboxes": what every filter would do to every message
 /// of the inboxes, read ones included, said first; kept for the run.
 pub(crate) fn preview(qt: QtThread) {
-    std::thread::spawn(move || {
+    crate::spawn_named("filters", move || {
         let config = load_config();
         let (inboxes, _, _) = inboxes(&config, None);
         let planned: Vec<(Account, Vec<Job>)> = inboxes.iter().map(|(account, files)| (account.clone(), sioul_sync::filters::jobs(&config, account, files))).filter(|(_, jobs)| !jobs.is_empty()).collect();

@@ -68,7 +68,7 @@ fn shown_again(mut sioul: Pin<&mut Sioul>) {
     show(&qt, &shared);
     crate::work::show_work(&qt, &shared);
     crate::share::exchange(&qt, &shared);
-    std::thread::spawn(apply);
+    crate::spawn_named("pauses", apply);
 }
 
 /// The system's do-not-disturb as the pauses are now, on this device: the one
@@ -105,7 +105,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     // Do-not-disturb both ways: the window kept, the system's own followed (once).
     crate::everywhere::started(qt, shared);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("pauses-tick", move || {
         settle(&sioul_core::zone::now());
         apply();
         // Reachable begun or ended (here, on another device, by its end): the Porch and the mail's pace follow.

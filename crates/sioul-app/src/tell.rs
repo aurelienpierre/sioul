@@ -74,7 +74,7 @@ pub(crate) fn start(qt: &QtThread) {
     let teller = sioul_sync::notify::teller();
     let heard = qt.clone();
     teller.listen(Arc::new(move |press| pressed(&heard, press)));
-    std::thread::spawn(move || {
+    crate::spawn_named("tell", move || {
         let left = teller.restart(&shown_path(), jiff::Timestamp::now().as_second());
         let codes: Vec<std::path::PathBuf> = left.iter().filter(|s| s.kind == notice::Kind::Own(Row::Codes) && !s.hint.is_empty()).map(|s| std::path::PathBuf::from(&s.hint)).collect();
         if !codes.is_empty() {
@@ -254,7 +254,7 @@ pub(crate) fn again() {
     if waiting.is_empty() {
         return;
     }
-    std::thread::spawn(move || {
+    crate::spawn_named("tell", move || {
         for w in waiting {
             tell_with(w.notice, w.out, w.settled, w.claim, true);
         }

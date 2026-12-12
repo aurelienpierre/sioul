@@ -163,13 +163,13 @@ pub(crate) fn sign_in(qt: &QtThread, typed: String) {
     STOP.store(false, Ordering::SeqCst);
     // An earlier sign-in not joined: given back first.
     if let Some(earlier) = grant().take() {
-        std::thread::spawn(move || give_back(&earlier));
+        crate::spawn_named("join", move || give_back(&earlier));
     }
     let typed = if typed.trim().is_empty() || typed.trim().eq_ignore_ascii_case("murena") { loginflow::MURENA.to_string() } else { typed.trim().to_string() };
     set(|s| *s = Stand { step: "signing".into(), host: remote::host_of(&typed), ..Stand::default() });
     told(qt);
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("join", move || {
         let running = Running;
         let outcome = (|| -> Result<(), String> {
             let base = loginflow::address_of(&typed).map_err(|r| refusal_words(&r))?;
@@ -269,7 +269,7 @@ pub(crate) fn look_again(qt: &QtThread) {
     });
     told(qt);
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("join", move || {
         let running = Running;
         let sought = remote::seek(&held.login_for(""));
         set(|s| looked_unless_stopped(s, &held.host(), sought, STOP.load(Ordering::SeqCst)));
@@ -308,7 +308,7 @@ pub(crate) fn cancel(qt: &QtThread) {
     STOP.store(true, Ordering::SeqCst);
     if !RUNNING.load(Ordering::SeqCst) {
         if let Some(held) = grant().take() {
-            std::thread::spawn(move || give_back(&held));
+            crate::spawn_named("join", move || give_back(&held));
         }
         set(|s| *s = Stand::default());
     }
@@ -345,7 +345,7 @@ pub(crate) fn join(qt: &QtThread, shared: &Arc<Shared>, place: String, passphras
         s.problem.clear();
     });
     told(&qt);
-    std::thread::spawn(move || {
+    crate::spawn_named("join", move || {
         let running = Running;
         let held = grant().as_ref().map(|g| Grant::of(&g.server, &g.login, g.password()));
         let outcome = match held {

@@ -409,7 +409,7 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, id: &str, how: &str) -
         None => None,
     };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("servers", move || {
         let name = collection.name.clone();
         let mut said = Vec::new();
         if let Some(target) = &into {
@@ -486,7 +486,7 @@ pub(crate) fn put_back(qt: &QtThread, shared: &Arc<Shared>, file: &str, into: &s
     // address, Google Tasks, one you only read, nor one of an account no longer set up.
     let Some(target) = copy_targets(&load_config()).into_iter().find(|c| agendas::place(c) == into) else { return tr().text("agenda-move-target-gone", None) };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("servers", move || {
         let said = match agendamoves::put_back(&copy, &target, &sioul_core::agenda::own_addresses()) {
             Ok(done) if done.stayed.is_empty() => say("agenda-copy-put-back", &[("count", done.moved.to_string()), ("into", target.name.clone())]),
             Ok(done) => [say("agenda-copy-put-back", &[("count", done.moved.to_string()), ("into", target.name.clone())]), say("agenda-copy-stayed", &[("count", done.stayed.len().to_string())])].join(" "),
@@ -556,7 +556,7 @@ fn audiences(shares: &[(Availability, Share)]) -> String {
 /// made again. Returns "" (the status line says what was done).
 fn remove_mirror(qt: &QtThread, shared: &Arc<Shared>, collection: &Collection) -> String {
     let (qt, shared, collection) = (qt.clone(), Arc::clone(shared), collection.clone());
-    std::thread::spawn(move || {
+    crate::spawn_named("servers", move || {
         let carried = mirror_shares(&load_config(), &collection);
         let mut dropped: Vec<(Availability, Share)> = Vec::new();
         let mut problem = String::new();
@@ -762,7 +762,7 @@ fn sharing_json(agenda: &Agenda, sharing: &Sharing, said: &str) -> String {
 /// (it shares again); a public link turned on says once what anyone with it sees.
 pub(crate) fn sharing(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: Change) {
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("servers", move || {
         // Who it was shared with, and how, read first, to share it again on Undo.
         let undo = match &change {
             Change::Unshare(who) => {
@@ -974,7 +974,7 @@ fn ask_servers(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("servers", move || {
         let lines = crate::mirrors::marks(&load_config());
         ASKING.store(false, std::sync::atomic::Ordering::SeqCst);
         for line in lines {
@@ -1064,7 +1064,7 @@ pub(crate) fn stop_availability(qt: &QtThread, shared: &Arc<Shared>, text: &str)
     let probe = Share { way: asked.way.clone(), account: asked.account.clone(), who: asked.who.clone(), ..Share::default() };
     let Some(share) = availability.shares.iter().find(|s| s.same(&probe)).cloned() else { return tr().text("agenda-gone", None) };
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("servers", move || {
         let config = load_config();
         let result = crate::mirrors::stop_share(&config, &availability, &share).and_then(|()| crate::mirrors::drop_share(&availability, &share));
         match result {

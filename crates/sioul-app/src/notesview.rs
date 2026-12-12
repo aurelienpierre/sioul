@@ -265,7 +265,7 @@ fn answer_texts(qt: &QtThread, shared: &Arc<Shared>, question: u64) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("notesview", move || {
         let ticket = GATE.ticket();
         let loaded = crate::work::loaded(&shared);
         let root: PathBuf = loaded.vault.as_ref().map(|v| v.root.clone()).unwrap_or_default();

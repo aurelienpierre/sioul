@@ -2831,7 +2831,7 @@ fn ties_made(shared: &Arc<Shared>, loaded: &Arc<Loaded>) -> Option<Arc<sioul_cor
         return Some(made);
     }
     let (shared, loaded) = (Arc::clone(shared), Arc::clone(loaded));
-    std::thread::spawn(move || {
+    crate::spawn_named("work", move || {
         made_ties(&shared, &loaded);
     });
     None
@@ -2875,7 +2875,7 @@ fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Arc<sioul_core::ties::Bui
 /// `chain_ready`; a phone's bounds or a computer's.
 pub(crate) fn ask_chain(qt: &QtThread, shared: &Arc<Shared>, uri: String, asked: String, phone: bool) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("work", move || {
         // The things whose "+" was pressed, as the window gives them back with the answer.
         let opened: Vec<String> = serde_json::from_str(&asked).unwrap_or_default();
         let began = std::time::Instant::now();

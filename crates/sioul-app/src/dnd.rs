@@ -1535,7 +1535,7 @@ mod desktop {
                     let heard = move || {
                         let (session, noted, reading, told, quiet) = (session.clone(), Arc::clone(&noted), Arc::clone(&reading), Arc::clone(&told), Arc::clone(&quiet));
                         // Read once the change held a second and Sioul's own change settled.
-                        std::thread::spawn(move || {
+                        crate::spawn_named("dnd", move || {
                             std::thread::sleep(Duration::from_secs(1));
                             while let Some(wait) = quiet.lock().ok().map(|until| until.saturating_duration_since(Instant::now())).filter(|wait| !wait.is_zero()) {
                                 std::thread::sleep(wait);
@@ -1619,7 +1619,7 @@ mod desktop {
                 .spawn();
             if let Ok(mut window) = started {
                 // Waited for on a thread of its own, so that it leaves no zombie behind.
-                std::thread::spawn(move || window.wait());
+                crate::spawn_named("dnd", move || window.wait());
                 return;
             }
         }

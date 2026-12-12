@@ -136,7 +136,7 @@ pub(crate) fn turn(on: bool) -> Result<(), String> {
         crate::steps::java("calls-ask-stars", "{}");
     }
     if on {
-        std::thread::spawn(|| {
+        crate::spawn_named("stars", || {
             if here(true) {
                 crate::calls::refresh(true);
             }

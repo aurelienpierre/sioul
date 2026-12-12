@@ -236,7 +236,7 @@ pub(crate) fn favicon_tick(qt: &QtThread) {
         return;
     }
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("sites", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&FETCHING) else { return };
         let dir = favicons();
         let now = jiff::Timestamp::now().as_second();
@@ -676,7 +676,7 @@ pub(crate) fn bitwarden_later(qt: &QtThread, work: impl FnOnce() -> String + Sen
     static ASKED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
     let ticket = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("sites", move || {
         let answer = work();
         let _ = qt.queue(move |mut sioul| sioul.as_mut().bitwarden_answered(ticket, cxx_qt_lib::QString::from(&answer)));
     });
@@ -871,7 +871,7 @@ pub(crate) fn bitwarden_search(qt: &QtThread, shared: &Arc<Shared>, url: &str, s
     static ASKED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
     let ticket = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     let (qt, shared, url, site, user) = (qt.clone(), Arc::clone(shared), url.to_string(), site.to_string(), user.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("sites", move || {
         let found = bitwarden_logins(&shared, &url, &site, &user);
         let _ = qt.queue(move |mut sioul| sioul.as_mut().bitwarden_found(ticket, cxx_qt_lib::QString::from(&found)));
     });

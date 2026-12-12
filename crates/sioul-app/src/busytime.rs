@@ -62,7 +62,7 @@ pub(crate) fn set(qt: &QtThread, shared: &Arc<Shared>, place: &str, counts: bool
     }
     if written.server_keeps {
         let (qt, place) = (qt.clone(), place.to_string());
-        std::thread::spawn(move || {
+        crate::spawn_named("busytime", move || {
             if let Err(problem) = push(&load_config(), &place) {
                 eprintln!("sioul: busy time: {place}: {problem}");
                 crate::backend::set_status(&qt, say("agenda-busy-not-yet", &[]));

@@ -84,7 +84,7 @@ pub(crate) fn dress(day: &mut DayView, tasks: &[Task]) {
     match slots.save(&sioul_core::attention::Slots::default_path()) {
         // Calls ring or go to voicemail in them too: the phone's table follows.
         Ok(true) => {
-            std::thread::spawn(|| crate::calls::refresh(true));
+            crate::spawn_named("capacity", || crate::calls::refresh(true));
         }
         Ok(false) => {}
         Err(e) => eprintln!("sioul: {e}"),

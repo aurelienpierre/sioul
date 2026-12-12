@@ -473,7 +473,7 @@ pub(crate) fn look_up(qt: &QtThread, key: &str, typed: &str) {
     };
     let map_stopped = sioul_sync::geocode::stopped_now();
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("offices", move || {
         let language = tr().text("qt-locale", None).replace('_', "-");
         let mut found: Vec<Found> = Vec::new();
         let mut failed: Vec<String> = Vec::new();
@@ -495,11 +495,11 @@ pub(crate) fn look_up(qt: &QtThread, key: &str, typed: &str) {
             // Both at once: the slower never waits for the other.
             let directory = asked.asks_directory().then(|| {
                 let asked = asked.clone();
-                std::thread::spawn(move || sioul_sync::hours::directory(&asked))
+                crate::spawn_named("offices", move || sioul_sync::hours::directory(&asked))
             });
             let map = map_stopped.is_none().then(|| {
                 let asked = asked.clone();
-                std::thread::spawn(move || sioul_sync::hours::map(&asked, &language))
+                crate::spawn_named("offices", move || sioul_sync::hours::map(&asked, &language))
             });
             if let Some(directory) = directory {
                 said("service-public.gouv.fr", directory.join().unwrap_or_else(|_| Err(sioul_sync::SyncError::Server("?".into()))));

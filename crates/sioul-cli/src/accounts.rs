@@ -620,7 +620,7 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
             }
         };
         let (sender, control) = (sender.clone(), Arc::clone(&control));
-        std::thread::spawn(move || {
+        sioul_core::thread_names::spawn_named("accounts", move || {
             let id = account.id.clone();
             sioul_sync::watch(&account, &password, &control, |result| {
                 let _ = sender.send((id.clone(), result));

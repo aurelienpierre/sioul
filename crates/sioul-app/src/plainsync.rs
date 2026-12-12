@@ -192,7 +192,7 @@ pub(crate) fn now_step(qt: &QtThread, shared: &Arc<Shared>) {
     }
     LAST.store(jiff::Timestamp::now().as_second(), Ordering::Relaxed);
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("plainsync", move || {
         let lines = step();
         RUNNING.store(false, Ordering::Release);
         if lines.changed {

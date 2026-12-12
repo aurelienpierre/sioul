@@ -62,7 +62,7 @@ pub(crate) fn locate(qt: &QtThread, location: &str) -> String {
         asking.push(location.clone());
     }
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("eventplace", move || {
         let language = tr().text("qt-locale", None).replace('_', "-");
         let found = sioul_sync::geocode::locate(&location, &language, service());
         let said = match found {

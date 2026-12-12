@@ -423,7 +423,7 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
     let done = std::sync::Arc::new(Exchanged::default());
     let fetching = {
         let done = std::sync::Arc::clone(&done);
-        std::thread::spawn(move || fetch_mail(&load_config(), &done))
+        crate::spawn_named("steps", move || fetch_mail(&load_config(), &done))
     };
     let _ = exchanged.recv_timeout(EXCHANGE_AT_MOST);
     done.say();
@@ -504,7 +504,7 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
     std::thread::scope(|scope| {
         for account in config.accounts.iter().filter(|a| a.syncs()) {
             let (any, written) = (&any, &written);
-            scope.spawn(move || {
+            sioul_core::thread_names::spawn_scoped(scope, "steps-mail", move || {
                 let Ok(password) = sioul_sync::secret::password(account) else { return };
                 match sioul_sync::inbox(account, &password) {
                     Ok(report) => {
@@ -721,7 +721,7 @@ fn step(reason: &str) -> serde_json::Value {
     let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), tells) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
-        std::thread::spawn(move || mail_round(exchanged))
+        crate::spawn_named("steps", move || mail_round(exchanged))
     });
     // 6, begun now beside the mail: your availabilities' calendars, a token
     // check each, a pull and a rewrite only when one changed, at most every
@@ -732,11 +732,11 @@ fn step(reason: &str) -> serde_json::Value {
     // hours (`subscriptions::background_step`).
     let subscribed = (!asleep && !config.agenda.subscriptions.is_empty() && started - SUBSCRIBED_AT.load(Ordering::Relaxed) >= SUBSCRIBED_EVERY - 30).then(|| {
         SUBSCRIBED_AT.store(started, Ordering::Relaxed);
-        std::thread::spawn(crate::subscriptions::background_step)
+        crate::spawn_named("steps", crate::subscriptions::background_step)
     });
     let calendars = (config.agenda.availabilities.iter().any(|a| !a.mirrors.is_empty()) && started - CHECKED.load(Ordering::Relaxed) >= every - 30).then(|| {
         CHECKED.store(started, Ordering::Relaxed);
-        std::thread::spawn(|| crate::mirrors::background_step(&load_config()))
+        crate::spawn_named("steps", || crate::mirrors::background_step(&load_config()))
     });
     // Expecting a call pressed on the notification: carried into the switch
     // and the calls' table first, and sent at once, the sync app not waited for.
@@ -749,7 +749,7 @@ fn step(reason: &str) -> serde_json::Value {
     rounds_wait();
     let exchanged = crate::share::exchange_here(fetch_first);
     // Notes, papers and letters as plain files on your server, where the sharing runs, when due (`plainsync`).
-    let plain = std::thread::spawn(crate::plainsync::background_step);
+    let plain = crate::spawn_named("steps", crate::plainsync::background_step);
     // The exchange done: the mail round may tell what it fetched, what another device told now known.
     drop(exchanged_said);
     // New mail's notification taken away once each message it told is settled on any device, at
@@ -767,7 +767,7 @@ fn step(reason: &str) -> serde_json::Value {
             MAILED.store(now, Ordering::Relaxed);
             let (done, said) = std::sync::mpsc::channel::<()>();
             drop(done);
-            mail = Some(std::thread::spawn(move || mail_round(said)));
+            mail = Some(crate::spawn_named("steps", move || mail_round(said)));
         }
     }
     // Whether anything came or went, for the next step's spacing (`spaced`).
@@ -787,12 +787,12 @@ fn step(reason: &str) -> serde_json::Value {
     // window's exchange writes them, offline too (this step's reads no notes);
     // the spam filter's table, the next step's. Waited for before the answer,
     // with the mail; never by a dose's alarm.
-    let wanted = std::thread::spawn(crate::share::fetch_wanted_here);
+    let wanted = crate::spawn_named("steps", crate::share::fetch_wanted_here);
     // The copies beside drafts that hold an encrypted message's text in
     // clear, and their earlier versions, encrypted again, after this step's
     // exchange and beside the mail: never on a dose's alarm (review of 19
     // October 2026, F9). Waited for before the answer, as the mail is.
-    let look = std::thread::spawn(crate::crypto::seal_clear_drafts);
+    let look = crate::spawn_named("steps", crate::crypto::seal_clear_drafts);
     // The calls' table as your devices' news left it, and the notification's words for them.
     let calls = calls.unwrap_or_else(|| crate::calls::step(false));
     // 2. Do-not-disturb: Sioul's own process asked when what it should ask changed.
@@ -831,7 +831,7 @@ fn step(reason: &str) -> serde_json::Value {
     // 8. The extensions enabled and signed in on this phone, every three
     // hours (`extensions::background_step`, docs/extensions.md): on a thread
     // of this process, waited for with the sealed files below at most.
-    let extensions = std::thread::spawn(crate::extensions::background_step);
+    let extensions = crate::spawn_named("steps", crate::extensions::background_step);
     // The sealed files waited for, twenty-five seconds more at most: a large
     // paper on a slow line goes on without holding the step (asked again
     // later if it is cut).

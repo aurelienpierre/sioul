@@ -92,7 +92,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), shared.clone());
-    std::thread::spawn(move || {
+    crate::spawn_named("faces", move || {
         let addresses: Vec<(String, String)> = match shared.faces_wanted.lock() {
             Ok(mut waiting) => {
                 let taken: Vec<(String, String)> = waiting.iter().take(A_TICK).map(|(a, f)| (a.clone(), f.clone())).collect();

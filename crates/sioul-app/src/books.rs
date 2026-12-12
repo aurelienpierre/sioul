@@ -147,7 +147,7 @@ pub(crate) fn tick(shared: &Arc<Shared>) {
         return;
     }
     LOOKED.store(now, Ordering::Relaxed);
-    std::thread::spawn(move || {
+    crate::spawn_named("books", move || {
         let Some(_busy) = crate::backend::one_at_a_time(&BUSY) else { return };
         // The computer used last looks, as before; the books are the business's: while the hours
         // bring work and this computer is not for it, they wait for the one used that is

@@ -234,7 +234,7 @@ pub(crate) fn refresh(now: bool) {
 /// table is made again at once, off the window's thread.
 pub(crate) fn timer_changed() {
     if phone() {
-        std::thread::spawn(|| refresh(true));
+        crate::spawn_named("calls", || refresh(true));
     }
 }
 
@@ -1477,7 +1477,7 @@ pub(crate) fn setup() -> String {
     forget_state();
     let state = state();
     if state["held"] == true && !crate::kept::exists(&java_file(rules::TABLE)) {
-        std::thread::spawn(|| refresh(true));
+        crate::spawn_named("calls", || refresh(true));
     }
     json!({
         // Its phone's parts where calls exist here: never a tablet without telephony.
@@ -1663,7 +1663,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
             let key = asked["key"].as_str().unwrap_or_default().trim_start_matches(LINE_SWITCH);
             match screening_switch(&crate::backend::config_path(), &crate::share::here().id, key, asked["value"].as_bool().unwrap_or(true)) {
                 Ok(()) => {
-                    std::thread::spawn(|| refresh(true));
+                    crate::spawn_named("calls", || refresh(true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1676,7 +1676,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
             };
             match screening::set(&crate::backend::config_path(), key, &value) {
                 Ok(()) => {
-                    std::thread::spawn(|| refresh(true));
+                    crate::spawn_named("calls", || refresh(true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }
@@ -1687,7 +1687,7 @@ pub(crate) fn setup_change(verb: &str, json: &str) -> String {
             let (row, when, value) = (asked["row"].as_str().unwrap_or_default(), asked["when"].as_str().unwrap_or_default(), asked["value"].as_str().unwrap_or_default());
             match screening_cell(&crate::backend::config_path(), &crate::share::here().id, row, when, value) {
                 Ok(()) => {
-                    std::thread::spawn(|| refresh(true));
+                    crate::spawn_named("calls", || refresh(true));
                 }
                 Err(e) => eprintln!("sioul: calls: {e}"),
             }

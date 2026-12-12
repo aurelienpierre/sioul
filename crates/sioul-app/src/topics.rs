@@ -276,7 +276,7 @@ mod sioul_learn_groups {
 pub(crate) fn find_groups(qt: &QtThread) {
     let _ = qt.queue(|mut sioul| sioul.as_mut().set_topic_groups(cxx_qt_lib::QString::from("{\"state\":\"looking\"}")));
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("topics", move || {
         let config = load_config();
         let dirs = sioul_learn::Dirs::standard();
         let options = sioul_learn::topics::Options::of(&config);
@@ -376,7 +376,7 @@ pub(crate) fn judge_by_itself(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("topics", move || {
         let (judged, _) = topics::judging::judge_kept(&load_config(), KEPT_AT_ONCE);
         if judged > 0 {
             crate::mail::show_mail(&qt, &shared);
@@ -410,7 +410,7 @@ pub(crate) fn day_one_by_itself(qt: &QtThread, shared: &Arc<Shared>) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("topics", move || {
         let matcher = topics::presets::Matcher::current();
         let (counts, read) = topics::presets::count(&config, &matcher);
         if read >= topics::presets::DAY_ONE_MAIL {

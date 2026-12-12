@@ -298,7 +298,7 @@ fn save_in(root: &Path, url: &str, name: &str, bytes: &[u8], local: impl FnOnce(
 pub(crate) fn at_start() {
     let root = root();
     let aside = set_aside(&root);
-    std::thread::spawn(move || sweep(&root, aside.as_deref()));
+    crate::spawn_named("chosen", move || sweep(&root, aside.as_deref()));
 }
 
 /// The folder renamed aside at once, so that a copy made meanwhile is never

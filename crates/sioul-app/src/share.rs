@@ -899,13 +899,13 @@ pub(crate) fn say_of_device_said(id: &str, field: &str, value: &str) -> (String,
     // What a phone lets ring: that phone's table again, at once when it is this one.
     if written.is_ok() && field.starts_with("calls.") {
         if id == here().id {
-            std::thread::spawn(|| crate::calls::refresh(true));
+            crate::spawn_named("share", || crate::calls::refresh(true));
         }
         return (String::new(), undo);
     }
     // This device's own line said here: its entry says its cells now, for the keeper of the notices.
     if written.is_ok() && !matches!(field, "name" | "number") && id == here().id {
-        std::thread::spawn(crate::devices::cells_now);
+        crate::spawn_named("share", crate::devices::cells_now);
     }
     (written.err().unwrap_or_default(), None)
 }
@@ -1807,7 +1807,7 @@ pub(crate) fn stop() -> String {
         if let Some(folder) = here.folder_path() {
             if let Some(state) = mirrored() {
                 let (memory, id) = (memory_path(), here.id.clone());
-                std::thread::spawn(move || {
+                crate::spawn_named("share", move || {
                     mirror_step_for(&folder, &id, false, false);
                     // Joined through the server's sign-in: its app password let go (`join::let_go`).
                     crate::join::let_go(&state);
@@ -1817,7 +1817,7 @@ pub(crate) fn stop() -> String {
             } else if sending_on(&here) {
                 // Beside a sync app: its entry saying it left sent too, then forgotten.
                 let (memory, leaving) = (memory_path(), here.clone());
-                std::thread::spawn(move || {
+                crate::spawn_named("share", move || {
                     send_to_server(&leaving, false);
                     sioul_sync::remote::forget(&memory, &folder);
                 });
@@ -2018,7 +2018,7 @@ pub(crate) fn news_fresh_for(part: &str) -> bool {
     if state.news_fresh(jiff::Timestamp::now().as_second()) {
         return true;
     }
-    std::thread::spawn(move || mirror_step(&here, true, true));
+    crate::spawn_named("share", move || mirror_step(&here, true, true));
     false
 }
 
@@ -2207,10 +2207,10 @@ pub(crate) fn closing() {
     // thread; a computer quitting waits a few seconds for it, a phone none
     // (its background step sends it).
     let going = if mirrored().is_some() {
-        Some(std::thread::spawn(move || mirror_step(&here, false, false)))
+        Some(crate::spawn_named("share", move || mirror_step(&here, false, false)))
     } else if sending_on(&here) {
         // Beside a sync app: the same, sent to the server too.
-        Some(std::thread::spawn(move || {
+        Some(crate::spawn_named("share", move || {
             send_to_server(&here, false);
         }))
     } else {
@@ -2397,7 +2397,7 @@ fn ask_carriers() {
 fn ask_carriers_with(always: bool) {
     // Sioul keeping the folder itself: what changed here goes up now, off the caller's thread.
     if mirrored().is_some() {
-        std::thread::spawn(|| mirror_step(&here(), false, false));
+        crate::spawn_named("share", || mirror_step(&here(), false, false));
         return;
     }
     // Beside a sync app: this device's files sent first, then the sync app
@@ -2406,7 +2406,7 @@ fn ask_carriers_with(always: bool) {
     // (eDrive: a size that differs, docs/database.md, "Sent to the server too").
     let here = here();
     if sending_on(&here) {
-        std::thread::spawn(move || {
+        crate::spawn_named("share", move || {
             send_to_server(&here, false);
             // Sioul's own pull bringing the others' news: the send was all that was needed.
             if always || !here.folder_path().is_some_and(|folder| pulls_alone(&folder)) {
@@ -2563,7 +2563,7 @@ pub(crate) fn nudge(qt: &QtThread, shared: &Arc<Shared>, every: i64, then_read: 
     ask_carriers();
     if then_read {
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
-        std::thread::spawn(move || {
+        crate::spawn_named("share", move || {
             std::thread::sleep(std::time::Duration::from_secs(20));
             exchange(&qt, &shared);
         });
@@ -2616,7 +2616,7 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
     // an alarm's pull is its own (`alarm_news`, below).
     let fetching = (fetch_first && !mirror && waits != News::Alarm).then(|| {
         let here = here.clone();
-        std::thread::spawn(move || fetch_from_server(&here, true))
+        crate::spawn_named("share", move || fetch_from_server(&here, true))
     });
     // A background step that asks the sync app nothing (you asleep and nobody
     // at another device, a file the sync app just wrote) still reads the
@@ -2693,7 +2693,7 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
                 mirror_step(&here, false, false);
             } else {
                 let here = here.clone();
-                std::thread::spawn(move || mirror_step(&here, false, false));
+                crate::spawn_named("share", move || mirror_step(&here, false, false));
             }
         }
         remember(&outcome.problems, jiff::Timestamp::now().as_second());
@@ -2723,7 +2723,7 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
             if fetch_first || crate::steps::in_service() {
                 go();
             } else {
-                std::thread::spawn(go);
+                crate::spawn_named("share", go);
             }
         } else if ask {
             ask_carriers();
@@ -2844,7 +2844,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 }
                 // Do-not-disturb pressed, a pause, a focus session or its settings from another device: applied here now.
                 if ["state/do-not-disturb.toml", "state/quiet.toml", "data/time/running.toml", "config/config.toml"].iter().any(|f| outcome.written.contains(*f)) {
-                    std::thread::spawn(crate::everywhere::apply);
+                    crate::spawn_named("share", crate::everywhere::apply);
                 }
                 (!outcome.written.is_empty(), outcome.written.contains("config/config.toml"), outcome.problems, outcome.sent)
             }
@@ -2858,7 +2858,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         drop(busy);
         // A code your phone let through, come with this exchange: told here at once (a computer's).
-        std::thread::spawn(crate::phonemsgs::tell_codes);
+        crate::spawn_named("share", crate::phonemsgs::tell_codes);
         // What was marked here goes up now, not at the sync app's next look:
         // Sioul keeping the folder itself sends it, its entry with it; beside
         // a sync app, Sioul sends this device's files too, then the sync app
@@ -2870,7 +2870,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             // on a thread of their own: another exchange at once writes those
             // that came (`mirror_sealed`).
             let (folder, id) = (folder.clone(), here.id.clone());
-            std::thread::spawn(move || {
+            crate::spawn_named("share", move || {
                 if mirror_sealed(&folder, &id, &key) > 0 {
                     want(|soon, now| soon.ask(now));
                 }
@@ -2928,7 +2928,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         // the next exchange (a dose marked meanwhile goes at once).
         if !mirror && no_blob {
             let folder = folder.clone();
-            std::thread::spawn(move || {
+            crate::spawn_named("share", move || {
                 if fetch_wanted(&folder, &key) > 0 {
                     want(|soon, now| soon.ask(now));
                 }
@@ -2972,7 +2972,7 @@ fn start_worker(qt: &QtThread, shared: &Arc<Shared>) {
         // Clients' files: the first move, whether or not sharing is set up
         // (`clientfiles`); off the window's thread (it reads the sharing's memory).
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
-        std::thread::spawn(move || crate::clientfiles::at_start(&qt, &shared));
+        crate::spawn_named("share", move || crate::clientfiles::at_start(&qt, &shared));
         // The exchange runs each minute: on a computer its memory and the logs
         // of lines are kept between exchanges, read again only once their files
         // changed under them (`share::set_keeping`; tens of megabytes with many
@@ -3295,7 +3295,7 @@ pub(crate) fn claims_now() {
 /// A text was just written to send (`texts`): its small file placed and sent
 /// now, off the caller's thread, not at the next exchange.
 pub(crate) fn texts_now() {
-    std::thread::spawn(|| send_texts(&here()));
+    crate::spawn_named("share", || send_texts(&here()));
 }
 
 /// A reply was just written to send (`replies`): its small file placed and
@@ -3335,7 +3335,7 @@ pub(crate) fn texts_copies() -> Vec<PathBuf> {
 /// Off the window's thread; what it did is said in the panel (`Status::again`).
 pub(crate) fn send_again(qt: &QtThread, shared: &Arc<Shared>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("share", move || {
         let here = here();
         let memory = memory_path();
         let now = jiff::Timestamp::now().as_second();
@@ -3526,7 +3526,7 @@ pub(crate) fn server_problem(code: &str) -> String {
 /// comes through `share_started` ("" when it did, else why not).
 pub(crate) fn start_on_server(qt: &QtThread, shared: &Arc<Shared>, account: String, place: String, passphrase: String, again: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("share", move || {
         let started = (|| -> Result<(), String> {
             if passphrase.chars().count() < 12 {
                 return Err(tr().text("share-short", None));

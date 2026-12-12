@@ -257,7 +257,7 @@ pub(crate) fn start(qt: &QtThread, shared: &Arc<Shared>, kind: &'static str, ste
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     let total = steps.len();
     shown(&qt, serde_json::json!({ "running": true, "done": 0, "total": total, "line": say("batch-running", &[("done", "0".into()), ("total", total.to_string())]), "failed": [] }));
-    std::thread::spawn(move || {
+    crate::spawn_named("contactbatch", move || {
         let accounts = accounts_of(&steps);
         // The cards a Delete takes out, as they were: a set's that lets go of deleted cards lets them go.
         let removing: Vec<(PathBuf, String)> = steps.iter().filter_map(|(_, step)| match step { Step::Remove { path, before } => Some((path.clone(), before.clone())), _ => None }).collect();
@@ -308,7 +308,7 @@ pub(crate) fn start(qt: &QtThread, shared: &Arc<Shared>, kind: &'static str, ste
 pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
     let Some(stop) = begin() else { return tr().text("batch-busy", None) };
     let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
-    std::thread::spawn(move || {
+    crate::spawn_named("contactbatch", move || {
         let dir = contactbatch::records_dir();
         let accounts = contactbatch::record(&dir, &id).map(|r| accounts_of(&r.steps)).unwrap_or_default();
         let root = sioul_core::vdir::Kind::Contacts.root();
@@ -359,7 +359,7 @@ struct BatchLine {
 /// window's thread; their list comes as the `contactsBatches` property.
 pub(crate) fn show_batches(qt: &QtThread) {
     let qt = qt.clone();
-    std::thread::spawn(move || {
+    crate::spawn_named("contactbatch", move || {
         let now = jiff::Timestamp::now().as_second();
         let lines: Vec<BatchLine> = contactbatch::list(&contactbatch::records_dir(), now, tr())
             .into_iter()

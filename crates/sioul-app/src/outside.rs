@@ -34,7 +34,7 @@ pub(crate) fn started(mut sioul: Pin<&mut Sioul>) {
         *window = Some(sioul.qt_thread());
     }
     take(sioul.as_mut());
-    std::thread::spawn(|| {
+    crate::spawn_named("outside", || {
         // Copies nobody holds any more, from a Sioul stopped while copying.
         let held: Vec<std::path::PathBuf> = Draft::all().into_iter().flat_map(|d| d.attachments).collect();
         Incoming::here().tidy(&held, std::time::SystemTime::now());
@@ -783,7 +783,7 @@ fn listen_at(path: &std::path::Path, heard: impl Fn(Vec<String>, Vec<std::path::
                 continue;
             }
             let heard = std::sync::Arc::clone(&heard);
-            std::thread::spawn(move || {
+            crate::spawn_named("outside", move || {
                 let mut line = String::new();
                 // One line of JSON, never more than 64 KB.
                 if BufReader::new((&talk).take(64 * 1024)).read_line(&mut line).is_err() {
@@ -840,7 +840,7 @@ fn hand_over_at(path: &std::path::Path, addresses: &[String], calendars: &[std::
         return HandOver::NoneOpen;
     }
     let (answer, came) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    crate::spawn_named("outside", move || {
         let mut line = String::new();
         let _ = answer.send(BufReader::new(talk).read_line(&mut line).map(|_| line));
     });
