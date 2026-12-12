@@ -243,8 +243,9 @@ impl Engine<'_> {
     /// is not enough: "project is X" holds for a thing in X and in a project
     /// closed to agents too. As agents' consent reads a thing
     /// (`consent::Consent::allows`): every project it is in open to agents,
-    /// never the mail of an account kept from agents, never a task or an
-    /// event that reads as a health errand (`health::reads_as_errand`).
+    /// never the mail of an account kept from agents, never a health errand
+    /// Sioul made (`Item::errand`, its own mark): a task's categories and
+    /// title never make it one (12 December 2026).
     pub fn agent_reaches(&self, subject: &Subject) -> bool {
         let projects = subject.projects();
         if projects.is_empty() || projects.iter().any(|p| !self.rules.open_to_agents.contains(p.trim())) {
@@ -255,7 +256,7 @@ impl Engine<'_> {
                 let card = seen.card();
                 !crate::consent::kept_accounts(&self.config).iter().any(|(id, folder)| card.account.as_deref() == Some(id.as_str()) || card.path.as_ref().is_some_and(|p| p.starts_with(folder)))
             }
-            Subject::Item(item) => !crate::health::reads_as_errand(&item.tags, &item.title),
+            Subject::Item(item) => !item.errand,
         }
     }
 

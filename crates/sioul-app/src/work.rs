@@ -394,7 +394,7 @@ pub(crate) fn categories_of(tasks: &[Task]) -> Vec<String> {
 }
 
 /// Whether the task `uid` among `tasks` is a pharmacy or renewal errand
-/// (`health::is_errand`, by its category or its title, as the home card and
+/// (`health::is_errand`, by Sioul's own mark on it, as the home card and
 /// the agenda read it): its card is health (the Recents guard, review of part
 /// 8, later 2).
 pub(crate) fn errand_among(tasks: &[Task], uid: &str) -> bool {
@@ -3715,15 +3715,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
-    /// An errand's task is health, by its category or its title, as the home
-    /// card reads it: the Recents guard covers its card (review of part 8,
-    /// later 2).
+    /// An errand's task is health by Sioul's own mark on it, as the home
+    /// card and the day planner read it: the Recents guard covers its card
+    /// (review of part 8, later 2). A task tagged "health" or « santé », or
+    /// titled as Sioul titles an errand, is the person's own: the planner
+    /// names it by its own title (a_task_tagged_health_is_not_an_errand, 12
+    /// December 2026).
     #[test]
-    fn an_errand_is_known_by_its_category_or_its_title() {
-        let task = |uid: &str, title: &str, categories: &[&str]| Task { uid: uid.into(), title: title.into(), categories: categories.iter().map(|c| (*c).to_string()).collect(), ..Task::default() };
-        let tasks = [task("ferngale", "Renew the prescription", &["santé"]), task("pharmacy", "Pharmacy: Brackenwort 20", &[]), task("bus", "Renew the bus card", &[])];
+    fn a_task_tagged_health_is_not_an_errand() {
+        let task = |uid: &str, title: &str, categories: &[&str], errand: &str| Task { uid: uid.into(), title: title.into(), categories: categories.iter().map(|c| (*c).to_string()).collect(), errand: errand.into(), ..Task::default() };
+        let tasks = [
+            task("ferngale", "Renew the prescription", &["santé"], "renew"),
+            task("pharmacy", "Pharmacy: Brackenwort 20", &[], "refill"),
+            task("insurer", "Send the letter to the health insurer", &["health"], ""),
+            task("typed", "Pharmacy: Brackenwort 20", &["santé"], ""),
+            task("bus", "Renew the bus card", &[], ""),
+        ];
         assert!(errand_among(&tasks, "ferngale") && errand_among(&tasks, "pharmacy"));
-        assert!(!errand_among(&tasks, "bus") && !errand_among(&tasks, "nowhere"));
+        assert!(!errand_among(&tasks, "insurer") && !errand_among(&tasks, "typed") && !errand_among(&tasks, "bus") && !errand_among(&tasks, "nowhere"));
     }
 
     /// A category renamed, or a note's link followed, over a task's file as it

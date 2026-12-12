@@ -5573,7 +5573,9 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             continue;
         }
         let title = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
-        let edit = TaskEdit { title, start: errand.day.to_string(), categories: vec![tr().text("health-category", None)], estimate: 30, ..TaskEdit::default() };
+        // Sioul's own mark makes it an errand on every device (`health::ERRAND`); its
+        // category is a plain category the person may change, which means nothing to Sioul.
+        let edit = TaskEdit { title, start: errand.day.to_string(), categories: vec![tr().text("health-category", None)], estimate: 30, errand: Some(errand.kind.word().to_string()), ..TaskEdit::default() };
         let task = match &target {
             Some(list) => work::create_task(qt, shared, &edit, list),
             None => work::no_list(),
@@ -5581,6 +5583,13 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         if let Ok(uid) = task {
             made.push((errand.key, uid));
         }
+    }
+    // The errands made before Sioul marked them (12 December 2026): their mark written once
+    // from the record, through the window's own writes (Undo), so that other devices and a
+    // lost record still know them (`health::unmarked_errands`); by the device that keeps
+    // health's reminders alone, so that two devices never write it at once.
+    for (uid, kind) in sioul_core::health::unmarked_errands(&state.errands, &work::loaded(shared).tasks).into_iter().filter(|_| keeper.mine) {
+        let _ = work::change_task(qt, shared, &uid, |text| sioul_core::tasks::add_lines(text, &[sioul_core::health::errand_line(kind.word())], &now));
     }
     if let Some(list) = target.as_ref().filter(|l| !l.starts_with(&format!("{}/", sioul_core::vdir::LOCAL))) {
         let loaded = work::loaded(shared);

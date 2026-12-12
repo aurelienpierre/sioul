@@ -1272,6 +1272,7 @@ pub const TOOLS: &[Tool] = &[
                     "status": { "type": "string", "enum": ["needs-action", "in-process", "completed", "cancelled"] },
                     "list": { "type": "string", "description": "Another task list, as account/id: the task moves there with its steps." },
                     "parent": { "type": "string", "description": "The bigger task it becomes a step of: its UID or address (best), or words of its title; \"none\": a task of its own again." },
+                    "errand": { "type": "string", "enum": ["refill", "renew", "none"], "description": "Sioul's mark of a pharmacy or renewal errand it made for a prescription; \"none\" takes it away. A category or a title never makes a task an errand." },
                     "confirm": { "type": "boolean", "description": "Move it even where the list would not keep everything it uses (said first)." },
                     "tags": { "type": "array", "items": { "type": "string" }, "description": "Its categories, the whole list in place of the one it has; [] for none. \"joy\" and \"someday\" make it optional." },
                     "assigned_to": { "type": "array", "items": { "type": "string" }, "description": ASSIGNED_TO },

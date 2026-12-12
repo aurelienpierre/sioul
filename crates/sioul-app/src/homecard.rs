@@ -2550,7 +2550,7 @@ mod tests {
         ];
         let mut plan = plan_input(&now);
         let mut errand = task("ferngale", "Renew the Ferngale prescription");
-        errand.categories = vec!["santé".into()];
+        errand.errand = "renew".into();
         plan.loaded = Arc::new(Loaded { tasks: vec![task("caf", "CAF form"), errand], ..Loaded::default() });
         let config = config();
         let blocks = blocks(&now);

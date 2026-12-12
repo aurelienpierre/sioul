@@ -1619,7 +1619,8 @@ fn list_left_out(item: &timeline::Item, tasks: &[sioul_core::tasks::Task], off: 
 /// steps are health's, never named by its prescription on the timeline nor in
 /// the head line (decision 7), never given to an agent (the MCP makes its own
 /// items, through `ForAgents`). The record is never read here: an errand is
-/// known by its category or its title.
+/// known by Sioul's own mark on its task (`health::ERRAND`), never by a
+/// category or a title: a task tagged "health" keeps its own title.
 fn errand_in(tasks: &[sioul_core::tasks::Task]) -> impl Fn(&str) -> bool + '_ {
     move |uid: &str| tasks.iter().find(|t| t.uid == uid).is_some_and(|t| sioul_core::health::is_errand(t, &Default::default()))
 }
@@ -2607,12 +2608,16 @@ pub(crate) mod tests {
         let tomorrow = now.date().tomorrow().unwrap();
         let utc = |hour: i8| tomorrow.at(hour, 0, 0, 0).to_zoned(zone.clone()).unwrap().with_time_zone(TimeZone::UTC).strftime("%Y%m%dT%H%M%SZ").to_string();
         std::fs::write(calendar.dir.join("kinds-event.ics"), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:kinds-event\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Kinds appointment\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(10), utc(11))).unwrap();
-        let task = |uid: &str, title: &str| {
-            let edit = sioul_core::tasks::TaskEdit { title: title.into(), estimate: 30, ..sioul_core::tasks::TaskEdit::default() };
+        // An errand is the task Sioul marked (`health::ERRAND`); a task tagged "health" is the person's own.
+        let task = |uid: &str, title: &str, categories: &[&str], errand: &str| {
+            let edit = sioul_core::tasks::TaskEdit { title: title.into(), estimate: 30, categories: categories.iter().map(|c| c.to_string()).collect(), errand: (!errand.is_empty()).then(|| errand.to_string()), ..sioul_core::tasks::TaskEdit::default() };
             vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), &sioul_core::tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
         };
-        task("kinds-task", "Kinds step");
-        task("kinds-errand", "Pharmacy: Kindsoprazole 20 mg");
+        task("kinds-task", "Kinds step", &[], "");
+        task("kinds-errand", "Pharmacy: Kindsoprazole 20 mg", &["health"], "refill");
+        task("kinds-insurer", "Kinds letter to the insurer", &["health"], "");
+        // A block of the person's own task tagged "health": named by its own title (12 December 2026).
+        std::fs::write(calendar.dir.join("kinds-insurer-block.ics"), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:kinds-insurer-block\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Kinds letter to the insurer\r\n{}:kinds-insurer\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(14), utc(15), sioul_core::blocks::TASK)).unwrap();
         // The errand's block is tomorrow's first thing: the head line names it in the evening.
         std::fs::write(calendar.dir.join("kinds-errand-block.ics"), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:kinds-errand-block\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Pharmacy: Kindsoprazole 20 mg\r\n{}:kinds-errand\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(8), utc(9), sioul_core::blocks::TASK)).unwrap();
         let shared = Arc::new(Shared::default());
@@ -2642,6 +2647,7 @@ pub(crate) mod tests {
         assert!(parsed["head"].as_array().is_none_or(|head| head.iter().all(|f| f["text"].as_str().is_some_and(|t| !t.is_empty()))), "today's head line: {}", parsed["head"]);
         assert!(!shown.contains("Kindsoprazole") && !shown.contains("Lumiel"), "never a prescription's or a medicine's name");
         assert!(shown.contains(&format!("\"{}\"", tr().text("agenda-errand-refill", None))), "the errand by its kind");
+        assert!(shown.contains("\"Kinds letter to the insurer\""), "a task tagged health, by its own title (a_task_tagged_health_is_not_an_errand)");
         // The head line in the evening, once today holds nothing more: tomorrow's first thing,
         // the errand's block, named by its kind as the timeline names it (review of 3a2fbd4, later 1).
         let evening = now.date().at(21, 0, 0, 0).to_zoned(zone.clone()).unwrap();

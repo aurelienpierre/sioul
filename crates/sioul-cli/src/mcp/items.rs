@@ -815,6 +815,8 @@ fn task_json(task: &Task) -> Value {
         "appointment": sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)),
         // Which time of a repeating appointment, when it names one (`pairs::OCCURRENCE`).
         "occurrence": Some(task.occurrence.as_str()).filter(|o| !o.is_empty()),
+        // A pharmacy or renewal errand Sioul made, by its own mark (`health::ERRAND`): "refill", "renew"; null for any other task.
+        "errand": Some(task.errand.as_str()).filter(|e| !e.is_empty()),
     })
 }
 
@@ -1246,6 +1248,11 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     if let Some(m) = minutes(args, "after")? {
         edit.margins.after = m;
+    }
+    // Sioul's mark of a health errand (`health::ERRAND`): set, changed or taken away when said.
+    if args.has("errand") {
+        let word = args.line("errand")?.unwrap_or_default();
+        edit.errand = Some(sioul_core::health::errand_edit_of(&word).ok_or_else(|| format!("errand: \"{word}\" is neither refill, renew nor none."))?);
     }
     // Notes its list would cut (Google Tasks keeps 8,192 characters): said, nothing written.
     if edit.notes != task.notes {

@@ -219,7 +219,6 @@ impl Consent {
             (!e.task.is_empty() && ours(&e.task))
                 // The record names it (an appointment an errand was made).
                 || ours(&e.uid)
-                || crate::health::is_errand_title(&e.summary)
                 || prepared.contains(&e.uid)
                 // Tied to one, in either form a link takes (`sioul:task/…`, `uid:…`).
                 || e.links.iter().any(|l| {
@@ -711,7 +710,7 @@ mod tests {
     #[test]
     fn errands_are_health_whatever_their_projects() {
         let tasks = vec![
-            Task { uid: "e1".into(), title: "Fetch the box".into(), categories: vec!["Santé".into()], projects: vec!["lumen".into()], ..Task::default() },
+            Task { uid: "e1".into(), title: "Fetch the box".into(), errand: "refill".into(), projects: vec!["lumen".into()], ..Task::default() },
             Task { uid: "e2".into(), title: "Find the card".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e1".into(), gap: 0, months: 0 }], ..Task::default() },
             Task { uid: "e3".into(), title: "Its pocket".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "e2".into(), gap: 0, months: 0 }], ..Task::default() },
             Task { uid: "e4".into(), title: "A box of my own".into(), ..Task::default() },
@@ -728,9 +727,11 @@ mod tests {
         assert!(consent.allows(&links::task_uri("t1")) && consent.allows(&links::event_uri("b2")), "the others as they were");
         // The check of ef8c0ca, item 2: one tie away from health is health (a task
         // whose LINK names a kept block, in its uid: form; an appointment tied to
-        // an errand by uid:), a title of Sioul's anywhere ("Prepare: Pharmacy: …"),
-        // every task the record names (gone: its timer sessions); never through
-        // a step's tie (a task of yours holding an errand as its step).
+        // an errand by uid:), every task the record names (gone: its timer
+        // sessions); never through a step's tie (a task of yours holding an
+        // errand as its step). Never by a word: a title written as Sioul
+        // titles an errand, or a "health" category, is the person's own task
+        // (12 December 2026).
         let pharmacy = crate::i18n::Translator::new("en").text("health-errand-refill", Some(&{
             let mut args = crate::i18n::args();
             args.set("title", "Brackenwort 20");
@@ -742,7 +743,8 @@ mod tests {
             Task { uid: "prep".into(), title: format!("Prepare: {pharmacy}"), ..Task::default() },
             Task { uid: "mine".into(), title: "Pack the bag".into(), links: vec![link("uid:b1")], ..Task::default() },
             Task { uid: "saturday".into(), title: "Saturday errands".into(), ..Task::default() },
-            Task { uid: "e5".into(), title: "Its card".into(), categories: vec!["health".into()], relations: vec![Relation { kind: "PARENT".into(), uid: "saturday".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "e5".into(), title: "Its card".into(), errand: "renew".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "saturday".into(), gap: 0, months: 0 }], ..Task::default() },
+            Task { uid: "insurer".into(), title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], ..Task::default() },
         ]);
         let appointment = crate::agenda::EventRef { key: "/data/calendars/local/agenda/a1.ics".into(), uid: "a1".into(), summary: "Dr Martin".into(), links: vec![link("uid:gone-errand")], ..Default::default() };
         let mut events = loaded.events.clone();
@@ -750,10 +752,13 @@ mod tests {
         let loaded = Loaded { tasks, events, projects: vec![project("lumen", true)], ..Loaded::default() };
         let mut consent = Consent::of(&loaded, true, None);
         consent.keep_errands(&loaded, Some(&["e4".to_string(), "gone-errand".to_string()].into()));
-        for kept in [links::task_uri("prep"), links::task_uri("mine"), links::event_uri("a1"), links::task_uri("gone-errand"), links::task_uri("e5")] {
+        for kept in [links::task_uri("mine"), links::event_uri("a1"), links::task_uri("gone-errand"), links::task_uri("e5")] {
             assert!(consent.is_health(&kept), "{kept}");
         }
         assert!(consent.allows(&links::task_uri("saturday")), "a step's tie keeps nothing");
+        for own in [links::task_uri("prep"), links::task_uri("insurer")] {
+            assert!(consent.allows(&own) && !consent.is_health(&own), "a word makes nothing health: {own}");
+        }
     }
 
     #[test]
