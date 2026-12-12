@@ -12,6 +12,7 @@
 //! - `typeset`: the four faces, hyphenation, paragraphs broken into lines.
 //! - `layout`: the blocks placed on the pages, the window checked by measure.
 //! - `pdf`: the pages written as a PDF/A-2b with krilla.
+//! - `written`: the written letter as a letter of the list: created, saved, marked as sent.
 //!
 //! One function (`render`) takes a source and what it refers to (the
 //! household's profile, today's date), and gives the PDF, its pages, where
@@ -27,6 +28,7 @@ pub mod header;
 pub mod layout;
 pub mod pdf;
 pub mod typeset;
+pub mod written;
 
 #[cfg(test)]
 mod tests;
@@ -77,6 +79,7 @@ impl Profile for NoProfile {
 }
 
 /// What a render needs besides the source.
+#[derive(Clone)]
 pub struct Context<'a> {
     /// Today, for a letter without a date.
     pub today: Date,

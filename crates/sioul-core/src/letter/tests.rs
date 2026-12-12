@@ -432,3 +432,88 @@ fn file_names_and_ids_are_made_from_the_day_and_the_recipient() {
     let id = new_id(date(2026, 12, 12), "seed");
     assert!(id.starts_with("2026-12-12-") && id.len() == "2026-12-12-".len() + 8, "{id}");
 }
+
+/// A letters' folder of its own for one test.
+fn letters_in(name: &str) -> (std::path::PathBuf, crate::letters::Letters) {
+    let root = std::env::temp_dir().join(format!("sioul-letter-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let letters = crate::letters::Letters::load(&root).unwrap();
+    (root, letters)
+}
+
+/// A draft is created with its source and its PDF side by side, listed
+/// with `markdown`; a change renders it again; marked as sent, the header
+/// is written out, the three files move to `sent/` and the PDF is frozen;
+/// back to draft removes the signature.
+#[test]
+fn a_written_letter_lives_as_a_letter_of_the_list() {
+    use crate::letters::State;
+    let (root, mut letters) = letters_in("object");
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(&EXAMPLE.replace("id: 2026-12-12-5e1c09a7\n", "")).unwrap().unwrap();
+    let (letter, rendered) = written::create(&mut letters, h.clone(), &body, "Eau", &ctx).unwrap();
+    assert_eq!(letter.state, State::Draft);
+    assert!(letter.file.starts_with("letters/draft/Eau/2026/2026-12-12 caisse-des-eaux-du-val") && letter.file.ends_with(".pdf"), "{}", letter.file);
+    assert_eq!(letter.markdown.replace(".md", ".pdf"), letter.file);
+    assert!(root.join(&letter.markdown).is_file() && root.join(&letter.file).is_file());
+    assert_eq!(std::fs::read(root.join(&letter.file)).unwrap(), rendered.pdf);
+    assert_eq!((letter.reading.sender.as_str(), letter.reading.why.as_str()), ("Caisse des eaux du Val", "Résiliation du contrat 48-2231"));
+    assert!(letter.id.starts_with("2026-12-12-"), "{}", letter.id);
+    let (written_back, _) = written::read(&letters, &letter).unwrap();
+    assert_eq!(written_back.id, letter.id, "the header carries the letter's id");
+    // A second draft to the same recipient gets " 2".
+    let (second, _) = written::create(&mut letters, h.clone(), &body, "Eau", &ctx).unwrap();
+    assert!(second.file.contains("caisse-des-eaux-du-val 2.pdf"), "{}", second.file);
+    // A change renders again.
+    let mut changed = written_back.clone();
+    changed.subject = "Résiliation".into();
+    let (after, _) = written::save(&mut letters, &letter.id, &changed, "Nouveau corps.", &ctx).unwrap();
+    assert_eq!(after.reading.why, "Résiliation");
+    letters.save().unwrap();
+    // A signature beside the PDF, then sent.
+    std::fs::write(root.join(format!("{}.sig", after.file)), b"sig").unwrap();
+    let before_send = std::fs::read(root.join(&after.file)).unwrap();
+    let sent = written::mark_sent(&mut letters, &letter.id, &ctx, date(2026, 12, 14), "registered", "1A234").unwrap();
+    assert_eq!(sent.state, State::Sent);
+    assert!(sent.file.starts_with("letters/sent/Eau/2026/") && sent.markdown.starts_with("letters/sent/Eau/2026/"), "{} {}", sent.file, sent.markdown);
+    assert!(root.join(format!("{}.sig", sent.file)).is_file(), "the signature moved with it");
+    assert!(!root.join(&after.file).exists() && !root.join(&after.markdown).exists(), "nothing left in draft/");
+    let (out, _) = written::read(&letters, &sent).unwrap();
+    assert_eq!((out.sent.as_str(), out.how.as_str(), out.from.name.as_str()), ("2026-12-14", "registered", "Camille Exemple"));
+    let frozen = std::fs::read(root.join(&sent.file)).unwrap();
+    assert_ne!(frozen, before_send, "rendered once more with the sender written out");
+    // Frozen: a change of the source renders nothing; a change through save is refused.
+    std::fs::write(root.join(&sent.markdown), header::write(&out, "Autre chose.")).unwrap();
+    let (_, again) = written::rerender(&mut letters, &sent.id, &ctx).unwrap();
+    assert_eq!(again.pdf, frozen);
+    assert_eq!(std::fs::read(root.join(&sent.file)).unwrap(), frozen);
+    assert!(written::save(&mut letters, &sent.id, &out, "x", &ctx).is_err());
+    // Back to draft: its signature goes.
+    let back = written::back_to_draft(&mut letters, &sent.id).unwrap();
+    assert_eq!(back.state, State::Draft);
+    assert!(back.file.starts_with("letters/draft/Eau/2026/"));
+    assert!(!root.join(format!("{}.sig", back.file)).exists(), "the signature removed");
+    letters.save().unwrap();
+    let listed = crate::letters::Letters::load(&root).unwrap();
+    assert_eq!(listed.get(&letter.id).map(|l| l.markdown.clone()), Some(back.markdown.clone()), "markdown kept in letters.toml");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A source changed by hand is read again: its list fields made anew.
+#[test]
+fn a_source_changed_by_hand_is_read_again() {
+    let (root, mut letters) = letters_in("refresh");
+    let ctx = context(&Invented);
+    let (h, body) = header::parse(EXAMPLE).unwrap().unwrap();
+    let (letter, _) = written::create(&mut letters, h.clone(), &body, "", &ctx).unwrap();
+    assert!(!written::refresh(&mut letters, &letter.id, date(2026, 12, 12)), "unchanged: not read");
+    let mut by_hand = h.clone();
+    by_hand.subject = "Écrit à la main".into();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    std::fs::write(root.join(&letter.markdown), header::write(&by_hand, "Texte changé à la main, plus long que le premier.")).unwrap();
+    assert!(written::refresh(&mut letters, &letter.id, date(2026, 12, 12)));
+    assert_eq!(letters.get(&letter.id).unwrap().reading.why, "Écrit à la main");
+    assert!(letters.text(letters.get(&letter.id).unwrap()).contains("changé à la main"));
+    let _ = std::fs::remove_dir_all(&root);
+}
