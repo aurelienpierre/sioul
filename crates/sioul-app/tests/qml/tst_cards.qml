@@ -1632,6 +1632,24 @@ Item {
             mock.taskSaves = ""
         }
 
+        // A box of a task's notes being written (a quiet line) changes nothing on its row: no
+        // "Saving…" moves the list, its circle stays as it is and can be pressed; not written,
+        // the row says it as a tick's.
+        function test_a_row_says_nothing_while_its_notes_tick_is_written() {
+            const task = { uid: "quiet", title: "Pack for the trip", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: false, has_steps: false }
+            const row = createTemporaryObject(taskRowComponent, root, { task: task, width: 600 })
+            const circle = root.find(row, "taskRowCircle")
+            mock.taskSaves = JSON.stringify({ quiet: { saving: true, settling: false, problem: "", failed: "", to: "", quiet: true } })
+            wait(20)
+            verify(!row.saving, "nothing said for it")
+            compare(root.find(row, "taskRowSaving"), null, "no line made")
+            verify(circle.enabled && !row.done)
+            mock.taskSaves = JSON.stringify({ quiet: { saving: false, settling: false, problem: "Refused.", failed: "check", to: "", quiet: false } })
+            wait(20)
+            compare(root.find(row, "taskRowSaving").text, mock.textWith("task-save-failed-check", "problem", "Refused."))
+            mock.taskSaves = ""
+        }
+
         // A blank profile's new task: its boxes plain, never faded (review F7).
         function test_a_blank_form_s_boxes_are_not_faded() {
             const host = makeHost()
