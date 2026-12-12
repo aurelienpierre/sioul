@@ -1504,7 +1504,7 @@ pub fn from_card(card: &crate::contacts::Contact) -> (Vec<Reach>, Vec<Reach>, Ve
     };
     let reaches = |list: &[crate::contacts::Labeled], kind: &str| list.iter().filter(|l| !l.value.trim().is_empty()).map(|l| Reach { label: word(&l.label, kind), value: l.value.trim().to_string(), ..Reach::default() }).collect::<Vec<_>>();
     let places = card.addresses.iter().filter(|a| !a.value.trim().is_empty()).map(|a| place_from_text(&word(&a.label, "place"), &a.value)).collect();
-    (reaches(&card.phones, "phone"), reaches(&card.emails, "email"), places)
+    (reaches(card.phones.as_slice(), "phone"), reaches(card.emails.as_slice(), "email"), places)
 }
 
 /// The country phone numbers written without one are read in: the one said

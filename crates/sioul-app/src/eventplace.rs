@@ -302,10 +302,10 @@ mod tests {
         let found = household_places(&store, None, "home", &said);
         assert_eq!(found, [("Home · 1 rue de l'Exemple, 75011 Paris".to_string(), "1 rue de l'Exemple, 75011 Paris".to_string())]);
         assert_eq!(household_places(&store, None, "atelier", &said).len(), 1, "a label of your own");
-        assert_eq!(household_places(&store, None, "ecole", &said), [], "not in your own agenda");
-        let school = household_places(&store, Some(&lea), "ÉCOLE", &said);
+        assert_eq!(household_places(&store, None, "ecole", &said), Vec::<(String, String)>::new(), "not in your own agenda");
+        let school = household_places(&store, Some(lea.as_str()), "ÉCOLE", &said);
         assert_eq!(school, [("Léa · School · 3 rue de l'École, 75011 Paris".to_string(), "3 rue de l'École, 75011 Paris".to_string())], "accents aside");
-        assert_eq!(household_places(&store, Some(&lea), "paris", &said).len(), 3, "yours first, then Léa's");
-        assert_eq!(household_places(&store, Some(&lea), "p", &said), [], "two characters at least");
+        assert_eq!(household_places(&store, Some(lea.as_str()), "paris", &said).len(), 3, "yours first, then Léa's");
+        assert_eq!(household_places(&store, Some(lea.as_str()), "p", &said), Vec::<(String, String)>::new(), "two characters at least");
     }
 }
