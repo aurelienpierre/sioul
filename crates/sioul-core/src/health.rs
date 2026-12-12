@@ -1267,11 +1267,12 @@ pub struct Errand {
     pub title: String,
 }
 
-/// What tells the task of an errand, in each language Sioul writes: the
-/// category it is given ("health", « santé »), and its title's words around
-/// the prescription's ("Pharmacy: …", "Doctor: renew the prescription for …").
+/// What an errand's task is titled, in each language Sioul writes: its
+/// title's words around the prescription's ("Pharmacy: …", "Doctor: renew
+/// the prescription for …"). Only what the agenda calls an errand by
+/// (`errand_kind_of_title`): what makes a task an errand is Sioul's own mark
+/// on it or the record (`is_errand`), never a word.
 struct ErrandWords {
-    categories: Vec<String>,
     /// The words around a prescription's title in an errand's title, and which errand they make.
     titles: Vec<(String, String, ErrandKind)>,
 }
@@ -1281,10 +1282,9 @@ fn errand_words() -> &'static ErrandWords {
     WORDS.get_or_init(|| {
         // Where the prescription's title goes: a character no title holds.
         const MARK: &str = "\u{1}";
-        let mut words = ErrandWords { categories: Vec::new(), titles: Vec::new() };
+        let mut words = ErrandWords { titles: Vec::new() };
         for (language, _) in crate::i18n::LANGUAGES {
             let tr = crate::i18n::Translator::new(language);
-            words.categories.push(tr.text("health-category", None).trim().to_lowercase());
             for (id, kind) in [("health-errand-refill", ErrandKind::Refill), ("health-errand-renew", ErrandKind::Renew)] {
                 let mut args = crate::i18n::args();
                 args.set("title", MARK);
@@ -1298,39 +1298,66 @@ fn errand_words() -> &'static ErrandWords {
     })
 }
 
-/// Whether a task is a pharmacy or renewal errand (`Health::errands`):
-/// health, which never reaches an AI agent (docs/mcp.md). Known by the
-/// category it was made with, in any language Sioul writes; by its UID among
-/// the errands' tasks the record keeps (`recorded`: `HealthState::errand_uids`);
-/// or by its title, one Sioul gives an errand in any language: a list that
-/// keeps no category (Google Tasks) still keeps the title.
-pub fn is_errand(task: &crate::tasks::Task, recorded: &std::collections::BTreeSet<String>) -> bool {
-    if recorded.contains(&task.uid) {
-        return true;
+/// The mark Sioul writes on the task it makes for an errand:
+/// `X-SIOUL-ERRAND:REFILL` or `X-SIOUL-ERRAND:RENEW`. It travels with the
+/// task to every device and server that keeps a task's own lines (CalDAV,
+/// the files of a local list), so that a device whose record is lost still
+/// knows the errand (docs/health.md, "Errands").
+pub const ERRAND: &str = "X-SIOUL-ERRAND";
+
+/// The mark's line for an errand of this kind ("refill", "renew").
+pub fn errand_line(kind: &str) -> String {
+    format!("{ERRAND}:{}", kind.trim().to_ascii_uppercase())
+}
+
+/// The kind a mark's value says, as a task keeps it ("refill", "renew");
+/// another value, from a later Sioul, still marks an errand: "refill" then,
+/// the plainer of the two.
+pub fn errand_marker_of(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "" => String::new(),
+        "renew" => "renew".into(),
+        _ => "refill".into(),
     }
-    reads_as_errand(&task.categories, &task.title)
 }
 
-/// Whether a thing's categories or title read as an errand's, in any
-/// language Sioul writes (`is_errand` without the record): what a rule sees
-/// of a task or an event (`wiring::objects::Item`), where an AI agent's rule
-/// never acts (`wiring::Engine::agent_reaches`).
-pub fn reads_as_errand(categories: &[String], title: &str) -> bool {
-    let words = errand_words();
-    categories.iter().any(|c| words.categories.contains(&c.trim().to_lowercase())) || is_errand_title(title)
+/// A form's or a tool's word for the mark (`TaskEdit::errand`): "refill" or
+/// "renew" sets it, "" or "none" takes it away; another word changes nothing.
+pub fn errand_edit_of(word: &str) -> Option<String> {
+    match word.trim().to_ascii_lowercase().as_str() {
+        "refill" => Some("refill".into()),
+        "renew" => Some("renew".into()),
+        "" | "none" => Some(String::new()),
+        _ => None,
+    }
 }
 
-/// Whether a title is one Sioul gives an errand, in any language it writes
-/// ("Pharmacy: …", "Doctor: renew the prescription for …"): an errand's
-/// task, its time block (titled as its task) or the appointment it was made
-/// (`consent::Consent::keep_errands`; review of 36002ea, can-wait 7 and 8).
-pub fn is_errand_title(title: &str) -> bool {
-    errand_kind_of_title(title).is_some()
+impl ErrandKind {
+    /// Its word in the mark and in a task's `errand` ("refill", "renew").
+    pub fn word(self) -> &'static str {
+        match self {
+            ErrandKind::Refill => "refill",
+            ErrandKind::Renew => "renew",
+        }
+    }
 }
 
-/// Which errand a title is (`is_errand_title`): a pharmacy's or a
-/// renewal's; what the agenda names it by, never by its prescription (the
-/// unified agenda, decision 7).
+/// Whether a task is a pharmacy or renewal errand Sioul made
+/// (`Health::errands`): by Sioul's own mark on it (`ERRAND`, `Task::errand`)
+/// or by its UID among the errands' tasks the record keeps (`recorded`:
+/// `HealthState::errand_uids`, which also holds the ids a list that keeps no
+/// line of Sioul's gave them: Google Tasks). Never by a category nor a title:
+/// a task the person tags "health" or titles "Pharmacy: …" is their own task,
+/// named by its own title and treated as any other (12 December 2026).
+pub fn is_errand(task: &crate::tasks::Task, recorded: &std::collections::BTreeSet<String>) -> bool {
+    !task.errand.is_empty() || recorded.contains(&task.uid)
+}
+
+/// Which errand a title is, in any language Sioul writes ("Pharmacy: …",
+/// "Doctor: renew the prescription for …"): a pharmacy's or a renewal's;
+/// what the agenda names an errand's things by, never by its prescription
+/// (the unified agenda, decision 7). Read only for what is already an
+/// errand (`is_errand`): a title never makes one.
 pub fn errand_kind_of_title(title: &str) -> Option<ErrandKind> {
     let title = title.trim();
     // Anywhere in the title: after "Prepare: " (a task on its appointment),
@@ -2182,12 +2209,14 @@ mod tests {
         assert_eq!(errands, vec![(ErrandKind::Refill, "2026-10-27".to_string()), (ErrandKind::Renew, "2026-12-17".to_string())]);
     }
 
-    /// An errand is health wherever it went (docs/mcp.md): known by its
-    /// category in either language, by the record's UID alone, or by Sioul's
-    /// own title in either language (a Google list keeps no category); a task
-    /// of your own about a pharmacy is not one.
+    /// An errand is known by what Sioul wrote when it made it: its own mark
+    /// on the task (`ERRAND`) or the record's UID (which holds a Google
+    /// list's id too). Never by a word: a task the person tags "health" or
+    /// « Santé », or titles as Sioul titles an errand, is their own task
+    /// (regression of 12 December 2026: a letter to a health insurer, tagged
+    /// "health", showed in the day planner as "Pharmacy").
     #[test]
-    fn an_errand_is_known_by_its_category_its_record_or_its_title() {
+    fn an_errand_is_known_by_its_mark_or_its_record_never_by_a_word() {
         use crate::tasks::Task;
         let titled = |language: &str, id: &str| {
             let mut args = crate::i18n::args();
@@ -2195,19 +2224,25 @@ mod tests {
             crate::i18n::Translator::new(language).text(id, Some(&args))
         };
         let task = |uid: &str, title: &str, categories: &[&str]| Task { uid: uid.into(), title: title.into(), categories: categories.iter().map(|c| c.to_string()).collect(), ..Task::default() };
-        let recorded: std::collections::BTreeSet<String> = ["renamed".to_string()].into();
-        for errand in [
-            task("fr", "Aller chercher la boîte", &["Santé"]),
-            task("en", "Fetch the box", &["health"]),
-            task("renamed", "Collect the order", &[]),
-            task("google-en", &titled("en", "health-errand-refill"), &[]),
-            task("google-fr", &titled("fr", "health-errand-renew"), &[]),
-        ] {
+        let marked = |uid: &str, kind: &str| Task { errand: kind.into(), ..task(uid, "Collect the order", &[]) };
+        let recorded: std::collections::BTreeSet<String> = ["renamed".to_string(), "google-1".to_string()].into();
+        for errand in [marked("refill", "refill"), marked("renew", "renew"), task("renamed", "Collect the order", &[]), task("google-1", "Anything", &[])] {
             assert!(is_errand(&errand, &recorded), "{errand:?}");
         }
-        for own in [task("call", "Call the pharmacy", &[]), task("bread", "Buy bread", &["shopping"]), task("bare", "Pharmacy:", &[])] {
+        for own in [
+            task("insurer", "Send the letter to the health insurer", &["health"]),
+            task("fr", "Écrire à la mutuelle", &["Santé"]),
+            task("typed-en", &titled("en", "health-errand-refill"), &[]),
+            task("typed-fr", &titled("fr", "health-errand-renew"), &["santé"]),
+            task("call", "Call the pharmacy", &[]),
+            task("bread", "Buy bread", &["shopping"]),
+        ] {
             assert!(!is_errand(&own, &recorded), "{own:?}");
         }
+        // The mark's words: read whatever their case, written in capitals.
+        assert_eq!(errand_line("renew"), "X-SIOUL-ERRAND:RENEW");
+        assert_eq!((errand_marker_of("RENEW"), errand_marker_of(" refill "), errand_marker_of("LATER-KIND"), errand_marker_of("")), ("renew".into(), "refill".into(), "refill".into(), String::new()));
+        assert_eq!((errand_edit_of("Renew"), errand_edit_of("none"), errand_edit_of(""), errand_edit_of("health")), (Some("renew".into()), Some(String::new()), Some(String::new()), None));
         // The record's UIDs alone: its keys (they name prescriptions) and its marks are not kept.
         let dir = std::env::temp_dir().join(format!("sioul-errand-uids-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

@@ -745,8 +745,7 @@ pub fn blocks(events: &[Occurrence], availability: &Availability, words: &Words,
 /// word (research §6.3): a child's event of the health or dentist kind
 /// (`holders::kind_of`, as `consent::Consent::keep_agendas` reads it), your
 /// stand-in of one (`stands_for`), an errand's time block or appointment
-/// (its task among `errands`: `errand_tasks`; a title Sioul gives an errand,
-/// `health::is_errand_title`).
+/// (its task among `errands`: `errand_tasks`), never by a title.
 pub fn health_events(events: &[Occurrence], errands: &BTreeSet<String>) -> BTreeSet<String> {
     let mut read: BTreeMap<&str, bool> = BTreeMap::new();
     let mut child_health: BTreeSet<String> = BTreeSet::new();
@@ -760,7 +759,7 @@ pub fn health_events(events: &[Occurrence], errands: &BTreeSet<String>) -> BTree
     }
     let mut out = child_health.clone();
     for event in events {
-        let errand = (!event.task.is_empty() && errands.contains(&event.task)) || crate::health::is_errand_title(&event.summary);
+        let errand = !event.task.is_empty() && errands.contains(&event.task);
         if errand || (!event.stands_for.is_empty() && child_health.contains(&event.stands_for)) {
             out.insert(event.uid.clone());
         }

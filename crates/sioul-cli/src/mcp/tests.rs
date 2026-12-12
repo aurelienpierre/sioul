@@ -428,7 +428,7 @@ fn health_fixture(store: &Path) {
     std::fs::write(
         &state,
         format!(
-            "[taken]\n\"quillaine@1790000000\" = 1790000000\n\n[errands]\n\"refill:brackenwort:2026-10-27\" = \"errand-recorded\"\n\"refill:brackenwort:2026-10-20\" = \"errand-gone\"\n\"renew:brackenwort:2027-01-01\" = \"phone-uid-1\"\n\"renew:brackenwort:2027-01-01{}\" = \"google-renamed\"\n",
+            "[taken]\n\"quillaine@1790000000\" = 1790000000\n\n[errands]\n\"refill:brackenwort:2026-10-27\" = \"errand-recorded\"\n\"refill:brackenwort:2026-11-03\" = \"errand-appointment\"\n\"refill:brackenwort:2026-11-10\" = \"errand-today\"\n\"refill:brackenwort:2026-10-20\" = \"errand-gone\"\n\"renew:brackenwort:2027-01-01\" = \"phone-uid-1\"\n\"renew:brackenwort:2027-01-01{}\" = \"google-renamed\"\n",
             sioul_core::health::ELSEWHERE
         ),
     )
@@ -441,9 +441,10 @@ fn health_fixture(store: &Path) {
         sioul_core::i18n::Translator::new("en").text("health-errand-refill", Some(&args))
     };
     for (uid, edit) in [
-        ("errand-category", TaskEdit { title: "Ask about Ferngale".into(), categories: vec!["santé".into()], estimate: 30, ..TaskEdit::default() }),
+        // Errands Sioul made carry its mark (`health::ERRAND`); a category or a title alone makes none.
+        ("errand-category", TaskEdit { title: "Ask about Ferngale".into(), categories: vec!["santé".into()], estimate: 30, errand: Some("refill".into()), ..TaskEdit::default() }),
         ("errand-recorded", TaskEdit { title: "Collect the Wyrmroot order".into(), estimate: 30, ..TaskEdit::default() }),
-        ("errand-title", TaskEdit { title: pharmacy.clone(), estimate: 30, ..TaskEdit::default() }),
+        ("errand-title", TaskEdit { title: pharmacy.clone(), estimate: 30, errand: Some("refill".into()), ..TaskEdit::default() }),
         ("errand-step", TaskEdit { title: "Bring the Ferngale card".into(), parent: "errand-category".into(), estimate: 5, ..TaskEdit::default() }),
     ] {
         vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
@@ -480,14 +481,16 @@ fn health_fixture(store: &Path) {
         ("google-renamed", TaskEdit { title: "Pick up the Wyrmroot order at Lafayette".into(), estimate: 15, ..TaskEdit::default() }),
         // Your own task, an errand as its step.
         ("saturday", TaskEdit { title: "Saturday errands".into(), estimate: 60, ..TaskEdit::default() }),
-        ("errand-in-saturday", TaskEdit { title: "Ask about Ferngale at the counter".into(), categories: vec!["health".into()], parent: "saturday".into(), estimate: 10, ..TaskEdit::default() }),
+        ("errand-in-saturday", TaskEdit { title: "Ask about Ferngale at the counter".into(), categories: vec!["health".into()], parent: "saturday".into(), estimate: 10, errand: Some("refill".into()), ..TaskEdit::default() }),
+        // A task of the person's own, tagged "health": an ordinary task (12 December 2026).
+        ("insurer-letter", TaskEdit { title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], estimate: 10, ..TaskEdit::default() }),
         // A task of yours waiting after the errand done this week.
         ("receipt-wait", TaskEdit { title: "Send the receipt to the mutuelle".into(), estimate: 10, ..TaskEdit::default() }),
     ] {
         vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
     }
     // An errand done this week, the wait after it written in it (it comes first: RFC 9253 §4).
-    let done = tasks::new_task(&TaskEdit { title: renew, estimate: 30, ..TaskEdit::default() }, "errand-done", &zone, &now).unwrap();
+    let done = tasks::new_task(&TaskEdit { title: renew, estimate: 30, errand: Some("renew".into()), ..TaskEdit::default() }, "errand-done", &zone, &now).unwrap();
     let done = tasks::set_status(&done, tasks::Status::Completed, &zone, &now).unwrap();
     let done = tasks::completed_at(&done, &now.checked_sub(jiff::Span::new().hours(20)).unwrap()).unwrap();
     let done = tasks::set_gap(&done, "receipt-wait", tasks::Gap::minutes(1), &now).unwrap();
@@ -2203,6 +2206,11 @@ fn health_never_reaches_an_agent() {
             panic!("{tool} holds {word}: {refused}");
         }
     }
+    // A task the person tagged "health" is theirs, open to agents as any other
+    // (a_task_tagged_health_is_not_an_errand, 12 December 2026).
+    assert!(text(&list).contains("Send the letter to the health insurer"), "{list}");
+    let own = call(&mut server, "get_task", json!({ "task": "sioul:task/insurer-letter" }));
+    assert!(own["isError"] != true && text(&own).contains("health insurer"), "{own}");
     let _ = (home, zone);
 }
 

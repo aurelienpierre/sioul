@@ -5389,7 +5389,9 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             continue;
         }
         let title = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
-        let edit = TaskEdit { title, start: errand.day.to_string(), categories: vec![tr().text("health-category", None)], estimate: 30, ..TaskEdit::default() };
+        // Sioul's own mark makes it an errand on every device (`health::ERRAND`); its
+        // category is a plain category the person may change, which means nothing to Sioul.
+        let edit = TaskEdit { title, start: errand.day.to_string(), categories: vec![tr().text("health-category", None)], estimate: 30, errand: Some(errand.kind.word().to_string()), ..TaskEdit::default() };
         let task = match &target {
             Some(list) => work::create_task(qt, shared, &edit, list),
             None => work::no_list(),

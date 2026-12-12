@@ -281,7 +281,9 @@ fn an_agents_rule_acts_only_on_what_agents_may_see() {
     let items = vec![
         task("t-rent", "Pay the rent", "REFID:housing\r\n"),
         task("t-both", "Sign the lease", "REFID:housing\r\nREFID:taxes\r\n"),
-        task("t-errand", "Call about the boiler", "CATEGORIES:health\r\nREFID:housing\r\n"),
+        task("t-errand", "Call about the boiler", "X-SIOUL-ERRAND:REFILL\r\nREFID:housing\r\n"),
+        // The person's own task tagged "health": an ordinary task, which rules act on (12 December 2026).
+        task("t-tagged", "Write to the health insurer", "CATEGORIES:health\r\nREFID:housing\r\n"),
     ];
     assert_eq!(items[1].projects.len(), 2, "{:?}", items[1].projects);
     let ran = |by: &str| {
@@ -300,7 +302,7 @@ fn an_agents_rule_acts_only_on_what_agents_may_see() {
         objects.sort();
         objects
     };
-    assert_eq!(ran(""), ["sioul:task/t-both", "sioul:task/t-errand", "sioul:task/t-rent"], "the person's rule: every task its condition holds for");
-    assert_eq!(ran(crate::wiring::store::BY_AGENT), ["sioul:task/t-rent"], "an agent's rule: never a closed project's task, never health");
+    assert_eq!(ran(""), ["sioul:task/t-both", "sioul:task/t-errand", "sioul:task/t-rent", "sioul:task/t-tagged"], "the person's rule: every task its condition holds for");
+    assert_eq!(ran(crate::wiring::store::BY_AGENT), ["sioul:task/t-rent", "sioul:task/t-tagged"], "an agent's rule: never a closed project's task, never an errand Sioul made");
     let _ = std::fs::remove_dir_all(&dir);
 }

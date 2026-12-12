@@ -389,6 +389,12 @@ pub struct Task {
     /// A task to resupply: the supply's id (`supplies::RESUPPLY`); "" for none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub resupply: String,
+    /// A pharmacy or renewal errand Sioul made for a prescription: its kind,
+    /// "refill" or "renew", as Sioul marked it (`health::ERRAND`); "" for
+    /// any other task, whatever its categories or its title say
+    /// (`health::is_errand`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub errand: String,
     /// Where a task a route made came from: its message's address
     /// (`routetasks::ORIGIN`, `mid:<Message-ID>`); "" for none.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -849,6 +855,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.supplies_used.extend(crate::supplies::use_of(line));
             }
             crate::supplies::RESUPPLY => task.resupply = value.trim().to_string(),
+            crate::health::ERRAND => task.errand = crate::health::errand_marker_of(value),
             crate::routetasks::ORIGIN => task.origin = lines::unescape(value.trim()),
             crate::anchors::ANCHOR => task.after = value.trim().eq_ignore_ascii_case("AFTER"),
             crate::pairs::SET_ASIDE => {
@@ -989,6 +996,12 @@ pub struct TaskEdit {
     /// The supplies it plans to use, a line each (`supplies::PLANNED`).
     #[serde(default)]
     pub supplies: Vec<crate::supplies::Use>,
+    /// A health errand's mark (`Task::errand`, `health::ERRAND`): "refill" or
+    /// "renew" sets it, "" takes it away, and none (left out) keeps what the
+    /// task has, so that a form or a tool that does not know the field never
+    /// takes the mark away by leaving it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub errand: Option<String>,
 }
 
 impl TaskEdit {
@@ -1069,6 +1082,7 @@ impl TaskEdit {
             wait_months: BTreeMap::new(),
             sort_order: None,
             supplies: task.supplies.clone(),
+            errand: Some(task.errand.clone()),
         }
     }
 
@@ -1114,6 +1128,8 @@ impl TaskEdit {
             projects: unique(self.projects.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty())),
             repeat: self.repeat.trim().to_lowercase(),
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
+            // A word it does not know leaves the mark as it is.
+            errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
             ..self.clone()
         }
     }
@@ -1329,6 +1345,7 @@ struct Changed {
     demands: bool,
     repeat: bool,
     supplies: bool,
+    errand: bool,
 }
 
 impl Changed {
@@ -1355,10 +1372,12 @@ impl Changed {
             demands: old.demands != new.demands,
             repeat: old.repeat != new.repeat,
             supplies: old.supplies != new.supplies,
+            // Left out, the mark stays (`TaskEdit::errand`).
+            errand: new.errand.is_some() && new.errand != old.errand,
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, supplies: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, supplies: true, errand: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -1382,6 +1401,7 @@ impl Changed {
             crate::demands::COST | crate::demands::GAIN => self.demands,
             "RRULE" => self.repeat,
             crate::supplies::PLANNED => self.supplies,
+            crate::health::ERRAND => self.errand,
             _ => false,
         }
     }
@@ -1459,6 +1479,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.supplies {
         out.extend(edit.supplies.iter().map(|u| crate::supplies::use_line(crate::supplies::PLANNED, u)));
+    }
+    if changed.errand && let Some(kind) = edit.errand.as_deref().filter(|k| !k.is_empty()) {
+        out.push(crate::health::errand_line(kind));
     }
     Ok(out)
 }
@@ -1546,6 +1569,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     // How it went is written by `set_felt` only, never by the form; its place by `set_sequence`.
     edit.felt = old.felt;
     edit.sort_order = None;
+    // A health errand's mark left out of the edit stays as the file has it.
+    if edit.errand.is_none() {
+        edit.errand = old.errand.clone();
+    }
     if old == edit && used.is_none() {
         return Ok(text.to_string());
     }
@@ -1813,6 +1840,38 @@ mod tests {
         for c in [events, both, tasks] {
             let _ = std::fs::remove_dir_all(&c.dir);
         }
+    }
+
+    /// An errand Sioul made carries its own mark (`health::ERRAND`), so that
+    /// a device whose record of errands is lost, or another device, still
+    /// knows it: the mark is read back, kept by a form or a tool that leaves
+    /// the field out, changed or taken away only when said (12 December 2026).
+    #[test]
+    fn an_errand_sioul_made_stays_an_errand_after_a_lost_record() {
+        let (zone, now) = (TimeZone::UTC, Zoned::now());
+        let made = new_task(&TaskEdit { title: "Pharmacy: Example medicine".into(), categories: vec!["health".into()], errand: Some("refill".into()), ..TaskEdit::default() }, "errand-1", &zone, &now).unwrap();
+        assert!(made.contains("X-SIOUL-ERRAND:REFILL"), "{made}");
+        let task = task_of_text(&made, &zone).unwrap();
+        assert_eq!(task.errand, "refill");
+        let lost = std::collections::BTreeSet::new();
+        assert!(crate::health::is_errand(&task, &lost), "no record: the mark tells");
+        // Renamed and its category taken away by the person: still the errand Sioul made.
+        let renamed = apply(&made, &TaskEdit { title: "Collect the order".into(), categories: Vec::new(), errand: None, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        let task = task_of_text(&renamed, &zone).unwrap();
+        assert!(crate::health::is_errand(&task, &lost) && task.title == "Collect the order", "{renamed}");
+        // A form that knows nothing of the field leaves the mark as it was.
+        let form: TaskEdit = serde_json::from_str(r#"{"title": "Collect the order today"}"#).unwrap();
+        let kept = apply(&renamed, &TaskEdit { errand: form.errand.clone(), title: form.title.clone(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&kept, &zone).unwrap().errand, "refill", "{kept}");
+        // Said: changed, then taken away.
+        let renew = apply(&kept, &TaskEdit { errand: Some("renew".into()), ..TaskEdit::of(&task_of_text(&kept, &zone).unwrap()) }, &zone, &now).unwrap();
+        assert!(renew.contains("X-SIOUL-ERRAND:RENEW") && !renew.contains("X-SIOUL-ERRAND:REFILL"), "{renew}");
+        let plain = apply(&renew, &TaskEdit { errand: Some(String::new()), ..TaskEdit::of(&task_of_text(&renew, &zone).unwrap()) }, &zone, &now).unwrap();
+        let task = task_of_text(&plain, &zone).unwrap();
+        assert!(!plain.contains("X-SIOUL-ERRAND") && !crate::health::is_errand(&task, &lost), "{plain}");
+        // A task the person tags "health" is never marked.
+        let own = new_task(&TaskEdit { title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], ..TaskEdit::default() }, "own-1", &zone, &now).unwrap();
+        assert!(!own.contains("X-SIOUL-ERRAND") && !crate::health::is_errand(&task_of_text(&own, &zone).unwrap(), &lost), "{own}");
     }
 
     #[test]

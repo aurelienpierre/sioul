@@ -71,6 +71,9 @@ pub struct Item {
     /// An event that comes back, or cancelled; a task set aside (cancelled).
     pub recurring: bool,
     pub cancelled: bool,
+    /// A task Sioul made for a health errand, by its own mark
+    /// (`health::ERRAND`); never by a category or a title.
+    pub errand: bool,
     /// Every field its declaration names, by the field's id, as words: what
     /// a condition reads (`holds`). A flag is `["yes"]` when it holds, absent otherwise.
     pub fields: BTreeMap<&'static str, Vec<String>>,
@@ -167,6 +170,7 @@ pub fn of_task(task: &Task) -> Item {
         open: matches!(task.status, Status::NeedsAction | Status::InProcess),
         due: task.due.get(..10).and_then(|d| d.parse().ok()),
         cancelled: task.status == Status::Cancelled,
+        errand: !task.errand.is_empty(),
         fields,
         memo,
         ..Item::default()
@@ -256,7 +260,7 @@ pub fn tasks_here() -> Vec<Item> {
     steps_counted(&tasks)
 }
 
-/// The UIDs of the errands' tasks health's record keeps (none when it does not read: the titles and categories still tell).
+/// The UIDs of the errands' tasks health's record keeps (none when it does not read: Sioul's mark on each still tells).
 pub fn recorded_errands() -> BTreeSet<String> {
     crate::health::HealthState::errand_uids(&crate::health::HealthState::default_path()).unwrap_or_default()
 }
@@ -277,10 +281,10 @@ pub fn errands(tasks: &[Task], recorded: &BTreeSet<String>) -> BTreeSet<String> 
     }
 }
 
-/// Whether an appointment is health's: titled as Sioul titles an errand,
-/// the record's, or tied to an errand's task (`errands`).
+/// Whether an appointment is health's: the record's, or tied to an
+/// errand's task (`errands`); never by its title.
 pub fn errand_event(event: &EventRef, errands: &BTreeSet<String>) -> bool {
-    crate::health::is_errand_title(&event.summary) || errands.contains(&event.uid) || event.related.iter().any(|r| errands.contains(&r.uid))
+    errands.contains(&event.uid) || event.related.iter().any(|r| errands.contains(&r.uid))
 }
 
 /// Tasks as rules read them, with their steps counted among `tasks`.

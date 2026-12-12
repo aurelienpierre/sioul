@@ -391,17 +391,26 @@ fn a_refusal_leaves_every_target_as_it_was() {
 }
 
 /// Health's errands, their steps and their appointments are never read by
-/// a rule: no condition, no notice quoting them, no change.
+/// a rule: no condition, no notice quoting them, no change. An errand is
+/// the task Sioul marked (`health::ERRAND`), never a task tagged "health"
+/// nor one titled as an errand (a_task_tagged_health_is_not_an_errand, 12
+/// December 2026): those are the person's own, which rules act on.
 #[test]
 fn health_s_errands_are_no_rule_s() {
     let zone = jiff::tz::TimeZone::UTC;
-    let errand = crate::tasks::task_of_text(&TASK.replace("t-forms", "t-pharmacy").replace("SUMMARY:Send the tax forms", "SUMMARY:Pharmacy: Examplamine\r\nCATEGORIES:health"), &zone).unwrap();
+    let errand = crate::tasks::task_of_text(&TASK.replace("t-forms", "t-pharmacy").replace("SUMMARY:Send the tax forms", "SUMMARY:Pharmacy: Examplamine\r\nX-SIOUL-ERRAND:REFILL"), &zone).unwrap();
     let step = crate::tasks::task_of_text(&TASK.replace("t-forms", "t-step").replace("SUMMARY:Send the tax forms", "SUMMARY:Find the card\r\nRELATED-TO;RELTYPE=PARENT:t-pharmacy"), &zone).unwrap();
+    let tagged = crate::tasks::task_of_text(&TASK.replace("t-forms", "t-insurer").replace("SUMMARY:Send the tax forms", "SUMMARY:Send the letter to the health insurer\r\nCATEGORIES:health"), &zone).unwrap();
+    let typed = crate::tasks::task_of_text(&TASK.replace("t-forms", "t-typed").replace("SUMMARY:Send the tax forms", "SUMMARY:Pharmacy: Examplamine"), &zone).unwrap();
     let plain = crate::tasks::task_of_text(TASK, &zone).unwrap();
-    let health = objects::errands(&[errand, step, plain], &Default::default());
+    let health = objects::errands(&[errand, step, tagged.clone(), typed, plain], &Default::default());
     assert_eq!(health.iter().map(String::as_str).collect::<Vec<_>>(), ["t-pharmacy", "t-step"]);
-    let visit = crate::agenda::event_ref(&MEETING.replace("SUMMARY:Board meeting", "SUMMARY:Doctor: renew the prescription for Examplamine"), "/cal/e-board.ics", &zone).unwrap();
-    assert!(objects::errand_event(&visit, &health));
+    // A rule's item: the mark alone makes an errand; a task tagged "health" is an ordinary item.
+    assert!(!objects::of_task(&tagged).errand);
+    let visit = crate::agenda::event_ref(&MEETING.replace("SUMMARY:Board meeting", "SUMMARY:Doctor: renew the prescription for Examplamine\r\nRELATED-TO:t-pharmacy"), "/cal/e-board.ics", &zone).unwrap();
+    assert!(objects::errand_event(&visit, &health), "tied to the errand");
+    let titled = crate::agenda::event_ref(&MEETING.replace("SUMMARY:Board meeting", "SUMMARY:Doctor: renew the prescription for Examplamine"), "/cal/e-board.ics", &zone).unwrap();
+    assert!(!objects::errand_event(&titled, &health), "a title alone is the person's own");
     assert!(!objects::errand_event(&crate::agenda::event_ref(MEETING, "/cal/e-board.ics", &zone).unwrap(), &health));
 }
 
