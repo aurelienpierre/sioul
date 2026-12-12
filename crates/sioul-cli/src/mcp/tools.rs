@@ -946,6 +946,24 @@ pub const TOOLS: &[Tool] = &[
         run: super::settings::hours,
     },
     Tool {
+        name: "meal_now",
+        title: "I'm eating now",
+        description: "Starts a meal now, as the person's “I'm eating now” button does: the meal nearest in time, or the one named, for its usual length, whatever the clock says (past its time, or said “Not today”); it replaces that day's meal, never adds one, and changes that day's meals in Sioul, said in Sioul's window with Undo. `end` ends the meal going on (“I've finished”). ONLY when the person said so to you (“je mange maintenant”, “I'm eating now”, “j'ai fini”): never on your own, never to make room for something else. `now` says which meal goes on.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["start", "end"], "description": "start: a meal now; end: the meal going on ends now." },
+                    "meal": { "type": "string", "description": "For start: breakfast, lunch or dinner, or a key `now` gives; none for the meal nearest in time." }
+                }),
+                &["action"],
+            )
+        },
+        run: super::settings::meal_now,
+    },
+    Tool {
         name: "agenda_settings",
         title: "An agenda's settings",
         description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time; or sets one of those for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",

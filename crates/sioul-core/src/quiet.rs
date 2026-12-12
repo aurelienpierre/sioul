@@ -506,7 +506,8 @@ fn earliest(a: Option<Zoned>, b: Option<Zoned>) -> Option<Zoned> {
 }
 
 /// What now is for, and until when (docs/areas.md): sleep first (the night
-/// from winding down to waking, a nap), then meals, then the hours:
+/// from winding down to waking, a nap), then a meal started by hand ("I'm
+/// eating now"), then "Work now" and Free time, then meals, then the hours:
 /// "Done for today" is leisure, "A little longer" and "Work now" are work,
 /// time off is leisure, then working and admin hours; every other time is
 /// leisure. No working or admin hours at all: everything comes (`Time::Any`),
@@ -534,6 +535,11 @@ pub fn mode(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
             Reason::Sleep
         };
         return Mode { quiet: true, time: Time::Sleep, week, reason, until: at(block.end), back: back_after(block.end), label: String::new(), here: Here::default() };
+    }
+    // A meal started by hand ("I'm eating now"): the meal, over "Work now" and Free time,
+    // pressed after them; sleep comes first.
+    if let Some(block) = blocks.kept.iter().find(|k| k.kind == "meal" && k.taken && k.start <= stamp && stamp < k.end) {
+        return Mode { quiet: true, time: Time::Meals, week, reason: Reason::Meal, until: at(block.end), back: back_after(block.end), label: String::new(), here: Here::default() };
     }
     // "Work now": work at once, over Free time, a meal, leisure or admin, until its end; sleep comes first.
     if let Some(until) = overrides.work_now.filter(|w| *w > stamp) {
@@ -851,6 +857,40 @@ mod tests {
             let said = tr.text(id, Some(&args));
             assert!(said.contains(end) && !said.contains("Marrowbake") && !said.contains("Dozewell"), "{said}");
         }
+    }
+
+    /// "I'm eating now" (12 December 2026): a lunch started by hand at 15:10,
+    /// long after its time, is what now is for until 15:40, over "Work now"
+    /// and Free time pressed before it, which come back after it; a pause and
+    /// sleep still come first. A usual meal still gives way to "Work now".
+    #[test]
+    fn a_meal_started_by_hand_comes_before_work_now_and_free_time() {
+        let friday = |time: &str| at(&format!("2026-10-02T{time}[Europe/Paris]"));
+        let pressed = friday("15:10");
+        let mut days = Days::default();
+        let now = crate::needs::DayEdit { key: "meal:1".into(), action: "now".into(), ..crate::needs::DayEdit::default() };
+        assert_eq!(health().change_day(&mut days, pressed.date(), &now, &pressed, &[]), Ok(()));
+        let mode_at = |time: &str, overrides: &Overrides| {
+            let now = friday(time);
+            mode(&week(), &crate::vacations::DaysOff::default(), overrides, &Blocks::of(&health(), &days, &[], &now), &now)
+        };
+        let none = Overrides::default();
+        let m = mode_at("15:15", &none);
+        assert_eq!((m.time, m.reason.clone(), m.quiet), (Time::Meals, Reason::Meal, true));
+        assert_eq!((m.until.unwrap().datetime().to_string(), m.back.unwrap().datetime().to_string()), ("2026-10-02T15:40:00".into(), "2026-10-02T15:40:00".into()));
+        assert_eq!(mode_at("15:45", &none).reason, Reason::Working, "work again after it");
+        assert_eq!(mode_at("12:30", &none).reason, Reason::Working, "its usual time is work's now");
+        let work_now = Overrides { work_now: Some(friday("23:59").timestamp().as_second()), ..Overrides::default() };
+        assert_eq!(mode_at("15:15", &work_now).reason, Reason::Meal, "over Work now");
+        assert_eq!(mode_at("15:45", &work_now).reason, Reason::WorkNow, "Work now again after it");
+        let free = Overrides { free_since: Some(friday("15:00").timestamp().as_second()), ..Overrides::default() };
+        assert_eq!(mode_at("15:15", &free).reason, Reason::Meal, "over Free time");
+        assert_eq!(mode_at("15:45", &free).reason, Reason::FreeTime, "Free time again after it");
+        let paused = Overrides { paused_since: Some(friday("15:00").timestamp().as_second()), ..Overrides::default() };
+        assert_eq!(mode_at("15:15", &paused).reason, Reason::Paused, "the pause first");
+        // A usual dinner, not started by hand, still gives way to Work now.
+        assert_eq!(mode_at("19:40", &work_now).reason, Reason::WorkNow);
+        assert_eq!(mode_at("19:40", &none).reason, Reason::Meal);
     }
 
     #[test]

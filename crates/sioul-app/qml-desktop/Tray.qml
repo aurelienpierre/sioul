@@ -117,6 +117,20 @@ Platform.SystemTrayIcon {
             text: tray.sioul.text("review-close-night")
             onTriggered: tray.window.reviewFromTray("night")
         }
+        // "I'm eating now" (docs/health.md), as the status line's button: the nearest meal
+        // starts now; while one goes on, "I've finished".
+        Platform.MenuItem {
+            objectName: "trayMealNow"
+            readonly property var meal: tray.window.moment && tray.window.moment.meal ? tray.window.moment.meal : ({})
+
+            visible: meal.offered === true
+            text: meal.eating === true ? tray.sioul.text("meal-done") : tray.sioul.text("meal-now")
+            onTriggered: {
+                const problem = meal.eating === true ? tray.sioul.doneEating() : tray.sioul.eatNow("")
+                if (problem !== "")
+                    tray.sioul.status = problem
+            }
+        }
         Platform.MenuSeparator {}
         Platform.MenuItem {
             text: tray.sioul.text("tray-quit")

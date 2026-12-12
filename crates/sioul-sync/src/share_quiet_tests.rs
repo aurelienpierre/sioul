@@ -2254,3 +2254,50 @@ fn sharing_stopped_lets_go_of_what_the_process_held() {
     assert!(!crate::blobs::names_kept_for(&key), "the names made with its key let go");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// "I'm eating now" on the desk (12 December 2026): the lunch started by
+/// hand, long past its time, travels with each day's meals
+/// (`data/health-days.toml`, the health part, field by field), so that the
+/// phone knows it too: there now is the meal, until its end, its notices
+/// given, one lunch and no second one; "I've finished" pressed on the phone
+/// comes back to the desk, and both end it at the same minute.
+#[test]
+fn a_meal_started_now_reaches_the_other_device() {
+    use sioul_core::needs::{Days, Needs};
+    use sioul_core::quiet::{Blocks, Overrides, Reason};
+    let base = scratch("meal-now");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    desk.write("data/health.toml", "[needs]\nmeals_on = true\n");
+    let needs = Needs { meals_on: true, ..Needs::default() };
+    let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+    let monday = jiff::civil::date(2026, 10, 5);
+    let at = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+    let (desk_days, phone_days) = (desk.path("data/health-days.toml"), phone.path("data/health-days.toml"));
+    Days::change_file(&desk_days, monday, |days| needs.eat_now(days, "", &at(15, 10), &[], &mut |_, _| false)).unwrap().unwrap();
+    let mut now = NOW;
+    background(&desk, &folder, &key, now);
+    now += MINUTE;
+    background(&phone, &folder, &key, now);
+    assert_eq!(Days::load(&phone_days), Days::load(&desk_days), "the same day on both");
+    // On the phone: now is the meal, until 15:40; one lunch, its notices given.
+    let on_phone = Days::load(&phone_days);
+    let moment = |days: &Days, h: i8, m: i8| sioul_core::quiet::mode(&[], &sioul_core::vacations::DaysOff::default(), &Overrides::default(), &Blocks::of(&needs, days, &[], &at(h, m)), &at(h, m));
+    let meal = moment(&on_phone, 15, 15);
+    assert_eq!((meal.reason, meal.until.map(|u| u.strftime("%H:%M").to_string())), (Reason::Meal, Some("15:40".to_string())));
+    let lunches: Vec<_> = needs.kept_with(monday, &zone, &on_phone, &|_| 0).into_iter().filter(|k| k.kind == "meal" && k.key == "meal:1").collect();
+    assert_eq!(lunches.len(), 1, "{lunches:?}");
+    assert!(lunches[0].taken && !lunches[0].notices, "{lunches:?}");
+    // "I've finished" on the phone at 15:22: back on the desk.
+    assert_eq!(Days::change_file(&phone_days, monday, |days| needs.done_eating(days, &at(15, 22), &[])).unwrap(), Ok("meal:1".to_string()));
+    now += MINUTE;
+    background(&phone, &folder, &key, now);
+    now += MINUTE;
+    background(&desk, &folder, &key, now);
+    let on_desk = Days::load(&desk_days);
+    assert_eq!(on_desk, Days::load(&phone_days), "the same end on both");
+    assert_eq!(moment(&on_desk, 15, 25).reason, Reason::NoHours, "the meal over on the desk too");
+    assert_eq!(moment(&on_desk, 15, 20).reason, Reason::Meal);
+    let _ = std::fs::remove_dir_all(&base);
+}

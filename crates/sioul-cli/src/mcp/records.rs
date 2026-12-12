@@ -629,6 +629,11 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     } else {
         "Do-not-disturb: off".into()
     });
+    // The meal whose eating goes on, and whether the person started it by hand ("I'm eating now").
+    let eating = sioul_core::needs::Needs::eating(&blocks.kept, stamp);
+    if let Some(meal) = eating {
+        lines.push(format!("A meal goes on until {}{}.", instant(meal.end), if meal.taken { ", started now by the person (“I'm eating now”)" } else { "" }));
+    }
     lines.push("What reaches the person now:".into());
     for group in ["Mail", "Calls", "Messages from other apps", "Sioul's own"] {
         if let Some(rows) = by_group.get(group) {
@@ -641,6 +646,8 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
         "until": mode.until.as_ref().map(|z| instant(z.timestamp().as_second())), "until_said": until, "line": line,
         "back": mode.back.as_ref().map(|z| instant(z.timestamp().as_second())),
         "dnd": { "on": dnd.on(), "why": dnd.why().map(Why::id), "until": dnd.until().map(instant) },
+        // The meal going on (its key, for `meal_now`), and whether the person started it now.
+        "meal": eating.map(|meal| json!({ "key": meal.key, "since": instant(meal.at), "until": instant(meal.end), "started_now": meal.taken })),
         "reaches": reach,
     });
     Ok(Answer { text: rows(&lines), data })

@@ -3264,6 +3264,16 @@ pub mod qobject {
         #[qinvokable]
         fn pause_now(self: Pin<&mut Sioul>);
 
+        /// "I'm eating now": `key`'s meal ("" for the one nearest in time) starts now for
+        /// its usual length, whatever the clock says; another meal started by hand going on
+        /// is put back ("Dinner instead"). What went wrong, else "" (`health::eat_now`).
+        #[qinvokable]
+        fn eat_now(self: Pin<&mut Sioul>, key: &QString) -> QString;
+
+        /// "I've finished": the meal going on ends now. What went wrong, else "" (`health::done_eating`).
+        #[qinvokable]
+        fn done_eating(self: Pin<&mut Sioul>) -> QString;
+
         /// Back from the pause: the screen after it, as JSON (`pauses::come_back`).
         #[qinvokable]
         fn come_back(self: Pin<&mut Sioul>) -> QString;
@@ -4209,6 +4219,9 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// The last "I'm eating now" pressed here, for "Dinner instead" to put
+    /// back the meal it started (`health::eat_now`): in memory only.
+    pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
     /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
     pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
     /// A new recovery code shown on the store's page, kept only once said kept (storesettings.rs).
@@ -5038,6 +5051,8 @@ pub(crate) fn mode_json() -> String {
         "review": crate::reviews::offer_json(&now, &mode),
         // Free time's choices and today's end of work (docs/pauses.md).
         "pauses": crate::pauses::moment(&config, &overrides, &now),
+        // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
+        "meal": crate::health::meal_moment(&now),
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
         "dnd": crate::everywhere::moment(),
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").
@@ -9990,6 +10005,20 @@ impl qobject::Sioul {
 
     fn pause_now(self: Pin<&mut Self>) {
         crate::pauses::press(self);
+    }
+
+    fn eat_now(self: Pin<&mut Self>, key: &QString) -> QString {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let problem = crate::health::eat_now(&qt, &shared, &key.to_string());
+        crate::health::meal_said(&qt, &shared);
+        QString::from(&problem)
+    }
+
+    fn done_eating(self: Pin<&mut Self>) -> QString {
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let problem = crate::health::done_eating(&qt, &shared);
+        crate::health::meal_said(&qt, &shared);
+        QString::from(&problem)
     }
 
     fn come_back(self: Pin<&mut Self>) -> QString {
