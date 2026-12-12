@@ -4988,6 +4988,7 @@ pub(crate) mod fake {
         let length = headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("content-length")).and_then(|(_, v)| v.parse().ok()).unwrap_or(0);
         let mut body = vec![0; length];
         let piece = throttle.map_or(length.max(1), |rate| usize::try_from(rate / 20).unwrap_or(usize::MAX).max(1));
+        let started = std::time::Instant::now();
         let mut at = 0;
         while at < length {
             let end = (at + piece).min(length);
@@ -4997,8 +4998,15 @@ pub(crate) mod fake {
             }
             read.ok()?;
             at = end;
-            if throttle.is_some() && at < length {
-                std::thread::sleep(Duration::from_millis(50));
+            // Paced by the clock: the bytes read so far are due at `rate`, and
+            // a nap the system stretched (a loaded runner wakes a thread late;
+            // macOS on CI, 12 December 2026) is made up by a shorter next one,
+            // so the line keeps its rate rather than slowing with every late wake.
+            if let Some(rate) = throttle.filter(|_| at < length) {
+                let due = started + Duration::from_secs_f64(at as f64 / rate.max(1) as f64);
+                if let Some(wait) = due.checked_duration_since(std::time::Instant::now()) {
+                    std::thread::sleep(wait);
+                }
             }
         }
         Some(Request { method, path: crate::dav::path_key(&raw), headers, body })
@@ -7800,14 +7808,22 @@ mod tests {
         assert_eq!(sending.failure.as_ref().map(|f| f.kind.as_str()), Some("timeout"));
         assert!(sending.held.get(&round).is_some_and(|h| h.tries == 1 && h.until == DUE + 10 + backoff(1)), "{:?}", sending.held);
         assert!(sending.rate > 0, "its rate measured from what went");
+        let measured = sending.rate;
         // Before its backoff: not tried again, not a byte spent.
         let spent = w.fake.received.load(std::sync::atomic::Ordering::Relaxed);
         let early = send_with(&w.desk.memory, &desk_folder, &w.desk.id, &w.fake.login(), &BTreeMap::new(), DUE + 40, false, flat);
         assert!(early.held == 0 && w.fake.received.load(std::sync::atomic::Ordering::Relaxed) - spent < size / 2, "{early:?}");
         assert!(std::fs::metadata(w.server.join(&round)).map_or(0, |m| m.len()) < size);
-        // Given the time its size asks (a floor of 128 KiB a second here): it goes, slowly, whole.
-        // A stall of seconds: a busy machine (macOS on CI) may pause the fake server longer than TEST's.
-        let scaled = Limits { large: Duration::from_secs(1), floor: 128 << 10, stall: Duration::from_secs(3), ..TEST };
+        // Given the time its size asks: it goes, slowly, whole. The floor is a
+        // quarter of the rate this machine measured on the first try, at most
+        // 128 KiB a second (a quarter of the line's), at least 16 KiB (Sioul's
+        // own `FLOOR`): a loaded runner (macOS on CI, run 48982663534, cut at
+        // the whole time given at a flat 128 KiB) gets the time its own speed
+        // asks. A real stall is still caught: nothing moving for `stall` cuts
+        // the file long before that time is out, and the send would fail.
+        // A stall of seconds: a busy machine may pause the fake server longer than TEST's.
+        let floor = (measured / 4).clamp(16 << 10, 128 << 10);
+        let scaled = Limits { large: Duration::from_secs(1), floor, stall: Duration::from_secs(3), ..TEST };
         let went = send_with(&w.desk.memory, &desk_folder, &w.desk.id, &w.fake.login(), &BTreeMap::new(), DUE + 10 + backoff(1), false, scaled);
         assert!(went.problem.is_none() && went.held == 0, "{went:?}");
         assert_eq!(std::fs::read(w.server.join(&round)).unwrap(), std::fs::read(desk_folder.join(&round)).unwrap());
