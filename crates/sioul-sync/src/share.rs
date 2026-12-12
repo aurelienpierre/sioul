@@ -303,10 +303,16 @@ const fn with_ids(list: &'static str, by: &'static [&'static str]) -> Keyed {
 }
 
 /// Where things are on this computer, how text reads on its screen, the time
-/// zone it shows, what it is (a phone, a tablet or a computer), and where it
+/// zone it shows, what it is (a phone, a tablet or a computer), where it
 /// reads the extensions' signed list (an address on this device for a trial,
-/// or one that only this device should follow: docs/extensions.md).
-const CONFIG_LOCAL: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account"];
+/// or one that only this device should follow: docs/extensions.md), and the
+/// camera, microphone and speaker of calls in sites, by the names this
+/// device's system gives them (`[calls]`, its own since the sync audit of 12
+/// December 2026: a phone's would name the computer's microphone). A setting
+/// that becomes a device's own is never taken out elsewhere: its entries
+/// leave this device's memory unsaid, and an older device's changes to it
+/// are passed over (`local_now`).
+const CONFIG_LOCAL: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account", "calls"];
 static CONFIG_RULES: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&CONFIG_RULES_2) };
 /// Format 2: pinned sites, routines and task kinds one each, by their ids;
 /// days off one each; the words you added to a list and those you took
@@ -2678,6 +2684,35 @@ fn keyed_named<'r>(rules: &'r Rules, list: &[&str]) -> Option<&'r Keyed> {
         [name] => k.list == *name,
         _ => k.list.contains('.') && matches_rule(&path, k.list),
     })
+}
+
+/// Whether an entry is a setting this device keeps as its own: its path, or
+/// the start of it, is one of its file's local settings (`Rules::local`, as
+/// `flatten` leaves them out). A setting that became a device's own after it
+/// travelled (`[calls]`) is never sent, never written from another device's
+/// record, and never taken out anywhere.
+fn local_now(stores: &[Store], key: &str) -> bool {
+    let Some((store, _)) = locate(stores, file_of(key)) else { return false };
+    let Shape::Toml(rules) = store.shape else { return false };
+    let path: Vec<String> = entry_of(key).split(SEP).take_while(|part| !part.starts_with(MARK)).map(str::to_string).collect();
+    let locals = || rules.local.iter().chain(rules.next.map_or(&[][..], |next| next.local));
+    (1..=path.len()).any(|n| locals().any(|rule| matches_rule(&path[..n], rule)))
+}
+
+/// The memory without the entries of settings that are this device's own
+/// (`local_now`): neither as sent nor as read, so that a setting that became
+/// a device's own leaves unsaid, never taken out on the others.
+fn forget_local(memory: &mut Memory, stores: &[Store]) {
+    // The files that keep settings of their own (`config.toml`, the health file, the persons'): their entries alone are looked at.
+    let has_local = |rules: &Rules| !rules.local.is_empty() || rules.next.is_some_and(|next| !next.local.is_empty());
+    let files: Vec<&str> = stores.iter().filter(|s| !s.folder && matches!(s.shape, Shape::Toml(rules) if has_local(rules))).map(|s| s.name.as_str()).collect();
+    let of_them = |key: &str| files.iter().any(|file| key.strip_prefix(file).is_some_and(|rest| rest.starts_with('#')));
+    memory.entries.retain(|key, _| !of_them(key) || !local_now(stores, key));
+    for file in &files {
+        if let Some(stat) = memory.files.get_mut(*file) {
+            stat.entries.retain(|(entry, _)| !local_now(stores, &format!("{file}#{entry}")));
+        }
+    }
 }
 
 /// An element's own id, when it has one.
@@ -7208,6 +7243,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let originals = stores;
     let shaped_stores = shaped(stores, memory.format);
     let stores = shaped_stores.as_slice();
+    // A setting that became this device's own (`[calls]`, 12 December 2026):
+    // its entries leave the memory unsaid, so that no take-out of it goes
+    // out from here and no device loses its own value (`local_now`).
+    forget_local(&mut memory, stores);
     // Parts met in a newer format: nothing of them goes out from here until this Sioul is updated.
     let held: BTreeSet<&'static str> = memory.newer.keys().filter_map(|part| PARTS.iter().find(|p| **p == part.as_str()).copied()).collect();
     let holds = |key: &str| known_part(file_of(key)).is_some_and(|part| held.contains(part));
@@ -7612,7 +7651,8 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // waiting: switched on, the part joins and reads it again.
     let newer = |c: u64, w: &str, than: Option<(u64, &str)>| than.is_none_or(|(tc, tw)| (c, w) > (tc, tw));
     // Nor one for a store that left (`RETIRED`), which an older device may still send.
-    let off = |key: &str| retired(key) || (locate(stores, file_of(key)).is_none() && known_part(file_of(key)).is_some());
+    // Nor one for a setting this device keeps as its own, which an older device may still send (`local_now`).
+    let off = |key: &str| retired(key) || (locate(stores, file_of(key)).is_none() && known_part(file_of(key)).is_some()) || local_now(stores, key);
     let mut winners: BTreeMap<String, (Option<String>, u64, String)> = std::mem::take(&mut memory.pending)
         .into_iter()
         .filter(|(key, (_, c, w))| !off(key) && newer(*c, w, memory.entries.get(key).map(|k| (k.c, k.w.as_str()))))

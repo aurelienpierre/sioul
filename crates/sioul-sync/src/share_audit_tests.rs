@@ -142,9 +142,9 @@ const SETTINGS: &[Setting] = &[
     row("quiet", How::Whole, "[quiet]\nwork = [\"client\"]\n"),
     row("porch", How::Entry, "[porch]\nvoicemail_seconds = 20\n"),
     row("reach", How::Whole, "[reach]\nsafe = [\"family\"]\n"),
-    // The devices of calls in sites, by the names this device's system gives them: shared
-    // (an item of the audit: they name this device's own camera and microphone).
-    row("calls", How::Entry, "[calls]\nmicrophone = \"Desk microphone\"\n"),
+    // The devices of calls in sites, by the names this device's system gives them: its own
+    // since the sync audit (`local_now` keeps an older device's from being taken out).
+    own("calls", "[calls]\nmicrophone = \"Desk microphone\"\n", "[calls]\nmicrophone = \"Phone microphone\"\n"),
     row("presets", How::Entry, "[presets.missed-call-task]\non = true\n"),
     row("format", How::Entry, "format = 4\n"),
 ];
@@ -598,6 +598,86 @@ fn each_store_travels_between_two_devices() {
 }
 
 // ---------------------------------------------------------------- what the audit fixed
+
+/// `config.toml`'s rules as a Sioul before `[calls]` became each device's
+/// own read them (0.5.1 and before): `[calls]` travelled.
+const BEFORE_CALLS: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account"];
+static OLDER_SETTINGS_2: Rules = Rules {
+    keyed: &[
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        with_ids("site", &["id"]),
+        with_ids("routine", &["id"]),
+        with_ids("tasks.kind", &["id"]),
+        with_ids("time_off", &[]),
+        keyed("words.*.*.add", &[]),
+        keyed("words.*.*.remove", &[]),
+        keyed("words.*.*.add.*", &[]),
+    ],
+    whole: &[],
+    local: BEFORE_CALLS,
+    next: None,
+};
+static OLDER_SETTINGS: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: BEFORE_CALLS, next: Some(&OLDER_SETTINGS_2) };
+
+/// An exchange of `c` as a Sioul before `[calls]` became each device's own.
+fn exchange_before_calls(c: &Computer, folder: &Path, key: &[u8; 32], now: i64) {
+    let mut stores = stores(&Config::default(), &c.roots);
+    for store in stores.iter_mut().filter(|s| s.name == "config/config.toml") {
+        store.shape = Shape::Toml(&OLDER_SETTINGS);
+    }
+    says_every_gate(c, folder, key);
+    exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap();
+}
+
+/// The rules' own settings, by entry: `[calls]` and the rest of
+/// `CONFIG_LOCAL` at any depth, never an element of a keyed list nor a
+/// setting that travels.
+#[test]
+fn a_device_s_own_settings_are_known_by_their_entries() {
+    let base = scratch("audit-local-now");
+    let c = Computer::new(&base, "a");
+    let stores = shaped(&stores(&Config::default(), &c.roots), FORMAT);
+    for (entry, own) in [("calls\u{1f}microphone", true), ("reading\u{1f}family", true), ("agenda\u{1f}time_zone", true), ("agenda\u{1f}day_start", false), ("language", false), ("account\u{1f}\u{1e}perso", false), ("looks\u{1f}topic\u{1f}bank\u{1f}icon", false)] {
+        assert_eq!(local_now(&stores, &format!("config/config.toml#{entry}")), own, "{entry:?}");
+    }
+    assert!(!local_now(&stores, "data/links.toml#calls"), "another file's entry of that name travels");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// `[calls]` made each device's own (the devices of calls in sites, by the
+/// names each system gives them): two devices of before shared it; one
+/// updated keeps its own, never sends a take-out of it, and passes over the
+/// older device's changes; the older device keeps what it had, its own
+/// changes its own; once both are updated, each keeps its own.
+#[test]
+fn a_setting_that_becomes_each_device_s_own_is_taken_out_nowhere() {
+    let mut pair = Pair::new("audit-calls-own");
+    // Both before: the desk's microphone travels to the phone, as it did.
+    pair.a.write("config/config.toml", "[calls]\nmicrophone = \"Desk microphone\"\n");
+    for _ in 0..2 {
+        exchange_before_calls(&pair.a, &pair.folder, &pair.key, pair.now);
+        exchange_before_calls(&pair.b, &pair.folder, &pair.key, pair.now + MINUTE);
+        pair.now += 2 * MINUTE;
+    }
+    assert!(pair.b.read("config/config.toml").contains("Desk microphone"), "before, it travelled: {}", pair.b.read("config/config.toml"));
+    // The desk updated: its own changed; the phone, still before, changes its own too.
+    pair.a.write("config/config.toml", &pair.a.read("config/config.toml").replace("Desk microphone", "Desk headset"));
+    pair.b.write("config/config.toml", &pair.b.read("config/config.toml").replace("Desk microphone", "Phone microphone"));
+    for _ in 0..2 {
+        says_every_gate(&pair.a, &pair.folder, &pair.key);
+        pair.a.exchange(&pair.folder, &pair.key, pair.now);
+        exchange_before_calls(&pair.b, &pair.folder, &pair.key, pair.now + MINUTE);
+        pair.now += 2 * MINUTE;
+    }
+    assert!(pair.a.read("config/config.toml").contains("Desk headset"), "the updated desk keeps its own: {}", pair.a.read("config/config.toml"));
+    assert!(pair.b.read("config/config.toml").contains("Phone microphone"), "the older phone keeps its own, never taken out: {}", pair.b.read("config/config.toml"));
+    let memory = Memory::load_all(&pair.a.memory, &pair.a.id);
+    assert!(!memory.entries.keys().any(|k| k.contains("calls")), "nothing of it in the updated desk's memory");
+    // The phone updated too: each keeps its own.
+    pair.both();
+    pair.both();
+    assert!(pair.a.read("config/config.toml").contains("Desk headset") && pair.b.read("config/config.toml").contains("Phone microphone"), "{}\n{}", pair.a.read("config/config.toml"), pair.b.read("config/config.toml"));
+}
 
 /// The lists you left and the conflicts set aside travel, each an entry:
 /// two devices leaving two lists, and setting aside two pairs and an event,
