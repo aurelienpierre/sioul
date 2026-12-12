@@ -69,8 +69,8 @@ msgstr "**Hors des applications récentes.** Sur un téléphone avec Android 13 
 
 #. item
 #: docs/guide/health.md:23
-msgid "**Out of an AI agent's reach.** An AI agent you connect has no tool that reads this page, and the pharmacy and renewal errands are kept from it too. It is only told when now is a meal, a nap or sleep, and until when."
-msgstr "**Hors de portée d’un agent d’IA.** Un agent d’IA que vous connectez n’a aucun outil qui lise cette page, et les démarches de pharmacie et de renouvellement lui sont cachées aussi. Il lui est seulement dit quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand."
+msgid "**An AI agent's, unless you say otherwise.** An AI agent you connect reads this page's medicines, prescriptions, meals, naps and nights, the doses of the last days and the pharmacy and renewal errands, unless you turn off **Health reaches AI agents** on your own page in [Contacts](contacts.md#household). It never says a dose was not taken when this device cannot know, and it changes nothing here."
+msgstr "**À un agent d’IA, sauf si vous dites autrement.** Un agent d’IA que vous connectez lit les médicaments, les ordonnances, les repas, siestes et nuits de cette page, les prises des derniers jours et les démarches de pharmacie et de renouvellement, sauf si vous éteignez **La santé parvient aux agents d’IA** sur votre propre page dans [Contacts](contacts.md#household). Il ne dit jamais qu’une prise n’a pas été prise quand cet appareil ne peut pas le savoir, et ne change rien ici."
 
 #. item
 #: docs/guide/health.md:24
@@ -509,532 +509,553 @@ msgstr "Ce qu’un agent d’IA voit"
 
 #. paragraph
 #: docs/guide/health.md:183
-msgid "An AI agent you connect ([Using an AI agent](ai-agent.md)) has no tool that reads this page: not your medicines, your doses, your meals nor your nights. The pharmacy and renewal errands are kept from it too, whatever their projects: their tasks, their steps and the time planned for them are left out of what it lists, and it cannot change them. One thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when."
-msgstr "Un agent d’IA que vous connectez ([Avec un agent d’IA](ai-agent.md)) n’a aucun outil qui lise cette page : ni vos médicaments, ni vos prises, ni vos repas, ni vos nuits. Les démarches de pharmacie et de renouvellement lui sont cachées aussi, quels que soient leurs projets : leurs tâches, leurs étapes et le temps prévu pour elles sont laissés hors de ce qu’il liste, et il ne peut pas les changer. Une seule chose lui est dite, pour qu’il ne vous presse pas à ce moment-là : quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand."
+msgid "An AI agent you connect ([Using an AI agent](ai-agent.md)) reads your health unless you turn it off: on your own page in [Contacts](contacts.md#household), the first of your people, **Health reaches AI agents** is on until you turn it off."
+msgstr "Un agent d’IA que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit votre santé, sauf si vous l’éteignez : sur votre propre page dans [Contacts](contacts.md#household), en tête de vos proches, **La santé parvient aux agents d’IA** reste allumé tant que vous ne l’éteignez pas."
+
+#. item
+#: docs/guide/health.md:185
+msgid "**On**, it reads your prescriptions, your medicines and when each is taken, the pause to move, the chats' limit, your meals, naps and nights and each day's changes to them, and the doses of the last nine days at most, each with what was answered, where and when. A dose with no answer on this device is never said not taken: another device may hold the answer, and the agent is told so, to ask you rather than guess. The pharmacy and renewal errands are tasks like any other for it, in their project, and the agenda gives it the day a prescription ends. It changes nothing on this page."
+msgstr "**Allumé**, il lit vos ordonnances, vos médicaments et quand prendre chacun, la pause pour bouger, la limite des discussions, vos repas, siestes et nuits et les changements de chaque jour, et les prises des neuf derniers jours au plus, chacune avec ce qui a été répondu, où et quand. Une prise sans réponse sur cet appareil n’est jamais dite non prise : un autre appareil peut avoir la réponse, et l’agent en est averti, pour vous demander plutôt que deviner. Les démarches de pharmacie et de renouvellement sont pour lui des tâches comme les autres, dans leur projet, et l’agenda lui donne le jour où une ordonnance prend fin. Il ne change rien sur cette page."
+
+#. item
+#: docs/guide/health.md:186
+msgid "**Off**, none of it reaches the agent: the errands, their steps and the time planned for them are left out of what it lists, counted, and it cannot change them; your health papers are kept from it too."
+msgstr "**Éteint**, rien de tout cela ne parvient à l’agent : les démarches, leurs étapes et le temps prévu pour elles sont laissés hors de ce qu’il liste, comptés, et il ne peut pas les changer ; vos papiers de santé lui sont cachés aussi."
+
+#. paragraph
+#: docs/guide/health.md:188
+msgid "Either way it is told when now is a meal, a nap or sleep, and until when, so that it does not press you then. What it reads goes to its model's provider."
+msgstr "Dans les deux cas, il apprend quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand, pour ne pas vous presser à ce moment-là. Ce qu’il lit part chez le fournisseur de son modèle."
 
 #. heading
-#: docs/guide/health.md:185
+#: docs/guide/health.md:190
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/health.md:187
+#: docs/guide/health.md:192
 msgid "Health follows trauma-informed computing (Chen et al. 2022), which asks software for safety, trust and the person's own choice. In practice: one reminder, never repeated; nothing that says \"missed\"; everything set by you, and changed for one day in a tap; and when Sioul cannot know, it says why (\"the phone was in use and last shared at 07:45\")."
 msgstr "La page Santé suit l’informatique sensible au trauma (Chen et al. 2022), qui demande aux logiciels la sécurité, la confiance et le choix de la personne. Concrètement : un seul rappel, jamais répété ; rien qui dise « manqué » ; tout réglé par vous, et changé pour un jour d’un geste ; et quand Sioul ne peut pas savoir, il dit pourquoi (« le téléphone était utilisé et a partagé pour la dernière fois à 07:45 »)."
 
 #. paragraph
-#: docs/guide/health.md:189
+#: docs/guide/health.md:194
 msgid "The meals are designed with eating disorders in mind, from the research on them and on meal reminders. Eating at planned times, rather than waiting for hunger, is a shared first step of tested treatments for several eating disorders (CBT-E; NICE NG69), and hunger is an unreliable cue in several conditions, ADHD and depression among them. But in the studies of people who used meal reminders, the same reminder helped some and got in the way of others, and food numbers, logs, streaks, colours and \"missed\" messages are linked to harm in people at risk. So the meals keep time and nothing else: times you set, two notices at most, in words about the work rather than the food, names you choose, silence when a meal passes, and no calories, portions, weights, counts, streaks or colours. Nothing records whether a meal was eaten."
 msgstr "Les repas sont conçus en pensant aux troubles des conduites alimentaires, à partir de la recherche à leur sujet et sur les rappels de repas. Manger à heures prévues, plutôt que d’attendre la faim, est une première étape commune à des traitements éprouvés de plusieurs troubles des conduites alimentaires (CBT-E ; NICE NG69), et la faim est un signal peu fiable dans plusieurs situations, dont le TDAH et la dépression. Mais dans les études auprès de personnes qui utilisaient des rappels de repas, le même rappel a aidé les unes et gêné les autres, et les chiffres sur la nourriture, les journaux, les séries, les couleurs et les messages de « repas manqué » sont liés à des torts chez les personnes à risque. Les repas ne font donc que garder l’heure : des heures que vous réglez, deux avis au plus, en mots sur le travail plutôt que sur la nourriture, des noms que vous choisissez, le silence quand un repas passe, et ni calories, ni portions, ni poids, ni comptes, ni séries, ni couleurs. Rien n’enregistre si un repas a été pris."
 
 #. paragraph
-#: docs/guide/health.md:191
+#: docs/guide/health.md:196
 msgid "For an illness that limits energy, NICE's guidance (NG206) is to find a level of activity you can keep up, and not to raise it by fixed steps. Even days and what a day holds are built on that guidance."
 msgstr "Pour une maladie qui limite l’énergie, la recommandation du NICE (NG206) est de trouver un niveau d’activité que l’on peut tenir, et de ne pas l’augmenter par paliers fixes. Les journées égales et ce que tient une journée sont bâtis sur cette recommandation."
 
 #. paragraph
-#: docs/guide/health.md:193
+#: docs/guide/health.md:198
 msgid "What the research can and cannot say: the strong evidence supports regular eating and regular sleep themselves; how reminders should be designed rests mostly on small qualitative studies, of 11 to 41 people each; the evidence for pacing is thin, and most of the thresholds are informed guesses. Sioul has not yet been tested with the people it is made for: the research supports its design, not yet its outcome. People differ more than any default, which is why every part can be changed or turned off. The details, with the strength of each finding: [meals, naps and sleep](../dev/research/meal-prompts.md), [what a day holds](../dev/capacity.md), [the research on it](../dev/research/capacity-budget.md)."
 msgstr "Ce que la recherche peut dire, et ce qu’elle ne peut pas dire : les preuves solides portent sur le fait de manger et de dormir à heures régulières ; la façon de concevoir les rappels repose surtout sur de petites études qualitatives, de 11 à 41 personnes chacune ; les preuves en faveur du rythme dosé (le « pacing ») sont minces, et la plupart des seuils sont des suppositions éclairées. Sioul n’a pas encore été mis à l’épreuve avec les personnes pour qui il est fait : la recherche appuie sa conception, pas encore ses résultats. Les personnes diffèrent plus que tout réglage par défaut, et c’est pourquoi chaque partie peut se changer ou se désactiver. Les détails, avec la force de chaque constat : [repas, siestes et sommeil (en anglais)](../dev/research/meal-prompts.md), [ce que tient une journée (en anglais)](../dev/capacity.md), [la recherche à ce sujet (en anglais)](../dev/research/capacity-budget.md)."
 
 #. heading
-#: docs/guide/health.md:195
+#: docs/guide/health.md:200
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/health.md:197
+#: docs/guide/health.md:202
 msgid "As of October 2026, from each app's own documentation. This compares what each app does, not how well it helps anyone."
 msgstr "En octobre 2026, d’après la documentation de chaque application. Ce tableau compare ce que fait chaque application, pas à quel point elle aide qui que ce soit."
 
 #. paragraph
-#: docs/guide/health.md:199
+#: docs/guide/health.md:204
 msgid "✓ documented; **partly**, with a note; ✗ not found in the app's own documentation (for Sioul: not built); ? not confirmed; — not applicable. Sioul's column was checked against its code."
 msgstr "✓ documenté ; **en partie**, avec une note ; ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) ; ? pas confirmé ; — sans objet. La colonne de Sioul a été vérifiée dans son code."
 
 #. paragraph
-#: docs/guide/health.md:201
+#: docs/guide/health.md:206
 msgid "**For everyone**"
 msgstr "**Pour tout le monde**"
 
 #. cell
-#: docs/guide/health.md:203 docs/guide/health.md:252
+#: docs/guide/health.md:208 docs/guide/health.md:257
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/health.md:203 docs/guide/health.md:252
+#: docs/guide/health.md:208 docs/guide/health.md:257
 msgctxt "table: "
 msgid "Medisafe"
 msgstr "Medisafe"
 
 #. cell
-#: docs/guide/health.md:203 docs/guide/health.md:252
+#: docs/guide/health.md:208 docs/guide/health.md:257
 msgctxt "table: "
 msgid "MyTherapy"
 msgstr "MyTherapy"
 
 #. cell
-#: docs/guide/health.md:203 docs/guide/health.md:252
+#: docs/guide/health.md:208 docs/guide/health.md:257
 msgctxt "table: "
 msgid "Apple Health"
 msgstr "Apple Health"
 
 #. cell
-#: docs/guide/health.md:203 docs/guide/health.md:252
+#: docs/guide/health.md:208 docs/guide/health.md:257
 msgctxt "table: "
 msgid "Visible"
 msgstr "Visible"
 
 #. cell
-#: docs/guide/health.md:203 docs/guide/health.md:252
+#: docs/guide/health.md:208 docs/guide/health.md:257
 msgctxt "table: "
 msgid "Bearable"
 msgstr "Bearable"
 
 #. cell
-#: docs/guide/health.md:205
+#: docs/guide/health.md:210
 msgid "Reminds each dose"
 msgstr "Rappelle chaque prise"
 
 #. cell
-#: docs/guide/health.md:206
+#: docs/guide/health.md:211
 msgid "Reminds again until the dose is logged"
 msgstr "Rappelle de nouveau tant que la prise n’est pas notée"
 
 #. cell
-#: docs/guide/health.md:206
+#: docs/guide/health.md:211
 msgctxt "column: MyTherapy"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/health.md:207
+#: docs/guide/health.md:212
 msgid "A dose marked on one device is known on your others"
 msgstr "Une prise marquée sur un appareil est connue des autres"
 
 #. cell
-#: docs/guide/health.md:207
+#: docs/guide/health.md:212
 msgctxt "column: Bearable"
 msgid "partly⁷"
 msgstr "en partie⁷"
 
 #. cell
-#: docs/guide/health.md:208
+#: docs/guide/health.md:213
 msgid "Someone who helps you is told about your doses"
 msgstr "Une personne qui vous aide est prévenue de vos prises"
 
 #. cell
-#: docs/guide/health.md:208
+#: docs/guide/health.md:213
 msgctxt "column: Apple Health"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
 
 #. cell
-#: docs/guide/health.md:209
+#: docs/guide/health.md:214
 msgid "A history of doses, and a report for your doctor"
 msgstr "Un historique des prises, et un rapport pour votre médecin"
 
 #. cell
-#: docs/guide/health.md:209
+#: docs/guide/health.md:214
 msgctxt "column: Bearable"
 msgid "partly¹²"
 msgstr "en partie¹²"
 
 #. cell
-#: docs/guide/health.md:210
+#: docs/guide/health.md:215
 msgid "Refills and prescription renewals"
 msgstr "Le réapprovisionnement et le renouvellement des ordonnances"
 
 #. cell
-#: docs/guide/health.md:211
+#: docs/guide/health.md:216
 msgid "Warns of drug interactions"
 msgstr "Prévient des interactions entre médicaments"
 
 #. cell
-#: docs/guide/health.md:212
+#: docs/guide/health.md:217
 msgid "Meals, naps and the night kept free in your day's plan"
 msgstr "Les repas, les siestes et la nuit gardés libres dans le plan de votre journée"
 
 #. cell
-#: docs/guide/health.md:212
+#: docs/guide/health.md:217
 msgctxt "column: Apple Health"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/health.md:213
+#: docs/guide/health.md:218
 msgid "Shows no calories, portions or weight"
 msgstr "Ne montre ni calories, ni portions, ni poids"
 
 #. cell
-#: docs/guide/health.md:213
+#: docs/guide/health.md:218
 msgctxt "column: Bearable"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/health.md:214
+#: docs/guide/health.md:219
 msgid "A pause to move after sitting"
 msgstr "Une pause pour bouger après être resté assis"
 
 #. cell
-#: docs/guide/health.md:215
+#: docs/guide/health.md:220
 msgid "Plans for an illness that limits energy"
 msgstr "Planifie pour une maladie qui limite l’énergie"
 
 #. cell
-#: docs/guide/health.md:215
+#: docs/guide/health.md:220
 msgctxt "column: Bearable"
 msgid "partly²⁴"
 msgstr "en partie²⁴"
 
 #. cell
-#: docs/guide/health.md:216
+#: docs/guide/health.md:221
 msgid "Shows a score, a ring or a streak"
 msgstr "Montre un score, un anneau ou une série"
 
 #. cell
-#: docs/guide/health.md:216
+#: docs/guide/health.md:221
 msgctxt "column: Medisafe"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/health.md:216
+#: docs/guide/health.md:221
 msgctxt "column: Bearable"
 msgid "partly²⁷"
 msgstr "en partie²⁷"
 
 #. cell
-#: docs/guide/health.md:217
+#: docs/guide/health.md:222
 msgid "Reads a watch"
 msgstr "Lit une montre"
 
 #. item
-#: docs/guide/health.md:219
+#: docs/guide/health.md:224
 msgid "Once, quietly, on the device you are using; on a phone through Android's alarm clock, even when Sioul was stopped."
 msgstr "Une fois, discrètement, sur l’appareil où vous êtes ; sur un téléphone par le réveil d’Android, même quand Sioul était arrêté."
 
 #. item
-#: docs/guide/health.md:220
+#: docs/guide/health.md:225
 msgid "By choice: one reminder; the dose then waits on the Porch until you answer, the day ends or twelve hours pass."
 msgstr "Par choix : un seul rappel ; la prise attend ensuite sur le Porche jusqu’à ce que vous répondiez, que la journée finisse ou que douze heures passent."
 
 #. item
-#: docs/guide/health.md:221
+#: docs/guide/health.md:226
 msgid "Several snooze options."
 msgstr "Plusieurs façons de reporter le rappel."
 
 #. item
-#: docs/guide/health.md:222
+#: docs/guide/health.md:227
 msgid "A follow-up 30 minutes later when a dose is not logged; Critical Alerts sound even when the phone is muted."
 msgstr "Un rappel de suivi 30 minutes plus tard quand une prise n’est pas notée ; les alertes critiques sonnent même téléphone en silencieux."
 
 #. item
-#: docs/guide/health.md:223
+#: docs/guide/health.md:228
 msgid "Sealed, through your own synced folder; only the device you are using reminds."
 msgstr "Scellé, par votre propre dossier synchronisé ; seul l’appareil où vous êtes fait le rappel."
 
 #. item
-#: docs/guide/health.md:224
+#: docs/guide/health.md:229
 msgid "Through its account: \"Synchronizes the family's medicine pillboxes to one place, in real time.\""
 msgstr "Par son compte : « Synchronizes the family’s medicine pillboxes to one place, in real time. »"
 
 #. item
-#: docs/guide/health.md:225
+#: docs/guide/health.md:230
 msgid "\"Restore across devices\", in its own App Store description."
 msgstr "« Restore across devices », dans sa propre description de l’App Store."
 
 #. item
-#: docs/guide/health.md:226
+#: docs/guide/health.md:231
 msgid "By choice: nothing about your doses goes to anyone."
 msgstr "Par choix : rien de vos prises ne va à personne."
 
 #. item
-#: docs/guide/health.md:227
+#: docs/guide/health.md:232
 msgid "Medfriend, \"a family member or loved one who gets notified if you miss a dose\"."
 msgstr "Medfriend, « a family member or loved one who gets notified if you miss a dose »."
 
 #. item
-#: docs/guide/health.md:228
+#: docs/guide/health.md:233
 msgid "Your list of medications can be shared with a loved one."
 msgstr "Votre liste de médicaments peut être partagée avec un proche."
 
 #. item
-#: docs/guide/health.md:229
+#: docs/guide/health.md:234
 msgid "By choice: the page keeps no record of past doses."
 msgstr "Par choix : la page ne garde aucun relevé des prises passées."
 
 #. item
-#: docs/guide/health.md:230
+#: docs/guide/health.md:235
 msgid "What you entered can be exported."
 msgstr "Ce que vous avez saisi peut être exporté."
 
 #. item
-#: docs/guide/health.md:231
+#: docs/guide/health.md:236
 msgid "As tasks: the pharmacy two days before the medicines run out, the doctor two weeks before the prescription ends."
 msgstr "En tâches : la pharmacie deux jours avant que les médicaments ne manquent, le médecin deux semaines avant la fin de l’ordonnance."
 
 #. item
-#: docs/guide/health.md:232
+#: docs/guide/health.md:237
 msgid "In the U.S. only, including factors such as alcohol."
 msgstr "Aux États-Unis seulement, y compris des facteurs comme l’alcool."
 
 #. item
-#: docs/guide/health.md:233
+#: docs/guide/health.md:238
 msgid "A sleep schedule with Wind Down reminders and a wake-up alarm; no plan for the rest of the day."
 msgstr "Un horaire de sommeil avec des rappels avant le coucher et un réveil ; pas de plan pour le reste de la journée."
 
 #. item
-#: docs/guide/health.md:234
+#: docs/guide/health.md:239
 msgid "Weight is among the measurements it records."
 msgstr "Le poids fait partie des mesures qu’il enregistre."
 
 #. item
-#: docs/guide/health.md:235
+#: docs/guide/health.md:240
 msgid "The Move ring counts active calories."
 msgstr "L’anneau Bouger compte les calories actives."
 
 #. item
-#: docs/guide/health.md:236
+#: docs/guide/health.md:241
 msgid "It records them, and lets you hide calorie counts and weight: \"a deliberate choice made to protect our community\"."
 msgstr "Il les enregistre, et permet de cacher les calories et le poids : « a deliberate choice made to protect our community »."
 
 #. item
-#: docs/guide/health.md:237
+#: docs/guide/health.md:242
 msgid "Every 45 minutes unless you change it, offered, never imposed; it can be turned off."
 msgstr "Toutes les 45 minutes sauf si vous changez ce réglage, proposée, jamais imposée ; elle peut se désactiver."
 
 #. item
-#: docs/guide/health.md:238
+#: docs/guide/health.md:243
 msgid "The Stand ring: standing and moving at least one minute in each hour, with reminders."
 msgstr "L’anneau Me lever : se lever et bouger au moins une minute dans chaque heure, avec des rappels."
 
 #. item
-#: docs/guide/health.md:239
+#: docs/guide/health.md:244
 msgid "It tells you when you are over-exerting."
 msgstr "Il vous prévient quand vous en faites trop."
 
 #. item
-#: docs/guide/health.md:240
+#: docs/guide/health.md:245
 msgid "Even days, and what a day holds learned from the days you describe."
 msgstr "Des journées égales, et ce que tient une journée appris des journées que vous décrivez."
 
 #. item
-#: docs/guide/health.md:241
+#: docs/guide/health.md:246
 msgid "A daily PacePoints budget from heart rate, which its support team can adjust after your first four days, and a morning score out of 5."
 msgstr "Un budget quotidien de PacePoints tiré de la fréquence cardiaque, que son équipe d’assistance peut ajuster après vos quatre premiers jours, et un score du matin sur 5."
 
 #. item
-#: docs/guide/health.md:242
+#: docs/guide/health.md:247
 msgid "Energy is recorded through the day, with correlations."
 msgstr "L’énergie se note au fil de la journée, avec des corrélations."
 
 #. item
-#: docs/guide/health.md:243
+#: docs/guide/health.md:248
 msgid "By choice: no goal, no score, no streak, nothing in red."
 msgstr "Par choix : ni objectif, ni score, ni série, rien en rouge."
 
 #. item
-#: docs/guide/health.md:244
+#: docs/guide/health.md:249
 msgid "Daily, weekly and monthly progress."
 msgstr "Des progrès quotidiens, hebdomadaires et mensuels."
 
 #. item
-#: docs/guide/health.md:245
+#: docs/guide/health.md:250
 msgid "An \"energy score\", the average of the energy levels you entered that day."
 msgstr "Un « energy score », la moyenne des niveaux d’énergie que vous avez saisis ce jour-là."
 
 #. item
-#: docs/guide/health.md:246
+#: docs/guide/health.md:251
 msgid "Taken out on 8 October 2026: a watch's health figures are not shown to be accurate, and Garmin offers no official way to read them."
 msgstr "Retiré le 8 octobre 2026 : les chiffres de santé d’une montre ne sont pas démontrés exacts, et Garmin n’offre aucun moyen officiel de les lire."
 
 #. item
-#: docs/guide/health.md:247
+#: docs/guide/health.md:252
 msgid "Its own band, made by Polar."
 msgstr "Son propre bracelet, fabriqué par Polar."
 
 #. item
-#: docs/guide/health.md:248
+#: docs/guide/health.md:253
 msgid "Through Apple Health, Google Fit or Fitbit."
 msgstr "Par Apple Health, Google Fit ou Fitbit."
 
 #. paragraph
-#: docs/guide/health.md:250
+#: docs/guide/health.md:255
 msgid "**For technical readers**"
 msgstr "**Côté technique**"
 
 #. cell
-#: docs/guide/health.md:254
+#: docs/guide/health.md:259
 msgid "Says when it cannot know whether a dose was taken on another device"
 msgstr "Dit quand il ne peut pas savoir si une prise a été prise sur un autre appareil"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgid "Where your health data is kept"
 msgstr "Où vos données de santé sont gardées"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgctxt "column: Sioul"
 msgid "your devices, in files only you can read"
 msgstr "vos appareils, dans des fichiers que vous seul pouvez lire"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgctxt "column: Medisafe"
 msgid "Medisafe's servers, with an account"
 msgstr "les serveurs de Medisafe, avec un compte"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgctxt "column: MyTherapy"
 msgid "not stated"
 msgstr "non précisé"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgctxt "column: Apple Health"
 msgid "your devices; iCloud if you sync"
 msgstr "vos appareils ; iCloud si vous synchronisez"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgctxt "column: Visible"
 msgid "Visible's servers, \"an encrypted database\""
 msgstr "les serveurs de Visible, « an encrypted database »"
 
 #. cell
-#: docs/guide/health.md:255
+#: docs/guide/health.md:260
 msgctxt "column: Bearable"
 msgid "Bearable's servers, encrypted before backup"
 msgstr "les serveurs de Bearable, chiffrées avant la sauvegarde"
 
 #. cell
-#: docs/guide/health.md:256
+#: docs/guide/health.md:261
 msgid "Encrypted end to end between your devices"
 msgstr "Chiffré de bout en bout entre vos appareils"
 
 #. cell
-#: docs/guide/health.md:257
+#: docs/guide/health.md:262
 msgid "Free software"
 msgstr "Logiciel libre"
 
 #. cell
-#: docs/guide/health.md:257
+#: docs/guide/health.md:262
 msgctxt "column: Sioul"
 msgid "✓ GPL-3.0+"
 msgstr "✓ GPL-3.0+"
 
 #. item
-#: docs/guide/health.md:259
+#: docs/guide/health.md:264
 msgid "XChaCha20-Poly1305, with a key made from your passphrase by Argon2id; through a folder your own sync app carries."
 msgstr "XChaCha20-Poly1305, avec une clé tirée de votre phrase de passe par Argon2id ; par un dossier que votre propre application de synchronisation transporte."
 
 #. item
-#: docs/guide/health.md:260
+#: docs/guide/health.md:265
 msgid "It lists HIPAA, SOC 2 Type II, GDPR and ISO 27001; end-to-end encryption is not mentioned."
 msgstr "Il cite HIPAA, SOC 2 Type II, le RGPD et ISO 27001 ; le chiffrement de bout en bout n’est pas mentionné."
 
 #. item
-#: docs/guide/health.md:261
+#: docs/guide/health.md:266
 msgid "\"If you have the default two-factor authentication enabled.\""
 msgstr "« If you have the default two-factor authentication enabled. »"
 
 #. item
-#: docs/guide/health.md:262
+#: docs/guide/health.md:267
 msgid "\"Your data is encrypted and thus cannot be read by anyone but yourself.\""
 msgstr "« Your data is encrypted and thus cannot be read by anyone but yourself. »"
 
 #. paragraph
-#: docs/guide/health.md:264
+#: docs/guide/health.md:269
 msgid "Others do more in places: Apple reminds again until a dose is logged, with alerts that sound when the phone is muted; Medisafe's Medfriend tells someone who helps you about a missed dose; Medisafe, MyTherapy and Apple keep a history of doses and make a report for your doctor; Medisafe warns of drug interactions, and so does Apple in the U.S.; Visible gives a pacing budget from your heart rate, made for ME/CFS and long COVID; MyTherapy and Bearable record many more kinds of measurement and symptom."
 msgstr "D’autres en font plus par endroits : Apple rappelle de nouveau tant qu’une prise n’est pas notée, avec des alertes qui sonnent téléphone en silencieux ; Medfriend, chez Medisafe, prévient une personne qui vous aide d’une prise manquée ; Medisafe, MyTherapy et Apple gardent un historique des prises et font un rapport pour votre médecin ; Medisafe prévient des interactions entre médicaments, et Apple aussi aux États-Unis ; Visible donne un budget de rythme à partir de votre fréquence cardiaque, fait pour l’EM/SFC et le covid long ; MyTherapy et Bearable notent bien plus de types de mesures et de symptômes."
 
 #. title
-#: docs/guide/health.md:266
+#: docs/guide/health.md:271
 msgid "Sources"
 msgstr "Sources"
 
 #. paragraph
-#: docs/guide/health.md:267
+#: docs/guide/health.md:272
 msgid "All read on 8 October 2026."
 msgstr "Toutes lues le 8 octobre 2026."
 
 #. item
-#: docs/guide/health.md:269
+#: docs/guide/health.md:274
 msgid "**Medisafe**, its pages for patients and for downloading the app, and its own description in Apple's App Store (its help centre could not be read): <https://www.medisafe.com/solutions/for-patients>, <https://www.medisafe.com/download-the-app>, <https://apps.apple.com/us/app/medisafe-pill-med-reminder/id573916946>"
 msgstr "**Medisafe**, ses pages pour les patients et pour télécharger l’application, et sa propre description dans l’App Store d’Apple (son centre d’aide n’a pas pu être lu) : <https://www.medisafe.com/solutions/for-patients>, <https://www.medisafe.com/download-the-app>, <https://apps.apple.com/us/app/medisafe-pill-med-reminder/id573916946>"
 
 #. item
-#: docs/guide/health.md:270
+#: docs/guide/health.md:275
 msgid "**MyTherapy**, its home page and its own description in Apple's App Store: <https://www.mytherapyapp.com/>, <https://apps.apple.com/us/app/mytherapy-pill-reminder/id662170995>"
 msgstr "**MyTherapy**, sa page d’accueil et sa propre description dans l’App Store d’Apple : <https://www.mytherapyapp.com/>, <https://apps.apple.com/us/app/mytherapy-pill-reminder/id662170995>"
 
 #. item
-#: docs/guide/health.md:271
+#: docs/guide/health.md:276
 msgid "**Apple Health**, Apple's iPhone and Apple Watch user guides on medications, sleep schedules, sleep and daily activity, and its Health page: <https://support.apple.com/guide/iphone/track-your-medications-iph811670c81/ios>, <https://support.apple.com/guide/iphone/learn-more-about-your-medications-iph2fcefa8d6/ios>, <https://support.apple.com/guide/watch/medications-apd3dd24d78b/watchos>, <https://support.apple.com/guide/watch/set-up-sleep-schedules-apd830528336/watchos>, <https://support.apple.com/guide/watch/track-your-sleep-crpxel1lvun9/watchos>, <https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos>, <https://www.apple.com/ios/health/>"
 msgstr "**Apple Health**, les guides d’utilisation de l’iPhone et de l’Apple Watch sur les médicaments, les horaires de sommeil, le sommeil et l’activité quotidienne, et sa page Santé : <https://support.apple.com/guide/iphone/track-your-medications-iph811670c81/ios>, <https://support.apple.com/guide/iphone/learn-more-about-your-medications-iph2fcefa8d6/ios>, <https://support.apple.com/guide/watch/medications-apd3dd24d78b/watchos>, <https://support.apple.com/guide/watch/set-up-sleep-schedules-apd830528336/watchos>, <https://support.apple.com/guide/watch/track-your-sleep-crpxel1lvun9/watchos>, <https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos>, <https://www.apple.com/ios/health/>"
 
 #. item
-#: docs/guide/health.md:272
+#: docs/guide/health.md:277
 msgid "**Visible**, its home page, its FAQ, its article on the Morning Stability Score and its help on POTS: <https://www.makevisible.com/>, <https://www.makevisible.com/faqs>, <https://www.makevisible.com/blog/introducing-the-morning-stability-score>, <https://help.makevisible.com/en/articles/10632758-can-i-use-visible-if-i-have-pots>"
 msgstr "**Visible**, sa page d’accueil, sa FAQ, son article sur le Morning Stability Score et son aide sur le POTS : <https://www.makevisible.com/>, <https://www.makevisible.com/faqs>, <https://www.makevisible.com/blog/introducing-the-morning-stability-score>, <https://help.makevisible.com/en/articles/10632758-can-i-use-visible-if-i-have-pots>"
 
 #. item
-#: docs/guide/health.md:273
+#: docs/guide/health.md:278
 msgid "**Bearable**, its home page, its help on entering data, and its own description in Apple's App Store: <https://bearable.app/>, <https://bearable.app/support/howto/configure-and-enter-data-into-bearable/>, <https://apps.apple.com/us/app/bearable-symptom-tracker/id1482581097>"
 msgstr "**Bearable**, sa page d’accueil, son aide sur la saisie des données, et sa propre description dans l’App Store d’Apple : <https://bearable.app/>, <https://bearable.app/support/howto/configure-and-enter-data-into-bearable/>, <https://apps.apple.com/us/app/bearable-symptom-tracker/id1482581097>"
 
 #. heading
-#: docs/guide/health.md:275
+#: docs/guide/health.md:280
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. paragraph
-#: docs/guide/health.md:277
+#: docs/guide/health.md:282
 msgid "**Files.** `health.toml` (what you enter) and `health-days.toml` (the days that differ) in Sioul's data folder (`~/.local/share/sioul/` on Linux); `health-state.toml` (doses marked, reminders given, errands made, chat minutes), `health-doses.toml` (each dose that fell due, and each device's answer), `health-reminders.toml` (what each device did to remind each dose, kept two days) and `health-back.toml` (for a medicine taken every few hours, the next doses to put back when a mark is taken back or its time corrected, kept a week) in its state folder (`~/.local/state/sioul/`). There too, `needs-today.toml` notes which of the day's meal, nap and night notices this device gave; it is not shared. On Linux and macOS, each is written whole beside its place, then moved into it, readable by you only (mode 0600), in folders only you can open (0700), whatever the system's default; on Windows, in your profile's own folders."
 msgstr "**Les fichiers.** `health.toml` (ce que vous saisissez) et `health-days.toml` (les jours qui sortent de l’ordinaire) dans le dossier de données de Sioul (`~/.local/share/sioul/` sous Linux) ; `health-state.toml` (les prises marquées, les rappels donnés, les démarches faites, les minutes de discussion), `health-doses.toml` (chaque prise arrivée à son heure, et la réponse de chaque appareil), `health-reminders.toml` (ce que chaque appareil a fait pour rappeler chaque prise, gardé deux jours) et `health-back.toml` (pour un médicament pris toutes les quelques heures, les prises suivantes à remettre à leur place quand une marque est retirée ou son heure corrigée, gardé une semaine) dans son dossier d’état (`~/.local/state/sioul/`). Là aussi, `needs-today.toml` note lesquels des avis du jour (repas, siestes, nuit) cet appareil a donnés ; il n’est pas partagé. Sous Linux et macOS, chacun est écrit en entier à côté de sa place, puis déplacé à sa place, lisible par vous seul (mode 0600), dans des dossiers que vous seul pouvez ouvrir (0700), quelle que soit la valeur par défaut du système ; sous Windows, dans les dossiers propres à votre profil."
 
 #. paragraph
-#: docs/guide/health.md:279
+#: docs/guide/health.md:284
 msgid "**Doses as records.** Each dose that falls due is a record your devices share. The device that sees it fall due opens it; the first to capture your answer writes it, with when you took it. Each device writes only its own entries, so the sharing never has two devices overwriting one another; answers are merged when read, the earliest first, and answers that differ are all kept. Records are kept nine days."
 msgstr "**Les prises comme registres.** Chaque prise qui arrive à son heure est un registre que vos appareils partagent. L’appareil qui la voit arriver l’ouvre ; le premier qui note votre réponse l’écrit, avec l’heure à laquelle vous l’avez prise. Chaque appareil n’écrit que ses propres entrées : le partage n’a jamais deux appareils qui s’écrasent l’un l’autre ; les réponses sont fusionnées à la lecture, la plus ancienne d’abord, et les réponses qui diffèrent sont toutes gardées. Les registres sont gardés neuf jours."
 
 #. paragraph
-#: docs/guide/health.md:281
+#: docs/guide/health.md:286
 msgid "**How Sioul knows.** Each device says of itself, in the sharing folder, when it started, whether it closed cleanly, whether it is in use, and when it last shared. A dose due at a time T is known not taken only when every other device that counts either closed cleanly (everything it wrote has been read here; closed before T, once the news of its openings, as measured lately while this device's own news came in time, and two minutes for clocks, had the time to come) or is in use and has shared since T and within the last five minutes, allowing two minutes for clocks. A device in use and silent for an hour may have stopped without closing: Sioul doubts. One silent for seven days stops counting. A device is declared off by you, never by a guess. A reminder in doubt waits up to ten minutes for news, then comes titled **Check first**."
 msgstr "**Comment Sioul sait.** Chaque appareil dit de lui-même, dans le dossier de partage, quand il a démarré, s’il s’est fermé proprement, s’il est utilisé, et quand il a partagé pour la dernière fois. Une prise due à une heure T n’est connue comme non prise que si chacun des autres appareils qui comptent s’est fermé proprement (tout ce qu’il a écrit a été lu ici ; fermé avant T, une fois que les nouvelles de ses ouvertures, telles que mesurées dernièrement pendant que les propres nouvelles de cet appareil arrivaient à temps, et deux minutes pour les horloges, ont eu le temps de venir), ou est utilisé et a partagé depuis T et dans les cinq dernières minutes, avec deux minutes de marge pour les horloges. Un appareil utilisé et silencieux depuis une heure s’est peut-être arrêté sans se fermer : Sioul doute. Un appareil silencieux depuis sept jours ne compte plus. Un appareil n’est déclaré éteint que par vous, jamais par une supposition. Un rappel dans le doute attend des nouvelles jusqu’à dix minutes, puis vient avec le titre **À vérifier d’abord**."
 
 #. paragraph
-#: docs/guide/health.md:283
+#: docs/guide/health.md:288
 msgid "**One device reminds.** The device you used most recently keeps the medicines' reminders, through a lease in the sharing folder that follows you, and acts once it has kept them a minute and a half, time for the others to know ([Sharing](sharing.md#some-things-one-device-at-a-time))."
 msgstr "**Un seul appareil rappelle.** L’appareil dont vous vous êtes servi le plus récemment garde les rappels des médicaments, par un bail dans le dossier de partage qui vous suit, et agit une fois qu’il les a gardés une minute et demie, le temps que les autres le sachent ([Le partage](sharing.md#some-things-one-device-at-a-time))."
 
 #. paragraph
-#: docs/guide/health.md:285
+#: docs/guide/health.md:290
 msgid "**A record that never reads as empty.** The record of doses is changed under a lock shared with the sharing. If it cannot be read, is empty though it was written, or vanished though a witness file says it existed (one beside it, one with your medicines), it is rebuilt from every device's records, the broken one is kept aside, and the doses of the day before and of the rest of that day stay \"not known\": a dose can be marked ahead of its time, so its mark may have been in what was lost."
 msgstr "**Un registre qui ne se lit jamais vide.** Le registre des prises est changé sous un verrou partagé avec le partage. S’il ne peut pas être lu, s’il est vide alors qu’il avait été écrit, ou s’il a disparu alors qu’un fichier témoin dit qu’il existait (l’un à côté de lui, l’autre avec vos médicaments), il est reconstruit à partir des registres de chaque appareil, celui qui est abîmé est mis de côté, et les prises de la veille et du reste de ce jour restent « pas connues » : une prise peut être marquée avant son heure, et sa marque était peut-être dans ce qui a été perdu."
 
 #. paragraph
-#: docs/guide/health.md:287
+#: docs/guide/health.md:292
 msgid "**On an Android phone.** The next two days of doses (48 hours) are given to Android's alarm clock as exact alarms, which wake Sioul at each one, even when it was stopped; Sioul reads your other devices' news on your Nextcloud first, where the sharing folder is found there, else asks your sync app to look first, when the app offers a way. When neither brings anything at the dose's time (the phone offline), a device last known closed is no longer taken as closed: the reminder says to check first, with when that device closed. Without permission for exact alarms, a reminder can come up to an hour late, and the page says so. The \"Doses\" channel has Android's default importance."
 msgstr "**Sur un téléphone Android.** Les prises des deux jours qui viennent (48 heures) sont confiées au réveil d’Android comme alarmes exactes, qui réveillent Sioul à chacune, même quand il était arrêté ; Sioul lit d’abord les nouvelles de vos autres appareils sur votre Nextcloud, quand le dossier de partage y est trouvé, sinon demande d’abord à votre application de synchronisation de regarder, quand elle offre un moyen de le faire. Quand ni l’un ni l’autre n’apporte rien à l’heure de la prise (le téléphone hors ligne), un appareil connu fermé n’est plus tenu pour fermé : le rappel dit de vérifier d’abord, avec l’heure à laquelle cet appareil s’est fermé. Sans l’autorisation des alarmes exactes, un rappel peut arriver jusqu’à une heure en retard, et la page le dit. Le canal « Doses » a l’importance par défaut d’Android."
 
 #. paragraph
-#: docs/guide/health.md:289
+#: docs/guide/health.md:294
 msgid "**Sealed between devices.** The **Health** part of Sioul's sharing carries the six health files named above, merged entry by entry, sealed as every part is: XChaCha20-Poly1305 (a random 192-bit nonce each), each record bound to the device that wrote it, its place and its time, under a key made from your passphrase (12 characters at least) by Argon2id (64 MiB, three passes), and kept as the derived key in each device's keyring ([Sharing](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 msgstr "**Scellé entre vos appareils.** La partie **Santé** du partage de Sioul porte les six fichiers de santé nommés plus haut, fusionnés entrée par entrée, scellés comme toute partie : XChaCha20-Poly1305 (un nonce aléatoire de 192 bits chacun), chaque enregistrement lié à l’appareil qui l’a écrit, à sa place et à son heure, sous une clé tirée de votre phrase de passe (12 caractères au moins) par Argon2id (64 Mio, trois passes), et gardée sous forme de clé dérivée dans le trousseau de chaque appareil ([Le partage](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 
 #. paragraph
-#: docs/guide/health.md:291
+#: docs/guide/health.md:296
 msgid "**Even days.** The plan is made once to see the week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget ([What a day holds](../dev/capacity.md))."
 msgstr "**Des journées égales.** Le plan est fait une première fois pour voir la charge de la semaine, événements compris, puis de nouveau avec chaque jour tenu à la moyenne de la semaine sur chaque coût, jamais au-dessus de 85 % de son budget ([les notes de conception, en anglais](../dev/capacity.md))."
 
 #. paragraph
-#: docs/guide/health.md:293
-msgid "**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) include none for Health and leave the errands out of every list; `now` says only that now is a meal, a nap or sleep, and until when."
-msgstr "**Ce qui quitte l’appareil.** La page Santé elle-même ne fait aucune requête sur le réseau. Ce qui quitte l’appareil, c’est le dossier de partage, transporté par votre propre application de synchronisation, et les démarches, qui sont des tâches et vont là où votre liste de tâches est gardée. Parmi les outils d’un agent d’IA (`sioul mcp`), aucun ne concerne la santé, et tous laissent les démarches hors de leurs listes ; `now` dit seulement que le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand."
+#: docs/guide/health.md:298
+msgid "**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health, `health` and `doses`, and the errands as tasks, only while your health is open to agents (your own page's switch, on until you turn it off); off, they refuse and leave the errands out of every list. Health was kept from agents by a fixed rule until 12 December 2026: it hid more than health (a letter to a health insurer, tagged \"health\", was hidden from agents and named \"Pharmacy\" in the agenda's Day), and kept agents from helping with the renewals and pharmacy runs that weigh most."
+msgstr "**Ce qui quitte l’appareil.** La page Santé elle-même ne fait aucune requête sur le réseau. Ce qui quitte l’appareil, c’est le dossier de partage, transporté par votre propre application de synchronisation, et les démarches, qui sont des tâches et vont là où votre liste de tâches est gardée. Les outils d’un agent d’IA (`sioul mcp`) lisent la page Santé, `health` et `doses`, et les démarches comme des tâches, seulement tant que votre santé est ouverte aux agents (l’interrupteur de votre propre page, allumé tant que vous ne l’éteignez pas) ; éteint, ils refusent et laissent les démarches hors de toutes les listes. Une règle fixe cachait la santé aux agents jusqu’au 12 décembre 2026 : elle cachait plus que la santé (une lettre à une mutuelle, de catégorie « santé », était cachée aux agents et nommée « Pharmacie » dans le Jour de l’agenda), et empêchait les agents d’aider pour les renouvellements et les passages à la pharmacie qui pèsent le plus."
+
+#~ msgid "**Out of an AI agent's reach.** An AI agent you connect has no tool that reads this page, and the pharmacy and renewal errands are kept from it too. It is only told when now is a meal, a nap or sleep, and until when."
+#~ msgstr "**Hors de portée d’un agent d’IA.** Un agent d’IA que vous connectez n’a aucun outil qui lise cette page, et les démarches de pharmacie et de renouvellement lui sont cachées aussi. Il lui est seulement dit quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand."
+
+#~ msgid "An AI agent you connect ([Using an AI agent](ai-agent.md)) has no tool that reads this page: not your medicines, your doses, your meals nor your nights. The pharmacy and renewal errands are kept from it too, whatever their projects: their tasks, their steps and the time planned for them are left out of what it lists, and it cannot change them. One thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when."
+#~ msgstr "Un agent d’IA que vous connectez ([Avec un agent d’IA](ai-agent.md)) n’a aucun outil qui lise cette page : ni vos médicaments, ni vos prises, ni vos repas, ni vos nuits. Les démarches de pharmacie et de renouvellement lui sont cachées aussi, quels que soient leurs projets : leurs tâches, leurs étapes et le temps prévu pour elles sont laissés hors de ce qu’il liste, et il ne peut pas les changer. Une seule chose lui est dite, pour qu’il ne vous presse pas à ce moment-là : quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand."

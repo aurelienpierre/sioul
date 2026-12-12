@@ -20,7 +20,7 @@ Health keeps your day's needs first. Your meals, rests and nights are set once a
 - **One reminder, from one device.** Only the device you are using reminds you, so a dose is not reminded twice; and when Sioul cannot know whether a dose was taken on another device, it says so rather than "not taken", because a dose taken twice can harm.
 - **Discreet on a lock screen.** A notice about a meal or a rest shows only its name and its time, so that it can be read on a lock screen or a shared desk.
 - **Out of the recent apps.** On a phone with Android 13 or later, while this page, a dose's question, a prescription's date or a pharmacy or renewal errand is open, the list of recent apps shows Sioul's icon and name instead of the page. Older Android versions show the page there: their only way to hide it would also stop your own screenshots.
-- **Out of an AI agent's reach.** An AI agent you connect has no tool that reads this page, and the pharmacy and renewal errands are kept from it too. It is only told when now is a meal, a nap or sleep, and until when.
+- **An AI agent's, unless you say otherwise.** An AI agent you connect reads this page's medicines, prescriptions, meals, naps and nights, the doses of the last days and the pharmacy and renewal errands, unless you turn off **Health reaches AI agents** on your own page in [Contacts](contacts.md#household). It never says a dose was not taken when this device cannot know, and it changes nothing here.
 - **The errands are tasks.** The pharmacy and doctor errands go to your task list, and their titles name the medicine: they are kept wherever that list is. Choose a list kept on this device if you would rather they stay here.
 
 ## The day, and the week {#the-day-and-the-week}
@@ -180,7 +180,12 @@ On a phone with Sioul for Android: under the night in [Settings ▸ Hours](setti
 
 ### What an AI agent sees {#what-an-ai-agent-sees}
 
-An AI agent you connect ([Using an AI agent](ai-agent.md)) has no tool that reads this page: not your medicines, your doses, your meals nor your nights. The pharmacy and renewal errands are kept from it too, whatever their projects: their tasks, their steps and the time planned for them are left out of what it lists, and it cannot change them. One thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when.
+An AI agent you connect ([Using an AI agent](ai-agent.md)) reads your health unless you turn it off: on your own page in [Contacts](contacts.md#household), the first of your people, **Health reaches AI agents** is on until you turn it off.
+
+- **On**, it reads your prescriptions, your medicines and when each is taken, the pause to move, the chats' limit, your meals, naps and nights and each day's changes to them, and the doses of the last nine days at most, each with what was answered, where and when. A dose with no answer on this device is never said not taken: another device may hold the answer, and the agent is told so, to ask you rather than guess. The pharmacy and renewal errands are tasks like any other for it, in their project, and the agenda gives it the day a prescription ends. It changes nothing on this page.
+- **Off**, none of it reaches the agent: the errands, their steps and the time planned for them are left out of what it lists, counted, and it cannot change them; your health papers are kept from it too.
+
+Either way it is told when now is a meal, a nap or sleep, and until when, so that it does not press you then. What it reads goes to its model's provider.
 
 ## Why it works this way {#why-it-works-this-way}
 
@@ -290,4 +295,4 @@ Others do more in places: Apple reminds again until a dose is logged, with alert
 
 **Even days.** The plan is made once to see the week's load, events included, then again with each day held to the week's mean on each cost, never above 85 % of its budget ([What a day holds](../dev/capacity.md)).
 
-**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) include none for Health and leave the errands out of every list; `now` says only that now is a meal, a nap or sleep, and until when.
+**What leaves the device.** Health itself makes no network request. What leaves the device is the sharing folder, carried by your own sync app, and the errands, which are tasks and go wherever your task list is kept. An AI agent's tools (`sioul mcp`) read Health, `health` and `doses`, and the errands as tasks, only while your health is open to agents (your own page's switch, on until you turn it off); off, they refuse and leave the errands out of every list. Health was kept from agents by a fixed rule until 12 December 2026: it hid more than health (a letter to a health insurer, tagged "health", was hidden from agents and named "Pharmacy" in the agenda's Day), and kept agents from helping with the renewals and pharmacy runs that weigh most.

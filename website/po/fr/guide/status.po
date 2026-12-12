@@ -85,1034 +85,1039 @@ msgstr "**La santé des personnes dont vous prenez soin, par un interrupteur à 
 
 #. item
 #: docs/guide/status.md:26
+msgid "**Your own health reaches AI agents, unless you turn it off.** Your medicines, prescriptions, doses, meals, naps and nights, and the pharmacy and renewal errands Health makes reach the agents you connect; **Health reaches AI agents**, on your own page in Contacts, keeps them out. A dose with no answer on this device is never said not taken to an agent. A task you tag \"health\" yourself is your own task, named by its title in the agenda and open to agents as any other. In 0.4.0, your medicines, doses, meals and nights never reach an agent, nor the errands, nor a task tagged \"health\" ([Using an AI agent](ai-agent.md#choosing-what-an-agent-sees))."
+msgstr "**Votre propre santé parvient aux agents d’IA, sauf si vous l’éteignez.** Vos médicaments, ordonnances, prises, repas, siestes et nuits, et les démarches de pharmacie et de renouvellement que la page Santé crée parviennent aux agents que vous connectez ; **La santé parvient aux agents d’IA**, sur votre propre page dans Contacts, les en garde. Une prise sans réponse sur cet appareil n’est jamais dite non prise à un agent. Une tâche à laquelle vous donnez vous-même la catégorie « santé » reste la vôtre, nommée par son titre dans l’agenda et ouverte aux agents comme toute autre. Dans la 0.4.0, vos médicaments, prises, repas et nuits ne parviennent jamais à un agent, ni les démarches, ni une tâche de catégorie « santé » ([Utiliser un agent d’IA](ai-agent.md#choosing-what-an-agent-sees))."
+
+#. item
+#: docs/guide/status.md:27
 msgid "**Mail's pictures.** Every sender's site may give its icon, strangers' included (never for spam), asked of the sender's own host first, then of its main domain; in 0.4.0, only senders you let in. Rows no longer carry an address's letter: their left edge says the address."
 msgstr "**Les images des courriels.** Le site de chaque expéditeur peut donner son icône, celui des inconnus compris (jamais pour les indésirables), demandée d’abord à l’hôte même de l’expéditeur, puis à son domaine principal ; dans la 0.4.0, seulement pour les expéditeurs que vous avez laissés entrer. Les lignes ne portent plus la lettre d’une adresse : leur bord gauche dit l’adresse."
 
 #. heading
-#: docs/guide/status.md:28
+#: docs/guide/status.md:29
 msgid "Systems"
 msgstr "Les systèmes"
 
 #. cell
-#: docs/guide/status.md:30
+#: docs/guide/status.md:31
 msgctxt "table: System"
 msgid "System"
 msgstr "Système"
 
 #. cell
-#: docs/guide/status.md:30
+#: docs/guide/status.md:31
 msgctxt "table: System"
 msgid "In main"
 msgstr "Dans main"
 
 #. cell
-#: docs/guide/status.md:30
+#: docs/guide/status.md:31
 msgctxt "table: System"
 msgid "In 0.4.0"
 msgstr "Dans la 0.4.0"
 
 #. cell
-#: docs/guide/status.md:30
+#: docs/guide/status.md:31
 msgctxt "table: System"
 msgid "Tried for real"
 msgstr "Essayé pour de vrai"
 
 #. cell
-#: docs/guide/status.md:30
+#: docs/guide/status.md:31
 msgctxt "table: System"
 msgid "Stand-ins only"
 msgstr "Doublures seulement"
 
 #. cell
-#: docs/guide/status.md:32
+#: docs/guide/status.md:33
 msgctxt "column: System"
 msgid "Linux (AppImage, Flatpak)"
 msgstr "Linux (AppImage, Flatpak)"
 
 #. cell
-#: docs/guide/status.md:32 docs/guide/status.md:33 docs/guide/status.md:34
-#: docs/guide/status.md:35 docs/guide/status.md:44 docs/guide/status.md:45
-#: docs/guide/status.md:46 docs/guide/status.md:47 docs/guide/status.md:49
-#: docs/guide/status.md:50 docs/guide/status.md:51 docs/guide/status.md:52
-#: docs/guide/status.md:53 docs/guide/status.md:54 docs/guide/status.md:61
-#: docs/guide/status.md:62 docs/guide/status.md:63 docs/guide/status.md:64
-#: docs/guide/status.md:65 docs/guide/status.md:66 docs/guide/status.md:67
-#: docs/guide/status.md:68 docs/guide/status.md:69 docs/guide/status.md:75
-#: docs/guide/status.md:76 docs/guide/status.md:77 docs/guide/status.md:78
-#: docs/guide/status.md:79 docs/guide/status.md:80 docs/guide/status.md:81
-#: docs/guide/status.md:82 docs/guide/status.md:83 docs/guide/status.md:84
-#: docs/guide/status.md:85 docs/guide/status.md:86 docs/guide/status.md:87
-#: docs/guide/status.md:88 docs/guide/status.md:94 docs/guide/status.md:95
-#: docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98
-#: docs/guide/status.md:99 docs/guide/status.md:105 docs/guide/status.md:106
-#: docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:114
-#: docs/guide/status.md:115 docs/guide/status.md:116 docs/guide/status.md:117
-#: docs/guide/status.md:119 docs/guide/status.md:120 docs/guide/status.md:121
-#: docs/guide/status.md:122 docs/guide/status.md:123 docs/guide/status.md:131
-#: docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:134
-#: docs/guide/status.md:135
+#: docs/guide/status.md:33 docs/guide/status.md:34 docs/guide/status.md:35
+#: docs/guide/status.md:36 docs/guide/status.md:45 docs/guide/status.md:46
+#: docs/guide/status.md:47 docs/guide/status.md:48 docs/guide/status.md:50
+#: docs/guide/status.md:51 docs/guide/status.md:52 docs/guide/status.md:53
+#: docs/guide/status.md:54 docs/guide/status.md:55 docs/guide/status.md:62
+#: docs/guide/status.md:63 docs/guide/status.md:64 docs/guide/status.md:65
+#: docs/guide/status.md:66 docs/guide/status.md:67 docs/guide/status.md:68
+#: docs/guide/status.md:69 docs/guide/status.md:70 docs/guide/status.md:76
+#: docs/guide/status.md:77 docs/guide/status.md:78 docs/guide/status.md:79
+#: docs/guide/status.md:80 docs/guide/status.md:81 docs/guide/status.md:82
+#: docs/guide/status.md:83 docs/guide/status.md:84 docs/guide/status.md:85
+#: docs/guide/status.md:86 docs/guide/status.md:87 docs/guide/status.md:88
+#: docs/guide/status.md:89 docs/guide/status.md:95 docs/guide/status.md:96
+#: docs/guide/status.md:97 docs/guide/status.md:98 docs/guide/status.md:99
+#: docs/guide/status.md:100 docs/guide/status.md:106 docs/guide/status.md:107
+#: docs/guide/status.md:108 docs/guide/status.md:109 docs/guide/status.md:115
+#: docs/guide/status.md:116 docs/guide/status.md:117 docs/guide/status.md:118
+#: docs/guide/status.md:120 docs/guide/status.md:121 docs/guide/status.md:122
+#: docs/guide/status.md:123 docs/guide/status.md:124 docs/guide/status.md:132
+#: docs/guide/status.md:133 docs/guide/status.md:134 docs/guide/status.md:135
+#: docs/guide/status.md:136
 msgctxt "column: In main"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/status.md:32 docs/guide/status.md:33 docs/guide/status.md:34
-#: docs/guide/status.md:35 docs/guide/status.md:44 docs/guide/status.md:45
-#: docs/guide/status.md:46 docs/guide/status.md:47 docs/guide/status.md:49
-#: docs/guide/status.md:50 docs/guide/status.md:51 docs/guide/status.md:52
-#: docs/guide/status.md:53 docs/guide/status.md:54 docs/guide/status.md:55
-#: docs/guide/status.md:61 docs/guide/status.md:62 docs/guide/status.md:63
-#: docs/guide/status.md:66 docs/guide/status.md:67 docs/guide/status.md:68
-#: docs/guide/status.md:69 docs/guide/status.md:75 docs/guide/status.md:76
-#: docs/guide/status.md:77 docs/guide/status.md:78 docs/guide/status.md:79
-#: docs/guide/status.md:80 docs/guide/status.md:81 docs/guide/status.md:82
-#: docs/guide/status.md:83 docs/guide/status.md:84 docs/guide/status.md:85
-#: docs/guide/status.md:86 docs/guide/status.md:87 docs/guide/status.md:88
-#: docs/guide/status.md:94 docs/guide/status.md:95 docs/guide/status.md:96
-#: docs/guide/status.md:97 docs/guide/status.md:98 docs/guide/status.md:99
-#: docs/guide/status.md:106 docs/guide/status.md:107 docs/guide/status.md:108
-#: docs/guide/status.md:114 docs/guide/status.md:115 docs/guide/status.md:116
-#: docs/guide/status.md:117 docs/guide/status.md:119 docs/guide/status.md:120
-#: docs/guide/status.md:121 docs/guide/status.md:122 docs/guide/status.md:123
-#: docs/guide/status.md:131 docs/guide/status.md:132 docs/guide/status.md:133
-#: docs/guide/status.md:134 docs/guide/status.md:135
+#: docs/guide/status.md:33 docs/guide/status.md:34 docs/guide/status.md:35
+#: docs/guide/status.md:36 docs/guide/status.md:45 docs/guide/status.md:46
+#: docs/guide/status.md:47 docs/guide/status.md:48 docs/guide/status.md:50
+#: docs/guide/status.md:51 docs/guide/status.md:52 docs/guide/status.md:53
+#: docs/guide/status.md:54 docs/guide/status.md:55 docs/guide/status.md:56
+#: docs/guide/status.md:62 docs/guide/status.md:63 docs/guide/status.md:64
+#: docs/guide/status.md:67 docs/guide/status.md:68 docs/guide/status.md:69
+#: docs/guide/status.md:70 docs/guide/status.md:76 docs/guide/status.md:77
+#: docs/guide/status.md:78 docs/guide/status.md:79 docs/guide/status.md:80
+#: docs/guide/status.md:81 docs/guide/status.md:82 docs/guide/status.md:83
+#: docs/guide/status.md:84 docs/guide/status.md:85 docs/guide/status.md:86
+#: docs/guide/status.md:87 docs/guide/status.md:88 docs/guide/status.md:89
+#: docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97
+#: docs/guide/status.md:98 docs/guide/status.md:99 docs/guide/status.md:100
+#: docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:109
+#: docs/guide/status.md:115 docs/guide/status.md:116 docs/guide/status.md:117
+#: docs/guide/status.md:118 docs/guide/status.md:120 docs/guide/status.md:121
+#: docs/guide/status.md:122 docs/guide/status.md:123 docs/guide/status.md:124
+#: docs/guide/status.md:132 docs/guide/status.md:133 docs/guide/status.md:134
+#: docs/guide/status.md:135 docs/guide/status.md:136
 msgctxt "column: In 0.4.0"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/status.md:32
+#: docs/guide/status.md:33
 msgctxt "column: Tried for real"
 msgid "in daily use, on one computer (Fedora)"
 msgstr "utilisé chaque jour, sur un ordinateur (Fedora)"
 
 #. cell
-#: docs/guide/status.md:33
+#: docs/guide/status.md:34
 msgctxt "column: System"
 msgid "Android 9 and later (an APK)"
 msgstr "Android 9 et suivants (un APK)"
 
 #. cell
-#: docs/guide/status.md:33
+#: docs/guide/status.md:34
 msgctxt "column: Tried for real"
 msgid "in daily use, on one phone (Android 16)"
 msgstr "utilisé chaque jour, sur un téléphone (Android 16)"
 
 #. cell
-#: docs/guide/status.md:34
+#: docs/guide/status.md:35
 msgctxt "column: System"
 msgid "Windows 10 and 11"
 msgstr "Windows 10 et 11"
 
 #. cell
-#: docs/guide/status.md:34
+#: docs/guide/status.md:35
 msgctxt "column: Tried for real"
 msgid "run by a person on Windows 10 since late November 2026, with the Planity and Skolengo extensions, a Yahoo mailbox and Claude Desktop; the problems met are in [GitHub's issues](https://github.com/aurelienpierre/sioul/issues?q=is%3Aissue+Windows)"
 msgstr "lancé par une personne sous Windows 10 depuis fin novembre 2026, avec les extensions Planity et Skolengo, une boîte Yahoo et Claude Desktop ; les problèmes rencontrés sont dans [les tickets sur GitHub](https://github.com/aurelienpierre/sioul/issues?q=is%3Aissue+Windows)"
 
 #. cell
-#: docs/guide/status.md:34 docs/guide/status.md:35
+#: docs/guide/status.md:35 docs/guide/status.md:36
 msgctxt "column: Stand-ins only"
 msgid "built by GitHub at each change, tested on what each change reaches, every test before each release"
 msgstr "construit par GitHub à chaque changement, testé sur ce que chaque changement touche, tous les tests avant chaque version"
 
 #. cell
-#: docs/guide/status.md:35
+#: docs/guide/status.md:36
 msgctxt "column: System"
 msgid "macOS 13 and later"
 msgstr "macOS 13 et suivants"
 
 #. cell
-#: docs/guide/status.md:35
+#: docs/guide/status.md:36
 msgctxt "column: Tried for real"
 msgid "not yet run by a person"
 msgstr "pas encore lancé par une personne"
 
 #. cell
-#: docs/guide/status.md:36
+#: docs/guide/status.md:37
 msgctxt "column: System"
 msgid "iPhone and iPad"
 msgstr "iPhone et iPad"
 
 #. cell
-#: docs/guide/status.md:36 docs/guide/status.md:118
+#: docs/guide/status.md:37 docs/guide/status.md:119
 msgctxt "column: In main"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/status.md:36 docs/guide/status.md:118
+#: docs/guide/status.md:37 docs/guide/status.md:119
 msgctxt "column: In 0.4.0"
 msgid "no"
 msgstr "non"
 
 #. paragraph
-#: docs/guide/status.md:38
+#: docs/guide/status.md:39
 msgid "On a phone, some parts of Sioul are missing or different: sites gather no notifications and get no camera, microphone or security key, scanned letters are not read, attachments are not checked by an antivirus, Bitwarden cannot be unlocked with a security key, and what Sioul keeps is sealed on the phone's disk only when you choose it. Each limit, system by system: [Platform limits](compatibility.md#platform-limits)."
 msgstr "Sur un téléphone, des parties de Sioul manquent ou diffèrent : les sites ne rassemblent aucune notification et n’ont ni caméra, ni micro, ni clé de sécurité, les lettres scannées ne sont pas lues, les pièces jointes ne passent par aucun antivirus, Bitwarden ne s’ouvre pas avec une clé de sécurité, et ce que Sioul garde n’est scellé sur le disque du téléphone que si vous le choisissez. Chaque limite, système par système : [Les limites selon le système](compatibility.md#platform-limits)."
 
 #. heading
-#: docs/guide/status.md:40
+#: docs/guide/status.md:41
 msgid "Mail and the Porch"
 msgstr "Le courriel et le Porche"
 
 #. cell
-#: docs/guide/status.md:42 docs/guide/status.md:59 docs/guide/status.md:73
-#: docs/guide/status.md:92 docs/guide/status.md:103 docs/guide/status.md:112
-#: docs/guide/status.md:129
+#: docs/guide/status.md:43 docs/guide/status.md:60 docs/guide/status.md:74
+#: docs/guide/status.md:93 docs/guide/status.md:104 docs/guide/status.md:113
+#: docs/guide/status.md:130
 msgctxt "table: Part"
 msgid "Part"
 msgstr "Partie"
 
 #. cell
-#: docs/guide/status.md:42 docs/guide/status.md:59 docs/guide/status.md:73
-#: docs/guide/status.md:92 docs/guide/status.md:103 docs/guide/status.md:112
-#: docs/guide/status.md:129
+#: docs/guide/status.md:43 docs/guide/status.md:60 docs/guide/status.md:74
+#: docs/guide/status.md:93 docs/guide/status.md:104 docs/guide/status.md:113
+#: docs/guide/status.md:130
 msgctxt "table: Part"
 msgid "In main"
 msgstr "Dans main"
 
 #. cell
-#: docs/guide/status.md:42 docs/guide/status.md:59 docs/guide/status.md:73
-#: docs/guide/status.md:92 docs/guide/status.md:103 docs/guide/status.md:112
-#: docs/guide/status.md:129
+#: docs/guide/status.md:43 docs/guide/status.md:60 docs/guide/status.md:74
+#: docs/guide/status.md:93 docs/guide/status.md:104 docs/guide/status.md:113
+#: docs/guide/status.md:130
 msgctxt "table: Part"
 msgid "In 0.4.0"
 msgstr "Dans la 0.4.0"
 
 #. cell
-#: docs/guide/status.md:42 docs/guide/status.md:59 docs/guide/status.md:73
-#: docs/guide/status.md:92 docs/guide/status.md:103 docs/guide/status.md:112
-#: docs/guide/status.md:129
+#: docs/guide/status.md:43 docs/guide/status.md:60 docs/guide/status.md:74
+#: docs/guide/status.md:93 docs/guide/status.md:104 docs/guide/status.md:113
+#: docs/guide/status.md:130
 msgctxt "table: Part"
 msgid "Tried for real"
 msgstr "Essayé pour de vrai"
 
 #. cell
-#: docs/guide/status.md:42 docs/guide/status.md:59 docs/guide/status.md:73
-#: docs/guide/status.md:92 docs/guide/status.md:103 docs/guide/status.md:112
-#: docs/guide/status.md:129
+#: docs/guide/status.md:43 docs/guide/status.md:60 docs/guide/status.md:74
+#: docs/guide/status.md:93 docs/guide/status.md:104 docs/guide/status.md:113
+#: docs/guide/status.md:130
 msgctxt "table: Part"
 msgid "Stand-ins only"
 msgstr "Doublures seulement"
 
 #. cell
-#: docs/guide/status.md:44
+#: docs/guide/status.md:45
 msgctxt "column: Part"
 msgid "Mail by IMAP and SMTP, the [Porch](porch.md), each sender checked"
 msgstr "Le courriel par IMAP et SMTP, le [Porche](porch.md), chaque expéditeur vérifié"
 
 #. cell
-#: docs/guide/status.md:44
+#: docs/guide/status.md:45
 msgctxt "column: Tried for real"
 msgid "a mailbox at Murena, in daily use since 4 October 2026"
 msgstr "une boîte chez Murena, utilisée chaque jour depuis le 4 octobre 2026"
 
 #. cell
-#: docs/guide/status.md:44
+#: docs/guide/status.md:45
 msgctxt "column: Stand-ins only"
 msgid "GreenMail, a test server"
 msgstr "GreenMail, un serveur de test"
 
 #. cell
-#: docs/guide/status.md:45
+#: docs/guide/status.md:46
 msgctxt "column: Part"
 msgid "Gmail and Google Workspace (app password, or signing in with Google with a key of your own)"
 msgstr "Gmail et Google Workspace (mot de passe d’application, ou connexion avec Google par une clé à vous)"
 
 #. cell
-#: docs/guide/status.md:45
+#: docs/guide/status.md:46
 msgctxt "column: Tried for real"
 msgid "a Gmail mailbox with an app password, in daily use; never signed in with Google"
 msgstr "une boîte Gmail avec un mot de passe d’application, utilisée chaque jour ; jamais connectée avec Google"
 
 #. cell
-#: docs/guide/status.md:45
+#: docs/guide/status.md:46
 msgctxt "column: Stand-ins only"
 msgid "signing in with Google"
 msgstr "la connexion avec Google"
 
 #. cell
-#: docs/guide/status.md:46
+#: docs/guide/status.md:47
 msgctxt "column: Part"
 msgid "Outlook.com and Microsoft 365, signed in on Microsoft's page"
 msgstr "Outlook.com et Microsoft 365, connectés sur la page de Microsoft"
 
 #. cell
-#: docs/guide/status.md:46 docs/guide/status.md:48 docs/guide/status.md:53
-#: docs/guide/status.md:66 docs/guide/status.md:107 docs/guide/status.md:108
-#: docs/guide/status.md:115
+#: docs/guide/status.md:47 docs/guide/status.md:49 docs/guide/status.md:54
+#: docs/guide/status.md:67 docs/guide/status.md:108 docs/guide/status.md:109
+#: docs/guide/status.md:116
 msgctxt "column: Tried for real"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/status.md:46
+#: docs/guide/status.md:47
 msgctxt "column: Stand-ins only"
 msgid "its sign-in, IMAP and SMTP"
 msgstr "sa connexion, IMAP et SMTP"
 
 #. cell
-#: docs/guide/status.md:47
+#: docs/guide/status.md:48
 msgctxt "column: Part"
 msgid "Yahoo Mail, with an app password"
 msgstr "Yahoo Mail, avec un mot de passe d’application"
 
 #. cell
-#: docs/guide/status.md:47
+#: docs/guide/status.md:48
 msgctxt "column: Tried for real"
 msgid "a Yahoo mailbox on Windows, December 2026, until Yahoo refused its app password and offered no new one ([issue 7](https://github.com/aurelienpierre/sioul/issues/7))"
 msgstr "une boîte Yahoo sous Windows, en décembre 2026, jusqu’à ce que Yahoo refuse son mot de passe d’application sans en proposer de nouveau ([ticket 7](https://github.com/aurelienpierre/sioul/issues/7))"
 
 #. cell
-#: docs/guide/status.md:47
+#: docs/guide/status.md:48
 msgctxt "column: Stand-ins only"
 msgid "its servers and its refusals"
 msgstr "ses serveurs et ses refus"
 
 #. cell
-#: docs/guide/status.md:48
+#: docs/guide/status.md:49
 msgctxt "column: Part"
 msgid "Proton Mail through its Bridge"
 msgstr "Proton Mail par son Bridge"
 
 #. cell
-#: docs/guide/status.md:48
+#: docs/guide/status.md:49
 msgctxt "column: In main"
 msgid "not supported"
 msgstr "non pris en charge"
 
 #. cell
-#: docs/guide/status.md:48
+#: docs/guide/status.md:49
 msgctxt "column: Stand-ins only"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/status.md:49
+#: docs/guide/status.md:50
 msgctxt "column: Part"
 msgid "[Your own spam filter](mail.md#your-own-spam-filter), trained on a computer"
 msgstr "[Votre propre filtre anti-spam](mail.md#your-own-spam-filter), entraîné sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:49
+#: docs/guide/status.md:50
 msgctxt "column: Tried for real"
 msgid "measured on a real mailbox"
 msgstr "mesuré sur une vraie boîte"
 
 #. cell
-#: docs/guide/status.md:49
+#: docs/guide/status.md:50
 msgctxt "column: Stand-ins only"
 msgid "invented mail in the tests"
 msgstr "des courriels inventés, dans les tests"
 
 #. cell
-#: docs/guide/status.md:50
+#: docs/guide/status.md:51
 msgctxt "column: Part"
 msgid "The same filter trained on a phone or a tablet"
 msgstr "Le même filtre entraîné sur un téléphone ou une tablette"
 
 #. cell
-#: docs/guide/status.md:50
+#: docs/guide/status.md:51
 msgctxt "column: Tried for real"
 msgid "unknown: whether it ran on a phone is not on record"
 msgstr "inconnu : s’il a tourné sur un téléphone n’est pas consigné"
 
 #. cell
-#: docs/guide/status.md:50 docs/guide/status.md:78 docs/guide/status.md:86
-#: docs/guide/status.md:94 docs/guide/status.md:99 docs/guide/status.md:105
-#: docs/guide/status.md:106 docs/guide/status.md:107 docs/guide/status.md:119
+#: docs/guide/status.md:51 docs/guide/status.md:79 docs/guide/status.md:87
+#: docs/guide/status.md:95 docs/guide/status.md:100 docs/guide/status.md:106
+#: docs/guide/status.md:107 docs/guide/status.md:108 docs/guide/status.md:120
 msgctxt "column: Stand-ins only"
 msgid "the tests"
 msgstr "les tests"
 
 #. cell
-#: docs/guide/status.md:51
+#: docs/guide/status.md:52
 msgctxt "column: Part"
 msgid "[Encrypted mail](mail.md#signing-and-encrypting) (OpenPGP)"
 msgstr "[Le courriel chiffré](mail.md#signing-and-encrypting) (OpenPGP)"
 
 #. cell
-#: docs/guide/status.md:51
+#: docs/guide/status.md:52
 msgctxt "column: Tried for real"
 msgid "GnuPG 2.4, both ways"
 msgstr "GnuPG 2.4, dans les deux sens"
 
 #. cell
-#: docs/guide/status.md:52
+#: docs/guide/status.md:53
 msgctxt "column: Part"
 msgid "OpenPGP key on a security key, on a computer"
 msgstr "Une clé OpenPGP sur une clé de sécurité, sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:52
+#: docs/guide/status.md:53
 msgctxt "column: Tried for real"
 msgid "a YubiKey 5 on Linux (8 October 2026); not on Windows or macOS"
 msgstr "une YubiKey 5 sous Linux (8 octobre 2026) ; pas sous Windows ni macOS"
 
 #. cell
-#: docs/guide/status.md:53
+#: docs/guide/status.md:54
 msgctxt "column: Part"
 msgid "OpenPGP key on a security key, on a phone (NFC or USB-C)"
 msgstr "Une clé OpenPGP sur une clé de sécurité, sur un téléphone (NFC ou USB-C)"
 
 #. cell
-#: docs/guide/status.md:53
+#: docs/guide/status.md:54
 msgctxt "column: Stand-ins only"
 msgid "a stand-in card"
 msgstr "une carte de substitution"
 
 #. cell
-#: docs/guide/status.md:54
+#: docs/guide/status.md:55
 msgctxt "column: Part"
 msgid "Attachments checked by the antivirus"
 msgstr "Les pièces jointes vérifiées par l’antivirus"
 
 #. cell
-#: docs/guide/status.md:54
+#: docs/guide/status.md:55
 msgctxt "column: Tried for real"
 msgid "Linux, with and without ClamAV; never run on Windows"
 msgstr "Linux, avec et sans ClamAV ; jamais lancé sous Windows"
 
 #. cell
-#: docs/guide/status.md:55
+#: docs/guide/status.md:56
 msgctxt "column: Part"
 msgid "[Paper letters](papers.md) read from their scans (OCR)"
 msgstr "Les [lettres papier](papers.md) lues sur leur scan (OCR)"
 
 #. cell
-#: docs/guide/status.md:55
+#: docs/guide/status.md:56
 msgctxt "column: In main"
 msgid "yes, on computers"
 msgstr "oui, sur ordinateur"
 
 #. cell
-#: docs/guide/status.md:55
+#: docs/guide/status.md:56
 msgctxt "column: Tried for real"
 msgid "Tesseract, by hand, on a French letter"
 msgstr "Tesseract, à la main, sur une lettre en français"
 
 #. heading
-#: docs/guide/status.md:57
+#: docs/guide/status.md:58
 msgid "Tasks, agenda, contacts and notes"
 msgstr "Les tâches, l’agenda, les contacts et les notes"
 
 #. cell
-#: docs/guide/status.md:61
+#: docs/guide/status.md:62
 msgctxt "column: Part"
 msgid "[Tasks](tasks.md) and the plan, with steps, waits and ties, on CalDAV"
 msgstr "Les [tâches](tasks.md) et le plan, avec étapes, attentes et liens, sur CalDAV"
 
 #. cell
-#: docs/guide/status.md:61 docs/guide/status.md:62
+#: docs/guide/status.md:62 docs/guide/status.md:63
 msgctxt "column: Tried for real"
 msgid "Murena (Nextcloud), in daily use since 4 October 2026"
 msgstr "Murena (Nextcloud), utilisé chaque jour depuis le 4 octobre 2026"
 
 #. cell
-#: docs/guide/status.md:61 docs/guide/status.md:62 docs/guide/status.md:67
+#: docs/guide/status.md:62 docs/guide/status.md:63 docs/guide/status.md:68
 msgctxt "column: Stand-ins only"
 msgid "Radicale"
 msgstr "Radicale"
 
 #. cell
-#: docs/guide/status.md:62
+#: docs/guide/status.md:63
 msgctxt "column: Part"
 msgid "[Agenda](agenda.md): events on CalDAV, time kept around them"
 msgstr "L’[agenda](agenda.md) : les événements sur CalDAV, le temps gardé autour"
 
 #. cell
-#: docs/guide/status.md:63
+#: docs/guide/status.md:64
 msgctxt "column: Part"
 msgid "A calendar subscribed by its address (a school's, holidays)"
 msgstr "Un agenda abonné par son adresse (d’une école, des vacances)"
 
 #. cell
-#: docs/guide/status.md:63
+#: docs/guide/status.md:64
 msgctxt "column: Tried for real"
 msgid "no real address yet"
 msgstr "pas encore d’adresse réelle"
 
 #. cell
-#: docs/guide/status.md:63
+#: docs/guide/status.md:64
 msgctxt "column: Stand-ins only"
 msgid "redirects, refusals, Moodle's answers"
 msgstr "redirections, refus, réponses de Moodle"
 
 #. cell
-#: docs/guide/status.md:64
+#: docs/guide/status.md:65
 msgctxt "column: Part"
 msgid "Inviting people, sharing an agenda and your availability, a child's events"
 msgstr "Inviter, partager un agenda et vos disponibilités, les événements d’un enfant"
 
 #. cell
-#: docs/guide/status.md:64
+#: docs/guide/status.md:65
 msgctxt "column: In 0.4.0"
 msgid "yes, without inviting your other addresses"
 msgstr "oui, sans inviter vos autres adresses"
 
 #. cell
-#: docs/guide/status.md:64
+#: docs/guide/status.md:65
 msgctxt "column: Tried for real"
 msgid "one meeting from a Nextcloud calendar (Murena) to three addresses at two other providers (10 December 2026): the server told each guest, each invitation arrived in an inbox and showed in Sioul as one, and each answer left from its guest's address; the answers' way back into the organiser's copy was not checked. Sharing an agenda and your availability: no"
 msgstr "une réunion depuis un agenda Nextcloud (Murena) vers trois adresses chez deux autres fournisseurs (10 décembre 2026) : le serveur a prévenu chaque invité, chaque invitation est arrivée dans une boîte de réception et s’est affichée dans Sioul comme une invitation, et chaque réponse est partie de l’adresse de son invité ; le retour des réponses dans la copie de l’organisateur n’a pas été vérifié. Partager un agenda et vos disponibilités : non"
 
 #. cell
-#: docs/guide/status.md:64
+#: docs/guide/status.md:65
 msgctxt "column: Stand-ins only"
 msgid "stand-ins of servers"
 msgstr "des doublures de serveurs"
 
 #. cell
-#: docs/guide/status.md:65
+#: docs/guide/status.md:66
 msgctxt "column: Part"
 msgid "Agendas at a glance, in one table"
 msgstr "Les agendas d’un coup d’œil, dans un tableau"
 
 #. cell
-#: docs/guide/status.md:65
+#: docs/guide/status.md:66
 msgctxt "column: In 0.4.0"
 msgid "yes, without where each comes from"
 msgstr "oui, sans dire d’où vient chacun"
 
 #. cell
-#: docs/guide/status.md:65
+#: docs/guide/status.md:66
 msgctxt "column: Tried for real"
 msgid "in use on one computer (December 2026)"
 msgstr "utilisé sur un ordinateur (décembre 2026)"
 
 #. cell
-#: docs/guide/status.md:66
+#: docs/guide/status.md:67
 msgctxt "column: Part"
 msgid "Google calendars, contacts and Tasks"
 msgstr "Les agendas, contacts et Google Tasks de Google"
 
 #. cell
-#: docs/guide/status.md:66
+#: docs/guide/status.md:67
 msgctxt "column: Stand-ins only"
 msgid "Google's Calendar API and Google Tasks"
 msgstr "l’API Calendar de Google et Google Tasks"
 
 #. cell
-#: docs/guide/status.md:67
+#: docs/guide/status.md:68
 msgctxt "column: Part"
 msgid "[Contacts](contacts.md) on CardDAV, and the map"
 msgstr "Les [contacts](contacts.md) sur CardDAV, et la carte"
 
 #. cell
-#: docs/guide/status.md:67
+#: docs/guide/status.md:68
 msgctxt "column: Tried for real"
 msgid "Murena (Nextcloud), in daily use"
 msgstr "Murena (Nextcloud), utilisé chaque jour"
 
 #. cell
-#: docs/guide/status.md:68
+#: docs/guide/status.md:69
 msgctxt "column: Part"
 msgid "[Notes](notes.md), beside Obsidian and Nextcloud Notes"
 msgstr "Les [notes](notes.md), à côté d’Obsidian et de Nextcloud Notes"
 
 #. cell
-#: docs/guide/status.md:68
+#: docs/guide/status.md:69
 msgctxt "column: Tried for real"
 msgid "in daily use on a computer and a phone"
 msgstr "utilisées chaque jour sur un ordinateur et un téléphone"
 
 #. cell
-#: docs/guide/status.md:68
+#: docs/guide/status.md:69
 msgctxt "column: Stand-ins only"
 msgid "files written as each program writes them"
 msgstr "des fichiers écrits comme chaque programme les écrit"
 
 #. cell
-#: docs/guide/status.md:69
+#: docs/guide/status.md:70
 msgctxt "column: Part"
 msgid "A note's checklist ticked while it is read"
 msgstr "La liste à cocher d’une note, cochée pendant la lecture"
 
 #. cell
-#: docs/guide/status.md:69 docs/guide/status.md:76 docs/guide/status.md:78
-#: docs/guide/status.md:82 docs/guide/status.md:84 docs/guide/status.md:94
-#: docs/guide/status.md:95 docs/guide/status.md:96 docs/guide/status.md:97
-#: docs/guide/status.md:98 docs/guide/status.md:99 docs/guide/status.md:116
-#: docs/guide/status.md:119 docs/guide/status.md:133 docs/guide/status.md:135
+#: docs/guide/status.md:70 docs/guide/status.md:77 docs/guide/status.md:79
+#: docs/guide/status.md:83 docs/guide/status.md:85 docs/guide/status.md:95
+#: docs/guide/status.md:96 docs/guide/status.md:97 docs/guide/status.md:98
+#: docs/guide/status.md:99 docs/guide/status.md:100 docs/guide/status.md:117
+#: docs/guide/status.md:120 docs/guide/status.md:134 docs/guide/status.md:136
 msgctxt "column: Tried for real"
 msgid "unknown"
 msgstr "inconnu"
 
 #. heading
-#: docs/guide/status.md:71
+#: docs/guide/status.md:72
 msgid "Your time, your devices, your attention"
 msgstr "Votre temps, vos appareils, votre attention"
 
 #. cell
-#: docs/guide/status.md:75
+#: docs/guide/status.md:76
 msgctxt "column: Part"
 msgid "[Hours](hours.md): work, your admin, leisure, meals, sleep"
 msgstr "Les [heures](hours.md) : travail, démarches, loisirs, repas, sommeil"
 
 #. cell
-#: docs/guide/status.md:75
+#: docs/guide/status.md:76
 msgctxt "column: Tried for real"
 msgid "in daily use"
 msgstr "utilisées chaque jour"
 
 #. cell
-#: docs/guide/status.md:76
+#: docs/guide/status.md:77
 msgctxt "column: Part"
 msgid "[What reaches you](notifications.md), said in sentences, with a list of exceptions"
 msgstr "[Ce qui vous joint](notifications.md), dit en phrases, avec une liste d’exceptions"
 
 #. cell
-#: docs/guide/status.md:77
+#: docs/guide/status.md:78
 msgctxt "column: Part"
 msgid "[Do not disturb](notifications.md#do-not-disturb-on-every-device) on every device"
 msgstr "[Ne pas déranger](notifications.md#do-not-disturb-on-every-device) sur tous les appareils"
 
 #. cell
-#: docs/guide/status.md:77
+#: docs/guide/status.md:78
 msgctxt "column: Tried for real"
 msgid "from a computer to an Android phone (7 and 8 October 2026)"
 msgstr "d’un ordinateur vers un téléphone Android (7 et 8 octobre 2026)"
 
 #. cell
-#: docs/guide/status.md:78
+#: docs/guide/status.md:79
 msgctxt "column: Part"
 msgid "Do-not-disturb by its reasons, and series paused on holidays, kept as rules alike on every device"
 msgstr "Ne pas déranger selon ses raisons, et les séries mises en pause pendant les vacances, tenus comme des règles, pareils sur chaque appareil"
 
 #. cell
-#: docs/guide/status.md:79
+#: docs/guide/status.md:80
 msgctxt "column: Part"
 msgid "[Free time and Pause](pauses.md)"
 msgstr "[Temps libre et Pause](pauses.md)"
 
 #. cell
-#: docs/guide/status.md:79
+#: docs/guide/status.md:80
 msgctxt "column: Tried for real"
 msgid "unknown; the phone's Pause tile never tried"
 msgstr "inconnu ; la tuile Pause du téléphone jamais essayée"
 
 #. cell
-#: docs/guide/status.md:80
+#: docs/guide/status.md:81
 msgctxt "column: Part"
 msgid "[Calls](calls.md) screened on an Android phone"
 msgstr "Les [appels](calls.md) filtrés sur un téléphone Android"
 
 #. cell
-#: docs/guide/status.md:80
+#: docs/guide/status.md:81
 msgctxt "column: Tried for real"
 msgid "not yet on a phone"
 msgstr "pas encore sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:80
+#: docs/guide/status.md:81
 msgctxt "column: Stand-ins only"
 msgid "Java checks on a computer"
 msgstr "des vérifications Java sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:81
+#: docs/guide/status.md:82
 msgctxt "column: Part"
 msgid "Other apps' notifications held on an Android phone"
 msgstr "Les notifications des autres applications retenues sur un téléphone Android"
 
 #. cell
-#: docs/guide/status.md:81
+#: docs/guide/status.md:82
 msgctxt "column: Tried for real"
 msgid "on a phone (8 October 2026)"
 msgstr "sur un téléphone (8 octobre 2026)"
 
 #. cell
-#: docs/guide/status.md:82
+#: docs/guide/status.md:83
 msgctxt "column: Part"
 msgid "[Texts](texts.md) read on a computer"
 msgstr "Les [SMS](texts.md) lus sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:83
+#: docs/guide/status.md:84
 msgctxt "column: Part"
 msgid "A text answered or a picture message sent from a computer, through the phone"
 msgstr "Un SMS répondu ou un MMS envoyé depuis un ordinateur, par le téléphone"
 
 #. cell
-#: docs/guide/status.md:83
+#: docs/guide/status.md:84
 msgctxt "column: Tried for real"
 msgid "never"
 msgstr "jamais"
 
 #. cell
-#: docs/guide/status.md:84
+#: docs/guide/status.md:85
 msgctxt "column: Part"
 msgid "A morning alarm that rings on one device only"
 msgstr "Un réveil qui ne sonne que sur un appareil"
 
 #. cell
-#: docs/guide/status.md:85
+#: docs/guide/status.md:86
 msgctxt "column: Part"
 msgid "[Sharing between your devices](sharing.md), through a folder your sync app carries"
 msgstr "Le [partage entre vos appareils](sharing.md), par un dossier que votre application de synchronisation porte"
 
 #. cell
-#: docs/guide/status.md:85
+#: docs/guide/status.md:86
 msgctxt "column: Tried for real"
 msgid "between a computer and a phone, in daily use; Murena's eDrive on a phone"
 msgstr "entre un ordinateur et un téléphone, chaque jour ; eDrive de Murena sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:85
+#: docs/guide/status.md:86
 msgctxt "column: Stand-ins only"
 msgid "a simulator of sync apps"
 msgstr "un simulateur d’applications de synchronisation"
 
 #. cell
-#: docs/guide/status.md:86
+#: docs/guide/status.md:87
 msgctxt "column: Part"
 msgid "Sharing kept in step with a Nextcloud by Sioul itself"
 msgstr "Le partage tenu à jour avec un Nextcloud par Sioul lui-même"
 
 #. cell
-#: docs/guide/status.md:86
+#: docs/guide/status.md:87
 msgctxt "column: Tried for real"
 msgid "not on a real server"
 msgstr "pas sur un vrai serveur"
 
 #. cell
-#: docs/guide/status.md:87
+#: docs/guide/status.md:88
 msgctxt "column: Part"
 msgid "What Sioul keeps on a computer, sealed on its disk"
 msgstr "Ce que Sioul garde sur un ordinateur, scellé sur son disque"
 
 #. cell
-#: docs/guide/status.md:87
+#: docs/guide/status.md:88
 msgctxt "column: Tried for real"
 msgid "in daily use on one Linux computer since 28 November 2026"
 msgstr "utilisé chaque jour sur un ordinateur Linux depuis le 28 novembre 2026"
 
 #. cell
-#: docs/guide/status.md:88
+#: docs/guide/status.md:89
 msgctxt "column: Part"
 msgid "The same on a phone or a tablet, when you choose it"
 msgstr "La même chose sur un téléphone ou une tablette, si vous le choisissez"
 
 #. cell
-#: docs/guide/status.md:88
+#: docs/guide/status.md:89
 msgctxt "column: Tried for real"
 msgid "not yet in use on a phone"
 msgstr "pas encore utilisé sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:88
+#: docs/guide/status.md:89
 msgctxt "column: Stand-ins only"
 msgid "a bench shaped like a phone's, in the tests"
 msgstr "un banc d’essai à la façon d’un téléphone, dans les tests"
 
 #. heading
-#: docs/guide/status.md:90
+#: docs/guide/status.md:91
 msgid "Money, work and papers"
 msgstr "L’argent, le travail et les papiers"
 
 #. cell
-#: docs/guide/status.md:94
+#: docs/guide/status.md:95
 msgctxt "column: Part"
 msgid "[Budgets](budgets.md), bank accounts and your bank's exports"
 msgstr "Les [budgets](budgets.md), les comptes bancaires et les exports de votre banque"
 
 #. cell
-#: docs/guide/status.md:95
+#: docs/guide/status.md:96
 msgctxt "column: Part"
 msgid "[Projects, time and invoices](time.md), with Factur-X"
 msgstr "Les [projets, le temps et les factures](time.md), avec Factur-X"
 
 #. cell
-#: docs/guide/status.md:95
+#: docs/guide/status.md:96
 msgctxt "column: Stand-ins only"
 msgid "each country's invoices checked by an outside validator (Mustang) in the tests"
 msgstr "les factures de chaque pays vérifiées par un validateur extérieur (Mustang) dans les tests"
 
 #. cell
-#: docs/guide/status.md:96
+#: docs/guide/status.md:97
 msgctxt "column: Part"
 msgid "Clients as things of their own, sealed on a computer's disk"
 msgstr "Les clients comme choses à part entière, scellés sur le disque d’un ordinateur"
 
 #. cell
-#: docs/guide/status.md:97
+#: docs/guide/status.md:98
 msgctxt "column: Part"
 msgid "[Papers](papers.md), and their renewals"
 msgstr "Les [papiers](papers.md), et leurs renouvellements"
 
 #. cell
-#: docs/guide/status.md:98
+#: docs/guide/status.md:99
 msgctxt "column: Part"
 msgid "[Supplies](supplies.md), and tasks made from a shop's mail"
 msgstr "Les [stocks](supplies.md), et les tâches faites à partir des courriels d’une boutique"
 
 #. cell
-#: docs/guide/status.md:99
+#: docs/guide/status.md:100
 msgctxt "column: Part"
 msgid "A supply's items (each lot or box that came in), its code read from an image or a phone's camera"
 msgstr "Les lots d’un stock (chaque lot ou boîte arrivé), son code lu dans une image ou par l’appareil photo d’un téléphone"
 
 #. heading
-#: docs/guide/status.md:101
+#: docs/guide/status.md:102
 msgid "Rules"
 msgstr "Les règles"
 
 #. cell
-#: docs/guide/status.md:105
+#: docs/guide/status.md:106
 msgctxt "column: Part"
 msgid "[Rules](rules.md): one table of \"when this happens, do that\", starting from messages, calls, texts, tasks, appointments, notes, contacts, papers, letters, contracts, sites, money movements, invoices, supplies, the clock, bookmarks and projects"
 msgstr "Les [règles](rules.md) : un seul tableau de « quand ceci arrive, faire cela », qui partent des courriels, des appels, des SMS, des tâches, des rendez-vous, des notes, des contacts, des papiers, des lettres, des contrats, des sites, des mouvements d’argent, des factures, des stocks, de l’horloge, des signets et des projets"
 
 #. cell
-#: docs/guide/status.md:105
+#: docs/guide/status.md:106
 msgctxt "column: In 0.4.0"
 msgid "yes (in 0.1.0, each place had its own)"
 msgstr "oui (dans la 0.1.0, chaque endroit avait les siennes)"
 
 #. cell
-#: docs/guide/status.md:105
+#: docs/guide/status.md:106
 msgctxt "column: Tried for real"
 msgid "unknown: 0.4.0's rules run on one Linux computer since 10 December 2026, with no trial on record"
 msgstr "inconnu : les règles de la 0.4.0 tournent sur un ordinateur Linux depuis le 10 décembre 2026, sans essai consigné"
 
 #. cell
-#: docs/guide/status.md:106
+#: docs/guide/status.md:107
 msgctxt "column: Part"
 msgid "[Rules acting on a message on its server](rules.md#on-the-server): move, archive, spam, mark read, flag, keyword, trash"
 msgstr "[Les règles qui agissent sur un courriel sur son serveur](rules.md#on-the-server) : déplacer, archiver, indésirable, marquer lu, drapeau, mot-clé, corbeille"
 
 #. cell
-#: docs/guide/status.md:106
+#: docs/guide/status.md:107
 msgctxt "column: Tried for real"
 msgid "no trial on record; on that computer, Mail's filters stay filters until every device that shares the rules runs 0.4.0"
 msgstr "aucun essai consigné ; sur cet ordinateur, les filtres de Courriels restent des filtres tant que chaque appareil qui partage les règles n’a pas la 0.4.0"
 
 #. cell
-#: docs/guide/status.md:107
+#: docs/guide/status.md:108
 msgctxt "column: Part"
 msgid "[An automatic reply](rules.md#on-the-server) (RFC 3834), off until you turn it on"
 msgstr "[Une réponse automatique](rules.md#on-the-server) (RFC 3834), éteinte tant que vous ne l’allumez pas"
 
 #. cell
-#: docs/guide/status.md:108
+#: docs/guide/status.md:109
 msgctxt "column: Part"
 msgid "An AI agent's rules: saved off, within projects open to agents, never changing what reaches you"
 msgstr "Les règles d’un agent d’IA : enregistrées éteintes, dans les projets ouverts aux agents, sans jamais changer ce qui vous joint"
 
 #. cell
-#: docs/guide/status.md:108 docs/guide/status.md:120
+#: docs/guide/status.md:109 docs/guide/status.md:121
 msgctxt "column: Stand-ins only"
 msgid "the MCP server's tests"
 msgstr "les tests du serveur MCP"
 
 #. heading
-#: docs/guide/status.md:110
+#: docs/guide/status.md:111
 msgid "Sites, logins and agents"
 msgstr "Les sites, les connexions et les agents"
 
 #. cell
-#: docs/guide/status.md:114
+#: docs/guide/status.md:115
 msgctxt "column: Part"
 msgid "[Sites](sites.md) on a computer, logged in once"
 msgstr "Les [sites](sites.md) sur un ordinateur, connectés une fois"
 
 #. cell
-#: docs/guide/status.md:114
+#: docs/guide/status.md:115
 msgctxt "column: Tried for real"
 msgid "Proton Mail's web app, in use"
 msgstr "l’application web de Proton Mail, utilisée"
 
 #. cell
-#: docs/guide/status.md:114
+#: docs/guide/status.md:115
 msgctxt "column: Stand-ins only"
 msgid "a test page that keeps its login"
 msgstr "une page de test qui garde sa connexion"
 
 #. cell
-#: docs/guide/status.md:115
+#: docs/guide/status.md:116
 msgctxt "column: Part"
 msgid "Calls and security keys inside sites"
 msgstr "Les appels et les clés de sécurité dans les sites"
 
 #. cell
-#: docs/guide/status.md:115
+#: docs/guide/status.md:116
 msgctxt "column: Stand-ins only"
 msgid "sharing a screen, on a test page"
 msgstr "le partage d’écran, sur une page de test"
 
 #. cell
-#: docs/guide/status.md:116
+#: docs/guide/status.md:117
 msgctxt "column: Part"
 msgid "Sites on a phone, in a screen of Sioul's own or in your browser"
 msgstr "Les sites sur un téléphone, dans un écran de Sioul ou dans votre navigateur"
 
 #. cell
-#: docs/guide/status.md:117
+#: docs/guide/status.md:118
 msgctxt "column: Part"
 msgid "Logins from Bitwarden, on a computer"
 msgstr "Les identifiants de Bitwarden, sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:117
+#: docs/guide/status.md:118
 msgctxt "column: Tried for real"
 msgid "a real vault, in daily use (6 October 2026)"
 msgstr "un vrai coffre, utilisé chaque jour (6 octobre 2026)"
 
 #. cell
-#: docs/guide/status.md:117
+#: docs/guide/status.md:118
 msgctxt "column: Stand-ins only"
 msgid "Bitwarden's own test values"
 msgstr "les valeurs de test de Bitwarden"
 
 #. cell
-#: docs/guide/status.md:118
+#: docs/guide/status.md:119
 msgctxt "column: Part"
 msgid "Bitwarden unlocked with a security key on a phone"
 msgstr "Bitwarden ouvert avec une clé de sécurité sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:119
+#: docs/guide/status.md:120
 msgctxt "column: Part"
 msgid "[Bookmarks](bookmarks.md), pages and lists captured, on a computer"
 msgstr "Les [signets](bookmarks.md), pages et listes capturées, sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:120
+#: docs/guide/status.md:121
 msgctxt "column: Part"
 msgid "[An AI agent](ai-agent.md) (`sioul mcp`) inside Claude Code, on Linux"
 msgstr "[Un agent d’IA](ai-agent.md) (`sioul mcp`) dans Claude Code, sous Linux"
 
 #. cell
-#: docs/guide/status.md:120
+#: docs/guide/status.md:121
 msgctxt "column: Tried for real"
 msgid "connection tested (10 November 2026); whole workflow: in daily use since, on one Linux computer. That a closed project leaves nothing in any answer, and that codes and account numbers stay masked, was never checked as a trial on real data"
 msgstr "connexion essayée (10 novembre 2026) ; travail entier : utilisé chaque jour depuis, sur un ordinateur Linux. Qu’un projet fermé ne laisse rien dans aucune réponse, et que les codes et les numéros de compte restent masqués, n’a jamais été vérifié par un essai sur de vraies données"
 
 #. cell
-#: docs/guide/status.md:121
+#: docs/guide/status.md:122
 msgctxt "column: Part"
 msgid "The same inside Claude Desktop on Windows"
 msgstr "Le même dans Claude Desktop sous Windows"
 
 #. cell
-#: docs/guide/status.md:121
+#: docs/guide/status.md:122
 msgctxt "column: Tried for real"
 msgid "connection tested (8 December 2026: its tools listed, a read-only tool answered). A session that set Sioul up through it found settings an agent could not change ([issue 3](https://github.com/aurelienpierre/sioul/issues/3), tools added in 0.2.6); whole workflow since: not tested"
 msgstr "connexion essayée (8 décembre 2026 : ses outils listés, un outil de lecture a répondu). Une séance qui configurait Sioul par lui a trouvé des réglages qu’un agent ne pouvait pas changer ([ticket 3](https://github.com/aurelienpierre/sioul/issues/3), outils ajoutés dans la 0.2.6) ; travail entier depuis : pas essayé"
 
 #. cell
-#: docs/guide/status.md:122
+#: docs/guide/status.md:123
 msgctxt "column: Part"
 msgid "The same inside Claude Desktop on macOS, or another MCP client"
 msgstr "Le même dans Claude Desktop sous macOS, ou un autre client MCP"
 
 #. cell
-#: docs/guide/status.md:122
+#: docs/guide/status.md:123
 msgctxt "column: Tried for real"
 msgid "not tried"
 msgstr "pas essayé"
 
 #. cell
-#: docs/guide/status.md:123
+#: docs/guide/status.md:124
 msgctxt "column: Part"
 msgid "[GitHub](for-developers.md)'s issues and pull requests as tasks, through its extension"
 msgstr "Les tickets et les pull requests de [GitHub](for-developers.md) comme tâches, par son extension"
 
 #. cell
-#: docs/guide/status.md:123
+#: docs/guide/status.md:124
 msgctxt "column: Tried for real"
 msgid "not with GitHub itself; the extension not yet offered in the list"
 msgstr "pas avec GitHub lui-même ; l’extension pas encore proposée dans la liste"
 
 #. cell
-#: docs/guide/status.md:123
+#: docs/guide/status.md:124
 msgctxt "column: Stand-ins only"
 msgid "a GitHub in memory, with the extension's real file"
 msgstr "un GitHub en mémoire, avec le vrai fichier de l’extension"
 
 #. heading
-#: docs/guide/status.md:125
+#: docs/guide/status.md:126
 msgid "Extensions"
 msgstr "Les extensions"
 
 #. paragraph
-#: docs/guide/status.md:127
+#: docs/guide/status.md:128
 msgid "Extensions are independent and unofficial: neither Planity nor any school platform makes, endorses or supports them, and a change on the service's side can stop one. [Extensions](settings.md#extensions)"
 msgstr "Les extensions sont indépendantes et non officielles : ni Planity ni aucune plateforme scolaire ne les font, ne les approuvent ni ne les prennent en charge, et un changement du côté du service peut en arrêter une. [Les extensions](settings.md#extensions)"
 
 #. cell
-#: docs/guide/status.md:131
+#: docs/guide/status.md:132
 msgctxt "column: Part"
 msgid "Extensions, offered by a list trusted by its origin, the extensions' repository on GitHub (signed by hand until December 2026)"
 msgstr "Les extensions, offertes par une liste reconnue à sa provenance, le dépôt des extensions sur GitHub (signée à la main jusqu’en décembre 2026)"
 
 #. cell
-#: docs/guide/status.md:131
+#: docs/guide/status.md:132
 msgctxt "column: Tried for real"
 msgid "the signed list read and checked, on a computer and a phone; the list by its origin: unknown"
 msgstr "la liste signée lue et vérifiée, sur un ordinateur et un téléphone ; la liste reconnue à sa provenance : inconnu"
 
 #. cell
-#: docs/guide/status.md:131
+#: docs/guide/status.md:132
 msgctxt "column: Stand-ins only"
 msgid "the origin, redirects, hashes and serials against a stand-in of the web"
 msgstr "la provenance, les redirections, les empreintes et les numéros, face à un web simulé"
 
 #. cell
-#: docs/guide/status.md:132
+#: docs/guide/status.md:133
 msgctxt "column: Part"
 msgid "Planity appointments and clients (Planity 0.2.5)"
 msgstr "Les rendez-vous et les clients de Planity (Planity 0.2.5)"
 
 #. cell
-#: docs/guide/status.md:132
+#: docs/guide/status.md:133
 msgctxt "column: Tried for real"
 msgid "a real Planity Pro account, on Linux, Windows and Android, daily since 26 November 2026; Planity 0.2.5 on the phone since 8 December 2026"
 msgstr "un vrai compte Planity Pro, sous Linux, Windows et Android, chaque jour depuis le 26 novembre 2026 ; Planity 0.2.5 sur le téléphone depuis le 8 décembre 2026"
 
 #. cell
-#: docs/guide/status.md:132 docs/guide/status.md:134
+#: docs/guide/status.md:133 docs/guide/status.md:135
 msgctxt "column: Stand-ins only"
 msgid "recorded answers"
 msgstr "des réponses enregistrées"
 
 #. cell
-#: docs/guide/status.md:133
+#: docs/guide/status.md:134
 msgctxt "column: Part"
 msgid "A Planity appointment tied to its client's card"
 msgstr "Un rendez-vous Planity lié à la fiche de sa cliente ou de son client"
 
 #. cell
-#: docs/guide/status.md:134
+#: docs/guide/status.md:135
 msgctxt "column: Part"
 msgid "Skolengo timetable (since Skolengo 0.1.0)"
 msgstr "L’emploi du temps Skolengo (depuis Skolengo 0.1.0)"
 
 #. cell
-#: docs/guide/status.md:134
+#: docs/guide/status.md:135
 msgctxt "column: Tried for real"
 msgid "a real school platform, on Android and Windows, December 2026, no problem reported"
 msgstr "une vraie plateforme scolaire, sous Android et Windows, décembre 2026, sans problème signalé"
 
 #. cell
-#: docs/guide/status.md:135
+#: docs/guide/status.md:136
 msgctxt "column: Part"
 msgid "Skolengo's whole school year and its holidays, cancelled events kept (Skolengo 0.2.0)"
 msgstr "L’année scolaire entière de Skolengo et ses vacances, événements annulés gardés (Skolengo 0.2.0)"
 
 #. cell
-#: docs/guide/status.md:135
+#: docs/guide/status.md:136
 msgctxt "column: Stand-ins only"
 msgid "recorded answers, and the Ministry's real answers for two académies"
 msgstr "des réponses enregistrées, et les vraies réponses du ministère pour deux académies"
 
 #. heading
-#: docs/guide/status.md:137
+#: docs/guide/status.md:138
 msgid "Not built"
 msgstr "Pas construit"
 
 #. paragraph
-#: docs/guide/status.md:139
+#: docs/guide/status.md:140
 msgid "Among what people ask for most, not in main yet: quotes, bank statements read from their PDF files, currency conversion, France's accounting reports, electronic invoices sent through an approved platform (needed in France before September 2027), sending mail later, exporting `.ics` files, changing the title or place of one time of a repeating event, a contact's photo changed in Sioul, Microsoft's calendars and contacts, filing a site's page into a project, a task split into steps by AI, the AI companion, iPhone and iPad. Each with its reasons: [the roadmap](../dev/roadmap.md)."
 msgstr "Parmi ce qu’on demande le plus, pas encore dans main : les devis, les relevés bancaires lus dans leurs PDF, la conversion des devises, les états comptables français, les factures électroniques envoyées par une plateforme agréée (nécessaires en France avant septembre 2027), l’envoi différé d’un courriel, l’export de fichiers `.ics`, le changement du titre ou du lieu d’une seule occurrence d’un événement répété, la photo d’un contact changée dans Sioul, les agendas et les contacts de Microsoft, le classement de la page d’un site dans un projet, une tâche découpée en étapes par l’IA, le compagnon d’IA, l’iPhone et l’iPad. Chacun avec ses raisons : [la feuille de route](../dev/roadmap.md) (en anglais)."
