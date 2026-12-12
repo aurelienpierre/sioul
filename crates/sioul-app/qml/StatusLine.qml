@@ -265,7 +265,7 @@ Item {
             theme: line.theme
             compact: line.compact
             icon.name: "food"
-            text: visible ? line.sioul.textWith("meal-instead", "name", instead.name) : ""
+            text: visible ? line.theme.plain(line.sioul.textWith("meal-instead", "name", instead.name)) : ""
             onChosen: line.eatNow(instead.key)
         }
         // A rule just saved that the Rules page's search hides: "Show it" clears the search and
@@ -477,7 +477,7 @@ Item {
                 delegate: MenuItem {
                     required property var modelData
 
-                    text: line.sioul.textWith("meal-now-which", "name", modelData.name)
+                    text: line.theme.plain(line.sioul.textWith("meal-now-which", "name", modelData.name))
                     onTriggered: line.eatNow(modelData.key)
                 }
             }
