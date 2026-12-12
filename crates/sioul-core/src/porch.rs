@@ -1772,7 +1772,13 @@ fn set_aside(card: &Card, ctx: &Context, trust: Trust, sender: Sender, protected
     if ctx.from_yourself(card, trust) {
         return None;
     }
-    let borrowed = (!sender.knows).then(|| lookalike::claimed(&ctx.words().brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), ctx.own_domains)).flatten();
+    let borrowed = (!sender.knows)
+        .then(|| {
+            lookalike::claimed(&ctx.words().brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), ctx.own_domains)
+                // A list echoes your own messages under your address: never taken for a claim there.
+                .or_else(|| (!card.is_list).then(|| lookalike::own_address_claimed(card.from_name.as_deref(), card.from_address.as_deref(), ctx.own_addresses)).flatten())
+        })
+        .flatten();
     if let Some(fake) = borrowed {
         return Some((Lane::Forged, Reason::Impersonation { brand: fake.brand, domain: fake.domain }));
     }
@@ -3232,6 +3238,31 @@ mod tests {
         SenderList::remove_category(&path, "CLOSE FRIENDS").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "# Mine.\ncategory:Famille\n");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A borrowed identity read in the subject's tag, or one of your own
+    /// addresses as a stranger's name, lands in the Forged lane, apart from
+    /// Set aside; a brand named later in a subject claims nothing; a sender
+    /// you let in keeps the name they use.
+    #[test]
+    fn forged_mail_has_a_lane_of_its_own() {
+        let config: crate::config::Config = toml::from_str("[words]\nlanguages = [\"fr\"]\ncountries = []\n[words.brands.brands]\nadd = { Exemple = [\"exemple.example\"] }\n").unwrap();
+        let words = crate::words::Words::of(&config);
+        let own = vec!["jeanexemple42@mail.example".to_string()];
+        let none = SenderList::default();
+        let senders = Senders::default();
+        let ctx = Context { projects: None, known: &none, senders: &senders, trusted_ids: &[], now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: Some(&*words), own_addresses: &own, spam: None };
+        let mail = |from: &str, subject: &str| Card::from_bytes(format!("From: {from}\r\nSubject: {subject}\r\n\r\nRenouvelez votre abonnement.\r\n").as_bytes()).unwrap();
+        let tagged = triage(mail("service client <client@web.example>", "[SAS-EXEMPLE] Votre domaine expire"), &ctx);
+        assert_eq!((tagged.lane.clone(), tagged.reasons.last()), (Lane::Forged, Some(&Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() })));
+        let mine = triage(mail("jeanexemple42 <alert@random.example>", "Your photos will be deleted"), &ctx);
+        assert_eq!(mine.lane, Lane::Forged, "{:?}", mine.reasons);
+        let later = triage(mail("Jean <jean@friend.example>", "Votre crédit chez EXEMPLE"), &ctx);
+        assert_ne!(later.lane, Lane::Forged, "a brand named later in a subject claims nothing");
+        assert_eq!(summarise(&[tagged, mine, later]).forged, 2);
+        let known = SenderList::parse("client@web.example");
+        let let_in = Context { known: &known, ..ctx };
+        assert_ne!(triage(mail("service client <client@web.example>", "[SAS-EXEMPLE] Votre domaine expire"), &let_in).lane, Lane::Forged, "someone you let in");
     }
 
     #[test]

@@ -115,6 +115,34 @@ pub fn claimed(brands: &crate::words::BrandWords, name: Option<&str>, subject: &
     })
 }
 
+/// A stranger's display name that is one of your own addresses: the whole
+/// address written in it, or, as one word, its part before the "@" (dots
+/// and the like aside, six letters or digits at least: "janedoe42",
+/// "jane.doe.42"), from an address that is not yours (`from`). The fake
+/// "your account will be deleted" signs with your own name at a provider
+/// millions share, where your domain is nobody's. A name of several words
+/// ("Jane Doe") is a person's, never a claim.
+pub fn own_address_claimed(name: Option<&str>, from: Option<&str>, own_addresses: &[String]) -> Option<Impersonation> {
+    let name = name?.trim();
+    let from = from?.trim().to_ascii_lowercase();
+    let domain = from.rsplit_once('@').map(|(_, d)| d.to_string())?;
+    if name.is_empty() || own_addresses.iter().any(|a| a.trim().eq_ignore_ascii_case(&from)) {
+        return None;
+    }
+    let lower = name.to_lowercase();
+    let compact = |text: &str| -> String { skeleton(&text.chars().filter(|c| c.is_alphanumeric()).collect::<String>()) };
+    let one_word = !name.chars().any(char::is_whitespace);
+    own_addresses
+        .iter()
+        .map(|a| a.trim().to_ascii_lowercase())
+        .find(|mine| {
+            let local = mine.rsplit_once('@').map_or("", |(l, _)| l);
+            let local = compact(local);
+            lower.contains(mine.as_str()) || (one_word && local.chars().count() >= 6 && compact(name) == local)
+        })
+        .map(|mine| Impersonation { brand: mine, domain, claim: Claim::Name })
+}
+
 /// Whether `domain` is one of `domains` or below one.
 fn inside(domain: &str, domains: &[String]) -> bool {
     domains.iter().map(|d| d.trim().to_ascii_lowercase()).any(|d| !d.is_empty() && (domain == d || domain.ends_with(&format!(".{d}"))))
@@ -453,7 +481,7 @@ mod tests {
     fn an_everyday_short_name_counts_with_service_words_only() {
         let words = exemple();
         let claim = |name: &str| super::impersonation(&words.brands, Some(name), Some("phish.example"), &[]);
-        for name in ["XMPL", "Client XMPL", "XMPL Actu", "ServiceXMPL", "XMPL Membership Service"] {
+        for name in ["XMPL", "Client XMPL", "XMPL Actu", "ServiceXMPL", "XMPL Membership Service", "XMPL France"] {
             assert!(claim(name).is_some(), "{name}");
         }
         for name in ["XMPL d'activité", "XMPL Logistics", "Jean XMPL"] {
@@ -504,6 +532,22 @@ mod tests {
         let found = super::claimed(&words.brands, Some("service client"), "[SAS-EXEMPLE] Votre domaine", Some("web.example"), &[]).unwrap();
         assert_eq!((found.brand.as_str(), found.claim), ("Exemple", Claim::Subject));
         assert_eq!(super::claimed(&words.brands, Some("service client"), "Votre domaine", Some("web.example"), &[]), None);
+    }
+
+    /// One of your own addresses as a stranger's name: its part before the
+    /// "@" as one word, or the whole address; never your own mail, nor a
+    /// name of several words, nor a short part.
+    #[test]
+    fn your_own_address_as_a_name() {
+        let own = vec!["jean.exemple.42@gmail.com".to_string(), "jo@jeanexemple.example".to_string()];
+        let found = own_address_claimed(Some("jeanexemple42"), Some("x@random.example"), &own).unwrap();
+        assert_eq!((found.brand.as_str(), found.domain.as_str()), ("jean.exemple.42@gmail.com", "random.example"));
+        assert!(own_address_claimed(Some("Jean.Exemple.42"), Some("x@random.example"), &own).is_some());
+        assert!(own_address_claimed(Some("Support jean.exemple.42@gmail.com"), Some("x@random.example"), &own).is_some());
+        assert_eq!(own_address_claimed(Some("Jean Exemple 42"), Some("x@random.example"), &own), None, "a person's name");
+        assert_eq!(own_address_claimed(Some("jo"), Some("x@random.example"), &own), None, "too short to be yours alone");
+        assert_eq!(own_address_claimed(Some("jeanexemple42"), Some("jean.exemple.42@gmail.com"), &own), None, "your own mail");
+        assert_eq!(own_address_claimed(Some("Lettre"), Some("x@random.example"), &own), None);
     }
 
     /// A name that claims no identity ("Ma Banque", "Cloud Storage") is no
