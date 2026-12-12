@@ -139,8 +139,8 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
     if closed > 0 {
         lines.push(format!("({closed} {} of the household the person has not opened to agents: left out on purpose. Do not guess who; ask the person if it matters.)", if closed == 1 { "person" } else { "persons" }));
     }
-    // The person's own switch, on their own card (`health`, `doses`).
-    lines.push(if consent.own_health { "The person's own health reaches agents (`health`, `doses`).".to_string() } else { "The person keeps their own health from agents (their own card).".to_string() });
+    // The person's own switch, on their own page (`health`, `doses`).
+    lines.push(if consent.own_health { "The person's own health reaches agents (`health`, `doses`).".to_string() } else { "The person keeps their own health from agents (their own page).".to_string() });
     Ok(Answer { text: rows(&lines), data: json!({ "persons": out, "kept_from_agents": closed, "own_health": consent.own_health }) })
 }
 

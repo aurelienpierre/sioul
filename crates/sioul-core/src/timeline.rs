@@ -649,7 +649,7 @@ impl ForAgents {
     /// every health item (meals, naps, the night, doses, errands, a
     /// prescription's dates) unless the person's own health is open to
     /// agents (`own_health`: `persons::Persons::own_health_open`, open unless
-    /// closed on their own card, the owner's decision of 12 December 2026);
+    /// closed on their own page, the owner's decision of 12 December 2026);
     /// then what consent keeps back (`allows`: false for an item an agent may
     /// not see); each item's line and spoken name emptied, which Rust words
     /// from other things' titles, but a date's line, its kind's words and the

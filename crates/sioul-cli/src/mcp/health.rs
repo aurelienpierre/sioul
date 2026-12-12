@@ -6,7 +6,7 @@
 //! chats' limit, meals, naps and the night, each day's changes to them
 //! (`health`), and the doses that fell due these last days with what was
 //! answered (`doses`). Open to agents unless the person closed it on their
-//! own card (`access::own_health_open`, the owner's decision of 12 December
+//! own page (`access::own_health_open`, the owner's decision of 12 December
 //! 2026); closed, each tool refuses, saying where it opens.
 //!
 //! Read-only: nothing here writes the health file, the doses' records or a

@@ -8,7 +8,7 @@
 //! and read by its address, its time block comes in the agenda with a
 //! prescription's end, and the `health` and `doses` tools answer, a dose
 //! with no answer on this computer saying the doubt, never "not taken".
-//! Closed on the person's own card (`[me] agents_health = false` in
+//! Closed on the person's own page (`[me] agents_health = false` in
 //! persons.toml): the errand is counted among what was left out and refused
 //! by its address, its block and the prescription's date stay out of the
 //! agenda, and the health tools refuse, saying where it opens.
@@ -135,7 +135,7 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     let root = home();
     // Open, as nothing was said.
     let mut server = Served::start(&root);
-    assert!(server.instructions.contains("reaches you unless they closed it on their own card"), "{}", server.instructions);
+    assert!(server.instructions.contains("reaches you unless they closed it on their own page"), "{}", server.instructions);
     let list = server.call("list_tasks", json!({ "view": "list" }));
     assert!(text(&list).contains("Pharmacy: Velloxine 20") && text(&list).contains("Write to the insurer"), "{list}");
     let errand = server.call("get_task", json!({ "task": "sioul:task/errand-velloxine" }));
@@ -162,7 +162,7 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     assert_eq!(one["structuredContent"]["doses"].as_array().map(Vec::len), Some(1), "{one}");
     drop(server);
 
-    // Closed on the person's own card.
+    // Closed on the person's own page.
     std::fs::write(root.join("data/sioul/persons.toml"), "format = 3\n\n[me]\nagents_health = false\n").unwrap();
     let mut server = Served::start(&root);
     let list = server.call("list_tasks", json!({ "view": "list" }));
@@ -174,7 +174,7 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     assert!(!agenda.to_string().contains("Velloxine"), "{agenda}");
     for (tool, arguments) in [("health", json!({})), ("doses", json!({})), ("doses", json!({ "medicine": "velloxine" }))] {
         let refused = server.call(tool, arguments);
-        assert!(refused["isError"] == true && text(&refused).contains("own card") && !refused.to_string().contains("Velloxine"), "{tool}: {refused}");
+        assert!(refused["isError"] == true && text(&refused).contains("own page") && !refused.to_string().contains("Velloxine"), "{tool}: {refused}");
     }
     // The switch is the person's: written by no tool, the store as it was.
     let before = std::fs::read(root.join("data/sioul/persons.toml")).unwrap();
