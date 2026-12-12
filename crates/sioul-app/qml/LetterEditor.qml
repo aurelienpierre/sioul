@@ -287,10 +287,11 @@ SafeDialog {
         wrapMode: Text.Wrap
     }
 
+    // Its title, then its actions on as many lines as the width takes (a phone's narrow screen).
     header: Pane {
         padding: editor.theme.gap
 
-        RowLayout {
+        ColumnLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             spacing: editor.theme.rowGap
@@ -301,56 +302,62 @@ SafeDialog {
                 font.bold: true
                 elide: Text.ElideRight
             }
-            Button {
-                objectName: "letterExport"
-                text: editor.sioul.text("letter-editor-export")
-                onClicked: editor.frozen ? Qt.openUrlExternally(editor.theme.fileUrl(editor.pdf)) : editor.exportPdf()
-            }
-            Button {
-                objectName: "letterMarkSent"
-                visible: !editor.frozen
-                text: editor.sioul.text("letter-editor-mark-sent")
-                onClicked: {
-                    if (editor.save())
-                        sentDialog.open()
+            Flow {
+                objectName: "letterActions"
+                Layout.fillWidth: true
+                spacing: editor.theme.rowGap
+
+                Button {
+                    objectName: "letterExport"
+                    text: editor.sioul.text("letter-editor-export")
+                    onClicked: editor.frozen ? Qt.openUrlExternally(editor.theme.fileUrl(editor.pdf)) : editor.exportPdf()
                 }
-            }
-            Button {
-                objectName: "letterBackToDraft"
-                visible: editor.frozen
-                flat: true
-                text: editor.sioul.text("letter-editor-back-to-draft")
-                onClicked: editor.backToDraft()
-            }
-            Button {
-                id: moreButton
-
-                objectName: "letterMore"
-                flat: true
-                text: editor.sioul.text("letter-editor-more")
-                onClicked: moreMenu.open()
-
-                Menu {
-                    id: moreMenu
-
-                    y: moreButton.height
-
-                    MenuItem {
-                        text: editor.sioul.text("letter-editor-la-poste")
-                        onTriggered: editor.sendOnline()
-                    }
-                    MenuItem {
-                        enabled: editor.pdf !== ""
-                        text: editor.sioul.text("letter-editor-open-folder")
-                        onTriggered: editor.openFolder()
+                Button {
+                    objectName: "letterMarkSent"
+                    visible: !editor.frozen
+                    text: editor.sioul.text("letter-editor-mark-sent")
+                    onClicked: {
+                        if (editor.save())
+                            sentDialog.open()
                     }
                 }
-            }
-            Button {
-                objectName: "letterClose"
-                flat: true
-                text: editor.sioul.text("letter-editor-close")
-                onClicked: editor.close()
+                Button {
+                    objectName: "letterBackToDraft"
+                    visible: editor.frozen
+                    flat: true
+                    text: editor.sioul.text("letter-editor-back-to-draft")
+                    onClicked: editor.backToDraft()
+                }
+                Button {
+                    id: moreButton
+
+                    objectName: "letterMore"
+                    flat: true
+                    text: editor.sioul.text("letter-editor-more")
+                    onClicked: moreMenu.open()
+
+                    Menu {
+                        id: moreMenu
+
+                        y: moreButton.height
+
+                        MenuItem {
+                            text: editor.sioul.text("letter-editor-la-poste")
+                            onTriggered: editor.sendOnline()
+                        }
+                        MenuItem {
+                            enabled: editor.pdf !== ""
+                            text: editor.sioul.text("letter-editor-open-folder")
+                            onTriggered: editor.openFolder()
+                        }
+                    }
+                }
+                Button {
+                    objectName: "letterClose"
+                    flat: true
+                    text: editor.sioul.text("letter-editor-close")
+                    onClicked: editor.close()
+                }
             }
         }
     }

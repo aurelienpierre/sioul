@@ -186,6 +186,7 @@ Item {
             tabs.currentIndex = 0
             tryVerify(() => write.visible)
             compare(past(editor.contentItem, []).join("; "), "", "nothing past 412 points, the form shown")
+            compare(past(editor.header, []).join("; "), "", "the actions wrap within 412 points")
         }
 
         // A computer: the letter and its page side by side.
