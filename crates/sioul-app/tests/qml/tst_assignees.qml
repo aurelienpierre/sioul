@@ -135,9 +135,15 @@ Item {
 
         function test_one_chosen_among_the_contacts() {
             const field = named(row, "assignedAdd")[0]
+            // The keys go to the window that has the focus: the row's own, not the test's.
+            sioulWindow.requestActivate()
+            tryVerify(() => sioulWindow.active, 2000, "the row's window active")
             field.forceActiveFocus()
-            keyClick(Qt.Key_A)
-            keyClick(Qt.Key_L)
+            tryVerify(() => field.activeFocus)
+            waitForRendering(field)
+            keyClick("a")
+            keyClick("l")
+            compare(field.text, "al", "typed")
             tryVerify(() => field.suggestions.length === 1)
             keyClick(Qt.Key_Return)
             tryCompare(row, "said", [{ name: "Sam Doe", address: "sam@example.org", contact: "sioul:contact/sam-1" }, { name: "Alex Martin", address: "alex@example.org", contact: "" }])
