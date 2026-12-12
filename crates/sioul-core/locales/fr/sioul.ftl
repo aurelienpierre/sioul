@@ -67,8 +67,8 @@ summary-filed = { $Countf } { $n ->
        *[other] infolettres et notifications ont été rangées
     }.
 summary-set-aside = { $Count } { $n ->
-        [one] courriel falsifié ou indésirable a été mis
-       *[other] courriels falsifiés ou indésirables ont été mis
+        [one] courriel indésirable a été mis
+       *[other] courriels indésirables ont été mis
     } de côté.
 
 ## Pourquoi un courriel est là où il est.

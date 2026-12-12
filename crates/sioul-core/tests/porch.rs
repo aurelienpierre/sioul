@@ -47,15 +47,15 @@ fn the_porch_sorts_a_morning() {
     let summary = porch::summarise(&triaged);
     assert_eq!(
         Translator::new("en").summary(&summary, Some(&store)),
-        "Eight e-mails came. Two codes are ready above. One belongs to a project: Taxes. \
+        "Seven e-mails came. Two codes are ready above. One belongs to a project: Taxes. \
          One is from people you know. One is from someone new and waits in the screener. \
-         One newsletter or notification was filed. Two forged or spam messages were set aside."
+         One newsletter or notification was filed. One spam message was set aside."
     );
     assert_eq!(
         Translator::new("fr").summary(&summary, Some(&store)),
-        "Huit courriels sont arrivés. Deux codes sont prêts ci-dessus. Un concerne un projet\u{202f}: Taxes. \
+        "Sept courriels sont arrivés. Deux codes sont prêts ci-dessus. Un concerne un projet\u{202f}: Taxes. \
          Un vient de quelqu’un que vous connaissez. Un vient d’un nouvel expéditeur et attend votre accord. \
-         Une infolettre ou notification a été rangée. Deux courriels falsifiés ou indésirables ont été mis de côté."
+         Une infolettre ou notification a été rangée. Un courriel indésirable a été mis de côté."
     );
 }
 
