@@ -2,7 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The Tasks page's kept filters (TasksPage.qml): a kept category that no open
-// task offers is shown in its box, never "any" while it filters; a filter
+// task offers is shown in its box, never "any" while it filters, a kept person
+// too; a filter
 // that hides every task says so and clears in one press, on a computer and
 // with the filters folded on a phone. Fiction only. Run by tools/qml-test.sh.
 
@@ -27,11 +28,17 @@ Item {
         // What the page's file keeps (`WorkState::filter`): a category on no open task.
         property string kept_kind: ""
         property string kept_category: "garden"
+        property string kept_assignee: ""
         property var filtered: []
         function filterTasks(kind, category) {
             mock.filtered = mock.filtered.concat([[kind, category]])
             mock.kept_kind = kind
             mock.kept_category = category
+        }
+        property var assignees_asked: []
+        function filterTasksByAssignee(who) {
+            mock.assignees_asked = mock.assignees_asked.concat([who])
+            mock.kept_assignee = who
         }
         signal linksChanged
         signal porchChanged
@@ -39,12 +46,13 @@ Item {
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
         readonly property string tasks: JSON.stringify({
-            view: { by: "project", done: false, project: "", filter: { kind: mock.kept_kind, category: mock.kept_category } },
+            view: { by: "project", done: false, project: "", filter: { kind: mock.kept_kind, category: mock.kept_category, assignee: mock.kept_assignee } },
             kinds: [],
             categories: ["Home"],
+            assignees: [{ id: "alex@example.org", name: "Alex" }],
             weather: "clear",
             now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
-            list: { groups: mock.kept_category === "" ? [{ title: "Studio Lumen", rows: [mock.row] }] : [] },
+            list: { groups: mock.kept_category === "" && mock.kept_assignee === "" ? [{ title: "Studio Lumen", rows: [mock.row] }] : [] },
             board: { columns: [] },
             timeline: { rows: [], days: [] },
             lists: [{ id: "local/work", name: "Work", color: null, pending: false, tasks: true }],
@@ -129,7 +137,9 @@ Item {
         function init() {
             mock.kept_kind = ""
             mock.kept_category = "garden"
+            mock.kept_assignee = ""
             mock.filtered = []
+            mock.assignees_asked = []
         }
 
         // A kept category no open task offers (it was taken off every task): its box shows it,
@@ -158,6 +168,25 @@ Item {
             tryCompare(page, "categoryFilter", "")
             tryVerify(() => !clear.visible, 2000, "no filter: no clear button")
             compare(named(page, "taskCategoryFilter").currentText, "task-filter-any-category")
+        }
+
+        // A kept person no open task offers: their box shows them, never "anyone" while they
+        // still filter; the clear button shows and clears them with the rest in one press.
+        function test_a_kept_person_filters_shows_and_clears_with_the_rest() {
+            mock.kept_category = ""
+            mock.kept_assignee = "sam@example.org"
+            const page = createTemporaryObject(pageComponent, root)
+            verify(page !== null)
+            const box = named(page, "taskAssigneeFilter")
+            verify(box !== null && box.visible, "the box shows while a person filters")
+            compare(box.currentText, "sam@example.org", "the box shows who filters, never \"anyone\"")
+            const clear = named(page, "taskFiltersClear")
+            verify(clear.visible, "a person filters: the clear button shows")
+            mouseClick(clear)
+            compare(mock.filtered.length, 1)
+            compare(mock.assignees_asked, [""], "the person cleared in the same press")
+            tryCompare(page, "assigneeFilter", "")
+            tryVerify(() => !clear.visible, 2000, "no filter: no clear button")
         }
 
         // A view's filters show what they apply after a reload: the kept value read again

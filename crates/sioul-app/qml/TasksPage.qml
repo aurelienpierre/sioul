@@ -438,8 +438,11 @@ Item {
                     onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
                 }
                 // Whom they are assigned to (docs/tasks.md, "Assigned to"): one person, or anyone.
+                // The kept person shows even when no open task offers them, never "anyone"
+                // while they still filter (as the kind and category boxes do).
                 PlainComboBox {
-                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-any") }].concat(page.shown && page.shown.assignees ? page.shown.assignees : [])
+                    readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
+                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-any") }].concat(offered).concat(page.assigneeFilter !== "" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter }] : [])
 
                     objectName: "taskAssigneeFilter"
                     visible: choices.length > 1 && !page.filtersFolded && !page.searching
@@ -449,16 +452,20 @@ Item {
                     Accessible.name: page.sioul.text("task-filter-assignee")
                     onActivated: index => page.sioul.filterTasksByAssignee(choices[index].id)
                 }
-                // A kind or a category filters: said, and cleared in one press, on a phone too,
-                // where the boxes fold behind Filters (a kept category hid every task with no
-                // sign of a filter, 12 December 2026).
+                // A kind, a category or a person filters: said, and cleared in one press, on a
+                // phone too, where the boxes fold behind Filters (a kept category hid every task
+                // with no sign of a filter, 12 December 2026).
                 Button {
                     objectName: "taskFiltersClear"
-                    visible: (page.kindFilter !== "" || page.categoryFilter !== "") && !page.searching
+                    visible: (page.kindFilter !== "" || page.categoryFilter !== "" || page.assigneeFilter !== "") && !page.searching
                     flat: true
                     text: page.sioul.text("task-filter-clear")
                     Accessible.name: text
-                    onClicked: page.sioul.filterTasks("", "")
+                    onClicked: {
+                        page.sioul.filterTasks("", "")
+                        if (page.assigneeFilter !== "")
+                            page.sioul.filterTasksByAssignee("")
+                    }
                 }
                 // Which lists every view shows (several agendas): the agenda's one filter, its lists here;
                 // Search follows it too, as a full view.

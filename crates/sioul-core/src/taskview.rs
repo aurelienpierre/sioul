@@ -99,7 +99,7 @@ impl Filter {
     pub fn wants(&self, task: &Task) -> bool {
         (self.kind.is_empty() || task.kind == self.kind)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
-            && (self.assignee.is_empty() || task.assigned_to.iter().any(|a| assignee_id(a) == self.assignee || (!a.contact.is_empty() && crate::contacts::same_card(&a.contact, &self.assignee))))
+            && (self.assignee.is_empty() || assigned_to(task, &self.assignee))
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project))
             && !self.lists_off.contains(&task.list_id)
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
@@ -116,11 +116,13 @@ impl Filter {
     }
 
     /// Drops the kept choices that no longer match anything: a category no
-    /// task carries any more, a kind no longer offered (`kinds`, by id), and
-    /// returns their names, as written, for the page to say once. A kept
-    /// filter on a category removed from every task showed an empty page
-    /// with no sign that a filter was on (12 December 2026). With no task
-    /// read yet nothing is dropped: an empty read says nothing about what exists.
+    /// task carries any more, a kind no longer offered (`kinds`, by id),
+    /// someone no task is assigned to any more, and returns their names, as
+    /// written, for the page to say once. A kept filter on a category
+    /// removed from every task showed an empty page with no sign that a
+    /// filter was on (12 December 2026); a kept assignee taken off every
+    /// task would do the same. With no task read yet nothing is dropped: an
+    /// empty read says nothing about what exists.
     pub fn drop_vanished(&mut self, tasks: &[Task], kinds: &[String]) -> Vec<String> {
         let mut dropped = Vec::new();
         if tasks.is_empty() {
@@ -132,8 +134,17 @@ impl Filter {
         if !self.kind.is_empty() && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
             dropped.push(std::mem::take(&mut self.kind));
         }
+        if !self.assignee.is_empty() && !tasks.iter().any(|t| assigned_to(t, &self.assignee)) {
+            dropped.push(std::mem::take(&mut self.assignee));
+        }
         dropped
     }
+}
+
+/// Whether `task` is assigned to `who`, as the filter names someone
+/// (`assignee_id`), or by either form of their card's address.
+fn assigned_to(task: &Task, who: &str) -> bool {
+    task.assigned_to.iter().any(|a| assignee_id(a) == who || (!a.contact.is_empty() && crate::contacts::same_card(&a.contact, who)))
 }
 
 /// How the filter names someone a task is assigned to: their mail address,
@@ -1433,6 +1444,14 @@ mod tests {
         // Nothing read yet: nothing dropped.
         let mut early = Filter { category: "garden".into(), ..Filter::default() };
         assert!(early.drop_vanished(&[], &kinds).is_empty() && early.category == "garden");
+        // Someone no task is assigned to any more goes too; someone still on a task stays, by either form of their card.
+        let alex = crate::tasks::Assignee { name: "Alex".into(), address: String::new(), contact: "urn:uuid:alex-1".into() };
+        let assigned = vec![Task { assigned_to: vec![alex], ..task("c", "Water the plants") }, task("d", "Call the plumber")];
+        let mut left = Filter { assignee: "sam@example.org".into(), ..Filter::default() };
+        assert_eq!(left.drop_vanished(&assigned, &kinds), vec!["sam@example.org".to_string()]);
+        assert!(left.assignee.is_empty() && assigned.iter().all(|t| left.wants(t)), "every task shows again");
+        let mut still = Filter { assignee: "sioul:contact/alex-1".into(), ..Filter::default() };
+        assert!(still.drop_vanished(&assigned, &kinds).is_empty() && still.assignee == "sioul:contact/alex-1");
     }
 
     /// Now and the task's panel follow the office's card (`opening`): the phone's hours for a
