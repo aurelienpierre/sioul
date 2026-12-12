@@ -5049,6 +5049,8 @@ fn an_unreadable_project_list_keeps_everything_closed() {
     let tasks = call(&mut server, "list_tasks", json!({ "view": "list" }));
     assert!(!text(&tasks).contains("Zeugma") && !text(&tasks).contains("Find the rent receipt"), "{tasks}");
     assert!(tasks["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0) >= 2, "{tasks}");
+}
+
 /// A configuration of its own whose time blocks go into a calendar of its
 /// own (`[tasks] blocks`), so that the blocks a test makes land in no
 /// calendar another test counts: its server, its session, its calendar.
