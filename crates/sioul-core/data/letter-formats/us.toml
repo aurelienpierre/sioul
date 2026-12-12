@@ -1,0 +1,75 @@
+# The United States: a business letter in block format on US Letter
+# (docs/letters.md, "Country formats"): everything flush left at one inch,
+# as Purdue OWL describes the most common form; USPS Publication 28's
+# address block; the #10 window envelope, its rectangles computed in
+# docs/research.md ("Letters: window envelopes"). Lengths in millimetres
+# from the sheet's left and top edges (1 inch = 25.4 mm). Nothing here was
+# tried on paper yet.
+name = "United States"
+paper = "letter"
+language = "en"
+margins = [25.4, 25.4, 25.4, 25.4]
+justify = false
+hyphenate = false
+# The sender's address without the name, from one inch.
+sender = { x = 25.4, top = 25.4, width = 82.55 }
+sender_name = false
+# The date two inches from the top.
+date = { x = 25.4, top = 50.8 }
+recipient_x = 25.4
+# The subject, the salutation and the body from 3.75 inches, under the window.
+body_from = 95.25
+signature_x = 25.4
+signature_lines = 4
+# A blank line between paragraphs.
+paragraph_gap = 1.0
+default_envelope = "us10"
+
+[address]
+# Not a postal rule: the lines a #10 window holds at 9 pt, and the width
+# mailing software keeps to (a choice made until a source says otherwise).
+max_lines = 5
+max_chars = 40
+last_line = "capitals"
+city_line = "{city} {state} {postcode}"
+
+[words.en]
+subject = "Re: "
+our_ref = "Our ref.: "
+your_ref = "Your ref.: "
+enclosures = "Encl(s): "
+cc = "Cc: "
+ps = "P.S. "
+registered = "CERTIFIED MAIL"
+date_line = "{date}"
+date_alone = "{date}"
+day = "{month} {day}, {year}"
+first_day = ""
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+openings = ["Dear Sir or Madam:", "To Whom It May Concern:"]
+closings = ["Sincerely,", "Respectfully,", "Best regards,"]
+
+[words.fr]
+subject = "Objet : "
+our_ref = "N/réf. : "
+your_ref = "V/réf. : "
+enclosures = "P.j. : "
+cc = "C.c. : "
+ps = "P.-S. "
+registered = "CERTIFIED MAIL"
+date_line = "{date}"
+date_alone = "{date}"
+day = "{day} {month} {year}"
+first_day = "1er"
+months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+openings = ["Madame, Monsieur,"]
+closings = ["Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées."]
+
+# #10, 4-1/8 × 9-1/2 in, window 1-1/8 × 4-1/2 in on the left; the sheet
+# folded at 3.875 and 7.44 in so that it nearly fills the envelope.
+[[envelope]]
+id = "us10"
+name = "US #10"
+fold = [98.425, 188.976]
+safe = [25.4, 66.675, 107.95, 82.55]
+zone = [0.0, 57.15, 136.525, 92.075]

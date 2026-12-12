@@ -1,0 +1,84 @@
+# France: a formal letter on A4 (docs/letters.md, "Country formats").
+# The blocks' places follow what KOMA-Script's NF.lco and the lettre class
+# agree on; the address rules are La Poste's restatement of NF Z 10-011;
+# the envelopes' two rectangles are computed in docs/research.md
+# ("Letters: window envelopes"). Lengths in millimetres from the sheet's
+# left and top edges. Nothing here was tried on paper yet.
+name = "France"
+paper = "a4"
+language = "fr"
+# top, right, bottom, left
+margins = [25.0, 25.0, 25.0, 25.0]
+justify = true
+hyphenate = true
+# The sender at the top left, left of the window's zone.
+sender = { x = 25.0, top = 25.0, width = 63.0 }
+sender_name = true
+# The right-hand axis: the date line, the recipient, the signature.
+date = { x = 112.0, top = 25.0 }
+recipient_x = 112.0
+# Where the registered-mail mention, the references, the subject and the opening start.
+body_from = 105.0
+signature_x = 112.0
+signature_lines = 3
+# Half a line between paragraphs, no indent.
+paragraph_gap = 0.5
+default_envelope = "dl"
+
+[address]
+max_lines = 6
+max_chars = 38
+# Capitals without accents nor punctuation on the last line, as La Poste asks.
+last_line = "plain-capitals"
+city_line = "{postcode} {city}"
+
+[words.fr]
+subject = "Objet : "
+our_ref = "N/réf. : "
+your_ref = "V/réf. : "
+enclosures = "P.j. : "
+cc = "C.c. : "
+ps = "P.-S. "
+registered = "Lettre recommandée avec accusé de réception"
+date_line = "{place}, le {date}"
+date_alone = "Le {date}"
+day = "{day} {month} {year}"
+first_day = "1er"
+months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+openings = ["Madame, Monsieur,", "Madame,", "Monsieur,"]
+closings = ["Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.", "Veuillez agréer, Madame, Monsieur, l'expression de mes salutations distinguées.", "Cordialement,"]
+
+[words.en]
+subject = "Re: "
+our_ref = "Our ref.: "
+your_ref = "Your ref.: "
+enclosures = "Encl(s): "
+cc = "Cc: "
+ps = "P.S. "
+registered = "Registered letter with acknowledgement of receipt"
+date_line = "{place}, {date}"
+date_alone = "{date}"
+day = "{day} {month} {year}"
+first_day = ""
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+openings = ["Dear Sir or Madam,"]
+closings = ["Yours faithfully,", "Yours sincerely,"]
+
+# DL, 110 × 220 mm, window 45 × 100 mm 20 mm from the bottom and the right;
+# the sheet folded in three at 99 and 198 mm.
+[[envelope]]
+id = "dl"
+name = "DL"
+fold = [99.0, 198.0]
+# left, top, right, bottom: always shows, 2 mm clear of the window's edges
+safe = [102.0, 47.0, 188.0, 77.0]
+# may show: nothing but the address goes there
+zone = [90.0, 34.0, 200.0, 90.0]
+
+# C5, 162 × 229 mm, the same window 62 mm from the bottom; folded in two.
+[[envelope]]
+id = "c5"
+name = "C5"
+fold = [148.5]
+safe = [111.0, 57.0, 188.0, 84.5]
+zone = [90.0, 41.5, 210.0, 100.0]
