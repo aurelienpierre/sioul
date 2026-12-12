@@ -715,8 +715,10 @@ impl Desk {
     /// no nap, kept free all the same), each day, today's too, with every task
     /// the plan gives it, whatever the hour: the answers say what now is for
     /// in a line (decisions c and e; review of 1880bce, M4); the tasks done;
-    /// a task once a day (`timeline::merge`). Health and your hours never;
-    /// what consent keeps back left out, counted, an event by its task too (a
+    /// a task once a day (`timeline::merge`). Your hours never; health (an
+    /// errand's block and steps, a prescription's dates) only while the
+    /// person's own health is open to agents (`Consent::own_health`); what
+    /// consent keeps back left out, counted, an event by its task too (a
     /// time block with a guest is a meeting, its task's all the same: M3).
     /// Laid with every event, those kept back included, so that each step
     /// sits where the person's own day has it. With the occurrences read,
@@ -761,13 +763,14 @@ impl Desk {
             (timeline::Kind::Step | timeline::Kind::Done, _) => self.allows(&item.owner),
             // The Dated arm: each date by its own thing's consent, as its tool decides (a
             // task's, a letter's, an invoice's by its project, a paper's, a contract's, a
-            // budget line's by its budget's projects: `Consent::of` ties each); health's never
-            // (an errand's address is refused, its task counted once).
-            (timeline::Kind::Dated, timeline::Source::Dated { kind, .. }) => !item.address.is_empty() && !kind.is_health() && self.consent.allows(&item.address),
+            // budget line's by its budget's projects: `Consent::of` ties each); a
+            // prescription's by the person's own health switch alone (it has no address).
+            (timeline::Kind::Dated, timeline::Source::Dated { kind, .. }) if kind.is_health() => self.consent.own_health,
+            (timeline::Kind::Dated, timeline::Source::Dated { .. }) => !item.address.is_empty() && self.consent.allows(&item.address),
             (timeline::Kind::Dated, _) => false,
             _ => true,
         };
-        let (agents, kept) = timeline::ForAgents::of(items, allows);
+        let (agents, kept) = timeline::ForAgents::of(items, self.consent.own_health, allows);
         (agents, kept, occurrences)
     }
 }
@@ -777,10 +780,11 @@ impl Desk {
     /// agenda's part 8): every date `dated::read_all` gives (a task's date
     /// asked, a letter's, a contract's notice day, a paper ending, a payment
     /// planned, an invoice due), as the window's agenda has them; a
-    /// prescription's are never read here, and an errand's date goes by the
-    /// errands' one rule (`access::of`: consent refuses health's addresses),
-    /// kept back with its task. `occurrences` for the letters' appointments
-    /// already in the agenda. Consent is `agent_days_with`'s.
+    /// prescription's end and the day its medicines run out only while the
+    /// person's own health is open to agents (`Consent::own_health`), by the
+    /// prescription's title; an errand's date goes by its task's consent
+    /// (`access::of`), kept back with its task. `occurrences` for the
+    /// letters' appointments already in the agenda. Consent is `agent_days_with`'s.
     fn dates_of(&self, s: &Session, from: jiff::civil::Date, days: i64, occurrences: &[agenda::Occurrence]) -> Vec<timeline::Item> {
         let now = sioul_core::zone::now();
         let (today, zone) = (now.date(), now.time_zone().clone());
@@ -791,8 +795,25 @@ impl Desk {
                 .map(|o| sioul_core::dated::EventSeen { start: o.start, yours: !o.read_only && !o.with_others && o.task.is_empty() && !o.cancelled, text: crate::files::read_to_string(&o.key).unwrap_or_default() })
                 .collect()
         };
-        let all = sioul_core::dated::read_all(&s.config, &self.loaded.tasks, &events_on, today, &zone, &s.tr);
-        sioul_core::dated::within(all, from, days, today).iter().map(|d| sioul_core::dated::item(d, today, &s.tr)).collect()
+        let mut all = sioul_core::dated::read_all(&s.config, &self.loaded.tasks, &events_on, today, &zone, &s.tr);
+        if self.consent.own_health
+            && let Ok(health) = sioul_core::health::Health::read(&sioul_core::health::Health::default_path())
+        {
+            all.extend(sioul_core::dated::of_prescriptions(&health.prescriptions, today));
+        }
+        sioul_core::dated::within(all, from, days, today)
+            .iter()
+            .map(|d| {
+                let mut item = sioul_core::dated::item(d, today, &s.tr);
+                // The window names a prescription's date by its kind alone; an agent the person
+                // opened their health to reads which prescription, as its card says.
+                if d.kind.is_health() {
+                    item.title = d.title.clone();
+                    item.line = format!("{} · {}", s.tr.text(d.kind.word(), None), sioul_core::dated::left(&s.tr, today, d.date));
+                }
+                item
+            })
+            .collect()
     }
 }
 
@@ -1094,7 +1115,9 @@ fn whose_note(said: &str, another: bool) -> String {
 /// and the steps the plan gives it, within the plan's reach (`steps`: each
 /// task's address, title and time; pinned, done, or of that day's plan with
 /// no time left that day; laid in a time block, that block's address too:
-/// review of 1880bce, L14); health and your hours never.
+/// review of 1880bce, L14); your hours never; the person's own health (the
+/// errands' blocks and steps, a prescription's dates) while it is open to
+/// agents (`Consent::own_health`).
 pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let today = sioul_core::zone::now().date();
@@ -1536,8 +1559,9 @@ fn preview_entry(item: &sioul_core::wiring::items::Item, said: &str, act: Option
 /// What a previewed rule may meet of a kind its own tool gates further, as
 /// that tool gives it: a movement while each of its budgets is open and none
 /// of its lines kept (`movements`); an invoice by its project (`invoices`),
-/// one naming a client with a health mark never; a supply by its project, as
-/// a task's supplies are. The other kinds: `access::allows` alone.
+/// one naming a client with a health mark as `[clients.protect]
+/// agents_files` says (`Consent::keeps_for_persons`); a supply by its
+/// project, as a task's supplies are. The other kinds: `access::allows` alone.
 fn own_tool(s: &Session, consent: &Consent, kind: &str) -> Box<dyn Fn(&sioul_core::wiring::items::Item) -> bool> {
     match kind {
         "movement" => {
@@ -1545,9 +1569,9 @@ fn own_tool(s: &Session, consent: &Consent, kind: &str) -> Box<dyn Fn(&sioul_cor
             Box::new(move |item| shown.contains(&item.address))
         }
         "invoice" => {
-            let health: std::collections::BTreeSet<String> = invoice::all_in(&invoice::folder()).iter().filter(|i| i.health || i.unreadable).map(|i| links::invoice_uri(&i.number)).collect();
+            let unreadable: std::collections::BTreeSet<String> = invoice::all_in(&invoice::folder()).iter().filter(|i| i.unreadable).map(|i| links::invoice_uri(&i.number)).collect();
             let consent = consent.clone();
-            Box::new(move |item| !health.contains(&item.address) && consent.allows_projects(item.projects.iter().map(String::as_str)))
+            Box::new(move |item| !unreadable.contains(&item.address) && !consent.keeps_for_persons(&item.address) && consent.allows_projects(item.projects.iter().map(String::as_str)))
         }
         "supply" => {
             let consent = consent.clone();

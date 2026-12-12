@@ -13,7 +13,7 @@
 //! listed after the others, unless the person keeps them from agents
 //! (`[mcp] spam = false`).
 
-use super::{items, money, phone, read, records, write};
+use super::{health, items, money, phone, read, records, write};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -455,7 +455,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "agenda",
         title: "What comes",
-        description: "The events of every calendar, day by day, from a day (today by default) for a number of days (15 by default), each with its sioul:event/ address and, on another clock than the person's time zone, that clock (`clock`: UTC or a zone; \"\" otherwise), its times there said beside; and, on each day the plan reaches (four weeks), the steps the plan gives it (`steps`: each task's sioul:task/ address, title and time; pinned, done, or in that day's plan with no time left that day). The plan's steps move as the days change: proposals, never promises. Never a meal, a nap or a dose.",
+        description: "The events of every calendar, day by day, from a day (today by default) for a number of days (15 by default), each with its sioul:event/ address and, on another clock than the person's time zone, that clock (`clock`: UTC or a zone; \"\" otherwise), its times there said beside; and, on each day the plan reaches (four weeks), the steps the plan gives it (`steps`: each task's sioul:task/ address, title and time; pinned, done, or in that day's plan with no time left that day). The plan's steps move as the days change: proposals, never promises. While the person's own health is open to agents, the pharmacy and renewal errands come as any task, and a prescription's end and the day its medicines run out as dates; meals, naps, nights and doses come from `health` and `doses`.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -798,6 +798,35 @@ pub const TOOLS: &[Tool] = &[
         schema: || object(json!({}), &[]),
         run: records::persons,
     },
+    // The person's own health, unless they closed it on their own card (`access::own_health_open`).
+    Tool {
+        name: "health",
+        title: "Health",
+        description: "The person's own health as Sioul keeps it: their prescriptions (title, prescriber, until when each is valid, how many days the pharmacy gives at a time, when it was last fetched, a note, its scanned paper's id), their medicines (name, generic name, strength, amount, when each is taken: every day at set times with each take's amount, every few days, or every few hours; paused, until, since, its prescription), the pause to move during long focus, the chats' daily limit, where errands go, meals, naps and the night (times, minutes before and after, weekdays, notices, alarms), and each day's changes to them (`days`). Every field is in the data. Offered unless the person keeps their own health from agents (their own card in Contacts ▸ Your people). Read-only: nothing is changed, and no dose is marked.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({}), &[]),
+        run: health::health,
+    },
+    Tool {
+        name: "doses",
+        title: "Doses",
+        description: "The doses of the person's medicines that fell due these last days (7 by default, 9 at most), newest first, one medicine's when asked (its id or name): when each was due, and what was answered, where and when: taken, skipped as the person said, or answers that differ (the person chooses). A dose with no answer on this computer is NEVER said not taken: it may have been answered on another device whose news has not come yet; its line says so (`state` \"no-answer-here\", `doubt`). Nothing is counted against the person. Offered unless the person keeps their own health from agents. Read-only: no dose is marked.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "days": { "type": "integer", "minimum": 1, "maximum": 9, "description": "How many days back, 7 by default." },
+                    "medicine": { "type": "string", "description": "One medicine's doses: its id or its name, as `health` gives them." },
+                }),
+                &[],
+            )
+        },
+        run: health::doses,
+    },
     Tool {
         name: "contracts",
         title: "Contracts",
@@ -840,7 +869,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "invoices",
         title: "Invoices",
-        description: "The person's invoice drafts, then the invoices, credit notes and deposit invoices they issued, newest first: number (none on a draft, which has its draft id), kind, date, client, amount in its currency, when payment is due, and where it stands (draft, not paid yet, partly paid, paid, credited). Read-only: nothing is issued, sent or marked paid.",
+        description: "The person's invoice drafts, then the invoices, credit notes and deposit invoices they issued, newest first: number (none on a draft, which has its draft id), kind, date, client, amount in its currency, when payment is due, and where it stands (draft, not paid yet, partly paid, paid, credited). One for a client whose file holds a health mark comes only while the person lets agents read clients' files (“AI agents may read and write clients' files”, `[clients.protect] agents_files`). Read-only: nothing is issued, sent or marked paid.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1003,7 +1032,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "preview_rule",
         title: "Preview a rule",
-        description: "Simulates a rule about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts (only while the person allows texts and calls), bookmarks, projects or the clock against current objects and this computer's rule-event memory. A site's news is given by its address alone, never its words; a movement only as `movements` gives it, an invoice as `invoices` does, one for a client with a health mark never. Give either a saved rule `id` or a draft `rule`. The result lists only objects this agent may access; restricted objects and their counts are omitted. In the default profile, this queues only the rule for Sioul's app to separately compute and show the full user-only report on the Rules page; that private report is neither written to disk nor returned by MCP. Unavailable for custom config profiles. This tool changes no rule or object.",
+        description: "Simulates a rule about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts (only while the person allows texts and calls), bookmarks, projects or the clock against current objects and this computer's rule-event memory. A site's news is given by its address alone, never its words; a movement only as `movements` gives it, an invoice as `invoices` does (one for a client with a health mark only while agents may read clients' files). Give either a saved rule `id` or a draft `rule`. The result lists only objects this agent may access; restricted objects and their counts are omitted. In the default profile, this queues only the rule for Sioul's app to separately compute and show the full user-only report on the Rules page; that private report is neither written to disk nor returned by MCP. Unavailable for custom config profiles. This tool changes no rule or object.",
         writes: true,
         idempotent: false,
         open_world: false,

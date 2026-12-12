@@ -69,6 +69,11 @@ pub struct Consent {
     /// The errands' record did not read here: an errand renamed on a list
     /// that keeps no category may not be known as one (`keep_errands`).
     pub health_unread: bool,
+    /// Whether the person's own health is open to agents, as the caller read
+    /// it (`persons::Persons::own_health_open`; `sioul mcp`'s `access::of`):
+    /// their medicines, doses, meals and nights, their prescriptions' dates
+    /// and their errands reach agents only then. False until read.
+    pub own_health: bool,
     /// What another shares for its availability alone, by address: never given to an agent (`keep_private`).
     private: BTreeSet<String>,
     /// What a rule or a route made of a message, and that message: kept
@@ -104,7 +109,7 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, made_of_calls: BTreeSet::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, made_of_calls: BTreeSet::new() }
     }
 
     /// Keeps the events of the agendas shared for their availability alone

@@ -128,8 +128,10 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
         let places: Vec<String> = agendas.iter().filter(|a| a.person_id == person.id || a.parent_person == person.id).map(|a| a.id.clone()).collect();
         let budgets: Vec<String> = ledger.iter().flat_map(|l| l.budgets.iter()).filter(|b| sioul_core::budget::person_of(b).as_deref() == Some(person.id.as_str()) && consent.allows_projects(consent.budget_projects(&b.id).iter().map(String::as_str))).map(|b| b.id.clone()).collect();
         let sites: Vec<String> = persons::sites_for(&loaded.local, &person.id).iter().map(|id| links::site_uri(id)).collect();
-        lines.push(format!("{} ({relation})  <{}>", person.name, persons::uri(&person.id)));
-        out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites }));
+        // Their switch "Health reaches AI agents", read, never written by an agent.
+        let health = store.health_open(&person.id);
+        lines.push(format!("{} ({relation}{})  <{}>", person.name, if health { "; their health reaches agents" } else { "" }, persons::uri(&person.id)));
+        out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "health": health, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites }));
     }
     if out.is_empty() && closed == 0 {
         lines.push("No one of the person's household is kept in Sioul yet.".into());
@@ -137,7 +139,9 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
     if closed > 0 {
         lines.push(format!("({closed} {} of the household the person has not opened to agents: left out on purpose. Do not guess who; ask the person if it matters.)", if closed == 1 { "person" } else { "persons" }));
     }
-    Ok(Answer { text: rows(&lines), data: json!({ "persons": out, "kept_from_agents": closed }) })
+    // The person's own switch, on their own card (`health`, `doses`).
+    lines.push(if consent.own_health { "The person's own health reaches agents (`health`, `doses`).".to_string() } else { "The person keeps their own health from agents (their own card).".to_string() });
+    Ok(Answer { text: rows(&lines), data: json!({ "persons": out, "kept_from_agents": closed, "own_health": consent.own_health }) })
 }
 
 pub fn contracts(s: &Session, _args: &Args) -> Result<Answer, String> {
@@ -321,8 +325,11 @@ pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
     let drafts = invoice::drafts_in(&folder);
     // Drafts first, then invoices, newest first; each project's as the person opened it.
     let every: Vec<&invoice::Invoice> = drafts.iter().chain(all.iter().rev()).filter(|i| !i.unreadable).collect();
-    // One naming a client whose file holds a health mark never reaches an agent (`Invoice::health`), whatever its project.
-    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !i.health && consent.allows_projects([i.project.as_str()])).collect();
+    // One naming a client whose file holds a health mark (`Invoice::health`) as `[clients.protect]
+    // agents_files` says, and one kept for a client's sake: `clients::protect::kept_for_agents`,
+    // which `access::of` gives to `Consent::keep_persons` (12 December 2026).
+    let address = |i: &invoice::Invoice| if i.number.is_empty() { links::draft_uri(&i.draft) } else { links::invoice_uri(&i.number) };
+    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !consent.keeps_for_persons(&address(i)) && consent.allows_projects([i.project.as_str()])).collect();
     let closed = every.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();

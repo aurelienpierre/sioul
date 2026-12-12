@@ -345,6 +345,13 @@ fn is_zero_u8(n: &u8) -> bool {
     *n == 0
 }
 
+/// Whether the person's own health is open to AI agents, as the store at
+/// `path` says (`Persons::own_health_open`): open when there is no store yet;
+/// a store that does not read keeps it closed, never opens it.
+pub fn own_health_open_in(path: &Path) -> bool {
+    Persons::read(path).is_ok_and(|p| p.own_health_open())
+}
+
 /// How a letter's tie to the person it is addressed to reads in `links.toml`.
 pub const ADDRESSED: &str = "to";
 
