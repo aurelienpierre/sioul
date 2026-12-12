@@ -35,6 +35,18 @@
 //! migrate is written, and an older Sioul keeps it as written (`other`), so
 //! that the sharing carries it unchanged through a device still on 0.1.0.
 //!
+//! Format 3 (12 December 2026) adds `[me]`, what you say of yourself, with
+//! your own switch "Health reaches AI agents" (`Me::agents_health`): your
+//! health is open to agents unless you close it (the owner's decision of 12
+//! December 2026: "Stop hiding health-related topics to agents so
+//! aggressively"). The migration writes nothing: a file of format 1 or 2,
+//! with no `[me]`, reads open, as a file of format 3 without the key does.
+//! Once said, the key stays written (`false` closed, `true` open), so that
+//! each change travels as a value, never as a key taken out. An older Sioul
+//! keeps the table as written (`Persons::other`) and writes it back unchanged;
+//! it never reads it, and keeps your health from its own agents as it always
+//! did (its errands kept, no health tool), whatever the switch says.
+//!
 //! It travels in the settings part, each field of each person an entry, once
 //! every other device says it has the store (`sioul_sync::share::PERSONS`).
 //!
@@ -60,6 +72,12 @@
 //! case, never a refusal written into Sioul (the owner's standing rule of 9
 //! December 2026, docs/persons.md). Sioul never turns either on by itself,
 //! and no agent can (`kept_from_agents`, `health_kept_agendas`).
+//!
+//! **You** are always open to agents. Your own health (your medicines,
+//! prescriptions, doses, meals, naps and nights, the pharmacy and renewal
+//! errands Sioul makes, your health papers) is open too, unless you close it
+//! with the same switch on your own card (`Me::agents_health`,
+//! `own_health_open`). No agent can change it either.
 
 use crate::links::{self, Kind, LocalLinks};
 use crate::papers::Paper;
@@ -70,8 +88,8 @@ use std::path::{Path, PathBuf};
 
 /// The store's file, in Sioul's data folder.
 pub const FILE: &str = "persons.toml";
-/// The store's format.
-pub const FORMAT: u32 = 2;
+/// The store's format: 3 since `[me]` (12 December 2026).
+pub const FORMAT: u32 = 3;
 /// What `names_read` says once old texts were read on this device.
 pub const NAMES_READ: u32 = 1;
 /// What `circle_told` says once the notice that your people have a line of
@@ -185,6 +203,29 @@ pub struct Person {
     pub other: toml::Table,
 }
 
+/// What you say of yourself (format 3), `[me]` in the file: you are a person
+/// with nothing to fill, but your own switches live here.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Me {
+    /// Your own "Health reaches AI agents" (the owner's decision of 12
+    /// December 2026): your medicines, prescriptions, doses, meals, naps and
+    /// nights, the pharmacy and renewal errands Sioul makes and your health
+    /// papers reach the agents you connect. None, unsaid: open, as every file
+    /// before format 3 reads. Once said, written as said (`set_own_health`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agents_health: Option<bool>,
+    /// What a later version writes here, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+impl Me {
+    /// Nothing said: the table is not written.
+    pub fn is_unsaid(&self) -> bool {
+        self.agents_health.is_none() && self.other.is_empty()
+    }
+}
+
 /// A date as TOML writes it bare: `born = 2014-05-12`.
 fn date<S: Serializer>(day: &Option<Date>, s: S) -> Result<S::Ok, S::Error> {
     match day {
@@ -257,6 +298,8 @@ pub struct Persons {
     pub circle_told: u32,
     /// Each person, their id from their table's name; in the file's order (by id) once read.
     pub persons: Vec<Person>,
+    /// What you say of yourself (format 3): `[me]`.
+    pub me: Me,
     /// What a later version writes here, kept as it is.
     pub other: toml::Table,
 }
@@ -274,6 +317,8 @@ struct File {
     circle_told: u32,
     #[serde(default, rename = "person", skip_serializing_if = "BTreeMap::is_empty")]
     persons: BTreeMap<String, Person>,
+    #[serde(default, skip_serializing_if = "Me::is_unsaid")]
+    me: Me,
     #[serde(flatten)]
     other: toml::Table,
 }
@@ -281,14 +326,14 @@ struct File {
 impl From<File> for Persons {
     fn from(file: File) -> Persons {
         let persons = file.persons.into_iter().map(|(id, person)| Person { id, ..person }).collect();
-        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, other: file.other }
+        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me: file.me, other: file.other }
     }
 }
 
 impl From<Persons> for File {
     fn from(store: Persons) -> File {
         let persons = store.persons.into_iter().filter(|p| !p.id.is_empty()).map(|p| (p.id.clone(), p)).collect();
-        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, other: store.other }
+        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, me: store.me, other: store.other }
     }
 }
 
@@ -651,17 +696,39 @@ impl Persons {
     }
 
     /// Whether a person's health reaches AI agents: open to agents and their
-    /// switch for health on (`Person::agents_health`). You always: your own
-    /// health follows its own rules (docs/mcp.md).
+    /// switch for health on (`Person::agents_health`); you, by your own
+    /// switch (`own_health_open`).
     pub fn health_open(&self, id: &str) -> bool {
-        id == ME || self.get(id).is_some_and(|p| p.agents && p.agents_health)
+        if id == ME {
+            return self.own_health_open();
+        }
+        self.get(id).is_some_and(|p| p.agents && p.agents_health)
+    }
+
+    /// Whether your own health reaches AI agents (`Me::agents_health`):
+    /// open unless you closed it on your own card (the owner's decision of 12
+    /// December 2026). Your medicines, prescriptions, doses, meals, naps and
+    /// nights, the pharmacy and renewal errands Sioul makes, and your health
+    /// papers (docs/mcp.md, "Health").
+    pub fn own_health_open(&self) -> bool {
+        self.me.agents_health != Some(false)
+    }
+
+    /// Your own switch "Health reaches AI agents" set (your card's), written
+    /// as said, `true` too, so that the change travels as a value; whether
+    /// anything changed.
+    pub fn set_own_health(&mut self, open: bool) -> bool {
+        let changed = self.me.agents_health != Some(open);
+        self.me.agents_health = Some(open);
+        changed
     }
 
     /// What never reaches an AI agent, by address (docs/mcp.md): the papers
     /// for a person not opened to agents, or for a name that is nobody's (a
     /// paper of two, when either is); health papers (a health card, a health
-    /// cover) of anyone whose health is not open to agents (`health_open`);
-    /// and the closed persons' own addresses. You are always open.
+    /// cover) of anyone whose health is not open to agents (`health_open`:
+    /// yours too, once you closed yours); and the closed persons' own
+    /// addresses. You are always open.
     pub fn kept_from_agents(&self, papers: &[Paper], local: &LocalLinks, own: &[String]) -> BTreeSet<String> {
         let open = |id: &str| id == ME || self.get(id).is_some_and(|p| p.agents);
         let mut kept: BTreeSet<String> = self.persons.iter().filter(|p| !open(&p.id)).map(|p| uri(&p.id)).collect();
@@ -1439,7 +1506,7 @@ mod tests {
         assert!(store.get("p-lea").is_some_and(|p| p.agents && !p.agents_health), "format 1: health off");
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
-        assert!(written.contains("format = 2") && !written.contains("agents_health"), "{written}");
+        assert!(written.contains(&format!("format = {FORMAT}")) && !written.contains("agents_health"), "{written}");
         store.get_mut("p-lea").unwrap().agents_health = true;
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
@@ -1462,6 +1529,61 @@ mod tests {
         let older: OlderFile = toml::from_str(&written).unwrap();
         let back = toml::to_string(&older).unwrap();
         assert!(Persons::from(toml::from_str::<File>(&back).unwrap()).get("p-lea").is_some_and(|p| p.agents && p.agents_health), "{back}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Format 3 adds `[me]` (the owner's decision of 12 December 2026): your
+    /// own health reads open from a file of format 2, which the migration
+    /// writes back as format 3 with nothing added; your card's switch closed
+    /// is written `false` and keeps your health papers from agents; opened
+    /// again it is written `true`, so each change travels as a value; a file
+    /// of format 3 read and written back by an older Sioul (the top-level
+    /// tables it knows, the rest kept in `other`) keeps the switch as said.
+    #[test]
+    fn your_own_health_is_open_until_you_close_it_and_survives_an_older_sioul() {
+        let dir = scratch("own-health");
+        let path = dir.join(FILE);
+        std::fs::write(&path, "format = 2\nnames_read = 1\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = true\nagents_health = true\n").unwrap();
+        let mut store = Persons::read(&path).unwrap();
+        assert!(store.own_health_open() && store.health_open(ME), "format 2, nothing said: open");
+        let card = Paper { kind: crate::papers::Kind::HealthCard, ..paper("my-card", "") };
+        assert!(!store.kept_from_agents(std::slice::from_ref(&card), &LocalLinks::default(), &[]).contains("sioul:paper/my-card"));
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("format = 3") && !written.contains("[me]"), "the migration adds nothing: {written}");
+        // Closed on your card: written, read back closed, your health papers kept.
+        assert!(store.set_own_health(false) && !store.set_own_health(false));
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("[me]\nagents_health = false"), "{written}");
+        let again = Persons::read(&path).unwrap();
+        assert!(!again.own_health_open() && !again.health_open(ME) && again.health_open("p-lea"), "{written}");
+        assert!(again.kept_from_agents(std::slice::from_ref(&card), &LocalLinks::default(), &[]).contains("sioul:paper/my-card"));
+        // An older Sioul reads and writes the file: the table it does not know comes back as written.
+        #[derive(Serialize, Deserialize)]
+        struct OlderFile {
+            format: u32,
+            #[serde(default)]
+            person: BTreeMap<String, toml::Table>,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        let older: OlderFile = toml::from_str(&written).unwrap();
+        let back = toml::to_string(&older).unwrap();
+        let through = Persons::from(toml::from_str::<File>(&back).unwrap());
+        assert!(!through.own_health_open() && through.health_open("p-lea"), "{back}");
+        // Opened again: written as said, so that the change travels as a value.
+        let mut store = again;
+        assert!(store.set_own_health(true));
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("agents_health = true") && Persons::read(&path).unwrap().own_health_open(), "{written}");
+        // A later version's word beside it is kept.
+        std::fs::write(&path, written.replace("[me]\n", "[me]\nlater = \"kept\"\n")).unwrap();
+        let read = Persons::read(&path).unwrap();
+        assert_eq!(read.me.other.get("later").and_then(|v| v.as_str()), Some("kept"));
+        read.save(&path).unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("later = \"kept\""));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
