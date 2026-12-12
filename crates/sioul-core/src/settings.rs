@@ -1858,8 +1858,8 @@ mod tests {
         // The Porch: its letters and its own sorting; every lane said once, none with another page's settings.
         let porch = for_view("porch", &config, &tr, &[], None);
         let notes = porch.iter().filter(|s| s.kind == Kind::Note).count();
-        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, hostile.
-        assert_eq!(notes, 1 + 9, "{porch:?}");
+        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, forged, hostile.
+        assert_eq!(notes, 1 + 10, "{porch:?}");
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");

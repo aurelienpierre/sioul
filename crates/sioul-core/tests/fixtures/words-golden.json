@@ -1,5 +1,5 @@
 {
- "about": "The word lists of Sioul's recognisers as the code held them on 8 October 2026 (v0.0.3), less a person's own words that left the shipped packs; the packs en, fr, FR and international merged must give each list back (crates/sioul-core/src/words.rs, its tests). Changed since, on purpose: brands.brands.Credit Agricole (every regional bank's own domain, 9 October 2026), brands.service_words (the words of a service, beside which an everyday brand's name is borrowed, 9 October 2026), brands.everyday (new: the brands whose name is also an everyday word or a place, 9 October 2026); and, after the packs' second reading of 13 October 2026, on 15 October 2026: shield.topics.support (\"plugin\", one person's word, left; \"plante\", also a plant, became \"ca plante\"), shield.topics.press (\"interview\", the French press's word, added), money.keywords and money.stated (\"you've got\", one processor's wording, left), brands.brands.Disney+ (not a brand phishing borrows most, and its one-word name set aside Disney's other senders; left), brands.brands.Amazon (\"amazonaws.com\", anyone's rented servers, left) and brands.brands.Prime Video (Amazon's national domains added); kinds.* (what a message is, the rules' kinds of phase 2, 1 December 2026, added).",
+ "about": "The word lists of Sioul's recognisers as the code held them on 8 October 2026 (v0.0.3), less a person's own words that left the shipped packs; the packs en, fr, FR and international merged must give each list back (crates/sioul-core/src/words.rs, its tests). Changed since, on purpose: brands.brands.Credit Agricole (every regional bank's own domain, 9 October 2026), brands.service_words (the words of a service, beside which an everyday brand's name is borrowed, 9 October 2026), brands.everyday (new: the brands whose name is also an everyday word or a place, 9 October 2026); and, after the packs' second reading of 13 October 2026, on 15 October 2026: shield.topics.support (\"plugin\", one person's word, left; \"plante\", also a plant, became \"ca plante\"), shield.topics.press (\"interview\", the French press's word, added), money.keywords and money.stated (\"you've got\", one processor's wording, left), brands.brands.Disney+ (not a brand phishing borrows most, and its one-word name set aside Disney's other senders; left), brands.brands.Amazon (\"amazonaws.com\", anyone's rented servers, left) and brands.brands.Prime Video (Amazon's national domains added); kinds.* (what a message is, the rules' kinds of phase 2, 1 December 2026, added); on 12 December 2026, for forged mail: brands.everyday (\"Prime\" and \"AMZ\", Amazon's short names, added), brands.brands.Prime and AMZ, CIC (with its Monetico payment service), Fortuneo, Hello bank, Monabanq and o2switch (added), brands.service_words (\"news\", \"video\", \"videos\", \"actu\", \"actus\", \"membership\", \"team\", \"france\", added).",
  "lists": {
   "codes.code": [
    "verification code",
@@ -1933,7 +1933,13 @@
    "particulier",
    "particuliers",
    "remboursement",
-   "remboursements"
+   "remboursements",
+   "news",
+   "video",
+   "videos",
+   "actu",
+   "actus",
+   "france"
   ],
   "calls.missed": [
    "missed call",
@@ -2967,7 +2973,9 @@
    "La Poste",
    "Impots",
    "Free Mobile",
-   "Societe Generale"
+   "Societe Generale",
+   "Prime",
+   "AMZ"
   ],
   "payments.references": [
    "facture",
@@ -3318,6 +3326,41 @@
    "auto-renewal",
    "subscription will renew",
    "time to renew"
+  ],
+  "brands.brands.Prime": [
+   "primevideo.com",
+   "amazon.fr",
+   "amazon.com",
+   "amazon.de",
+   "amazon.co.uk",
+   "amazon.it",
+   "amazon.es"
+  ],
+  "brands.brands.AMZ": [
+   "amazon.fr",
+   "amazon.com",
+   "amazon.de",
+   "amazon.co.uk",
+   "amazon.it",
+   "amazon.es",
+   "primevideo.com"
+  ],
+  "brands.brands.CIC": [
+   "cic.fr",
+   "monetico-services.com"
+  ],
+  "brands.brands.Fortuneo": [
+   "fortuneo.fr"
+  ],
+  "brands.brands.Hello bank": [
+   "hellobank.fr"
+  ],
+  "brands.brands.Monabanq": [
+   "monabanq.com"
+  ],
+  "brands.brands.o2switch": [
+   "o2switch.fr",
+   "o2switch.net"
   ]
  }
 }
