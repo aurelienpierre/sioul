@@ -105,6 +105,66 @@ jobs:
             echo "$variable: $("$QT_ROOT_DIR/bin/qmake" -query "$variable")"
           done
 
+      # Gradle, which androiddeployqt runs at the very end, after about 16
+      # minutes of Rust. On 12 December 2026 Maven Central answered "429 Too
+      # Many Requests" there four times, and each run was lost. Three guards,
+      # on CI alone (a build on a computer is unchanged):
+      # - Gradle and the libraries it fetches are kept in GitHub's cache
+      #   (next step), keyed on Sioul's build.gradle and Qt's version (which
+      #   picks Gradle's): a run with the cache asks Maven Central nothing;
+      # - Maven Central is read first through Google's mirror of it, whose
+      #   limits are not the ones GitHub's shared addresses run into.
+      #   Google's own libraries still come from google() alone, and Maven
+      #   Central stays behind it for what the mirror lacks (an init script);
+      # - Gradle already retries a 408 or a 429, but three times within three
+      #   seconds; here six times, waiting 4, 8, 16, 32 and 64 seconds.
+      - name: Gradle's mirror, retries and cache key
+        id: gradle
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'GRADLE'
+          // Maven Central through Google's mirror first (.github/workflows/android.yml).
+          def mirror = { repositories ->
+              repositories.maven {
+                  name = 'MavenCentralGoogleMirror'
+                  url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+                  content {
+                      excludeGroupByRegex 'androidx\\..*'
+                      excludeGroupByRegex 'com\\.android(\\..*)?'
+                      excludeGroupByRegex 'com\\.google\\.android\\..*'
+                  }
+              }
+          }
+          allprojects {
+              buildscript { mirror(repositories) }
+              mirror(repositories)
+          }
+          GRADLE
+          cat >> ~/.gradle/gradle.properties <<'PROPERTIES'
+          systemProp.org.gradle.internal.network.retry.max.attempts=6
+          systemProp.org.gradle.internal.network.retry.initial.backOff=4000
+          PROPERTIES
+          wrapper=$(find "$QT_ROOT_DIR/src/3rdparty/gradle" -name gradle-wrapper.properties 2>/dev/null | head -1)
+          echo "Qt's Gradle: ${wrapper:-not found}"
+          [ -z "$wrapper" ] || grep distributionUrl "$wrapper"
+          hash=$({ cat android/package/build.gradle; "$QT_ROOT_DIR/bin/qmake" -query QT_VERSION; [ -z "$wrapper" ] || cat "$wrapper"; } | sha256sum | cut -c1-16)
+          echo "key=gradle-android-$hash" >> "$GITHUB_OUTPUT"
+          echo "Gradle's cache key: gradle-android-$hash"
+
+      # Restored on every branch (a branch reads main's caches); saved after
+      # the build from main, or from a branch when nothing at all was
+      # restored, so that branches do not each keep a copy (about 300 MB) in
+      # GitHub's 10 GB. caches.yml keeps the newest of main's.
+      - name: Gradle's cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle.outputs.key }}
+          restore-keys: gradle-android-
+
       # The crates downloaded; the build itself lives in build-android/.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -121,11 +181,29 @@ jobs:
             -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
 
       - name: Build the APK
+        id: apk
         # Sioul's own Microsoft application (docs/microsoft.md): an id, no
         # secret, the same as the computers'; Cargo reads it through CMake.
         env:
           SIOUL_MICROSOFT_CLIENT_ID: ${{ secrets.SIOUL_MICROSOFT_CLIENT_ID }}
         run: cmake --build build-android --target apk
+
+      # Saved once Gradle succeeded, even when a later step fails; never
+      # after a failed Gradle, whose half-filled cache would take the key.
+      - name: Gradle's daemon stopped, for the cache
+        if: always() && steps.apk.outcome == 'success' && steps.gradle-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || steps.gradle-cache.outputs.cache-matched-key == '')
+        run: |
+          build-android/android-build/gradlew --stop || true
+          rm -f ~/.gradle/caches/modules-2/modules-2.lock ~/.gradle/caches/modules-2/gc.properties
+          du -sh ~/.gradle/caches/modules-2 ~/.gradle/wrapper/dists || true
+      - name: Gradle's cache saved
+        if: always() && steps.apk.outcome == 'success' && steps.gradle-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || steps.gradle-cache.outputs.cache-matched-key == '')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle.outputs.key }}
 
       # Signed for sideloading: with Sioul's key when the repository holds it
       # (secrets ANDROID_KEYSTORE, the keystore in base64, and
