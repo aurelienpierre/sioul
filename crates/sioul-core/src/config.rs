@@ -1917,6 +1917,12 @@ pub struct Account {
     /// and sees that folder as one of yours.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forged_folder: Option<String>,
+    /// A message you said is forged ("It is forged") is marked `$Phishing`
+    /// on the server as it moves into `forged_folder`, so that your other
+    /// mail apps see it too (the keyword of IANA's IMAP keywords registry).
+    /// Off by default; never for what Sioul found forged by itself.
+    #[serde(default)]
+    pub mark_phishing: bool,
     /// How far back this account's mail reaches, in weeks, 0 for everything;
     /// the configuration's `history_weeks` when unset.
     #[serde(default)]
@@ -1994,6 +2000,7 @@ impl Account {
             auth: None,
             skip_folders: Vec::new(),
             forged_folder: None,
+            mark_phishing: false,
             trusted_authserv_ids: Vec::new(),
             host: Some(host.to_string()),
             port: Some(port),

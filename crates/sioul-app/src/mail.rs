@@ -992,8 +992,9 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
             let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == *name).map_or_else(|| name.clone(), |f| folder_title(&f));
             say("undo-moved", &[("folder", title)])
         }
-        // Your filter's own move, and the row's bringing back, are never asked from the window.
-        Action::Filtered(_) | Action::BroughtBack => return,
+        // Your filter's own move, and the row's bringing back, are never asked from the window;
+        // "It is forged" goes through `forged_act`.
+        Action::Filtered(_) | Action::BroughtBack | Action::Forged(_) => return,
     };
     // Not spam on proven mail: the same sender's other mail in a Junk folder comes back too, under
     // one Undo; looked for off the window's thread (`also_back` reads mail), then scheduled.
@@ -1036,7 +1037,7 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             return;
         }
         let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
-        return schedule(qt, shared, Work::Act { account, file, action: Action::Move(folder) }, say("undo-forged", &[("folder", title)]));
+        return schedule(qt, shared, Work::Act { account, file, action: Action::Forged(folder) }, say("undo-forged", &[("folder", title)]));
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     std::thread::spawn(move || {

@@ -302,6 +302,11 @@ pub enum Action {
     Flag(bool),
     /// Into another folder, by its server name.
     Move(String),
+    /// Into the account's folder for forged mail (its server name), on your
+    /// word ("It is forged"): marked `$Phishing` first where the account
+    /// says so (`Account::mark_phishing`), for your other mail apps; Sioul's
+    /// own moves of what it found forged are plain moves (`Move`).
+    Forged(String),
     /// To the trash; from the trash, gone for good.
     Trash,
     /// To the junk folder, marked `$Junk` for the server's filter to learn.
@@ -455,7 +460,7 @@ fn kept_with(action: &Action, flags: &str, role: Role) -> Option<String> {
         Action::Flag(flag) => Some(if *flag { format!("{flags}F") } else { flags.replace('F', "") }),
         Action::NotSpam => Some(format!("{}{}", flags.replace(maildir::JUNK, ""), maildir::NOT_JUNK)),
         Action::Junk if role == Role::Junk => Some(format!("{}{}", flags.replace(maildir::NOT_JUNK, "").replace(maildir::JUNK, ""), maildir::JUNK)),
-        Action::Move(_) | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,
+        Action::Move(_) | Action::Forged(_) | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
 
@@ -502,7 +507,7 @@ fn said(action: &Action) -> Option<labels::Source> {
         Action::Junk => Some(labels::Source::Junk),
         Action::NotJunk => Some(labels::Source::NotJunk),
         Action::NotSpam => Some(labels::Source::NotSpam),
-        Action::Read(_) | Action::Flag(_) | Action::Move(_) | Action::Trash | Action::Archive | Action::Filtered(_) | Action::BroughtBack => None,
+        Action::Read(_) | Action::Flag(_) | Action::Move(_) | Action::Forged(_) | Action::Trash | Action::Archive | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
 
@@ -783,6 +788,13 @@ async fn act_set(session: &mut Imap, account: &Account, folder: &Folder, validit
         Action::Read(read) => return store(session, uid, if *read { "+FLAGS.SILENT (\\Seen)" } else { "-FLAGS.SILENT (\\Seen)" }).await.map(|()| None),
         Action::Flag(flag) => return store(session, uid, if *flag { "+FLAGS.SILENT (\\Flagged)" } else { "-FLAGS.SILENT (\\Flagged)" }).await.map(|()| None),
         Action::Move(target) => target.clone(),
+        // On your word: the keyword is optional, a server without keywords still takes the move.
+        Action::Forged(target) => {
+            if account.mark_phishing {
+                let _ = store(session, uid, "+FLAGS.SILENT ($Phishing)").await;
+            }
+            target.clone()
+        }
         Action::Trash if folder.role == Role::Trash => {
             store(session, uid, "+FLAGS.SILENT (\\Deleted)").await?;
             return expunge(session, uid, uidplus).await.map(|()| None);
@@ -1397,6 +1409,10 @@ mod tests {
         assert_eq!([&Action::Read(true), &Action::Trash, &Action::Archive, &Action::Filtered(sioul_core::spam::Class::Spam)].map(said), [None, None, None, None]);
         // Nobody said anything of proven mail brought back: no label.
         assert_eq!(said(&Action::BroughtBack), None);
+        // "It is forged": it leaves for the forged-mail folder, its letters as they were, and is no spam label
+        // (the folder's role leaves it out of the training).
+        let forged = Action::Forged("INBOX.Usurpations".into());
+        assert_eq!((kept_with(&forged, "S", Role::Inbox), moved_flags(&forged, "S"), said(&forged)), (None, "S".to_string(), None));
     }
 
     /// The code of an answer, as the server writes it, read by imap-proto.
