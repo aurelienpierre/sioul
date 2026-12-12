@@ -1661,7 +1661,9 @@ Item {
             const notes = root.all(host.taskPanel, c => c.drawn !== undefined && c.tickable === true && c.visible)[0]
             verify(notes !== undefined)
             verify(notes.measure > 200, "about 75 characters: " + notes.measure)
-            verify(notes.width > notes.measure, "the card wider than the measure: " + notes.width)
+            // The notes' column takes the measure of its text (its layout's widest child); the
+            // card around it keeps the width it was made.
+            verify(notes.parent.width > notes.measure, "the card wider than the measure: " + notes.parent.width)
             const text = root.all(notes, c => c.textFormat === TextEdit.RichText)[0]
             verify(text !== undefined)
             verify(text.width <= notes.measure + 0.5, text.width + " within " + notes.measure)
