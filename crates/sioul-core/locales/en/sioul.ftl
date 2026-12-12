@@ -13479,6 +13479,7 @@ forged-banner-in-folder = This message is in your folder for forged mail.
 forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
 forged-genuine = It is genuine
 forged-block = Block { $who }
+forged-mark = It is forged
 forged-move = Move it with forged mail
 forged-folder-choose = Choose where forged mail goes…
 forged-folder-ask = Forged mail of this account stays where it arrived until you choose a folder for it, apart from Junk. Use one of your folders, or make one under the name you type.

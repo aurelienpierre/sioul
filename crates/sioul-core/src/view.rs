@@ -1441,6 +1441,9 @@ pub struct MessageView {
     pub undelivered: String,
     /// Not from who it claims to be: the banner above its text (`forged_view`); the window fills it.
     pub forged: Option<ForgedView>,
+    /// Its account's folder for forged mail, once chosen: "It is forged" is offered; the window fills it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub forged_folder: String,
 }
 
 /// A forged message's banner, above its text, before anything else
@@ -1615,6 +1618,7 @@ pub fn message_from(raw: &[u8], path: &std::path::Path, triaged: &Triaged, own: 
         unsubscribe: None,
         undelivered: String::new(),
         forged: None,
+        forged_folder: String::new(),
     })
 }
 

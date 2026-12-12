@@ -6112,6 +6112,7 @@ fn message_json(key: &str) -> String {
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
         // Forged: its banner, with its account's folder for forged mail, or the first-time question (docs/porch.md, "Forged mail").
         let in_folder = shown.role == Some(sioul_core::folders::Role::Forged);
+        shown.forged_folder = located.as_ref().and_then(|(account, _)| account.forged_folder.clone()).unwrap_or_default();
         shown.forged = view::forged_view(&triaged, &sioul_core::words::Words::of(&world.config), in_folder, tr()).map(|mut banner| {
             if let Some((account, _)) = &located {
                 let listed = sioul_sync::mailbox::folders(&account.id);

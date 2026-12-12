@@ -13928,6 +13928,7 @@ forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
 forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
 forged-genuine = C’est authentique
 forged-block = Bloquer { $who }
+forged-mark = C’est une usurpation
 forged-move = Le ranger avec les usurpations
 forged-folder-choose = Choisir où vont les usurpations…
 forged-folder-ask = Les usurpations de ce compte restent là où elles arrivent tant que vous ne leur avez pas choisi un dossier, à l’écart des indésirables. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.

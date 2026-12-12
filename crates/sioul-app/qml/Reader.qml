@@ -441,6 +441,21 @@ Panel {
                         label: reader.role === "junk" ? reader.sioul.text("ui-not-junk") : reader.sioul.text("ui-junk")
                         onClicked: reader.act(reader.role === "junk" ? "not-junk" : "junk")
                     }
+                    // Not from who it claims to be, on your word: into the account's folder for
+                    // forged mail once one is chosen (docs/porch.md, "Forged mail"); in that
+                    // folder, genuine. A message Sioul found forged says it in its banner instead.
+                    ActionButton {
+                        id: forgedButton
+
+                        objectName: "readerForged"
+                        theme: reader.theme
+                        folds: reader.folds
+                        rank: reader.role === "forged" ? 1 : 9
+                        offered: reader.reading !== null && (reader.role === "forged" ? !reader.reading.forged : (!!reader.reading.forged_folder && !reader.reading.forged))
+                        iconName: reader.role === "forged" ? "mail-mark-notjunk" : "mail-mark-junk"
+                        label: reader.role === "forged" ? reader.sioul.text("forged-genuine") : reader.sioul.text("forged-mark")
+                        onClicked: reader.act(reader.role === "forged" ? "genuine" : "forged")
+                    }
                     // Leaving the list this message comes from, in one click (docs/client.md,
                     // "Unsubscribing"): only for mail that names a way out. When nothing
                     // may be contacted (forged, spam, nothing proven) it rests dimmed,

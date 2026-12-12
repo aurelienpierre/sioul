@@ -279,6 +279,28 @@ Item {
         // message's actions; nothing to settle (Let in, Spam, Not spam), no foot, and
         // no line of words under the message: its text down to the bottom. A message
         // not here keeps its ✕, at the right still.
+        // Forged mail (ForgedBanner.qml): its banner before the text; "It is forged" offered
+        // on another message once its account's folder is chosen; in that folder, "It is genuine".
+        function test_forged_mail_in_the_reader() {
+            const banner = { title: "This message is not from Exemple.", text: "Its name says it is Exemple, but it comes from web.example.", claims: "Exemple", block: "@web.example", account: "alice", folder: "", choices: [], suggested: "Forged" }
+            mock.reading = JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:f@web.example", flagged: false, forged: banner })
+            const shown = createTemporaryObject(readerComponent, root)
+            shown.key = "/stand-in/mail/alice/cur/3"
+            tryCompare(shown, "opening", false)
+            verify(find(shown, "forgedBanner").visible, "the banner shows")
+            verify(!find(shown, "readerForged").offered, "the banner says it: no second button")
+            mock.reading = JSON.stringify({ subject: "Lunch", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:l@example.org", flagged: false, forged_folder: "Usurpations" })
+            shown.key = "/stand-in/mail/alice/cur/4"
+            tryCompare(shown, "opening", false)
+            verify(!find(shown, "forgedBanner").visible, "no banner on other mail")
+            verify(find(shown, "readerForged").offered, "It is forged, once a folder is chosen")
+            compare(find(shown, "readerForged").label, "forged-mark")
+            mock.reading = JSON.stringify({ subject: "Lunch", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:m@example.org", flagged: false })
+            shown.key = "/stand-in/mail/alice/cur/5"
+            tryCompare(shown, "opening", false)
+            verify(!find(shown, "readerForged").offered, "no folder chosen: not offered")
+        }
+
         function test_the_reader_closes_by_its_cross() {
             mock.reading = JSON.stringify({ subject: "Back", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:b@example.org", flagged: false })
             const shown = createTemporaryObject(readerComponent, root)
