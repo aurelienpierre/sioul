@@ -516,6 +516,30 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false, "planned": planned }) })
 }
 
+/// When a task was done (`done_on`), never later than now: a day (a past
+/// one at noon, today now) or a day and a time; None when not given.
+fn done_on(args: &Args, now: &jiff::Zoned) -> Result<Option<jiff::Zoned>, String> {
+    let Some(asked) = args.moment("done_on")? else { return Ok(None) };
+    let zone = now.time_zone().clone();
+    let wrong = || format!("“done_on” is a day already come, as 2026-10-05, or a day and a time; not “{}”.", one_line(&asked));
+    let at = if asked.contains('T') {
+        asked.parse::<DateTime>().ok().and_then(|d| d.to_zoned(zone).ok()).ok_or_else(wrong)?
+    } else {
+        let day = asked.parse::<Date>().map_err(|_| wrong())?;
+        if day == now.date() { now.clone() } else { day.at(12, 0, 0, 0).to_zoned(zone).map_err(|_| wrong())? }
+    };
+    if at.timestamp() > now.timestamp() {
+        return Err(wrong());
+    }
+    Ok(Some(at))
+}
+
+/// The task's COMPLETED line set to `at`, its stamps `now`: a change made now, which the sync sends as such.
+fn completed_on(text: &str, at: &jiff::Zoned, now: &jiff::Zoned) -> Result<String, String> {
+    let done = at.timestamp().strftime("%Y%m%dT%H%M%SZ").to_string();
+    tasks::replace_lines(text, |l| sioul_core::lines::name(l) == "COMPLETED", vec![format!("COMPLETED:{done}")], now)
+}
+
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("task")?;
     let desk = Desk::read(s);
@@ -526,12 +550,27 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(s.tr.text("task-read-only", None));
     }
     let said = s.tr.text("task-done-said", None);
-    // Done already, and not one that comes back: nothing to write.
+    let now = sioul_core::zone::now();
+    let done_at = done_on(args, &now)?;
+    // Done already, and not one that comes back: nothing to write, unless its day done is set right (`done_on`).
     if task.status == Status::Completed && task.repeat.is_empty() {
-        return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": false }) });
+        let Some(at) = done_at.filter(|at| task.completed != Some(at.timestamp().as_second())) else {
+            return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": false }) });
+        };
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        vdir::write_item(Path::new(&task.key), &completed_on(&current, &at, &now)?)?;
+        let day = at.date().to_string();
+        return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
     }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
-    let text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+    let mut text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &now)?;
+    // Done on another day (what was done before, imported): that day, so that today's day leaves it out.
+    // A repeating task's turn comes back open, its next turn counted from today.
+    if let Some(at) = &done_at
+        && sioul_core::composed::done_for_good(&text)
+    {
+        text = completed_on(&text, at, &now)?;
+    }
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md,
     // "Composed tasks"): only for a step done for good (a repeating one's turn comes back open),
     // and as far as agents may change them, worked out before anything is written.
