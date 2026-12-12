@@ -7992,7 +7992,7 @@ busy-time-holds = { $more ->
 }
 busy-time-not-known = Son temps n’est pas encore connu : la disponibilité que vous partagez ne contient rien pour elle tant qu’elle n’a ni créneau, ni heure de début, ni date demandée avant laquelle le plan la place.
 busy-with-others = Une réunion avec d’autres garde l’indisponibilité que son organisateur a dite : Sioul ne l’écrit jamais.
-busy-left-out = Hors de vos heures prises pour « { $names } » : son titre contient un mot dont vous avez dit qu’il n’est pas du temps occupé.
+busy-left-out = Hors de vos heures prises pour « { $names } » : son titre contient un mot dont vous avez dit qu’il n’est pas du temps occupé.
 # A source's own row (an app's, a conversation's, on a phone): the values its cells take.
 attention-source-now = Tout de suite
 attention-source-gathered = Aux heures de regroupement
