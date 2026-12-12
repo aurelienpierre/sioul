@@ -379,9 +379,11 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             // Which projects have their lane here; each is made, renamed and routed in Projects.
             if let Some(store) = store.filter(|s| !s.projects.is_empty()) {
                 b.group = tr.text("set-projects-group", None);
-                let shown = store.projects.iter().filter(|c| !config.porch.hidden_projects.contains(&c.id)).map(|c| c.id.clone()).collect();
+                // An archived project is put away: no choice of its own here (`projects::State::Archived`).
+                let offered = || store.projects.iter().filter(|c| c.state() != crate::projects::State::Archived);
+                let shown = offered().filter(|c| !config.porch.hidden_projects.contains(&c.id)).map(|c| c.id.clone()).collect();
                 let s = b.push("porch.projects", "porch-projects", Kind::Picks, SettingValue::Texts(shown));
-                s.choices = store.projects.iter().map(|c| Choice { value: SettingValue::Text(c.id.clone()), label: c.title.clone() }).collect();
+                s.choices = offered().map(|c| Choice { value: SettingValue::Text(c.id.clone()), label: c.title.clone() }).collect();
             }
             // The paper letters' settings are on the Letters page, with the letters (docs/porch.md, "Paper letters").
             // The calls your phones declined, on the Porch of every device (docs/porch.md, "Calls declined").
@@ -1611,7 +1613,9 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             };
             let root = config.records_root().ok_or_else(|| format!("{key}: no notes folder"))?;
             let store = crate::projects::ProjectStore::load(&root).map_err(|e| e.to_string())?;
-            let hidden: Vec<String> = store.projects.iter().map(|c| c.id.clone()).filter(|id| !shown.contains(id)).collect();
+            // An archived project, not offered, keeps its lane as it was: shown again as it was once reopened.
+            let archived = |c: &&crate::projects::Project| c.state() == crate::projects::State::Archived;
+            let hidden: Vec<String> = store.projects.iter().filter(|c| if archived(c) { config.porch.hidden_projects.contains(&c.id) } else { !shown.contains(&c.id) }).map(|c| c.id.clone()).collect();
             set_value(config_path, "porch.hidden_projects", &SettingValue::Texts(hidden))
         }
         // The projects' file renamed, when its button is pressed (`projects::rename_file`).
@@ -1699,6 +1703,31 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Porch's lanes (Porch ⚙, "Projects shown here"): an archived
+    /// project is put away, no choice of its own there; a save keeps its
+    /// lane as it was, so that it comes back as it was once reopened.
+    #[test]
+    fn an_archived_project_is_no_choice_of_the_porch_lanes() {
+        let dir = std::env::temp_dir().join(format!("sioul-porch-archived-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(crate::projects::FILE), "[[project]]\nid = \"garden\"\ntitle = \"Garden\"\n\n[[project]]\nid = \"move\"\ntitle = \"Moving\"\nstatus = \"closed\"\n\n[[project]]\nid = \"thesis\"\ntitle = \"Thesis\"\nstatus = \"closed\"\narchived = true\n").unwrap();
+        let mut config = Config { notes_root: Some(dir.display().to_string()), ..Config::default() };
+        config.porch.hidden_projects = vec!["thesis".into()];
+        let store = crate::projects::ProjectStore::load(&dir).unwrap();
+        let rows = for_view("porch", &config, &Translator::new("en"), &[], Some(&store));
+        let row = rows.iter().find(|s| s.key == "porch.projects").expect("Projects shown here");
+        assert_eq!(row.choices.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Garden", "Moving"], "a closed one stays a choice, an archived one does not");
+        assert_eq!(row.value, SettingValue::Texts(vec!["garden".into(), "move".into()]));
+        let file = dir.join("config.toml");
+        apply(&file, &config, "porch.projects", &SettingValue::Texts(vec!["garden".into()])).unwrap();
+        assert_eq!(Config::load(&file).unwrap().porch.hidden_projects, ["move", "thesis"], "the archived one's lane as it was");
+        config.porch.hidden_projects.clear();
+        apply(&file, &config, "porch.projects", &SettingValue::Texts(vec!["garden".into(), "move".into()])).unwrap();
+        assert!(Config::load(&file).unwrap().porch.hidden_projects.is_empty(), "shown again once reopened, as it was");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The time kept between two events (22 October 2026): shown in
     /// Agenda ⚙, 0 until you set it, and only then counted.
