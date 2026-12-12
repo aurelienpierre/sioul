@@ -3097,6 +3097,7 @@ task-filters = { $n ->
 task-filter-all = Tous les types
 task-filter-any-category = Toutes les catégories
 task-filter-vanished = Le filtre « { $name } » ne correspondait plus à rien : toutes les tâches sont affichées.
+task-filter-clear = Afficher toutes les tâches
 chip-kind = Type
 invoice-to = Facturé à
 invoice-title = Facture n° { $number }

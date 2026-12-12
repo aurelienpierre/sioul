@@ -435,6 +435,17 @@ Item {
                     currentIndex: Math.max(0, choices.findIndex(c => c.toLowerCase() === page.categoryFilter.toLowerCase()))
                     onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
                 }
+                // A kind or a category filters: said, and cleared in one press, on a phone too,
+                // where the boxes fold behind Filters (a kept category hid every task with no
+                // sign of a filter, 12 December 2026).
+                Button {
+                    objectName: "taskFiltersClear"
+                    visible: (page.kindFilter !== "" || page.categoryFilter !== "") && !page.searching
+                    flat: true
+                    text: page.sioul.text("task-filter-clear")
+                    Accessible.name: text
+                    onClicked: page.sioul.filterTasks("", "")
+                }
                 // Which lists every view shows (several agendas): the agenda's one filter, its lists here;
                 // Search follows it too, as a full view.
                 AgendaFilter {

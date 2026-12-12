@@ -3066,6 +3066,7 @@ task-filters = { $n ->
 task-filter-all = All kinds
 task-filter-any-category = Any category
 task-filter-vanished = The filter "{ $name }" no longer matched anything: every task is shown.
+task-filter-clear = Show every task
 chip-kind = Kind
 invoice-to = Invoice to
 invoice-title = Invoice No. { $number }
