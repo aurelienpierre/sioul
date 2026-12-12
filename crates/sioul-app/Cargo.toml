@@ -77,8 +77,10 @@ winresource = { version = "0.1.31", default-features = false }
 
 [dev-dependencies]
 # No test reaches a keyring (review of 19 October 2026, F11): resolver 3 keeps
-# this feature out of the release builds.
-sioul-sync = { path = "../sioul-sync", features = ["no-keyring"] }
+# this feature out of the release builds. The tests' store key too, which the
+# window built by `cargo test` takes with SIOUL_TEST_STORE_KEY (tests/idle.rs
+# seals its demo profile so); never in Sioul's builds (tools/check-test-marks.sh).
+sioul-sync = { path = "../sioul-sync", features = ["no-keyring", "test-store-key"] }
 # Your addresses and the organizer's door for one test's thread (the meetings you organize).
 # And the guard of the tests' folders (`config::stand_in_guard`): no test reaches the person's profile.
 # The same three features in every crate's tests, sioul-core's own included: one build of it serves them all.
