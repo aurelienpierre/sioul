@@ -7316,6 +7316,18 @@ set-leave-spam = Quitter les listes des courriels que vous dites indésirables
 set-leave-spam-help = Seulement les listes de courriels que vous avez dits indésirables vous-même, qui proposent le désabonnement en un clic, d’un expéditeur vérifié par Sioul. Sioul prévient le serveur de chaque liste, l’une après l’autre, sans rien de vous que ce que la liste a écrit dans son adresse.
 set-mail-leave-on-spam = Quand vous dites Indésirable, quitter aussi sa liste si elle propose le désabonnement en un clic
 set-mail-leave-on-spam-help = D’un expéditeur vérifié par Sioul, avec dix secondes pour annuler ; dire Pas indésirable pendant ces dix secondes l’annule aussi.
+mail-icons-found = { $seconds } s  { $domain } : { $file }, { $bytes } octets
+mail-icons-none = { $seconds } s  { $domain } : pas d’icône
+mail-icons-total = { $found ->
+    [0] Aucune icône
+    [one] Une icône
+   *[other] { $found } icônes
+} pour { $asked ->
+    [one] un domaine
+   *[other] { $asked } domaines
+}, en { $seconds } s.
+mail-icons-twentieth = La vingtième icône est venue après { $seconds } s.
+mail-icons-folder = Les icônes sont dans { $folder }.
 leave-spam-row = { $n ->
         [one] Quitter la liste des courriels que vous dites indésirables : 1 liste
        *[other] Quitter les listes des courriels que vous dites indésirables : { $n } listes
@@ -9963,6 +9975,11 @@ cli-mail-act--file = Le fichier du courriel, comme `list` l’affiche
 cli-mail-act--to = Pour `move` : le dossier, par son nom tel que listé
 cli-mail-leave-spam = Les listes des courriels que vous avez dits indésirables qui offrent un clic d’un expéditeur vérifié, et combien d’autres ne l’offrent pas et pourquoi ; personne n’est contacté
 cli-mail-leave-spam--go = Les quitte, une requête POST par liste, l’une après l’autre
+cli-mail-icons = Demande à chaque domaine l’icône de son site comme le font les images du courriel, six à la fois, et dit le temps de chacun et ce qu’il a donné ; les icônes vont dans un dossier que vous nommez, jamais dans ceux de Sioul (par défaut un nouveau dossier temporaire)
+cli-mail-icons--domains = Les domaines des sites, comme dans les adresses des expéditeurs (mail.example.com)
+cli-mail-icons--into = Où vont les icônes
+cli-mail-icons--one-at-a-time = Un domaine après l’autre plutôt que six à la fois
+cli-mail-icons--steps = Chaque adresse demandée en chemin, et ce qu’elle a répondu
 cli-mail-send = Écrit et envoie un courriel ; le texte est en Markdown
 cli-mail-send--body = Le texte, en Markdown
 cli-mail-send--reply = Répond à ce courriel (son fichier), en le citant sous le texte

@@ -48,8 +48,9 @@ pub const ICON_FRESH: Duration = Duration::from_secs(7 * 24 * 3600);
 /// The kinds of picture kept, by file extension.
 const KINDS: [&str; 7] = ["png", "jpg", "gif", "webp", "ico", "bmp", "svg"];
 
-/// The largest picture given to the window as its bytes (a sealed profile's).
-const LARGEST_SHOWN: usize = 256 * 1024;
+/// The largest picture given to the window as its bytes (a sealed profile's);
+/// the icons' search keeps nothing larger (`sioul_sync::favicon`).
+pub const LARGEST_SHOWN: usize = 256 * 1024;
 
 /// Where the senders' pictures (Gravatar's, their sites' icons) and the
 /// "none there" marks are kept: sealed with the profile.
@@ -146,38 +147,53 @@ const NOT_A_SITE: &[&str] = &[
 
 /// The site a message's own links point to most, by its registrable
 /// domain, to stand for a sender whose domain gives no icon: the HTML's
-/// `<a href>`, else the text's addresses. Never the sender's own domain
-/// (asked already), a shared provider's, one of `NOT_A_SITE`, nor a brand's
-/// site when the sender is not that brand (`brands`, `words::BrandWords`): a
-/// message linking to a bank's site does not get the bank's icon.
+/// `<a href>`, else the text's addresses (a mailing service rewrites every
+/// link of the HTML through its click tracker, the text's often not). Never
+/// the sender's own domain (asked already), a shared provider's, one of
+/// `NOT_A_SITE`, nor a brand's site when the sender is not that brand
+/// (`brands`, `words::BrandWords`): a message linking to a bank's site does
+/// not get the bank's icon. A site of the sender's own name
+/// (`same_name`: "example" in `example.email` and `example.com`) is the
+/// same brand, and comes first.
 pub fn linked_domain(raw: &[u8], sender: &str, shared: &[String], brands: &crate::words::Named) -> Option<String> {
     let message = mail_parser::MessageParser::default().parse(raw)?;
     let from = crate::spam::tokenize::registrable(normal(sender).rsplit_once('@')?.1);
-    let mut urls = message.body_html(0).map(|html| anchors(&html)).unwrap_or_default();
-    if urls.is_empty() {
-        urls = message.body_text(0).map(|text| bare_urls(&text)).unwrap_or_default();
-    }
     let brand_of = |domain: &str| brands.iter().filter(|(_, domains)| domains.iter().any(|d| d.eq_ignore_ascii_case(domain))).map(|(name, _)| name.as_str()).collect::<Vec<_>>();
     let senders_brands = brand_of(&from);
-    let mut counted: Vec<(String, usize)> = Vec::new();
-    for url in urls {
-        let host = url.split("://").nth(1).unwrap_or("").split(['/', '?', '#']).next().unwrap_or("").rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("").to_ascii_lowercase();
-        let domain = crate::spam::tokenize::registrable(&host);
-        if !plain_name(&domain) || domain == from || NOT_A_SITE.iter().any(|n| domain == *n || host == *n) || shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) {
-            continue;
+    let choose = |urls: Vec<String>| -> Option<String> {
+        let mut counted: Vec<(String, usize, bool)> = Vec::new();
+        for url in urls {
+            let host = url.split("://").nth(1).unwrap_or("").split(['/', '?', '#']).next().unwrap_or("").rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("").to_ascii_lowercase();
+            let domain = crate::spam::tokenize::registrable(&host);
+            if !plain_name(&domain) || domain == from || NOT_A_SITE.iter().any(|n| domain == *n || host == *n) || shared.iter().any(|s| s.eq_ignore_ascii_case(&domain)) {
+                continue;
+            }
+            let own_name = same_name(&domain, &from);
+            let theirs = brand_of(&domain);
+            if !own_name && !theirs.is_empty() && !theirs.iter().any(|b| senders_brands.contains(b)) {
+                continue;
+            }
+            match counted.iter_mut().find(|(d, _, _)| *d == domain) {
+                Some((_, n, _)) => *n += 1,
+                None => counted.push((domain, 1, own_name)),
+            }
         }
-        let theirs = brand_of(&domain);
-        if !theirs.is_empty() && !theirs.iter().any(|b| senders_brands.contains(b)) {
-            continue;
-        }
-        match counted.iter_mut().find(|(d, _)| *d == domain) {
-            Some((_, n)) => *n += 1,
-            None => counted.push((domain, 1)),
-        }
-    }
-    // The most frequent; the first met among equals.
-    let most = counted.iter().map(|(_, n)| *n).max()?;
-    counted.into_iter().find(|(_, n)| *n == most).map(|(d, _)| d)
+        // The sender's own name first; then the most frequent; the first met among equals.
+        let best = counted.iter().map(|(_, n, own)| (*own, *n)).max()?;
+        counted.into_iter().find(|(_, n, own)| (*own, *n) == best).map(|(d, _, _)| d)
+    };
+    let html = message.body_html(0).map(|html| anchors(&html)).unwrap_or_default();
+    choose(html).or_else(|| choose(message.body_text(0).map(|text| bare_urls(&text)).unwrap_or_default()))
+}
+
+/// Whether two registrable domains bear the same name, their first label
+/// (`example.email` and `example.com`), four letters or more: one brand's
+/// sites under two endings. A sender's own domain may serve any icon it
+/// likes, so this lends it nothing it could not take itself.
+pub fn same_name(domain: &str, other: &str) -> bool {
+    let name = |d: &str| d.split('.').next().unwrap_or_default().to_string();
+    let first = name(domain);
+    first.len() >= 4 && first == name(other)
 }
 
 /// The web addresses of an HTML body's links (`<a href>`).
@@ -221,7 +237,11 @@ fn bare_urls(text: &str) -> Vec<String> {
 /// kept (`linked_domain`): the site's name; empty when the links named none,
 /// believed `NONE_FRESH`.
 pub fn site_mark(folder: &Path, domain: &str) -> PathBuf {
-    folder.join(format!("{domain}.site"))
+    // ".site2" since 12 December 2026: the links then came from the text
+    // when the HTML's all went through a mailing service's tracker, and a
+    // site of the sender's own name came first, so every choice made before
+    // is made again, once.
+    folder.join(format!("{domain}.site2"))
 }
 
 /// The site kept for a sender's domain: `Some(Some(site))` once chosen,
@@ -387,12 +407,15 @@ impl Faces {
         if let Some(photo) = self.photos.get(&address) {
             return photo.clone();
         }
+        let shown = |name: &str| kept(&self.folder, name).map(|p| self.url_of(&p)).filter(|url| !url.is_empty());
         if self.gravatar
-            && let Some(kept) = kept(&self.folder, &gravatar_hash(&address))
+            && let Some(url) = shown(&gravatar_hash(&address))
         {
-            return self.url_of(&kept);
+            return url;
         }
-        self.domains(&address).into_iter().chain(self.site_of(&address)).chain(self.linked(&address)).find_map(|d| kept(&self.folder, &d)).map(|p| self.url_of(&p)).unwrap_or_default()
+        // The first kept that can be shown: one too large (kept by an older
+        // Sioul) lets the next one show while it is asked again.
+        self.domains(&address).into_iter().chain(self.site_of(&address)).chain(self.linked(&address)).find_map(|d| shown(&d)).unwrap_or_default()
     }
 
     /// What to ask the web for `address`, first what would be shown first;
@@ -436,12 +459,15 @@ impl Faces {
 
     /// For one site: `Some(None)` when its icon is kept and fresh, nothing to
     /// ask; `Some(Some(Icon))` to ask it; `None` when it said lately it has none.
+    /// An icon too large to be shown counts as none kept, so it is asked
+    /// again (an older Sioul kept icons of 285 KB); an icon a week old whose
+    /// asking again found nothing lately stays shown, not asked at each round.
     fn icon_wanted(&self, domain: &str) -> Option<Option<Wanted>> {
-        match kept(&self.folder, domain) {
-            Some(path) if !older_than(&path, ICON_FRESH) => Some(None),
-            Some(_) => Some(Some(Wanted::Icon(domain.to_string()))),
-            None if !said_none(&self.folder, domain) => Some(Some(Wanted::Icon(domain.to_string()))),
-            None => None,
+        let none = said_none(&self.folder, domain);
+        match kept(&self.folder, domain).filter(|path| fits(path)) {
+            Some(path) if !older_than(&path, ICON_FRESH) || none => Some(None),
+            _ if !none => Some(Some(Wanted::Icon(domain.to_string()))),
+            _ => None,
         }
     }
 }
@@ -461,6 +487,11 @@ fn data_url(path: &Path, bytes: &[u8]) -> String {
     format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
+/// Whether a kept picture is small enough to be shown (`LARGEST_SHOWN`).
+fn fits(path: &Path) -> bool {
+    crate::files::metadata(path).is_ok_and(|m| usize::try_from(m.len()).is_ok_and(|len| len <= LARGEST_SHOWN))
+}
+
 /// The picture kept under `name` in `folder`, of any kind.
 pub fn kept(folder: &Path, name: &str) -> Option<PathBuf> {
     KINDS.iter().map(|kind| folder.join(format!("{name}.{kind}"))).find(|p| p.present_file())
@@ -474,14 +505,17 @@ pub fn said_none(folder: &Path, name: &str) -> bool {
 
 /// The mark kept when the web said `name` has no picture.
 pub fn none_mark(folder: &Path, name: &str) -> PathBuf {
-    // ".none4" since the evening of 11 December 2026: the icons' search then
-    // learned to keep a BMP served as /favicon.ico (a bank's), so every
-    // "none" written before is asked again, once. (".none3" came that
+    // ".none5" since 12 December 2026: the icons' search then learned to
+    // cut an icon file down to the picture a row shows, to pass by a picture
+    // too large for the next one, and to ask the main domain a redirect led
+    // to, so every "none" written before is asked again, once. (".none4"
+    // came the evening of 11 December, when it learned to keep a BMP served
+    // as /favicon.ico, a bank's; ".none3" that
     // morning, when it learned to read an HTML answer as a page, to try
     // "www." and plain HTTP, and a shared provider's own service mail got its
     // icon; ".none2" on 10 December, when it learned to follow a refusing
     // page's redirects.)
-    folder.join(format!("{name}.none4"))
+    folder.join(format!("{name}.none5"))
 }
 
 fn older_than(path: &Path, age: Duration) -> bool {
@@ -590,6 +624,22 @@ mod tests {
         assert_eq!(linked_domain(&message(r#"<a href="https://bit.ly/a">a</a>"#, ""), "x@shop.example", &shared, &brands), None);
     }
 
+    /// A mailing service that sends every link of the HTML through its
+    /// click tracker: the text's addresses stand in. A site of the sender's
+    /// own name ("qa-site" in `qa-site.email` and `qa-site.example`) comes
+    /// first and is the same brand, even when the brands list names it.
+    #[test]
+    fn the_text_s_links_and_the_sender_s_own_name() {
+        let shared = vec!["gmail.com".to_string()];
+        let brands: crate::words::Named = vec![("QA Site".into(), vec!["qa-site.example".into()])];
+        let raw = "From: QA <do-not-reply@qa-site.email>\r\nTo: you@example.org\r\nSubject: 1 new item\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSee all: https://qa-network.example/users/1?tab=inbox\r\nContact: https://qa-network.example/contact\r\nPrivacy: https://qa-site.example/legal/privacy\r\n\r\n--b1\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<a href=\"https://u1.ct.sendgrid.net/ls/click?upn=a\">all</a><a href=\"https://u1.ct.sendgrid.net/ls/click?upn=b\">privacy</a>\r\n\r\n--b1--\r\n";
+        assert_eq!(linked_domain(raw.as_bytes(), "do-not-reply@qa-site.email", &shared, &brands).as_deref(), Some("qa-site.example"), "its own name, before a site linked twice");
+        // Without a site of its name: the most frequent of the text's.
+        let raw = raw.replace("qa-site.example", "qa-legal.example");
+        assert_eq!(linked_domain(raw.as_bytes(), "do-not-reply@qa-site.email", &shared, &brands).as_deref(), Some("qa-network.example"));
+        assert!(same_name("qa-site.example", "qa-site.email") && !same_name("abc.example", "abc.email") && !same_name("qa-site.example", "qa-sites.email"));
+    }
+
     /// When neither the host nor the registrable domain gave an icon, the
     /// links' site is asked once, kept per sender's domain, and its icon shown.
     #[test]
@@ -615,6 +665,32 @@ mod tests {
         note_site(&folder, "plain-shop.example", None);
         assert_eq!(faces.wanted("a@plain-shop.example"), None);
         assert_eq!(faces.picture("a@plain-shop.example"), "");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A kept icon too large to be shown (an older Sioul kept icon files of
+    /// 285 KB) is asked again; when its search finds nothing better, the next
+    /// step comes. An icon a week old whose asking again found nothing lately
+    /// stays shown, and is not asked again at every round.
+    #[test]
+    fn an_icon_too_large_is_asked_again() {
+        let root = std::env::temp_dir().join(format!("sioul-faces-large-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("faces");
+        std::fs::create_dir_all(&folder).unwrap();
+        let faces = Faces { folder: folder.clone(), ..Faces::default() };
+        std::fs::write(folder.join("big.example.ico"), vec![0u8; LARGEST_SHOWN + 1]).unwrap();
+        assert_eq!(faces.wanted("news@big.example"), Some(Wanted::Icon("big.example".into())));
+        std::fs::write(none_mark(&folder, "big.example"), b"").unwrap();
+        assert_eq!(faces.wanted("news@big.example"), Some(Wanted::Links("big.example".into())), "nothing better found: the next step");
+
+        let old = folder.join("old.example.png");
+        std::fs::write(&old, b"\x89PNG").unwrap();
+        std::fs::File::options().write(true).open(&old).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(8 * 24 * 3600)).unwrap();
+        assert_eq!(faces.wanted("a@old.example"), Some(Wanted::Icon("old.example".into())), "a week old: asked again");
+        std::fs::write(none_mark(&folder, "old.example"), b"").unwrap();
+        assert_eq!(faces.wanted("a@old.example"), None, "asked in vain lately: not at every round");
+        assert!(faces.picture("a@old.example").ends_with("/faces/old.example.png"), "and still shown");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -700,6 +776,10 @@ mod tests {
         assert_eq!(faces.picture("bob@example.org"), "data:image/jpeg;base64,/9j/");
         faces.gravatar = false;
         assert_eq!(faces.picture("bob@example.org"), "data:image/png;base64,iVBORw==");
+        // A picture too large to be shown lets the next one show.
+        crate::files::write(folder.join("mail.big.example.ico"), vec![0u8; LARGEST_SHOWN + 1]).unwrap();
+        crate::files::write(folder.join("big.example.png"), b"\x89PNG").unwrap();
+        assert_eq!(faces.picture("x@mail.big.example"), "data:image/png;base64,iVBORw==");
         assert!(!folder.join("example.org.png").exists() && !folder.join(format!("{bob}.jpg")).exists(), "no file of that name in clear");
         fn names(dir: &Path, out: &mut Vec<String>) {
             for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {

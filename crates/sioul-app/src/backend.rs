@@ -4245,8 +4245,12 @@ pub(crate) struct Shared {
     /// (`faces::tick`), each with the file of a verified message of theirs
     /// ("" for none), whose links may stand for a site without an icon.
     pub(crate) faces_wanted: Mutex<BTreeMap<String, String>>,
-    /// A round of pictures being asked of the web.
+    /// A run of pictures being asked of the web (`faces::drain`).
     pub(crate) faces_fetching: AtomicBool,
+    /// The domains being asked of the web for their icon now, each by one address alone.
+    pub(crate) faces_asking: Mutex<BTreeSet<String>>,
+    /// The addresses whose asking stopped short, and when: they rest a while (`faces::REST`).
+    pub(crate) faces_rested: Mutex<BTreeMap<String, std::time::Instant>>,
     /// Accounts whose password is wanted: none here yet, or refused (`SyncError::wants_password`).
     pub(crate) password_wanted: Mutex<BTreeSet<String>>,
     /// Per account, the newest message the window shows: what "Done for now" closes.

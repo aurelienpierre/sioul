@@ -131,6 +131,8 @@ pub mod dispatch;
 pub mod draftserver;
 pub mod discover;
 pub mod favicon;
+// An icon file cut down to the one picture a row shows (`favicon`).
+pub(crate) mod ico;
 pub mod mailpictures;
 // A calendar fetched by its web address, held to what a calendar needs (sioul-core's `subscribed`).
 pub mod feeds;
