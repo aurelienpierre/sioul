@@ -4139,6 +4139,18 @@ fn events_and_tasks_are_changed_one_by_one() {
     let done = call(&mut server, "update_task", json!({ "task": uid, "priority": 2, "status": "in-process" }));
     assert_eq!(done["isError"], false, "{done}");
     assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["status"], "in-process");
+    // Sioul's mark of a health errand, read and written as any field (12 December 2026): null on
+    // an ordinary task, a word it does not know refused, "refill" written as Sioul writes it.
+    assert!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["errand"].is_null());
+    let wrong = call(&mut server, "update_task", json!({ "task": uid, "errand": "health" }));
+    assert_eq!(wrong["isError"], true, "{wrong}");
+    let marked = call(&mut server, "add_task", json!({ "title": "Collect the order", "estimate": 10 }));
+    let marked_uid = marked["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let set = call(&mut server, "update_task", json!({ "task": marked_uid, "errand": "refill" }));
+    assert_eq!(set["isError"], false, "{set}");
+    let marked_file = vdir::collections(Kind::Calendars).into_iter().flat_map(|c| c.items()).find(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{marked_uid}")))).unwrap();
+    assert!(std::fs::read_to_string(&marked_file).unwrap().contains("X-SIOUL-ERRAND:REFILL"), "the mark written");
+    std::fs::remove_file(&marked_file).unwrap();
     let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Errands list", None, &["VTODO"]).unwrap();
     let moved = call(&mut server, "update_task", json!({ "task": uid, "list": format!("local/{}", list.id) }));
     assert_eq!(moved["isError"], false, "{moved}");

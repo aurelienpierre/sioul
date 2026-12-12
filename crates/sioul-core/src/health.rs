@@ -1353,6 +1353,25 @@ pub fn is_errand(task: &crate::tasks::Task, recorded: &std::collections::BTreeSe
     !task.errand.is_empty() || recorded.contains(&task.uid)
 }
 
+/// The errands' tasks the record keeps (`HealthState::errands`, by key)
+/// that do not carry Sioul's mark yet, with the kind their key says: those
+/// made before the mark existed (12 December 2026), whose mark is written
+/// once from the record (the window's health minute, through its own writes
+/// with Undo), so that other devices and a lost record still know them.
+/// Only a task that keeps lines of Sioul's: one that can be written and kept
+/// the category Sioul gave it (a Google list keeps neither, and is known by
+/// the record's id there). Nothing for a task already marked: written once.
+pub fn unmarked_errands(record: &BTreeMap<String, String>, tasks: &[crate::tasks::Task]) -> Vec<(String, ErrandKind)> {
+    record
+        .iter()
+        .filter(|(key, _)| !key.ends_with(ELSEWHERE))
+        .filter_map(|(key, uid)| {
+            let task = tasks.iter().find(|t| &t.uid == uid && t.errand.is_empty() && !t.read_only && !t.categories.is_empty())?;
+            Some((task.uid.clone(), if key.starts_with("renew:") { ErrandKind::Renew } else { ErrandKind::Refill }))
+        })
+        .collect()
+}
+
 /// Which errand a title is, in any language Sioul writes ("Pharmacy: …",
 /// "Doctor: renew the prescription for …"): a pharmacy's or a renewal's;
 /// what the agenda names an errand's things by, never by its prescription
@@ -2239,6 +2258,18 @@ mod tests {
         ] {
             assert!(!is_errand(&own, &recorded), "{own:?}");
         }
+        // The record's errands made before the mark: marked once, by the kind their key says;
+        // never one already marked, one a Google list holds (no category kept), nor a task of the person's.
+        let record: BTreeMap<String, String> = [
+            ("refill:d:2026-10-27".to_string(), "old-refill".to_string()),
+            ("renew:d:2027-01-01".to_string(), "old-renew".to_string()),
+            (format!("renew:d:2027-01-01{ELSEWHERE}"), "google-1".to_string()),
+            ("refill:d:2026-11-27".to_string(), "refill".to_string()),
+            ("refill:d:2026-12-27".to_string(), "on-google".to_string()),
+        ]
+        .into();
+        let tasks = [task("old-refill", "Pharmacy: D", &["health"]), task("old-renew", "Doctor: D", &["santé"]), task("google-1", "Doctor: D", &[]), marked("refill", "refill"), task("on-google", "Pharmacy: D", &[]), task("insurer", "Health insurer", &["health"])];
+        assert_eq!(unmarked_errands(&record, &tasks), vec![("old-refill".to_string(), ErrandKind::Refill), ("old-renew".to_string(), ErrandKind::Renew)]);
         // The mark's words: read whatever their case, written in capitals.
         assert_eq!(errand_line("renew"), "X-SIOUL-ERRAND:RENEW");
         assert_eq!((errand_marker_of("RENEW"), errand_marker_of(" refill "), errand_marker_of("LATER-KIND"), errand_marker_of("")), ("renew".into(), "refill".into(), "refill".into(), String::new()));

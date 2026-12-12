@@ -5400,6 +5400,12 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
             made.push((errand.key, uid));
         }
     }
+    // The errands made before Sioul marked them (12 December 2026): their mark written once
+    // from the record, through the window's own writes (Undo), so that other devices and a
+    // lost record still know them (`health::unmarked_errands`).
+    for (uid, kind) in sioul_core::health::unmarked_errands(&state.errands, &work::loaded(shared).tasks) {
+        let _ = work::change_task(qt, shared, &uid, |text| sioul_core::tasks::add_lines(text, &[sioul_core::health::errand_line(kind.word())], &now));
+    }
     if let Some(list) = target.as_ref().filter(|l| !l.starts_with(&format!("{}/", sioul_core::vdir::LOCAL))) {
         let loaded = work::loaded(shared);
         for uid in state.errands.values().chain(made.iter().map(|(_, uid)| uid)) {
