@@ -218,7 +218,7 @@ fn icons(s: &Session, domains: &[String], folder: &std::path::Path, at_once: usi
     std::thread::scope(|scope| {
         for _ in 0..at_once.max(1) {
             let (told, queue) = (told.clone(), &queue);
-            scope.spawn(move || {
+            sioul_core::thread_names::spawn_scoped(scope, "icons", move || {
                 while let Some(domain) = queue.lock().ok().and_then(|mut q| q.next()) {
                     let (found, trace) = sioul_sync::favicon::fetch_domain_steps(domain, folder);
                     let _ = told.send((domain.clone(), found, trace, started.elapsed()));

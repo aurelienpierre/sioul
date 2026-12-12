@@ -4861,7 +4861,7 @@ pub(crate) fn meal_said(qt: &QtThread, shared: &Arc<Shared>) {
     show_health(qt, shared);
     crate::share::exchange(qt, shared);
     // What reaches you follows the meal's row: the system's do-not-disturb too.
-    std::thread::spawn(crate::everywhere::apply);
+    crate::spawn_named("everywhere", crate::everywhere::apply);
 }
 
 /// "I'm eating now" as the status line shows it (`backend::mode_json`'s
