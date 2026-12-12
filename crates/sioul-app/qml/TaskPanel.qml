@@ -828,16 +828,18 @@ Panel {
                             panel.change("title", title.text.trim())
                     }
                 }
-                // Its details: the title, read; its own width, not its text's, as the field's.
-                Label {
+                // Its details: the title, read, selected and copied (CopyText.qml); its own
+                // width, not its text's, as the field's.
+                CopyText {
+                    objectName: "taskTitleRead"
                     visible: !panel.form
                     Layout.fillWidth: true
                     Layout.preferredWidth: 120
+                    sioul: panel.sioul
+                    theme: panel.theme
                     text: panel.card ? panel.card.title : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     font.pixelSize: 20
-                    color: panel.theme.text
                 }
                 // Its details or its form, one click apart. A new task is a form.
                 Button {
@@ -1174,13 +1176,16 @@ Panel {
                 // Its date, unless its line at the top says it already ("Before: …").
                 model: panel.card ? [panel.detail.appointment && panel.detail.appointment.turn && panel.detail.appointment.turn.line === panel.card.due ? "" : panel.card.due, panel.detail.budget || "", panel.card.estimate, panel.card.waits, panel.card.unblocks, panel.card.stopped, panel.card.spent, panel.card.done_on, panel.detail.steps_total].filter(t => t !== "") : []
 
-                delegate: Label {
+                // Each selected and copied (CopyText.qml).
+                delegate: CopyText {
                     required property string modelData
 
+                    objectName: "taskSaid"
                     Layout.fillWidth: true
+                    sioul: panel.sioul
+                    theme: panel.theme
                     text: modelData
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: panel.theme.muted
                 }
             }

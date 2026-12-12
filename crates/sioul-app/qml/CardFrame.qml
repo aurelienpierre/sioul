@@ -8,6 +8,7 @@
 // top right (CardClose.qml); the body, the kind's own; the foot, the kind's
 // own actions, gone when none applies, the body taking its room. A card
 // opened from another says so at its top, "‹ Doctor", which goes back to it.
+// The head's words can be selected and copied (CopyText.qml).
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -77,18 +78,19 @@ Panel {
                 radius: 5
                 color: frame.dot
             }
-            Label {
+            // Selectable and copied, as every value of a card (CopyText.qml).
+            CopyText {
                 objectName: "cardTitle"
                 Layout.fillWidth: true
+                sioul: frame.sioul
+                theme: frame.theme
                 // The card's heading for a screen reader, which can go from heading to heading.
                 Accessible.role: Accessible.Heading
                 Accessible.name: frame.title
                 text: frame.title
-                textFormat: Text.PlainText
                 font.pixelSize: 20
                 font.strikeout: frame.struck
-                wrapMode: Text.Wrap
-                color: frame.theme.text
+                wrapMode: TextEdit.Wrap
             }
             Button {
                 objectName: "cardEdit"
@@ -106,39 +108,46 @@ Panel {
                 onClicked: frame.host.close()
             }
         }
-        Label {
+        CopyText {
+            objectName: "cardWhen"
             visible: frame.when !== ""
             Layout.fillWidth: true
+            sioul: frame.sioul
+            theme: frame.theme
+            kind: "date"
             text: frame.when
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: frame.theme.text
+            wrapMode: TextEdit.Wrap
         }
-        Label {
+        CopyText {
             visible: frame.from !== ""
             Layout.fillWidth: true
+            sioul: frame.sioul
+            theme: frame.theme
             text: frame.from
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: frame.theme.muted
         }
-        Label {
+        CopyText {
             objectName: "cardState"
             visible: frame.stateLine !== ""
             Layout.fillWidth: true
+            sioul: frame.sioul
+            theme: frame.theme
+            copyButton: false
             text: frame.stateLine
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: frame.theme.muted
         }
         // Where nothing can be changed here, why, in Edit's place.
-        Label {
+        CopyText {
             objectName: "cardWhy"
             visible: !frame.editable && frame.why !== ""
             Layout.fillWidth: true
+            sioul: frame.sioul
+            theme: frame.theme
+            copyButton: false
             text: frame.why
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: frame.theme.muted
         }
         ScrollView {

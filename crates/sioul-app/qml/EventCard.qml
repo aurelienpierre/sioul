@@ -363,13 +363,16 @@ CardFrame {
             }
         }
     }
-    Label {
+    // Its place: selected, and copied on one line or as a block (CopyText.qml).
+    CopyText {
+        objectName: "eventCardLocation"
         visible: card.there && card.event.location !== ""
         Layout.fillWidth: true
+        sioul: card.sioul
+        theme: card.theme
+        kind: "address"
         text: card.there ? card.event.location : ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: card.theme.text
+        wrapMode: TextEdit.Wrap
     }
     // Its own status (chosen here when it is yours), your answer to an invitation, its
     // place's map and the way there, on a press: nothing is asked of a server before.
@@ -690,7 +693,9 @@ CardFrame {
     Repeater {
         model: card.there ? card.event.people || [] : []
 
-        delegate: Label {
+        // Each copied by its menu: the name, the address, or both (CopyText.qml); one a
+        // contact's card holds opens it at a tap, as a link, and is not selected by the mouse.
+        delegate: CopyText {
             id: guest
 
             required property var modelData
@@ -699,9 +704,15 @@ CardFrame {
 
             objectName: "eventCardPerson"
             Layout.fillWidth: true
+            sioul: card.sioul
+            theme: card.theme
+            kind: "person"
+            name: guest.modelData.name !== guest.modelData.address ? guest.modelData.name || "" : ""
+            address: guest.modelData.address || ""
+            value: guest.modelData.address || guest.modelData.name || ""
+            selectByMouse: guest.modelData.contact === ""
             text: [guest.modelData.name, guest.role, guest.answer].filter(t => t !== "").join("  ·  ")
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
+            wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
             color: guest.modelData.contact !== "" ? card.theme.accent : card.theme.muted
             font.pixelSize: 13
             Accessible.role: guest.modelData.contact !== "" ? Accessible.Link : Accessible.StaticText

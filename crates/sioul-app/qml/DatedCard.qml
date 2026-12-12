@@ -103,25 +103,29 @@ CardFrame {
             border.color: card.theme.text
             border.width: 1
         }
-        Label {
+        CopyText {
             Layout.fillWidth: true
+            sioul: card.sioul
+            theme: card.theme
+            kind: "date"
             text: card.there ? card.shown.mark : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: card.theme.text
+            wrapMode: TextEdit.Wrap
         }
     }
+    // Its lines (a paper's holder, a letter's amount and dates, an invoice's total), each
+    // selected and copied (CopyText.qml).
     Repeater {
         model: card.there ? card.shown.lines || [] : []
 
-        delegate: Label {
+        delegate: CopyText {
             required property string modelData
 
+            objectName: "datedLine"
             Layout.fillWidth: true
+            sioul: card.sioul
+            theme: card.theme
             text: modelData
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: card.theme.text
+            wrapMode: TextEdit.Wrap
         }
     }
     // A letter's dates are read from its scan: they count until you correct them.
