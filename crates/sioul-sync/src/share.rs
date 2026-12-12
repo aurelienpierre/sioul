@@ -253,21 +253,36 @@ pub struct Rules {
     pub whole: &'static [&'static str],
     /// Settings that stay on each computer.
     pub local: &'static [&'static str],
-    /// How the file divides in format 2 (`FORMAT`), when it differs: its
-    /// lists named by ids, lists shared whole until then divided element by
-    /// element. A device writes it once every device in the sharing reads it
-    /// (`format_open`); until then, these rules (format 1), which an older
-    /// Sioul reads.
+    /// How the file divides in the format after this one, when it differs:
+    /// a chain from format 1 (the rules a store is made with), each link one
+    /// format later. Format 2 (`FORMAT`) names lists by ids and divides lists
+    /// shared whole until then element by element; the settings' format 3
+    /// (`SETTINGS_FORMAT`) divides the topics and the availabilities by their
+    /// ids. A device writes a later format once every device in the sharing
+    /// reads it (`format_open`, `part_open`); until then, the rules of the
+    /// format it writes, which an older Sioul reads.
     pub next: Option<&'static Rules>,
 }
 
 impl Rules {
-    /// The rules of a file in a format: format 2's from 2 on, when they differ.
+    /// The rules of a file in a format, `self` being its rules in format 1:
+    /// each later format's along the chain (`next`), as far as it goes.
     pub fn at(&'static self, format: u32) -> &'static Rules {
-        match self.next {
-            Some(next) if format >= 2 => next,
-            _ => self,
+        let mut rules = self;
+        for _ in 1..format {
+            match rules.next {
+                Some(next) => rules = next,
+                None => break,
+            }
         }
+        rules
+    }
+
+    /// The step from format `from` to the format after it, `self` being the
+    /// rules in format 1: both rules, when the file divides otherwise there.
+    fn step(&'static self, from: u32) -> Option<(&'static Rules, &'static Rules)> {
+        let (before, after) = (self.at(from), self.at(from + 1));
+        (!std::ptr::eq(before, after)).then_some((before, after))
     }
 }
 
@@ -330,6 +345,28 @@ static CONFIG_RULES_2: Rules = Rules {
         keyed("words.*.*.remove", &[]),
         // A named list's names and their words: `add = { "Ma Banque" = ["mabanque.example"] }`.
         keyed("words.*.*.add.*", &[]),
+    ],
+    whole: &[],
+    local: CONFIG_LOCAL,
+    next: Some(&CONFIG_RULES_3),
+};
+/// The settings' format 3 (`SETTINGS_FORMAT`): mail's topics (`[[topic]]`)
+/// and your availabilities (`[[agenda.availabilities]]`) one each, by their
+/// ids. Until then each of these lists travels whole, and two devices adding
+/// a topic each in the same exchange keep only the later list. A device writes
+/// it once every device in the sharing says it reads it (`part_open`).
+static CONFIG_RULES_3: Rules = Rules {
+    keyed: &[
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        with_ids("site", &["id"]),
+        with_ids("routine", &["id"]),
+        with_ids("tasks.kind", &["id"]),
+        with_ids("time_off", &[]),
+        keyed("words.*.*.add", &[]),
+        keyed("words.*.*.remove", &[]),
+        keyed("words.*.*.add.*", &[]),
+        keyed("topic", &["id"]),
+        keyed("agenda.availabilities", &["id"]),
     ],
     whole: &[],
     local: CONFIG_LOCAL,
@@ -1291,10 +1328,51 @@ pub fn part_format(part: &str) -> u32 {
         return 1;
     }
     match part {
-        "settings" | "time" | "projects" => 2,
+        "settings" => SETTINGS_FORMAT,
+        "time" | "projects" => 2,
         "notes" => NEVER_TAKE_OUT,
         _ => 1,
     }
+}
+
+/// The settings' format 3 (the sync audit of 12 December 2026): mail's
+/// topics and your availabilities one entry each, by their ids
+/// (`CONFIG_RULES_3`), so that two devices adding a topic each in the same
+/// exchange keep both. A part's format, beyond format 2: each device says it
+/// in its entry (`devices::Entry::part_formats`), and writes it once every
+/// device that counts says it reads it (`part_open`); its memory then says it
+/// (`Memory::part_formats`), and its records of the part carry it
+/// (`written_format`). A Sioul before it (0.5.1 and older) says none: while it
+/// counts, the settings stay in format 2, the lists whole, which it reads.
+/// Meeting format 3 all the same (a device that no longer counted it), it
+/// holds the settings (`share-newer`): nothing of them is sent from it nor
+/// written there until it is updated.
+pub const SETTINGS_FORMAT: u32 = 3;
+
+/// The parts whose format goes past format 2, with the format this Sioul
+/// reads them in: what this device's entry says (`devices::Entry::part_formats`).
+pub const PART_FORMATS: &[(&str, u32)] = &[("settings", SETTINGS_FORMAT)];
+
+/// `PART_FORMATS` as this device's entry says them.
+pub fn part_formats() -> BTreeMap<String, u32> {
+    PART_FORMATS.iter().map(|(part, format)| ((*part).to_string(), *format)).collect()
+}
+
+/// The format in which this device names the entries of `part`: 1 until it
+/// took format 2 (`Memory::format`), then 2, or the later format it took for
+/// that part (`Memory::part_formats`, `switch_part`). Records of a lower
+/// format for a file that format divides otherwise are translated
+/// (`translate`); records of a higher one wait until it takes it.
+fn named_at(memory: &Memory, part: &str) -> u32 {
+    if memory.format < 2 {
+        return 1;
+    }
+    memory.part_formats.get(part).copied().unwrap_or(2).max(2)
+}
+
+/// `named_at` for the part of a record's entry; a store this version does not know: as the device's format.
+fn named_key(memory: &Memory, key: &str) -> u32 {
+    known_part(file_of(key)).map_or(memory.format.clamp(1, 2), |part| named_at(memory, part))
 }
 
 /// The notes' format 3 (27 November 2026, the fourth review's F1): the
@@ -1333,6 +1411,22 @@ fn renames(key: &str, f: u32) -> bool {
     f >= 2 && known_part(file_of(key)) != Some("notes")
 }
 
+/// A record of `key` in format `f`, ahead of how this device names its part
+/// (`named_key`), met here: another device writes that format already; this
+/// one takes it from its next exchange (`Memory::switch` for format 2,
+/// `Memory::part_switch` for a part's later one).
+fn ask_switch(memory: &mut Memory, key: &str, f: u32) {
+    if memory.format < 2 {
+        memory.switch = true;
+    }
+    if f > 2
+        && let Some(part) = known_part(file_of(key))
+        && PART_FORMATS.iter().any(|(p, _)| *p == part)
+    {
+        memory.part_switch.insert(part.to_string());
+    }
+}
+
 /// A change of `key` that wins here: marked as a take-out of a folder that
 /// never travels when it is one in that format (`NEVER_TAKE_OUT`), else no
 /// longer marked (another change came for that file since).
@@ -1348,14 +1442,17 @@ fn mark_never_take(marks: &mut BTreeSet<String>, key: &str, taken_out: bool, for
 }
 
 /// The format a change of `part` is written in: its part's (`part_format`)
-/// once this device writes format 2 (`Memory::format`), 1 before; the notes'
+/// once this device writes format 2 (`Memory::format`), 1 before, and for a
+/// part whose format goes past 2 (`PART_FORMATS`) no further than this device
+/// took (`named_at`); the notes'
 /// in `NEVER_FORMAT` while one of their folders never travels here, whatever
 /// format the rest is written in, else in format 1.
 fn written_format(part: &str, memory: &Memory) -> u32 {
     match part {
         "notes" if memory.never => NEVER_FORMAT,
         "notes" => 1,
-        part if memory.format >= 2 => part_format(part),
+        // The settings in format 3 only once this device took it (`named_at`).
+        part if memory.format >= 2 => part_format(part).min(named_at(memory, part)),
         _ => 1,
     }
 }
@@ -1562,14 +1659,20 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
     stores
 }
 
-/// The stores as a format divides their files (`Rules::at`): format 2's
-/// rules from 2 on, where they differ.
+/// The stores as a format divides their files (`Rules::at`): each later
+/// format's rules along the chain, where they differ.
 pub fn shaped(stores: &[Store], format: u32) -> Vec<Store> {
+    shaped_as(stores, format, &BTreeMap::new())
+}
+
+/// `shaped`, a part written in a later format than `format` (`Memory::part_formats`:
+/// the settings' 3) divided as that format does.
+fn shaped_as(stores: &[Store], format: u32, parts: &BTreeMap<String, u32>) -> Vec<Store> {
     stores
         .iter()
         .map(|store| Store {
             shape: match store.shape {
-                Shape::Toml(rules) => Shape::Toml(rules.at(format)),
+                Shape::Toml(rules) => Shape::Toml(rules.at(if format >= 2 { parts.get(store.part).copied().unwrap_or(format).max(format) } else { format })),
                 other => other,
             },
             ..store.clone()
@@ -2697,6 +2800,20 @@ fn local_now(stores: &[Store], key: &str) -> bool {
     let path: Vec<String> = entry_of(key).split(SEP).take_while(|part| !part.starts_with(MARK)).map(str::to_string).collect();
     let locals = || rules.local.iter().chain(rules.next.map_or(&[][..], |next| next.local));
     (1..=path.len()).any(|n| locals().any(|rule| matches_rule(&path[..n], rule)))
+}
+
+/// Whether `key` names a whole list that its file's rules here (`stores` as
+/// this device's format divides them) divide element by element: the entry
+/// of an earlier format (the settings' topics whole, in format 2), never one
+/// of this device's own now. Gone from the file, it is forgotten, never taken
+/// out (`exchange`): a device that still holds the list whole, or a later
+/// reading of the take-out, would lose every element. The switch renames such
+/// entries (`rename_memory`); this keeps any left from ever going out.
+fn stale_whole(stores: &[Store], key: &str) -> bool {
+    let Some((store, _)) = locate(stores, file_of(key)) else { return false };
+    let Shape::Toml(rules) = store.shape else { return false };
+    let path: Vec<&str> = entry_of(key).split(SEP).collect();
+    path.last().is_some_and(|last| !last.starts_with(MARK)) && keyed_named(rules, &path).is_some()
 }
 
 /// The memory without the entries of settings that are this device's own
@@ -3871,6 +3988,18 @@ struct Memory {
     /// another device writes it already; this one does from its next exchange.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     switch: bool,
+    /// The parts this device writes in a format past 2 (`PART_FORMATS`: the
+    /// settings in 3), once every device read it (`part_open`) or another
+    /// device wrote it already (`part_switch`), its memory then said in that
+    /// format's names (`switch_part`). Missing: format 2 (`named_at`). An
+    /// older Sioul reads a memory with it and writes it back without it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    part_formats: BTreeMap<String, u32>,
+    /// A part's record in a later format than this device writes it in,
+    /// met here: another device writes it already; this one does from its
+    /// next exchange, as `switch` does for format 2.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    part_switch: BTreeSet<String>,
     /// Each format-1 entry format 2 renamed: what format 1 last said under it
     /// here, by a hash of its name (`Floor`, `floor_key`): read again, format
     /// 1 at or below it is passed over (`translate`).
@@ -5602,17 +5731,16 @@ impl WholeList {
     }
 }
 
-/// A record of a list format 1 sends whole (format 2 dividing it), as
-/// `WholeList::saw` takes it: the names, in format 2, of what it holds. Any
-/// other record: nothing.
-fn note_whole_record(stores: &[Store], memory: &mut Memory, key: &str, value: Option<&str>, c: u64) {
+/// A record in format `f` of a list that format sends whole and the next
+/// divides (format 1's pinned sites for format 2, format 2's topics for the
+/// settings' format 3), as `WholeList::saw` takes it: the names, in the next
+/// format, of what it holds. Any other record: nothing.
+fn note_whole_record(stores: &[Store], memory: &mut Memory, key: &str, value: Option<&str>, c: u64, f: u32) {
     let (file, entry) = (file_of(key), entry_of(key));
     let Some((store, _)) = locate(stores, file) else { return };
     let Shape::Toml(rules) = store.shape else { return };
-    if rules.next.is_none() {
-        return;
-    }
-    let Renamed::Whole(keyed) = renamed(rules, rules.at(2), entry) else { return };
+    let Some((before, after)) = rules.step(f.max(1)) else { return };
+    let Renamed::Whole(keyed) = renamed(before, after, entry) else { return };
     let elements: Vec<toml::Value> = value
         .and_then(|v| leaf_value(v).ok())
         .and_then(|v| v.as_array().cloned())
@@ -5627,16 +5755,15 @@ fn note_whole_record(stores: &[Store], memory: &mut Memory, key: &str, value: Op
     memory.lists.entry(key.to_string()).or_default().saw(c, &held);
 }
 
-/// What each list format 1 sends whole holds now in the files format 2
-/// divides otherwise, by format 2's names (`Memory::lists`): an element a
-/// list no longer holds is noted as taken out at the clock of the list's
-/// last word here (this device's or another's), until a list holds it again.
-/// While this device writes format 1, after each exchange and before the
-/// switch renames its memory.
+/// What each list the format this device writes sends whole holds now in
+/// the files the next format divides otherwise, by the next format's names
+/// (`Memory::lists`): an element a list no longer holds is noted as taken
+/// out at the clock of the list's last word here (this device's or
+/// another's), until a list holds it again. While this device writes a
+/// format with a next step (format 1; the settings in format 2), after each
+/// exchange and before the switch renames its memory.
 fn note_whole_lists(stores: &[Store], memory: &mut Memory) {
-    for (file, path, store) in divided(stores) {
-        let Shape::Toml(rules) = store.shape else { continue };
-        let next = rules.at(2);
+    for (file, path, _, rules, next) in divided(stores, memory) {
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         if text.parse::<toml::Table>().is_err() {
             continue;
@@ -6009,6 +6136,44 @@ fn format_open(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
     !present(sharing.folder, sharing.key, sharing.computer, memory, now_ms).is_empty() && format_holders(sharing.folder, sharing.key, sharing.computer, memory, now_ms).iter().all(|(_, holds)| !memory.joined && *holds == Holds::Unheard)
 }
 
+/// The format of `part` that a device's entry says its Sioul reads: its
+/// `part_formats` (`PART_FORMATS`), else as its format says (2 from a Sioul
+/// that reads format 2 and says nothing past it: 0.5.1 and older), else 1.
+fn reads_part(entry: &crate::devices::Entry, part: &str) -> u32 {
+    let base = if entry.format >= 2 { 2 } else { 1 };
+    entry.part_formats.get(part).copied().unwrap_or(base).max(base)
+}
+
+/// The devices that hold back `part`'s format `format` (the settings' 3),
+/// and why, as `format_holders` judges format 2: of the devices that count
+/// (`present`), each must say in its sealed entry that it reads that format
+/// of the part (`devices::Entry::part_formats`), and all it wrote up to that
+/// entry must be read here. A Sioul that does not say it (0.5.1 and older)
+/// holds it back while it counts: it reads the part's lists whole only.
+fn part_holders(folder: &Path, key: &[u8; 32], computer: &str, memory: &Memory, part: &str, format: u32, now_ms: i64) -> Vec<(String, Holds)> {
+    let heard = Heard { read: read_known(memory), broken: BTreeMap::new() };
+    present(folder, key, computer, memory, now_ms)
+        .into_iter()
+        .filter_map(|(id, entry, unread)| match entry {
+            Some(entry) if reads_part(&entry, part) >= format => entry.wrote.is_some_and(|wrote| !heard.complete(&id, wrote)).then_some((id, Holds::Unheard)),
+            _ if unread => Some((id, Holds::Unread)),
+            _ => Some((id, Holds::Older)),
+        })
+        .collect()
+}
+
+/// Whether this device may write `part` in `format` (the settings' 3, its
+/// lists divided by their ids): it writes format 2 already, another device at
+/// least counts (`present`; alone, it keeps format 2: one joining later may
+/// run an older Sioul), and none holds it back (`part_holders`), as format 2
+/// waits (`format_open`). Until then each of those lists stays one whole entry,
+/// which every Sioul reads.
+fn part_open(sharing: &Sharing, memory: &Memory, part: &str, format: u32, now_ms: i64) -> bool {
+    memory.format >= 2
+        && !present(sharing.folder, sharing.key, sharing.computer, memory, now_ms).is_empty()
+        && part_holders(sharing.folder, sharing.key, sharing.computer, memory, part, format, now_ms).iter().all(|(_, holds)| !memory.joined && *holds == Holds::Unheard)
+}
+
 /// When `device` was last heard of here, from sealed facts only (`last_heard`:
 /// its latest entry read here, its records' last clock read), in
 /// milliseconds; 0 when nothing is known. What a replacement says of it
@@ -6114,6 +6279,11 @@ pub fn writes(memory: &Path) -> u32 {
 /// The format this device writes, as its memory says (`Memory::format`), whichever computer's it is.
 fn format_of(memory: &Path) -> u32 {
     crate::files::read_to_string(memory).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v.get("format").and_then(serde_json::Value::as_u64)).map_or(0, |f| f as u32)
+}
+
+/// The parts this device writes in a later format, as its memory says (`Memory::part_formats`), whichever computer's it is.
+fn part_formats_of(memory: &Path) -> BTreeMap<String, u32> {
+    crate::files::read_to_string(memory).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v.get("part_formats").cloned()).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
 }
 
 /// Parts held for writers that no longer count (`present`: gone, forgotten,
@@ -6260,8 +6430,12 @@ fn without_id(text: &str) -> String {
     }
 }
 
-/// Format 1's changes (`older`: by entry, the later of each), for the files
-/// format 2 divides otherwise, in format 2's names. Passed over: one at or
+/// Changes of an older format (`older`: by entry, the later of each, with
+/// its format), for the files the format this device names their part in
+/// divides otherwise (`named_at`), in that format's names: format 1's in
+/// format 2's, and the settings' format 2 (their topics and availabilities
+/// whole) in their format 3's, each element by its id; below, "format 1"
+/// stands for the record's format and "format 2" for this device's. Passed over: one at or
 /// below what format 1 already said under that entry here (`Floor`). An
 /// element's change takes the name format 2 gives it: its own id; for a
 /// session (named by its start, task and project) without one, the id of
@@ -6283,16 +6457,20 @@ fn without_id(text: &str) -> String {
 /// holding none of them would give (a session whose own id was kept here,
 /// its value carrying none): sent again from here in format 2, so that every
 /// device, one joining later too, holds it under one name.
-fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, String)>, memory: &mut Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, modern: &BTreeSet<String>) -> (Vec<(String, Option<String>, u64, String)>, Vec<(String, String)>) {
+fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, String, u32)>, memory: &mut Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, modern: &BTreeSet<String>) -> (Vec<(String, Option<String>, u64, String)>, Vec<(String, String)>) {
     let mut versions: BTreeMap<String, Vec<(Option<String>, u64, String)>> = BTreeMap::new();
     let mut out = Vec::new();
     let mut again = Vec::new();
-    let mut here: BTreeMap<String, Vec<(String, String, String)>> = BTreeMap::new();
-    for (key, (value, c, w)) in older {
+    // Each file's elements, as the record's format and this device's name them.
+    let mut here: BTreeMap<(String, u32), Vec<(String, String, String)>> = BTreeMap::new();
+    for (key, (value, c, w, f)) in older {
         let (file, entry) = (file_of(key), entry_of(key));
         let Some((store, path)) = locate(stores, file) else { continue };
-        let Shape::Toml(rules) = store.shape else { continue };
-        let next = rules.at(2);
+        let Shape::Toml(original) = store.shape else { continue };
+        // The record's format, and the one this device names the part in (`named_at`):
+        // format 1 for format 2, or the settings' format 2 for their format 3.
+        let (f, g) = ((*f).max(1), named_at(memory, store.part));
+        let (rules, next) = (original.at(f), original.at(g));
         let renaming = renamed(rules, next, entry);
         if matches!(renaming, Renamed::Same) {
             out.push((key.clone(), value.clone(), *c, w.clone()));
@@ -6303,7 +6481,7 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
         if previous.as_ref().is_some_and(|f| (*c, w.as_str()) <= (f.c, f.w.as_str())) {
             continue;
         }
-        let elements = here.entry(file.to_string()).or_insert_with(|| aligned(&crate::files::read_to_string(&path).unwrap_or_default(), rules, next));
+        let elements = here.entry((file.to_string(), f)).or_insert_with(|| aligned(&crate::files::read_to_string(&path).unwrap_or_default(), rules, next));
         match renaming {
             Renamed::Same => {}
             Renamed::Element(keyed) => {
@@ -6396,17 +6574,34 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
     (out, again)
 }
 
-/// The files of the stores format 2 divides otherwise: their names in the
-/// records, where they are, their store.
-fn divided<'s>(stores: &'s [Store]) -> Vec<(String, PathBuf, &'s Store)> {
+/// The step each store of `stores` (their rules in format 1) can take from
+/// the format this device names its part in (`named_at`): the rules of that
+/// format and of the next, when the next divides its files otherwise.
+fn step_of(store: &Store, memory: &Memory) -> Option<(&'static Rules, &'static Rules)> {
+    let Shape::Toml(rules) = store.shape else { return None };
+    rules.step(named_at(memory, store.part))
+}
+
+/// Whether the record of `key` in format `f` names entries otherwise than
+/// format `g` does in its file (`stores` with their rules in format 1): its
+/// changes are then translated (`translate`).
+fn divided_between(stores: &[Store], key: &str, f: u32, g: u32) -> bool {
+    locate(stores, file_of(key)).is_some_and(|(store, _)| matches!(store.shape, Shape::Toml(rules) if !std::ptr::eq(rules.at(f.max(1)), rules.at(g.max(1)))))
+}
+
+/// The files of the stores the next format divides otherwise than the one
+/// this device writes for their part (`step_of`): their names in the
+/// records, where they are, their store, and the rules of both formats.
+fn divided<'s>(stores: &'s [Store], memory: &Memory) -> Vec<(String, PathBuf, &'s Store, &'static Rules, &'static Rules)> {
     let mut out = Vec::new();
-    for store in stores.iter().filter(|s| matches!(s.shape, Shape::Toml(rules) if rules.next.is_some())) {
+    for store in stores {
+        let Some((before, after)) = step_of(store, memory) else { continue };
         if store.folder {
             let mut files = Vec::new();
             list_files(&store.path, &store.path, store.skip, &mut files);
-            out.extend(files.into_iter().map(|(relative, path)| (format!("{}{relative}", store.name), path, store)));
+            out.extend(files.into_iter().map(|(relative, path)| (format!("{}{relative}", store.name), path, store, before, after)));
         } else if store.path.present_file() {
-            out.push((store.name.clone(), store.path.clone(), store));
+            out.push((store.name.clone(), store.path.clone(), store, before, after));
         }
     }
     out
@@ -6432,8 +6627,35 @@ fn divided<'s>(stores: &'s [Store]) -> Vec<(String, PathBuf, &'s Store)> {
 /// again from where the files and the memory are: the ids already written
 /// stay, what was sent is known.
 fn switch_format(sharing: &Sharing, memory: &mut Memory, stores: &[Store], now_ms: i64, problems: &mut Vec<String>) -> Result<bool, String> {
-    let files = divided(stores);
-    for (name, path, _) in &files {
+    switch_step(sharing, memory, stores, None, now_ms, problems)
+}
+
+/// This device takes `part`'s next format past format 2 (`PART_FORMATS`:
+/// the settings' format 3, their topics and availabilities by their ids),
+/// once and for all, before this exchange goes on, as it took format 2
+/// (`switch_format`): the files must read whole; what changed in them since
+/// the last look goes out first in the format it writes now (a topic taken
+/// out just before reaches the devices that still hold the list whole); then
+/// the memory is said in the new format's names, each whole list becoming an
+/// entry per element, its clock and what it held kept as its floor (`Floor`),
+/// so that no take-out of the whole list ever goes out from here, and a
+/// whole list read later takes out only what the previous one held
+/// (`translate`). Returns whether it did.
+fn switch_part(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: &str, now_ms: i64, problems: &mut Vec<String>) -> Result<bool, String> {
+    switch_step(sharing, memory, stores, Some(part), now_ms, problems)
+}
+
+/// One step of the chain of formats (`Rules::next`): every part from format
+/// 1 to 2 (`part` none), or one part from the format this device names it in
+/// to the next (`named_at`). `stores` with their rules in format 1.
+fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: Option<&str>, now_ms: i64, problems: &mut Vec<String>) -> Result<bool, String> {
+    let ours = |store: &Store| part.is_none_or(|p| store.part == p);
+    // The format the step starts from: format 1, or the part's own.
+    let from = part.map_or(1, |p| named_at(memory, p));
+    // The stores the step divides otherwise, whether their file is here or not.
+    let stepping: BTreeSet<String> = stores.iter().filter(|s| ours(s) && step_of(s, memory).is_some()).map(|s| s.name.clone()).collect();
+    let files: Vec<(String, PathBuf, &Store, &'static Rules, &'static Rules)> = divided(stores, memory).into_iter().filter(|(_, _, store, _, _)| ours(store)).collect();
+    for (name, path, _, _, _) in &files {
         let text = crate::files::read_to_string(path);
         let held = memory.entries.iter().any(|(key, known)| file_of(key) == name && !known.h.is_empty());
         let reads = match &text {
@@ -6447,21 +6669,24 @@ fn switch_format(sharing: &Sharing, memory: &mut Memory, stores: &[Store], now_m
         }
     }
     if memory.joined {
-        flush(sharing, memory, stores, now_ms)?;
+        flush(sharing, memory, stores, &stepping, now_ms)?;
     }
     // What each whole list holds after that, and what one took out: kept with its floor.
     note_whole_lists(stores, memory);
     // Ids written first, file by file; the memory renamed only once all are:
     // one that cannot be written (no room for the copy kept, a file being
-    // written) keeps this device on format 1 for now, said; tried again at the
-    // next exchange, the ids already written stay theirs.
+    // written) keeps this device on the format it writes for now, said; tried
+    // again at the next exchange, the ids already written stay theirs.
     let history = crate::history::root(sharing.memory);
     let mut done = Vec::new();
-    for (name, path, store) in &files {
-        match give_ids(store, name, path, memory, &history, now_ms) {
+    for (name, path, store, before, after) in &files {
+        // Only a step that names a list by ids it did not have writes into the file (format 2's);
+        // the settings' format 3 names its lists by the ids they carry already.
+        let given = if gives_ids(before, after) { give_ids(store, *before, *after, name, path, memory, &history, now_ms) } else { Ok(Vec::new()) };
+        match given {
             Ok(mut placed) => {
-                placed.extend(whole_lists(store, name, path, memory));
-                done.push((name, *store, placed));
+                placed.extend(whole_lists(*before, *after, name, path, memory));
+                done.push((name, *before, *after, placed));
             }
             Err(e) => {
                 problems.push(e);
@@ -6470,32 +6695,59 @@ fn switch_format(sharing: &Sharing, memory: &mut Memory, stores: &[Store], now_m
             }
         }
     }
-    for (name, store, placed) in done {
-        rename_memory(memory, store, name, &placed);
+    for (name, before, after, placed) in done {
+        rename_memory(memory, before, after, name, &placed);
     }
-    let belongs = |file: &str| locate(stores, file).is_some_and(|(store, _)| matches!(store.shape, Shape::Toml(rules) if rules.next.is_some()));
+    let belongs = |file: &str| locate(stores, file).is_some_and(|(store, _)| stepping.contains(&store.name));
     memory.files.retain(|file, _| !belongs(file));
-    // Changes of these files waiting to be written: with the others' format-1 records, translated.
+    // Changes of these files waiting to be written: with the others' records of the older format, translated.
     let pending: Vec<String> = memory.pending.keys().filter(|key| belongs(file_of(key))).cloned().collect();
     for key in pending {
         if let Some((value, c, w)) = memory.pending.remove(&key) {
-            wait(&mut memory.waiting, key, (value, c, w, 1));
+            wait(&mut memory.waiting, key, (value, c, w, from));
         }
     }
-    memory.format = 2;
-    memory.switch = false;
+    match part {
+        None => {
+            memory.format = 2;
+            memory.switch = false;
+        }
+        Some(part) => {
+            memory.part_formats.insert(part.to_string(), from + 1);
+            memory.part_switch.remove(part);
+        }
+    }
     Ok(true)
 }
 
-/// What changed in the files format 2 divides otherwise since the last look,
-/// sent in format 1 (this device still writes it), as an exchange sends it;
-/// not for a store joining in this exchange, nor a part held under a newer format.
-fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], now_ms: i64) -> Result<(), String> {
+/// Whether a step of the chain names some list by ids written into its
+/// elements that the format before did not (format 2's pinned sites, money
+/// lines, sessions: `give_ids`).
+fn gives_ids(before: &Rules, after: &Rules) -> bool {
+    after.keyed.iter().any(|k| k.ids && !before.keyed.iter().any(|b| b.list == k.list && b.ids))
+}
+
+/// What changed in the files a step of the chain divides otherwise
+/// (`stepping`, by their stores) since the last look, sent in the format
+/// this device still writes (format 1; the settings' format 2), named as it
+/// names them, as an exchange sends it; not for a store joining in this
+/// exchange, nor a part held under a newer format.
+fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], stepping: &BTreeSet<String>, now_ms: i64) -> Result<(), String> {
     // Not a store joining in this exchange (switched on, or moved: it joins as
     // a new device would, its file rebuilt from the records first), nor a part
     // held under a newer format (nothing of it goes out from here).
     let joining = |store: &Store| !memory.places.is_empty() && !known_place(&memory, store);
-    let subset: Vec<Store> = stores.iter().filter(|s| matches!(s.shape, Shape::Toml(rules) if rules.next.is_some()) && !joining(s) && !memory.newer.contains_key(s.part)).cloned().collect();
+    let subset: Vec<Store> = stores
+        .iter()
+        .filter(|s| stepping.contains(&s.name) && !joining(s) && !memory.newer.contains_key(s.part))
+        .map(|s| Store {
+            shape: match s.shape {
+                Shape::Toml(rules) => Shape::Toml(rules.at(named_at(memory, s.part))),
+                other => other,
+            },
+            ..s.clone()
+        })
+        .collect();
     let confirmed = BTreeSet::new();
     let found = gather(&subset, &memory.files, &Look { reads: &|_| true, hurry: &|| false, confirmed: &confirmed, clock: clock_ms(), changing: &BTreeMap::new(), quiet: false });
     let mut out: Vec<(String, Option<String>, u64, String)> = Vec::new();
@@ -6551,9 +6803,8 @@ struct Placed {
 /// preset's id is put where splits and lines named it by its place
 /// (`#3`). Written through the file's lock, the file as it was kept first
 /// (`history`). Returns every element of those lists.
-fn give_ids(store: &Store, file: &str, path: &Path, memory: &Memory, history: &Path, now_ms: i64) -> Result<Vec<Placed>, String> {
-    let Shape::Toml(rules) = store.shape else { return Ok(Vec::new()) };
-    let next = rules.at(2);
+#[allow(clippy::too_many_arguments)]
+fn give_ids(store: &Store, rules: &'static Rules, next: &'static Rules, file: &str, path: &Path, memory: &Memory, history: &Path, now_ms: i64) -> Result<Vec<Placed>, String> {
     sioul_core::filelock::with_lock(path, || {
         let text = crate::files::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("{}: {e}", path.display()))?;
@@ -6690,9 +6941,7 @@ fn array_at<'t>(table: &'t toml::Table, path: &[String]) -> Option<&'t Vec<toml:
 /// The elements of the lists of words and dates format 1 sends whole (format
 /// 2 names them by themselves, no id to give): each stands for its whole
 /// list's entry when the file holds what was last sent under it.
-fn whole_lists(store: &Store, file: &str, path: &Path, memory: &Memory) -> Vec<Placed> {
-    let Shape::Toml(rules) = store.shape else { return Vec::new() };
-    let next = rules.at(2);
+fn whole_lists(rules: &Rules, next: &Rules, file: &str, path: &Path, memory: &Memory) -> Vec<Placed> {
     let Ok(text) = crate::files::read_to_string(path) else { return Vec::new() };
     let sent: BTreeMap<String, String> = toml_entries(&text, rules).unwrap_or_default().into_iter().map(|(entry, value)| (entry, hash(&value))).collect();
     aligned(&text, rules, next)
@@ -6735,9 +6984,7 @@ fn each_id_list(table: &mut toml_edit::Table, path: Vec<String>, next: &Rules, f
 /// longer here (taken out) is named as `stateless` names it. Several of
 /// format 1's entries for one element (its versions) make one: the latest
 /// clock, the version held. Each renamed entry keeps its clock as its floor.
-fn rename_memory(memory: &mut Memory, store: &Store, file: &str, placed: &[Placed]) {
-    let Shape::Toml(rules) = store.shape else { return };
-    let next = rules.at(2);
+fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed]) {
     let mut grouped: BTreeMap<String, Vec<Known>> = BTreeMap::new();
     let mut wholes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for element in placed {
@@ -7239,9 +7486,22 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let joined_before = memory.joined;
     if memory.format < 2 && (memory.switch || format_open(sharing, &memory, now_ms)) {
         switch_format(sharing, &mut memory, stores, now_ms, &mut outcome.problems)?;
+    } else if memory.format >= 2 {
+        // A part's later format (the settings' 3: topics and availabilities by
+        // their ids), once every device reads it (`part_open`) or another
+        // device writes it already (`Memory::part_switch`): the memory said in
+        // its names, once (`switch_part`); until then each list stays whole.
+        for (part, format) in PART_FORMATS {
+            // Only where the part's rules here have that step (a store of it
+            // divides otherwise), or where the part is not shared at all.
+            let steps = stores.iter().any(|s| s.part == *part && step_of(s, &memory).is_some()) || !stores.iter().any(|s| s.part == *part);
+            if steps && named_at(&memory, part) < *format && (memory.part_switch.contains(*part) || part_open(sharing, &memory, part, named_at(&memory, part) + 1, now_ms)) {
+                switch_part(sharing, &mut memory, stores, part, now_ms, &mut outcome.problems)?;
+            }
+        }
     }
     let originals = stores;
-    let shaped_stores = shaped(stores, memory.format);
+    let shaped_stores = shaped_as(stores, memory.format, &memory.part_formats);
     let stores = shaped_stores.as_slice();
     // A setting that became this device's own (`[calls]`, 12 December 2026):
     // its entries leave the memory unsaid, so that no take-out of it goes
@@ -7602,6 +7862,14 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             .map(|(key, _)| key.clone())
             .collect();
         for key in gone {
+            // A whole list's entry that this device's format divides element
+            // by element (the settings' topics once it writes their format 3):
+            // forgotten here, never taken out. A device that still holds the
+            // list whole would read the take-out as every topic gone.
+            if stale_whole(stores, &key) {
+                memory.entries.remove(&key);
+                continue;
+            }
             if holds(&key) {
                 if memory.held.get(&key).is_none_or(|(_, held)| !held.is_empty()) {
                     let at = memory.tick(now_ms);
@@ -7660,23 +7928,36 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // Records of an older format (format 1: an older Sioul's, or this device's
     // own before it wrote format 2), for files format 2 divides otherwise: by
     // their entries, the later of each, translated once all are read (`translate`).
-    let mut older_format: BTreeMap<String, (Option<String>, u64, String)> = BTreeMap::new();
-    let divided_otherwise = |key: &str| locate(originals, file_of(key)).is_some_and(|(store, _)| matches!(store.shape, Shape::Toml(rules) if rules.next.is_some()));
-    let later = |older_format: &mut BTreeMap<String, (Option<String>, u64, String)>, key: String, value: Option<String>, c: u64, w: &str| {
-        if older_format.get(&key).is_none_or(|(_, tc, tw)| (c, w) > (*tc, tw.as_str())) {
-            older_format.insert(key, (value, c, w.to_string()));
+    let mut older_format: BTreeMap<String, (Option<String>, u64, String, u32)> = BTreeMap::new();
+    // A record in format `f` names its entries otherwise than this device does
+    // (`named_key`): format 1 once it writes format 2, the settings' format 2
+    // once it writes their format 3. Translated (`translate`).
+    let divided_otherwise = |memory: &Memory, key: &str, f: u32| {
+        let g = named_key(memory, key);
+        f.max(1) < g && divided_between(originals, key, f, g)
+    };
+    let later = |older_format: &mut BTreeMap<String, (Option<String>, u64, String, u32)>, key: String, value: Option<String>, c: u64, w: &str, f: u32| {
+        if older_format.get(&key).is_none_or(|(_, tc, tw, _)| (c, w) > (*tc, tw.as_str())) {
+            older_format.insert(key, (value, c, w.to_string(), f.max(1)));
         }
     };
-    // Changes that waited for this device to write format 2, or for this
+    // A record in a format whose names this device does not write yet:
+    // format 2 before it switched, a part's later format (the settings' 3)
+    // before it took it (`named_key`).
+    let ahead = |memory: &Memory, key: &str, f: u32| renames(key, f) && f > named_key(memory, key);
+    // Changes that waited for this device to write their format, or for this
     // Sioul to know their part's format: in, once it can.
-    let ready: Vec<String> = memory.waiting.iter().filter(|(key, (_, _, _, f))| (memory.format >= 2 || !renames(key, *f)) && known_part(file_of(key)).is_some_and(|part| *f <= part_format(part))).map(|(key, _)| key.clone()).collect();
+    let ready: Vec<String> = memory.waiting.iter().filter(|(key, (_, _, _, f))| !ahead(&memory, key, *f) && known_part(file_of(key)).is_some_and(|part| *f <= part_format(part))).map(|(key, _)| key.clone()).collect();
+    // A part's records waiting for its later format: this device takes it at its next exchange.
+    let waiting_parts: BTreeSet<String> = memory.waiting.iter().filter(|(key, (_, _, _, f))| memory.format >= 2 && ahead(&memory, key, *f) && known_part(file_of(key)).is_some_and(|part| *f <= part_format(part))).filter_map(|(key, _)| known_part(file_of(key)).map(str::to_string)).collect();
+    memory.part_switch.extend(waiting_parts);
     for key in ready {
         let Some((value, c, w, f)) = memory.waiting.remove(&key) else { continue };
         if off(&key) {
             continue;
         }
-        if f < 2 && divided_otherwise(&key) {
-            later(&mut older_format, key, value, c, &w);
+        if divided_otherwise(&memory, &key, f) {
+            later(&mut older_format, key, value, c, &w, f);
         } else if !below_whole_floor(&memory, &key, c) && newer(c, &w, memory.entries.get(&key).map(|k| (k.c, k.w.as_str()))) && newer(c, &w, winners.get(&key).map(|(_, c, w)| (*c, w.as_str()))) {
             mark_never_take(&mut memory.never_takes, &key, value.is_none(), f);
             winners.insert(key, (value, c, w));
@@ -7855,15 +8136,16 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 }
                 if own {
                     // Only the entries of the files rebuilt; the rest is this computer's as it is.
-                    if rebuilt(file_of(&change.k)) && !off(&change.k) && memory.format < 2 && renames(&change.k, change.f) {
-                        // Its own format 2, met while its memory says format 1 (a
-                        // memory put back from before its switch): never written
-                        // with format 1's rules; it takes format 2 again from its
-                        // next exchange, and the record waits until then.
-                        memory.switch = true;
+                    if rebuilt(file_of(&change.k)) && !off(&change.k) && ahead(&memory, &change.k, change.f) {
+                        // Its own format 2 (or a part's later format), met while its
+                        // memory says an earlier one (a memory put back from before
+                        // its switch): never written with the earlier rules; it takes
+                        // that format again from its next exchange, and the record
+                        // waits until then.
+                        ask_switch(&mut memory, &change.k, change.f);
                         wait(&mut memory.waiting, change.k, (change.v, record.c, computer.clone(), change.f));
-                    } else if rebuilt(file_of(&change.k)) && !off(&change.k) && memory.format >= 2 && change.f < 2 && divided_otherwise(&change.k) {
-                        later(&mut older_format, change.k, change.v, record.c, computer);
+                    } else if rebuilt(file_of(&change.k)) && !off(&change.k) && divided_otherwise(&memory, &change.k, change.f) {
+                        later(&mut older_format, change.k, change.v, record.c, computer, change.f);
                     } else if rebuilt(file_of(&change.k)) && !off(&change.k) && !below_whole_floor(&memory, &change.k, record.c) && newer(record.c, computer, winners.get(&change.k).map(|(_, c, w)| (*c, w.as_str()))) && memory.entries.get(&change.k).is_none_or(|k| (record.c, computer.as_str()) > (k.c, k.w.as_str())) {
                         bases.insert(change.k.clone(), change.b);
                         // Its own take-out of a folder that never travels, read back (a
@@ -7955,22 +8237,25 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                     wait(&mut memory.waiting, change.k, (change.v, record.c, computer.clone(), format));
                     continue;
                 }
-                // A whole list of format 1: what it holds, at its clock (`WholeList`),
-                // whatever this device writes, before its record is applied or translated.
-                if format < 2 {
-                    note_whole_record(originals, &mut memory, &change.k, change.v.as_deref(), record.c);
-                }
-                // Format 2 while this device writes format 1: another device
-                // writes it already; this one does from its next exchange, and
-                // the change waits for it.
-                if memory.format < 2 && renames(&change.k, format) {
-                    memory.switch = true;
+                // A whole list of a format the next one divides (format 1's
+                // pinned sites, the settings' format 2 topics): what it holds,
+                // at its clock (`WholeList`), whatever this device writes,
+                // before its record is applied or translated.
+                note_whole_record(originals, &mut memory, &change.k, change.v.as_deref(), record.c, format);
+                // Format 2 while this device writes format 1, or a part's later
+                // format before this device took it (the settings' 3): another
+                // device writes it already; this one does from its next
+                // exchange, and the change waits for it.
+                if ahead(&memory, &change.k, format) {
+                    ask_switch(&mut memory, &change.k, format);
                     wait(&mut memory.waiting, change.k, (change.v, record.c, computer.clone(), format));
                     continue;
                 }
-                // Format 1 for a file format 2 divides otherwise: translated once all are read.
-                if format < 2 && memory.format >= 2 && divided_otherwise(&change.k) {
-                    later(&mut older_format, change.k, change.v, record.c, computer);
+                // An older format for a file this device's format divides
+                // otherwise (format 1 once it writes format 2, the settings'
+                // format 2 once it writes their 3): translated once all are read.
+                if divided_otherwise(&memory, &change.k, format) {
+                    later(&mut older_format, change.k, change.v, record.c, computer, format);
                     continue;
                 }
                 if change.k.starts_with(FILES) {
@@ -8848,10 +9133,11 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
         }
         memory.old_tables = OLD_TABLES_SWEPT;
     }
-    // Still on format 1: what each whole list holds now, and what one took out (`Floor::removed` at the switch).
-    if memory.format < 2 {
-        note_whole_lists(originals, &mut memory);
-    }
+    // Still on format 1, or a part still on a format the next one divides
+    // otherwise (the settings' 2): what each whole list holds now, and what
+    // one took out (`Floor::removed` at the switch). Nothing once every part
+    // is at its last format (`divided`).
+    note_whole_lists(originals, &mut memory);
     // Everything settled, nothing said: the next exchanges have nothing to do
     // while nothing they read changes, until the hour's tidying or this
     // device's notes are due again (`quiet`). Changes of others' that wait
@@ -8859,6 +9145,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let settled = outcome.problems.is_empty()
         && memory.joined
         && !memory.switch
+        && memory.part_switch.is_empty()
         && memory.newer.is_empty()
         && memory.waiting.is_empty()
         && memory.held.is_empty()
@@ -9623,7 +9910,7 @@ pub struct Back {
 /// What putting back `stamp` would change in `file` (`put_back`).
 pub fn put_back_preview(memory: &Path, stores: &[Store], part: &str, file: &str, stamp: &str) -> Result<Back, String> {
     // Entries as this device's format divides the file.
-    let shaped_stores = shaped(stores, format_of(memory));
+    let shaped_stores = shaped_as(stores, format_of(memory), &part_formats_of(memory));
     let stores = shaped_stores.as_slice();
     let (store, path) = locate(stores, file).filter(|(store, _)| store.part == part).ok_or_else(|| format!("{file}: not shared"))?;
     let kept = crate::history::version(&crate::history::root(memory), part, file, stamp).ok_or_else(|| format!("{file}: {stamp}: not kept"))?;
@@ -9660,7 +9947,7 @@ pub fn put_back(memory: &Path, vault: Option<(&Path, &[u8; 32])>, stores: &[Stor
     if file.starts_with("data/calendars/") || file.starts_with("data/contacts/") {
         return Err(format!("{file}: put back through the agenda's rule"));
     }
-    let shaped_stores = shaped(stores, format_of(memory));
+    let shaped_stores = shaped_as(stores, format_of(memory), &part_formats_of(memory));
     let stores = shaped_stores.as_slice();
     let (store, path) = locate(stores, file).filter(|(store, _)| store.part == part).ok_or_else(|| format!("{file}: not shared"))?;
     let root = crate::history::root(memory);

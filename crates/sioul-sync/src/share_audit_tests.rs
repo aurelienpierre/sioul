@@ -20,6 +20,9 @@
 //!   at once, one on each device, both kept on both.
 //! - `every_store_has_its_row` and `each_store_travels_between_two_devices`:
 //!   the same for the sharing's files and folders.
+//! - The settings' format 3 (topics and availabilities by their ids): its
+//!   gate, devices of both formats mixed, two and three, concurrent topics
+//!   kept, no topic ever lost, and never a take-out of the whole list.
 //!
 //! Fiction only.
 
@@ -66,7 +69,9 @@ const fn own(key: &'static str, a: &'static str, b: &'static str) -> Setting {
 /// docs/database.md, "What travels, setting by setting").
 const SETTINGS: &[Setting] = &[
     row("language", How::Entry, "language = \"fr\"\n"),
-    // The topics' list travels whole: two devices adding a topic each in the same exchange keep the later list.
+    // The topics' list travels whole in format 2, as every row is checked here: two devices adding a topic
+    // each in the same exchange keep the later list. Once every device reads the settings' format 3, each
+    // topic is an entry by its id (`CONFIG_RULES_3`, the tests of format 3 below).
     row("topic", How::Whole, "[[topic]]\nid = \"bank\"\nname = \"Bank\"\narea = \"admin\"\n"),
     row("topics_day_one", How::Entry, "topics_day_one = \"2026-10-05\"\n"),
     // Tags' looks: each icon and each colour an entry of its own (docs/looks.md).
@@ -98,6 +103,7 @@ const SETTINGS: &[Setting] = &[
     row("planning", How::Entry, "[planning]\nwindow_days = 7\n"),
     row("agenda", How::Entry, "[agenda]\nday_start = 8\n\n[agenda.calendars.\"cloud/family\"]\narea = \"leisure\"\n"),
     own("agenda.time_zone", "[agenda]\ntime_zone = \"Asia/Tokyo\"\n", "[agenda]\ntime_zone = \"Europe/Paris\"\n"),
+    // Whole in format 2; by its id in the settings' format 3, as the topics.
     row("agenda.availabilities", How::Whole, "[[agenda.availabilities]]\nid = \"a1\"\nname = \"Work\"\n"),
     row("agenda.send_hours", How::Whole, "[agenda]\nsend_hours = [\"09:00-12:00\"]\n"),
     row("map", How::Entry, "[map]\nsearch = \"none\"\n"),
@@ -228,6 +234,12 @@ fn says_every_gate(c: &Computer, folder: &Path, key: &[u8; 32]) {
 
 /// `says_every_gate`, the stores of your answers said as `answers` (0: an older Sioul's).
 fn says_gates(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32) {
+    says_formats(c, folder, key, answers, 0);
+}
+
+/// `says_gates`, the settings' format said as `settings` (`SETTINGS_FORMAT`,
+/// or 0: a Sioul before it, 0.5.1, which says nothing past format 2).
+fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, settings: u32) {
     let id = c.id.clone();
     crate::devices::change(&crate::devices::own_path(&c.roots.state), Some((folder, key)), |e| {
         e.id = id;
@@ -245,6 +257,7 @@ fn says_gates(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32) {
         e.rules = RULES_SHARED;
         e.apart = APART_SHARED;
         e.answers = answers;
+        e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })
     .unwrap();
 }
@@ -373,10 +386,11 @@ fn two_devices_changing_two_settings_at_once_keep_both() {
     }
 }
 
-/// A list that travels whole (`How::Whole`, the topics among them): changed
-/// on both devices in the same exchange, the later list wins on both, the
-/// other's change lost. Said here so that it is known, never assumed merged
-/// (the audit's item: the topics' list by its ids needs a new format).
+/// A list that travels whole (`How::Whole`, the topics among them while a
+/// device does not read the settings' format 3): changed on both devices in
+/// the same exchange, the later list wins on both, the other's change lost.
+/// Said here so that it is known, never assumed merged; format 3 divides the
+/// topics by their ids (`two_format_3_devices_adding_topics_at_once_keep_both`).
 #[test]
 fn a_whole_list_changed_on_both_keeps_the_later() {
     let mut pair = Pair::new("audit-whole");
@@ -733,5 +747,378 @@ fn the_lists_you_left_and_the_conflicts_set_aside_reach_every_device() {
         let (lists, set) = (Record::load(&record(c)), SetAside::load(&aside(c)));
         assert!(["alpha", "beta", "gamma", "delta"].iter().all(|k| lists.find(k).is_some()), "four lists on each: {}", c.read(UNSUBSCRIBED));
         assert!(["k1", "k2", "k3", "k4"].iter().all(|k| set.keys.contains(*k)), "four pairs on each: {}", c.read(SET_ASIDE));
+    }
+}
+
+// ---------------------------------------------------------------- the settings' format 3
+
+/// `config.toml`'s rules as a Sioul before the settings' format 3 read them
+/// (0.5.1 and before): the chain ends at format 2, the topics and the
+/// availabilities whole.
+static BEFORE_SETTINGS_3_2: Rules = Rules {
+    keyed: &[
+        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
+        with_ids("site", &["id"]),
+        with_ids("routine", &["id"]),
+        with_ids("tasks.kind", &["id"]),
+        with_ids("time_off", &[]),
+        keyed("words.*.*.add", &[]),
+        keyed("words.*.*.remove", &[]),
+        keyed("words.*.*.add.*", &[]),
+    ],
+    whole: &[],
+    local: CONFIG_LOCAL,
+    next: None,
+};
+static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
+
+/// An exchange of `c`, as this Sioul (`newer`), its entry saying it reads
+/// the settings' format 3, or as a Sioul before it: its settings' rules end
+/// at format 2, its entry says nothing past it.
+fn exchange_as(c: &Computer, folder: &Path, key: &[u8; 32], now: i64, newer: bool) {
+    let mut stores = stores(&Config::default(), &c.roots);
+    if !newer {
+        for store in stores.iter_mut().filter(|s| s.name == "config/config.toml") {
+            store.shape = Shape::Toml(&BEFORE_SETTINGS_3);
+        }
+    }
+    says_formats(c, folder, key, ANSWERS_SHARED, if newer { SETTINGS_FORMAT } else { 0 });
+    exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap();
+}
+
+/// Devices sharing one folder, each running this Sioul (`true`) or one
+/// before the settings' format 3 (`false`).
+struct Group {
+    base: PathBuf,
+    folder: PathBuf,
+    key: [u8; 32],
+    devices: Vec<(Computer, bool)>,
+    now: i64,
+}
+
+impl Group {
+    fn new(name: &str, newer: &[bool]) -> Group {
+        let base = scratch(name);
+        let folder = base.join("Sync").join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let devices: Vec<(Computer, bool)> = newer.iter().enumerate().map(|(i, newer)| (Computer::new(&base, &format!("d{i}")), *newer)).collect();
+        for (i, (c, _)) in devices.iter().enumerate() {
+            c.write("config/config.toml", &format!("# device {i}\n"));
+        }
+        let mut group = Group { base, folder, key, devices, now: NOW };
+        for _ in 0..6 {
+            group.round();
+            if group.devices.iter().all(|(c, _)| format_of(&c.memory) >= 2) {
+                return group;
+            }
+        }
+        panic!("{name}: never wrote format 2");
+    }
+
+    /// Each device once, in order, as the Sioul it runs.
+    fn round(&mut self) {
+        for (c, newer) in &self.devices {
+            exchange_as(c, &self.folder, &self.key, self.now, *newer);
+            self.now += MINUTE;
+        }
+    }
+
+    fn c(&self, i: usize) -> &Computer {
+        &self.devices[i].0
+    }
+
+    /// Rounds until every device writes the settings' format 3 (all run this Sioul).
+    fn open(&mut self) {
+        for _ in 0..8 {
+            self.round();
+            if (0..self.devices.len()).all(|i| settings_named(self.c(i)) == SETTINGS_FORMAT) {
+                return;
+            }
+        }
+        panic!("the settings' format 3 never opened: {:?}", (0..self.devices.len()).map(|i| settings_named(self.c(i))).collect::<Vec<_>>());
+    }
+
+    /// Every record every device wrote.
+    fn records(&self) -> Vec<Change> {
+        self.devices.iter().flat_map(|(c, _)| records_of(&self.folder, &self.key, &c.id)).collect()
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.base);
+    }
+}
+
+/// Every record `id` wrote in the folder, opened.
+fn records_of(folder: &Path, key: &[u8; 32], id: &str) -> Vec<Change> {
+    let mut out = Vec::new();
+    for round in rounds(folder).get(id).cloned().unwrap_or_default() {
+        for line in std::fs::read_to_string(round_file(folder, id, round)).unwrap_or_default().lines() {
+            let Ok(line) = serde_json::from_str::<Line>(line) else { continue };
+            if let Some(change) = open(key, &bound(id, round, line.n, line.c), &line.s).and_then(|plain| serde_json::from_slice::<Change>(&plain).ok()) {
+                out.push(change);
+            }
+        }
+    }
+    out
+}
+
+/// The format `c` names its settings in (`named_at`), as its memory says.
+fn settings_named(c: &Computer) -> u32 {
+    named_at(&Memory::read_all(&c.memory, &c.id), "settings")
+}
+
+/// The ids of the topics in `c`'s settings.
+fn topics(c: &Computer) -> BTreeSet<String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    table.get("topic").and_then(toml::Value::as_array).map(|list| list.iter().filter_map(|t| t.get("id").and_then(toml::Value::as_str).map(str::to_string)).collect()).unwrap_or_default()
+}
+
+/// The ids of the availabilities in `c`'s settings.
+fn availabilities(c: &Computer) -> BTreeSet<String> {
+    let table: toml::Table = c.read("config/config.toml").parse().unwrap_or_default();
+    table.get("agenda").and_then(|a| a.get("availabilities")).and_then(toml::Value::as_array).map(|list| list.iter().filter_map(|t| t.get("id").and_then(toml::Value::as_str).map(str::to_string)).collect()).unwrap_or_default()
+}
+
+/// A topic added on `c`, as Mail ▸ ⚙ ▸ Topics adds it (`sioul_core::topics::add`); its id.
+fn add_topic(c: &Computer, name: &str) -> String {
+    sioul_core::topics::add(&c.path("config/config.toml"), name, &sioul_core::topics::Seeds::default()).unwrap().id
+}
+
+fn ids(list: &[&str]) -> BTreeSet<String> {
+    list.iter().map(|s| s.to_string()).collect()
+}
+
+/// The whole list's entry, and its take-out.
+const WHOLE_TOPICS: &str = "config/config.toml#topic";
+
+/// The rules' chain, what format 3 divides, and the whole list's entry
+/// known as stale once its rules divide it.
+#[test]
+fn settings_format_3_divides_the_topics_and_the_availabilities_by_their_ids() {
+    assert!(std::ptr::eq(CONFIG_RULES.at(1), &CONFIG_RULES) && std::ptr::eq(CONFIG_RULES.at(2), &CONFIG_RULES_2) && std::ptr::eq(CONFIG_RULES.at(3), &CONFIG_RULES_3) && std::ptr::eq(CONFIG_RULES.at(9), &CONFIG_RULES_3), "the chain, as far as it goes");
+    assert!(std::ptr::eq(TIME_RULES.at(3), &TIME_RULES_2), "a file with no format 3 stays at its last");
+    assert!(CONFIG_RULES.step(1).is_some() && CONFIG_RULES.step(2).is_some() && CONFIG_RULES.step(3).is_none() && TIME_RULES.step(2).is_none());
+    assert!(gives_ids(&CONFIG_RULES, &CONFIG_RULES_2) && !gives_ids(&CONFIG_RULES_2, &CONFIG_RULES_3), "format 3 writes no id into a file");
+    assert_eq!((part_format("settings"), part_format("time"), part_formats()), (SETTINGS_FORMAT, 2, BTreeMap::from([("settings".to_string(), SETTINGS_FORMAT)])));
+    let text = "[[topic]]\nid = \"bank\"\nname = \"Bank\"\n\n[[topic]]\nid = \"health\"\nname = \"Health\"\n\n[agenda]\nday_start = 8\n\n[[agenda.availabilities]]\nid = \"a1\"\nname = \"Work\"\n";
+    let two: BTreeSet<String> = toml_entries(text, CONFIG_RULES.at(2)).unwrap().into_iter().map(|(e, _)| e).collect();
+    let three: BTreeSet<String> = toml_entries(text, CONFIG_RULES.at(3)).unwrap().into_iter().map(|(e, _)| e).collect();
+    assert!(two.contains("topic") && two.contains("agenda\u{1f}availabilities"), "format 2: each list whole, {two:?}");
+    for entry in ["topic\u{1f}\u{1e}bank", "topic\u{1f}\u{1e}health", "agenda\u{1f}availabilities\u{1f}\u{1e}a1", "agenda\u{1f}day_start"] {
+        assert!(three.contains(entry), "format 3: {entry:?} by its id, {three:?}");
+    }
+    let base = scratch("format-3-stale");
+    let c = Computer::new(&base, "a");
+    let all = stores(&Config::default(), &c.roots);
+    let at = |settings: u32| shaped_as(&all, 2, &BTreeMap::from([("settings".to_string(), settings)]));
+    assert!(!stale_whole(&at(2), WHOLE_TOPICS) && stale_whole(&at(3), WHOLE_TOPICS), "the whole list's entry is stale in format 3 only");
+    assert!(!stale_whole(&at(3), "config/config.toml#topic\u{1f}\u{1e}bank") && !stale_whole(&at(3), "config/config.toml#language") && !stale_whole(&at(3), "data/links.toml#topic"));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Two devices, one of this Sioul and one before the settings' format 3
+/// (0.5.1): the topics travel whole, which both read, and nothing is written
+/// in format 3 while the older one counts; once it says it reads format 3,
+/// both take it, nothing lost, and each topic travels as its own entry.
+#[test]
+fn the_settings_format_3_waits_for_every_device_then_opens() {
+    let mut g = Group::new("format-3-gate", &[true, false]);
+    add_topic(g.c(0), "Bank");
+    g.round();
+    g.round();
+    add_topic(g.c(1), "Health");
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: both topics, the list whole: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(settings_named(g.c(i)), 2, "device {i}: still format 2");
+    }
+    let memory = Memory::read_all(&g.c(0).memory, &g.c(0).id);
+    assert_eq!(part_holders(&g.folder, &g.key, &g.c(0).id, &memory, "settings", SETTINGS_FORMAT, g.now), vec![(g.c(1).id.clone(), Holds::Older)], "the older device holds it back");
+    assert!(g.records().iter().all(|change| change.f <= 2), "nothing in format 3 while a device does not read it");
+    // The older device updated: both take format 3, nothing lost.
+    g.devices[1].1 = true;
+    g.open();
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: nothing lost at the switch");
+    }
+    let taxes = add_topic(g.c(0), "Taxes");
+    g.round();
+    g.round();
+    let records = g.records();
+    assert!(records.iter().any(|change| change.k == format!("{WHOLE_TOPICS}\u{1f}\u{1e}{taxes}") && change.f == SETTINGS_FORMAT && change.v.is_some()), "a topic its own entry, in format 3");
+    assert!(!records.iter().any(|change| change.k == WHOLE_TOPICS && change.v.is_none()), "never a take-out of the whole list");
+    assert_eq!(topics(g.c(1)), ids(&["bank", "health", "taxes"]));
+}
+
+/// Two devices of format 3 adding a topic each in the same exchange keep
+/// both, and an availability each too; a topic taken out on one while
+/// another is added on the other: both hold.
+#[test]
+fn two_format_3_devices_adding_topics_at_once_keep_both() {
+    let mut g = Group::new("format-3-concurrent", &[true, true]);
+    g.open();
+    add_topic(g.c(0), "Bank");
+    add_topic(g.c(1), "Health");
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: both kept: {}", g.c(i).read("config/config.toml"));
+    }
+    for (i, id) in [(0, "a1"), (1, "a2")] {
+        let c = g.c(i);
+        c.write("config/config.toml", &format!("{}\n[[agenda.availabilities]]\nid = \"{id}\"\nname = \"For {id}\"\n", c.read("config/config.toml")));
+    }
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(availabilities(g.c(i)), ids(&["a1", "a2"]), "device {i}: both availabilities kept");
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i}: the topics unharmed");
+    }
+    sioul_core::topics::remove(&g.c(0).path("config/config.toml"), "bank").unwrap();
+    add_topic(g.c(1), "Taxes");
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["health", "taxes"]), "device {i}: one out, one in");
+    }
+    assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && change.v.is_none()), "never a take-out of the whole list");
+}
+
+/// A device before the settings' format 3 changes the whole list (a topic
+/// renamed, one taken out, one added) while the gate is closed: the newer
+/// device follows it, and the older one follows the newer's change, the list
+/// whole both ways.
+#[test]
+fn an_older_device_editing_the_whole_list_while_the_gate_is_closed() {
+    let mut g = Group::new("format-3-older-edits", &[true, false]);
+    add_topic(g.c(0), "Bank");
+    add_topic(g.c(0), "Health");
+    g.round();
+    g.round();
+    let older = g.c(1).path("config/config.toml");
+    sioul_core::topics::rename(&older, "health", "Santé").unwrap();
+    sioul_core::topics::remove(&older, "bank").unwrap();
+    add_topic(g.c(1), "Taxes");
+    g.round();
+    g.round();
+    assert_eq!(topics(g.c(0)), ids(&["health", "taxes"]), "the newer device follows: {}", g.c(0).read("config/config.toml"));
+    assert!(g.c(0).read("config/config.toml").contains("Santé"), "the renamed topic's name");
+    add_topic(g.c(0), "Choir");
+    g.round();
+    g.round();
+    assert_eq!(topics(g.c(1)), ids(&["choir", "health", "taxes"]), "the older device follows the newer's change");
+    assert!(g.records().iter().all(|change| change.f <= 2), "nothing in format 3 while the gate is closed");
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (2, 2));
+}
+
+/// Three devices, one before the settings' format 3 and two of this Sioul:
+/// while the older counts, the lists stay whole and each change, made on one
+/// device at a time, reaches the three; once it is updated the three take
+/// format 3, and topics added at once on two, then on three devices, all
+/// stay. After every round no device lacks a topic every device held.
+#[test]
+fn three_devices_of_both_formats_never_lose_a_topic() {
+    let mut g = Group::new("format-3-three", &[false, true, true]);
+    let mut settled: BTreeSet<String> = BTreeSet::new();
+    let check = |g: &Group, settled: &BTreeSet<String>, when: &str| {
+        for i in 0..3 {
+            let held = topics(g.c(i));
+            assert!(settled.is_subset(&held), "{when}: device {i} lost a topic, {held:?} of {settled:?}: {}", g.c(i).read("config/config.toml"));
+        }
+    };
+    for (i, name) in [(0, "Bank"), (1, "Health"), (2, "Taxes"), (0, "Choir")] {
+        let id = add_topic(g.c(i), name);
+        for _ in 0..2 {
+            g.round();
+            check(&g, &settled, &format!("gate closed, {name} added on {i}"));
+        }
+        settled.insert(id);
+        check(&g, &settled, &format!("gate closed, {name} travelled"));
+        assert!((0..3).all(|i| settings_named(g.c(i)) == 2), "the gate stays closed while the older device counts");
+    }
+    assert!(g.records().iter().all(|change| change.f <= 2), "nothing in format 3 while the gate is closed");
+    // The older device updated: the gate opens, round by round, nothing lost.
+    g.devices[0].1 = true;
+    for n in 0..8 {
+        g.round();
+        check(&g, &settled, &format!("the gate opening, round {n}"));
+        if (0..3).all(|i| settings_named(g.c(i)) == SETTINGS_FORMAT) {
+            break;
+        }
+    }
+    assert!((0..3).all(|i| settings_named(g.c(i)) == SETTINGS_FORMAT), "the three took format 3");
+    // Two at once, then three at once.
+    for adds in [vec![(1, "Garden"), (2, "School")], vec![(0, "Doctor"), (1, "Car"), (2, "House")]] {
+        let added: Vec<String> = adds.iter().map(|(i, name)| add_topic(g.c(*i), name)).collect();
+        for _ in 0..2 {
+            g.round();
+            check(&g, &settled, "topics added at once");
+        }
+        settled.extend(added);
+        check(&g, &settled, "topics added at once, travelled");
+    }
+    assert_eq!(settled.len(), 9);
+    assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && change.v.is_none()), "never a take-out of the whole list");
+}
+
+/// A whole list read after the switch (an older device back, its record of
+/// format 2): it sets what it holds, and takes out, of what the previous
+/// whole list held, what it no longer holds, never a topic added since in
+/// format 3; and the device that read it sends no take-out of the whole list.
+#[test]
+fn a_whole_list_read_after_the_switch_takes_out_only_what_it_held() {
+    let mut g = Group::new("format-3-translate", &[true, true]);
+    add_topic(g.c(0), "Bank");
+    add_topic(g.c(0), "Health");
+    g.open();
+    g.round();
+    let taxes = add_topic(g.c(1), "Taxes");
+    g.round();
+    g.round();
+    assert_eq!(topics(g.c(0)), ids(&["bank", "health", "taxes"]));
+    // An older device back writes its whole list: the bank, and one of its own, the health gone.
+    let whole = toml_entries("[[topic]]\nid = \"bank\"\nname = \"Bank\"\n\n[[topic]]\nid = \"old\"\nname = \"Old\"\n", CONFIG_RULES.at(2)).unwrap().into_iter().find(|(entry, _)| entry == "topic").unwrap().1;
+    let stranger = uuid::Uuid::new_v4().to_string();
+    let clock = ((g.now + MINUTE) as u64) << 16;
+    super::tests::append_to(&round_file(&g.folder, &stranger, 1), &super::tests::record_of(&g.key, &stranger, 1, clock, &Change { k: WHOLE_TOPICS.into(), v: Some(whole), b: String::new(), build: String::new(), f: 2 }));
+    g.now += 2 * MINUTE;
+    g.round();
+    g.round();
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", "old", taxes.as_str()]), "device {i}: the whole list's word, and the topic added since kept: {}", g.c(i).read("config/config.toml"));
+    }
+    assert!(!g.records().iter().any(|change| change.k == WHOLE_TOPICS && (change.v.is_none() || change.f >= SETTINGS_FORMAT)), "no device of format 3 writes the whole list, nor its take-out");
+}
+
+/// The danger the settings' format 3 must never meet (the sync audit of 12
+/// December 2026): a device of format 3 holding the whole list's entry in
+/// its memory (an old whole record read and kept), then finding the file
+/// divided element by element, would take the whole list out, and every
+/// device still holding it whole would lose every topic. It forgets the
+/// entry instead, and sends no such take-out; the other device keeps them all.
+#[test]
+fn a_device_of_format_3_never_takes_the_whole_topics_list_out() {
+    let mut g = Group::new("format-3-danger", &[true, true]);
+    add_topic(g.c(0), "Bank");
+    add_topic(g.c(0), "Health");
+    g.round();
+    g.round();
+    g.open();
+    let (a, b) = (g.c(0), g.c(1));
+    let mut memory = Memory::load_all(&a.memory, &a.id);
+    assert!(memory.entries.keys().any(|k| k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}"))) && !memory.entries.contains_key(WHOLE_TOPICS), "the switch said the memory by elements");
+    // As if a whole list of format 2 had been read and kept.
+    memory.entries.insert(WHOLE_TOPICS.into(), Known { c: memory.clock + 1, w: b.id.clone(), h: hash("[whole]"), b: String::new() });
+    memory.save(&a.memory).unwrap();
+    g.round();
+    g.round();
+    let taken: Vec<Change> = records_of(&g.folder, &g.key, &g.c(0).id).into_iter().filter(|change| change.k == WHOLE_TOPICS && change.v.is_none()).collect();
+    assert!(taken.is_empty(), "no take-out of the whole list: {taken:?}");
+    assert!(!Memory::read_all(&g.c(0).memory, &g.c(0).id).entries.contains_key(WHOLE_TOPICS), "the stale entry forgotten");
+    for i in 0..2 {
+        assert_eq!(topics(g.c(i)), ids(&["bank", "health"]), "device {i} keeps every topic");
     }
 }

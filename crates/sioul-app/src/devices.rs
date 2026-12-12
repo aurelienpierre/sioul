@@ -144,6 +144,8 @@ fn write(change: impl FnOnce(&mut Entry)) -> bool {
         entry.version = sioul_core::build::VERSION.into();
         entry.commit = sioul_core::build::COMMIT.into();
         entry.format = sioul_sync::share::FORMAT;
+        // The parts it reads in a later format (the settings' 3): written in it once every device says so.
+        entry.part_formats = sioul_sync::share::part_formats();
         // How it keeps the sealed files no record points to any more: the others keep theirs two weeks once every device says so.
         entry.keeping = sioul_sync::blobs::KEEPING;
         // It has the store of your own time around meetings: it travels once every device says so.

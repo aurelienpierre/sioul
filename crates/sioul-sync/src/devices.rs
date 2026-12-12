@@ -80,6 +80,16 @@ pub struct Entry {
     /// The sharing writes format 2 once every device says 2 (`share::format_holders`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub format: u32,
+    /// The format of a part that its Sioul reads, where it goes past
+    /// `format` (`share::PART_FORMATS`): `settings` 3 from the sync audit of
+    /// 12 December 2026 (mail's topics and your availabilities one entry
+    /// each, by their ids). Empty from an older Sioul (0.5.1 and before),
+    /// which reads those lists whole: the sharing writes a part's later
+    /// format once every device that counts says it (`share::part_holders`).
+    /// An older Sioul reads the entry as before, the field unknown to it
+    /// passed over.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub part_formats: std::collections::BTreeMap<String, u32>,
     /// How its Sioul keeps the sealed files of notes and papers that no record
     /// points to any more (`blobs::KEEPING`): 1, two weeks, a content used
     /// again made fresh past a week, earlier versions by reference 12 days;
