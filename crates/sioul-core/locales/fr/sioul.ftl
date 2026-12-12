@@ -2369,6 +2369,7 @@ task-saving = Enregistrement…
 # Un changement qui n’a pas pu s’écrire, dit sur la ligne et la fiche de la tâche.
 task-save-failed = Pas enregistré : { $problem }
 task-save-failed-done = Pas marquée comme faite : { $problem }
+task-save-failed-check = La coche n’a pas été enregistrée, la case est revenue comme avant : { $problem }
 task-save-try-again = Réessayer
 task-save-leave = Laisser
 task-save-failed-unknown = Quelque chose s’est mal passé à l’enregistrement.
@@ -9531,6 +9532,8 @@ card-pinned = Fixée : { $when }
 card-plan-places = Le plan la place ici : { $when }. Elle bouge quand les jours changent.
 card-needs-usual = Vos repas et siestes habituels…
 card-typed-back = Vos changements de { $time } sont revenus.
+card-width = Largeur de la fiche
+card-width-help = Faites glisser ce bord pour régler la largeur de la fiche ; au clavier, ← et →. Entrée ou un double appui lui rend sa propre largeur.
 agenda-doses-unread = Vos médicaments n’ont pas pu être lus ici : leurs prises ne sont pas montrées.
 agenda-errand-refill = Pharmacie
 agenda-errand-renew = Médecin

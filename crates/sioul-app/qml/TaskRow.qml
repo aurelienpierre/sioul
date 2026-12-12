@@ -61,7 +61,8 @@ ItemDelegate {
     // Its writes under way or failed, as the backend says them (`taskSaves`: {saving, problem,
     // failed, to}); null in the usual case, read only when something is saved at all.
     readonly property var save: row.sioul && typeof row.sioul.taskSaves === "string" && row.sioul.taskSaves !== "" ? (JSON.parse(row.sioul.taskSaves)[row.task.uid] || null) : null
-    readonly property bool saving: row.save !== null && row.save.saving === true
+    // A tick of its notes being written (`quiet`) changes nothing the row shows: no "Saving…" for it.
+    readonly property bool saving: row.save !== null && row.save.saving === true && row.save.quiet !== true
     // Written, its plan not read yet: what was asked stays shown, and no second tick.
     readonly property bool settling: row.save !== null && row.save.settling === true
     // The status shown: a tick asked or written, until its plan is read, else the task's own.
@@ -346,7 +347,7 @@ ItemDelegate {
                         width: Math.min(implicitWidth, parent.width)
                         height: retryButton.visible ? retryButton.height : implicitHeight
                         verticalAlignment: Text.AlignVCenter
-                        text: row.save === null ? "" : row.saving ? row.sioul.text("task-saving") : row.sioul.textWith(row.save.failed === "done" ? "task-save-failed-done" : "task-save-failed", "problem", row.save.problem)
+                        text: row.save === null ? "" : row.saving ? row.sioul.text("task-saving") : row.sioul.textWith(row.save.failed === "done" ? "task-save-failed-done" : row.save.failed === "check" ? "task-save-failed-check" : "task-save-failed", "problem", row.save.problem)
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: 12

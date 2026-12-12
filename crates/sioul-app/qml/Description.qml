@@ -42,6 +42,9 @@ ColumnLayout {
     // An item can be made a task of its own; a step of the task the notes are of.
     property bool converts: false
     property bool steps: false
+    // The longest line the notes are given, about 75 characters of their font: a
+    // card made wide (CardEdge.qml) keeps its notes at a measure that reads.
+    readonly property real measure: Math.ceil(75 * reading.averageCharacterWidth)
 
     // An item of the checklist, by its line in the notes: "toggle", "done", "open" or "skipped".
     signal check(int line, string state)
@@ -97,12 +100,20 @@ ColumnLayout {
 
     onMarkdownChanged: notes.pointed = ""
 
+    FontMetrics {
+        id: reading
+
+        font.family: notes.theme.readingFamily || words.font.family
+        font.pixelSize: notes.theme.readingSize
+    }
+
     TextEdit {
         id: words
 
         Layout.fillWidth: true
-        // Its own width, not its text's: it wraps on a phone.
+        // Its own width, not its text's: it wraps on a phone; at most a line that reads (`measure`).
         Layout.preferredWidth: 120
+        Layout.maximumWidth: notes.measure
         readOnly: true
         selectByMouse: true
         textFormat: TextEdit.RichText

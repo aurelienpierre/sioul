@@ -176,6 +176,15 @@ CardFrame {
             pairing.read()
             part.read()
         }
+        // A box of a task's notes ticked: its Bring read again, nothing else.
+        function onItemChanged(kind, key) {
+            if (part.holds(key))
+                part.read()
+        }
+        function onTaskSavesChanged() {
+            if (card.visible)
+                part.tickFailed()
+        }
         // The geocoder answered: the map drawn, or "not found" said.
         function onPlacesChanged() {
             if (card.mapState === "asking")
@@ -187,6 +196,23 @@ CardFrame {
     function said(problem) {
         if (problem !== "")
             card.sioul.status = problem
+    }
+
+    // A box of its notes ticked: a task's shown at once and written off the
+    // window's thread (`tickItem`, docs/tasks.md, "Checklists"); an event's
+    // through its own writer (`checkItem`).
+    function tick(line, state) {
+        if (!card.isTask) {
+            card.said(card.sioul.checkItem("event", card.event.key, line, state))
+            return
+        }
+        const after = JSON.parse(card.sioul.tickedNotes(card.event.notes || "", line, state) || "{}")
+        if (after.notes === undefined) {
+            card.said(after.error || "")
+            return
+        }
+        card.event = Object.assign({}, card.event, { notes: after.notes })
+        card.said(card.sioul.tickItem("task", card.event.task, line, after.mark, after.words))
     }
 
     // Who takes a child's event (several agendas, part 3): "me", "other", "accept", "decline".
@@ -709,7 +735,7 @@ CardFrame {
         converts: tickable
         steps: card.isTask
         onConvert: (line, to) => card.said(card.isTask ? card.sioul.convertItem("task", card.event.task, line, to) : card.sioul.convertItem("event", card.event.key, line, to))
-        onCheck: (line, state) => card.said(card.isTask ? card.sioul.checkItem("task", card.event.task, line, state) : card.sioul.checkItem("event", card.event.key, line, state))
+        onCheck: (line, state) => card.tick(line, state)
     }
     // The people it names: its organizer first, then each guest with their answer, "optional"
     // when they are; by their contact's name when a card holds the address, which a tap opens.
@@ -873,6 +899,25 @@ CardFrame {
 
         function read() {
             part.shown = card.there && !card.isTask ? JSON.parse(card.sioul.appointmentView(card.event.key, card.event.start) || "{}") : null
+        }
+
+        // Whether its Bring lists an item of the task `uid`.
+        function holds(uid) {
+            return (part.shown && part.shown.bring ? part.shown.bring : []).some(group => group.items.some(item => item.task === uid))
+        }
+
+        // A box of Bring not written (`taskSaves`, "check"): said, set aside so that the
+        // task's later changes go on, and the box back as its task's file says.
+        function tickFailed() {
+            const saves = card.sioul.taskSaves ? JSON.parse(card.sioul.taskSaves) : {}
+            for (const uid in saves) {
+                if (saves[uid].failed === "check" && part.holds(uid)) {
+                    card.sioul.status = card.sioul.textWith("task-save-failed-check", "problem", saves[uid].problem)
+                    card.sioul.setAsideTaskSave(uid)
+                    part.read()
+                    return
+                }
+            }
         }
 
         // "13:10 – 13:35 Bus 24", its doubt said.
@@ -1103,11 +1148,9 @@ CardFrame {
                         Layout.fillWidth: true
                         text: card.theme.plain(bring.modelData.text)
                         checked: bring.modelData.done
-                        // Ticked in its task's notes, through its own writer.
-                        onToggled: {
-                            card.said(card.sioul.checkItem("task", bring.modelData.task, bring.modelData.line, bring.checked ? "done" : "open"))
-                            part.read()
-                        }
+                        // Ticked in its task's notes, the box showing it at once: written off the
+                        // window's thread (`tickItem`); read again once written (`part.holds`).
+                        onToggled: card.said(card.sioul.tickItem("task", bring.modelData.task, bring.modelData.line, bring.checked ? "done" : "open", bring.modelData.text))
                     }
                 }
                 Label {

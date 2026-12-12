@@ -1838,6 +1838,28 @@ pub(crate) fn offer_back(qt: &QtThread, shared: &Arc<Shared>, line: String, back
     schedule(qt, shared, Work::Back { back: Box::new(back) }, line);
 }
 
+/// `offer_back` for a change that no list or page shows, a box of a task's
+/// notes ticked (`work::check_said`): its line with Undo, and nothing made
+/// again, neither as it is offered nor when its ten seconds end, where
+/// `schedule` makes the Porch, the budgets, the accounts and the mailbox
+/// again for the acts that move mail. Undo itself goes through `undo`.
+pub(crate) fn offer_back_quietly(qt: &QtThread, shared: &Arc<Shared>, line: String, back: impl Fn(&QtThread, &Arc<Shared>) -> String + Send + Sync + 'static) {
+    let pending = Arc::new(Pending { work: Work::Back { back: Box::new(back) }, line: line.clone(), taken: AtomicBool::new(false) });
+    if let Ok(mut list) = shared.pending.lock() {
+        list.push(Arc::clone(&pending));
+    }
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().set_undo_line(QString::from(&line)));
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("undo-quiet", move || {
+        std::thread::sleep(Duration::from_secs(UNDO_SECONDS));
+        // Its time over: the line said without Undo, nothing done or drawn again.
+        if !pending.taken.swap(true, Ordering::Relaxed) {
+            forget(&qt, &shared, &pending);
+            tell(&qt, &shared, pending.line.clone());
+        }
+    });
+}
+
 /// Takes a pending act off the list; the one before it, if any, can still be undone.
 fn forget(qt: &QtThread, shared: &Shared, pending: &Arc<Pending>) {
     if touches_pim(&pending.work) {

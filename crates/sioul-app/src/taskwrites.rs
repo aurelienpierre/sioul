@@ -52,6 +52,20 @@ pub(crate) enum Order {
     Save { edit: String },
     /// A new task made under the UID given at once (`work::make_as`): its edit as JSON, and its list.
     Make { edit: String, list: String },
+    /// A box of its notes' checklist given a mark (`work::check_said`): the
+    /// item on `line` of its notes, its words as the card showed them
+    /// (`words`, "" to take the item on that line whatever it says), and
+    /// "done", "open", "skipped" or "toggle". `back`: Undo's own tick, said
+    /// with no Undo of its own. Only the task's cards read what it writes:
+    /// it settles nothing and asks no plan (docs/tasks.md, "Checklists").
+    Check {
+        line: usize,
+        mark: String,
+        #[serde(default)]
+        words: String,
+        #[serde(default)]
+        back: bool,
+    },
 }
 
 impl Order {
@@ -62,7 +76,14 @@ impl Order {
             Order::Status { .. } => "status",
             Order::Save { .. } => "save",
             Order::Make { .. } => "make",
+            Order::Check { .. } => "check",
         }
+    }
+
+    /// A tick of its notes' checklist: no plan reads it, so its write
+    /// settles nothing, and the card says no "Saving…" for it (the box shows it).
+    fn quiet(&self) -> bool {
+        matches!(self, Order::Check { .. })
     }
 
     fn status(&self) -> Option<&str> {
@@ -173,6 +194,10 @@ pub(crate) struct Shown {
     /// The status a tick asks or wrote ("completed"…), shown on its row at
     /// once and until its plan is read; "" when none.
     pub to: String,
+    /// What is being written is ticks of its notes' checklist alone
+    /// (`Order::Check`): the card's box shows them already, so no
+    /// "Saving…" moves the card's lines meanwhile.
+    pub quiet: bool,
 }
 
 fn shown_of(state: &State) -> BTreeMap<String, Shown> {
@@ -190,7 +215,8 @@ fn shown_of(state: &State) -> BTreeMap<String, Shown> {
             let (failed, problem) = line.failed.as_ref().map(|(job, problem)| (job.order.kind().to_string(), problem.clone())).unwrap_or_default();
             let asked = line.current.as_ref().and_then(Order::status).or_else(|| statuses.get(uid.as_str()).copied()).or_else(|| line.held.iter().find_map(|j| j.order.status()));
             let to = asked.map(str::to_string).or_else(|| if line.settling() { line.written_status.clone() } else { None }).unwrap_or_default();
-            (uid.clone(), Shown { saving: line.saving(), settling: line.settling(), problem, failed, to })
+            let quiet = line.saving() && line.failed.is_none() && line.current.as_ref().is_none_or(Order::quiet) && state.queue.iter().filter(|j| j.uid == *uid).all(|j| j.order.quiet());
+            (uid.clone(), Shown { saving: line.saving(), settling: line.settling(), problem, failed, to, quiet })
         })
         .collect()
 }
@@ -297,6 +323,7 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
         Order::Status { status } => crate::work::set_status_said(&qt_run, &shared, uid, status),
         Order::Save { edit } => crate::work::save_said(&qt_run, &shared, uid, edit),
         Order::Make { edit, list } => crate::work::make_as(&qt_run, &shared, uid, edit, list),
+        Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
     });
     let qt_tell = qt.clone();
     let tell: Tell = Arc::new(move |saves: String| {
@@ -317,6 +344,14 @@ pub(crate) fn status(qt: &QtThread, shared: &Arc<Shared>, uid: &str, status: &st
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) {
     let (run, tell) = real(qt, shared);
     ask(uid, Order::Save { edit: edit.to_string() }, run, tell);
+}
+
+/// A box of a task's notes ticked (`Order::Check`): always taken, written
+/// after what the task's line holds, so that a form's save and a tick never
+/// write the same file at once.
+pub(crate) fn check(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize, mark: &str, words: &str, back: bool) {
+    let (run, tell) = real(qt, shared);
+    ask(uid, Order::Check { line, mark: mark.to_string(), words: words.to_string(), back }, run, tell);
 }
 
 /// A new task, its UID given now, written on its line.
@@ -501,6 +536,8 @@ fn work() {
         let line = state.lines.entry(job.uid.clone()).or_default();
         line.current = None;
         match result {
+            // A tick of its notes: no plan reads it, nothing to wait for (`Order::quiet`).
+            Ok(_) if job.order.quiet() => {}
             Ok(_) => {
                 line.settling = Some((written, Instant::now()));
                 if let Some(status) = job.order.status() {
@@ -854,5 +891,63 @@ mod tests {
         settled(uid);
         assert_eq!(shown()[uid].failed, "save");
         set_aside(uid);
+    }
+
+    fn check(line: usize, mark: &str) -> Order {
+        Order::Check { line, mark: mark.into(), words: "Passport".into(), back: false }
+    }
+
+    /// A box of a task's notes ticked (the task card, 12 December 2026): taken
+    /// at once whatever waits, said quiet while it is written (the card's box
+    /// shows it, no "Saving…" moves the card), and let go as soon as it is
+    /// written, since no plan reads it; a status tick on the same line is not
+    /// quiet. A tick not written is said as a tick's ("check"), with Try
+    /// again and Leave it; a tick kept on disk without its words reads.
+    #[test]
+    fn a_tick_of_the_notes_is_quiet_and_settles_nothing() {
+        sioul_core::config::stand_ins_only();
+        let _one = one_at_a_time();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let wait = Arc::clone(&gate);
+        let fails = Arc::new(AtomicUsize::new(0));
+        let fail = Arc::clone(&fails);
+        let blocked: Run = Arc::new(move |_: &str, _: &Order| {
+            let _open = wait.lock();
+            if fail.load(Ordering::SeqCst) > 0 {
+                fail.fetch_sub(1, Ordering::SeqCst);
+                return Err("The list cannot be written.".into());
+            }
+            Ok(String::new())
+        });
+        let (_, tell) = window();
+        let uid = "tick-notes";
+        assert!(ask(uid, check(1, "done"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(ask(uid, check(2, "done"), Arc::clone(&blocked), Arc::clone(&tell)), "a second box at once: taken too");
+        let now = &shown()[uid];
+        assert!(now.saving && now.quiet, "written quietly");
+        drop(held);
+        settled(uid);
+        assert!(!shown().contains_key(uid), "written: nothing held, no plan waited for");
+        // Behind a status tick: not quiet, the row says it.
+        let held = gate.lock().unwrap();
+        assert!(ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(ask(uid, check(1, "open"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(!shown()[uid].quiet, "a status written: said");
+        drop(held);
+        settled(uid);
+        forget(uid);
+        // Not written: said as a tick's, with Try again and Leave it.
+        fails.store(1, Ordering::SeqCst);
+        assert!(ask(uid, check(1, "done"), Arc::clone(&blocked), Arc::clone(&tell)));
+        settled(uid);
+        let failed = &shown()[uid];
+        assert_eq!((failed.failed.as_str(), failed.quiet), ("check", false));
+        set_aside(uid);
+        kept_written();
+        // A list kept by an older Sioul (no words, no back) reads: the item on that line whatever it says.
+        let older: Kept = serde_json::from_str(r#"{"uid":"t","order":"check","line":3,"mark":"done"}"#).unwrap();
+        assert_eq!(older.order, Order::Check { line: 3, mark: "done".into(), words: String::new(), back: false });
+        forget(uid);
     }
 }

@@ -1407,7 +1407,9 @@ pub(crate) fn appointment_card(shared: &Shared, key: &str, start: i64) -> String
     let text = crate::files::read_to_string(&path).unwrap_or_default();
     let links = agenda::event_ref(&text, key, &zone).map(|r| r.links).unwrap_or_default();
     let known = work::loaded_known(shared);
-    let tasks = known.as_ref().map(|l| l.tasks.clone()).unwrap_or_default();
+    let mut tasks = known.as_ref().map(|l| l.tasks.clone()).unwrap_or_default();
+    // A box of Bring ticked since that read: its task's notes as written (`work::fresher_notes`).
+    work::fresher_notes(shared, &mut tasks);
     let events = known.as_ref().map(|l| l.events.as_slice()).unwrap_or_default();
     // Its legs, each read from its file (part E: Getting there, Coming back); a leg's own: what it is to its appointment.
     let legs = sioul_core::anchors::legs_seen_of(&o.uid, events, &zone);

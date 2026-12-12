@@ -8551,10 +8551,12 @@ SioulWindow {
                 // The pages, and every object's card where you are (CardHost.qml): beside
                 // the page while the page keeps its room (`cardRoom`: the Week's grid,
                 // a list's 480 pixels), else over its right part; a phone's whole page.
+                // On a computer the card is as wide as its edge says (CardEdge.qml): its
+                // own width until you drag the edge or move it with the arrow keys.
                 Item {
                     id: pageArea
 
-                    readonly property real cardWidth: window.compact ? pageArea.width : Math.round(Math.min(cardHost.naturalWidth, pageArea.width / 2))
+                    readonly property real cardWidth: cardEdge.cardWidth
                     readonly property real cardRoom: window.shownPage && window.shownPage.cardRoom !== undefined ? window.shownPage.cardRoom : 480
                     readonly property bool beside: !window.compact && cardHost.open && pageArea.width - pageArea.cardWidth >= pageArea.cardRoom
 
@@ -8645,6 +8647,25 @@ SioulWindow {
                     sioul: sioul
                     theme: theme
                     window: window
+                }
+                // The card's left edge: dragged, or moved with the arrow keys, it sets the
+                // card's width, kept for windows of this size; none on a phone.
+                CardEdge {
+                    id: cardEdge
+
+                    objectName: "cardEdge"
+                    visible: !window.compact && cardHost.open
+                    // Over the card's own side, two points over the page: its scroll bar stays the page's.
+                    x: cardHost.x - 2
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    z: 3
+                    sioul: sioul
+                    theme: theme
+                    areaWidth: pageArea.width
+                    windowWidth: window.width
+                    compact: window.compact
+                    naturalWidth: cardHost.naturalWidth
                 }
                 }
 

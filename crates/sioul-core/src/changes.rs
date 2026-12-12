@@ -105,12 +105,21 @@ type Listener = Box<dyn Fn(Kind) + Send + Sync>;
 
 static LISTENER: OnceLock<Listener> = OnceLock::new();
 
+type ItemListener = Box<dyn Fn(Kind, &str) + Send + Sync>;
+
+static ITEM_LISTENER: OnceLock<ItemListener> = OnceLock::new();
+
 /// This program leaves stamps for the window (`stamp_for_the_window`).
 static STAMPS: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     /// What this thread said, while a test asks (`heard`).
     static HEARD: RefCell<Option<Vec<Kind>>> = const { RefCell::new(None) };
+    /// The one item this thread writes for its own cards alone, and its kind
+    /// (`for_its_cards`): that kind's word becomes the item's while it runs.
+    static ITEM: RefCell<Option<(Kind, String)>> = const { RefCell::new(None) };
+    /// What this thread said of single items, while a test asks (`heard_items`).
+    static HEARD_ITEMS: RefCell<Option<Vec<(Kind, String)>>> = const { RefCell::new(None) };
 }
 
 /// The window's ear, set once as it starts; whether it was the first.
@@ -118,10 +127,21 @@ pub fn listen(listener: impl Fn(Kind) + Send + Sync + 'static) -> bool {
     LISTENER.set(Box::new(listener)).is_ok()
 }
 
+/// The window's ear for single items (`said_item`), set once as it starts;
+/// whether it was the first.
+pub fn listen_items(listener: impl Fn(Kind, &str) + Send + Sync + 'static) -> bool {
+    ITEM_LISTENER.set(Box::new(listener)).is_ok()
+}
+
 /// `kind` changed: said to the window, when one listens; else, in a
 /// program that leaves stamps, stamped. Called by the one place that writes
-/// that kind, after it wrote.
+/// that kind, after it wrote. Inside `for_its_cards` for that kind, the
+/// item's word instead (`said_item`).
 pub fn said(kind: Kind) {
+    if let Some(uid) = ITEM.with(|item| item.borrow().as_ref().filter(|(of, _)| *of == kind).map(|(_, uid)| uid.clone())) {
+        said_item(kind, &uid);
+        return;
+    }
     // The rules' signal of the types this kind of file holds (`wiring::signals`): money's
     // movements and contracts, invoices issued, supplies, whoever wrote them.
     for raised in rules_kinds(kind) {
@@ -138,6 +158,48 @@ pub fn said(kind: Kind) {
         // Nothing is lost when it cannot be written: the window reads it all again at its next look.
         let _ = stamp_in(&stamps_dir(), kind);
     }
+}
+
+/// One item of `kind`, `uid`, changed in a way that only its own cards show
+/// (a box of its notes' checklist ticked: no list, plan, board, timeline or
+/// agenda reads a task's notes): the window has the cards that show that
+/// item read it again (`listen_items`), and makes no view of the kind again.
+/// A program without a window stamps the whole kind, as the window cannot
+/// tell one item of another program's from another yet (docs/client.md,
+/// "Every view shows a change at once").
+pub fn said_item(kind: Kind, uid: &str) {
+    for raised in rules_kinds(kind) {
+        crate::wiring::signals::raise(raised);
+    }
+    HEARD_ITEMS.with(|heard| {
+        if let Some(heard) = heard.borrow_mut().as_mut() {
+            heard.push((kind, uid.to_string()));
+        }
+    });
+    if let Some(listener) = ITEM_LISTENER.get() {
+        listener(kind, uid);
+    } else if let Some(listener) = LISTENER.get() {
+        listener(kind);
+    } else if STAMPS.load(Ordering::Relaxed) {
+        let _ = stamp_in(&stamps_dir(), kind);
+    }
+}
+
+/// `run`, whose writes of one item of `kind`, `uid`, only that item's own
+/// cards show: the word its writer says of `kind` on this thread is the
+/// item's (`said_item`), so that the views listing the kind are not made
+/// again; any other kind said meanwhile is said as usual. Put back as it
+/// was when `run` ends, however it ends.
+pub fn for_its_cards<R>(kind: Kind, uid: &str, run: impl FnOnce() -> R) -> R {
+    struct Back(Option<(Kind, String)>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            ITEM.with(|item| *item.borrow_mut() = before);
+        }
+    }
+    let _back = Back(ITEM.with(|item| item.borrow_mut().replace((kind, uid.to_string()))));
+    run()
 }
 
 /// A program without a window (the command line, `sioul mcp`) says what it
@@ -202,6 +264,15 @@ pub fn heard<R>(run: impl FnOnce() -> R) -> (R, Vec<Kind>) {
     let out = run();
     let said = HEARD.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
     (out, said)
+}
+
+/// What `run` said on this thread: the kinds (`heard`) and the single items
+/// (`said_item`), each in order.
+pub fn heard_items<R>(run: impl FnOnce() -> R) -> (R, Vec<Kind>, Vec<(Kind, String)>) {
+    let before = HEARD_ITEMS.with(|heard| heard.borrow_mut().replace(Vec::new()));
+    let (out, kinds) = heard(run);
+    let items = HEARD_ITEMS.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
+    (out, kinds, items)
 }
 
 /// The rules' types (`wiring::declare`) a kind of file holds, for their signal.
@@ -326,6 +397,30 @@ mod tests {
             let _ = std::fs::remove_file(c.state_path());
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A box of a task's notes ticked (the task card, 12 December 2026): its
+    /// write says that one item, never the whole kind, so that the window
+    /// has its cards read it again and makes no list, plan or agenda again;
+    /// another kind said meanwhile is that kind's word, and once the scope is
+    /// left (by a panic too) a write says its kind again.
+    #[test]
+    fn a_write_for_its_cards_says_its_item_alone() {
+        crate::config::stand_ins_only();
+        let calendar = crate::vdir::create(crate::vdir::Kind::Calendars, "changes-item-test", "Items", None, &["VTODO"]).unwrap();
+        let item = calendar.dir.join("ticked.ics");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:ticked\r\nSUMMARY:Pack\r\nDESCRIPTION:- [x] Passport\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let ((), kinds, items) = heard_items(|| for_its_cards(Kind::Calendars, "ticked", || crate::vdir::write_item(&item, text).unwrap()));
+        assert_eq!(kinds, [], "no view of the kind made again");
+        assert_eq!(items, [(Kind::Calendars, "ticked".to_string())]);
+        let ((), kinds, items) = heard_items(|| for_its_cards(Kind::Calendars, "ticked", || said(Kind::Links)));
+        assert_eq!((kinds, items), (vec![Kind::Links], vec![]), "another kind: its own word");
+        let left = std::panic::catch_unwind(|| for_its_cards(Kind::Calendars, "ticked", || -> u8 { panic!("a writer that panics") }));
+        assert!(left.is_err());
+        let ((), kinds, items) = heard_items(|| crate::vdir::write_item(&item, text).unwrap());
+        assert_eq!((kinds, items), (vec![Kind::Calendars], vec![]), "out of the scope: the kind's word again");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_file(calendar.state_path());
     }
 }
 

@@ -94,6 +94,7 @@ fn main() {
         "qml/CardHost.qml",
         "qml/CardFrame.qml",
         "qml/CardClose.qml",
+        "qml/CardEdge.qml",
         "qml/DialogHead.qml",
         "qml/TagChip.qml",
         "qml/TagLookEditor.qml",

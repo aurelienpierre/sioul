@@ -2338,6 +2338,7 @@ task-saving = Saving…
 # A change that could not be written, said on the task's row and card.
 task-save-failed = Not saved: { $problem }
 task-save-failed-done = Not marked as done: { $problem }
+task-save-failed-check = The tick was not saved, the box is back as it was: { $problem }
 task-save-try-again = Try again
 task-save-leave = Leave it
 task-save-failed-unknown = Something went wrong while saving.
@@ -9467,6 +9468,8 @@ card-pinned = Pinned: { $when }
 card-plan-places = The plan puts it here: { $when }. It moves as the days change.
 card-needs-usual = Your usual meals and naps…
 card-typed-back = Your changes from { $time } are back.
+card-width = Card width
+card-width-help = Drag this edge to set how wide the card is; with the keyboard, ← and →. Enter or a double press gives the card its own width again.
 agenda-doses-unread = Your medicines could not be read here: their doses are not shown.
 agenda-errand-refill = Pharmacy
 agenda-errand-renew = Doctor

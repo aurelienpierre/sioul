@@ -267,6 +267,23 @@ Item {
             mock.calls.push({ what: "checkItem", kind: kind, key: key, line: line, state: state })
             return ""
         }
+        // A box of a task's notes ticked, written apart (`tickItem`); its cards told once written.
+        signal itemChanged(string kind, string key)
+        function tickItem(kind, key, line, state, words) {
+            mock.calls.push({ what: "tickItem", kind: kind, key: key, line: line, state: state, words: words })
+            return ""
+        }
+        // The notes as a tick leaves them (`tickedNotes`): the box on `line` given its mark.
+        function tickedNotes(notes, line, state) {
+            const rows = notes.split("\n")
+            const found = /^(\s*[-*] \[)([ xX-])(\] )(.*)$/.exec(rows[line] || "")
+            if (!found)
+                return JSON.stringify({ error: "checklist-stale" })
+            const was = found[2] === " " ? "open" : found[2] === "-" ? "skipped" : "done"
+            const mark = state === "toggle" ? (was === "done" ? "open" : "done") : state
+            rows[line] = found[1] + (mark === "done" ? "x" : mark === "skipped" ? "-" : " ") + found[3] + found[4]
+            return JSON.stringify({ notes: rows.join("\n"), mark: mark, words: found[4] })
+        }
         // A date asked's card (`datedCard`): a letter read from its scan, a paper, an invoice.
         function datedCard(kind, key) {
             if (kind === "letter" && key === "caf-1")
@@ -1598,6 +1615,58 @@ Item {
             mock.taskSaves = ""
         }
 
+        // Regression (12 December 2026): a box ticked in a task's notes showed only once
+        // every store was read again and the plan made again. Its box changes within the
+        // frame, nothing waited for: the card's own copy of the notes as the tick leaves
+        // them; the tick goes to its writer with its mark and its words; no "Saving…"
+        // moves the card's lines while it is written; not written, it is said as a
+        // tick's, and the task read again from its file puts the box back.
+        function test_a_tick_in_the_notes_shows_within_one_frame() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            const notes = root.all(panel, c => c.drawn !== undefined && c.tickable === true && c.visible)[0]
+            verify(notes !== undefined, "its notes drawn, to tick")
+            verify(notes.drawn.indexOf("[ ] Health card") >= 0, notes.drawn)
+            mock.calls = []
+            notes.follow("sioul-check:1")
+            // No wait, no event handled since: the same frame.
+            verify(notes.drawn.indexOf("[x] Health card") >= 0, "ticked at once: " + notes.drawn)
+            const ticked = mock.calls.filter(c => c.what === "tickItem")
+            compare(ticked.length, 1, JSON.stringify(mock.calls))
+            compare([ticked[0].kind, ticked[0].key, ticked[0].line, ticked[0].state, ticked[0].words].join("|"), "task|t3|1|done|Health card")
+            compare(mock.calls.filter(c => c.what === "checkItem").length, 0, "never the window's thread's writer")
+            mock.taskSaves = JSON.stringify({ t3: { saving: true, settling: false, problem: "", failed: "", to: "", quiet: true } })
+            wait(20)
+            compare(root.all(panel, c => c.text === "task-saving" && c.visible).length, 0, "nothing said: the box shows it")
+            verify(notes.drawn.indexOf("[x] Health card") >= 0, "kept while it is written")
+            // Its cards told while its line is still busy: the card keeps the tick, read once the line ends.
+            mock.itemChanged("calendars", "t3")
+            verify(notes.drawn.indexOf("[x] Health card") >= 0, "not read over while it is written")
+            mock.taskSaves = JSON.stringify({ t3: { saving: false, settling: false, problem: "Refused.", failed: "check", to: "", quiet: false } })
+            wait(20)
+            compare(root.all(panel, c => c.text === mock.textWith("task-save-failed-check", "problem", "Refused.") && c.visible).length, 1, "said as a tick's")
+            verify(notes.drawn.indexOf("[ ] Health card") >= 0, "the box back as its file says: " + notes.drawn)
+            mock.taskSaves = ""
+        }
+
+        // A card made wide (its edge dragged, CardEdge.qml) keeps its notes at a line that
+        // reads, about 75 characters, the card itself as wide as it was made.
+        function test_the_notes_keep_a_readable_measure_in_a_wide_card() {
+            const host = createTemporaryObject(hostComponent, root, { width: 1600, height: 760 })
+            waitForRendering(host)
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const notes = root.all(host.taskPanel, c => c.drawn !== undefined && c.tickable === true && c.visible)[0]
+            verify(notes !== undefined)
+            verify(notes.measure > 200, "about 75 characters: " + notes.measure)
+            verify(notes.width > notes.measure, "the card wider than the measure: " + notes.width)
+            const text = root.all(notes, c => c.textFormat === TextEdit.RichText)[0]
+            verify(text !== undefined)
+            verify(text.width <= notes.measure + 0.5, text.width + " within " + notes.measure)
+        }
+
         // The row's circle reads as "mark done" (its tip, screen readers); a tick shows at once
         // while it is written, and a second click then sends nothing.
         function test_a_row_s_tick_shows_at_once_and_is_not_sent_twice() {
@@ -1624,6 +1693,24 @@ Item {
             mock.calls = []
             root.find(row, "taskRowRetry").clicked()
             compare(mock.calls.filter(c => c.what === "retryTaskSave").length, 1)
+            mock.taskSaves = ""
+        }
+
+        // A box of a task's notes being written (a quiet line) changes nothing on its row: no
+        // "Saving…" moves the list, its circle stays as it is and can be pressed; not written,
+        // the row says it as a tick's.
+        function test_a_row_says_nothing_while_its_notes_tick_is_written() {
+            const task = { uid: "quiet", title: "Pack for the trip", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: false, has_steps: false }
+            const row = createTemporaryObject(taskRowComponent, root, { task: task, width: 600 })
+            const circle = root.find(row, "taskRowCircle")
+            mock.taskSaves = JSON.stringify({ quiet: { saving: true, settling: false, problem: "", failed: "", to: "", quiet: true } })
+            wait(20)
+            verify(!row.saving, "nothing said for it")
+            compare(root.find(row, "taskRowSaving"), null, "no line made")
+            verify(circle.enabled && !row.done)
+            mock.taskSaves = JSON.stringify({ quiet: { saving: false, settling: false, problem: "Refused.", failed: "check", to: "", quiet: false } })
+            wait(20)
+            compare(root.find(row, "taskRowSaving").text, mock.textWith("task-save-failed-check", "problem", "Refused."))
             mock.taskSaves = ""
         }
 
@@ -2195,9 +2282,10 @@ Item {
             compare(bring.length, 1)
             bring[0].toggle()
             bring[0].toggled()
-            const ticked = mock.calls.filter(c => c.what === "checkItem")
+            const ticked = mock.calls.filter(c => c.what === "tickItem")
             compare(ticked.length, 1, JSON.stringify(mock.calls))
-            compare([ticked[0].kind, ticked[0].key, ticked[0].line, ticked[0].state].join(" "), "task prep 3 done")
+            compare([ticked[0].kind, ticked[0].key, ticked[0].line, ticked[0].state, ticked[0].words].join(" "), "task prep 3 done Carte Vitale")
+            verify(bring[0].checked, "the box shows the tick at once, nothing read again")
             verify(!root.find(card, "eventCardAnswer").visible, "no invitation in the mail")
             compare(root.find(card, "eventCardInvitation"), null, "no invitation to open: not made")
             // A meeting with others whose invitation is in the mail: Answer… shows, and sends
