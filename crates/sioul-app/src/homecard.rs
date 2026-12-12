@@ -872,7 +872,7 @@ fn porch_at(m: &Moment, input: &PorchInput, mode: &Mode, at: &Zoned) -> PorchMad
     let mut listed: Vec<(i64, Mail)> = shown
         .lanes
         .iter()
-        .filter(|l| !l.folded && !matches!(l.key.as_str(), "set-aside" | "review" | "hostile"))
+        .filter(|l| !l.folded && !matches!(l.key.as_str(), "set-aside" | "forged" | "review" | "hostile"))
         .flat_map(|l| l.items.iter())
         // Dismissed or settled on any device: gone from the card as from the Porch; read, listed as a mail card lists it, not bold.
         .filter(|i| !i.hidden && !i.spam && !matches!(input.states.of(&i.notice.id, sioul_core::notices::State::default()).mark, sioul_core::notices::Mark::Dismissed | sioul_core::notices::Mark::Done))
@@ -2248,7 +2248,7 @@ mod tests {
         club.card.message_id = Some("<rehearsal-1@example.org>".into());
         // Not shown on the card, even when the Porch would unfold them: set aside, waiting for your word on spam, hostile.
         let mut forged = sent_at("Bank <bank@bank.example>", "Your account", stamp("2026-10-05T09:50[Europe/Paris]"), false);
-        forged.lane = Lane::SetAside;
+        forged.lane = Lane::Forged;
         forged.priority = Priority::Above;
         let mut doubtful = sent_at("Offers <deals@shop.example>", "Big sale", stamp("2026-10-05T09:55[Europe/Paris]"), false);
         doubtful.lane = Lane::Review;

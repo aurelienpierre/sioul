@@ -967,7 +967,7 @@ fn folder_dir(path: &Path) -> Option<PathBuf> {
 pub fn mail_lines(ledger: &Ledger, rules: &[MailRule], items: &[Triaged], ignored: &BTreeSet<String>, words: &crate::words::Words) -> Vec<MailLine> {
     let recorded: BTreeSet<&str> = ledger.lines.iter().flat_map(|l| l.links.iter().map(String::as_str)).collect();
     let index = crate::moneyindex::Reader::new(rules, words);
-    let mut lines: Vec<MailLine> = items.iter().filter(|t| t.lane != Lane::SetAside && t.lane != Lane::Review).filter_map(|t| mail_line(rules, t, words, &index)).collect();
+    let mut lines: Vec<MailLine> = items.iter().filter(|t| !matches!(t.lane, Lane::SetAside | Lane::Forged | Lane::Review)).filter_map(|t| mail_line(rules, t, words, &index)).collect();
     lines.sort_by_key(|l| l.date);
     // A message without a Message-ID that an older Sioul keyed by its file
     // ("file:<path>"): the same message while its name's unique part is, or

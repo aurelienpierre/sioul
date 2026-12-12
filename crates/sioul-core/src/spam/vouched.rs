@@ -212,7 +212,7 @@ impl Dealings {
                         dealings.with(from, Dealing::NotSpam);
                     }
                     let kept = match folder.role {
-                        Role::Junk | Role::Trash | Role::Drafts | Role::Sent => false,
+                        Role::Junk | Role::Trash | Role::Drafts | Role::Sent | Role::Forged => false,
                         Role::Archive | Role::Other => true,
                         Role::Inbox | Role::All => flags.contains('S') || flags.contains('R') || flags.contains('F'),
                     };
