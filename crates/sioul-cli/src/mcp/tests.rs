@@ -2706,7 +2706,7 @@ fn the_agenda_gives_the_dates_asked_under_consent() {
     let kept_before = call(&mut server(), "agenda", json!({ "days": 7 }))["structuredContent"]["kept_from_agents"].as_u64().unwrap();
     write("dated-bus-card", TaskEdit { title: "Renew the bus card".into(), ..TaskEdit::default() });
     write("dated-zeugma", TaskEdit { title: "File the Zeugma return".into(), projects: vec!["taxes".into()], ..TaskEdit::default() });
-    // An errand by Sioul's own mark (errands-by-record): a category alone makes none.
+    // An errand by Sioul's own mark (errands-by-record): a category alone makes none; this home keeps the person's health closed.
     write("dated-ferngale", TaskEdit { title: "Renew the Ferngale prescription".into(), categories: vec!["santé".into()], errand: Some("renew".into()), ..TaskEdit::default() });
     let mut server = server();
     let answer = call(&mut server, "agenda", json!({ "days": 7 }));
