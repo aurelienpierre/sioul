@@ -2994,6 +2994,7 @@ filter-ui-not-now = Not now
 filter-from-search-left = A filter reads the mail that arrives in your inboxes: what the search said of folders, and of read, flagged or answered mail, is left out.
 ui-conversation = { $n } messages: show or fold the conversation
 link-made = Tied to “{ $title }”.
+link-already = Already tied to “{ $title }”.
 link-undone = The tie is undone.
 link-is-plan = This tie is a step or a wait: change it in the task.
 link-in-text = This link is written in the note's text: edit the note to take it out.
@@ -3078,6 +3079,8 @@ task-filters = { $n ->
     }
 task-filter-all = All kinds
 task-filter-any-category = Any category
+task-filter-vanished = The filter "{ $name }" no longer matched anything: every task is shown.
+task-filter-clear = Show every task
 chip-kind = Kind
 invoice-to = Invoice to
 invoice-title = Invoice No. { $number }

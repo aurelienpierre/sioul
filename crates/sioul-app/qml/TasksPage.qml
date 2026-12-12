@@ -404,7 +404,10 @@ Item {
                 PlainComboBox {
                     id: kindChoice
 
-                    readonly property var choices: [{ id: "", label: page.sioul.text("task-filter-all") }].concat(page.shown ? page.shown.kinds : [])
+                    // The kept kind is always among them, so the box shows what filters
+                    // (one source of truth: never "all" while a kept value still filters).
+                    readonly property var offered: page.shown ? page.shown.kinds : []
+                    readonly property var choices: [{ id: "", label: page.sioul.text("task-filter-all") }].concat(offered).concat(page.kindFilter !== "" && !offered.some(c => c.id === page.kindFilter) ? [{ id: page.kindFilter, label: page.kindFilter }] : [])
 
                     objectName: "taskKindFilter"
                     visible: !page.filtersFolded && !page.searching
@@ -418,10 +421,14 @@ Item {
                     onActivated: index => page.sioul.filterTasks(choices[index].id, page.categoryFilter)
                 }
                 PlainComboBox {
-                    readonly property var choices: [""].concat(page.shown ? page.shown.categories : [])
+                    // The kept category is always among them, even one on no open task, so the
+                    // box shows what filters (a kept "any" shown while a category hid every task,
+                    // 12 December 2026); shown whenever a category filters.
+                    readonly property var offered: page.shown ? page.shown.categories : []
+                    readonly property var choices: [""].concat(offered).concat(page.categoryFilter !== "" && !offered.some(c => c.toLowerCase() === page.categoryFilter.toLowerCase()) ? [page.categoryFilter] : [])
 
                     objectName: "taskCategoryFilter"
-                    visible: choices.length > 1 && !page.filtersFolded && !page.searching
+                    visible: (choices.length > 1 || page.categoryFilter !== "") && !page.filtersFolded && !page.searching
                     // As wide as its longest choice ("Toutes les catégories" was cut),
                     // within its line: on a phone, the line but the agendas' filter.
                     implicitContentWidthPolicy: ComboBox.WidestText
@@ -441,6 +448,17 @@ Item {
                     currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
                     Accessible.name: page.sioul.text("task-filter-assignee")
                     onActivated: index => page.sioul.filterTasksByAssignee(choices[index].id)
+                }
+                // A kind or a category filters: said, and cleared in one press, on a phone too,
+                // where the boxes fold behind Filters (a kept category hid every task with no
+                // sign of a filter, 12 December 2026).
+                Button {
+                    objectName: "taskFiltersClear"
+                    visible: (page.kindFilter !== "" || page.categoryFilter !== "") && !page.searching
+                    flat: true
+                    text: page.sioul.text("task-filter-clear")
+                    Accessible.name: text
+                    onClicked: page.sioul.filterTasks("", "")
                 }
                 // Which lists every view shows (several agendas): the agenda's one filter, its lists here;
                 // Search follows it too, as a full view.
