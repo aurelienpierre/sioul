@@ -487,13 +487,33 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     for uri in tied {
         tie_in_task(&mut edit, &world, &uri);
     }
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
     let uid = vdir::new_name();
-    let text = tasks::new_task(&edit, &uid, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+    let text = tasks::new_task(&edit, &uid, &zone, &now)?;
     let path = free_item(tasks::new_path(&list), || tasks::new_path(&list));
+    // Planned at a time (`at`): its time block, as the window's "Do at…" makes it (`items::plan_pin`),
+    // planned before anything is written; not given, the plan places it.
+    let pin = match super::items::at_asked(args)?.flatten() {
+        Some(at) => {
+            let start = super::items::time_asked(&at, &zone)?;
+            let mut task = tasks::task_of_text(&text, &zone).ok_or("The new task does not read.")?;
+            (task.key, task.list_id) = (path.display().to_string(), format!("{}/{}", list.account, list.id));
+            Some(super::items::plan_pin(s, &task, Some(start), super::items::block_minutes(args)?, None)?)
+        }
+        None => None,
+    };
     vdir::write_item(&path, &text)?;
+    let mut planned = serde_json::Value::Null;
+    let mut said = String::new();
+    if let Some(plan) = pin {
+        said = format!("\n{}", plan.said(&zone));
+        planned = json!({ "at": read::instant(plan.start), "end": read::instant(plan.end) });
+        plan.write(&path, &now)?;
+    }
     let uri = links::task_uri(&uid);
-    let text = format!("{}\n{}  [{uid}]  <{uri}>", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false }) })
+    let text = format!("{}\n{}  [{uid}]  <{uri}>{said}", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
+    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false, "planned": planned }) })
 }
 
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
