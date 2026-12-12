@@ -2338,6 +2338,7 @@ task-saving = Saving…
 # A change that could not be written, said on the task's row and card.
 task-save-failed = Not saved: { $problem }
 task-save-failed-done = Not marked as done: { $problem }
+task-save-failed-check = The tick was not saved, the box is back as it was: { $problem }
 task-save-try-again = Try again
 task-save-leave = Leave it
 task-save-failed-unknown = Something went wrong while saving.

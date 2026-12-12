@@ -71,6 +71,15 @@ pub(crate) fn heard(kind: Kind) -> Heard {
 
 /// The window listens, from its start: each kind said becomes what its views need.
 pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
+    // One item that only its own cards show (a box of a task's notes ticked,
+    // `changes::said_item`): those cards read it again (`item_changed`), and
+    // no list, plan or agenda is made again.
+    let cards = Mutex::new(qt.clone());
+    sioul_core::changes::listen_items(move |kind, uid| {
+        let Ok(qt) = cards.lock() else { return };
+        let (kind, uid) = (kind.id().to_string(), uid.to_string());
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().item_changed(cxx_qt_lib::QString::from(&kind), cxx_qt_lib::QString::from(&uid)));
+    });
     let (qt, shared) = (Mutex::new(qt.clone()), Arc::clone(shared));
     sioul_core::changes::listen(move |kind| {
         let heard = heard(kind);

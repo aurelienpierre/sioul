@@ -1090,6 +1090,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         publish(PlanShown { stamp, made_on, desk: Arc::clone(&desk), today: today_laid });
         // The tasks' writes this plan read: the rows and forms no longer hold them (`taskwrites`, review F1).
         crate::taskwrites::plan_read(stamp.written);
+        // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
+        forget_ticked(&shared, stamp.written);
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
         crate::agenda::show_agenda(&qt, &shared);
@@ -1982,17 +1984,159 @@ pub(crate) fn ticked_notes(notes: &str, line: usize, state: &str) -> Result<Stri
     sioul_core::checklist::ticked(notes, line, mark).map_err(|_| stale())
 }
 
-/// A task's checklist ticked (`ticked_notes`): its DESCRIPTION alone written.
-/// Returns what went wrong, else "".
-pub(crate) fn check_item(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize, state: &str) -> String {
+/// The notes as a tick on `line` leaves them (`ticked_notes`), for the card
+/// to show at once while the tick is written (`check_item`): {"notes",
+/// "mark", "words"}, the item's new mark and its words; {"error"} when that
+/// line is no item. Nothing is read or written: the window's thread may ask.
+pub(crate) fn ticked_json(notes: &str, line: usize, state: &str) -> String {
+    use sioul_core::checklist::{Mark, items, toggled};
+    let found = items(notes).into_iter().find(|i| i.line == line);
+    match (found, ticked_notes(notes, line, state)) {
+        (Some(item), Ok(after)) => {
+            let mark = if state == "toggle" { toggled(item.mark) } else { Mark::parse(state).unwrap_or(item.mark) };
+            serde_json::json!({ "notes": after, "mark": mark.id(), "words": item.text }).to_string()
+        }
+        (_, Err(problem)) => serde_json::json!({ "error": problem }).to_string(),
+        (None, Ok(_)) => serde_json::json!({ "error": tr().text("checklist-stale", None) }).to_string(),
+    }
+}
+
+/// A task's checklist ticked where it shows (its card's notes, an
+/// appointment's Bring): queued on the task's own line (`taskwrites`,
+/// `Order::Check`) and written off the window's thread (`check_said`), so
+/// that the card, which shows the tick at once, never waits for a disk, and
+/// a form's save and a tick never write the file at once. `words`: the
+/// item's words as shown ("" for whatever the line says). Returns what went
+/// wrong now, else "": what fails later is said on the task's line, Try
+/// again and Leave it beside it, and its card reads the file again.
+pub(crate) fn check_item(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize, state: &str, words: &str) -> String {
+    crate::taskwrites::check(qt, shared, uid, line, state, words, false);
+    String::new()
+}
+
+/// What a tick wrote (`check_written`): the item's words, its mark before and after.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Ticked {
+    pub words: String,
+    pub was: sioul_core::checklist::Mark,
+    pub now: sioul_core::checklist::Mark,
+}
+
+/// A box of a task's notes given `state` ("done", "open", "skipped" or
+/// "toggle"), over its file as it is now: its DESCRIPTION alone written
+/// (`tasks::apply`), never a copy read before. The item on `line` must still
+/// say `words` (when given): a list changed since the card showed it is said,
+/// nothing written. Only the task's cards show its notes, so the write says
+/// that item's word (`changes::for_its_cards`), never its kind's: no list,
+/// plan or agenda is made again for it, and the plan shown stays current
+/// (`restamp`). It takes no window: none of those views can be asked from
+/// here (the measure of 12 December 2026: a tick waited for a whole read of
+/// every store and a whole plan, `write` → `show_work`). None when the item
+/// says that mark already.
+pub(crate) fn check_written(shared: &Shared, uid: &str, line: usize, state: &str, words: &str) -> Result<Option<Ticked>, String> {
+    use sioul_core::checklist::{self, Mark};
+    let stale = || tr().text("checklist-stale", None);
+    // Where it is and whether it can be written, from what is known: never a read of every store for one tick.
+    let known = loaded_known(shared).and_then(|l| l.tasks.iter().find(|t| t.uid == uid).cloned());
+    let task = match known {
+        Some(task) => task,
+        None => find(shared, uid)?,
+    };
+    if task.read_only {
+        return Err(tr().text("task-read-only", None));
+    }
+    let path = Path::new(&task.key);
     let zone = sioul_core::zone::current();
-    let result = change(qt, shared, uid, |text| {
-        let task = tasks::task_of_text(text, &zone).ok_or_else(|| tr().text("task-gone", None))?;
-        let mut edit = TaskEdit::of(&task);
-        edit.notes = ticked_notes(&task.notes, line, state)?;
-        tasks::apply(text, &edit, &zone, &sioul_core::zone::now())
+    let current = crate::files::read_to_string(path).map_err(|e| e.to_string())?;
+    let now_task = tasks::task_of_text(&current, &zone).ok_or_else(|| tr().text("task-gone", None))?;
+    let item = checklist::items(&now_task.notes).into_iter().find(|i| i.line == line).filter(|i| words.is_empty() || i.text == words).ok_or_else(stale)?;
+    let to = if state == "toggle" { checklist::toggled(item.mark) } else { Mark::parse(state).ok_or_else(stale)? };
+    if to == item.mark {
+        return Ok(None);
+    }
+    let mut edit = TaskEdit::of(&now_task);
+    edit.notes = checklist::ticked(&now_task.notes, line, to).map_err(|_| stale())?;
+    let text = tasks::apply(&current, &edit, &zone, &sioul_core::zone::now())?;
+    if text != current {
+        let before = sioul_core::timeline::Stamp::now();
+        sioul_core::changes::for_its_cards(sioul_core::changes::Kind::Calendars, uid, || vdir::write_item(path, &text))?;
+        if let Ok(mut ticked) = shared.ticked.lock() {
+            ticked.insert(uid.to_string(), sioul_core::timeline::written());
+        }
+        restamp(before);
+        if let Some(account) = account_of(path) {
+            pim::nudge(shared, &account);
+        }
+    }
+    Ok(Some(Ticked { words: item.text, was: item.mark, now: to }))
+}
+
+/// `check_written` on the task's line (`taskwrites`), said with Undo as a
+/// note's tick is (`tick_note`): Undo gives the item its mark back through
+/// the same line, while it still says the same words, and says no Undo of
+/// its own (`back`).
+pub(crate) fn check_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize, state: &str, words: &str, back: bool) -> Result<String, String> {
+    use sioul_core::checklist::Mark;
+    let Some(ticked) = check_written(shared, uid, line, state, words)? else { return Ok(String::new()) };
+    if back {
+        return Ok(String::new());
+    }
+    let word = match ticked.now {
+        Mark::Done => "note-ticked-done",
+        Mark::Skipped => "note-ticked-skipped",
+        Mark::Open => "note-ticked-open",
+    };
+    let (uid, was, words) = (uid.to_string(), ticked.was, ticked.words.clone());
+    mail::offer_back(qt, shared, say(word, &[("item", ticked.words)]), move |qt, shared| {
+        crate::taskwrites::check(qt, shared, &uid, line, was.id(), &words, true);
+        String::new()
     });
-    result.err().unwrap_or_default()
+    Ok(String::new())
+}
+
+/// A write no plan reads (a box of a task's notes ticked, `check_written`):
+/// the plan shown, which nothing changed since it was read (its stamp is
+/// still `before`), stays current after it, so that the agenda and the cards
+/// go on reading it rather than every task again (`agenda::tasks_known`).
+/// What it holds of that task's notes is read from its file meanwhile
+/// (`fresher_notes`).
+fn restamp(before: sioul_core::timeline::Stamp) {
+    let now = sioul_core::timeline::Stamp::now();
+    #[cfg(not(test))]
+    restamp_in(&mut PLAN_SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner), before, now);
+    #[cfg(test)]
+    PLAN_SHOWN.with(|plan| restamp_in(&mut plan.borrow_mut(), before, now));
+}
+
+/// `kept`, the plan shown, stamped `now` when its stamp is still `before`:
+/// the same plan, its read and its today, current again; any other left as it is.
+fn restamp_in(kept: &mut Option<Arc<PlanShown>>, before: sioul_core::timeline::Stamp, now: sioul_core::timeline::Stamp) {
+    let Some(shown) = kept.as_ref().filter(|s| s.stamp == before) else { return };
+    let again = PlanShown { stamp: now, made_on: shown.made_on, desk: Arc::clone(&shown.desk), today: shown.today.clone() };
+    *kept = Some(Arc::new(again));
+}
+
+/// The tasks among `tasks` whose notes a tick wrote since they were read
+/// (`Shared::ticked`): their notes read again from their files, so that an
+/// appointment's Bring says what was ticked (`agenda::appointment_card`).
+pub(crate) fn fresher_notes(shared: &Shared, tasks: &mut [Task]) {
+    let ticked: BTreeSet<String> = shared.ticked.lock().map(|t| t.keys().cloned().collect()).unwrap_or_default();
+    if ticked.is_empty() {
+        return;
+    }
+    for task in tasks.iter_mut().filter(|t| ticked.contains(&t.uid)) {
+        if let Some(fresh) = from_its_file(task) {
+            task.notes = fresh.notes;
+        }
+    }
+}
+
+/// The ticks a plan's read holds (`Shared::ticked`), forgotten once that
+/// plan is published: `written`, the count of writes before its read.
+fn forget_ticked(shared: &Shared, written: u64) {
+    if let Ok(mut ticked) = shared.ticked.lock() {
+        ticked.retain(|_, at| *at > written);
+    }
 }
 
 /// Notes that the task's list would cut (Google Tasks keeps 8,192 characters): said before anything is written.
@@ -3627,6 +3771,106 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A task with a list to tick in its notes, in a list of its own: the
+    /// list, its UID and its notes.
+    fn ticking_task(list: &str, uid: &str) -> (Collection, String, String) {
+        let calendar = sioul_core::vdir::create(Kind::Calendars, sioul_core::vdir::LOCAL, list, None, &["VTODO"]).unwrap();
+        let notes = "Before leaving:\n- [ ] Passport\n- [ ] Tickets".to_string();
+        let edit = TaskEdit { title: "Pack for the trip".into(), notes: notes.clone(), ..TaskEdit::default() };
+        let text = tasks::new_task(&edit, uid, &TimeZone::system(), &Zoned::now()).unwrap();
+        vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), &text).unwrap();
+        (calendar, uid.to_string(), notes)
+    }
+
+    /// The line of the item saying `words` in `notes`.
+    fn item_line(notes: &str, words: &str) -> usize {
+        sioul_core::checklist::items(notes).into_iter().find(|i| i.text == words).unwrap().line
+    }
+
+    /// Regression (the task card, 12 December 2026): a box ticked in a
+    /// task's notes showed only once every store was read again and the plan
+    /// made again (`write` → `show_work`), about 0.6 s and more on a real
+    /// profile, and more while another run went on. Now the card shows the
+    /// notes as the tick leaves them at once, from what it shows, reading and
+    /// writing nothing (`ticked_json`); the tick is then written over the file
+    /// as it is, its notes' line alone; the same mark again writes nothing,
+    /// and a list changed since it was shown is said, nothing written.
+    #[test]
+    fn a_tick_in_the_preview_shows_at_once_and_is_saved() {
+        use sioul_core::checklist::Mark;
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let (calendar, uid, notes) = ticking_task("Tick preview", "tick-preview");
+        let passport = item_line(&notes, "Passport");
+        let file = calendar.dir.join(format!("{uid}.ics"));
+        let on_disk = std::fs::read_to_string(&file).unwrap();
+        // At once: the notes as the tick leaves them, its mark and words; nothing read or written.
+        let loads = LOADS.with(std::cell::Cell::get);
+        let shown: serde_json::Value = serde_json::from_str(&ticked_json(&notes, passport, "toggle")).unwrap();
+        assert_eq!((shown["mark"].as_str(), shown["words"].as_str()), (Some("done"), Some("Passport")), "{shown}");
+        assert_eq!(shown["notes"].as_str(), Some("Before leaving:\n- [x] Passport\n- [ ] Tickets"), "{shown}");
+        assert_eq!(LOADS.with(std::cell::Cell::get), loads, "nothing read to show it");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), on_disk, "nothing written to show it");
+        let not_an_item: serde_json::Value = serde_json::from_str(&ticked_json(&notes, 0, "toggle")).unwrap();
+        assert!(not_an_item["error"].is_string(), "{not_an_item}");
+        // Then saved, over the file as it is: its notes' line, nothing else of the task.
+        let ticked = check_written(&shared, &uid, passport, "done", "Passport").unwrap().unwrap();
+        assert_eq!((ticked.was, ticked.now, ticked.words.as_str()), (Mark::Open, Mark::Done, "Passport"));
+        let written = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(tasks::task_of_text(&written, &TimeZone::system()).unwrap().notes, shown["notes"].as_str().unwrap());
+        let after = lines::unfold(&written);
+        let changed: Vec<String> = lines::unfold(&on_disk).into_iter().filter(|l| !after.contains(l)).map(|l| lines::name(&l)).collect();
+        assert!(changed.contains(&"DESCRIPTION".to_string()) && changed.iter().all(|n| ["DESCRIPTION", "DTSTAMP", "LAST-MODIFIED"].contains(&n.as_str())), "{changed:?}");
+        // The same mark again: nothing written. Its words changed since it was shown: said, nothing written.
+        assert_eq!(check_written(&shared, &uid, passport, "done", "Passport"), Ok(None));
+        assert_eq!(check_written(&shared, &uid, passport, "open", "Visa"), Err(tr().text("checklist-stale", None)));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// Regression (the task card, 12 December 2026): a tick remakes only
+    /// what shows that task's notes. Its write says that one item
+    /// (`changes::said_item`: the window's `item_changed`, which its cards
+    /// hear), never its kind, which made the tasks, the plan and the agenda
+    /// again; nothing is read again; the plan shown stays current when
+    /// nothing else was written (`restamp_in`); and an appointment's Bring,
+    /// which reads the plan's read, reads that task's notes from its file
+    /// until a plan read after the tick is published.
+    #[test]
+    fn a_tick_remakes_only_the_task_s_own_models() {
+        use sioul_core::changes::Kind as Said;
+        use sioul_core::timeline::Stamp;
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let (calendar, uid, notes) = ticking_task("Tick models", "tick-models");
+        let tickets = item_line(&notes, "Tickets");
+        publish_now(&shared);
+        let loads = LOADS.with(std::cell::Cell::get);
+        let (written, kinds, items) = sioul_core::changes::heard_items(|| check_written(&shared, &uid, tickets, "done", "Tickets"));
+        assert!(written.unwrap().is_some());
+        assert_eq!(kinds, [], "no kind said: no list, plan or agenda made again");
+        assert_eq!(items, [(Said::Calendars, uid.clone())], "its own cards told");
+        assert_eq!(LOADS.with(std::cell::Cell::get), loads, "no store read again for a tick");
+        // The plan's read still holds the notes before the tick; what shows them from it reads the file.
+        let plan = plan_shown().unwrap();
+        let mut from_plan: Vec<Task> = plan.loaded().tasks.iter().filter(|t| t.uid == uid).cloned().collect();
+        assert_eq!(from_plan.len(), 1);
+        assert!(from_plan[0].notes.contains("- [ ] Tickets"), "{}", from_plan[0].notes);
+        fresher_notes(&shared, &mut from_plan);
+        assert!(from_plan[0].notes.contains("- [x] Tickets"), "{}", from_plan[0].notes);
+        // The plan shown, unchanged but for the tick, stays current; one older than another write does not.
+        let (before, now) = (Stamp { written: 7, folders: 1 }, Stamp { written: 8, folders: 2 });
+        let mut kept = Some(Arc::new(PlanShown { stamp: before, made_on: plan.made_on, desk: Arc::clone(&plan.desk), today: plan.today.clone() }));
+        restamp_in(&mut kept, before, now);
+        assert!(kept.as_ref().is_some_and(|k| k.stamp == now && Arc::ptr_eq(&k.desk, &plan.desk)), "the same plan, current again");
+        restamp_in(&mut kept, before, Stamp { written: 9, folders: 3 });
+        assert!(kept.as_ref().is_some_and(|k| k.stamp == now), "older than another write: left as it is");
+        // A plan read after the tick holds it: forgotten.
+        forget_ticked(&shared, sioul_core::timeline::written());
+        assert!(shared.ticked.lock().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
 
     /// The agenda's zoom (an hour's height) is kept on this device with the
     /// pages' other state: read again as written, forgotten at 0, and a

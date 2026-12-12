@@ -2369,6 +2369,7 @@ task-saving = Enregistrement…
 # Un changement qui n’a pas pu s’écrire, dit sur la ligne et la fiche de la tâche.
 task-save-failed = Pas enregistré : { $problem }
 task-save-failed-done = Pas marquée comme faite : { $problem }
+task-save-failed-check = La coche n’a pas été enregistrée, la case est revenue comme avant : { $problem }
 task-save-try-again = Réessayer
 task-save-leave = Laisser
 task-save-failed-unknown = Quelque chose s’est mal passé à l’enregistrement.

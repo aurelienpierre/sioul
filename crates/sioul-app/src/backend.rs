@@ -699,8 +699,24 @@ pub mod qobject {
         /// An item of a checklist ticked, by its line in the notes: of a task
         /// (`kind` "task", `key` its UID) or an event ("event", its file);
         /// `state` "toggle", "done", "open" or "skipped". Returns what went wrong, else "".
+        /// A task's is written off the window's thread (`tick_item`).
         #[qinvokable]
         fn check_item(self: Pin<&mut Sioul>, kind: &QString, key: &QString, line: i32, state: &QString) -> QString;
+
+        /// The notes as a tick on `line` leaves them, for a card to show at
+        /// once (`work::ticked_json`): {"notes", "mark", "words"}, or {"error"}.
+        /// Nothing read or written.
+        #[qinvokable]
+        fn ticked_notes(self: &Sioul, notes: &QString, line: i32, state: &QString) -> QString;
+
+        /// An item of a task's checklist given `state` ("done", "open",
+        /// "skipped", "toggle"), its words as the card showed them (`words`):
+        /// queued on the task's line and written off the window's thread,
+        /// with Undo (`work::check_item`); `item_changed` then has its cards
+        /// read it again, and no list, plan or agenda is made again. An
+        /// event's ("event", its file) as `check_item`. Returns what went wrong now, else "".
+        #[qinvokable]
+        fn tick_item(self: Pin<&mut Sioul>, kind: &QString, key: &QString, line: i32, state: &QString, words: &QString) -> QString;
 
         /// Sends after ten seconds to undo; returns what stops it now, else "".
         #[qinvokable]
@@ -3979,6 +3995,13 @@ pub mod qobject {
         #[qsignal]
         fn task_done(self: Pin<&mut Sioul>, uid: QString);
 
+        /// One item changed that only its own cards show (a box of a
+        /// task's notes ticked, `changes::said_item`): `kind` its kind's id
+        /// ("calendars"), `key` its UID. The cards showing it read it again;
+        /// no list, plan or agenda is made again.
+        #[qsignal]
+        fn item_changed(self: Pin<&mut Sioul>, kind: QString, key: QString);
+
         /// Your other devices' changes written here by the sharing: the stores
         /// written, one per line ("data/time/", "state/health-state.toml"…), for
         /// the pages that show them to read again.
@@ -4365,6 +4388,12 @@ pub(crate) struct Shared {
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
+    /// The tasks whose notes a tick wrote since the plan shown read them
+    /// (`work::check_written`), with the count of writes then
+    /// (`timeline::written`): what shows their notes from that read reads
+    /// them from their files (`work::fresher_notes`); forgotten once a plan
+    /// read after them is published.
+    pub(crate) ticked: Mutex<BTreeMap<String, u64>>,
     /// The tie index of that reading (`ties::Built`), made on a worker thread
     /// the first time a page asks (`work::ties_made`); dropped when what it
     /// reads beyond it changes (persons, papers, letters, money, agendas,
@@ -7358,9 +7387,18 @@ impl qobject::Sioul {
     }
 
     fn check_item(self: Pin<&mut Self>, kind: &QString, key: &QString, line: i32, state: &QString) -> QString {
-        let (key, state) = (key.to_string(), state.to_string());
+        self.tick_item(kind, key, line, state, &QString::default())
+    }
+
+    fn ticked_notes(&self, notes: &QString, line: i32, state: &QString) -> QString {
+        let Ok(line) = usize::try_from(line) else { return QString::from(&serde_json::json!({ "error": tr().text("checklist-stale", None) }).to_string()) };
+        QString::from(&work::ticked_json(&notes.to_string(), line, &state.to_string()))
+    }
+
+    fn tick_item(self: Pin<&mut Self>, kind: &QString, key: &QString, line: i32, state: &QString, words: &QString) -> QString {
+        let (key, state, words) = (key.to_string(), state.to_string(), words.to_string());
         let Ok(line) = usize::try_from(line) else { return QString::from(&tr().text("checklist-stale", None)) };
-        QString::from(&if kind.to_string() == "event" { pim::check_event_item(&self.qt_thread(), &self.shared(), &key, line, &state) } else { work::check_item(&self.qt_thread(), &self.shared(), &key, line, &state) })
+        QString::from(&if kind.to_string() == "event" { pim::check_event_item(&self.qt_thread(), &self.shared(), &key, line, &state) } else { work::check_item(&self.qt_thread(), &self.shared(), &key, line, &state, &words) })
     }
 
     fn send(self: Pin<&mut Self>, id: &QString) -> QString {

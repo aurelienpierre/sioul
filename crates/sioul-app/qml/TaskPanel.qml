@@ -334,6 +334,27 @@ Panel {
             panel.reload()
     }
 
+    // A box of its notes ticked (docs/tasks.md, "Checklists"): shown at once, its
+    // notes as the tick leaves them in the card's own copy, then written off the
+    // window's thread on the task's own line (`tickItem`), said with Undo. Only
+    // its cards read it again once written (`onItemChanged`): no list, plan or
+    // agenda is made again for it. Not written: the task read again from its
+    // file puts the box back, and the line under its title says why.
+    function tick(line, state) {
+        if (!panel.detail || !panel.canEdit || panel.fresh)
+            return
+        const after = JSON.parse(panel.sioul.tickedNotes(panel.detail.edit.notes, line, state) || "{}")
+        if (after.error !== undefined || after.notes === undefined) {
+            error.text = after.error || ""
+            return
+        }
+        panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { notes: after.notes }) })
+        // A form's save after it writes only what the form changed: never these notes back.
+        if (panel.readEdit)
+            panel.readEdit = Object.assign({}, panel.readEdit, { notes: after.notes })
+        error.text = panel.sioul.tickItem("task", panel.uid, line, after.mark, after.words)
+    }
+
     // Saves the form with one field changed; a task not made or not read yet keeps it in its form.
     function change(field, value) {
         if (!panel.detail || !panel.canEdit)
@@ -612,6 +633,11 @@ Panel {
         target: panel.sioul
         function onTasksChanged() {
             panel.reload()
+        }
+        // Only this task's cards changed (a box of its notes ticked, here or elsewhere).
+        function onItemChanged(kind, key) {
+            if (key === panel.uid)
+                panel.reload()
         }
     }
 
@@ -1307,7 +1333,8 @@ Panel {
             // Its change being written, said calmly; one that failed, with Try again and Leave it.
             Flow {
                 objectName: "taskSaving"
-                visible: panel.save !== null && (panel.saving || panel.save.problem !== "")
+                // A tick of its notes being written says nothing: its box shows it (`quiet`).
+                visible: panel.save !== null && ((panel.saving && panel.save.quiet !== true) || panel.save.problem !== "")
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -1319,7 +1346,7 @@ Panel {
                     width: Math.min(implicitWidth, parent.width)
                     height: panelRetry.visible ? panelRetry.height : implicitHeight
                     verticalAlignment: Text.AlignVCenter
-                    text: panel.save === null ? "" : panel.saving ? panel.sioul.text("task-saving") : panel.sioul.textWith(panel.save.failed === "done" ? "task-save-failed-done" : "task-save-failed", "problem", panel.save.problem)
+                    text: panel.save === null ? "" : panel.saving ? panel.sioul.text("task-saving") : panel.sioul.textWith(panel.save.failed === "done" ? "task-save-failed-done" : panel.save.failed === "check" ? "task-save-failed-check" : "task-save-failed", "problem", panel.save.problem)
                     wrapMode: TextEdit.Wrap
                     color: panel.save !== null && !panel.saving ? panel.theme.warm : panel.theme.muted
                 }
@@ -1602,7 +1629,7 @@ Panel {
                 converts: panel.canEdit && !panel.fresh
                 // Never a step of a step where its list keeps one level (Google Tasks: "steps" among what it loses).
                 steps: panel.canEdit && !panel.fresh && !(panel.detail && panel.detail.limited && panel.detail.limited.indexOf("steps") >= 0)
-                onCheck: (line, state) => error.text = panel.sioul.checkItem("task", panel.uid, line, state)
+                onCheck: (line, state) => panel.tick(line, state)
                 onConvert: (line, to) => error.text = panel.sioul.convertItem("task", panel.uid, line, to)
             }
 
