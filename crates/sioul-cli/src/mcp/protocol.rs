@@ -121,6 +121,11 @@ impl Server {
             // said, never read as Sioul's defaults, which would give the agent another person's
             // Sioul (every setting at its default, things outside projects among them).
             Err(_) if matches!(crate::files::try_exists(&self.config_path), Ok(false)) => Config::default(),
+            // The sealed store's key not had (a locked keyring, a key missing): a plain refusal
+            // that says where the key is, as the tools that open the store say it.
+            Err(e) if e.contains(&sioul_core::sealed::Error::NotOpen.to_string()) => {
+                return Err("Sioul's store on this computer is not open: its key, kept in the system's keyring, was not had (the keyring locked, or the key missing). The person can unlock the keyring or open Sioul, then ask again.".into());
+            }
             Err(e) => return Err(format!("Sioul's configuration cannot be read; the person can mend it: {e}")),
         };
         let mut config = config;
