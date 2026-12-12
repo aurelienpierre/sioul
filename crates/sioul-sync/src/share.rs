@@ -15513,6 +15513,10 @@ mod move_tests;
 mod clients_tests;
 
 #[cfg(test)]
+#[path = "share_audit_tests.rs"]
+mod audit_tests;
+
+#[cfg(test)]
 mod probe {
     /// What a copy of real folders holds, in counts: `SIOUL_SHARE_PROBE=<dir with config, data, state>`.
     #[test]
