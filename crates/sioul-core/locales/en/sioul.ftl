@@ -384,6 +384,17 @@ ui-copied = Copied.
 person-copy-name = Copy the name
 person-copy-address = Copy the address
 person-copy-both = Copy “{ $both }”
+copy-selection = Copy the selection
+copy-as-written = Copy as written
+copy-international = Copy in the international format, { $number }
+copy-one-line = Copy on one line
+copy-block = Copy as a block of lines
+copy-keys-help = A right click, a long press or the menu key opens its menu of copies.
+copy-email = Copy the email address
+copy-phone = Copy the phone number
+copy-link = Copy the link
+copy-postal = Copy the postal address
+copy-reference = Copy the reference
 people-more = { $n ->
         [one] Everyone, with one more person
        *[other] Everyone, with { $count } more people

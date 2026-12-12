@@ -885,6 +885,8 @@ Panel {
                                 address: reader.sender.address
                                 text: reader.sender.address
                                 color: reader.item ? reader.trustColor(reader.item.trust_level) : reader.theme.muted
+                                // The size it had before CopyText gave labels' 15.
+                                font.pixelSize: 13
                             }
                             Item {
                                 visible: reader.sender.name === ""

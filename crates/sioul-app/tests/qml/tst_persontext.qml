@@ -29,6 +29,7 @@ Item {
         id: mock
 
         property var copied: []
+        property string status: ""
 
         function text(id) {
             return id
@@ -93,12 +94,7 @@ Item {
 
         // The menu of copies a person made at its first right click.
         function menuOf(person) {
-            for (let i = 0; i < person.children.length; ++i) {
-                const child = person.children[i]
-                if (child.item && child.item.count !== undefined)
-                    return child.item
-            }
-            return null
+            return person.menu
         }
 
         function entry(menu, name) {
