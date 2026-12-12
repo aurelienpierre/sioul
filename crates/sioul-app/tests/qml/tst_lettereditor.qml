@@ -249,6 +249,20 @@ Item {
             const before = mock.composed.length
             editor.setField("subject", "Autre")
             compare(mock.composed.length, before)
+            // Written again from the sent one: a new draft, the same subject and body, no id.
+            editor.copyLetter()
+            compare(editor.letterId, "")
+            verify(!editor.frozen && editor.dirty)
+            compare(editor.fields.to_name, "Caisse des eaux du Val")
+            compare(editor.body, "Je résilie.")
+            editor.close()
+            tryVerify(() => mock.saved.length === 2 && mock.saved[1].id === "")
+        }
+
+        function test_back_to_draft() {
+            mock.state = "sent"
+            editor.openLetter("l1")
+            tryVerify(() => editor.opened && editor.frozen)
             findChild(editor.header, "letterBackToDraft").clicked()
             tryVerify(() => !editor.frozen)
         }

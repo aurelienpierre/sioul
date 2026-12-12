@@ -13951,6 +13951,7 @@ letter-editor-more = Plus
 letter-editor-la-poste = Envoyer par La Poste en ligne
 letter-editor-open-folder = Ouvrir le dossier
 letter-editor-open-pdf = Ouvrir le PDF
+letter-editor-copy = Réécrire à partir de celle-ci
 letter-editor-close = Fermer
 letter-editor-write = Écrire
 letter-editor-page = Page

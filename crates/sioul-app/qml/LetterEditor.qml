@@ -82,16 +82,27 @@ SafeDialog {
         editor.open()
     }
 
-    // A new letter, its recipient's fields given or none.
-    function newLetter(given, folder) {
+    // A new letter, its fields given or none, its body given or empty.
+    function newLetter(given, folder, body) {
         editor.letterId = ""
         editor.letterState = "draft"
         editor.pdf = ""
         editor.folder = folder || ""
         editor.problem = ""
-        editor.load(editor.sioul.letterCompose("", JSON.stringify(given || {}), ""))
+        editor.load(editor.sioul.letterCompose("", JSON.stringify(given || {}), body || ""))
         editor.dirty = true
         editor.open()
+    }
+
+    // "Write again from this one": a new draft with the same header and body; this one kept as it is.
+    function copyLetter() {
+        if (!editor.save())
+            return
+        const fields = Object.assign({}, editor.fields)
+        delete fields.id
+        delete fields.date
+        editor.saved(editor.letterId)
+        editor.newLetter(fields, "", editor.body)
     }
 
     function load(text) {
@@ -349,6 +360,11 @@ SafeDialog {
                             enabled: editor.pdf !== ""
                             text: editor.sioul.text("letter-editor-open-folder")
                             onTriggered: editor.openFolder()
+                        }
+                        MenuItem {
+                            objectName: "letterCopy"
+                            text: editor.sioul.text("letter-editor-copy")
+                            onTriggered: editor.copyLetter()
                         }
                     }
                 }
