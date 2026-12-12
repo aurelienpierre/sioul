@@ -186,6 +186,80 @@ pub struct Link {
     pub rel: String,
 }
 
+/// Someone a task is assigned to: an ATTENDEE line of a task that names no
+/// ORGANIZER (RFC 5545 §3.8.4.1), so that no server sends an invitation
+/// (RFC 6638 §3.1), written with `SCHEDULE-AGENT=CLIENT` (§7.1) besides;
+/// their card in its DIR parameter (§3.2.6) as `urn:uuid:<card's UID>`
+/// (`assignee_line`, docs/tasks.md). Never a guest: such a task is no
+/// meeting with others (`agenda::meeting_with_others`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Assignee {
+    /// The name shown (CN).
+    #[serde(default)]
+    pub name: String,
+    /// Their mail address, without `mailto:`, in lower case; "" for none.
+    #[serde(default)]
+    pub address: String,
+    /// Their card: `sioul:contact/<UID>` or `urn:uuid:<UID>` (either names
+    /// one card, `contacts::same_card`); "" for none.
+    #[serde(default)]
+    pub contact: String,
+}
+
+impl Assignee {
+    /// Whether two are one person: the same address, or the same card.
+    pub fn same(&self, other: &Assignee) -> bool {
+        (!self.address.is_empty() && self.address.eq_ignore_ascii_case(&other.address))
+            || (!self.contact.is_empty() && !other.contact.is_empty() && (self.contact == other.contact || crate::contacts::same_card(&self.contact, &other.contact)))
+    }
+
+    /// Trimmed, the address in lower case without its scheme.
+    fn tidy(&self) -> Assignee {
+        let address = self.address.trim();
+        let address = if address.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("mailto:")) { &address[7..] } else { address };
+        Assignee { name: self.name.trim().to_string(), address: address.trim().to_lowercase(), contact: self.contact.trim().to_string() }
+    }
+}
+
+/// `ATTENDEE;CN=<name>;DIR="urn:uuid:<UID>";SCHEDULE-AGENT=CLIENT:mailto:<address>`;
+/// a card without an address takes its `urn:uuid:` as the value. None for
+/// someone with neither.
+pub fn assignee_line(who: &Assignee) -> Option<String> {
+    let who = who.tidy();
+    let card = crate::contacts::altrep_of(&who.contact);
+    let value = if !who.address.is_empty() {
+        format!("mailto:{}", one_line(&who.address))
+    } else if !card.is_empty() {
+        one_line(&card)
+    } else {
+        return None;
+    };
+    let name = if who.name.is_empty() { String::new() } else { format!(";CN={}", lines::param_value(&who.name)) };
+    let dir = if card.is_empty() { String::new() } else { format!(";DIR=\"{}\"", one_line(&card).replace('"', "%22")) };
+    Some(format!("ATTENDEE{name}{dir};SCHEDULE-AGENT=CLIENT:{value}"))
+}
+
+/// An ATTENDEE line read as an assignee: its card from DIR, or from its
+/// value when that is a URN; its address from a `mailto:` value.
+fn assignee_of(line: &str) -> Assignee {
+    let value = lines::value(line).trim().to_string();
+    let mail = value.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("mailto:"));
+    let address = if mail { value[7..].trim().to_lowercase() } else { String::new() };
+    let dir = lines::param(line, "DIR").unwrap_or_default().trim().trim_matches('"').to_string();
+    let contact = if !dir.is_empty() { dir } else if value.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("urn:")) { value } else { String::new() };
+    Assignee { name: lines::param(line, "CN").unwrap_or_default().trim().to_string(), address, contact }
+}
+
+/// One per person (`Assignee::same`), the first kept; nobody without an address or a card.
+fn unique_assignees(list: &[Assignee]) -> Vec<Assignee> {
+    list.iter().map(Assignee::tidy).filter(|a| !a.address.is_empty() || !a.contact.is_empty()).fold(Vec::new(), |mut out: Vec<Assignee>, a| {
+        if !out.iter().any(|o| o.same(&a)) {
+            out.push(a);
+        }
+        out
+    })
+}
+
 /// Someone a task involves (CONTACT, RFC 5545 §3.8.4.2): a name, and where their card is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ContactRef {
@@ -328,6 +402,9 @@ pub struct Task {
     pub relations: Vec<Relation>,
     pub links: Vec<Link>,
     pub contacts: Vec<ContactRef>,
+    /// Whom it is assigned to (`Assignee`): its ATTENDEE lines when it
+    /// names no ORGANIZER; none for someone's scheduled task.
+    pub assigned_to: Vec<Assignee>,
     /// Its projects (REFID).
     pub projects: Vec<String>,
     /// "daily", "weekly", "monthly", "yearly" when it comes back; "" otherwise.
@@ -764,6 +841,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
     let (mut duration, mut stamp, mut start_line, mut has_status) = (None, 0, None, false);
     let mut kept_start: Option<String> = None;
     let mut felt: Vec<(String, Option<Date>, String)> = Vec::new();
+    let (mut attendees, mut organized): (Vec<Assignee>, bool) = (Vec::new(), false);
     for i in own_lines(&source, &range) {
         let line = &source[i];
         let value = lines::value(line);
@@ -833,6 +911,8 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 }
             }
             "CONTACT" => task.contacts.push(contact(line)),
+            "ATTENDEE" => attendees.push(assignee_of(line)),
+            "ORGANIZER" => organized = true,
             "REFID" => {
                 let project = lines::unescape(value.trim());
                 if !task.projects.contains(&project) {
@@ -878,6 +958,10 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
         task.start = kept;
     }
     task.felt = crate::demands::felt_of(&felt);
+    // Someone's scheduled task (an organizer beside them) has guests, not assignees.
+    if !organized {
+        task.assigned_to = unique_assignees(&attendees);
+    }
     task.supplies = crate::supplies::merged(std::mem::take(&mut task.supplies));
     task.supplies_used = crate::supplies::merged(std::mem::take(&mut task.supplies_used));
     // DURATION with DTSTART stands for DUE (RFC 5545 §3.6.2).
@@ -963,6 +1047,9 @@ pub struct TaskEdit {
     pub links: Vec<Link>,
     #[serde(default)]
     pub contacts: Vec<ContactRef>,
+    /// Whom it is assigned to (`Assignee`, ATTENDEE lines without an organizer).
+    #[serde(default)]
+    pub assigned_to: Vec<Assignee>,
     /// Its projects, by id (REFID); `cases`, the name before, reads too.
     #[serde(default, alias = "cases")]
     pub projects: Vec<String>,
@@ -1063,6 +1150,7 @@ impl TaskEdit {
             waits_for: task.depends_on().map(|r| r.uid.clone()).collect(),
             links: task.links.clone(),
             contacts: task.contacts.clone(),
+            assigned_to: task.assigned_to.clone(),
             projects: task.projects.clone(),
             repeat: task.repeat.clone(),
             wait_gaps: BTreeMap::new(),
@@ -1111,6 +1199,7 @@ impl TaskEdit {
                 }
                 out
             }),
+            assigned_to: unique_assignees(&self.assigned_to),
             projects: unique(self.projects.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty())),
             repeat: self.repeat.trim().to_lowercase(),
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
@@ -1482,6 +1571,7 @@ pub fn new_task(edit: &TaskEdit, uid: &str, zone: &TimeZone, now: &Zoned) -> Res
     out.extend(edit.waits_for.iter().filter(|u| edit.gap_of(u) == 0).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
     out.extend(edit.links.iter().map(link_line));
     out.extend(edit.contacts.iter().map(contact_line));
+    out.extend(unique_assignees(&edit.assigned_to).iter().filter_map(assignee_line));
     out.extend(edit.projects.iter().map(|c| project_line(c)));
     out.extend(["END:VTODO".to_string(), "END:VCALENDAR".to_string()]);
     Ok(lines::fold(&out))
@@ -1566,6 +1656,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     added.extend(edit.links.iter().filter(|l| !old.links.contains(l)).map(link_line));
     // One card named either way is one contact (`ContactRef::same`): its line kept, never written twice.
     added.extend(edit.contacts.iter().filter(|c| !old.contacts.iter().any(|o| o.same(c))).map(contact_line));
+    // Someone assigned already keeps their line as written (another client's parameters stay).
+    added.extend(edit.assigned_to.iter().filter(|a| !old.assigned_to.iter().any(|o| o.same(a))).filter_map(assignee_line));
     added.extend(edit.projects.iter().filter(|c| !old.projects.contains(c)).map(|c| project_line(c)));
     if let Some(used) = &used {
         added.extend(used.iter().cloned());
@@ -1587,6 +1679,11 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 let written = contact(line);
                 edit.contacts.iter().any(|c| c.same(&written))
             }
+            // Someone's scheduled task keeps its guests (no assignees read there); else the form's people.
+            "ATTENDEE" => (before.assigned_to.is_empty() && old.assigned_to == edit.assigned_to) || {
+                let written = assignee_of(line);
+                edit.assigned_to.iter().any(|a| a.same(&written))
+            },
             "REFID" => edit.projects.contains(&lines::unescape(lines::value(line).trim())),
             // Only Sioul's own concepts, the kind and the office hours, are written again; others stay.
             "CONCEPT" => {
@@ -2066,6 +2163,58 @@ mod tests {
     /// form in its place, its other parameters kept, one line per card. The
     /// form, an agent or a tie naming the card in the other form changes
     /// nothing of it.
+    /// Whom a task is assigned to travels as ATTENDEE lines without an
+    /// organizer, each with its card in DIR and SCHEDULE-AGENT=CLIENT, and
+    /// reads back the same; such a task is never a meeting with others.
+    #[test]
+    fn assigned_to_round_trips_as_attendees_without_an_organizer() {
+        let zone = paris();
+        let alex = Assignee { name: "Alex Martin".into(), address: "Alex@Example.org".into(), contact: "sioul:contact/alex-1".into() };
+        let sam = Assignee { name: "Sam".into(), address: String::new(), contact: "sioul:contact/sam-2".into() };
+        let edit = TaskEdit { title: "Water the plants".into(), assigned_to: vec![alex.clone(), sam.clone(), alex.clone()], ..TaskEdit::default() };
+        let text = new_task(&edit, "plants-1", &zone, &now()).unwrap();
+        let unfolded = lines::unfold(&text);
+        assert!(unfolded.iter().any(|l| l == "ATTENDEE;CN=Alex Martin;DIR=\"urn:uuid:alex-1\";SCHEDULE-AGENT=CLIENT:mailto:alex@example.org"), "{text}");
+        assert!(unfolded.iter().any(|l| l == "ATTENDEE;CN=Sam;DIR=\"urn:uuid:sam-2\";SCHEDULE-AGENT=CLIENT:urn:uuid:sam-2"), "a card without an address: {text}");
+        assert_eq!(unfolded.iter().filter(|l| lines::name(l) == "ATTENDEE").count(), 2, "one line per person");
+        assert!(!text.contains("ORGANIZER"), "no organizer, so no invitation: {text}");
+        let task = task_of_text(&text, &zone).unwrap();
+        assert_eq!(task.assigned_to.len(), 2);
+        assert!(task.assigned_to[0].same(&alex) && task.assigned_to[0].address == "alex@example.org" && task.assigned_to[0].name == "Alex Martin");
+        assert!(crate::contacts::same_card(&task.assigned_to[1].contact, &sam.contact) && task.assigned_to[1].address.is_empty());
+        for own in [vec![], vec!["me@example.org".to_string()], vec!["alex@example.org".to_string()]] {
+            assert!(!crate::agenda::meeting_with_others(&text, &own), "an assigned task is no meeting: {own:?}");
+        }
+        // Read back unchanged, nothing written; one person taken off, the other's line kept as written.
+        assert_eq!(apply(&text, &TaskEdit::of(&task), &zone, &now()).unwrap(), text);
+        let only_sam = apply(&text, &TaskEdit { assigned_to: vec![task.assigned_to[1].clone()], ..TaskEdit::of(&task) }, &zone, &now()).unwrap();
+        assert!(!only_sam.contains("alex@example.org") && only_sam.contains("urn:uuid:sam-2"), "{only_sam}");
+        let nobody = apply(&text, &TaskEdit { assigned_to: Vec::new(), ..TaskEdit::of(&task) }, &zone, &now()).unwrap();
+        assert!(!nobody.contains("ATTENDEE"), "{nobody}");
+        assert_eq!(assignee_line(&Assignee { name: "Nobody".into(), ..Assignee::default() }), None, "neither an address nor a card");
+    }
+
+    /// Another client's assignee (jtx Board, Thunderbird: a CN and an
+    /// address, a PARTSTAT, no card) is read as one, its line kept word for
+    /// word through a change of another field; someone's scheduled task (an
+    /// ORGANIZER beside guests) has guests, no assignees, and stays a meeting.
+    #[test]
+    fn another_client_s_assignee_is_read_and_kept() {
+        let zone = paris();
+        let theirs = "ATTENDEE;CN=\"Sam Doe\";PARTSTAT=NEEDS-ACTION;ROLE=REQ-PARTICIPANT:mailto:sam@example.org";
+        let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:shared-1\r\nDTSTAMP:20261201T080000Z\r\nSUMMARY:Buy bread\r\n{theirs}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let task = task_of_text(&text, &zone).unwrap();
+        assert_eq!(task.assigned_to, vec![Assignee { name: "Sam Doe".into(), address: "sam@example.org".into(), contact: String::new() }]);
+        assert!(!crate::agenda::meeting_with_others(&text, &["me@example.org".to_string()]));
+        let renamed = apply(&text, &TaskEdit { title: "Buy bread and milk".into(), ..TaskEdit::of(&task) }, &zone, &now()).unwrap();
+        assert!(lines::unfold(&renamed).iter().any(|l| l == theirs), "kept as written: {renamed}");
+        let both = apply(&text, &TaskEdit { assigned_to: vec![task.assigned_to[0].clone(), Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() }], ..TaskEdit::of(&task) }, &zone, &now()).unwrap();
+        assert!(lines::unfold(&both).iter().any(|l| l == theirs) && lines::unfold(&both).iter().any(|l| l == "ATTENDEE;CN=Alex;SCHEDULE-AGENT=CLIENT:mailto:alex@example.org"), "{both}");
+        let scheduled = text.replace("SUMMARY:Buy bread\r\n", "SUMMARY:Buy bread\r\nORGANIZER:mailto:boss@example.org\r\n");
+        assert!(task_of_text(&scheduled, &zone).unwrap().assigned_to.is_empty(), "guests of someone's task");
+        assert!(crate::agenda::meeting_with_others(&scheduled, &["me@example.org".to_string()]), "still a meeting (F16)");
+    }
+
     #[test]
     fn a_task_s_contact_is_written_as_a_card_s_urn() {
         for uid in ["f81d4fae-7dec-11d0-a765-00a0c91e6bf6", "urn:uuid:0E2A9C4B-1111-4222-8333-444455556666", "sioul-1234", "a b\"c,d;e%f\u{e9}"] {

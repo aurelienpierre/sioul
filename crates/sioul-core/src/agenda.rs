@@ -1279,6 +1279,13 @@ fn scheduled_parts(text: &str) -> Vec<ScheduledPart> {
             _ => {}
         }
     }
+    // A task that names no organizer is no scheduling object (RFC 6638 §3.1;
+    // sabre's ITip broker sends nothing without one): its ATTENDEE lines say
+    // whom it is assigned to (`tasks::Assignee`), never guests. One with an
+    // organizer is someone's scheduled task, a meeting as before (F16).
+    for part in out.iter_mut().filter(|p| !p.event && p.organizers.is_empty()) {
+        part.guests.clear();
+    }
     out
 }
 
