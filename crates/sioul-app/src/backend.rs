@@ -4212,6 +4212,8 @@ pub struct SioulRust {
     time_view: QString,
     projects_view: QString,
     extensions: QString,
+    // The optional features as the window reads them (`features_json`).
+    features: QString,
     sign_in_page: QString,
     extension_sign_in_form: QString,
     shared: WindowShared,
