@@ -4052,6 +4052,15 @@ pub mod qobject {
         #[qsignal]
         fn links_changed(self: Pin<&mut Sioul>);
 
+        /// What things are tied to may read otherwise now: a new reading of
+        /// everything published with the plan, the tie index of the reading
+        /// made, or a store the index reads changed. The lists of ties on the
+        /// cards (RelatedList.qml) ask again. Said whatever the Tasks page's
+        /// JSON says: a task made while a filter hides every task changes
+        /// nothing there, and its card still had to read its ties (12 December 2026).
+        #[qsignal]
+        fn ties_read(self: Pin<&mut Sioul>);
+
         /// Addresses were placed on the map.
         #[qsignal]
         fn places_changed(self: Pin<&mut Sioul>);
@@ -8316,7 +8325,12 @@ impl qobject::Sioul {
     }
 
     fn related(&self, uri: &QString) -> QString {
-        QString::from(&work::related(&self.shared(), &uri.to_string()))
+        // The tie index of a new reading, made on a worker thread: the lists ask again once it is.
+        let qt = self.qt_thread();
+        let told = move || {
+            let _ = qt.queue(|mut sioul| sioul.as_mut().ties_read());
+        };
+        QString::from(&work::related(&self.shared(), &uri.to_string(), told))
     }
 
     fn link_target(&self, source: &QString, href: &QString) -> QString {

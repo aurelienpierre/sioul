@@ -142,6 +142,17 @@ thread_local! {
     pub(crate) static LOADS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+/// Everything read again for a new plan (`replan_now`), kept as what the
+/// pages read from here on: what was written before it began (a task just
+/// made, a tie) is in it.
+fn read_again(shared: &Shared) -> Arc<Loaded> {
+    let fresh = Arc::new(read_loaded(shared));
+    if let Ok(mut cache) = shared.loaded.lock() {
+        *cache = Some(Arc::clone(&fresh));
+    }
+    fresh
+}
+
 /// Reads everything again, leaving out what waits ten seconds to be deleted.
 fn read_loaded(shared: &Shared) -> Loaded {
     #[cfg(test)]
@@ -970,10 +981,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // program, makes this plan older (`PlanShown::current`).
         let stamp = sioul_core::timeline::Stamp::now();
         let made_on = sioul_core::zone::now().date();
-        let fresh = Arc::new(read_loaded(shared));
-        if let Ok(mut cache) = shared.loaded.lock() {
-            *cache = Some(Arc::clone(&fresh));
-        }
+        let fresh = read_again(shared);
         let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
         let desk = Desk::new(fresh, &shared);
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
@@ -1100,6 +1108,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             }
             sioul.as_mut().set_tasks(QString::from(&tasks_json));
             sioul.as_mut().set_focus_session(QString::from(&focus_json));
+            // A new reading is in place: the cards ask their ties again. Never left to
+            // `tasks` alone, said only when the Tasks page's JSON differs (a task made
+            // while a filter hides every task changes nothing there: 12 December 2026).
+            sioul.as_mut().ties_read();
         });
     }
 }
@@ -2838,10 +2850,11 @@ pub(crate) fn create_note(qt: &QtThread, shared: &Arc<Shared>, title: &str, link
 
 /// What a thing is tied to, both ways, as JSON: from every tie Sioul knows
 /// once the tie index of this reading is made (`ties_made`), else from the
-/// ties the things hold, as before, while it is made.
-pub(crate) fn related(shared: &Arc<Shared>, uri: &str) -> String {
+/// ties the things hold, as before, while it is made; `told` once it is made,
+/// for the list to ask again (the window's `ties_read`).
+pub(crate) fn related(shared: &Arc<Shared>, uri: &str, told: impl FnOnce() + Send + 'static) -> String {
     let loaded = loaded(shared);
-    let rows = match ties_made(shared, &loaded) {
+    let rows = match ties_made(shared, &loaded, told) {
         Some(built) => built.world(&loaded).related(uri),
         None => loaded.world().related(uri),
     };
@@ -2849,14 +2862,19 @@ pub(crate) fn related(shared: &Arc<Shared>, uri: &str) -> String {
 }
 
 /// The tie index of this reading (`Shared::ties`) when it is made; else made
-/// now on a worker thread, never the window's, for the next ask.
-fn ties_made(shared: &Arc<Shared>, loaded: &Arc<Loaded>) -> Option<Arc<sioul_core::ties::Built>> {
+/// now on a worker thread, never the window's, for the next ask, and `told`
+/// once it is: what asked got the ties the things hold alone (without the
+/// papers', the money's, the letters' own), and nothing else would ask again.
+fn ties_made(shared: &Arc<Shared>, loaded: &Arc<Loaded>, told: impl FnOnce() + Send + 'static) -> Option<Arc<sioul_core::ties::Built>> {
     if let Some(made) = kept_ties(shared, loaded) {
         return Some(made);
     }
     let (shared, loaded) = (Arc::clone(shared), Arc::clone(loaded));
     std::thread::spawn(move || {
-        made_ties(&shared, &loaded);
+        // Made by another ask meanwhile: that one tells.
+        if made_ties(&shared, &loaded).1 {
+            told();
+        }
     });
     None
 }
@@ -2871,11 +2889,12 @@ fn kept_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Option<Arc<sioul_core::ti
 static MAKING_TIES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The tie index of this reading, made here if it was not, its cost said
-/// once as a `sioul-perf` line (counts and times only), then kept beside it.
-fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Arc<sioul_core::ties::Built> {
+/// once as a `sioul-perf` line (counts and times only), then kept beside it;
+/// and whether it was made by this call.
+fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> (Arc<sioul_core::ties::Built>, bool) {
     let _one = MAKING_TIES.lock();
     if let Some(made) = kept_ties(shared, loaded) {
-        return made;
+        return (made, false);
     }
     let began = std::time::Instant::now();
     // With the phones' texts of the last days, which only the window can open (`texts::tie_sources`).
@@ -2891,7 +2910,7 @@ fn made_ties(shared: &Shared, loaded: &Arc<Loaded>) -> Arc<sioul_core::ties::Bui
     if let Ok(mut kept) = shared.ties.lock() {
         *kept = Some((Arc::downgrade(loaded), Arc::clone(&built)));
     }
-    built
+    (built, true)
 }
 
 /// The chain of ties from `uri` (`chain::walk`) with the things whose "+"
@@ -2904,7 +2923,11 @@ pub(crate) fn ask_chain(qt: &QtThread, shared: &Arc<Shared>, uri: String, asked:
         let opened: Vec<String> = serde_json::from_str(&asked).unwrap_or_default();
         let began = std::time::Instant::now();
         let loaded = loaded(&shared);
-        let built = made_ties(&shared, &loaded);
+        let (built, made_now) = made_ties(&shared, &loaded);
+        // The cards' lists got the ties the things hold alone while it was not made: they ask again.
+        if made_now {
+            let _ = qt.queue(|mut sioul| sioul.as_mut().ties_read());
+        }
         let world = built.world(&loaded);
         let weights = if phone { sioul_core::chain::Weights::phone() } else { sioul_core::chain::Weights::computer() };
         let now = sioul_core::zone::now().timestamp().as_second();
@@ -2961,15 +2984,25 @@ fn rewrite(shared: &Arc<Shared>, change: &links::Rewrite) -> Result<(), String> 
 /// front matter; else the local file, as a message is never changed. Returns
 /// what the line says.
 pub(crate) fn link(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> String {
+    let (said, written) = tie_written(shared, from, to);
+    if written {
+        links_changed(qt, shared);
+    }
+    said
+}
+
+/// `link`'s tie, written without a word to the window: what the line says,
+/// and whether a tie was written (or its writing tried, and failed).
+fn tie_written(shared: &Arc<Shared>, from: &str, to: &str) -> (String, bool) {
     let loaded = loaded(shared);
     let world = loaded.world();
     let (from, to) = (world.canonical(from), world.canonical(to));
     if from.is_empty() || to.is_empty() || from == to {
-        return String::new();
+        return (String::new(), false);
     }
     // Already tied, in any way (a task made from a message holds it as its source): said, nothing written twice.
     if world.related(&from).iter().any(|r| r.uri == to) {
-        return say("link-already", &[("title", world.describe(&to).title)]);
+        return (say("link-already", &[("title", world.describe(&to).title)]), false);
     }
     // Worked out and written with the notes' lock held: the note (or task, or
     // event) is read again then, so a change an agent made meanwhile stays.
@@ -2977,11 +3010,11 @@ pub(crate) fn link(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) ->
         Some(change) => rewrite(shared, &change),
         None => LocalLinks::add_all(&LocalLinks::default_path(), &[links::Edge { from: from.clone(), to: to.clone(), how: "link".into() }]).map(|_| ()),
     });
-    links_changed(qt, shared);
-    match result {
+    let said = match result {
         Ok(()) => say("link-made", &[("title", world.describe(&to).title)]),
         Err(e) => e,
-    }
+    };
+    (said, true)
 }
 
 /// Undoes a tie wherever it is written: a task, an event, a note's front
@@ -4010,5 +4043,178 @@ mod tests {
         PLAN_SHOWN.with(|plan| *plan.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
-}
 
+    /// A message in a stand-in Maildir folder, by its file: what Add… is given as its `key`.
+    fn stand_in_message(name: &str, id: &str, subject: &str) -> PathBuf {
+        let folder = sioul_core::config::data_dir().join(format!("made-from-mail-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(folder.join("cur")).unwrap();
+        std::fs::create_dir_all(folder.join("new")).unwrap();
+        let path = folder.join("cur").join("1797000000.M1P1.example:2,S");
+        let text = format!("Message-ID: <{id}>\r\nFrom: Ana Exemple <ana@example.org>\r\nTo: you@example.org\r\nSubject: {subject}\r\nDate: Tue, 3 Nov 2026 13:36:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nTwo small changes, if you have a moment.\r\n");
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    /// A card's list of ties as RelatedList.qml asks for it (`related`), and
+    /// the window's word that the tie index was made (`ties_read`), counted.
+    struct CardTies {
+        told: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl CardTies {
+        fn new() -> CardTies {
+            CardTies { told: Arc::new(std::sync::atomic::AtomicUsize::new(0)) }
+        }
+
+        /// The card's ask: its rows.
+        fn ask(&self, shared: &Arc<Shared>, uri: &str) -> Vec<serde_json::Value> {
+            let told = Arc::clone(&self.told);
+            serde_json::from_str(&related(shared, uri, move || {
+                told.fetch_add(1, Ordering::SeqCst);
+            }))
+            .unwrap()
+        }
+
+        /// The tie index's making told: waited for, a minute at most (a slow runner).
+        fn told_once(&self) -> usize {
+            let began = std::time::Instant::now();
+            while self.told.load(Ordering::SeqCst) == 0 && began.elapsed() < std::time::Duration::from_secs(60) {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            self.told.load(Ordering::SeqCst)
+        }
+    }
+
+    /// Whether a card's rows hold `uri`, tied `how` (`how-<id>`, in the words of the running language).
+    fn holds(rows: &[serde_json::Value], uri: &str, how: &str) -> bool {
+        let words = tr().text(&format!("how-{how}"), None);
+        rows.iter().any(|r| r["uri"] == uri && r["how"] == words.as_str())
+    }
+
+    /// A task made from a mail shows the mail in its card (12 December 2026). Add ▸ A task
+    /// gives its form the mail as its source (`via`). The card asks its ties as the task
+    /// gets its UID, before the task is written: the reading of that moment has no such
+    /// task, and its list is empty. The plan's next reading holds it, and the window is told
+    /// then (`ties_read`), whatever the Tasks page's list says: a kept filter hid every task,
+    /// so that list did not change and said nothing. Asked again, the card shows the mail,
+    /// "Made from", before the tie index of that reading is made and once it is; its making
+    /// is told once, an index kept never.
+    #[test]
+    fn a_task_made_from_a_mail_shows_the_mail_in_its_card() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let id = format!("offer-{}@example.org", std::process::id());
+        let mail = links::mail_uri(&id);
+        let key = stand_in_message("task", &id, "Two small changes");
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, &format!("Made from mail {}", std::process::id()), None, &["VTODO"]).unwrap();
+        // The reading before the task, its tie index made (the message's own card asked for it).
+        let before = loaded(&shared);
+        let _ = made_ties(&shared, &before);
+        // Add ▸ A task: the form holds the mail as its source.
+        let form: serde_json::Value = serde_json::from_str(&new_form(&shared, &mail, key.to_str().unwrap(), 0.0, &format!("{}/{}", list.account, list.id))).unwrap();
+        assert!(form.get("error").is_none(), "{form}");
+        let mut edit: TaskEdit = serde_json::from_value(form["edit"].clone()).unwrap();
+        assert!(edit.links.iter().any(|l| l.rel == "via" && l.uri == mail), "its source: {form}");
+        assert_eq!(edit.title, "Two small changes");
+        // Made: written on its line, its card given its UID meanwhile.
+        edit.title = "Answer the offer".into();
+        let uid = vdir::new_name();
+        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+        vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, &uid, &zone, &now).unwrap()).unwrap();
+        let card = links::task_uri(&uid);
+        let ties = CardTies::new();
+        assert!(ties.ask(&shared, &card).is_empty(), "asked before the task is read: nothing yet");
+        // The plan's reading holds it: the card, told, asks again.
+        let fresh = read_again(&shared);
+        assert!(fresh.tasks.iter().any(|t| t.uid == uid), "the plan reads the task");
+        assert!(holds(&ties.ask(&shared, &card), &mail, "source"), "the mail, made from, before the tie index is made");
+        assert_eq!(ties.told_once(), 1, "the tie index of the new reading made: the window told");
+        assert!(kept_ties(&shared, &fresh).is_some());
+        assert!(holds(&ties.ask(&shared, &card), &mail, "source"), "the mail, made from, through the tie index");
+        // From the message's end: the task it made.
+        assert!(holds(&ties.ask(&shared, &mail), &card, "made"), "the message's card shows the task");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(ties.told.load(Ordering::SeqCst), 1, "an index kept: nothing told again");
+        let _ = std::fs::remove_dir_all(&list.dir);
+        let _ = std::fs::remove_dir_all(key.parent().and_then(Path::parent).unwrap());
+    }
+
+    /// Every kind Add… offers to make from a mail shows the mail in its card (12 December
+    /// 2026): what Add… writes as the tie is, once a reading holds it, on the made thing's
+    /// ties as its card and its chain read them, before the tie index is made and through
+    /// it, and on the message's ties. A task holds the mail as its source (its form, as
+    /// above); a note in its front matter (`note_from_mail`); the rest is tied as "Link to…"
+    /// ties (`tie_made`): in an event's LINK, else in this device's links. A kind with no tie
+    /// of its own says why; a kind Add… offers later fails here until it is placed.
+    #[test]
+    fn every_kind_add_makes_from_a_mail_shows_the_mail_in_its_card() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let pid = std::process::id();
+        let id = format!("every-kind-{pid}@example.org");
+        let mail = links::mail_uri(&id);
+        let key = stand_in_message("every-kind", &id, "Quote for the shelves");
+        let agenda = vdir::create(Kind::Calendars, vdir::LOCAL, &format!("Every kind {pid}"), None, &["VEVENT"]).unwrap();
+        let event = format!("every-kind-event-{pid}");
+        let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Example//EN\r\nBEGIN:VEVENT\r\nUID:{event}\r\nDTSTAMP:20991104T090000Z\r\nDTSTART:20991105T090000Z\r\nDTEND:20991105T100000Z\r\nSUMMARY:Fit the shelves\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        vdir::write_item(&agenda.dir.join(format!("{event}.ics")), &text).unwrap();
+        let named = |kind: &str| format!("every-kind-{kind}-{pid}");
+        // Everything the menu offers on a message: a sender not in your contacts, an attachment, a rule.
+        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, rule: true, address: false };
+        let mut tied: Vec<(&str, String)> = Vec::new();
+        for offer in sioul_core::adding::offers(LinkKind::Mail, &facts) {
+            let made = match offer.kind {
+                // Its form's own source, read in full by `a_task_made_from_a_mail_shows_the_mail_in_its_card`.
+                "task" => {
+                    let form: serde_json::Value = serde_json::from_str(&new_form(&shared, &mail, key.to_str().unwrap(), 0.0, "")).unwrap();
+                    let edit: TaskEdit = serde_json::from_value(form["edit"].clone()).unwrap();
+                    assert!(edit.links.iter().any(|l| l.rel == "via" && l.uri == mail), "a task's source: {form}");
+                    continue;
+                }
+                // Its front matter names the mail, read as its link both ways (`World::edges`).
+                "note" => {
+                    let note = notes::read("Inbox/quote.md", &notes::new_text("Quote for the shelves", &[("mail", vec![mail.clone()])], ""));
+                    assert!(note.links.iter().any(|l| Loaded::default().world().canonical(&l.target) == mail), "a note's front matter: {:?}", note.links);
+                    continue;
+                }
+                // Its source, as the payment's form writes it, read by the tie index ("Told by":
+                // sioul-core's `ties::tests::every_source_reads_from_both_ends`).
+                "movement" => continue,
+                // No address to tie to: a billing profile, found by its address; an invoice
+                // draft, tied by its client once issued; a rule, which no card lists.
+                "client" | "invoice" | "rule" => continue,
+                "event" => links::event_uri(&event),
+                "contact" => links::contact_uri(&named("contact")),
+                "person" => links::person_uri(&named("person")),
+                "project" => links::project_uri(&named("project")),
+                "paper" => links::paper_uri(&named("paper")),
+                "contract" => links::contract_uri(&named("contract")),
+                "budget" => links::budget_whole_uri(&named("budget")),
+                "supply" => links::supply_uri(&named("supply")),
+                "bookmark" => sioul_core::bookmarks::uri(&named("bookmark")),
+                "site" => links::site_uri(&named("site")),
+                other => panic!("Add… makes a {other} from a mail: say here how it is tied to the mail, and check that its card shows it"),
+            };
+            // As Add… ties what it made (`tie_made`): written, not refused.
+            let (said, written) = tie_written(&shared, &mail, &made);
+            assert!(written, "{}: {said}", offer.kind);
+            tied.push((offer.kind, made));
+        }
+        assert!(tied.len() >= 10, "{tied:?}");
+        let fresh = read_again(&shared);
+        let ties = CardTies::new();
+        for (kind, made) in &tied {
+            assert!(holds(&ties.ask(&shared, made), &mail, "link"), "{kind}'s card, before the tie index is made");
+        }
+        assert!(ties.told_once() >= 1, "the tie index made: the window told");
+        assert!(kept_ties(&shared, &fresh).is_some());
+        let from_mail = ties.ask(&shared, &mail);
+        for (kind, made) in &tied {
+            assert!(holds(&ties.ask(&shared, made), &mail, "link"), "{kind}'s card, through the tie index");
+            assert!(holds(&from_mail, made, "link"), "the message's card shows the {kind}: {from_mail:?}");
+        }
+        let _ = std::fs::remove_dir_all(&agenda.dir);
+        let _ = std::fs::remove_dir_all(key.parent().and_then(Path::parent).unwrap());
+    }
+}

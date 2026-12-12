@@ -13,7 +13,9 @@
 // next opening over what changed since, gone with Cancel; a phone's card
 // closing for a place opened; the task's card (TaskPanel, the window's
 // module stood in for) saving a field typed in before it moves on, and
-// making a new task. Run by tools/qml-test.sh.
+// making a new task; a thing made from a mail, of every kind Add… makes,
+// showing the mail on its card once Sioul says its ties were read. Run by
+// tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -44,6 +46,13 @@ Item {
         signal tasksChanged()
         signal linksChanged()
         signal healthViewChanged()
+        // A new reading published, or its tie index made: the cards' ties read again.
+        signal tiesRead()
+        // Things made from a mail (Add…), each tied to it once a reading holds it (`madeRead`):
+        // the task made from the form ("t9"), and one of every other kind Add… ties to a mail.
+        readonly property string offer: "mid:offer@example.org"
+        readonly property var madeFromMail: ["sioul:task/t9", "sioul:event/fit-shelves", "sioul:note/Inbox%2Fquote.md", "sioul:contact/ana", "sioul:person/ana", "sioul:project/shelves", "sioul:paper/quote", "sioul:contract/shelves", "sioul:movement/deposit", "sioul:budget/home", "sioul:supply/screws", "sioul:bookmark/shop", "sioul:site/shop"]
+        property bool madeRead: false
         // A weekly appointment's two times, s1 and s2: its card read by its time.
         readonly property real s1: 4000172800
         readonly property real s2: 4000777600
@@ -139,6 +148,9 @@ Item {
         function reminderChoices(current) { return JSON.stringify([{ value: "", label: "event-remind-usual", free: "event-remind-usual-free" }, { value: "none", label: "event-remind-none" }]) }
         function eventPairing(key) { return "null" }
         function related(uri) {
+            // A thing made from a mail: the mail, once a reading holds the thing.
+            if (mock.madeFromMail.indexOf(uri) >= 0)
+                return JSON.stringify(mock.madeRead ? [{ uri: mock.offer, kind: "mail", title: "Two small changes", detail: "Ana Exemple", how: uri === "sioul:task/t9" ? "Made from" : "Linked", when: "", found: true, key: "/mail/offer.eml" }] : [])
             // A call's ties: the card of whom it was with, the task it made.
             if (uri.startsWith("sioul:call/"))
                 return JSON.stringify([{ uri: "sioul:contact/noa", kind: "contact", title: "Noa Linden", detail: "", how: "contact", found: true, key: "/books/noa.vcf" }, { uri: "sioul:task/sioul-call-1", kind: "task", title: "Call back Noa Linden", detail: "Tasks", how: "made", found: true, key: "/tasks/call.ics" }])
@@ -432,6 +444,16 @@ Item {
     }
 
     Component {
+        id: relatedComponent
+
+        RelatedList {
+            width: 400
+            sioul: mock
+            theme: testTheme
+        }
+    }
+
+    Component {
         id: taskRowComponent
 
         TaskRow {
@@ -540,6 +562,7 @@ Item {
         when: windowShown
 
         function init() {
+            mock.madeRead = false
             mock.withLegs = false
             mock.withAside = false
             mock.letterTask = ""
@@ -1418,6 +1441,47 @@ Item {
             compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 1, JSON.stringify(mock.calls))
             compare(host.ref.owner, "t9")
             verify(!host.ref.making)
+        }
+
+        // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as
+        // the task gets its UID, before the task is written, and finds none. The reading that
+        // holds it comes without a word from the Tasks page's list (a kept filter hid every
+        // task, so that list did not change: no tasksChanged); Sioul says the ties were read
+        // then (`tiesRead`), and the card shows the mail it was made from.
+        function test_a_task_made_from_a_mail_shows_the_mail_in_its_card() {
+            const host = makeHost()
+            compare(host.startNewTask({ uri: mock.offer, kind: "mail", key: "/mail/offer.eml", title: "Two small changes", start: 0 }), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            title.text = "Answer the offer"
+            title.editingFinished()
+            compare(host.ref.owner, "t9")
+            const rows = () => root.all(panel, c => c.objectName === "relatedRow" && c.visible && c.modelData.uri === mock.offer)
+            wait(20)
+            compare(rows().length, 0, "asked before the task is read: nothing yet")
+            // Read, and said by the ties alone.
+            mock.madeRead = true
+            mock.tiesRead()
+            tryVerify(() => rows().length === 1, 2000, "the mail it was made from")
+            compare(rows()[0].modelData.how, "Made from")
+            verify(rows()[0].enabled, "it opens")
+        }
+
+        // The same for every kind Add… makes from a mail (`sioul_core::adding`): the list of
+        // ties on each card (RelatedList.qml: a task's, an event's, a contact's, a note's, a
+        // message's, a call's; the chain of ties for the others) asks again when Sioul says
+        // the ties were read, and shows the mail.
+        function test_every_kind_made_from_a_mail_shows_the_mail_in_its_card() {
+            const lists = mock.madeFromMail.map(uri => createTemporaryObject(relatedComponent, root, { uri: uri }))
+            for (const list of lists)
+                compare(list.items.length, 0, list.uri + ": nothing before it is read")
+            mock.madeRead = true
+            mock.tiesRead()
+            for (const list of lists) {
+                tryVerify(() => list.items.some(r => r.uri === mock.offer), 2000, list.uri + " shows the mail")
+                verify(list.visible, list.uri)
+            }
         }
 
         // A new task's form (the test report of 30 November 2026): its list and what it is for first,

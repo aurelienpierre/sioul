@@ -43,6 +43,15 @@ pub(crate) struct Heard {
     pub ties: bool,
 }
 
+impl Heard {
+    /// Whether the cards' lists of ties ask again (`ties_read`): the tie
+    /// index reads `kind`'s store, so an open card's ties may read otherwise,
+    /// and its own signal does not make them ask (`links_changed` does).
+    pub(crate) fn tells_cards(self, kind: Kind) -> bool {
+        self.ties && kind != Kind::Links
+    }
+}
+
 /// What a kind's own word does in the window (`said` here).
 pub(crate) fn heard(kind: Kind) -> Heard {
     let (signal, agenda, loaded) = match kind {
@@ -93,10 +102,13 @@ pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
         let Ok(qt) = qt.lock() else { return };
         let (later, shared) = (qt.clone(), Arc::clone(&shared));
         // On the window's thread, never inside the writer's file lock.
-        let _ = qt.queue(move |sioul| {
+        let _ = qt.queue(move |mut sioul| {
             PENDING.fetch_and(!kind.bit(), Ordering::AcqRel);
             if heard.signal {
-                emit(sioul, kind);
+                emit(sioul.as_mut(), kind);
+            }
+            if heard.tells_cards(kind) {
+                sioul.as_mut().ties_read();
             }
             if heard.agenda {
                 crate::agenda::show_agenda(&later, &shared);
@@ -334,7 +346,10 @@ mod tests {
         // The tie index reads these beside what the pages read: made again when they change.
         for kind in [Kind::Persons, Kind::Papers, Kind::Letters, Kind::Money, Kind::Agendas, Kind::Sites, Kind::Links, Kind::Projects] {
             assert!(heard(kind).ties, "{kind:?}");
+            // An open card's ties may read otherwise: its list asks again, by `links_changed` for a tie itself.
+            assert_eq!(heard(kind).tells_cards(kind), kind != Kind::Links, "{kind:?}");
         }
+        assert!(!heard(Kind::Invoices).tells_cards(Kind::Invoices) && !heard(Kind::Calendars).tells_cards(Kind::Calendars), "nothing the tie index reads");
         let calendars: BTreeSet<Kind> = [Kind::Calendars].into_iter().collect();
         assert_eq!(remade(&calendars), Remade { pim: true, views: false, work: true });
         // An office's card arrived: its tasks follow its hours, the plan made again.
