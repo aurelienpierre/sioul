@@ -138,12 +138,15 @@ SafeDialog {
                 title: card.sioul.text(card.mark && card.mark.file ? "bookmarks-card-file" : "bookmarks-card-page")
                 Layout.fillWidth: true
 
-                Label {
+                // Its address or its file's name: selected and copied (CopyText.qml).
+                CopyText {
+                    objectName: "bookmarkAddress"
                     Layout.fillWidth: true
+                    sioul: card.sioul
+                    theme: card.theme
+                    kind: card.mark && (card.mark.address || "") !== "" ? "url" : "plain"
                     text: card.mark ? (card.mark.address || card.mark.file || "") : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAnywhere
-                    color: card.theme.text
+                    wrapMode: TextEdit.WrapAnywhere
                 }
                 RowLayout {
                     visible: card.mark !== null && (card.mark.address || "") !== ""

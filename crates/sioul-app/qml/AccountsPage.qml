@@ -519,15 +519,18 @@ Item {
                             Icon {
                                 iconName: "user-identity"
                             }
-                            Label {
+                            // Selected and copied (CopyText.qml), as its servers below.
+                            CopyText {
+                                objectName: "accountIdentity"
                                 Layout.fillWidth: true
+                                sioul: page.sioul
+                                theme: page.theme
+                                kind: card.modelData.identity.indexOf("@") > 0 ? "email" : "plain"
                                 text: card.modelData.identity
-                                textFormat: Text.PlainText
                                 font.pixelSize: 17
                                 font.weight: Font.DemiBold
                                 // An address has no space to break at: anywhere, rather than cut.
-                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                color: page.theme.text
+                                wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                             }
                             Button {
                                 Layout.columnSpan: parent.narrow ? 2 : 1
@@ -1902,13 +1905,18 @@ Item {
             Icon {
                 iconName: service.modelData.service === "mail" ? "internet-mail" : "view-calendar"
             }
-            Label {
+            // Copy gives its server alone (CopyText.qml).
+            CopyText {
+                objectName: "accountServer"
                 Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
+                kind: "url"
+                value: service.modelData.rows.length > 0 ? service.modelData.rows[0].value : ""
                 text: page.sioul.text("account-service-" + service.modelData.service) + (service.modelData.rows.length > 0 ? "  ·  " + service.modelData.rows[0].value : "")
-                textFormat: Text.PlainText
                 font.weight: Font.DemiBold
                 // Its server, on a second line rather than cut, on a narrow screen.
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                 color: service.modelData.enabled ? page.theme.text : page.theme.muted
             }
             Switch {
@@ -1949,11 +1957,14 @@ Item {
                 color: service.modelData.status_error ? page.theme.warm : page.theme.text
                 size: 16
             }
-            Label {
+            // Copied whole, to send to whoever looks after the server.
+            CopyText {
+                objectName: "accountStatus"
                 Layout.fillWidth: true
+                sioul: page.sioul
+                theme: page.theme
                 text: service.modelData.status
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: service.modelData.status_error ? page.theme.warm : page.theme.text
             }
             // Google ended the access: its page again, with the key kept.
