@@ -3,8 +3,8 @@
 
 // Agenda ⚙ ▸ Your availability (AvailabilitySetup.qml, AvailabilityChooser.qml)
 // on a stand-in for Sioul: each Nextcloud's line and the working hours'
-// switch; one card per availability, its agendas with their words, the
-// placeholders' words of each agenda one press away, each
+// switch; one card per availability, its agendas with their words, how far
+// ahead and the placeholders' words of each agenda one press away, each
 // share's line, who keeps it, its link with Copy, Stop; "Share with…" asks
 // who, names the way and shares it, another way one press away, a booking
 // page's link pasted back; "New availability…" with no agenda ticked; read
@@ -239,7 +239,7 @@ Item {
             verify(!setup.making)
         }
 
-        // What counts as busy: the placeholders' words of an agenda said
+        // What these busy times show: the placeholders' words of an agenda said
         // calmly while closed; one press shows a field per agenda, with what
         // the words do; a change is saved for that agenda alone, an
         // unchanged field saves nothing.
@@ -263,6 +263,31 @@ Item {
             test.waitForRendering(setup)
             verify(root.named(setup, "availabilityNotBusyHelp")[0].visible, "read again after the save, still open")
             verify(setup.implicitWidth <= 412, "fits a phone upright: " + setup.implicitWidth)
+        }
+
+        // How far ahead: a year unless shortened; another choice is saved for
+        // that availability alone, the same one saves nothing; a horizon of
+        // before that is none of those offered is offered too.
+        function test_how_far_ahead_is_chosen_on_the_card() {
+            mock.shown = Object.assign({}, root.view, { horizons: [14, 30, 60, 90, 180, 365] })
+            const setup = make()
+            mouseClick(root.named(setup, "availabilityCounts")[0])
+            test.waitForRendering(setup)
+            const box = root.named(setup, "availabilityHorizon")[0]
+            verify(box.visible && root.named(setup, "availabilityHorizonHelp")[0].visible)
+            compare(box.currentText, "availability-ahead-60", "the card's horizon")
+            box.activated(box.currentIndex)
+            compare(calls("save").length, 0, "the same: nothing saved")
+            box.currentIndex = box.count - 1
+            box.activated(box.count - 1)
+            compare(calls("save")[0][1], { id: "a1", horizon: 365 })
+            // A horizon of before, none of those offered: offered too, in its place.
+            mock.shown = Object.assign({}, root.view, { horizons: [14, 30, 60, 90, 180, 365], items: [Object.assign({}, root.view.items[0], { horizon: 120 })] })
+            setup.read()
+            test.waitForRendering(setup)
+            const again = root.named(setup, "availabilityHorizon")[0]
+            compare(again.count, 7)
+            compare(again.currentText, "availability-ahead-days:" + JSON.stringify({ days: "120" }))
         }
 
         // The working hours' switch, per Nextcloud.

@@ -622,11 +622,16 @@ pub fn file_occurrences(path: &Path, calendar: &Collection, from: i64, to: i64, 
 }
 
 /// The stretch around today whose occurrences each file keeps (`KEPT`):
-/// from two days before today to 62 days after, which holds what the
-/// window's minute, the reminders, the hours, the pauses, the plan and the
-/// reach ask for (60 days at most, from the day before).
+/// from two days before today to a year and two days after, which holds what
+/// the window's minute, the reminders, the hours, the pauses, the plan and
+/// the reach ask for (60 days at most, from the day before), and the busy
+/// times an availability shares, a year ahead (`availability::HORIZON_MAX`,
+/// 12 December 2026; 62 days before). So the mirrors' upkeep reads a year of
+/// events from what each file kept, a file read again only once it changed
+/// or the next day, never every calendar file at each upkeep; the cost is
+/// the occurrences of the series kept further ahead.
 const KEPT_BEFORE: i64 = 2 * 86_400;
-const KEPT_AFTER: i64 = 62 * 86_400;
+const KEPT_AFTER: i64 = (crate::availability::HORIZON_MAX as i64 + 2) * 86_400;
 
 /// What a calendar file gave for the stretch around today, and what it was
 /// read with: the file (its length and time), the day, the time zone, your
@@ -4773,6 +4778,43 @@ mod tests {
 
     fn calendar() -> Collection {
         Collection { kind: Kind::Calendars, account: "a".into(), id: "personal".into(), dir: PathBuf::from("/tmp"), name: "Personal".into(), color: Some("#4c6b5c".into()), read_only: false, components: vec![] }
+    }
+
+    /// The busy agenda reads a year ahead (12 December 2026) from what each
+    /// file kept: a window of an availability's whole horizon, from the day
+    /// before, is served by the per-file stretch (`KEPT`), so that the
+    /// mirrors' upkeep never reads every calendar file again while nothing
+    /// changed. A file of the same length and time, other words written in
+    /// it, still reads as it was kept.
+    #[test]
+    fn a_year_ahead_is_read_from_what_each_file_kept() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::state_dir().join(format!("kept-year-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("far.ics");
+        let now = Timestamp::now().as_second();
+        let day = now - now.rem_euclid(86_400);
+        let at = day + 200 * 86_400 + 9 * 3600;
+        let text = |title: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:far\r\nDTSTAMP:20261101T090000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:{title}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", crate::moves::utc(at), crate::moves::utc(at + 3600));
+        // Written a minute ago, as far as its time says: settled, so kept.
+        let settled = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let write = |title: &str| {
+            std::fs::write(&path, text(title)).unwrap();
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(settled).unwrap();
+        };
+        write("Alpha");
+        let calendar = Collection { dir: dir.clone(), ..calendar() };
+        let year = (day - 86_400, day + i64::from(crate::availability::HORIZON) * 86_400);
+        let read = || {
+            let meta = crate::files::metadata(&path).unwrap();
+            file_occurrences_listed(&path, &meta, &calendar, &crate::agendas::Marks::default(), year.0, year.1, &TimeZone::UTC, &[], &crate::own_time::OwnTime::default())
+        };
+        let first = read();
+        assert_eq!((first.len(), first[0].summary.as_str(), first[0].start), (1, "Alpha", at), "200 days ahead, read");
+        write("Omega");
+        assert_eq!(read()[0].summary, "Alpha", "a year's window served from what the file kept");
+        assert!(KEPT_AFTER >= (i64::from(crate::availability::HORIZON_MAX) + 1) * 86_400, "any availability's window fits");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A repeating event begun years ago reaches the stretch asked for: it is

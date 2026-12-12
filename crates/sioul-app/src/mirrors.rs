@@ -472,17 +472,27 @@ fn view_here(availability: &Availability, now: i64) -> Option<(i64, i64)> {
 
 /// A mirror's files made what the blocks say: whether anything was written
 /// (through the one door of every writer, `vdir::write_item`, `remove_item`).
+/// A block's name says its time and word (`availability::block_uid`), and its
+/// text follows from them (`block_text`): a file there under the name wanted,
+/// of the length wanted, is taken as written and not read, so that a year of
+/// blocks costs one listing of the calendar at each upkeep while nothing
+/// changed (12 December 2026), never a read of each file. A file changed on
+/// its server (another program's edit) changes its length, and is read and
+/// written again.
 fn write_files(collection: &Collection, files: &BTreeMap<String, String>) -> bool {
+    let held: BTreeMap<String, u64> = collection.items_with_metadata().into_iter().filter_map(|(path, meta)| Some((path.file_name()?.to_string_lossy().to_string(), meta.len()))).collect();
     let mut changed = false;
     for (name, text) in files {
+        if held.get(name) == Some(&(text.len() as u64)) {
+            continue;
+        }
         let path = collection.dir.join(name);
         if crate::files::read_to_string(&path).ok().as_deref() != Some(text.as_str()) && vdir::write_item(&path, text).is_ok() {
             changed = true;
         }
     }
-    for path in collection.items() {
-        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        if !files.contains_key(&name) && vdir::remove_item(&path).is_ok() {
+    for name in held.keys() {
+        if !files.contains_key(name) && vdir::remove_item(&collection.dir.join(name)).is_ok() {
             changed = true;
         }
     }
@@ -899,15 +909,16 @@ fn take_back(config: &Config, now: i64) {
 /// A share added to an availability, here: its mirror made in that account
 /// when its way needs one and it has no calendar of its own there (none yet,
 /// its calendar gone, or one another availability keeps: `make_mirror`,
-/// sent by the next sync), the availability's coarseness and horizon its
-/// first audience's when it had no share yet (`availability::defaults`).
+/// sent by the next sync), the availability's coarseness its first
+/// audience's when it had no share yet (`availability::defaults`); its
+/// horizon is the person's, a year unless shortened on its card.
 /// The share waits for its server (`made` empty); `marks` asks it. Returns
 /// the availability as written.
 pub(crate) fn add_share(config: &Config, availability: &Availability, choice: &Choice, audience: Audience, link: &str, place: &MirrorPlace) -> Result<Availability, String> {
     let mut written = availability.clone();
     if written.shares.is_empty() {
         let d = av::defaults(audience);
-        (written.rounding, written.horizon, written.closing) = (d.rounding, d.horizon, d.closing);
+        (written.rounding, written.closing) = (d.rounding, d.closing);
     }
     let mut share = choice.share(audience);
     share.link = link.trim().to_string();
@@ -1241,6 +1252,31 @@ mod tests {
 
     fn availability(config: &Config, id: &str) -> Availability {
         config.agenda.availabilities.iter().find(|a| a.id == id).cloned().unwrap()
+    }
+
+    /// A mirror's files are written only where they differ: a second upkeep
+    /// with the same blocks writes nothing; a file changed elsewhere (its
+    /// length changed) is written again; one no block wants is taken out.
+    #[test]
+    fn a_mirror_is_written_only_where_it_differs() {
+        let account = "mirror-differs";
+        let dir = settings("mirror-differs", account);
+        let collection = vdir::create(Kind::Calendars, account, "Busy times", None, &["VEVENT"]).unwrap();
+        let block = |start: i64, word: &str| av::Block { start, end: start + 3_600, word: word.into() };
+        let files: BTreeMap<String, String> = [block(4_000_000_000, "Busy"), block(4_017_280_000, "Busy")].iter().map(|b| (format!("{}.ics", av::block_uid(b)), av::block_text(b))).collect();
+        assert!(write_files(&collection, &files), "written the first time");
+        assert!(!write_files(&collection, &files), "the same blocks: nothing written");
+        let (first, text) = files.iter().next().unwrap();
+        vdir::write_item(&collection.dir.join(first), &text.replace("SUMMARY:Busy", "SUMMARY:Changed elsewhere")).unwrap();
+        vdir::write_item(&collection.dir.join("stray.ics"), text).unwrap();
+        assert!(write_files(&collection, &files), "changed elsewhere and a stray file: put right");
+        assert_eq!(crate::files::read_to_string(collection.dir.join(first)).unwrap(), *text);
+        assert!(!collection.dir.join("stray.ics").exists());
+        assert!(!write_files(&collection, &files));
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&collection.dir);
+        let _ = std::fs::remove_file(collection.state_path());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A mirror is never made by Sioul (the hard rule of 3 December 2026):

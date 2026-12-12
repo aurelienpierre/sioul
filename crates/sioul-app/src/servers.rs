@@ -885,7 +885,8 @@ pub(crate) fn availability_json() -> String {
         .collect();
     let agendas: Vec<serde_json::Value> = all.iter().filter(|a| a.whose == Whose::Yours && a.events && !a.busy() && !a.mirror).map(|a| serde_json::json!({ "id": a.id, "name": a.name, "account": a.account })).collect();
     let accounts: Vec<serde_json::Value> = config.accounts.iter().filter(|a| a.is_dav()).map(|a| serde_json::json!({ "id": a.id, "name": a.address.clone().unwrap_or_else(|| a.id.clone()), "google": a.auth.as_deref() == Some("google") })).collect();
-    json(&serde_json::json!({ "head": head, "items": items, "agendas": agendas, "accounts": accounts }))
+    // The horizons each card offers, in days (`availability::HORIZONS`).
+    json(&serde_json::json!({ "head": head, "items": items, "agendas": agendas, "accounts": accounts, "horizons": sioul_core::availability::HORIZONS }))
 }
 
 #[derive(Deserialize, Default)]
@@ -903,6 +904,9 @@ struct Asked {
     /// place; an agenda not named keeps its own, an empty text takes them out.
     #[serde(default)]
     not_busy: BTreeMap<String, String>,
+    /// How far ahead, in days, chosen on its card (`availability::HORIZONS`); none, as it was.
+    #[serde(default)]
+    horizon: Option<u32>,
     #[serde(default)]
     audience: String,
     #[serde(default)]
@@ -951,6 +955,9 @@ fn asked_availability(config: &Config, asked: &Asked, audience: Audience) -> Res
     // Words only for the agendas it reads.
     let agendas = availability.agendas.clone();
     availability.not_busy.retain(|place, _| agendas.contains(place));
+    if let Some(days) = asked.horizon {
+        availability.horizon = days.clamp(1, sioul_core::availability::HORIZON_MAX);
+    }
     Ok(availability)
 }
 
@@ -1016,12 +1023,11 @@ pub(crate) fn share_availability(qt: &QtThread, shared: &Arc<Shared>, text: &str
         let availability = asked_availability(&config, &asked, audience)?;
         // An audience that needs another view (a link's quarter hours, a booking tool's closing
         // block) than the one this availability already gives: an availability of its own, the
-        // same agendas, words and placeholders' words (design §2: one mirror per view keeps its bytes
-        // the same everywhere).
-        let d = sioul_core::availability::defaults(audience);
-        let availability = if !availability.shares.is_empty() && (availability.rounding, availability.days_ahead(), availability.closing) != (d.rounding, d.horizon, d.closing) {
+        // same agendas, words, placeholders' words and horizon (design §2: one mirror per view keeps
+        // its bytes the same everywhere). The horizon is the person's choice, never another view.
+        let availability = if !availability.shares.is_empty() && !sioul_core::availability::same_view(&availability, audience) {
             let name = format!("{} · {}", availability.name, tr().text(&format!("availability-audience-{}", audience.id()), None));
-            Availability { words: availability.words.clone(), not_busy: availability.not_busy.clone(), ..Availability::new(&name, availability.agendas.clone(), audience) }
+            Availability { words: availability.words.clone(), not_busy: availability.not_busy.clone(), horizon: availability.days_ahead(), ..Availability::new(&name, availability.agendas.clone(), audience) }
         } else {
             availability
         };
@@ -1043,7 +1049,7 @@ pub(crate) fn share_availability(qt: &QtThread, shared: &Arc<Shared>, text: &str
 
 /// An availability's name, agendas and words written (`text`, JSON: id, or
 /// none for a new one; name, agendas, words; the placeholders' words of an
-/// agenda, `not_busy`). JSON {id, problem}.
+/// agenda, `not_busy`; how far ahead, `horizon`). JSON {id, problem}.
 pub(crate) fn save_availability(text: &str) -> String {
     let config = load_config();
     let result = (|| -> Result<String, String> {
@@ -1296,7 +1302,7 @@ mod tests {
         let shown: serde_json::Value = serde_json::from_str(&availability_json()).unwrap();
         let item = &shown["items"][0];
         assert_eq!(item["mirrors"][0].as_str(), Some(agendas::place(&busy).as_str()));
-        assert_eq!(item["shares"][0]["line"].as_str().map(str::to_string), Some(say("availability-share-link", &[("days", "14".into())])));
+        assert_eq!(item["shares"][0]["line"].as_str().map(str::to_string), Some(say("availability-share-link", &[("days", "365".into())])));
         assert!(!item["shares"][0]["keeper"].as_str().unwrap_or_default().is_empty());
         let link = demo_sharing(&agendas::place(&busy)).unwrap().1.link.unwrap_or_default();
         assert!(link.starts_with("https://cloud.example.org/") && link.ends_with("?export"), "{link}");
@@ -1336,6 +1342,12 @@ mod tests {
         assert_eq!(read().not_busy.len(), 2);
         saved(serde_json::json!({ "id": own.id, "not_busy": { "cloud/bookings": "  " } }));
         assert_eq!(read().not_busy.keys().collect::<Vec<_>>(), ["cloud/personal"]);
+        // How far ahead: a year at first, shortened on the card, shown back; never past a year and a day.
+        assert_eq!(shown["items"][0]["horizon"].as_u64(), Some(365));
+        saved(serde_json::json!({ "id": own.id, "horizon": 90 }));
+        assert_eq!((read().horizon, read().not_busy.len()), (90, 1), "the words as they were");
+        saved(serde_json::json!({ "id": own.id, "horizon": 9_000 }));
+        assert_eq!(read().horizon, sioul_core::availability::HORIZON_MAX);
         crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&dir);
     }

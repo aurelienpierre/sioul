@@ -6167,6 +6167,8 @@ impl qobject::Sioul {
             std::thread::spawn(move || crate::remind::tell_once_since_whose(&qt));
         }
         // Nothing ends when a window starts or closes (decision 10): each state has its own end.
+        // The settings' format before this start's migrations, each of which marks the latest.
+        let format_before = config::format_at(&config_path());
         // Sites an older file kept among the accounts move to their own list, a copy kept beside, made once.
         if let Err(e) = config::migrate_sites_at_start(&config_path()) {
             eprintln!("{e}");
@@ -6179,6 +6181,10 @@ impl qobject::Sioul {
         }
         // The call-back switches of Porch ⚙ ▸ Calls of before, carried once into their presets.
         if let Err(e) = config::migrate_presets(&config_path()) {
+            eprintln!("{e}");
+        }
+        // Every availability's horizon a year, once (format 5): the busy agenda shows the next 365 days.
+        if let Err(e) = config::migrate_horizons(&config_path(), format_before) {
             eprintln!("{e}");
         }
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).

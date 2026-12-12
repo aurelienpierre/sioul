@@ -2239,7 +2239,7 @@ mod tests {
         let ((), said) = crate::changes::heard(|| put_availability(&path, &public).unwrap());
         assert_eq!(said, [crate::changes::Kind::Agendas], "every view of them told");
         let both = read().agenda.availabilities;
-        assert_eq!((both.len(), both[1].rounding, both[1].horizon), (2, 15, 14), "a link: the quarter hour, two weeks");
+        assert_eq!((both.len(), both[1].rounding, both[1].horizon), (2, 15, 365), "a link: the quarter hour, a year");
         // A newer Sioul's fields, in the availability and in its share: kept through a write.
         let mut doc = crate::config::read_document(&path).unwrap();
         let first = availabilities_in(&mut doc, false).unwrap().unwrap().get_mut(0).unwrap();

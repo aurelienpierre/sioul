@@ -660,7 +660,7 @@ CardFrame {
         color: card.theme.muted
     }
     // Busy, yet left out of an availability's busy times by a word you gave its agenda (a booking
-    // service's placeholder, Agenda ⚙ ▸ Your availability ▸ What counts as busy): said, the event as it is.
+    // service's placeholder, Agenda ⚙ ▸ Your availability ▸ What these busy times show): said, the event as it is.
     Label {
         objectName: "eventCardBusyLeftOut"
         visible: busySwitch.visible && card.there && (card.event.busy_left_out || "") !== ""

@@ -5,8 +5,9 @@
 // "Sharing your availability"): what you give of your time, and to whom.
 // First, for each Nextcloud, what its users see without being asked, and
 // whether your working hours go there. Then one card per availability: its
-// name, its agendas (with their words), what counts as busy (the words that
-// leave an agenda's placeholder events out, one press away), one line per
+// name, its agendas (with their words), what its busy times show (how far
+// ahead, a year unless shortened, and the words that leave an agenda's
+// placeholder events out, one press away), one line per
 // share saying who sees what and who keeps it up to date, its link with Copy, Open for a booking
 // page, and Stop (with Undo). "Share with…" asks only who: a person, a group,
 // anyone with a link, a booking tool; Sioul names the way it will use and
@@ -35,7 +36,7 @@ ColumnLayout {
     property string asking: ""
     // "New availability…" open.
     property bool making: false
-    // The card whose "What counts as busy" is open, by id; "" none. Kept here, so that
+    // The card whose "What these busy times show" is open, by id; "" none. Kept here, so that
     // reading again after a save leaves it open.
     property string counting: ""
 
@@ -135,8 +136,17 @@ ColumnLayout {
 
             required property var modelData
             readonly property bool open: avail.asking === card.modelData.id
-            // "What counts as busy" open: the placeholders' words of each agenda.
+            // "What these busy times show" open: how far ahead, the placeholders' words of each agenda.
             readonly property bool editing: avail.counting === card.modelData.id
+
+            // How far ahead, saved when another is chosen.
+            function saveHorizon(days) {
+                if (days === Number(card.modelData.horizon))
+                    return
+                const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ id: card.modelData.id, horizon: days })) || "{}")
+                avail.problem = answer.problem || ""
+                avail.read()
+            }
 
             // The placeholders' words of an agenda saved as typed, when they changed.
             function saveNotBusy(place, text) {
@@ -205,6 +215,8 @@ ColumnLayout {
 
                     objectName: "availabilityNotBusyLine"
                     Layout.fillWidth: true
+                    // Wrapped to the card's width: its words never widen it.
+                    Layout.preferredWidth: 0
                     text: avail.sioul.textArgs("availability-not-busy-line", JSON.stringify({ agenda: avail.theme.plain(leftOut.modelData.name), words: (card.modelData.not_busy || {})[leftOut.modelData.id] }))
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
@@ -222,9 +234,47 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
 
+                // How far ahead: a year unless shortened; a horizon of before not offered is offered too.
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        text: avail.sioul.text("availability-horizon")
+                        textFormat: Text.PlainText
+                        color: avail.theme.text
+                    }
+                    PlainComboBox {
+                        id: horizonBox
+
+                        readonly property var offered: avail.view.horizons || [14, 30, 60, 90, 180, 365]
+                        readonly property int now: Number(card.modelData.horizon) || 365
+                        readonly property var days: horizonBox.offered.indexOf(horizonBox.now) >= 0 ? horizonBox.offered : horizonBox.offered.concat([horizonBox.now]).sort((a, b) => a - b)
+
+                        objectName: "availabilityHorizon"
+                        Layout.fillWidth: true
+                        model: horizonBox.days.map(d => avail.theme.plain(horizonBox.offered.indexOf(d) >= 0 ? avail.sioul.text("availability-ahead-" + d) : avail.sioul.textArgs("availability-ahead-days", JSON.stringify({ days: String(d) }))))
+                        currentIndex: horizonBox.days.indexOf(horizonBox.now)
+                        Accessible.name: avail.sioul.text("availability-horizon")
+                        onActivated: index => card.saveHorizon(horizonBox.days[index])
+                    }
+                }
+                Label {
+                    objectName: "availabilityHorizonHelp"
+                    Layout.fillWidth: true
+                    // Wrapped to the card's width: its words never widen it.
+                    Layout.preferredWidth: 0
+                    text: avail.sioul.text("availability-horizon-help")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: avail.theme.muted
+                }
                 Label {
                     objectName: "availabilityNotBusyHelp"
                     Layout.fillWidth: true
+                    // Wrapped to the card's width: its words never widen it.
+                    Layout.preferredWidth: 0
                     text: avail.sioul.text("availability-not-busy-help")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap

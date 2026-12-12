@@ -32,9 +32,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// A day, in seconds.
 const DAY: i64 = 86_400;
-/// Days ahead by default, and at most.
-pub const HORIZON: u32 = 60;
+/// Days ahead by default, for every audience: a year (12 December 2026; two
+/// weeks for a link and sixty days otherwise before). The person shortens it
+/// on the availability's card (`HORIZONS`).
+pub const HORIZON: u32 = 365;
+/// Days ahead at most.
 pub const HORIZON_MAX: u32 = 366;
+/// The horizons the availability's card offers, in days: two weeks, a month,
+/// two months, three, six, a year.
+pub const HORIZONS: [u32; 6] = [14, 30, 60, 90, 180, 365];
 /// How far past the horizon the closing block "Not known yet" reaches: a year.
 const CLOSING_DAYS: i64 = 366;
 
@@ -213,8 +219,9 @@ impl Way {
 }
 
 /// How coarse and how far ahead, by the first audience (design §2, after
-/// research §6.3: the wider the audience, the coarser the view); not shown
-/// as settings.
+/// research §6.3: the wider the audience, the coarser the view). The
+/// coarseness is not shown as a setting; the horizon is a year for every
+/// audience since 12 December 2026, the person's to shorten on the card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Defaults {
     pub rounding: u32,
@@ -222,14 +229,23 @@ pub struct Defaults {
     pub closing: bool,
 }
 
-/// A person or a group: exact, sixty days; a link: the quarter hour, two
-/// weeks; a booking tool: the quarter hour, sixty days, and the closing block.
+/// A person or a group: exact; a link: the quarter hour; a booking tool: the
+/// quarter hour and the closing block; each a year ahead (`HORIZON`).
 pub fn defaults(audience: Audience) -> Defaults {
     match audience {
         Audience::Person | Audience::Group => Defaults { rounding: 0, horizon: HORIZON, closing: false },
-        Audience::Link => Defaults { rounding: 15, horizon: 14, closing: false },
+        Audience::Link => Defaults { rounding: 15, horizon: HORIZON, closing: false },
         Audience::Booking => Defaults { rounding: 15, horizon: HORIZON, closing: true },
     }
+}
+
+/// Whether an availability already gives the view `audience` needs, so that a
+/// share for it joins this availability: the same coarseness and closing
+/// block (`defaults`). The horizon is the person's choice, never a reason
+/// for another availability.
+pub fn same_view(availability: &Availability, audience: Audience) -> bool {
+    let d = defaults(audience);
+    (availability.rounding, availability.closing) == (d.rounding, d.closing)
 }
 
 impl Availability {
@@ -239,7 +255,7 @@ impl Availability {
         Availability { id: crate::ids::new(), name: name.trim().to_string(), agendas, rounding: d.rounding, horizon: d.horizon, closing: d.closing, ..Availability::default() }
     }
 
-    /// Days ahead: the horizon, sixty unset, a year at most.
+    /// Days ahead: the horizon, a year unset (`HORIZON`), a year and a day at most.
     pub fn days_ahead(&self) -> u32 {
         if self.horizon == 0 { HORIZON } else { self.horizon.min(HORIZON_MAX) }
     }
@@ -1380,15 +1396,15 @@ mod tests {
         assert_eq!(errands, ["ask", "call", "renew"].iter().map(|s| s.to_string()).collect::<BTreeSet<_>>());
     }
 
-    /// The horizon and the closing block: a link's two weeks, a booking
-    /// tool's "Not known yet" from its sixty days on; the window in whole UTC
-    /// days, so that two devices the same day, reading the events in any
-    /// order, write the same bytes.
+    /// The horizon and the closing block: a link shortened to two weeks by
+    /// the person, a booking tool's "Not known yet" from its sixty days on;
+    /// the window in whole UTC days, so that two devices the same day,
+    /// reading the events in any order, write the same bytes.
     #[test]
     fn the_horizon_closes_and_two_devices_write_the_same_bytes() {
         let now = 1_800_000_000;
         let today = now / DAY * DAY;
-        let link = Availability { horizon: defaults(Audience::Link).horizon, rounding: 15, ..mine(&["me/personal"]) };
+        let link = Availability { horizon: 14, rounding: 15, ..mine(&["me/personal"]) };
         assert_eq!(window(&link, now), (today - DAY, today + 14 * DAY));
         let events = vec![event("me/personal", "near", today + 3600, today + 7200, "Near"), event("me/personal", "far", today + 20 * DAY, today + 20 * DAY + 3600, "Far"), event("me/personal", "past", today - 3 * DAY, today - 3 * DAY + 60, "Past")];
         let files = mirror_files(&events, &link, &WORDS, &BTreeSet::new(), &TaskTime::default(), now);
@@ -1401,8 +1417,40 @@ mod tests {
         let mut reversed = events.clone();
         reversed.reverse();
         assert_eq!(mirror_files(&reversed, &booking, &WORDS, &BTreeSet::new(), &TaskTime::default(), today + 80_000), mirror_files(&events, &booking, &WORDS, &BTreeSet::new(), &TaskTime::default(), now));
-        assert_eq!(defaults(Audience::Person), Defaults { rounding: 0, horizon: 60, closing: false });
-        assert_eq!(defaults(Audience::Booking), Defaults { rounding: 15, horizon: 60, closing: true });
+        assert_eq!(defaults(Audience::Person), Defaults { rounding: 0, horizon: 365, closing: false });
+        assert_eq!(defaults(Audience::Booking), Defaults { rounding: 15, horizon: 365, closing: true });
+    }
+
+    /// The busy agenda shows a year ahead (12 December 2026), whatever the
+    /// audience: busy time 200 days ahead is in the blocks and in the mirror's
+    /// files; an event past 365 days is not; an availability that says no
+    /// horizon reads a year, and one shortened stays shortened.
+    #[test]
+    fn busy_time_shows_a_year_ahead_and_nothing_past_it() {
+        let now = 1_800_000_000;
+        let today = now / DAY * DAY;
+        let at = |days: i64| event("me/personal", &format!("in-{days}"), today + days * DAY + 9 * 3600, today + days * DAY + 10 * 3600, "Lesson");
+        let events = [at(1), at(200), at(364), at(366), at(400)];
+        for audience in Audience::ALL {
+            let availability = Availability::new("Any", vec!["me/personal".into()], audience);
+            assert_eq!((availability.horizon, availability.days_ahead()), (365, 365), "{audience:?}");
+            assert_eq!(window(&availability, now), (today - DAY, today + 365 * DAY));
+            let found: Vec<Block> = blocks(&events, &availability, &WORDS, &BTreeSet::new(), &TaskTime::default(), window(&availability, now)).into_iter().filter(|b| b.word == "Busy").collect();
+            let days: Vec<i64> = found.iter().map(|b| (b.start - today) / DAY).collect();
+            assert_eq!(days, [1, 200, 364], "{audience:?}: 200 days ahead shown, past 365 days not");
+            let files = mirror_files(&events, &availability, &WORDS, &BTreeSet::new(), &TaskTime::default(), now);
+            let far = Block { start: today + 200 * DAY + 9 * 3600, end: today + 200 * DAY + 10 * 3600, word: "Busy".into() };
+            assert!(files.contains_key(&format!("{}.ics", block_uid(&far))), "{audience:?}: exported");
+            assert!(files.values().all(|text| !text.contains(&crate::moves::utc(today + 366 * DAY + 9 * 3600))), "{audience:?}: nothing past the year");
+        }
+        assert_eq!(Availability { horizon: 0, ..mine(&["me/personal"]) }.days_ahead(), HORIZON, "unset: a year");
+        assert_eq!(Availability { horizon: 90, ..mine(&["me/personal"]) }.days_ahead(), 90, "shortened: kept");
+        assert_eq!(Availability { horizon: 5_000, ..mine(&["me/personal"]) }.days_ahead(), HORIZON_MAX);
+        assert!(HORIZONS.contains(&HORIZON));
+        // A share for another audience joins the availability when the coarseness is the same,
+        // whatever the horizon chosen.
+        let person = Availability { horizon: 90, ..Availability::new("For Sam", vec!["me/personal".into()], Audience::Person) };
+        assert!(same_view(&person, Audience::Group) && !same_view(&person, Audience::Link) && !same_view(&person, Audience::Booking));
     }
 
     /// The words of a share read back as this Sioul knows them; a newer one is kept, never read as another.

@@ -264,7 +264,9 @@ pub struct Config {
     /// (`[[agenda.availabilities]]`, `migrate_availability`); 3 once the
     /// call presets' switches are in `[presets]` (`migrate_presets`); 4 once
     /// the matrix's row of the working day before is taken out
-    /// (`migrate_attention`); unset, 1. An older Sioul passes over it.
+    /// (`migrate_attention`); 5 once every availability's horizon is a year
+    /// unless the person shortened it (`migrate_horizons`); unset, 1. An
+    /// older Sioul passes over it.
     #[serde(default)]
     pub format: Option<u32>,
 }
@@ -275,8 +277,51 @@ pub struct Config {
 /// 2026, when the call-back switches of Porch ⚙ ▸ Calls became the presets'
 /// own (`[presets]`, `migrate_presets`); 4 from 28 November 2026, when the
 /// matrix's row "Events, the working day before" (`[attention] day-before`)
-/// was taken out (`migrate_attention`).
-pub const FORMAT: u32 = 4;
+/// was taken out (`migrate_attention`); 5 from 12 December 2026, when every
+/// availability's horizon became a year, the person's to shorten on its card
+/// (`migrate_horizons`).
+pub const FORMAT: u32 = 5;
+
+/// The settings' format a file says (`format`): 1 when it says none, or
+/// cannot be read. Read once at the start, before the migrations, each of
+/// which marks the latest format when it writes (`mark_format`).
+pub fn format_at(path: &Path) -> u32 {
+    read_document(path).ok().and_then(|doc| doc.get("format").and_then(Item::as_integer)).and_then(|f| u32::try_from(f).ok()).unwrap_or(1)
+}
+
+/// Every availability's horizon made a year (`availability::HORIZON`), once,
+/// for settings of a format before 5 (`before`, the format the file said at
+/// the start, `format_at`: another migration of the same start may have
+/// marked it 5 since). Until 12 December 2026 the horizon was its first
+/// audience's, never the person's choice: two weeks for a link, sixty days
+/// otherwise; from then on it is a year unless the person shortens it on the
+/// availability's card. A horizon of a year or more is left as it is, and
+/// nothing else is touched; an older Sioul reads the year as it is, so that
+/// every device writes the same blocks. The settings' format is marked
+/// (`FORMAT`) when it wrote. Returns whether it wrote.
+pub fn migrate_horizons(path: &Path, before: u32) -> Result<bool, String> {
+    if before >= 5 || !path.present() {
+        return Ok(false);
+    }
+    crate::filelock::with_lock(path, || {
+        let mut doc = read_document(path)?;
+        let year = i64::from(crate::availability::HORIZON);
+        let Some(list) = crate::agendas::availabilities_in(&mut doc, false).map_err(|e| format!("{}: {e}", path.display()))? else { return Ok(false) };
+        let mut wrote = false;
+        for table in list.iter_mut() {
+            if table.get("horizon").and_then(Item::as_integer).unwrap_or(0) < year {
+                table.insert("horizon", value(year));
+                wrote = true;
+            }
+        }
+        if !wrote {
+            return Ok(false);
+        }
+        mark_format(&mut doc);
+        write_document(path, &doc)?;
+        Ok(true)
+    })
+}
 
 /// A preset the rules' engine runs, as you set it on the Rules page
 /// (`[presets.<id>]`): on or off, and the choices it takes.
@@ -4895,10 +4940,48 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// Every availability's horizon becomes a year, once (format 5, 12
+    /// December 2026): a link's two weeks and the sixty days of the others;
+    /// a year or more stays; nothing else of the file moves; a file of format
+    /// 5 at the start, or with no availability, is left as it is, even when
+    /// another migration of that start marked it 5 already.
+    #[test]
+    fn every_availability_s_horizon_becomes_a_year_once() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::state_dir().join(format!("horizons-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        let before = "# mine\nformat = 4\n\n[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"link\"\nname = \"By link\"\nagendas = [\"cloud/personal\"]\nrounding = 15\nhorizon = 14\nclosing = false\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"cloud/personal\"]\nrounding = 0\nhorizon = 60\nclosing = false\n\n[[agenda.availabilities]]\nid = \"long\"\nname = \"Long\"\nagendas = [\"cloud/personal\"]\nhorizon = 366\n";
+        std::fs::write(&path, before).unwrap();
+        assert_eq!(format_at(&path), 4);
+        assert!(migrate_horizons(&path, format_at(&path)).unwrap());
+        let config = Config::load(&path).unwrap();
+        let horizons: Vec<u32> = config.agenda.availabilities.iter().map(|a| a.horizon).collect();
+        assert_eq!(horizons, [365, 365, 366]);
+        assert_eq!((config.format, config.agenda.between, config.agenda.availabilities[0].rounding), (Some(FORMAT), Some(5), 15), "nothing else moved");
+        assert!(std::fs::read_to_string(&path).unwrap().starts_with("# mine"));
+        // Once: shortened since by the person, it stays.
+        let shortened = std::fs::read_to_string(&path).unwrap().replacen("horizon = 365", "horizon = 30", 1);
+        std::fs::write(&path, &shortened).unwrap();
+        assert!(!migrate_horizons(&path, format_at(&path)).unwrap());
+        assert_eq!(Config::load(&path).unwrap().agenda.availabilities[0].horizon, 30);
+        // Marked 5 by another migration of the same start: the format read before it decides.
+        std::fs::write(&path, before.replace("format = 4", "format = 5")).unwrap();
+        assert!(migrate_horizons(&path, 4).unwrap());
+        assert_eq!(Config::load(&path).unwrap().agenda.availabilities[0].horizon, 365);
+        // No availability, or no file: nothing written.
+        std::fs::write(&path, "format = 3\n").unwrap();
+        assert!(!migrate_horizons(&path, 3).unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "format = 3\n");
+        assert!(!migrate_horizons(&dir.join("none.toml"), 1).unwrap());
+        assert_eq!(format_at(&dir.join("none.toml")), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// The one share of before becomes one availability, whatever its shape:
     /// Google's busy-only share, a Nextcloud calendar shared with one
-    /// person, the same by link. Its agendas and words kept, exact and sixty
-    /// days, its calendar the mirror as it is, its share as it was made; the
+    /// person, the same by link. Its agendas and words kept, exact and a
+    /// year ahead, its calendar the mirror as it is, its share as it was made; the
     /// old key gone, the format marked, the rest of the file as it was. Two
     /// devices migrating the same file write the same bytes; a list another
     /// device migrated first is kept; an older Sioul reads the file, finding
@@ -4923,7 +5006,7 @@ mod tests {
         let config = read(&text);
         let a = &config.agenda.availabilities;
         assert!(id.is_some() && config.agenda.availability.is_none() && config.format == Some(FORMAT) && config.agenda.between == Some(10) && text.contains("# mine"), "{text}");
-        assert_eq!((a.len(), a[0].name.as_str(), a[0].agendas.clone(), a[0].rounding, a[0].horizon, a[0].closing), (1, "For sam@example.org", vec!["g/primary".to_string(), "g/work".to_string()], 0, 60, false));
+        assert_eq!((a.len(), a[0].name.as_str(), a[0].agendas.clone(), a[0].rounding, a[0].horizon, a[0].closing), (1, "For sam@example.org", vec!["g/primary".to_string(), "g/work".to_string()], 0, crate::availability::HORIZON, false));
         assert_eq!(a[0].shares, [Share { audience: "person".into(), who: "sam@example.org".into(), way: "google-freebusy".into(), account: "g".into(), link: String::new(), made: "2026-11-05".into() }]);
         assert!(a[0].mirrors.is_empty(), "Google: nothing copied");
         let person = "[agenda.availability]\naccount = \"cloud\"\nagendas = [\"cloud/personal\", \"work/main\"]\nwith = \"sam\"\nwords = { \"work/main\" = \"Work\" }\ncalendar = \"busy-1\"\nshared = true\n";
