@@ -7236,6 +7236,17 @@ set-leave-spam = Leave the lists of the mail you called spam
 set-leave-spam-help = Only the lists of mail you said is spam yourself, that offer one click, from a sender Sioul verified. Sioul tells each list's server, one after the other, with nothing of yours but what the list wrote in its address.
 set-mail-leave-on-spam = When you say Spam, also leave its list if it offers one click
 set-mail-leave-on-spam-help = From a sender Sioul verified, with ten seconds to undo; saying Not spam in those ten seconds cancels it too.
+mail-icons-found = { $seconds } s  { $domain }: { $file }, { $bytes } bytes
+mail-icons-none = { $seconds } s  { $domain }: no icon
+mail-icons-total = { $found ->
+    [one] One icon
+   *[other] { $found } icons
+} for { $asked ->
+    [one] one domain
+   *[other] { $asked } domains
+}, in { $seconds } s.
+mail-icons-twentieth = The twentieth icon came after { $seconds } s.
+mail-icons-folder = The icons are in { $folder }.
 leave-spam-row = { $n ->
         [one] Leave the list of the mail you called spam: 1 list
        *[other] Leave the lists of the mail you called spam: { $n } lists

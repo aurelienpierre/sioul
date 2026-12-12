@@ -60,12 +60,12 @@ struct Raw {
 }
 
 /// Why an address gave no answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Miss {
     /// Its host did not answer in time: it is not asked again in this search.
     Late,
-    /// No such host, a refused connection, a body too long.
-    Failed,
+    /// No such host, a refused connection, a body too long: what the client said.
+    Failed(String),
 }
 
 /// What asks the web: the network, or a test's stand-in sites.
@@ -110,7 +110,7 @@ fn miss(error: &ureq::Error) -> Miss {
     match error {
         ureq::Error::Timeout(_) | ureq::Error::BodyStalled => Miss::Late,
         ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => Miss::Late,
-        _ => Miss::Failed,
+        other => Miss::Failed(other.to_string()),
     }
 }
 
@@ -189,7 +189,7 @@ fn follow(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u6
                 search.late.push(host);
                 return None;
             }
-            Err(Miss::Failed) => return None,
+            Err(Miss::Failed(_)) => return None,
         };
         search.https_answered |= url.starts_with("https://");
         if matches!(raw.status, 301 | 302 | 303 | 307 | 308)
@@ -483,6 +483,41 @@ fn fetch_domain_with(web: &dyn Web, domain: &str, dir: &Path) -> Result<PathBuf,
     keep(dir, &domain, bytes, kind)
 }
 
+/// The icon of a sender's domain as `fetch_domain` asks it, and each address
+/// asked on the way with its answer, for a person to see why a domain gives
+/// none (`sioul mail icons --steps`): its status, kind, length and redirect,
+/// or that it did not answer, and why.
+pub fn fetch_domain_steps(domain: &str, dir: &Path) -> (Result<PathBuf, String>, Vec<String>) {
+    let net = Net::new();
+    let traced = Traced { web: &net, steps: std::cell::RefCell::default() };
+    let result = fetch_domain_with(&traced, domain, dir);
+    (result, traced.steps.into_inner())
+}
+
+/// A web whose every answer is written down, as one line each.
+struct Traced<'a> {
+    web: &'a dyn Web,
+    steps: std::cell::RefCell<Vec<String>>,
+}
+
+impl Web for Traced<'_> {
+    fn get(&self, url: &str, accept: &str, limit: u64) -> Result<Raw, Miss> {
+        let started = std::time::Instant::now();
+        let answer = self.web.get(url, accept, limit);
+        let took = started.elapsed().as_millis();
+        self.steps.borrow_mut().push(match &answer {
+            Ok(raw) => format!("{url} → {} {} {} B{} ({took} ms)", raw.status, raw.content_type, raw.body.len(), raw.location.as_deref().map(|to| format!(" → {to}")).unwrap_or_default()),
+            Err(Miss::Late) => format!("{url} → … ({took} ms)"),
+            Err(Miss::Failed(why)) => format!("{url} → ✗ {why} ({took} ms)"),
+        });
+        answer
+    }
+
+    fn public(&self, host: &str) -> bool {
+        self.web.public(host)
+    }
+}
+
 /// HTTPS only, redirects included: Gravatar's address.
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).https_only(true).build().into()
@@ -597,9 +632,9 @@ mod tests {
             let raw = match self.answers.get(url) {
                 Some(raw) => raw.clone(),
                 None if self.answers.keys().any(|k| origin(k) == origin(url)) => Raw { status: 404, location: None, content_type: "text/html".into(), body: b"<html>Not found</html>".to_vec() },
-                None => return Err(Miss::Failed),
+                None => return Err(Miss::Failed("no such host".into())),
             };
-            if u64::try_from(raw.body.len()).unwrap_or(u64::MAX) <= limit { Ok(raw) } else { Err(Miss::Failed) }
+            if u64::try_from(raw.body.len()).unwrap_or(u64::MAX) <= limit { Ok(raw) } else { Err(Miss::Failed("too long".into())) }
         }
         fn public(&self, host: &str) -> bool {
             public_name(host) && !self.private.iter().any(|p| p == host)
@@ -824,6 +859,25 @@ mod tests {
         let web = Sites::default().status("https://plain-too.example/", 404).page("http://plain-too.example/", r#"<link rel="icon" href="/i.png">"#).file("http://plain-too.example/i.png", "image/png", PNG);
         assert!(fetch_domain_with(&web, "plain-too.example", &dir).is_err());
         assert!(!web.asked("http://plain-too.example/"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Each address asked is written down with its answer, a late host and
+    /// one that is not there included, for `sioul mail icons --steps`.
+    #[test]
+    fn the_steps_are_written_down() {
+        let dir = folder("steps");
+        let sites = Sites { late: vec!["late.example".into()], ..Sites::default() }.moved("https://www.late.example/", "https://late-home.example/").page("https://late-home.example/", r#"<link rel="icon" href="/i.png">"#).file("https://late-home.example/i.png", "image/png", PNG);
+        let traced = Traced { web: &sites, steps: std::cell::RefCell::default() };
+        assert!(fetch_domain_with(&traced, "late.example", &dir).is_ok());
+        let steps = traced.steps.into_inner();
+        assert!(steps[0].starts_with("https://late.example/ → … ("), "{steps:?}");
+        assert!(steps[1].starts_with("https://www.late.example/ → 302 text/html 0 B → https://late-home.example/ ("), "{steps:?}");
+        assert!(steps[2].starts_with("https://late-home.example/ → 200 text/html; charset=utf-8 "), "{steps:?}");
+        assert!(steps[3].starts_with("https://late-home.example/i.png → 200 image/png 12 B ("), "{steps:?}");
+        let traced = Traced { web: &sites, steps: std::cell::RefCell::default() };
+        assert!(fetch_domain_with(&traced, "gone.example", &dir).is_err());
+        assert!(traced.steps.into_inner()[0].starts_with("https://gone.example/ → ✗ no such host ("));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

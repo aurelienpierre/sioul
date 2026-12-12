@@ -42,6 +42,24 @@ pub(crate) enum MailCommand {
         #[arg(long)]
         go: bool,
     },
+    /// Asks each domain's site for its icon as the mail's pictures do, six
+    /// at once, and says how long each took and what it gave; the icons go
+    /// into a folder you name, never into Sioul's own (a new temporary
+    /// folder by default).
+    Icons {
+        /// The sites' domains, as in the senders' addresses (mail.example.com).
+        #[arg(required = true)]
+        domains: Vec<String>,
+        /// Where the icons go.
+        #[arg(long)]
+        into: Option<PathBuf>,
+        /// One domain after the other instead of six at once.
+        #[arg(long)]
+        one_at_a_time: bool,
+        /// Each address asked on the way, and what it answered.
+        #[arg(long)]
+        steps: bool,
+    },
     /// Writes and sends a message; the body is Markdown.
     Send {
         #[arg(long)]
@@ -103,6 +121,11 @@ pub(crate) fn run(s: &Session, command: MailCommand) -> Result<(), String> {
         MailCommand::Act { file, action, to } => act(s, &file, action, to),
         MailCommand::LeaveSpam { go } => {
             leave_spam(s, go);
+            Ok(())
+        }
+        MailCommand::Icons { domains, into, one_at_a_time, steps } => {
+            let folder = into.unwrap_or_else(|| std::env::temp_dir().join(format!("sioul-icons-{}", std::process::id())));
+            icons(s, &domains, &folder, if one_at_a_time { 1 } else { 6 }, steps);
             Ok(())
         }
         MailCommand::Send { account, to, cc, subject, body, attach, reply, reply_all, forward, sign, encrypt } => {
@@ -184,6 +207,54 @@ fn act(s: &Session, file: &std::path::Path, action: ActionArg, to: Option<String
 /// The lists of the mail you called spam (docs/client.md, "Unsubscribing"):
 /// each with its sender's domain, and with `go` what became of it, a list
 /// after another; then what was not to leave. Never reached by an agent.
+/// `sioul mail icons`: each domain's icon asked as `sioul_sync::favicon::fetch_domain`
+/// asks it, `at_once` at a time, into `folder`; a line for each as it comes,
+/// with the seconds since the start, then how many came and when the
+/// twentieth came (the time a list of mail waits for its first rows' pictures).
+fn icons(s: &Session, domains: &[String], folder: &std::path::Path, at_once: usize, steps: bool) {
+    let started = std::time::Instant::now();
+    let queue = std::sync::Mutex::new(domains.iter());
+    let (told, said) = std::sync::mpsc::channel();
+    let seconds = |at: std::time::Duration| format!("{:.1}", at.as_secs_f64());
+    let mut came = Vec::new();
+    std::thread::scope(|scope| {
+        for _ in 0..at_once.max(1) {
+            let (told, queue) = (told.clone(), &queue);
+            scope.spawn(move || {
+                while let Some(domain) = queue.lock().ok().and_then(|mut q| q.next()) {
+                    let (found, trace) = sioul_sync::favicon::fetch_domain_steps(domain, folder);
+                    let _ = told.send((domain.clone(), found, trace, started.elapsed()));
+                }
+            });
+        }
+        drop(told);
+        for (domain, found, trace, at) in said {
+            let line = match &found {
+                Ok(path) => {
+                    came.push(at);
+                    let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+                    let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    s.say("mail-icons-found", &[("seconds", seconds(at)), ("domain", domain), ("file", file), ("bytes", bytes.to_string())])
+                }
+                Err(_) => s.say("mail-icons-none", &[("seconds", seconds(at)), ("domain", domain)]),
+            };
+            println!("{line}");
+            if steps {
+                for step in trace {
+                    println!("    {step}");
+                }
+            }
+        }
+    });
+    println!("{}", s.say("mail-icons-total", &[("found", came.len().to_string()), ("asked", domains.len().to_string()), ("seconds", seconds(started.elapsed()))]));
+    if let Some(twentieth) = came.get(19) {
+        println!("{}", s.say("mail-icons-twentieth", &[("seconds", seconds(*twentieth))]));
+    }
+    if !came.is_empty() {
+        println!("{}", s.say("mail-icons-folder", &[("folder", folder.display().to_string())]));
+    }
+}
+
 fn leave_spam(s: &Session, go: bool) {
     let path = unsubscribe::Record::default_path();
     let found = sioul_sync::unsubscribe::spam_lists_here(&s.config, &labels::read_all(), &unsubscribe::Record::load(&path), None);
