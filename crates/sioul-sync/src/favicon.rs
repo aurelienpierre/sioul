@@ -6,7 +6,10 @@
 //! itself, never of an icon service that would learn which sites you keep.
 //! Its page is read for the icons it names (`<link rel="icon">`, about 32 to
 //! 64 pixels first), else `/favicon.ico`; the icon is kept in the cache
-//! folder, by name, and asked again after a week.
+//! folder, by name, and asked again after a week. Only a picture the window
+//! can show is kept: an icon file is cut down to its one picture nearest
+//! 64 pixels (`ico`), and any other picture too large is passed by for the
+//! next icon the site names.
 //!
 //! An answer counts as an icon only when it is one: a Content-Type saying
 //! HTML, or bytes that are no picture, never do. Many sites answer
@@ -56,15 +59,28 @@ struct Raw {
     body: Vec<u8>,
 }
 
+/// Why an address gave no answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Miss {
+    /// Its host did not answer in time: it is not asked again in this search.
+    Late,
+    /// No such host, a refused connection, a body too long.
+    Failed,
+}
+
 /// What asks the web: the network, or a test's stand-in sites.
 trait Web {
-    /// The answer to a GET of `url`, its body up to `limit` bytes; none when
-    /// no one answered (no such host, no connection, a body too long).
-    fn get(&self, url: &str, accept: &str, limit: u64) -> Option<Raw>;
+    /// The answer to a GET of `url`, its body up to `limit` bytes.
+    fn get(&self, url: &str, accept: &str, limit: u64) -> Result<Raw, Miss>;
     /// Whether `host` may be asked over plain HTTP: a name of the public
     /// Internet, never a device of your network.
     fn public(&self, host: &str) -> bool;
 }
+
+/// A host that does not answer is given this long to connect, its whole
+/// answer `WHOLE`: a site that answers at all answers well within them.
+const CONNECT: Duration = Duration::from_secs(4);
+const WHOLE: Duration = Duration::from_secs(10);
 
 /// The network. Redirects are followed by `follow`, so that each step is
 /// checked: HTTPS always; plain HTTP only where `follow` allows it.
@@ -77,8 +93,8 @@ impl Net {
     fn new() -> Net {
         let agent = |https_only: bool| -> ureq::Agent {
             ureq::Agent::config_builder()
-                .timeout_global(Some(Duration::from_secs(15)))
-                .timeout_connect(Some(Duration::from_secs(6)))
+                .timeout_global(Some(WHOLE))
+                .timeout_connect(Some(CONNECT))
                 .http_status_as_error(false)
                 .max_redirects(0)
                 .https_only(https_only)
@@ -89,15 +105,24 @@ impl Net {
     }
 }
 
+/// A timeout is `Miss::Late`; anything else `Miss::Failed`.
+fn miss(error: &ureq::Error) -> Miss {
+    match error {
+        ureq::Error::Timeout(_) | ureq::Error::BodyStalled => Miss::Late,
+        ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::TimedOut => Miss::Late,
+        _ => Miss::Failed,
+    }
+}
+
 impl Web for Net {
-    fn get(&self, url: &str, accept: &str, limit: u64) -> Option<Raw> {
+    fn get(&self, url: &str, accept: &str, limit: u64) -> Result<Raw, Miss> {
         let agent = if url.starts_with("https://") { &self.https } else { &self.plain };
-        let mut answer = agent.get(url).header("User-Agent", AGENT).header("Accept", accept).header("Accept-Language", "en;q=0.8, *;q=0.5").call().ok()?;
+        let mut answer = agent.get(url).header("User-Agent", AGENT).header("Accept", accept).header("Accept-Language", "en;q=0.8, *;q=0.5").call().map_err(|e| miss(&e))?;
         let header = |name: &str| answer.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
         let (location, content_type) = (header("location"), header("content-type").unwrap_or_default());
         let status = answer.status().as_u16();
-        let body = if (200..300).contains(&status) { answer.body_mut().with_config().limit(limit).read_to_vec().ok()? } else { Vec::new() };
-        Some(Raw { status, location, content_type, body })
+        let body = if (200..300).contains(&status) { answer.body_mut().with_config().limit(limit).read_to_vec().map_err(|e| miss(&e))? } else { Vec::new() };
+        Ok(Raw { status, location, content_type, body })
     }
 
     /// Not an address of a device (`192.168.1.1`, `[::1]`), nor a name of
@@ -131,17 +156,42 @@ fn host_of(url: &str) -> String {
     url.split("://").nth(1).unwrap_or("").split(['/', '?', '#']).next().unwrap_or("").rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("").to_ascii_lowercase()
 }
 
+/// What one icon's search has met so far.
+#[derive(Debug, Default)]
+struct Search {
+    /// The icons' addresses asked, at most `ASKS`.
+    asked: Vec<String>,
+    /// Hosts that did not answer in time: never asked again in this search,
+    /// over HTTPS or plain HTTP (a host that does not answer costs its
+    /// connection's time once, not once per address).
+    late: Vec<String>,
+    /// Some address answered over HTTPS, whatever it said: plain HTTP is
+    /// then not asked.
+    https_answered: bool,
+    /// The hosts the pages asked were finally served from, after their redirects.
+    reached: Vec<String>,
+}
+
 /// `url` asked, its redirects followed one at a time: the final address and
 /// its answer. HTTPS always; plain HTTP only when `plain` allows it and the
 /// host is public (`Web::public`), at the first step as at any redirect.
-fn follow(web: &dyn Web, url: &str, accept: &str, limit: u64, plain: bool) -> Option<(String, Raw)> {
+fn follow(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u64, plain: bool) -> Option<(String, Raw)> {
     let mut url = url.to_string();
     for _ in 0..=REDIRECTS {
-        let allowed = url.starts_with("https://") || (plain && url.starts_with("http://") && web.public(&host_of(&url)));
-        if !allowed {
+        let host = host_of(&url);
+        let allowed = url.starts_with("https://") || (plain && url.starts_with("http://") && web.public(&host));
+        if !allowed || search.late.contains(&host) {
             return None;
         }
-        let raw = web.get(&url, accept, limit)?;
+        let raw = match web.get(&url, accept, limit) {
+            Ok(raw) => raw,
+            Err(Miss::Late) => {
+                search.late.push(host);
+                return None;
+            }
+            Err(Miss::Failed) => return None,
+        };
+        search.https_answered |= url.starts_with("https://");
         if matches!(raw.status, 301 | 302 | 303 | 307 | 308)
             && let Some(to) = raw.location.as_deref()
         {
@@ -167,8 +217,8 @@ fn is_html(raw: &Raw) -> bool {
 
 /// `url`'s answer: an icon when its bytes are one and it does not say it is
 /// HTML; a page when it is HTML; nothing else.
-fn ask(web: &dyn Web, url: &str, accept: &str, limit: u64, plain: bool) -> Option<Found> {
-    let (at, raw) = follow(web, url, accept, limit, plain)?;
+fn ask(web: &dyn Web, search: &mut Search, url: &str, accept: &str, limit: u64, plain: bool) -> Option<Found> {
+    let (at, raw) = follow(web, search, url, accept, limit, plain)?;
     if !(200..300).contains(&raw.status) {
         // A page that refuses (a site's guard against programs, a 403) still
         // says where its redirects led: its `/favicon.ico` is asked there
@@ -180,7 +230,6 @@ fn ask(web: &dyn Web, url: &str, accept: &str, limit: u64, plain: bool) -> Optio
     }
     kind_of(&raw.body).map(|kind| Found::Icon(raw.body, kind))
 }
-
 /// One attribute of a tag's text: `rel="icon"`, `href='/i.png'`, `sizes=32x32`.
 fn attribute(tag: &str, name: &str) -> Option<String> {
     let lower = tag.to_ascii_lowercase();
@@ -303,23 +352,31 @@ fn icons_of(base: &str, html: &str) -> (Vec<String>, Vec<String>) {
 /// The icon of the first of `pages` that gives one: each page read for the
 /// icons it names, then its `/favicon.ico` (where its redirects led, then
 /// where it was asked), SVG last. An icon address that answers with a page
-/// has that page read too. A page that no one answers is passed by.
-fn find(web: &dyn Web, pages: &[String], plain: bool) -> Option<(Vec<u8>, &'static str)> {
-    let mut asked: Vec<String> = Vec::new();
+/// has that page read too. A page that no one answers is passed by. An icon
+/// is taken only as a picture the window can show (`fit`): else the next.
+fn find(web: &dyn Web, search: &mut Search, pages: &[String], plain: bool) -> Option<(Vec<u8>, &'static str)> {
     for page in pages {
-        let Some(Found::Page(base, html)) = ask(web, page, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", PAGE, plain) else { continue };
+        let Some(Found::Page(base, html)) = ask(web, search, page, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", PAGE, plain) else { continue };
+        let reached = host_of(&base);
+        if !search.reached.contains(&reached) {
+            search.reached.push(reached);
+        }
         let (raster, mut svg) = icons_of(&base, &html);
         let mut queue: Vec<String> = raster.into_iter().chain([join(&base, "/favicon.ico"), join(page, "/favicon.ico")]).collect();
         let mut at = 0;
-        while at < queue.len() && asked.len() < ASKS {
+        while at < queue.len() && search.asked.len() < ASKS {
             let url = queue[at].clone();
             at += 1;
-            if asked.contains(&url) {
+            if search.asked.contains(&url) {
                 continue;
             }
-            asked.push(url.clone());
-            match ask(web, &url, "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", LARGEST, plain) {
-                Some(Found::Icon(bytes, kind)) => return Some((bytes, kind)),
+            search.asked.push(url.clone());
+            match ask(web, search, &url, "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5", LARGEST, plain) {
+                Some(Found::Icon(bytes, kind)) => {
+                    if let Some(shown) = fit(bytes, kind) {
+                        return Some(shown);
+                    }
+                }
                 Some(Found::Page(other, html)) if !html.is_empty() => {
                     // An HTML answer where an icon was asked: look in that page.
                     let (raster, more_svg) = icons_of(&other, &html);
@@ -330,16 +387,30 @@ fn find(web: &dyn Web, pages: &[String], plain: bool) -> Option<(Vec<u8>, &'stat
             }
         }
         for url in svg {
-            if asked.len() >= ASKS || asked.contains(&url) {
+            if search.asked.len() >= ASKS || search.asked.contains(&url) {
                 continue;
             }
-            asked.push(url.clone());
-            if let Some(Found::Icon(bytes, kind)) = ask(web, &url, "image/svg+xml,image/*;q=0.8", LARGEST, plain) {
-                return Some((bytes, kind));
+            search.asked.push(url.clone());
+            if let Some(Found::Icon(bytes, kind)) = ask(web, search, &url, "image/svg+xml,image/*;q=0.8", LARGEST, plain)
+                && let Some(shown) = fit(bytes, kind)
+            {
+                return Some(shown);
             }
         }
     }
     None
+}
+
+/// An icon as a picture the window shows beside a row, at most
+/// `sioul_core::faces::LARGEST_SHOWN` bytes: an icon file cut down to its
+/// entry nearest 64 pixels (`ico::shown`), any other picture as it is; none
+/// when it cannot be made that small, so that the next icon is asked.
+fn fit(bytes: Vec<u8>, kind: &'static str) -> Option<(Vec<u8>, &'static str)> {
+    let largest = sioul_core::faces::LARGEST_SHOWN;
+    if kind == "ico" {
+        return crate::ico::shown(&bytes, largest);
+    }
+    (bytes.len() <= largest).then_some((bytes, kind))
 }
 
 /// `bytes` kept as `name`'s icon in `dir`, an older one of another format removed.
@@ -364,7 +435,7 @@ fn fetch_with(web: &dyn Web, url: &str, dir: &Path) -> Result<PathBuf, String> {
     if host.is_empty() {
         return Err("no host".into());
     }
-    let (bytes, kind) = find(web, &[url.to_string()], false).ok_or_else(|| format!("{host}: no icon"))?;
+    let (bytes, kind) = find(web, &mut Search::default(), &[url.to_string()], false).ok_or_else(|| format!("{host}: no icon"))?;
     keep(dir, &host, bytes, kind)
 }
 
@@ -378,8 +449,11 @@ fn domain_pages(domain: &str) -> (Vec<String>, Vec<String>) {
 
 /// The icon of a sender's domain (`sioul_core::faces`), kept in `dir` under
 /// the domain's name whichever of its pages gave it; its file. The domain is
-/// asked over HTTPS first, with and without `www.`, then over plain HTTP:
-/// only a public name, never a device of your network.
+/// asked over HTTPS first, with and without `www.`; then the main domain its
+/// pages' redirects led to (`example.email` leads to `email.example.com`:
+/// `example.com` is asked); then, only when
+/// nothing answered over HTTPS, over plain HTTP: only a public name, never a
+/// device of your network. A host that does not answer in time is not asked again.
 pub fn fetch_domain(domain: &str, dir: &Path) -> Result<PathBuf, String> {
     fetch_domain_with(&Net::new(), domain, dir)
 }
@@ -390,7 +464,22 @@ fn fetch_domain_with(web: &dyn Web, domain: &str, dir: &Path) -> Result<PathBuf,
         return Err(format!("{domain}: not a site's name"));
     }
     let (secure, plain) = domain_pages(&domain);
-    let (bytes, kind) = find(web, &secure, false).or_else(|| find(web, &plain, true)).ok_or_else(|| format!("{domain}: no icon"))?;
+    let mut search = Search::default();
+    let found = find(web, &mut search, &secure, false)
+        .or_else(|| {
+            let own = sioul_core::spam::tokenize::registrable(&domain);
+            let mut led: Vec<String> = Vec::new();
+            for host in &search.reached {
+                let main = sioul_core::spam::tokenize::registrable(host);
+                if main != own && main != domain && public_name(&main) && safe(&main) == main && !led.contains(&main) {
+                    led.push(main);
+                }
+            }
+            let pages: Vec<String> = led.iter().flat_map(|main| domain_pages(main).0).collect();
+            find(web, &mut search, &pages, false)
+        })
+        .or_else(|| if search.https_answered { None } else { find(web, &mut search, &plain, true) });
+    let (bytes, kind) = found.ok_or_else(|| format!("{domain}: no icon"))?;
     keep(dir, &domain, bytes, kind)
 }
 
@@ -464,11 +553,16 @@ mod tests {
         answers: std::collections::BTreeMap<String, Raw>,
         /// Hosts that lead to a device of your network.
         private: Vec<String>,
+        /// Hosts that do not answer in time.
+        late: Vec<String>,
         asked: std::cell::RefCell<Vec<String>>,
     }
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\n-png";
-    const ICO: &[u8] = b"\0\0\x01\0-ico";
+    /// An icon file of one 16-pixel picture, as kept.
+    fn ico() -> Vec<u8> {
+        crate::ico::tests::file(&[(16, crate::ico::tests::bitmap(16, [10, 20, 30, 255]))])
+    }
     const SVG: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>";
 
     impl Sites {
@@ -494,15 +588,18 @@ mod tests {
     }
 
     impl Web for Sites {
-        fn get(&self, url: &str, _accept: &str, limit: u64) -> Option<Raw> {
+        fn get(&self, url: &str, _accept: &str, limit: u64) -> Result<Raw, Miss> {
             self.asked.borrow_mut().push(url.to_string());
+            if self.late.contains(&host_of(url)) {
+                return Err(Miss::Late);
+            }
             let origin = |u: &str| u.split('/').take(3).collect::<Vec<_>>().join("/");
             let raw = match self.answers.get(url) {
                 Some(raw) => raw.clone(),
                 None if self.answers.keys().any(|k| origin(k) == origin(url)) => Raw { status: 404, location: None, content_type: "text/html".into(), body: b"<html>Not found</html>".to_vec() },
-                None => return None,
+                None => return Err(Miss::Failed),
             };
-            (u64::try_from(raw.body.len()).unwrap_or(u64::MAX) <= limit).then_some(raw)
+            if u64::try_from(raw.body.len()).unwrap_or(u64::MAX) <= limit { Ok(raw) } else { Err(Miss::Failed) }
         }
         fn public(&self, host: &str) -> bool {
             public_name(host) && !self.private.iter().any(|p| p == host)
@@ -530,10 +627,10 @@ mod tests {
             .page("https://notif.post.example/favicon.ico", "<html><head><title>Home</title></head></html>")
             .page("https://www.post.example/", r#"<html><head><link rel="icon" type="image/x-icon" href="/shop/favicon.ico"></head></html>"#)
             .page("https://www.post.example/favicon.ico", "<!DOCTYPE html><html>a sign-in page</html>")
-            .file("https://www.post.example/shop/favicon.ico", "image/x-icon", ICO);
+            .file("https://www.post.example/shop/favicon.ico", "image/x-icon", &ico());
         let path = fetch_domain_with(&web, "notif.post.example", &dir).unwrap();
         assert_eq!(path, dir.join("notif.post.example.ico"));
-        assert_eq!(kept_bytes(&path), ICO);
+        assert_eq!(kept_bytes(&path), ico());
 
         // A page served where the icon is asked, naming the icon: read too.
         let web = Sites::default()
@@ -546,7 +643,7 @@ mod tests {
         let web = Sites::default()
             .page("https://empty.example/", "<html></html>")
             .file("https://empty.example/favicon.ico", "image/x-icon", b"<html>Not here</html>")
-            .file("https://www.empty.example/favicon.ico", "text/html", ICO);
+            .file("https://www.empty.example/favicon.ico", "text/html", &ico());
         assert!(fetch_domain_with(&web, "empty.example", &dir).is_err());
         assert!(cached(&dir, "empty.example").is_none(), "nothing kept");
         let _ = std::fs::remove_dir_all(&dir);
@@ -561,8 +658,8 @@ mod tests {
         let web = Sites::default()
             .moved("https://cloud.example/", "https://cloud.example/auth/realms/one/login?client=x")
             .page("https://cloud.example/auth/realms/one/login?client=x", r#"<html><head><link rel="icon" href="/auth/resources/4k/login/theme/img/favicon.ico"></head></html>"#)
-            .file("https://cloud.example/auth/resources/4k/login/theme/img/favicon.ico", "image/x-icon", ICO);
-        assert_eq!(kept_bytes(&fetch_domain_with(&web, "cloud.example", &dir).unwrap()), ICO);
+            .file("https://cloud.example/auth/resources/4k/login/theme/img/favicon.ico", "image/x-icon", &ico());
+        assert_eq!(kept_bytes(&fetch_domain_with(&web, "cloud.example", &dir).unwrap()), ico());
 
         let web = Sites::default()
             .moved("https://desk.example/", "https://login.desk.example/auth/login/")
@@ -584,12 +681,12 @@ mod tests {
             .moved("https://postbank-one.example/", "https://www.postbank-one.example/")
             .moved("https://postbank-one.example/favicon.ico", "https://www.postbank-one.example/")
             .status("https://www.postbank-one.example/", 403)
-            .file("https://www.postbank-one.example/favicon.ico", "image/x-icon", ICO);
+            .file("https://www.postbank-one.example/favicon.ico", "image/x-icon", &ico());
         assert!(fetch_domain_with(&web, "messages.postbank-one.example", &dir).is_err(), "the host does not answer");
         assert!(cached(&dir, "messages.postbank-one.example").is_none());
         let path = fetch_domain_with(&web, "postbank-one.example", &dir).unwrap();
         assert_eq!(path, dir.join("postbank-one.example.ico"));
-        assert_eq!(kept_bytes(&path), ICO);
+        assert_eq!(kept_bytes(&path), ico());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -649,6 +746,84 @@ mod tests {
             .file("https://both.example/f.svg", "image/svg+xml", SVG)
             .file("https://both.example/f.png", "image/png", PNG);
         assert_eq!(fetch_domain_with(&web, "both.example", &dir).unwrap(), dir.join("both.example.png"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An icon too large to be shown beside a row is never kept as it is
+    /// (12 December 2026: five kept icons over 256 KB showed nothing): an
+    /// icon file is cut down to its picture nearest 64 pixels, a PNG too
+    /// large is passed by for the next icon the page names.
+    #[test]
+    fn an_icon_too_large_is_cut_down_or_passed_by() {
+        use crate::ico::tests::{bitmap, file, png};
+        let dir = folder("large");
+        let generator = file(&[(16, bitmap(16, [1, 1, 1, 255])), (32, bitmap(32, [2, 2, 2, 255])), (48, bitmap(48, [3, 3, 3, 255])), (256, bitmap(256, [4, 4, 4, 255]))]);
+        let web = Sites::default()
+            .page("https://chat.example/", r#"<link href="https://cdn.example/icon-1.png" rel="shortcut icon" type="image/x-icon"/><link href="https://cdn.example/touch.ico" rel="apple-touch-icon"/>"#)
+            .file("https://cdn.example/touch.ico", "image/x-icon", &generator)
+            .file("https://cdn.example/icon-1.png", "image/png", PNG);
+        let path = fetch_domain_with(&web, "chat.example", &dir).unwrap();
+        assert_eq!(path, dir.join("chat.example.ico"));
+        let kept = kept_bytes(&path);
+        assert_eq!(kept, file(&[(48, bitmap(48, [3, 3, 3, 255]))]), "the 48-pixel picture alone");
+        assert!(kept.len() <= sioul_core::faces::LARGEST_SHOWN);
+
+        // A huge apple-touch PNG first by rank: passed by for the page's own icon.
+        let web = Sites::default()
+            .page("https://music.example/", r#"<link rel="shortcut icon" href="/logos/round@400px.png"/><link rel="apple-touch-icon" href="/logos/square@2048px.png"/>"#)
+            .file("https://music.example/logos/square@2048px.png", "image/png", &png(2048, 360_962))
+            .file("https://music.example/logos/round@400px.png", "image/png", &png(400, 34_986));
+        assert_eq!(kept_bytes(&fetch_domain_with(&web, "music.example", &dir).unwrap()), png(400, 34_986));
+        assert!(web.asked("https://music.example/logos/square@2048px.png"), "the larger asked first, as ranked");
+        // Nothing small enough anywhere: nothing kept.
+        let web = Sites::default().page("https://huge.example/", r#"<link rel="icon" href="/i.png">"#).file("https://huge.example/i.png", "image/png", &png(2048, 300_000));
+        assert!(fetch_domain_with(&web, "huge.example", &dir).is_err());
+        assert!(cached(&dir, "huge.example").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A sender's domain that redirects to a host of another main domain,
+    /// whose page names no icon and whose `/favicon.ico` is a 404 (a
+    /// question site's mail domain leads to its `email.` host): that main
+    /// domain is asked next, and its icon kept under the sender's domain.
+    #[test]
+    fn the_main_domain_a_redirect_led_to_is_asked() {
+        let dir = folder("led");
+        let web = Sites::default()
+            .moved("https://qa-site.email/", "https://email.qa-site.example/")
+            .moved("https://qa-site.email/favicon.ico", "https://email.qa-site.example/favicon.ico")
+            .page("https://email.qa-site.example/", "<html><head><title>Mail</title></head></html>")
+            .status("https://email.qa-site.example/favicon.ico", 404)
+            .moved("https://qa-site.example/", "https://qa-site.example/questions")
+            .page("https://qa-site.example/questions", "<html>questions</html>")
+            .moved("https://qa-site.example/favicon.ico", "https://qa-site.example/img/favicon.ico?v=1")
+            .file("https://qa-site.example/img/favicon.ico?v=1", "image/x-icon", &ico());
+        let path = fetch_domain_with(&web, "qa-site.email", &dir).unwrap();
+        assert_eq!(path, dir.join("qa-site.email.ico"), "kept under the sender's domain");
+        assert_eq!(kept_bytes(&path), ico());
+        assert!(!web.asked("http://qa-site.email/"), "HTTPS answered: no plain HTTP");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A host that does not answer in time costs its wait once: neither its
+    /// other addresses nor plain HTTP ask it again, while `www.` is still
+    /// asked. Plain HTTP is asked only when nothing answered over HTTPS.
+    #[test]
+    fn a_late_host_is_asked_once() {
+        let dir = folder("late");
+        let web = Sites { late: vec!["slow.example".into()], ..Sites::default() }.page("https://www.slow.example/", r#"<link rel="icon" href="/i.png">"#).file("https://www.slow.example/i.png", "image/png", PNG);
+        assert_eq!(kept_bytes(&fetch_domain_with(&web, "slow.example", &dir).unwrap()), PNG);
+        assert_eq!(web.asked.borrow().iter().filter(|u| host_of(u) == "slow.example").count(), 1, "{:?}", web.asked.borrow());
+
+        let web = Sites { late: vec!["mail.dead.example".into()], ..Sites::default() };
+        assert!(fetch_domain_with(&web, "mail.dead.example", &dir).is_err());
+        assert_eq!(web.asked.borrow().iter().filter(|u| host_of(u) == "mail.dead.example").count(), 1, "not over plain HTTP either: {:?}", web.asked.borrow());
+        assert!(web.asked("http://www.mail.dead.example/"), "another host, still asked");
+
+        // HTTPS answered, if only with a 404: plain HTTP is never asked.
+        let web = Sites::default().status("https://plain-too.example/", 404).page("http://plain-too.example/", r#"<link rel="icon" href="/i.png">"#).file("http://plain-too.example/i.png", "image/png", PNG);
+        assert!(fetch_domain_with(&web, "plain-too.example", &dir).is_err());
+        assert!(!web.asked("http://plain-too.example/"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
