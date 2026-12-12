@@ -252,6 +252,10 @@ Sources on persons, read on 4 November 2026 ([research/persons.md](research/pers
 - Apple, "Manage Family Sharing" (Personal Safety User Guide): https://support.apple.com/guide/personal-safety/ips75b3b794f ; Google, "Manage your child's Google Account with Family Link": https://support.google.com/families/answer/7103262
 - La Poste, "Digiposte, famille": https://www.laposte.fr/digiposte/famille ; Life360, App Store listing: https://apps.apple.com/app/life360-find-family-friends/id384830320
 
+## Written letters
+
+A letter written in Sioul is a Markdown file with a YAML header beside the PDF rendered from it ([letters.md](letters.md)). The choices behind it: the source is the truth and the list its index; what is written in the header prints, what is missing comes from the profile and is written out when the letter is sent, so a sent letter keeps the address it left with; a picked card's address is copied into the letter at once, never followed afterwards; a country's layout is data, one file per country; the address is laid by measure inside the part of the envelope's window that always shows (research finding 94), and nothing else goes where the window may show; nothing blocks an export, each check is a remark of one line, with no count and no badge; Sioul posts nothing itself, and agents draft and render but never send.
+
 ## The name
 
 *Sioul* [siwl] is a Breton adjective: calm, peaceful, silent, quiet; figuratively, discreet ([Wiktionnaire, "sioul"](https://fr.wiktionary.org/wiki/sioul)). Wiktionnaire's example for the figurative sense, from Jules Gros's *Le trésor du breton parlé* (1970), is "Hennez a zo eun den sioul": that one is a discreet man, who does not repeat what he is told. Wiktionnaire relates the word to the Middle Breton *sioulic*, "under one's breath, in secret".
