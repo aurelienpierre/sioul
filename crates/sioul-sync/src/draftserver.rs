@@ -138,7 +138,7 @@ where
     };
     let keys = sioul_core::pgp::Keys::load();
     let address = account.address.clone().unwrap_or_default();
-    let from = (account.name.clone().unwrap_or_default(), address.clone());
+    let from = (sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here()), address.clone());
     let domain = address.rsplit_once('@').map_or("localhost", |(_, d)| d).to_string();
     // Every copy in the folder, listed once (and again after an APPEND whose UID the server did not say).
     let mut listed = if exists == 0 {

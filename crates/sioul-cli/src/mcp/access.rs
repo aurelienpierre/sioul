@@ -62,7 +62,7 @@ fn agendas_for_persons(s: &Session) -> (std::collections::BTreeSet<String>, std:
     use sioul_core::agendas;
     use sioul_core::persons::Persons;
     let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
-    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let own = sioul_core::persons::own_names(&s.config, &Persons::load(&Persons::default_path()));
     let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
     let all: Vec<agendas::Agenda> = agendas::all(&s.config).into_iter().map(|a| a.with_persons(&persons)).collect();
     (persons.closed_agendas(&all), persons.health_kept_agendas(&all))
@@ -76,7 +76,7 @@ pub(super) fn open_agendas(s: &Session) -> (Vec<sioul_core::agendas::Agenda>, st
     use sioul_core::agendas;
     use sioul_core::persons::Persons;
     let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
-    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let own = sioul_core::persons::own_names(&s.config, &Persons::load(&Persons::default_path()));
     let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
     let all: Vec<agendas::Agenda> = agendas::all(&s.config).into_iter().filter(|a| !a.mirror).map(|a| a.with_persons(&persons)).collect();
     let closed = persons.closed_agendas(&all);
@@ -92,7 +92,7 @@ pub(super) fn open_agendas(s: &Session) -> (Vec<sioul_core::agendas::Agenda>, st
 fn kept_for_persons(s: &Session, loaded: &Loaded) -> std::collections::BTreeSet<String> {
     use sioul_core::persons::Persons;
     let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
-    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let own = sioul_core::persons::own_names(&s.config, &Persons::load(&Persons::default_path()));
     let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
     let letters: Vec<(String, String)> = s.config.records_root().and_then(|root| sioul_core::letters::Letters::load(&root).ok()).map(|l| l.list.into_iter().map(|l| (l.id, l.reading.addressee)).collect()).unwrap_or_default();
     let mut kept = persons.kept_from_agents(&papers, &loaded.local, &own);

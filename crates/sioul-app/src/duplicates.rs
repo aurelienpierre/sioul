@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The country numbers written without one are read as: the settings', else the system's.
 pub(crate) fn region() -> Option<&'static Region> {
-    phones::chosen(load_config().contacts.region.as_deref(), &tr().text("qt-locale", None))
+    phones::chosen(sioul_core::persons::region_of(load_config().contacts.region.as_deref(), &sioul_core::persons::here()).as_deref(), &tr().text("qt-locale", None))
 }
 
 fn now() -> i64 {

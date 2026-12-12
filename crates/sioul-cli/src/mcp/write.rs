@@ -751,7 +751,8 @@ pub fn draft_invoice(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
     let today = sioul_core::zone::now().date();
-    let settings = &s.config.invoice;
+    // What the settings leave unsaid, from the person's own page (docs/persons.md, "Defaults").
+    let settings = &life::with_household(&s.config.invoice, &sioul_core::persons::here().me());
     let project = match args.line("project")? {
         Some(asked) => {
             let id = asked.strip_prefix("sioul:project/").map(sioul_core::notes::decode).unwrap_or_else(|| asked.clone());

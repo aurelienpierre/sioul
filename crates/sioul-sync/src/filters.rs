@@ -278,7 +278,7 @@ fn record(lines: &[sioul_core::wiring::acts::Act]) {
 /// counted in `done`: whether it went. A reply sent whose copy could not be
 /// filed in Sent was sent.
 fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> bool {
-    let from_name = account.name.clone().unwrap_or_default();
+    let from_name = sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here());
     let from_address = account.address.clone().unwrap_or_default();
     let result = if from_address.is_empty() {
         Err(SyncError::BadAddress)

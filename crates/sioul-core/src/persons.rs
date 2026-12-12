@@ -1437,6 +1437,68 @@ pub fn own_names(config: &crate::config::Config, store: &Persons) -> Vec<String>
     out
 }
 
+/// The name a message from an account goes out with: the account's own
+/// (Settings ▸ Accounts) when it has one, else the name you go by on your
+/// page (`Person::written_name`), else none (the address alone).
+pub fn from_name(account: Option<&str>, store: &Persons) -> String {
+    match account.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => name.to_string(),
+        None => store.me.written_name(),
+    }
+}
+
+/// A postal address written on lines, as a card or an envelope has it,
+/// made a place of this label: a line starting with a postal code is
+/// "code city", a line after it the country (its name or code read to its
+/// ISO code, else kept as written), the lines before the street.
+pub fn place_from_text(label: &str, text: &str) -> Place {
+    let parts = crate::contacts::address_parts(text);
+    let pick = |i: usize| parts.get(i).map(|p| p.trim().to_string()).unwrap_or_default();
+    let street = pick(2);
+    let country = pick(6);
+    Place {
+        label: label.trim().to_string(),
+        lines: street.split(", ").map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(),
+        postcode: pick(5),
+        city: pick(3),
+        country: crate::clients::country(&country).map_or(country.clone(), |c| c.code.to_string()),
+        ..Place::default()
+    }
+}
+
+/// What a contact card says of someone, as a person's form takes it ("Fill
+/// from the card", docs/persons.md): its phones, e-mail addresses and postal
+/// addresses, their vCard types read as the form's labels (a cell phone is
+/// "mobile", a home e-mail address "personal"), any other word kept.
+pub fn from_card(card: &crate::contacts::Contact) -> (Vec<Reach>, Vec<Reach>, Vec<Place>) {
+    let word = |label: &str, kind: &str| {
+        let label = label_key(label);
+        match (kind, label.as_str()) {
+            ("phone", "cell" | "mobile") => "mobile".to_string(),
+            ("email", "home" | "personal") => "personal".to_string(),
+            (_, "home" | "work" | "school" | "other") => label.clone(),
+            (_, "") => "other".to_string(),
+            _ => label.clone(),
+        }
+    };
+    let reaches = |list: &[crate::contacts::Labeled], kind: &str| list.iter().filter(|l| !l.value.trim().is_empty()).map(|l| Reach { label: word(&l.label, kind), value: l.value.trim().to_string(), ..Reach::default() }).collect::<Vec<_>>();
+    let places = card.addresses.iter().filter(|a| !a.value.trim().is_empty()).map(|a| place_from_text(&word(&a.label, "place"), &a.value)).collect();
+    (reaches(&card.phones, "phone"), reaches(&card.emails, "email"), places)
+}
+
+/// The country phone numbers written without one are read in: the one said
+/// in Contacts ⚙ (`setting`), else your home's (`Person::country`); none,
+/// the system's locale decides (`phones::chosen`).
+pub fn region_of(setting: Option<&str>, store: &Persons) -> Option<String> {
+    setting.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).or_else(|| store.me.country())
+}
+
+/// The store as the file holds it now, for a default read once (the From
+/// line, an invoice's seller): what cannot be read is nobody.
+pub fn here() -> Persons {
+    Persons::load(&Persons::default_path())
+}
+
 /// A person's papers handed over as they are taken out ("Remove…"): with
 /// `to_me`, each paper `before` (the store with them still in it) reads as
 /// theirs has their name taken out of its holder text, so that it reads as
@@ -2046,6 +2108,45 @@ mod tests {
         assert_eq!(out.get("b").map(|r| r.order), Some(0));
         assert!(!out.contains_key("a") && !out.contains_key("gone") && out.len() == 3);
         assert_eq!(out.values().filter(|r| r.order == 1 || r.order == 2).count(), 2, "new ids, numbered in the order given");
+    }
+
+    /// "Fill from the card": a card's phones, e-mail addresses and postal
+    /// addresses as a person's form takes them, labels read; an address on
+    /// lines made fields.
+    #[test]
+    fn a_card_fills_a_person_s_form() {
+        use crate::contacts::{Contact, Labeled};
+        let labeled = |label: &str, value: &str| Labeled { label: label.into(), value: value.into() };
+        let card = Contact {
+            phones: vec![labeled("cell", "+33 6 00 00 00 01"), labeled("work", "+33 1 00 00 00 02"), labeled("", "")],
+            emails: vec![labeled("home", "camille@example.org"), labeled("x-club", "club@example.net")],
+            addresses: vec![labeled("home", "1 rue de l'Exemple\nBâtiment B\n69000 Lyon\nFrance")],
+            ..Contact::default()
+        };
+        let (phones, emails, places) = from_card(&card);
+        assert_eq!(phones.iter().map(|r| (r.label.as_str(), r.value.as_str())).collect::<Vec<_>>(), [("mobile", "+33 6 00 00 00 01"), ("work", "+33 1 00 00 00 02")]);
+        assert_eq!(emails.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["personal", "x-club"]);
+        let home = &places[0];
+        assert_eq!((home.label.as_str(), home.lines.clone(), home.postcode.as_str(), home.city.as_str(), home.country.as_str()), ("home", vec!["1 rue de l'Exemple".to_string(), "Bâtiment B".to_string()], "69000", "Lyon", "FR"));
+        assert_eq!(place_from_text("work", "2 avenue Démo\n1000 Bruxelles\nBelgique").country, "BE");
+    }
+
+    /// The From name and the region come from your page when the account
+    /// and Contacts ⚙ say none.
+    #[test]
+    fn your_page_gives_the_from_name_and_the_region() {
+        let mut store = Persons::default();
+        assert_eq!(from_name(None, &store), "", "nothing said: the address alone");
+        assert_eq!(region_of(None, &store), None);
+        store.me.full_name = "Camille Exemple".into();
+        store.me.places = [("h".to_string(), Place { label: "home".into(), city: "Bruxelles".into(), country: "be".into(), ..Place::default() })].into();
+        assert_eq!(from_name(None, &store), "Camille Exemple");
+        assert_eq!(from_name(Some("  "), &store), "Camille Exemple", "a name of spaces is none");
+        assert_eq!(from_name(Some("Camille at work"), &store), "Camille at work", "the account's own wins");
+        store.me.usual_name = "Camille Demo".into();
+        assert_eq!(from_name(None, &store), "Camille Demo", "the name you go by");
+        assert_eq!(region_of(None, &store).as_deref(), Some("BE"));
+        assert_eq!(region_of(Some("FR"), &store).as_deref(), Some("FR"), "Contacts ⚙ wins");
     }
 
     /// "Remove…": the person goes for good, their names among those that

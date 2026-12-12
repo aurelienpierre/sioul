@@ -32,6 +32,13 @@ use sioul_core::invoice::{self, Invoice, Kind, Status, edit, life, presets, unit
 use sioul_core::money::Money;
 use std::sync::Arc;
 
+/// The invoices' settings as an invoice is made and issued with them: what
+/// they leave unsaid taken from your own page (`life::with_household`).
+/// Settings ▸ Invoices shows them as typed.
+fn settings_of(config: &sioul_core::config::Config) -> InvoiceSettings {
+    life::with_household(&config.invoice, &sioul_core::persons::here().me())
+}
+
 fn today() -> Date {
     sioul_core::zone::now().date()
 }
@@ -290,7 +297,7 @@ fn choices(s: &InvoiceSettings, issuer: &invoice::Issuer) -> Value {
 /// and the settings of today, as it would be issued.
 fn draft_view(mut d: Invoice, shared: &Shared) -> Value {
     let config = load_config();
-    let s = &config.invoice;
+    let s = &settings_of(&config);
     let today = today();
     let folder = invoice::folder();
     let records = invoice::all_in(&folder);
@@ -474,7 +481,7 @@ pub(crate) fn new_draft(shared: &Arc<Shared>, making: &str) -> String {
     let making: Making = serde_json::from_str(making).unwrap_or_default();
     let result = (|| -> Result<String, String> {
         let config = load_config();
-        let s = &config.invoice;
+        let s = &settings_of(&config);
         let today = today();
         let folder = invoice::folder();
         let clients = clients_now();
@@ -528,7 +535,7 @@ pub(crate) fn change(shared: &Arc<Shared>, id: &str, change: &str) -> String {
         Err(e) => return refused(e.to_string()),
     };
     let config = load_config();
-    let s = &config.invoice;
+    let s = &settings_of(&config);
     let folder = invoice::folder();
     let records = invoice::all_in(&folder);
     let clients = clients_now();
@@ -572,7 +579,7 @@ fn gone_words(folder: &std::path::Path, id: &str) -> String {
 pub(crate) fn put_back(shared: &Arc<Shared>, id: &str) -> String {
     let result = (|| -> Result<(), String> {
         let config = load_config();
-        let s = &config.invoice;
+        let s = &settings_of(&config);
         let folder = invoice::folder();
         let draft = invoice::draft_in(&folder, id).ok_or_else(|| tr().text("invoice-draft-gone", None))?;
         let store = projects::store()?;
@@ -628,7 +635,7 @@ pub(crate) fn issue(qt: &QtThread, shared: &Arc<Shared>, id: &str, revision: &st
     }
     let result = (|| -> Result<Value, String> {
         let config = load_config();
-        let s = &config.invoice;
+        let s = &settings_of(&config);
         let today = today();
         let folder = invoice::folder();
         let records = invoice::all_in(&folder);
@@ -843,7 +850,7 @@ pub(crate) fn credit(shared: &Arc<Shared>, number: &str, lines: &str) -> String 
             return Err(say("invoice-check-credit-deposit-deducted", &[("deposit", found.number.clone()), ("number", by.number.clone())]));
         }
         let config = load_config();
-        let draft = life::credit(&found, chosen.as_deref(), &projects::entries(shared), &config.invoice, today());
+        let draft = life::credit(&found, chosen.as_deref(), &projects::entries(shared), &settings_of(&config), today());
         Ok(invoice::save_draft(&folder, &draft)?.draft)
     })();
     match result {
@@ -868,7 +875,7 @@ pub(crate) fn final_of(shared: &Arc<Shared>, number: &str) -> String {
         let records = invoice::all_in(&folder);
         let deposit = records.iter().find(|r| r.number == number && r.kind == Kind::Deposit).ok_or_else(|| tr().text("invoice-gone", None))?;
         let config = load_config();
-        let s = &config.invoice;
+        let s = &settings_of(&config);
         let today = today();
         let usable = |d: &Invoice| d.kind == Kind::Invoice && !d.newer && d.copy_of.is_empty() && life::same_client(d, deposit) && d.currency.eq_ignore_ascii_case(&deposit.currency);
         let drafts = invoice::drafts_in(&folder);

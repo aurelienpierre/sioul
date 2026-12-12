@@ -2050,9 +2050,10 @@ pub mod qobject {
         #[qinvokable]
         fn geo_handler(self: &Sioul) -> bool;
 
-        /// Addresses suggested for `typed` (`eventplace::suggest`): `addresses_suggested`.
+        /// Addresses suggested for `typed` (`eventplace::suggest`): `addresses_suggested`;
+        /// `agenda` ("account/id"): its person's places come after yours (a child's school).
         #[qinvokable]
-        fn suggest_addresses(self: Pin<&mut Sioul>, typed: &QString);
+        fn suggest_addresses(self: Pin<&mut Sioul>, typed: &QString, agenda: &QString);
 
         /// A suggested address chosen: its point kept (`eventplace::keep_point`).
         #[qinvokable]
@@ -9212,9 +9213,9 @@ impl qobject::Sioul {
         crate::eventplace::geo_handler()
     }
 
-    fn suggest_addresses(self: Pin<&mut Self>, typed: &QString) {
+    fn suggest_addresses(self: Pin<&mut Self>, typed: &QString, agenda: &QString) {
         let loaded = crate::work::loaded(&self.shared());
-        crate::eventplace::suggest(&self.qt_thread(), &loaded, &typed.to_string());
+        crate::eventplace::suggest(&self.qt_thread(), &loaded, &typed.to_string(), &agenda.to_string());
     }
 
     fn keep_point(&self, label: &QString, lat: f64, lon: f64) {

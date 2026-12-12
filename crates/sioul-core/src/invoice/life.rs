@@ -115,6 +115,35 @@ pub fn pattern_of(s: &InvoiceSettings, kind: Kind) -> Result<Pattern, String> {
     if s.reset.trim().is_empty() { Ok(usual) } else { usual.with_reset(reset) }
 }
 
+/// The invoices' settings with what they leave unsaid taken from your own
+/// page (docs/persons.md, "Defaults"): your full name as papers write it
+/// for the seller's name, your work place (else your home) for its address
+/// and country, your work e-mail address (else your first) for its e-mail
+/// address. What the settings say always wins: a company's name and seat
+/// stay its own. The settings file is never written.
+pub fn with_household(s: &InvoiceSettings, me: &crate::persons::Person) -> InvoiceSettings {
+    let mut out = s.clone();
+    if out.name.trim().is_empty() {
+        out.name = me.legal_name();
+    }
+    if out.address.trim().is_empty() && out.postcode.trim().is_empty() && out.city.trim().is_empty()
+        && let Some(place) = me.work_place()
+    {
+        out.address = place.lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
+        out.postcode = place.postcode.trim().to_string();
+        out.city = place.city.trim().to_string();
+        if out.country.trim().is_empty() {
+            out.country = place.country.trim().to_uppercase();
+        }
+    }
+    if out.email.trim().is_empty()
+        && let Some(email) = me.email("work").or_else(|| me.emails_in_order().into_iter().next())
+    {
+        out.email = email.value.trim().to_string();
+    }
+    out
+}
+
 /// The issuer as the settings say it on `day`: its preset, legal form,
 /// regime, name with its mark, address, identifiers (an older table's SIRET
 /// among them), VAT scheme and mention, banks and payment words.

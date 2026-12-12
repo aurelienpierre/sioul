@@ -1283,7 +1283,7 @@ struct Someone {
 
 /// How numbers are written here: the contacts' country, else the language's.
 fn region() -> Option<&'static sioul_core::phones::Region> {
-    sioul_core::phones::chosen(load_config().contacts.region.as_deref(), &tr().text("qt-locale", None))
+    sioul_core::phones::chosen(sioul_core::persons::region_of(load_config().contacts.region.as_deref(), &sioul_core::persons::here()).as_deref(), &tr().text("qt-locale", None))
 }
 
 impl Someone {
@@ -1357,7 +1357,7 @@ impl Someone {
     /// Their entry on the Always through list, when they are on it.
     fn always(&self, config: &Config) -> Option<String> {
         let people = People::load(&People::default_path());
-        let region = sioul_core::phones::chosen(config.contacts.region.as_deref(), &tr().text("qt-locale", None));
+        let region = sioul_core::phones::chosen(sioul_core::persons::region_of(config.contacts.region.as_deref(), &sioul_core::persons::here()).as_deref(), &tr().text("qt-locale", None));
         let uid = self.card.as_ref().map(|c| c.uid.trim().to_string()).unwrap_or_default();
         let emails = self.emails();
         let phones = self.phones();

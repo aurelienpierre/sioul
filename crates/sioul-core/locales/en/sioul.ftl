@@ -9526,6 +9526,78 @@ person-ended = Ended on { $date }.
 person-same-as = Same as…
 person-not-a-person = This is not a person
 person-make = Make a person of “{ $name }”
+person-label-place-home = Home
+person-label-place-work = Work
+person-label-place-school = School
+person-label-place-other = Other
+person-label-phone-mobile = Mobile
+person-label-phone-home = Home
+person-label-phone-work = Work
+person-label-phone-other = Other
+person-label-email-personal = Personal
+person-label-email-work = Work
+person-label-email-school = School
+person-label-email-other = Other
+person-section-names = Names
+person-section-phones = Phones
+person-section-emails = E-mail addresses
+person-section-places = Places
+person-usual-name = The name they go by
+person-usual-name-hint = For letters and mail; empty, as papers write it
+person-my-name = Your first name
+person-me-title = Your details
+person-label = Label
+person-label-hint = Home, work, or a word of your own
+person-add-phone = Add a phone
+person-add-email = Add an e-mail address
+person-add-place = Add a place
+person-place-street = Street, on lines
+person-place-postcode = Postcode
+person-place-city = City
+person-place-country = Country
+person-row-take-out = Take this line out
+person-fill-from-card = Fill from the card
+person-fill-none = The linked cards give no phone, e-mail address or postal address.
+person-defaults-help = Your details fill in letters, invoices, the From of your mail, the places of your events and the forms an agent fills. Change them here; nothing is sent anywhere.
+person-more = More
+person-remove = Remove…
+person-remove-title = Remove { $name }
+person-remove-points = What points at { $name } now:
+person-remove-papers = { $n ->
+    [one] one paper
+   *[other] { $n } papers
+}
+person-remove-letters = { $n ->
+    [one] one letter
+   *[other] { $n } letters
+}
+person-remove-budgets = { $n ->
+    [one] one budget
+   *[other] { $n } budgets
+}
+person-remove-sites = { $n ->
+    [one] one site you open for them
+   *[other] { $n } sites you open for them
+}
+person-remove-agendas = { $n ->
+    [one] one agenda
+   *[other] { $n } agendas
+}
+person-remove-links = { $n ->
+    [one] one tie
+   *[other] { $n } ties
+}
+person-remove-nothing = Nothing points at { $name }.
+person-remove-to-me = Make their papers, letters, sites and ties yours
+person-remove-to-nobody = Leave them with no one: the papers keep the name as written
+person-remove-stays = Their budgets stay, for nobody, which makes them yours. Their agendas stay, under the name they have. Their contact cards stay in your address book. Their switches for AI agents go with them.
+person-remove-do = Remove { $name }
+person-removed = { $name } is no longer among your people.
+person-removed-to-me = { $name } is no longer among your people; what was theirs is yours now.
+person-undo = Undo
+person-undo-gone = There is nothing left to undo.
+person-undo-changed = Something changed since, here or on another device, so nothing was put back.
+person-me-stays = You stay: your own page can be changed, never removed.
 letter-for = For { $names }
 letters-for = For…
 letters-tags = Tags…

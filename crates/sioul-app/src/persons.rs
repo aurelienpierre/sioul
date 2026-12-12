@@ -15,9 +15,10 @@ use sioul_core::papers::{Paper, Wallet};
 use sioul_core::persons::{self, ME, Person, Persons, Relation};
 use std::collections::BTreeMap;
 
-/// Your accounts' display names: what a holder text names you by.
+/// Your names: your accounts' display names, then those you gave yourself
+/// on your page (`persons::own_names`): what a holder text names you by.
 pub(crate) fn own_names(config: &Config) -> Vec<String> {
-    config.every_account().filter_map(|a| a.name.clone()).filter(|n| !n.trim().is_empty()).collect()
+    persons::own_names(config, &Persons::load(&Persons::default_path()))
 }
 
 /// The papers of the wallet, none when there is no notes folder or it does not read.

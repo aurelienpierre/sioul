@@ -9592,6 +9592,78 @@ person-ended = Fini le { $date }.
 person-same-as = Même personne que…
 person-not-a-person = Ce n’est pas une personne
 person-make = Faire une personne de « { $name } »
+person-label-place-home = Domicile
+person-label-place-work = Travail
+person-label-place-school = École
+person-label-place-other = Autre
+person-label-phone-mobile = Portable
+person-label-phone-home = Domicile
+person-label-phone-work = Travail
+person-label-phone-other = Autre
+person-label-email-personal = Personnelle
+person-label-email-work = Travail
+person-label-email-school = École
+person-label-email-other = Autre
+person-section-names = Noms
+person-section-phones = Téléphones
+person-section-emails = Adresses électroniques
+person-section-places = Lieux
+person-usual-name = Le nom d’usage
+person-usual-name-hint = Pour les lettres et le courrier ; vide, comme l’écrivent les papiers
+person-my-name = Votre prénom
+person-me-title = Vos coordonnées
+person-label = Libellé
+person-label-hint = Domicile, travail, ou un mot à vous
+person-add-phone = Ajouter un téléphone
+person-add-email = Ajouter une adresse électronique
+person-add-place = Ajouter un lieu
+person-place-street = Rue, sur plusieurs lignes
+person-place-postcode = Code postal
+person-place-city = Ville
+person-place-country = Pays
+person-row-take-out = Retirer cette ligne
+person-fill-from-card = Remplir depuis le contact
+person-fill-none = Les contacts liés ne donnent ni téléphone, ni adresse électronique, ni adresse postale.
+person-defaults-help = Vos coordonnées remplissent les lettres, les factures, l’expéditeur de vos courriels, les lieux de vos évènements et les formulaires qu’un agent remplit. Changez-les ici ; rien n’est envoyé nulle part.
+person-more = Plus
+person-remove = Retirer…
+person-remove-title = Retirer { $name }
+person-remove-points = Ce qui renvoie à { $name } aujourd’hui :
+person-remove-papers = { $n ->
+    [one] un papier
+   *[other] { $n } papiers
+}
+person-remove-letters = { $n ->
+    [one] une lettre
+   *[other] { $n } lettres
+}
+person-remove-budgets = { $n ->
+    [one] un budget
+   *[other] { $n } budgets
+}
+person-remove-sites = { $n ->
+    [one] un site que vous ouvrez pour cette personne
+   *[other] { $n } sites que vous ouvrez pour cette personne
+}
+person-remove-agendas = { $n ->
+    [one] un agenda
+   *[other] { $n } agendas
+}
+person-remove-links = { $n ->
+    [one] un lien
+   *[other] { $n } liens
+}
+person-remove-nothing = Rien ne renvoie à { $name }.
+person-remove-to-me = Faire vôtres ses papiers, lettres, sites et liens
+person-remove-to-nobody = Ne les donner à personne : les papiers gardent le nom tel qu’il est écrit
+person-remove-stays = Ses budgets restent, pour personne, donc pour vous. Ses agendas restent, sous le nom qu’ils ont. Ses contacts restent dans votre carnet d’adresses. Ses interrupteurs pour les agents d’IA partent avec cette personne.
+person-remove-do = Retirer { $name }
+person-removed = { $name } ne fait plus partie de vos proches.
+person-removed-to-me = { $name } ne fait plus partie de vos proches ; ce qui était à cette personne est à vous maintenant.
+person-undo = Annuler
+person-undo-gone = Il n’y a plus rien à annuler.
+person-undo-changed = Quelque chose a changé depuis, ici ou sur un autre appareil : rien n’a été remis.
+person-me-stays = Vous restez : votre propre page se change, elle ne se retire jamais.
 letter-for = Pour { $names }
 letters-for = Pour…
 letters-tags = Étiquettes…

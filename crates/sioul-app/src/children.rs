@@ -725,9 +725,10 @@ fn proposal(agenda: &Agenda, text: &str, kind: Option<Kind>, config: &Config, zo
     let midnight = day.to_zoned(zone.clone()).map_or(start, |z| z.timestamp().as_second());
     let whole: Vec<String> = collection.items().iter().flat_map(|p| sioul_core::agenda::file_occurrences(p, &collection, midnight, midnight + 86_400, zone)).filter(|o| o.all_day && !o.cancelled).map(|o| o.summary).collect();
     let whole: Vec<&str> = whole.iter().map(String::as_str).collect();
-    let mine: Vec<String> = config.every_account().filter_map(|a| a.name.clone()).chain([tr().text("holder-you", None)]).collect();
-    // The other parent by every name they go by: their person's (docs/persons.md), and the agenda's word.
+    // You by every name you go by: your accounts', those on your page, and the word for you.
     let persons = sioul_core::persons::Persons::cached();
+    let mine: Vec<String> = sioul_core::persons::own_names(config, &persons).into_iter().chain([tr().text("holder-you", None)]).collect();
+    // The other parent by every name they go by: their person's (docs/persons.md), and the agenda's word.
     let others: Vec<String> = persons.get(&agenda.parent_person).map(|p| vec![p.name.clone(), p.full_name.clone()]).unwrap_or_default().into_iter().chain([agenda.parent.clone()]).filter(|n| !n.trim().is_empty()).collect();
     match holders::custody_of(&whole, &mine, &others) {
         Some(who) => (Some(who), say("holder-why-custody", &[("child", child_name(agenda)), ("who", who_name(who))])),

@@ -132,7 +132,7 @@ pub(crate) fn geo_handler() -> bool {
 /// The service your addresses are suggested from (`suggest::Service::for_region`):
 /// the Base Adresse Nationale when your region is France, else Photon.
 pub(crate) fn service() -> sioul_sync::suggest::Service {
-    let region = sioul_core::phones::chosen(load_config().contacts.region.as_deref(), &tr().text("qt-locale", None)).map(|r| r.code);
+    let region = sioul_core::phones::chosen(sioul_core::persons::region_of(load_config().contacts.region.as_deref(), &sioul_core::persons::here()).as_deref(), &tr().text("qt-locale", None)).map(|r| r.code);
     sioul_sync::suggest::Service::for_region(region)
 }
 
@@ -164,6 +164,44 @@ pub(crate) fn used_before(loaded: &sioul_core::links::Loaded, typed: &str) -> Ve
     out
 }
 
+/// A place's label as shown: "Home", "School", or the person's own word as typed.
+pub(crate) fn label_said(label: &str, kind: &str) -> String {
+    let id = sioul_core::persons::label_key(label);
+    let known: &[&str] = match kind {
+        "phone" => &sioul_core::persons::PHONE_LABELS,
+        "email" => &sioul_core::persons::EMAIL_LABELS,
+        _ => &sioul_core::persons::PLACE_LABELS,
+    };
+    if known.contains(&id.as_str()) { tr().text(&format!("person-label-{kind}-{id}"), None) } else { label.trim().to_string() }
+}
+
+/// Your places, then those of the agenda's person (`person`: a child's
+/// school for the child's events, docs/persons.md, "Defaults"), whose label,
+/// person's name or address holds what is typed: each its words as shown
+/// ("Home · 1 rue de l'Exemple, 75011 Paris", "Léa · School · …") and the
+/// address an event's place takes. Nothing leaves this device.
+pub(crate) fn household_places(store: &sioul_core::persons::Persons, person: Option<&str>, typed: &str, said: &dyn Fn(&str) -> String) -> Vec<(String, String)> {
+    let typed = sioul_core::persons::key(typed);
+    if typed.chars().count() < 2 {
+        return Vec::new();
+    }
+    let me = store.me();
+    let theirs = person.filter(|p| *p != sioul_core::persons::ME).and_then(|p| store.get(p));
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (who, place) in me.places_in_order().into_iter().map(|p| (None, p)).chain(theirs.into_iter().flat_map(|t| t.places_in_order().into_iter().map(move |p| (Some(t.name.as_str()), p)))) {
+        let value = place.one_line();
+        let label = said(&place.label);
+        let shown = match who {
+            Some(name) => format!("{name} · {label} · {value}"),
+            None => format!("{label} · {value}"),
+        };
+        if sioul_core::persons::key(&shown).contains(&typed) && !out.iter().any(|(_, v)| v == &value) {
+            out.push((shown, value));
+        }
+    }
+    out
+}
+
 /// What is typed now, waiting for the service: the last one only.
 static WANTED: Mutex<Option<String>> = Mutex::new(None);
 /// A question to the service under way.
@@ -175,10 +213,14 @@ static ASKING: AtomicBool = AtomicBool::new(false);
 /// time, the last typed only; each told (`addresses_suggested(typed, json)`:
 /// `{used: [label], found: [{label, lat, lon}], service}`). Only what was
 /// typed is sent; a network away sends nothing and says nothing.
-pub(crate) fn suggest(qt: &QtThread, loaded: &sioul_core::links::Loaded, typed: &str) {
+pub(crate) fn suggest(qt: &QtThread, loaded: &sioul_core::links::Loaded, typed: &str, agenda: &str) {
     let used = used_before(loaded, typed);
-    let tell = |qt: &QtThread, typed: String, found: Vec<sioul_sync::suggest::Suggestion>, used: Vec<String>| {
-        let said = json(&serde_json::json!({ "used": used, "found": found, "service": service_name() }));
+    // Your places and the agenda's person's first, from your page and theirs.
+    let store = sioul_core::persons::here();
+    let person = sioul_core::agendas::all(&load_config()).into_iter().find(|a| a.id == agenda).map(|a| a.with_persons(&store).person_id).filter(|p| !p.is_empty());
+    let mine: Vec<serde_json::Value> = household_places(&store, person.as_deref(), typed, &|label| label_said(label, "place")).into_iter().map(|(label, value)| serde_json::json!({ "label": label, "value": value })).collect();
+    let tell = move |qt: &QtThread, typed: String, found: Vec<sioul_sync::suggest::Suggestion>, used: Vec<String>| {
+        let said = json(&serde_json::json!({ "mine": mine, "used": used, "found": found, "service": service_name() }));
         let _ = qt.queue(move |mut sioul| sioul.as_mut().addresses_suggested(QString::from(&typed), QString::from(&said)));
     };
     tell(qt, typed.to_string(), Vec::new(), used.clone());
@@ -245,5 +287,25 @@ mod tests {
         let _ = std::fs::remove_file(said_path());
         assert!(first_time("map") && !first_time("map") && first_time("suggest"));
         let _ = std::fs::remove_file(said_path());
+    }
+
+    /// Your places come first in an event's place, found by their label or
+    /// address, and a child's school in the child's agenda only.
+    #[test]
+    fn your_places_and_a_child_s_school_are_suggested() {
+        use sioul_core::persons::{Person, Persons, Place};
+        let place = |label: &str, line: &str, city: &str| Place { label: label.into(), lines: vec![line.into()], postcode: "75011".into(), city: city.into(), country: "FR".into(), ..Place::default() };
+        let mut store = Persons::default();
+        store.me.places = [("h".to_string(), place("home", "1 rue de l'Exemple", "Paris")), ("w".to_string(), place("Atelier", "2 rue Démo", "Paris"))].into();
+        let lea = store.put(Person { name: "Léa".into(), relation: "child".into(), places: [("s".to_string(), place("school", "3 rue de l'École", "Paris"))].into(), ..Person::default() });
+        let said = |label: &str| if label == "home" { "Home".to_string() } else if label == "school" { "School".to_string() } else { label.to_string() };
+        let found = household_places(&store, None, "home", &said);
+        assert_eq!(found, [("Home · 1 rue de l'Exemple, 75011 Paris".to_string(), "1 rue de l'Exemple, 75011 Paris".to_string())]);
+        assert_eq!(household_places(&store, None, "atelier", &said).len(), 1, "a label of your own");
+        assert_eq!(household_places(&store, None, "ecole", &said), [], "not in your own agenda");
+        let school = household_places(&store, Some(&lea), "ÉCOLE", &said);
+        assert_eq!(school, [("Léa · School · 3 rue de l'École, 75011 Paris".to_string(), "3 rue de l'École, 75011 Paris".to_string())], "accents aside");
+        assert_eq!(household_places(&store, Some(&lea), "paris", &said).len(), 3, "yours first, then Léa's");
+        assert_eq!(household_places(&store, Some(&lea), "p", &said), [], "two characters at least");
     }
 }
