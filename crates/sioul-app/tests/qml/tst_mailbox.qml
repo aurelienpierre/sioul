@@ -690,6 +690,15 @@ Item {
             menuItem(page, "copy-sender").triggered()
             compare(mock.copied, ["ana@example.org"])
             compare(mock.status, "ui-copied")
+            // Opened, its subject selects and copies as its people do.
+            const quote = page.listItems.find(r => r.subject === "Quote for the cooperative")
+            page.clickRow(1, quote.key, 0)
+            tryVerify(() => find(page, "readerSubject") !== null && find(page, "readerSubject").text === "Quote for the cooperative")
+            const subject = find(page, "readerSubject")
+            verify(subject.readOnly && subject.selectByMouse)
+            subject.copy(subject.copied)
+            compare(mock.copied[1], "Quote for the cooperative")
+            page.back()
         }
 
         // The quick search, typed, asks Rust across every address after a pause.

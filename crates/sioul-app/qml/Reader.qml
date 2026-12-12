@@ -795,18 +795,19 @@ Panel {
                         spacing: 4
 
                         // The subject first, the line the eye finds first: the largest of the card,
-                        // semi-bold, in the text's colour. Plain text: a "<" opens no tag.
-                        Label {
+                        // semi-bold, in the text's colour. Plain text: a "<" opens no tag. Selected
+                        // and copied as the people below (CopyText.qml).
+                        CopyText {
                             objectName: "readerSubject"
                             visible: text !== ""
                             Layout.fillWidth: true
                             Layout.bottomMargin: 4
+                            sioul: reader.sioul
+                            theme: reader.theme
                             text: reader.reading ? reader.reading.subject : ""
-                            textFormat: Text.PlainText
                             font.pixelSize: 20
                             font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                            color: reader.theme.text
+                            wrapMode: TextEdit.Wrap
                             Accessible.role: Accessible.Heading
                         }
                         // Who wrote, on the first line: their picture, the shield, their name (their
@@ -854,11 +855,14 @@ Panel {
                                 size: 16
                                 tip: reader.sioul.text("ui-flagged")
                             }
-                            Label {
+                            CopyText {
                                 objectName: "readerDateBeside"
                                 visible: reader.wideHeader
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                kind: "date"
+                                copyButton: false
                                 text: reader.reading ? reader.reading.date : ""
-                                textFormat: Text.PlainText
                                 color: reader.theme.muted
                                 font.pixelSize: 13
                             }
