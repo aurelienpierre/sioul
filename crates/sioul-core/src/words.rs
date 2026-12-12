@@ -378,7 +378,7 @@ pub struct Replies {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SubjectWords {
-    /// Each tag as a subject shows it ("***SPAM***", "[SPAM]", "{Spam?}"):
+    /// Each tag as a subject shows it (`***SPAM***`, `[SPAM]`, `{Spam?}`):
     /// capitals, accents and the spaces inside aside, a run of stars, hashes
     /// or exclamation marks of any length, `_SCORE_` (or `_REQD_`, `_HITS_`,
     /// `%d`) for a score, a trailing `%s` (rspamd's subject) left out.

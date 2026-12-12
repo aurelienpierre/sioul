@@ -1611,7 +1611,7 @@ pub fn message_from(
 /// The shield's checks, then the tags a filter on the way wrote before the
 /// subject, when there were any: the evidence the subject shown leaves out,
 /// said quietly where the checks are ("Your provider's filter wrote
-/// “***SPAM***” before its subject.").
+/// “`***SPAM***`” before its subject.").
 fn with_tags(checks: String, tags: &str, tr: &Translator) -> String {
     if tags.is_empty() {
         return checks;

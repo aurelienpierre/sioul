@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! A subject as Sioul shows it: without the tags a filter on the way wrote at
-//! its start ("***SPAM*** ", "[SPAM] ", "{Spam?} ").
+//! its start (`***SPAM*** `, `[SPAM] `, `{Spam?} `).
 //!
 //! A filter of your provider's that calls a message spam often writes a tag
 //! before its subject (SpamAssassin's `rewrite_header Subject`, Amavis's
@@ -294,7 +294,7 @@ mod tests {
         assert_eq!(shown_with(&tags(&["Spam"]), "Spam again"), "again");
     }
 
-    /// Other tags are not a spam filter's: "[EXTERNAL]" warns of a sender
+    /// Other tags are not a spam filter's: `[EXTERNAL]` warns of a sender
     /// outside an organisation, and stays.
     #[test]
     fn external_and_list_tags_stay() {
