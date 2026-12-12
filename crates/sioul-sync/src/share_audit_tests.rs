@@ -1070,9 +1070,13 @@ fn three_devices_of_both_formats_never_lose_a_topic() {
 /// format 3; and the device that read it sends no take-out of the whole list.
 #[test]
 fn a_whole_list_read_after_the_switch_takes_out_only_what_it_held() {
-    let mut g = Group::new("format-3-translate", &[true, true]);
+    // The whole list {bank, health} known on both before the switch (the second device older until then).
+    let mut g = Group::new("format-3-translate", &[true, false]);
     add_topic(g.c(0), "Bank");
     add_topic(g.c(0), "Health");
+    g.round();
+    g.round();
+    g.devices[1].1 = true;
     g.open();
     g.round();
     let taxes = add_topic(g.c(1), "Taxes");
