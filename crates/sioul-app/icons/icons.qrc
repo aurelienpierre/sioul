@@ -65,6 +65,7 @@
     <file>sioul/16/insert-link.svg</file>
     <file>sioul/16/internet-services.svg</file>
     <file>sioul/16/list-add.svg</file>
+    <file>sioul/16/list-remove.svg</file>
     <file>sioul/16/love.svg</file>
     <file>sioul/16/mail-attachment.svg</file>
     <file>sioul/16/mail-flag.svg</file>
@@ -209,6 +210,7 @@
     <file>sioul/22/insert-link.svg</file>
     <file>sioul/22/internet-services.svg</file>
     <file>sioul/22/list-add.svg</file>
+    <file>sioul/22/list-remove.svg</file>
     <file>sioul/22/love.svg</file>
     <file>sioul/22/mail-attachment.svg</file>
     <file>sioul/22/mail-flag.svg</file>
@@ -455,6 +457,7 @@
     <file>sioul-dark/16/insert-link.svg</file>
     <file>sioul-dark/16/internet-services.svg</file>
     <file>sioul-dark/16/list-add.svg</file>
+    <file>sioul-dark/16/list-remove.svg</file>
     <file>sioul-dark/16/love.svg</file>
     <file>sioul-dark/16/mail-attachment.svg</file>
     <file>sioul-dark/16/mail-flag.svg</file>
@@ -599,6 +602,7 @@
     <file>sioul-dark/22/insert-link.svg</file>
     <file>sioul-dark/22/internet-services.svg</file>
     <file>sioul-dark/22/list-add.svg</file>
+    <file>sioul-dark/22/list-remove.svg</file>
     <file>sioul-dark/22/love.svg</file>
     <file>sioul-dark/22/mail-attachment.svg</file>
     <file>sioul-dark/22/mail-flag.svg</file>
