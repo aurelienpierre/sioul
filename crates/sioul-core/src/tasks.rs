@@ -250,6 +250,28 @@ fn assignee_of(line: &str) -> Assignee {
     Assignee { name: lines::param(line, "CN").unwrap_or_default().trim().to_string(), address, contact }
 }
 
+/// Each person given by an address alone tied to the card that holds it
+/// (`contacts::by_address`), named as the card when given no name: the
+/// window's field gives addresses, the file keeps the card (DIR).
+pub fn assignees_with_cards(people: &[Assignee], cards: &[crate::contacts::Contact]) -> Vec<Assignee> {
+    people
+        .iter()
+        .map(|who| {
+            let mut who = who.tidy();
+            if who.contact.is_empty()
+                && !who.address.is_empty()
+                && let Some(card) = crate::contacts::by_address(cards, &who.address)
+            {
+                who.contact = crate::links::contact_uri(&card.uid);
+                if who.name.is_empty() {
+                    who.name = card.name.clone();
+                }
+            }
+            who
+        })
+        .collect()
+}
+
 /// One per person (`Assignee::same`), the first kept; nobody without an address or a card.
 fn unique_assignees(list: &[Assignee]) -> Vec<Assignee> {
     list.iter().map(Assignee::tidy).filter(|a| !a.address.is_empty() || !a.contact.is_empty()).fold(Vec::new(), |mut out: Vec<Assignee>, a| {
@@ -2192,6 +2214,12 @@ mod tests {
         let nobody = apply(&text, &TaskEdit { assigned_to: Vec::new(), ..TaskEdit::of(&task) }, &zone, &now()).unwrap();
         assert!(!nobody.contains("ATTENDEE"), "{nobody}");
         assert_eq!(assignee_line(&Assignee { name: "Nobody".into(), ..Assignee::default() }), None, "neither an address nor a card");
+        // The window gives addresses: each tied to the card holding it, named as the card when unnamed.
+        let card = crate::contacts::Contact { uid: "alex-1".into(), name: "Alex Martin".into(), emails: vec![crate::contacts::Labeled { label: String::new(), value: "alex@example.org".into() }], ..crate::contacts::Contact::default() };
+        let typed = vec![Assignee { address: "ALEX@example.org".into(), ..Assignee::default() }, Assignee { name: "Sam".into(), address: "sam@example.net".into(), ..Assignee::default() }];
+        let carded = assignees_with_cards(&typed, &[card]);
+        assert_eq!(carded[0], Assignee { name: "Alex Martin".into(), address: "alex@example.org".into(), contact: crate::links::contact_uri("alex-1") });
+        assert_eq!(carded[1], Assignee { name: "Sam".into(), address: "sam@example.net".into(), contact: String::new() }, "no card holds it");
     }
 
     /// Another client's assignee (jtx Board, Thunderbird: a CN and an

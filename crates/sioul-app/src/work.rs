@@ -1960,7 +1960,7 @@ fn notes_fit(task: &Task, notes: &str) -> Result<(), String> {
 /// Saves the task form; an empty UID makes a new task in `list`. Returns {"uid"} or {"error"}.
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, list: &str) -> String {
     if uid.is_empty() {
-        let made = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
+        let made = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
             new_refusal(&edit, list)?;
             create_as(qt, shared, &edit, &chosen_list(list)?, &vdir::new_name())
         });
@@ -1984,16 +1984,25 @@ pub(crate) fn new_refusal(edit: &TaskEdit, list: &str) -> Result<(), String> {
 /// A new task made under `uid`, given when it was asked (`taskwrites`: the
 /// form goes on with it before it is written). Returns its UID, else what went wrong.
 pub(crate) fn make_as(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, list: &str) -> Result<String, String> {
-    let edit: TaskEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
+    let edit = carded(shared, serde_json::from_str(edit).map_err(|e| e.to_string())?);
     new_refusal(&edit, list)?;
     create_as(qt, shared, &edit, &chosen_list(list)?, uid)
+}
+
+/// The form's people a task is assigned to, each address tied to the card
+/// that holds it (`tasks::assignees_with_cards`): the field gives addresses.
+fn carded(shared: &Arc<Shared>, mut edit: TaskEdit) -> TaskEdit {
+    if !edit.assigned_to.is_empty() {
+        edit.assigned_to = tasks::assignees_with_cards(&edit.assigned_to, &loaded(shared).contacts);
+    }
+    edit
 }
 
 /// The form's fields saved over a task's file as it is now. Returns its UID, else what went wrong.
 pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) -> Result<String, String> {
     // The form as it read the task (`read`), when it says it: only what it changed since is written.
     let read: Option<TaskEdit> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("read").cloned()).and_then(|r| serde_json::from_value(r).ok());
-    serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
+    serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
         // Notes its list would cut: said, nothing written (the field keeps what was typed).
         if let Ok(task) = find(shared, uid)
             && task.notes != edit.notes

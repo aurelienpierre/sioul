@@ -22,6 +22,8 @@ fn main() {
         "qml/PersonText.qml",
         // The recipients, the first ones and "+N" that opens them all.
         "qml/PeopleLine.qml",
+        // Whom a task is assigned to: its people, and a field that adds one.
+        "qml/AssigneesRow.qml",
         "qml/Compose.qml",
         "qml/ComposeWindow.qml",
         "qml/BudgetsPage.qml",
