@@ -300,6 +300,26 @@ pub fn page_of(key: &str, config: &Config, tr: &Translator) -> Option<&'static s
     PAGES.iter().copied().find(|view| *view == key || for_view(view, config, tr, &[], None).iter().any(|s| s.kind != Kind::Note && s.key == key))
 }
 
+/// `for_view` as the window shows it: without what belongs to an optional
+/// feature that is off (docs/features.md). A ⚙ view a feature owns is
+/// empty, a tab of Settings it owns has no rows, and the lines of Settings ▸
+/// Words it alone uses are left out; nothing is written, and each row comes
+/// back as it was once the feature is on. `for_view` alone shows everything.
+pub fn for_view_with(view: &str, config: &Config, tr: &Translator, lists: &[(String, String)], store: Option<&crate::projects::ProjectStore>, features: &crate::features::Features) -> Vec<Setting> {
+    use crate::features::Feature;
+    if Feature::of_view(view).is_some_and(|f| !features.on(f)) {
+        return Vec::new();
+    }
+    let words_off: Vec<String> = WORD_LINES
+        .iter()
+        .filter(|(_, line, _)| Feature::of_words(line).is_some_and(|f| !features.on(f)))
+        .flat_map(|(_, line, lists)| std::iter::once(format!("words.about.{line}")).chain(lists.iter().map(|list| format!("words.{list}"))))
+        .collect();
+    let mut rows = for_view(view, config, tr, lists, store);
+    rows.retain(|s| Feature::of_section(&s.section).is_none_or(|f| features.on(f)) && !words_off.contains(&s.key));
+    rows
+}
+
 /// The settings of one page: "porch", "mail", "agenda", "tasks", "notes",
 /// "contacts", "sites", "bitwarden", "money", "texts", "general". `lists` names the task lists
 /// a new task can go into, as ("account/id", name).
@@ -1460,6 +1480,14 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
     // the last entry of a list taken away is an empty list of any kind.
     let none = matches!(value, SettingValue::Ints(list) if list.is_empty());
     match key {
+        // An optional feature's switch (docs/features.md): its key and its dependency's, by
+        // `features::set` alone. The backbone has none; the offers are written by their cards.
+        _ if key == "features" || key == "offers" || key.starts_with("features.") || key.starts_with("offers.") => {
+            let feature = key.strip_prefix("features.").and_then(crate::features::Feature::parse).ok_or_else(|| format!("{key}: no feature has this switch"))?;
+            let SettingValue::Bool(on) = value else { return Err(format!("{key}: on or off expected")) };
+            let tr = Translator::new(config.language.as_deref().unwrap_or("en"));
+            crate::features::set(config_path, &crate::features::Profile::of(config), feature, *on).map(|_| ()).map_err(|e| if e == crate::features::HEALTH_REMINDS { tr.text(&e, None) } else { e })
+        }
         // The words Sioul looks for (docs/words.md): the languages and countries read;
         // a line of the words tab back to the packs; one of its lists as you want it,
         // written as its difference from the packs (`words::write_list`, `write_names`).
@@ -2312,6 +2340,52 @@ mod tests {
         let both = row().unwrap();
         assert!(both.kind == Kind::Note && both.label.contains("sioul-projects.toml"), "{both:?}");
         assert!(apply(&path, &config, "projects.rename", &SettingValue::Bool(true)).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The optional features gate the window's settings (docs/features.md):
+    /// a ⚙ view a feature owns is empty while it is off, a tab it owns has no
+    /// rows, the Words lines it alone uses leave; all on, the window sees
+    /// what `for_view` gives. A switch goes through `features::set`, the
+    /// backbone has none, and the offers are not written here.
+    #[test]
+    fn the_settings_of_a_feature_off_are_hidden_never_written() {
+        use crate::features::{Feature, Features};
+        let (config, tr) = (Config::default(), Translator::new("en"));
+        let none = Features::only(&[]);
+        let all = Features::all_on();
+        for (view, feature) in [("money", Feature::Budgets), ("papers", Feature::Papers), ("letters", Feature::Letters), ("supplies", Feature::Supplies)] {
+            assert!(!for_view(view, &config, &tr, &[], None).is_empty(), "{view} has rows");
+            assert!(for_view_with(view, &config, &tr, &[], None, &none).is_empty(), "{view}: {feature:?} off");
+            assert_eq!(for_view_with(view, &config, &tr, &[], None, &Features::only(&[feature])).len(), for_view(view, &config, &tr, &[], None).len(), "{view}: {feature:?} on");
+        }
+        let keys = |features: &Features| -> Vec<(String, String)> { for_view_with("parameters", &config, &tr, &[], None, features).into_iter().map(|s| (s.section, s.key)).collect() };
+        let (shown, hidden) = (keys(&all), keys(&none));
+        assert_eq!(shown, for_view("parameters", &config, &tr, &[], None).into_iter().map(|s| (s.section, s.key)).collect::<Vec<_>>());
+        for section in ["invoices", "ai"] {
+            assert!(shown.iter().any(|(s, _)| s == section) && !hidden.iter().any(|(s, _)| s == section), "{section}");
+        }
+        for key in ["words.about.bank", "words.contracts.kinds.rent", "words.about.papers", "words.letters.senders"] {
+            assert!(shown.iter().any(|(_, k)| k == key) && !hidden.iter().any(|(_, k)| k == key), "{key}");
+        }
+        for key in ["words.about.payments", "words.about.codes", "words.languages", "agenda.time_zone"] {
+            assert!(hidden.iter().any(|(_, k)| k == key), "{key} is no feature's");
+        }
+        // Invoices on brings Clients' parts, and its own tab back.
+        assert!(keys(&Features::only(&[Feature::Invoices])).iter().any(|(s, _)| s == "invoices"));
+
+        let dir = std::env::temp_dir().join(format!("sioul-settings-features-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "# mine\n").unwrap();
+        apply(&path, &config, "features.invoices", &SettingValue::Bool(true)).unwrap();
+        let written = Config::load(&path).unwrap();
+        assert_eq!((crate::features::key(&written, Feature::Invoices), crate::features::key(&written, Feature::Clients)), (Some(true), Some(true)), "the dependency too");
+        for refused in ["features.mail", "features.projects", "features.contacts", "features.agenda", "features.tasks", "features.notes", "features.sites", "offers.features", "features"] {
+            assert!(apply(&path, &config, refused, &SettingValue::Bool(false)).is_err(), "{refused}");
+        }
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("mail"), "no key for the backbone");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

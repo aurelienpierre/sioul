@@ -879,8 +879,11 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, uid: &str, quantity: 
 /// was: a repeating one's turn written now, its stamp kept for "Change…";
 /// any other applied at once from its file (the re-plan's `upkeep` would
 /// too, a moment later). Returns what the status line adds: "Used 1 Stamps."
+/// Supplies off (docs/features.md): written all the same (a repeating
+/// task's turn is recorded nowhere else), said nothing.
 pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
     let (Some(root), Some(after)) = (root(), after) else { return String::new() };
+    let said = sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Supplies);
     let now = sioul_core::zone::now().timestamp().as_second();
     let turn = !before.repeat.is_empty() && after.status != Status::Completed && !before.supplies.is_empty();
     match supplies::after_status(&root, &device(), before, after, true, now) {
@@ -888,9 +891,10 @@ pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
             if let Ok(mut turns) = TURNS.lock() {
                 turns.insert(before.uid.clone(), now);
             }
-            of_task_value(after).said
+            if said { of_task_value(after).said } else { String::new() }
         }
-        Ok(_) => of_task_value(after).said,
+        Ok(_) if said => of_task_value(after).said,
+        Ok(_) => String::new(),
         Err(e) => {
             eprintln!("sioul: supplies: {e}");
             String::new()
@@ -901,8 +905,15 @@ pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
 /// After each re-plan, on its thread: the finished tasks applied
 /// (`supplies::settle`, only what is missing written, in this device's own
 /// file), then the tasks to resupply made, each said once; their account
-/// told, and the plan made again when one was made.
+/// told, and the plan made again when one was made. Supplies off
+/// (docs/features.md): nothing. A task finished in the window is written
+/// meanwhile all the same (`finished`); turned on again, `settle` applies
+/// what was finished elsewhere (another device, the command line, an agent)
+/// and makes the tasks to resupply that are due.
 pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
+    if !sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Supplies) {
+        return;
+    }
     let Some(root) = root() else { return };
     let device = device();
     let now = sioul_core::zone::now();

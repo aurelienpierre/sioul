@@ -30,6 +30,11 @@ use sioul_core::vdir::{self, Kind};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+/// Every optional feature on (docs/features.md): these tests are about the
+/// tools, whose features are on by the person's word; `features_close_their_tools`
+/// turns them off.
+const FEATURES_ON: &str = "[features]\nclients = true\nsupplies = true\ntime = true\ninvoices = true\nbudgets = true\npapers = true\nletters = true\nhealth = true\nai = true\n";
+
 /// The test home: its root, and its configuration file.
 pub(crate) struct Home {
     root: PathBuf,
@@ -109,7 +114,7 @@ fn make(root: &Path) -> PathBuf {
     std::fs::write(
         &config,
         format!(
-            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\noutside_projects = true\n",
+            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\noutside_projects = true\n\n{FEATURES_ON}",
             store.display().to_string().replace('\\', "\\\\"),
             mail.display().to_string().replace('\\', "\\\\"),
             public.display().to_string().replace('\\', "\\\\"),
@@ -1676,7 +1681,7 @@ fn the_mailbox_gives_600_messages_from_its_first_look() {
     let config = root.join("config.toml");
     write_config_with(
         &config,
-        &format!("language = \"en\"\n\n[[account]]\nid = \"box-600\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", inbox.display().to_string().replace('\\', "\\\\")),
+        &format!("language = \"en\"\n\n{FEATURES_ON}\n[[account]]\nid = \"box-600\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", inbox.display().to_string().replace('\\', "\\\\")),
         "mcp.outside_projects",
         "true",
     );
@@ -1768,7 +1773,7 @@ fn the_mailbox_for_agents() {
     let account = |id: &str, address: &str, dir: &Path| format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"{address}\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n", dir.display().to_string().replace('\\', "\\\\"));
     let config = root.join("config.toml");
     let base = format!(
-        "language = \"en\"\ncase_store = \"{}\"\nblocked_senders = \"{}\"\n\n{}{}",
+        "language = \"en\"\ncase_store = \"{}\"\nblocked_senders = \"{}\"\n\n{FEATURES_ON}\n{}{}",
         root.join("store").display().to_string().replace('\\', "\\\\"),
         root.join("blocked.txt").display().to_string().replace('\\', "\\\\"),
         account("box-a", "a@example.org", &a),
@@ -1890,7 +1895,7 @@ fn search_mail_leaves_spam_out_while_the_spam_tools_are_closed() {
     std::fs::write(inbox.join("cur").join(seen("1777400002.U7-2.test")), format!("{provider}{}", message("flagged-s@lottery.example", "Prize <win@lottery.example>", "Your lottery prize", "Claim it.", 1))).unwrap();
     std::fs::write(inbox.join(".Junk/cur").join(seen("1777400003.U7-3.test")), message("junk-s@ads.example", "Ads <ads@ads.example>", "Lottery of the week", "Buy.", 1)).unwrap();
     std::fs::write(inbox.join(".Junk/cur").join(format!("1777400004.U7-4.test{INFO}2,Sb")), message("notjunk-s@ads.example", "Ads <ads@ads.example>", "Not spam, said so", "Hello.", 1)).unwrap();
-    let base = format!("language = \"en\"\n\n[[account]]\nid = \"box-s\"\nkind = \"imap\"\naddress = \"s@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n", inbox.display().to_string().replace('\\', "\\\\"));
+    let base = format!("language = \"en\"\n\n{FEATURES_ON}\n[[account]]\nid = \"box-s\"\nkind = \"imap\"\naddress = \"s@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n", inbox.display().to_string().replace('\\', "\\\\"));
     let open = root.join("spam-open.toml");
     let closed = root.join("spam-closed.toml");
     write_config_with(&open, &base, "mcp.outside_projects", "true");
@@ -3731,6 +3736,62 @@ fn the_spam_tools_can_be_kept_from_agents() {
     assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] spam = false"), "{refused}");
     // On by default.
     assert!(ask(&mut self::server(), "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "spam_label"));
+}
+
+/// The optional features close their tools (docs/features.md): a feature
+/// off, its tools leave the list and a call is refused in one sentence, the
+/// others as before; AI agents off, no tool is listed and every call, a
+/// resource's too, is refused in one sentence, logged nowhere (a refusal
+/// never reads as an agent answered).
+#[test]
+fn features_close_their_tools() {
+    let home = home();
+    let config = std::fs::read_to_string(&home.config).unwrap();
+    let names = |server: &mut Server| -> Vec<String> { ask(server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect() };
+    let path = home.root.join("config/sioul/budgets-off.toml");
+    std::fs::write(&path, config.replace("budgets = true", "budgets = false").replace("invoices = true", "invoices = false")).unwrap();
+    let mut server = Server::new(&path, "en");
+    let listed = names(&mut server);
+    for gone in ["budgets", "movements", "get_movement", "money_mail", "add_movement", "update_movement", "delete_movement", "same_movement", "contracts", "invoices", "draft_invoice", "books"] {
+        assert!(!listed.iter().any(|n| n == gone), "{gone} left out: {listed:?}");
+    }
+    for kept in ["search_mail", "list_tasks", "agenda", "papers", "time", "letters"] {
+        assert!(listed.iter().any(|n| n == kept), "{kept} kept: {listed:?}");
+    }
+    let refused = ask(&mut server, "tools/call", json!({ "name": "movements", "arguments": {} }));
+    assert_eq!(refused["error"]["message"], "“movements” is off: the person does not use Budgets in Sioul.", "{refused}");
+    assert!(call(&mut server, "search_mail", json!({}))["isError"] != true);
+
+    let month = sioul_core::zone::now().strftime("%Y-%m").to_string();
+    let log = home.root.join(format!("state/sioul/mcp/{month}.jsonl"));
+    // A call answered first, with a mark of its own: the log is where it is looked at.
+    assert!(call(&mut self::server(), "search_mail", json!({ "query": "features-on-mark" }))["isError"] != true);
+    assert!(std::fs::read_to_string(&log).unwrap().contains("features-on-mark"), "the log is there");
+    // An agent's user who updates, no key written: the log alone holds AI agents (`features::held`).
+    let elsewhere = home.root.join("features-fresh-data");
+    let by_log = sioul_core::features::Profile { data: elsewhere, state: home.root.join("state/sioul"), records: None, lost: false };
+    let no_keys = sioul_core::config::Config::default();
+    assert_eq!(sioul_core::features::Features::at(&no_keys, &by_log).why(sioul_core::features::Feature::Ai), sioul_core::features::Why::Held, "held by the log");
+    // A home with no key at all: until the window has its switches, the agents keep their tools.
+    let path = home.root.join("config/sioul/no-keys.toml");
+    std::fs::write(&path, config.replace(FEATURES_ON, "")).unwrap();
+    let mut server = Server::new(&path, "en");
+    if !sioul_core::features::UNUSED_OFF {
+        assert!(names(&mut server).iter().any(|n| n == "movements"), "nothing hidden before the switches");
+    }
+    let path = home.root.join("config/sioul/agents-off.toml");
+    std::fs::write(&path, config.replace("ai = true", "ai = false")).unwrap();
+    let mut server = Server::new(&path, "en");
+    assert!(names(&mut server).is_empty(), "AI agents off: no tool");
+    // A mark of this test's own in the arguments: other tests log beside it meanwhile.
+    let mark = "features-off-mark";
+    for tool in ["search_mail", "now", "nothing_such"] {
+        let refused = ask(&mut server, "tools/call", json!({ "name": tool, "arguments": { "query": mark } }));
+        assert!(refused["error"]["message"].as_str().unwrap().starts_with("Sioul's AI agents are off"), "{refused}");
+    }
+    let read = ask(&mut server, "resources/read", json!({ "uri": "sioul:porch" }));
+    assert!(read["error"]["message"].as_str().unwrap().starts_with("Sioul's AI agents are off"), "{read}");
+    assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains(mark), "nothing logged while off");
 }
 
 /// A run by itself, as its job (`spam::by_itself`), its power asked of a

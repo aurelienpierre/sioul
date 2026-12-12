@@ -31,7 +31,8 @@ fn home() -> PathBuf {
     for sub in ["cur", "new", "tmp"] {
         std::fs::create_dir_all(maildir.join(sub)).unwrap();
     }
-    let text = format!("language = \"en\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"owner@example.org\"\nmaildir = \"{}\"\n", maildir.display().to_string().replace('\\', "\\\\"));
+    // AI agents on (docs/features.md): off, `sioul mcp` answers every call with one sentence.
+    let text = format!("language = \"en\"\n\n[features]\nai = true\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"owner@example.org\"\nmaildir = \"{}\"\n", maildir.display().to_string().replace('\\', "\\\\"));
     std::fs::write(&config, text).unwrap();
     let dirs = sioul_learn::Dirs { data: root.join("data/sioul/spam"), state: root.join("state/sioul/spam"), cache: root.join("cache/sioul/spam") };
     let mail = sioul_learn::synthetic::mailbox(9, 300, 200);

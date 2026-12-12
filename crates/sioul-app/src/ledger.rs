@@ -732,8 +732,13 @@ fn save_csv(path: &Path, csv: &str) -> std::io::Result<()> {
 
 /// The phone's background step (design phase 3): a few hundred messages
 /// more read for money each step, after its mail, so that From mail opens
-/// on what is already found; the rest at the next steps.
+/// on what is already found; the rest at the next steps. Budgets off
+/// (docs/features.md): no message read for money; its index, a cache, is
+/// made again once it is on.
 pub(crate) fn background_step(config: &sioul_core::config::Config) {
+    if !sioul_core::features::on(config, sioul_core::features::Feature::Budgets) {
+        return;
+    }
     let Some(root) = config.records_root() else { return };
     let ledger = sioul_core::budget::Ledger::load(&root).unwrap_or_default();
     let reader = moneyindex::Reader::new(&mail_rules(&ledger), &sioul_core::words::Words::of(config));

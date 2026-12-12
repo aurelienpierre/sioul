@@ -207,6 +207,17 @@ pub struct Config {
     /// (`[clients]`, docs/clients.md). Read leniently, part by part.
     #[serde(default)]
     pub clients: crate::clients::template::Settings,
+    /// The optional features you turned on or off (`[features]`,
+    /// docs/features.md): one key per feature, only what you set, written by
+    /// `features::set` alone; one never set reads as on when your data uses
+    /// it (`features::held`). Shared with the settings, one entry per key; a
+    /// key or a value Sioul does not know is passed over (`features::key`),
+    /// and an older Sioul keeps the table as it is.
+    #[serde(default)]
+    pub features: toml::Table,
+    /// What was offered once already, each feature with its day (`[offers]`, `features::offer`).
+    #[serde(default)]
+    pub offers: toml::Table,
     /// Your accounts, those switched on (`Config::load` sets the others aside).
     #[serde(rename = "account", default)]
     pub accounts: Vec<Account>,

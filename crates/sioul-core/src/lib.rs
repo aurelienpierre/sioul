@@ -271,6 +271,7 @@ pub mod einvoice;
 pub mod everywhere;
 pub mod exceptions;
 pub mod extensions;
+pub mod features;
 pub mod folders;
 pub mod github;
 pub mod handed;

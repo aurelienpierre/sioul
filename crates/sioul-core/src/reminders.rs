@@ -176,6 +176,26 @@ pub enum Kind {
     Money,
 }
 
+/// The optional feature a kind of reminder belongs to (docs/features.md):
+/// payments, contracts and the money watch Budgets', papers Papers'; none
+/// for the base's (events, dates asked, waits).
+pub fn feature_of(kind: Kind) -> Option<crate::features::Feature> {
+    use crate::features::Feature;
+    match kind {
+        Kind::Payment | Kind::Contract | Kind::Money => Some(Feature::Budgets),
+        Kind::Paper => Some(Feature::Papers),
+        Kind::Event | Kind::Before | Kind::Alarm | Kind::Asked | Kind::Wait => None,
+    }
+}
+
+/// The reminders a feature off leaves out (docs/features.md): Budgets'
+/// kinds while it is off, Papers' while it is; a payment of a paper letter's
+/// bill (its key among `letter_bills`) stays while Letters is on.
+pub fn told_with(reminders: Vec<Reminder>, features: &crate::features::Features, letter_bills: &std::collections::BTreeSet<String>) -> Vec<Reminder> {
+    use crate::features::Feature;
+    reminders.into_iter().filter(|r| feature_of(r.kind).is_none_or(|f| features.on(f)) || (r.kind == Kind::Payment && features.on(Feature::Letters) && letter_bills.contains(&r.key))).collect()
+}
+
 /// One reminder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Reminder {
@@ -954,6 +974,10 @@ pub fn gather(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Reminder>, 
     let contracts = store.as_deref().and_then(|root| crate::contracts::Contracts::load(root).ok()).map(|c| c.list).unwrap_or_default();
     let money = books.as_ref().map(|b| Money { movements: &b.movements, aheads: &aheads });
     let reminders = all(config, tr, now, &events, &tasks, ledger.as_ref(), &papers, &contracts, money.as_ref(), |t| situation.quiet_tasks.keeps(t));
+    // A feature off tells nothing (docs/features.md): its files stay, told again once it is on.
+    // A payment a paper letter's bill gave stays told while Letters is on.
+    let letters: std::collections::BTreeSet<String> = books.as_ref().map(|b| b.movements.iter().filter(|m| m.sources.iter().any(|s| s.kind == crate::movements::Kind::Letter)).map(|m| format!("payment:{}", m.steady_key())).collect()).unwrap_or_default();
+    let reminders = told_with(reminders, &crate::features::Features::read(config), &letters);
     let mut holds = Holds::of(config, &situation.mode, &blocks, stamp);
     // Each task's reminder for its task's own area, on the devices for it (review of phase 2, M6).
     // An asked date names its task as written, a wait by its address (`links::task_uri`): both read.
@@ -1847,5 +1871,22 @@ mod tests {
         let mut reachable = holds(Wait::Nothing, &Lines::of(desk, &[laptop]));
         reachable.now.reachable = true;
         assert!(passport.ready_in(now, &reachable));
+    }
+
+    /// A feature off tells nothing (docs/features.md): payments, contracts
+    /// and the money watch while Budgets is off, papers while Papers is;
+    /// the base's always; a payment of a paper letter's bill while Letters is on.
+    #[test]
+    fn a_feature_off_tells_nothing_of_its_own() {
+        use crate::features::{Feature, Features};
+        let one = |key: &str, kind: Kind| Reminder { key: key.into(), kind, at: 0, until: 60, title: String::new(), body: String::new(), target: String::new(), work: false, starts: None, names: None, event: None };
+        let all = vec![one("asked:t", Kind::Asked), one("wait:t", Kind::Wait), one("payment:rent", Kind::Payment), one("payment:sioul:letter/l1", Kind::Payment), one("paper:passport", Kind::Paper), one("contract:flat", Kind::Contract), one("money:short", Kind::Money)];
+        let letters: std::collections::BTreeSet<String> = ["payment:sioul:letter/l1".to_string()].into();
+        let keys = |features: &Features| -> Vec<String> { told_with(all.clone(), features, &letters).into_iter().map(|r| r.key).collect() };
+        assert_eq!(keys(&Features::all_on()).len(), all.len());
+        assert_eq!(keys(&Features::only(&[])), ["asked:t", "wait:t"]);
+        assert_eq!(keys(&Features::only(&[Feature::Letters])), ["asked:t", "wait:t", "payment:sioul:letter/l1"]);
+        assert_eq!(keys(&Features::only(&[Feature::Papers])), ["asked:t", "wait:t", "paper:passport"]);
+        assert_eq!(keys(&Features::only(&[Feature::Budgets])), ["asked:t", "wait:t", "payment:rent", "payment:sioul:letter/l1", "contract:flat", "money:short"]);
     }
 }

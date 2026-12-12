@@ -89,6 +89,18 @@ label = "Holidays"
 # [mcp]
 # spam = false
 
+# The optional features (docs/features.md), as Settings ▸ Features switches
+# them: one key per feature, only what you set. Unset, a feature is on when
+# your data uses it (a budget, a paper, a medicine…), else off. Mail, the
+# agenda, tasks, projects, contacts, notes and sites are always on: they have
+# no key. Invoices on turns clients on with it.
+# [features]
+# budgets = true
+# invoices = true
+# clients = true
+# time = false
+# ai = true
+
 # When offices are open, for tasks that need one. Unset: Monday to Friday, 9:00 to 17:00.
 # [[office_hours]]
 # day = "monday"

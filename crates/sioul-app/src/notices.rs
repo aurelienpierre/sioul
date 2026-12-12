@@ -260,12 +260,19 @@ fn settled(states: &States, ids: &[String]) -> bool {
 /// shows), without those settled on any device. The phone's come from
 /// their own views (`calls::view`, `phonemsgs::view`).
 pub(crate) fn view() -> Value {
+    use sioul_core::features::{Feature, Features};
     let states = states(&|_, _| None);
-    let ((sites, every_site), (money, every_movement), letters) = (sites(), money(&sioul_core::zone::now()), letters());
+    // A feature off tells nothing (docs/features.md): Money's rows are Budgets' (what is
+    // coming, a shortfall) and Invoices' (a number given twice, the books' steps); the paper
+    // letters Letters'.
+    let features = Features::read(&load_config());
+    let (budgets, invoices, letters_on) = (features.on(Feature::Budgets), features.on(Feature::Invoices), features.on(Feature::Letters));
+    let ((sites, every_site), (money, every_movement), letters) = (sites(), money(&sioul_core::zone::now(), budgets, invoices, letters_on), if letters_on { letters() } else { Vec::new() });
     // Once a day: the words of these kinds forgotten once a week old and their notices
     // gone, whatever the hour shows (a work movement dismissed stays dismissed in the evening).
+    // A kind whose feature is off is not looked at, and keeps its words for when it is on again.
     let current: Vec<String> = every_site.into_iter().chain(every_movement).chain(letters.iter().flat_map(|(_, ids)| ids.iter().cloned())).collect();
-    forget_once_a_day(&[Kind::Site, Kind::Money, Kind::Letter], &current);
+    forget_once_a_day(&looked_at(budgets, invoices, letters_on), &current);
     let keep = |rows: Vec<(Value, Vec<String>)>| -> Vec<Value> { rows.into_iter().filter(|(_, ids)| !settled(&states, ids)).map(|(row, _)| row).collect() };
     json!({ "sites": keep(sites), "money": keep(money), "letters": keep(letters) })
 }
@@ -317,14 +324,19 @@ const MONEY_DAYS: u32 = 14;
 /// say one (`shortfall`). Then the books' dated items: each declaration of
 /// turnover and each DES to make (`books::porch_items`), work's, quiet, until
 /// said done or dismissed. With every movement's notice, whatever the hour
-/// shows: what their words are kept for (`forget`).
-fn money(now: &jiff::Zoned) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
+/// shows: what their words are kept for (`forget`). Budgets off: nothing
+/// coming nor short, but a paper letter's bill while Letters is on;
+/// Invoices off: no number given twice, no step of the books
+/// (docs/features.md).
+fn money(now: &jiff::Zoned, budgets: bool, invoices: bool, letters: bool) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
     let mode = crate::backend::mode_now();
     let tr = tr();
-    let mut rows = invoices_twice(now);
-    rows.extend(shortfall());
-    let coming = sioul_core::due::coming(now.date(), MONEY_DAYS);
-    let items = crate::books::porch_items(&crate::books::loaded(now.date()), now.date());
+    let mut rows = if invoices { invoices_twice(now) } else { Vec::new() };
+    if budgets {
+        rows.extend(shortfall());
+    }
+    let coming = if budgets || letters { told_coming(sioul_core::due::coming(now.date(), MONEY_DAYS), budgets, letters) } else { Vec::new() };
+    let items = if invoices { crate::books::porch_items(&crate::books::loaded(now.date()), now.date()) } else { Vec::new() };
     let every: Vec<String> = coming.iter().map(|c| rules::money_id(&c.address)).chain(rows.iter().flat_map(|(_, ids)| ids.iter().cloned())).chain(items.iter().map(|i| i.id.clone())).collect();
     for coming in coming.into_iter().filter(|c| mode.brings(c.area)) {
         let (who, what, amount) = coming_words(&coming, tr);
@@ -343,6 +355,19 @@ fn money(now: &jiff::Zoned) -> (Vec<(Value, Vec<String>)>, Vec<String>) {
         }
     }
     (rows, every)
+}
+
+/// What is coming that the Porch tells (docs/features.md): all of it while
+/// Budgets is on; else a paper letter's bills while Letters is.
+fn told_coming(coming: Vec<sioul_core::due::Coming>, budgets: bool, letters: bool) -> Vec<sioul_core::due::Coming> {
+    coming.into_iter().filter(|c| budgets || (letters && c.letter)).collect()
+}
+
+/// The kinds of the Porch's notices whose old words are forgotten: those
+/// looked at whole. A kind a feature off left unread keeps its words for when
+/// it is on again (Money while Budgets or Invoices is off; Letter while Letters is).
+fn looked_at(budgets: bool, invoices: bool, letters: bool) -> Vec<Kind> {
+    [(Kind::Site, true), (Kind::Money, budgets && invoices), (Kind::Letter, letters)].into_iter().filter(|(_, looked)| *looked).map(|(kind, _)| kind).collect()
 }
 
 /// The agenda's conflicts waiting for an answer, as the Porch's rows
@@ -697,12 +722,58 @@ mod tests {
             area: sioul_core::areas::Area::ADMIN,
             state,
             address: "sioul:movement/rent".into(),
+            letter: false,
         };
         use sioul_core::movements::State;
         assert_eq!(coming_words(&coming(-62_000, "EUR", false, State::Planned, Some("Home")), &tr), ("Linden Housing".into(), "Planned · Home".into(), "−€620".into()));
         assert_eq!(coming_words(&coming(120_000, "EUR", true, State::Announced, None), &tr).2, "about +€1,200");
         assert_eq!(coming_words(&coming(-1_250, "CHF", false, State::NotSeen, None), &tr), ("Linden Housing".into(), "Not seen on its account".into(), "−12.50 CHF".into()));
         assert_eq!(coming_words(&coming(-990, "EUR", false, State::NotFinal, None), &tr).1, "Not final yet");
+    }
+
+    /// A feature off tells nothing on the Porch (docs/features.md): what is
+    /// coming while Budgets is on, a paper letter's bill while Letters is;
+    /// the words of a kind a feature off left unread are kept.
+    #[test]
+    fn a_feature_off_tells_nothing_on_the_porch() {
+        let coming = |letter: bool| sioul_core::due::Coming {
+            day: "2026-11-09".parse().unwrap(),
+            label: if letter { "Water".into() } else { "Rent".into() },
+            amount_cents: -1000,
+            currency: "EUR".into(),
+            about: false,
+            budget: None,
+            area: sioul_core::areas::Area::ADMIN,
+            state: sioul_core::movements::State::Planned,
+            address: String::new(),
+            letter,
+        };
+        let labels = |budgets: bool, letters: bool| told_coming(vec![coming(false), coming(true)], budgets, letters).into_iter().map(|c| c.label).collect::<Vec<_>>();
+        assert_eq!(labels(true, false), ["Rent", "Water"]);
+        assert_eq!(labels(false, true), ["Water"], "a letter's bill while Letters is on");
+        assert!(labels(false, false).is_empty());
+        assert_eq!(looked_at(true, true, true), [Kind::Site, Kind::Money, Kind::Letter]);
+        assert_eq!(looked_at(true, false, false), [Kind::Site], "Invoices' rows unread: Money's words kept");
+    }
+
+    /// Each background job of an optional feature asks its feature first
+    /// (docs/features.md): off, it does nothing of its own. Read from the
+    /// sources, as each job reads the real profile.
+    #[test]
+    fn each_feature_s_job_asks_its_feature_first() {
+        let body = |source: &'static str, head: &str| -> String { source.split(head).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_else(|| panic!("{head}")).to_string() };
+        for (source, head, feature) in [
+            (include_str!("letters.rs"), "pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {", "Feature::Letters"),
+            (include_str!("books.rs"), "pub(crate) fn tick(shared: &Arc<Shared>) {", "Feature::Invoices"),
+            (include_str!("projects.rs"), "pub(crate) fn keep_invoices(shared: &Shared) {", "Feature::Invoices"),
+            (include_str!("supplies.rs"), "pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {", "Feature::Supplies"),
+            (include_str!("supplies.rs"), "pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {", "Feature::Supplies"),
+            (include_str!("ledger.rs"), "pub(crate) fn background_step(config: &sioul_core::config::Config) {", "Feature::Budgets"),
+            (include_str!("health.rs"), "pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {", "Feature::Health"),
+        ] {
+            let job = body(source, head);
+            assert!(job.contains("features::on(") && job.contains(feature), "{head} asks {feature}");
+        }
     }
 
     /// The agenda's conflicts as the Porch's rows: each its own notice, by

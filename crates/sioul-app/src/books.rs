@@ -135,7 +135,8 @@ static TOLD_AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// started: its marks travel, and it reads every other device's (P4-17).
 /// Never on a phone.
 pub(crate) fn tick(shared: &Arc<Shared>) {
-    if cfg!(target_os = "android") {
+    // Invoices off (docs/features.md): no threshold told; the books read the invoices again once it is on.
+    if cfg!(target_os = "android") || !sioul_core::features::on(&load_config(), sioul_core::features::Feature::Invoices) {
         return;
     }
     let now = jiff::Timestamp::now().as_second();

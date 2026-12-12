@@ -43,6 +43,9 @@ pub struct Coming {
     pub state: State,
     /// Where it opens: `sioul:movement/<its steadiest key>` (`Movement::address`).
     pub address: String,
+    /// A paper letter's bill gave it (a source of kind Letter): told while
+    /// Letters is on, even with Budgets off (docs/features.md).
+    pub letter: bool,
 }
 
 /// How far back what was not seen is still said.
@@ -85,7 +88,8 @@ fn row(m: &Movement, title: &dyn Fn(&str) -> String) -> Coming {
         Place::Transfer { .. } | Place::Nowhere | Place::Unplaced => None,
         place => Some(place.budgets().iter().map(|b| title(b)).collect::<Vec<_>>().join(", ")),
     };
-    Coming { day: m.day, label: m.label.clone(), amount_cents: m.sum.amount().cents(), currency: m.currency.clone(), about: m.sum.about(), budget, area: m.area, state: m.state, address: m.address() }
+    let letter = m.sources.iter().any(|s| s.kind == crate::movements::Kind::Letter);
+    Coming { day: m.day, label: m.label.clone(), amount_cents: m.sum.amount().cents(), currency: m.currency.clone(), about: m.sum.about(), budget, area: m.area, state: m.state, address: m.address(), letter }
 }
 
 #[cfg(test)]

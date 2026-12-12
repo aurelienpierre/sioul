@@ -5384,7 +5384,10 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
     // the phone has; those made on this computer before move there, once.
     let target = errands_list(&health);
     let mut made: Vec<(String, String)> = Vec::new();
-    for errand in health.errands().into_iter().filter(|e| e.day <= now.date().checked_add(Span::new().days(7)).unwrap_or(now.date())) {
+    // Health off (every medicine paused, docs/features.md): no errand of its own. Its doses
+    // need no test: Health reads on while one reminds (`features::medicine_reminds`).
+    let health_on = sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Health);
+    for errand in health.errands().into_iter().filter(|_| health_on).filter(|e| e.day <= now.date().checked_add(Span::new().days(7)).unwrap_or(now.date())) {
         if state.errands.contains_key(&errand.key) {
             continue;
         }

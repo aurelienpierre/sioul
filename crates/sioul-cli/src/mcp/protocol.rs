@@ -13,6 +13,7 @@ use super::{log, mask};
 use crate::Session;
 use serde_json::{Value, json};
 use sioul_core::config::Config;
+use sioul_core::features::{Feature, Features};
 use sioul_core::i18n::Translator;
 use std::path::{Path, PathBuf};
 
@@ -74,6 +75,10 @@ pub struct Server {
     /// second handshake (follow.rs).
     agreed: Option<String>,
     capabilities: Value,
+    /// Whether this connection's refusal while AI agents are off was logged:
+    /// once per connection, an event (never a call), so that a program that
+    /// tries stays visible and is never taken for an agent answered.
+    refused: std::sync::atomic::AtomicBool,
 }
 
 /// A line the transport could not take (too long, not UTF-8): JSON-RPC's
@@ -84,7 +89,7 @@ pub fn unreadable(why: &str) -> String {
 
 impl Server {
     pub fn new(config_path: &Path, language: &str) -> Server {
-        Server { config_path: config_path.to_path_buf(), language: language.to_string(), client: String::new(), agreed: None, capabilities: json!({}) }
+        Server { config_path: config_path.to_path_buf(), language: language.to_string(), client: String::new(), agreed: None, capabilities: json!({}), refused: std::sync::atomic::AtomicBool::new(false) }
     }
 
     /// The client's name, as its `initialize` gave it.
@@ -223,12 +228,38 @@ impl Server {
     /// allows them (`[mcp] spam`), the texts' and the calls' only when it asks
     /// for them (`[mcp] texts`); when it cannot be read, all but those (each call says why).
     fn offered(&self) -> Box<dyn Iterator<Item = &'static Tool>> {
-        let (spam, texts) = self.session().map_or((true, false), |s| (s.config.mcp.spam, s.config.mcp.texts));
-        Box::new(tools::all().filter(move |t| (spam || !tools::is_spam(t)) && (texts || !tools::is_texts(t))))
+        let session = self.session();
+        let (spam, texts) = session.as_ref().map_or((true, false), |s| (s.config.mcp.spam, s.config.mcp.texts));
+        // The optional features (docs/features.md): AI agents off, no tool; a tool of a feature off, left out.
+        let features = session.as_ref().map_or_else(|_| Features::all_on(), |s| Features::read(&s.config));
+        if !features.on(Feature::Ai) {
+            return Box::new(std::iter::empty());
+        }
+        Box::new(tools::all().filter(move |t| (spam || !tools::is_spam(t)) && (texts || !tools::is_texts(t)) && sioul_core::features::of_tool(t.name).is_none_or(|f| features.on(f))))
+    }
+
+    /// Why a tool is closed by the optional features, in one sentence the
+    /// agent can act on (docs/features.md): AI agents off, every call; a
+    /// tool of a feature off, its own. Refused before it runs: nothing logged,
+    /// so that a refusal never reads as an agent answered (`features::held`).
+    fn closed(&self, tool: &str) -> Option<String> {
+        let session = self.session().ok()?;
+        let features = Features::read(&session.config);
+        if !features.on(Feature::Ai) {
+            if !self.refused.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                log::event(&self.client, "refused", "AI agents are off");
+            }
+            return Some("Sioul's AI agents are off: the person has not turned them on (Settings ▸ Features in Sioul). Nothing can be read or written until they do.".to_string());
+        }
+        let en = Translator::new("en");
+        sioul_core::features::of_tool(tool).filter(|f| !features.on(*f)).map(|f| format!("“{tool}” is off: the person does not use {} in Sioul.", f.name(&en)))
     }
 
     fn call(&self, params: &Value) -> Result<Value, Failure> {
         let name = params.get("name").and_then(Value::as_str).ok_or_else(|| Failure::new(INVALID_PARAMS, "tools/call needs the tool's name."))?;
+        if let Some(why) = self.closed(name) {
+            return Err(Failure::new(INVALID_PARAMS, why));
+        }
         let tool = tools::find(name).ok_or_else(|| Failure::new(INVALID_PARAMS, format!("Sioul has no tool “{name}”: tools/list gives them.")))?;
         if tools::is_spam(tool) && self.session().is_ok_and(|s| !s.config.mcp.spam) {
             return Err(Failure::new(INVALID_PARAMS, format!("“{name}” is off: the person keeps the spam filter's tools from agents ([mcp] spam = false in Sioul's configuration).")));
@@ -279,6 +310,9 @@ impl Server {
                 None => return Err(Failure::new(RESOURCE_NOT_FOUND, format!("Sioul has no resource “{uri}”."))),
             },
         };
+        if let Some(why) = self.closed(tool) {
+            return Err(Failure::new(INVALID_PARAMS, why));
+        }
         let tool = tools::find(tool).ok_or_else(|| Failure::new(RESOURCE_NOT_FOUND, uri.to_string()))?;
         match self.run(tool, &arguments) {
             Ok(answer) => Ok(json!({ "contents": [{ "uri": uri, "mimeType": mime, "text": answer.text }] })),

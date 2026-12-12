@@ -71,7 +71,8 @@ fn source_of(path: &Path) -> String {
 /// phone reads none (docs/porch.md, "Paper letters"): a computer does, and the
 /// cards it makes reach the phone with your notes.
 pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
-    if cfg!(target_os = "android") {
+    // Letters off (docs/features.md): the scans wait in their folder, read once it is on.
+    if cfg!(target_os = "android") || !sioul_core::features::on(&load_config(), sioul_core::features::Feature::Letters) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));

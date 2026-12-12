@@ -36,7 +36,8 @@ fn home() -> PathBuf {
         std::fs::create_dir_all(root.join(folder)).unwrap();
     }
     std::fs::create_dir_all(root.join("config/sioul")).unwrap();
-    std::fs::write(root.join("config/sioul/config.toml"), "language = \"en\"\n").unwrap();
+    // AI agents on (docs/features.md): off, `sioul mcp` answers every call with one sentence.
+    std::fs::write(root.join("config/sioul/config.toml"), "language = \"en\"\n\n[features]\nai = true\n").unwrap();
     std::fs::create_dir_all(root.join("bin")).unwrap();
     root
 }

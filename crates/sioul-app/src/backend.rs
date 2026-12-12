@@ -137,6 +137,11 @@ pub mod qobject {
         #[qproperty(QString, projects_view)]
         // Settings ▸ Extensions as last made (`extensions::page`): what the signed list offers, this device's record of each.
         #[qproperty(QString, extensions)]
+        // The optional features (`sioul_core::features`, docs/features.md), as JSON: {"on": the
+        // ids shown, the always-on ones first; "features": each one's id, name, sentence, state
+        // and parts}. Set at start, then whenever it changes (a switch, another device, data
+        // that appears: the minute's look).
+        #[qproperty(QString, features)]
         // A sign-in page an extension asked for, on a computer (SignInWindow.qml): {open, watch, host}; "" for none.
         #[qproperty(QString, sign_in_page)]
         // A credentials sign-in form an extension asked for (ExtensionSignIn.qml), on every device: {id, name, fields, french}; "" for none.
@@ -3692,6 +3697,18 @@ pub mod qobject {
         #[qinvokable]
         fn setting_page(self: &Sioul, key: &QString) -> QString;
 
+        /// Turns an optional feature on or off, as the person's switch does
+        /// (`features::set`: its key, and the dependency's): {"said": the
+        /// status line's sentence, "undo": the keys as they were, for
+        /// `restore_features`}, or {"error"} (Health while a medicine reminds).
+        #[qinvokable]
+        fn set_feature(self: Pin<&mut Sioul>, id: &QString, on: bool) -> QString;
+
+        /// The features' keys put back as `undo` (from `set_feature`) said
+        /// they were: Undo. Returns what went wrong, else "".
+        #[qinvokable]
+        fn restore_features(self: Pin<&mut Sioul>, undo: &QString) -> QString;
+
         /// Changes one setting (its value as JSON); returns what went wrong, else "".
         #[qinvokable]
         fn set_setting(self: Pin<&mut Sioul>, key: &QString, value: &QString) -> QString;
@@ -4676,7 +4693,9 @@ pub(crate) fn settings_rows(shared: &Arc<Shared>, view: &str) -> String {
     let config = load_config();
     let lists: Vec<(String, String)> = sioul_core::tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c.label(&config, tr()))).collect();
     let store = config.places().and_then(|places| ProjectStore::open(&places).ok());
-    let mut rows = sioul_core::settings::for_view(view, &config, tr(), &lists, store.as_ref());
+    // Without what belongs to an optional feature that is off (docs/features.md).
+    let features = sioul_core::features::Features::read(&config);
+    let mut rows = sioul_core::settings::for_view_with(view, &config, tr(), &lists, store.as_ref(), &features);
     // The categories are the tasks': the core does not read them.
     if view == "tasks" {
         let categories = work::categories_in_use(shared);
@@ -4805,6 +4824,25 @@ pub(crate) fn storage_move_now(qt: &QtThread) {
         let _ = qt.queue(move |mut sioul| {
             if sioul.storage_move().to_string() != found {
                 sioul.as_mut().set_storage_move(QString::from(&found));
+            }
+        });
+    });
+}
+
+/// The optional features as the window reads them (`sioul.features`, docs/features.md).
+pub(crate) fn features_json() -> String {
+    sioul_core::features::Features::read(&load_config()).json(tr()).to_string()
+}
+
+/// The optional features read again off the window's thread, the property set
+/// only when they changed: a key from another device, data that appeared.
+pub(crate) fn features_now(qt: &QtThread) {
+    let qt = qt.clone();
+    std::thread::spawn(move || {
+        let found = features_json();
+        let _ = qt.queue(move |mut sioul| {
+            if sioul.features().to_string() != found {
+                sioul.as_mut().set_features(QString::from(&found));
             }
         });
     });
@@ -6250,6 +6288,7 @@ impl qobject::Sioul {
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
         self.as_mut().set_reading(QString::from(&reading_json()));
+        self.as_mut().set_features(QString::from(&features_json()));
         notes_folder_now(&self.qt_thread(), &self.shared());
         storage_move_now(&self.qt_thread());
         self.as_mut().set_device_kind(QString::from(crate::devicekind::kind().word()));
@@ -9767,6 +9806,9 @@ impl qobject::Sioul {
         if away {
             return;
         }
+        // The optional features: a key from another device, data that appeared (docs/features.md),
+        // read off the window's thread.
+        features_now(&self.qt_thread());
         // Your rules about tasks and events: what they show now, acted on once (docs/rules.md).
         crate::arrivals::items_tick(&self.qt_thread(), &self.shared());
         // A rule's notice held by What reaches you, told at its first moment allowed.
@@ -10524,6 +10566,41 @@ impl qobject::Sioul {
 
     fn set_setting(self: Pin<&mut Self>, key: &QString, value: &QString) -> QString {
         self.change_setting(key, &QString::default(), value)
+    }
+
+    fn set_feature(mut self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
+        use sioul_core::features::{self, Feature};
+        let path = config_path();
+        let config = load_config();
+        let id = id.to_string();
+        let answer = match Feature::parse(&id) {
+            None => serde_json::json!({ "error": format!("{id}: no feature has this switch") }),
+            Some(feature) => {
+                let was = |f: Feature| features::key(&config, f);
+                match features::set(&path, &features::Profile::of(&config), feature, on) {
+                    Ok(keys) => {
+                        let undo: Vec<serde_json::Value> = keys.iter().map(|(f, _)| serde_json::json!({ "id": f.id(), "was": was(*f) })).collect();
+                        serde_json::json!({ "said": features::said(tr(), &keys), "undo": undo })
+                    }
+                    Err(e) if e == features::HEALTH_REMINDS => serde_json::json!({ "error": tr().text(&e, None) }),
+                    Err(e) => serde_json::json!({ "error": e }),
+                }
+            }
+        };
+        self.as_mut().set_features(QString::from(&features_json()));
+        QString::from(&answer.to_string())
+    }
+
+    fn restore_features(mut self: Pin<&mut Self>, undo: &QString) -> QString {
+        use sioul_core::features::{self, Feature};
+        let keys: Vec<(Feature, Option<bool>)> = serde_json::from_str::<Vec<serde_json::Value>>(&undo.to_string())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|k| Some((Feature::parse(k["id"].as_str()?)?, k["was"].as_bool())))
+            .collect();
+        let result = features::restore(&config_path(), &keys);
+        self.as_mut().set_features(QString::from(&features_json()));
+        QString::from(&result.err().unwrap_or_default())
     }
 
     fn change_setting(mut self: Pin<&mut Self>, key: &QString, shown: &QString, value: &QString) -> QString {
