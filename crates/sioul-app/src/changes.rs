@@ -234,9 +234,9 @@ pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
 /// line, `sioul mcp`) looked at: a kind stamped again arrived. Those of
 /// before the window started are not news. Where the system tells of
 /// changes in their folder (`share::Told`: inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where
-/// its changes are written, `files::change_places`), looked at when told,
-/// and once a minute whatever; elsewhere, or while their folder is not made
-/// yet, every second as before. Hidden, every watch let go, a second's wait and nothing read, so
+/// its changes are written, `files::change_places`; a folder not made yet,
+/// from the nearest one above it, `changes::watch_places`), looked at when
+/// told, and once a minute whatever; elsewhere, every second as before. Hidden, every watch let go, a second's wait and nothing read, so
 /// that the window shown again looks within a second. A phone has no other
 /// program writing Sioul's files.
 pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
@@ -265,9 +265,10 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 watched = false;
                 continue;
             }
-            // Watched before the look: a stamp written after it is told.
+            // Watched before the look: a stamp written after it is told. A
+            // folder not made yet, from the nearest one above it (`watch_places`).
             if let Some(told) = told.as_mut() {
-                let places: std::collections::BTreeSet<_> = crate::files::change_places(&dir).into_iter().collect();
+                let places = sioul_core::changes::watch_places(&dir);
                 watched = !places.is_empty() && told.watch(&places);
             }
             let now = sioul_core::changes::stamped_in(&dir);

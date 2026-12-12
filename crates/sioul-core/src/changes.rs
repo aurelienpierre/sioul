@@ -158,13 +158,40 @@ pub fn stamp_in(dir: &Path, kind: Kind) -> std::io::Result<()> {
 }
 
 /// Each kind's stamp in `dir` as it is now: its file's time and size; a kind
-/// never stamped is left out.
+/// never stamped is left out. One listing of the folder, its entries' own
+/// times and sizes: each kind's file was asked apart, eighteen calls each
+/// second while the window shows and the folder is not watched (perf/idle,
+/// 12 December 2026), each an opening of a file on Windows.
 pub fn stamped_in(dir: &Path) -> BTreeMap<Kind, (std::time::SystemTime, u64)> {
-    Kind::ALL
-        .iter()
-        .filter_map(|kind| {
-            let meta = crate::files::metadata(dir.join(kind.id())).ok()?;
-            Some((*kind, (meta.modified().ok()?, meta.len())))
+    let Ok(entries) = crate::files::read_dir(dir) else { return BTreeMap::new() };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let kind = Kind::ALL.iter().copied().find(|kind| name.to_str() == Some(kind.id()))?;
+            let meta = entry.metadata().ok()?;
+            Some((kind, (meta.modified().ok()?, meta.len())))
+        })
+        .collect()
+}
+
+/// Where a watch hears a stamp written in `dir` (`files::change_places`),
+/// each place that is not made yet replaced by the nearest folder above it
+/// that is: a profile where no other program ever stamped has no `changes`
+/// folder, the system could not watch it, and the window looked at every
+/// stamp every second (perf/idle, 12 December 2026). Watched above, the
+/// folder's making is told, and the next watch takes the folder itself.
+pub fn watch_places(dir: &Path) -> std::collections::BTreeSet<PathBuf> {
+    use crate::files::Probe as _;
+    crate::files::change_places(dir)
+        .into_iter()
+        .map(|place| {
+            let mut at = place.as_path();
+            while !at.present_dir() {
+                let Some(above) = at.parent() else { break };
+                at = above;
+            }
+            at.to_path_buf()
         })
         .collect()
 }
@@ -227,6 +254,42 @@ mod tests {
         assert_ne!(again[&Kind::Calendars], first[&Kind::Calendars], "written again: another time or size");
         assert!(again.contains_key(&Kind::Notes));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The stamps read from one listing say each kind stamped and nothing
+    /// else: a file that names no kind, a lock, a folder are left out.
+    #[test]
+    fn stamps_come_from_one_listing_of_kinds_alone() {
+        let dir = std::env::temp_dir().join(format!("sioul-stamps-listed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        stamp_in(&dir, Kind::Rules).unwrap();
+        stamp_in(&dir, Kind::Persons).unwrap();
+        std::fs::write(dir.join("not-a-kind"), "1").unwrap();
+        std::fs::write(dir.join(".rules.lock"), "").unwrap();
+        std::fs::create_dir_all(dir.join("calendars-folder")).unwrap();
+        let stamped = stamped_in(&dir);
+        assert_eq!(stamped.keys().copied().collect::<Vec<_>>(), [Kind::Persons, Kind::Rules]);
+        assert_eq!(stamped[&Kind::Rules].1, std::fs::metadata(dir.join(Kind::Rules.id())).unwrap().len(), "the file's own size");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A stamps folder not made yet is watched from the nearest folder
+    /// above it that is (its making is told there); once made, the folder
+    /// itself. Unwatched, the window looked at every stamp each second.
+    #[test]
+    fn a_stamps_folder_not_made_yet_is_watched_from_above() {
+        let base = std::env::temp_dir().join(format!("sioul-stamps-watch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let dir = base.join("state").join("changes");
+        // The door's spelling of a path (on Windows, `\` for each `/`), as it gives places back.
+        let only = |path: &Path| std::collections::BTreeSet::from([crate::files::normal(path)]);
+        assert_eq!(watch_places(&dir), only(&base), "two levels not made yet: the nearest made");
+        std::fs::create_dir_all(base.join("state")).unwrap();
+        assert_eq!(watch_places(&dir), only(&base.join("state")));
+        stamp_in(&dir, Kind::Notes).unwrap();
+        assert_eq!(watch_places(&dir), only(&dir), "made: the folder itself");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// Each kind's one writer says it, once written: a calendar made and its
