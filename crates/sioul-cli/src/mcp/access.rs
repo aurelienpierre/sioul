@@ -29,7 +29,7 @@ pub const KEPT: &str = "(kept from agents)";
 /// that forged mail claiming a client never reaches an agent through the
 /// client's project. The gate remembers its verdicts for the server's life.
 /// The person's own health reaches agents unless they closed it on their own
-/// card (`own_health_open`, the owner's decision of 12 December 2026); closed,
+/// page (`own_health_open`, the owner's decision of 12 December 2026); closed,
 /// the pharmacy and renewal errands are kept whatever their projects
 /// (`Consent::keep_errands`): their tasks, steps and time blocks.
 pub fn of(s: &Session, loaded: &Loaded) -> Consent {
