@@ -1654,6 +1654,12 @@ fn the_profile_tools_read_and_change_details() {
     // An opened person's details; a closed one's refused, never named; the closed counted.
     let odile = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-odile", "places": [{ "label": "home", "city": "Lyon" }] }));
     assert_eq!(odile["isError"], false, "{odile}");
+    // A place's own name and its state (the letters' request): kept and given back.
+    let office = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "places": [{ "label": "home", "lines": ["1 rue de l'Exemple"], "postcode": "75011", "city": "Paris", "country": "FR" }, { "label": "work", "name": "Studio Exemple", "lines": ["10 Example Street"], "postcode": "10001", "city": "New York", "state": "NY", "country": "US" }] }));
+    assert_eq!(office["isError"], false, "{office}");
+    let work = &office["structuredContent"]["person"]["places"][1];
+    assert_eq!((work["name"].as_str(), work["state"].as_str()), (Some("Studio Exemple"), Some("NY")), "{office}");
+    assert!(work["text"].as_str().unwrap_or_default().starts_with("Studio Exemple\n10 Example Street\n10001 New York NY"), "{office}");
     for (tool, arguments) in [("update_profile", json!({ "person": "sioul:person/p-quorvelle", "usual_name": "Someone" })), ("profile", json!({ "person": "sioul:person/p-quorvelle" }))] {
         let closed = call(&mut server, tool, arguments);
         assert!(closed["isError"] == true && text(&closed).contains("kept from agents") && !closed.to_string().contains("Quorvelle"), "{tool}: {closed}");

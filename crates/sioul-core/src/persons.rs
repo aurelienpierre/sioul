@@ -237,19 +237,28 @@ pub struct Reach {
 }
 
 /// A place of a person's (format 3): its label ("home", "work", "school",
-/// or the person's own word) and its postal address in fields, as an
-/// invoice's (`invoice::Address`): street lines, postcode, city, and the
-/// country's ISO 3166-1 code.
+/// or the person's own word), the name an address block prints first when
+/// the place has one (an office, a school's name), and its postal address in
+/// fields, as an invoice's (`invoice::Address`): street lines, postcode,
+/// city, the state or region where the country's addresses carry one (the
+/// United States; empty elsewhere), and the country's ISO 3166-1 code. The
+/// letters' formats lay these out country by country.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Place {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
+    /// The place's own name, printed before the street: "Office", a school's name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub postcode: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub city: String,
+    /// The state or region, where addresses carry one ("NY"); empty elsewhere.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub state: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub country: String,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -259,23 +268,31 @@ pub struct Place {
 }
 
 impl Place {
-    /// Its address as an invoice holds one.
+    /// Its address as an invoice holds one, without the place's name (an
+    /// invoice prints its seller's own): the state, when said, after the city.
     pub fn address(&self) -> crate::invoice::Address {
-        crate::invoice::Address { lines: self.lines.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(), postcode: self.postcode.trim().to_string(), city: self.city.trim().to_string(), country: self.country.trim().to_uppercase() }
+        let city = [self.city.trim(), self.state.trim()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+        crate::invoice::Address { lines: self.lines.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(), postcode: self.postcode.trim().to_string(), city, country: self.country.trim().to_uppercase() }
     }
 
-    /// Its address on lines, its country named when it is not `home`'s.
+    /// Its block on lines: its name when it has one, then its address, its
+    /// country named when it is not `home`'s.
     pub fn text(&self, home: &str, language: &str) -> String {
-        self.address().text(home, language)
+        let address = self.address().text(home, language);
+        match self.name.trim() {
+            "" => address,
+            name if address.is_empty() => name.to_string(),
+            name => format!("{name}\n{address}"),
+        }
     }
 
-    /// Its address on one line, as an event's place writes it: "12 rue des Lilas, 75011 Paris".
+    /// Its block on one line, as an event's place writes it: "12 rue des Lilas, 75011 Paris".
     pub fn one_line(&self) -> String {
-        self.address().text(&self.country, "en").lines().collect::<Vec<_>>().join(", ")
+        self.text(&self.country, "en").lines().collect::<Vec<_>>().join(", ")
     }
 
     pub fn is_empty(&self) -> bool {
-        self.address().is_empty()
+        self.address().is_empty() && self.name.trim().is_empty()
     }
 }
 
@@ -424,11 +441,15 @@ impl Person {
             out.extend(place.text(home_country, language).lines().map(str::to_string));
         }
         if reach {
+            // From home, a home phone else a mobile, and a personal address; from work, work's; else the first.
+            let home = label_key(label) == "home";
             let first = |list: Vec<&Reach>| list.into_iter().next().map(|r| r.value.trim().to_string());
-            if let Some(phone) = self.phone(label).map(|r| r.value.trim().to_string()).or_else(|| first(self.phones_in_order())) {
+            let phone = self.phone(label).or_else(|| if home { self.phone("mobile") } else { None });
+            if let Some(phone) = phone.map(|r| r.value.trim().to_string()).or_else(|| first(self.phones_in_order())) {
                 out.push(phone);
             }
-            if let Some(email) = self.email(label).map(|r| r.value.trim().to_string()).or_else(|| first(self.emails_in_order())) {
+            let email = self.email(label).or_else(|| if home { self.email("personal") } else { None });
+            if let Some(email) = email.map(|r| r.value.trim().to_string()).or_else(|| first(self.emails_in_order())) {
                 out.push(email);
             }
         }
@@ -1936,7 +1957,7 @@ mod tests {
         assert!(!inside(&other), "a child's other parent keeps their own list");
         assert!(!inside(&later), "a relation word of a later version: outside, its meaning unknown here (review L6)");
         assert_eq!(persons.get(&later).unwrap().relation(), Relation::Unsaid, "read as unsaid everywhere else, as before");
-        assert!(!inside(ME), "never yourself");
+        assert!(!persons.me().in_circle(today), "never yourself");
         // By card: one function answers.
         assert!(persons.in_circle("c-lea", today) && persons.in_circle(" c-tom ", today) && persons.in_circle("c-odile", today));
         for uid in ["c-old", "c-sam", "c-me", "c-nobody", ""] {
@@ -2063,6 +2084,17 @@ mod tests {
         assert_eq!(again.profile("p-lea").and_then(|p| p.place("SCHOOL").map(|p| p.one_line())).as_deref(), Some("3 rue de l'École, 75011 Paris"));
         assert_eq!(me.sender_block("home", "FR", "en", true), ["Camille Demo", "1 rue de l'Exemple", "75011 Paris", "+33 6 00 00 00 01", "camille@example.org"]);
         assert_eq!(me.sender_block("work", "BE", "en", false), ["Camille Demo", "2 avenue Démo", "69002 Lyon", "France"], "the country named abroad");
+        // A place's own name first, its state after the city (format 3, the letters' request of 12 December 2026).
+        let office = Place { label: "work".into(), name: "Studio Exemple".into(), lines: vec!["10 Example Street".into()], postcode: "10001".into(), city: "New York".into(), state: "NY".into(), country: "US".into(), ..Place::default() };
+        assert_eq!(office.text("FR", "en"), "Studio Exemple\n10 Example Street\n10001 New York NY\nUnited States");
+        assert_eq!(office.address().lines, ["10 Example Street"], "an invoice prints its seller's own name");
+        assert!(!Place { name: "École du Parc".into(), ..Place::default() }.is_empty(), "a name alone is a place");
+        let abroad = dir.join("abroad.toml");
+        let mut offices = Persons::default();
+        offices.me.places.insert("o".into(), office.clone());
+        offices.save(&abroad).unwrap();
+        assert!(std::fs::read_to_string(&abroad).unwrap().contains("state = \"NY\""));
+        assert_eq!(Persons::read(&abroad).unwrap().me().places["o"], office, "name and state kept");
         assert!(again.my_names().contains(&"Camille Exemple".to_string()));
         // A Sioul of format 2 reads the file: everything new kept as written, you never a person.
         #[derive(Serialize, Deserialize)]

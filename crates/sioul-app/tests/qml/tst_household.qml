@@ -442,7 +442,7 @@ Item {
         function test_your_form_with_its_lines() {
             mock.saved = []
             personForm.edit({ id: "me", me: true, name: "persons-you", form_name: "", full_name: "Alix Exemplaire", usual_name: "", relation: "me", born: "", lives_with: false, of: [], cards: ["c-me"],
-                details: { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }], emails: [], places: [{ id: "pl1", label: "Atelier", lines: "1 rue de l'Exemple", postcode: "75011", city: "Paris", country: "FR" }] } })
+                details: { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }], emails: [], places: [{ id: "pl1", label: "Atelier", name: "Studio Exemple", lines: "1 rue de l'Exemple", postcode: "75011", city: "Paris", state: "", country: "FR" }] } })
             waitForRendering(personForm.contentItem)
             verify(!find(personForm.contentItem, "personRelation").visible, "you have no relation")
             find(personForm.contentItem, "personAdd:email").clicked()
@@ -458,6 +458,8 @@ Item {
             compare(edit.emails[0].label, "personal")
             compare(edit.places[0].label, "Atelier", "a label of your own, as typed")
             compare(edit.places[0].id, "pl1")
+            compare(edit.places[0].name, "Studio Exemple", "a place's own name kept")
+            compare(edit.places[0].state, "")
         }
 
         // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.

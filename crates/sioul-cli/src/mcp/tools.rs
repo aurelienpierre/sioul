@@ -801,7 +801,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "profile",
         title: "The person's details",
-        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields, and the sender block a letter starts with. For filling a form as the person would. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named; a contact card is never given. Read-only.",
+        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields (a place's own name, the street, postcode, city, state where addresses carry one, country), and the sender block a letter starts with. For filling a form as the person would. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named; a contact card is never given. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1548,9 +1548,11 @@ pub const TOOLS: &[Tool] = &[
                     "emails": reach,
                     "places": { "type": "array", "items": { "type": "object", "properties": {
                         "label": { "type": "string", "description": "home, work, school, other, or the person's own word." },
+                        "name": { "type": "string", "description": "The place's own name, printed first in an address block: Office, a school's name." },
                         "lines": { "type": "array", "items": { "type": "string" }, "description": "The street, line by line." },
                         "postcode": { "type": "string" },
                         "city": { "type": "string" },
+                        "state": { "type": "string", "description": "The state or region, where addresses carry one (NY); empty elsewhere." },
                         "country": { "type": "string", "description": "An ISO 3166-1 code (FR), or the country's name." },
                     }, "required": ["label"], "additionalProperties": false } },
                 }),

@@ -232,7 +232,7 @@ fn details(person: &Person) -> serde_json::Value {
     let home = person.country().unwrap_or_default();
     let places: Vec<serde_json::Value> = places
         .into_iter()
-        .map(|(id, p)| serde_json::json!({ "id": id, "label": p.label, "said": crate::eventplace::label_said(&p.label, "place"), "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "country": p.country, "value": p.text(&home, &language) }))
+        .map(|(id, p)| serde_json::json!({ "id": id, "label": p.label, "said": crate::eventplace::label_said(&p.label, "place"), "name": p.name, "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country, "value": p.text(&home, &language) }))
         .collect();
     serde_json::json!({ "phones": reach(&person.phones, "phone"), "emails": reach(&person.emails, "email"), "places": places })
 }
@@ -475,6 +475,9 @@ struct PlaceEdit {
     id: String,
     #[serde(default)]
     label: String,
+    /// The place's own name: "Office", a school's name.
+    #[serde(default)]
+    name: String,
     /// The street, on lines.
     #[serde(default)]
     lines: String,
@@ -482,6 +485,9 @@ struct PlaceEdit {
     postcode: String,
     #[serde(default)]
     city: String,
+    /// The state or region, where addresses carry one.
+    #[serde(default)]
+    state: String,
     /// An ISO code, or a country's name in English or French.
     #[serde(default)]
     country: String,
@@ -508,7 +514,7 @@ fn places_of(given: Vec<PlaceEdit>, before: &BTreeMap<String, persons::Place>) -
             let kept = before.get(p.id.trim()).cloned().unwrap_or_default();
             let country = p.country.trim();
             let country = sioul_core::clients::country(country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
-            let place = persons::Place { label: p.label.trim().to_string(), lines: p.lines.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), postcode: p.postcode.trim().to_string(), city: p.city.trim().to_string(), country, ..kept };
+            let place = persons::Place { label: p.label.trim().to_string(), name: p.name.trim().to_string(), lines: p.lines.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), postcode: p.postcode.trim().to_string(), city: p.city.trim().to_string(), state: p.state.trim().to_string(), country, ..kept };
             (p.id, place)
         })
         .filter(|(_, p)| !p.is_empty())
@@ -1081,7 +1087,7 @@ pub(crate) fn card_details(id: &str) -> String {
         let (p, e, a) = persons::from_card(card);
         phones.extend(p.into_iter().map(|r| serde_json::json!({ "label": r.label, "value": r.value })));
         emails.extend(e.into_iter().map(|r| serde_json::json!({ "label": r.label, "value": r.value })));
-        places.extend(a.into_iter().map(|p| serde_json::json!({ "label": p.label, "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "country": p.country })));
+        places.extend(a.into_iter().map(|p| serde_json::json!({ "label": p.label, "name": p.name, "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country })));
     }
     json(&serde_json::json!({ "phones": phones, "emails": emails, "places": places }))
 }
@@ -1471,9 +1477,12 @@ mod tests {
         let home = mine["details"]["places"][0].clone();
         assert_eq!((home["country"].as_str(), home["lines"].as_str()), (Some("FR"), Some("1 rue de l'Exemple\nBâtiment B")));
         let home_id = home["id"].as_str().unwrap().to_string();
-        saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire", "places": [{ "id": home_id, "label": "home", "lines": "1 rue de l'Exemple", "postcode": "75011", "city": "Paris", "country": "" }] }));
+        saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire", "places": [{ "id": home_id, "label": "home", "lines": "1 rue de l'Exemple", "postcode": "75011", "city": "Paris", "country": "" }, { "label": "work", "name": "Studio Exemple", "lines": "10 Example Street", "postcode": "10001", "city": "New York", "state": "NY" }] }));
         let again = Persons::load(&Persons::default_path()).me();
         assert_eq!(again.places.get(&home_id).map(|p| p.city.as_str()), Some("Paris"), "the same place, changed");
+        let work = again.place("work").unwrap_or_else(|| panic!("{again:?}"));
+        assert_eq!((work.name.as_str(), work.state.as_str()), ("Studio Exemple", "NY"), "a place's name and state");
+        assert_eq!(page_of(ME)["details"]["places"][1]["state"], "NY");
         // (Its country taken out again at once: your home's country is the region other tests read numbers in.)
         assert_eq!(again.phones.len(), 1, "a list the form did not give stays");
         assert!(own_names(&load_config()).contains(&"Alix Exemplaire".to_string()), "your names name you");

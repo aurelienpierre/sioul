@@ -59,7 +59,7 @@ SafeDialog {
         for (const r of (details && details.emails) || [])
             emailModel.append({ key: r.id || "", label: r.label || "", value: r.value || "" })
         for (const p of (details && details.places) || [])
-            placeModel.append({ key: p.id || "", label: p.label || "", lines: p.lines || "", postcode: p.postcode || "", city: p.city || "", country: p.country || "" })
+            placeModel.append({ key: p.id || "", label: p.label || "", name: p.name || "", lines: p.lines || "", postcode: p.postcode || "", city: p.city || "", state: p.state || "", country: p.country || "" })
     }
 
     // A new person, perhaps from a contact's card (its name, its UID), perhaps a child's other parent ("of": the children's ids),
@@ -125,7 +125,7 @@ SafeDialog {
             }
         for (const p of (got && got.places) || [])
             if (!form.holds(placeModel, "lines", p.lines)) {
-                placeModel.append({ key: "", label: p.label, lines: p.lines, postcode: p.postcode, city: p.city, country: p.country })
+                placeModel.append({ key: "", label: p.label, name: p.name || "", lines: p.lines, postcode: p.postcode, city: p.city, state: p.state || "", country: p.country })
                 added++
             }
         form.problem = added === 0 ? form.sioul.text("person-fill-none") : ""
@@ -136,7 +136,7 @@ SafeDialog {
         const out = []
         for (let i = 0; i < model.count; i++) {
             const r = model.get(i)
-            out.push(place ? { id: r.key, label: r.label, lines: r.lines, postcode: r.postcode, city: r.city, country: r.country } : { id: r.key, label: r.label, value: r.value })
+            out.push(place ? { id: r.key, label: r.label, name: r.name, lines: r.lines, postcode: r.postcode, city: r.city, state: r.state, country: r.country } : { id: r.key, label: r.label, value: r.value })
         }
         return out
     }
@@ -392,9 +392,11 @@ SafeDialog {
 
                     required property int index
                     required property string label
+                    required property string name
                     required property string lines
                     required property string postcode
                     required property string city
+                    required property string state
                     required property string country
 
                     objectName: "personPlace"
@@ -433,6 +435,14 @@ SafeDialog {
                         ToolTip.delay: 300
                         onClicked: placeModel.remove(placeRow.index)
                     }
+                    TextField {
+                        objectName: "personPlaceName"
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        text: placeRow.name
+                        placeholderText: form.sioul.text("person-place-name")
+                        onTextEdited: placeModel.setProperty(placeRow.index, "name", text)
+                    }
                     TextArea {
                         id: street
 
@@ -467,6 +477,13 @@ SafeDialog {
                             onTextEdited: placeModel.setProperty(placeRow.index, "city", text)
                         }
                         TextField {
+                            objectName: "personPlaceState"
+                            Layout.preferredWidth: 70
+                            text: placeRow.state
+                            placeholderText: form.sioul.text("person-place-state")
+                            onTextEdited: placeModel.setProperty(placeRow.index, "state", text)
+                        }
+                        TextField {
                             objectName: "personPlaceCountry"
                             Layout.preferredWidth: 110
                             text: placeRow.country
@@ -482,7 +499,7 @@ SafeDialog {
                 icon.name: "list-add"
                 icon.color: form.theme.text
                 text: form.sioul.text("person-add-place")
-                onClicked: placeModel.append({ key: "", label: placeModel.count === 0 ? "home" : "work", lines: "", postcode: "", city: "", country: "" })
+                onClicked: placeModel.append({ key: "", label: placeModel.count === 0 ? "home" : "work", name: "", lines: "", postcode: "", city: "", state: "", country: "" })
             }
             Button {
                 objectName: "personFillFromCard"

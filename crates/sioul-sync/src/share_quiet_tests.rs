@@ -1429,10 +1429,12 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
     let mut on_desk = read(&desk);
     on_desk.me.phones.insert("ph-desk".into(), sioul_core::persons::Reach { label: "work".into(), value: "+33 1 00 00 00 02".into(), ..Default::default() });
     on_desk.me.places.get_mut("home1").unwrap().city = "Paris".into();
+    on_desk.me.places.get_mut("home1").unwrap().state = "IDF".into();
     on_desk.save(&desk.path(PERSONS)).unwrap();
     let mut on_phone = read(&phone);
     on_phone.me.phones.insert("ph-phone".into(), sioul_core::persons::Reach { label: "mobile".into(), value: "+33 6 00 00 00 01".into(), order: 1, ..Default::default() });
     on_phone.me.places.get_mut("home1").unwrap().label = "Home in Paris".into();
+    on_phone.me.places.get_mut("home1").unwrap().name = "Résidence Exemple".into();
     on_phone.get_mut("p-lea").unwrap().places.insert("school1".into(), sioul_core::persons::Place { label: "school".into(), city: "Paris".into(), ..Default::default() });
     on_phone.save(&phone.path(PERSONS)).unwrap();
     rounds(&mut now);
@@ -1442,6 +1444,7 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
     assert_eq!(me.phones.len(), 2, "both phones kept: {}", phone.read(PERSONS));
     let home = me.places.get("home1").unwrap();
     assert_eq!((home.city.as_str(), home.label.as_str()), ("Paris", "Home in Paris"), "both fields kept: {}", phone.read(PERSONS));
+    assert_eq!((home.state.as_str(), home.name.as_str()), ("IDF", "Résidence Exemple"), "a place's state and name too: {}", phone.read(PERSONS));
     assert!(desk_now.get("p-lea").unwrap().place("school").is_some(), "Léa's school on the desk: {}", desk.read(PERSONS));
     assert_eq!(me.id, ME);
     // Tom removed on the desk: gone on the phone too, and never made again from an old text there.
