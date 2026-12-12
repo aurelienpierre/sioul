@@ -3307,7 +3307,7 @@ project-archive = Archive…
 project-reopen = Reopen
 project-close-ask = Close “{ $title }”? It leaves the list of current projects and waits under Closed, where you can reopen it.
 project-archive-ask = Archive “{ $title }”? It is put away: out of every list and picker, found by the search and under Archived. Its files and links stay as they are, and you can reopen it.
-project-close-routes = Its routes stop bringing new mail into it; what came before stays tied to it.
+project-close-routes = New mail stops coming here by itself; what came before stays tied to it.
 project-close-tasks = { $n ->
     [one] It has one open task.
    *[other] It has { $n } open tasks.
@@ -3327,7 +3327,7 @@ project-tasks-moved-said = { $n ->
    *[other] { $n } tasks taken out of the project.
 }
 project-archived-note = Archived: shown as it was, read-only. Reopen it to change it.
-project-closed-note = Closed: its routes bring no new mail into it.
+project-closed-note = Closed: new mail no longer comes here by itself.
 project-kind-project = For a client
 project-kind-own = Yours
 project-rate = { $rate } an hour

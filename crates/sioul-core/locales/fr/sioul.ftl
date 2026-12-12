@@ -3338,7 +3338,7 @@ project-archive = Archiver…
 project-reopen = Rouvrir
 project-close-ask = Fermer « { $title } » ? Il quitte la liste des projets en cours et attend sous Fermés, où vous pouvez le rouvrir.
 project-archive-ask = Archiver « { $title } » ? Il est rangé : hors de toutes les listes et de tous les choix, trouvé par la recherche et sous Archivés. Ses fichiers et ses liens restent tels quels, et vous pouvez le rouvrir.
-project-close-routes = Ses routes n’y apportent plus de nouveaux courriels ; ce qui est venu avant y reste lié.
+project-close-routes = Plus aucun nouveau courriel n’y arrive tout seul ; ce qui est venu avant y reste lié.
 project-close-tasks = { $n ->
     [one] Il a une tâche ouverte.
    *[other] Il a { $n } tâches ouvertes.
@@ -3358,7 +3358,7 @@ project-tasks-moved-said = { $n ->
    *[other] { $n } tâches sorties du projet.
 }
 project-archived-note = Archivé : montré tel qu’il était, en lecture seule. Rouvrez-le pour le changer.
-project-closed-note = Fermé : ses routes n’y apportent plus de nouveaux courriels.
+project-closed-note = Fermé : plus aucun nouveau courriel n’y arrive tout seul.
 project-kind-project = Pour un client
 project-kind-own = À vous
 project-rate = { $rate } de l’heure

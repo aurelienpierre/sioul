@@ -28,15 +28,15 @@ A project is any matter you follow: work for a client, whose time is billed, or 
 - **Name**.
 - **For a client: its time is billed at an hourly rate**, ticked when the form opens on a new project. Then: **For** (who it is for), **An hour costs** (else the rate in [Settings ▸ Invoices](settings.md#invoices)), and **Invoices expected in**: the budget where the money is expected until paid. When **For** names one of your [contacts](contacts.md) (their name, or their organisation), the invoices take its client profile when it has one ([Your clients](time.md#your-clients)), else its postal address.
 - Without it, the project is yours.
-- **What it is for**: work, your admin, personal, creative, leisure, any of them together ([Hours](hours.md)). A project is what you say it is: having a client or not says nothing of it. The Projects and Time pages show it in those hours, and its tasks come in them unless they say their own. Personal comes in your admin and leisure hours; creative in your leisure hours, unless you tick work too. Nothing ticked, it counts as none of them: its tasks come by what they say themselves, at any hour when they say nothing, and the project is listed only when the three boxes below are ticked (**All areas**).
-- **Where it stands**: open, waiting, or closed.
+- **What it is for**: work, your admin, personal, any of them together ([Hours](hours.md)). A project is what you say it is: having a client or not says nothing of it. The Projects and Time pages show it in those hours, and its tasks come in them unless they say their own. Personal is your own time: it comes in your admin and leisure hours. Nothing ticked, it counts as none of them: its tasks come by what they say themselves, at any hour when they say nothing, and the project is listed only when the three boxes below are ticked (**All areas**).
+- **Where it stands**: open, waiting, closed or archived ([When a project is done](#when-a-project-is-done)).
 - **Open to AI agents**, in the form of a new project: off until you switch it on ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed on the project's page alone.
 
 **Edit**, at the top of a project's page, opens this form again. **Take out of the list**, at its foot, removes the project once you confirm. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it.
 
 ## A project's page {#a-projects-page}
 
-On the left, every project, with its open tasks and the time left to bill; closed ones come last, greyed. On the right, the project open:
+On the left, the current projects (open or waiting), with their open tasks and the time left to bill; **Closed** and **Archived**, above the list, show the others, and the search field finds any project by its name or its client, whatever its state. On the right, the project open:
 
 - **On one line of time**: what is **coming** first (dates asked of its open tasks, events), then what happened **before**, newest first: tasks done, mail, notes changed, time noted, invoices.
 - **Its tasks**, as a **Board**, a **List** or a **Gantt**: each opens the [Tasks](tasks.md) page, kept to this project. The **Gantt** is the Tasks page's own ([List, Board, Gantt](tasks.md#list-board-timeline)): each task on its days, the date asked as a small diamond.
@@ -48,6 +48,16 @@ On the left, every project, with its open tasks and the time left to bill; close
 - **Add ▾** and **Link to…**, above **Mail that comes here by itself**: something new tied to the project, or a tie to something that exists, such as the client's contact; **Ties**, everything the project holds and what that is tied to ([Ties](ties.md)).
 
 On a phone, the list of projects fills the screen, then the project you open; **Back** returns to the list ([On a phone or a tablet](first-steps.md#on-a-phone)).
+
+## When a project is done {#when-a-project-is-done}
+
+A project that is done can be closed, then archived, from its page or from its row in the list: **⋮**, a right click, or a long press on a phone opens its menu, with **Close…**, **Archive…** and **Reopen** as it stands.
+
+- **Close…** asks once, in a sentence: the project leaves the list of current projects and waits under **Closed**, where you can reopen it. New mail stops coming to it by itself (**Mail that comes here by itself**); what came before stays tied to it. When it has open tasks, the question says how many, and what becomes of them is your choice: **Leave them as they are** (chosen unless you change it), **Mark them done**, or **Take them out of this project** (their other projects stay).
+- **Archive…** puts it away: it leaves every list and every choice of a project (a task's form, Note time, letters, **Link to…**, the rules), and you find it with the search above the list or under **Archived**. Its files and its ties stay as they are; its page shows them as they were, read-only, with **Reopen**.
+- **Reopen** brings it back at once, open, its mail coming to it by itself again.
+- **Undo**, in the status line, puts back what was done: the project where it stood, and every task as it was.
+- **On a device not updated yet**: an archived project shows there as closed, never as open.
 
 ## Mail that comes here by itself {#mail-that-comes-here-by-itself}
 
@@ -94,9 +104,10 @@ The drop-down above the list says what it shows ("Leisure", or "All areas" when 
 ## Going further {#going-further}
 
 - **A lane on the Porch**: **Projects shown here**, in the Porch's ⚙, gives a project its own lane there ([The Porch](porch.md)).
-- **On a device not updated yet**: an older Sioul still counts a client's project with nothing ticked as work, and reads **Creative** as nothing said. Update every device to have the same reading everywhere.
+- **Creative and leisure** were kinds of their own before 12 December 2026: a project that said one of them is personal now, and its file says so at its next change; a combined one keeps its other kinds ("admin+leisure" becomes "admin+personal", the same hours). A former leisure or creative project alone now also comes in your admin hours.
+- **On a device not updated yet**: an older Sioul still counts a client's project with nothing ticked as work. Update every device to have the same reading everywhere.
 - **By hand, if you like**: the list of projects is a readable file, `sioul-projects.toml`, which you can edit; its form is [below](#for-technical-readers).
-- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only once you open it: **Open to AI agents**, on its page (or in the form that makes it). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail, and may add tasks, notes, ties and drafts to it. Of a project left closed it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)).
+- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) sees a project only once you open it: **Open to AI agents**, on its page (or in the form that makes it). It then reads what the project's page gathers, with one-time codes, sign-in links, account and card numbers masked in its mail, and may add tasks, notes, ties and drafts to it. Of a project left closed to agents it sees nothing ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). It lists the current projects; closed ones when it asks, archived ones only by their name or their id. It closes, archives or reopens a project only when you ask it to, said in the window with Undo, and adds nothing to a closed or archived project.
 
 ## Why it works this way {#why-it-works-this-way}
 
@@ -158,7 +169,7 @@ Others do more for working together: every other app here shares a project with 
 
 ### The file {#the-file}
 
-`sioul-projects.toml`, in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move): TOML, one `[[project]]` per project (`id`, `title`, `kind = "project"` for a client's, `client`, `rate`, `budget`, `status`, `area` for what it is for, `files` for its notes, `ai`), each with its `[[project.route]]` lines, and its models of task, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), which a route names in `makes` ([A task of each message](#a-task-of-each-message)). A task a route made carries `X-SIOUL-ORIGIN:mid:<Message-ID>`, its UID made from the project and the message, and is tied to its message in `links.toml` (`how = "made"`). The file's first name, `sioul-cases.toml`, with `[[case]]` and `[[case.route]]`, reads the same and keeps its names when Sioul writes it; renaming it checks that nothing changes before it writes, and keeps `sioul-cases.toml.before-rename`. A project's tasks and events carry its `id` in `X-SIOUL-REFID` (RFC 9253 §8.3's `REFID` under Sioul's own name, which Android's account managers can send back; `REFID` is read too), so other CalDAV programs keep the grouping.
+`sioul-projects.toml`, in `records/` of Sioul's data folder (at the root of your notes folder until Sioul's lists move): TOML, one `[[project]]` per project (`id`, `title`, `kind = "project"` for a client's, `client`, `rate`, `budget`, `status` (nothing for open, `waiting`, `closed`; archived is `status = "closed"` with `archived = true`, so that an older Sioul reads it as closed; any other word reads as closed), `area` for what it is for (`work`, `admin`, `personal`, joined by `+`; `creative` and `leisure` read as `personal`), `files` for its notes, `ai`), each with its `[[project.route]]` lines, and its models of task, `[[project.model]]` (`id`, `name`, `list`, `prefix`, `business_days`, `estimate`, `supplies`), which a route names in `makes` ([A task of each message](#a-task-of-each-message)). A task a route made carries `X-SIOUL-ORIGIN:mid:<Message-ID>`, its UID made from the project and the message, and is tied to its message in `links.toml` (`how = "made"`). The file's first name, `sioul-cases.toml`, with `[[case]]` and `[[case.route]]`, reads the same and keeps its names when Sioul writes it; renaming it checks that nothing changes before it writes, and keeps `sioul-cases.toml.before-rename`. A project's tasks and events carry its `id` in `X-SIOUL-REFID` (RFC 9253 §8.3's `REFID` under Sioul's own name, which Android's account managers can send back; `REFID` is read too), so other CalDAV programs keep the grouping.
 
 ### How routes match {#how-routes-match}
 
