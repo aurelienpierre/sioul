@@ -1249,7 +1249,7 @@ mod tests {
     #[test]
     fn every_caller_of_the_rule_is_sorted() {
         // (file, calls of the hours' rule, calls of the device's, times made, of which given the lines, why)
-        let sorted: [(&str, usize, usize, usize, usize, &str); 41] = [
+        let sorted: [(&str, usize, usize, usize, usize, &str); 42] = [
             ("sioul-core/src/areas.rs", 2, 9, 0, 0, "the rule itself: `Here::brings` falls back on the hours with nothing said of the device, or for a thing with no area; `keeps_back` asks both to say which is the reason; `cell`, `anywhere`, `is_for` read the cells"),
             ("sioul-core/src/plan.rs", 3, 0, 0, 0, "the plan gives a task room in the hours of its area: the person's week, the same on every device"),
             ("sioul-core/src/attention.rs", 4, 12, 0, 0, "hours: this row and this address never meet in your week (`meets_at`); what you set or asked for, and what Reachable lets through, held by the hour alone (`own`, `site`); the hour's answer beside the device's, to say which holds a message (`letter`). Device: `Now::brings`, `keeps_back`, step 8 for dates, mail, other apps' messages and sites; `meets_somewhere` and a task reminder's devices (`is_for`)"),
@@ -1290,6 +1290,7 @@ mod tests {
             ("sioul-app/src/pim.rs", 0, 1, 0, 0, "the agenda's conflicts said now"),
             ("sioul-app/src/books.rs", 0, 1, 0, 0, "the books' thresholds wait while the hours bring work and this computer is not for it"),
             ("sioul-app/src/dispatch.rs", 0, 0, 0, 0, "the devices that count: no rule asked"),
+            ("sioul-sync/src/share_quiet_tests.rs", 0, 0, 1, 0, "a test of the sharing: what now is for on the phone once the desk's meal started now arrives, the person's week by the hours alone"),
             ("sioul-app/src/mail.rs", 0, 1, 0, 0, "a message opened through a door on a device not for its address, read here only, and \"Done for now\" kept to what this device is for (`read_here_only`, `Mode::for_another`)"),
         ];
         // A call by its name: not the end of a longer name (`pin_view(`).
