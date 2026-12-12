@@ -334,7 +334,9 @@ fn tags(value: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The lists you left, kept on this device (`$XDG_STATE_HOME/sioul/unsubscribed.toml`).
+/// The lists you left (`$XDG_STATE_HOME/sioul/unsubscribed.toml`): kept on
+/// this device, and on your others once every device has the store (the
+/// sharing's `UNSUBSCRIBED`, one entry per list by its key).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     #[serde(default, rename = "list")]
@@ -363,9 +365,13 @@ impl Left {
     }
 }
 
+/// The record's name in the state folder; the sharing carries it, a list an
+/// entry, once every device has it (sioul-sync's `share::UNSUBSCRIBED`).
+pub const RECORD_FILE: &str = "unsubscribed.toml";
+
 impl Record {
     pub fn default_path() -> PathBuf {
-        crate::config::state_dir().join("unsubscribed.toml")
+        crate::config::state_dir().join(RECORD_FILE)
     }
 
     /// The record; empty when the file does not exist or cannot be read.

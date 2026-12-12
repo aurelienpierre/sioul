@@ -843,6 +843,42 @@ static APART_RULES: Rules = Rules { keyed: &[keyed("pairs", &[])], whole: &[], l
 /// The pairs of cards not one person, in the state folder, with the settings.
 pub const APART: &str = "state/contacts-not-the-same.toml";
 
+/// The mailing lists you left (`sioul_core::unsubscribe::Record`): one entry
+/// per list, by its key, so that two devices leaving two lists keep both,
+/// and the later word on one list wins (the sync audit of 12 December 2026:
+/// each device kept its own, and offered again to leave a list left on another).
+static UNSUBSCRIBED_RULES: Rules = Rules { keyed: &[keyed("list", &["key"])], whole: &[], local: &[], next: None };
+
+/// The lists you left, in the state folder, with the settings.
+pub const UNSUBSCRIBED: &str = "state/unsubscribed.toml";
+
+/// The conflicts set aside for good ("Don't mention it again", "Keep both":
+/// `sioul_core::overlaps::SetAside`): each pair and each event set aside an
+/// entry by itself, so that two devices setting two aside keep both (the
+/// sync audit of 12 December 2026: each device kept its own, and mentioned
+/// again what another was told to keep quiet).
+static SET_ASIDE_RULES: Rules = Rules { keyed: &[keyed("keys", &[]), keyed("events", &[])], whole: &[], local: &[], next: None };
+
+/// The conflicts set aside, in the state folder, with the settings.
+pub const SET_ASIDE: &str = "state/overlaps-set-aside.toml";
+
+/// What a device's entry says once its Sioul has the stores of your answers
+/// kept on every device: the lists you left (`UNSUBSCRIBED`) and the
+/// conflicts set aside (`SET_ASIDE`) (`devices::Entry::answers`).
+pub const ANSWERS_SHARED: u32 = 1;
+
+/// Whether the lists you left and the conflicts set aside travel: at least
+/// one other device counts (`present`), and every one of them says in its
+/// sealed entry that its Sioul has their stores (`devices::Entry::answers`),
+/// as the pairs of cards not one person wait (`apart_shared`): until then
+/// each device keeps them to itself, as before, and an older Sioul (0.5.1
+/// and before), which has no such store, never holds a record it would keep
+/// waiting.
+fn answers_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
+    let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
+    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.answers >= ANSWERS_SHARED))
+}
+
 /// What a device's entry says once its Sioul has the store of cards not one
 /// person (`devices::Entry::apart`).
 pub const APART_SHARED: u32 = 1;
@@ -1379,6 +1415,10 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // Two cards not one person, said on any device: travels once every other device says it
         // has the store (`apart_shared`).
         file("settings", APART, s.join(sioul_core::duplicates::NOT_THE_SAME_FILE), Shape::Toml(&APART_RULES)),
+        // The lists you left and the conflicts set aside, each an entry: travel once every other
+        // device says it has their stores (`answers_shared`).
+        file("settings", UNSUBSCRIBED, s.join(sioul_core::unsubscribe::RECORD_FILE), Shape::Toml(&UNSUBSCRIBED_RULES)),
+        file("settings", SET_ASIDE, s.join(sioul_core::overlaps::SET_ASIDE_FILE), Shape::Toml(&SET_ASIDE_RULES)),
         // The notices' words, each device's own log, a line each, every device's read
         // (`notices_shared`: once every device has the store).
         folder("settings", NOTICES, s.join(sioul_core::notices::FOLDER), Shape::Lines, &[]),
@@ -3709,6 +3749,13 @@ struct Memory {
     /// Missing: not yet. An older Sioul reads a memory with it and writes it back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     apart_open: bool,
+    /// The lists you left and the conflicts set aside (`UNSUBSCRIBED`,
+    /// `SET_ASIDE`) travelled from here once every device said it has their
+    /// stores (`answers_shared`): from then on they stay in this device's
+    /// exchanges, as `apart_open` keeps the pairs. Missing: not yet. An older
+    /// Sioul reads a memory with it and writes it back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    answers_open: bool,
     /// Sioul's own lines of meetings with others (`MEETING_LINES`) travelled
     /// from here once every device said it has the store
     /// (`meeting_lines_shared`): from then on it stays in this device's
@@ -7005,6 +7052,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if apart && !memory.apart_open && apart_shared(sharing, &memory, now_ms) {
         memory.apart_open = true;
     }
+    let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
+    if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
+        memory.answers_open = true;
+    }
     let meeting_lines = stores.iter().any(|s| s.name == MEETING_LINES);
     if meeting_lines && !memory.meeting_lines_open && meeting_lines_shared(sharing, &memory, now_ms) {
         // What opens is in its present form: an older form's file would travel as lists of a
@@ -7023,6 +7074,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             || ((s.name == RULES || s.name == RULES_ACTS) && !memory.rules_open)
             || (s.name == CLIENT_FILES_STORE && (!memory.client_files_open || !client_files_here(s)))
             || (s.name == APART && !memory.apart_open)
+            || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {
         gated = stores.iter().filter(|s| !left_out(s)).cloned().collect();
