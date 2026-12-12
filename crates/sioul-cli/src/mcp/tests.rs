@@ -5135,3 +5135,28 @@ fn a_task_given_a_time_shows_then_today_moves_and_is_cleared() {
     assert!(calendar.items().is_empty() && std::fs::read_to_string(&file).unwrap() == kept, "nothing written");
     let _ = call(&mut server, "delete_task", json!({ "task": uid }));
 }
+
+/// A task given a time shows at it on a day off too (12 December 2026: on a
+/// day without hours, Today showed "now" and "then" alone): its block is
+/// laid whatever the hours' kinds.
+#[test]
+fn a_task_given_a_time_shows_on_a_day_off() {
+    let (mut server, mut s, calendar) = with_own_blocks("Zz day off times");
+    let Some(start) = later_today(3600) else {
+        eprintln!("Too near midnight for a time later today: nothing checked.");
+        return;
+    };
+    let added = call(&mut server, "add_task", json!({ "title": "Water the balcony plants", "at": local_time(start), "block_minutes": 20 }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(calendar.items().len(), 1);
+    // Today a day off: hours on tomorrow's day of the week alone.
+    let tomorrow = sioul_core::zone::now().date().tomorrow().unwrap().weekday();
+    s.config.windows = vec![sioul_core::window::AdminWindow { day: format!("{tomorrow:?}").to_lowercase(), start: "09:00".into(), end: Some("10:00".into()), minutes: 0, kind: None }];
+    let desk = super::read::Desk::read(&s);
+    let today = super::read::tasks_today(&s, &desk);
+    let instant = super::read::instant;
+    let found = today.data["blocks"].as_array().unwrap().iter().any(|row| row["uid"] == uid.as_str() && row["kind"] == "task" && row["start"] == instant(start).as_str() && row["end"] == instant(start + 1200).as_str());
+    assert!(found, "on a day off, at its time: {}", today.text);
+    let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+}
