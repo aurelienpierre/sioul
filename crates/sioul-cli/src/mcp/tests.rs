@@ -572,6 +572,13 @@ fn rules_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The household's store, which the fixture shares between tests: written
+/// by `update_profile`'s test while no other test compares its bytes.
+fn persons_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The spam filter's state, written or watched by one test at a time.
 fn spam_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -767,7 +774,7 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "contracts",
+    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
     "letters", "time", "invoices", "books", "reminders", "now", "docs",
 ];
 /// The command line and the agents run on a computer only: what they say
@@ -819,7 +826,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement"];
+const WRITING: &[&str] = &["edit_config", "hours", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_movement", "update_movement", "delete_movement", "same_movement", "update_profile"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1551,6 +1558,7 @@ fn a_closed_person_is_never_shown() {
         ("search_contacts", json!({})),
         ("links", json!({ "uri": "sioul:person/p-odile" })),
         ("agenda", json!({ "days": 5 })),
+        ("profile", json!({})),
     ] {
         let answer = call(&mut server, tool, arguments.clone());
         assert!(answer["isError"] != true, "{tool} {arguments}: {answer}");
@@ -1610,9 +1618,59 @@ fn a_closed_person_is_never_shown() {
 /// gives it; the closed child with the switch on gives nothing. No tool turns
 /// either switch on: the profile's settings and the persons' store stay as
 /// they were.
+/// `profile` and `update_profile` (docs/persons.md, "Defaults"): your own
+/// details changed whole and read back, with the sender block a letter
+/// starts with, said in the window with Undo, a phone kept under its id; an
+/// opened person's changed; a closed one's refused and never named; no
+/// card nor household given.
+#[test]
+fn the_profile_tools_read_and_change_details() {
+    let _ = home();
+    let _persons = persons_lock();
+    let mut server = server();
+    let path = sioul_core::persons::Persons::default_path();
+    let was = std::fs::read(&path).unwrap();
+    let changed = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "full_name": "Alix Exemplaire", "usual_name": "Alix Démo", "born": "1990-01-02",
+        "phones": [{ "label": "mobile", "value": "+33 6 00 00 00 01" }],
+        "emails": [{ "label": "work", "value": "alix@example.org" }],
+        "places": [{ "label": "home", "lines": ["1 rue de l'Exemple"], "postcode": "75011", "city": "Paris", "country": "France" }] }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    assert!(sioul_core::agentwrites::since(0).0.iter().any(|s| s.line.contains("your details")), "said in the window, with Undo");
+    let read = call(&mut server, "profile", json!({ "person": "sioul:person/me" }));
+    let me = &read["structuredContent"]["persons"][0];
+    assert_eq!((me["written_name"].as_str(), me["legal_name"].as_str(), me["born"].as_str()), (Some("Alix Démo"), Some("Alix Exemplaire"), Some("1990-01-02")), "{read}");
+    assert_eq!(me["places"][0]["country"], "FR", "{read}");
+    assert_eq!(me["sender_block"], json!(["Alix Démo", "1 rue de l'Exemple", "75011 Paris", "+33 6 00 00 00 01", "alix@example.org"]), "{read}");
+    let ids = || sioul_core::persons::Persons::load(&path).me().phones.keys().cloned().collect::<Vec<_>>();
+    let first = ids();
+    let again = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "phones": [{ "label": "mobile", "value": "+33 6 00 00 00 01" }, { "label": "work", "value": "+33 1 00 00 00 02" }] }));
+    assert_eq!(again["isError"], false, "{again}");
+    let second = ids();
+    assert!(second.len() == 2 && second.contains(&first[0]), "the phone kept its id: {first:?} {second:?}");
+    let same = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "usual_name": "Alix Démo" }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    let bad = call(&mut server, "update_profile", json!({ "person": "sioul:person/me", "born": "someday" }));
+    assert_eq!(bad["isError"], true, "{bad}");
+    // An opened person's details; a closed one's refused, never named; the closed counted.
+    let odile = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-odile", "places": [{ "label": "home", "city": "Lyon" }] }));
+    assert_eq!(odile["isError"], false, "{odile}");
+    for (tool, arguments) in [("update_profile", json!({ "person": "sioul:person/p-quorvelle", "usual_name": "Someone" })), ("profile", json!({ "person": "sioul:person/p-quorvelle" }))] {
+        let closed = call(&mut server, tool, arguments);
+        assert!(closed["isError"] == true && text(&closed).contains("kept from agents") && !closed.to_string().contains("Quorvelle"), "{tool}: {closed}");
+    }
+    let all = call(&mut server, "profile", json!({}));
+    let uris: Vec<&str> = all["structuredContent"]["persons"].as_array().unwrap().iter().filter_map(|p| p["uri"].as_str()).collect();
+    assert!(uris.contains(&"sioul:person/me") && uris.contains(&"sioul:person/p-odile") && !uris.contains(&"sioul:person/p-quorvelle"), "{all}");
+    assert_eq!(all["structuredContent"]["kept_from_agents"], 2, "{all}");
+    assert!(!all.to_string().contains("c-mossgrave") && !all.to_string().contains("lives_with"), "no card, no household: {all}");
+    assert!(text(&all).contains("home: Lyon"), "{}", text(&all));
+    std::fs::write(&path, was).unwrap();
+}
+
 #[test]
 fn a_persons_health_reaches_agents_by_their_own_switch() {
     let _ = home();
+    let _persons = persons_lock();
     let mut server = server();
     let agenda = call(&mut server, "agenda", json!({ "days": 3 }));
     assert!(text(&agenda).contains("Hollowfern dentist"), "open, health on: it comes: {}", text(&agenda));
@@ -2053,6 +2111,8 @@ fn health_never_reaches_an_agent() {
         ("draft_text", json!({ "to": "not a number", "body": "Hello." }), Refused),
         ("papers", json!({}), Answers),
         ("persons", json!({}), Answers),
+        ("profile", json!({}), Answers),
+        ("update_profile", json!({ "person": "sioul:person/none-such", "usual_name": "Nobody" }), Refused),
         ("contracts", json!({}), Answers),
         ("letters", json!({}), Answers),
         ("time", json!({}), Answers),

@@ -799,6 +799,16 @@ pub const TOOLS: &[Tool] = &[
         run: records::persons,
     },
     Tool {
+        name: "profile",
+        title: "The person's details",
+        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields, and the sender block a letter starts with. For filling a form as the person would. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named; a contact card is never given. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "person": { "type": "string", "description": "sioul:person/me, or sioul:person/<id> of someone opened to agents; none: everyone readable." } }), &[]),
+        run: super::profile::profile,
+    },
+    Tool {
         name: "contracts",
         title: "Contracts",
         description: "Contracts and subscriptions the person is bound to (rent, energy, phone, insurances, hosting…): with whom, when each renews, the notice it needs and the last day to send it to stop it, what it covers, when it ended. Facts about their contracts, read-only; nothing is cancelled or sent.",
@@ -1517,5 +1527,36 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: money::same_movement,
+    },
+    Tool {
+        name: "update_profile",
+        title: "Change the person's details",
+        description: "Changes the details of the person (sioul:person/me) or of someone of their household opened to agents: names (`full_name` as papers write it, `usual_name` the name they go by, `name` what Sioul shows), `born`, and `phones`, `emails` or `places`, each given whole (the list as it should be: an entry left out is taken out). Nothing else changes; letters, invoices, the From of mail and the agenda's places take them as their defaults. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            let reach = json!({ "type": "array", "items": { "type": "object", "properties": { "label": { "type": "string", "description": "mobile, home, work, personal, school, other, or the person's own word." }, "value": { "type": "string" } }, "required": ["value"], "additionalProperties": false } });
+            object(
+                json!({
+                    "person": { "type": "string", "description": "sioul:person/me, or sioul:person/<id> of someone opened to agents." },
+                    "full_name": { "type": "string", "description": "As papers write it." },
+                    "usual_name": { "type": "string", "description": "The name they go by, for letters and mail; empty: as papers write it." },
+                    "name": { "type": "string", "description": "What Sioul shows: a first name." },
+                    "born": { "type": "string", "description": "Their date of birth, 2014-05-12; empty takes it out." },
+                    "phones": reach.clone(),
+                    "emails": reach,
+                    "places": { "type": "array", "items": { "type": "object", "properties": {
+                        "label": { "type": "string", "description": "home, work, school, other, or the person's own word." },
+                        "lines": { "type": "array", "items": { "type": "string" }, "description": "The street, line by line." },
+                        "postcode": { "type": "string" },
+                        "city": { "type": "string" },
+                        "country": { "type": "string", "description": "An ISO 3166-1 code (FR), or the country's name." },
+                    }, "required": ["label"], "additionalProperties": false } },
+                }),
+                &["person"],
+            )
+        },
+        run: super::profile::update_profile,
     },
 ];
