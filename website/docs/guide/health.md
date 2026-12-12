@@ -122,6 +122,17 @@ A meal that would fall in an event moves after it by itself, on that day, with t
 
 Nothing about what you eat or how you sleep is asked or recorded: no counts, no history. Why it works this way, and what the research behind it can and cannot say: [below](#why-it-works-this-way).
 
+### I'm eating now {#im-eating-now}
+
+When you eat at another time than planned, press **I'm eating now** in the status line, beside **Free time** and **Pause** (on a phone, its food icon; on a computer, also in the menu of Sioul's icon in the tray). The meal nearest in time starts now, for its usual length, whatever the clock says: after its time, once it is over, or after you said **Not today** or removed it. It takes that meal's place that day: a late lunch moves that day's lunch, and never adds a second one. Then:
+
+- now is the meal: what reaches you follows the meal's row ([What reaches you](notifications.md#sioul-s-own)), even over **Free time** or **Work now** pressed before it, which come back after it;
+- the plan lays the rest of the day's steps after it;
+- no notice comes for that meal any more;
+- your other devices know it too, when you share with them.
+
+While it goes on, the button reads **I've finished**: press it to end the meal early. **Dinner instead** (the nearest other meal, named) changes which meal it is in one press, and puts back the one started a moment ago; a right click or a long press on the button lists the day's meals. Each press is said with **Undo**. On this page the meal then says "started now, by your choice". Sioul records nothing more than that day's time of the meal.
+
 ## Before sleep {#before-sleep}
 
 When the wind-down begins, the night's notice has **Day done, before sleep** beside **Options…**, as long as that day is not closed: as buttons on Linux and on a phone; on a Mac and on Windows the notification has no button, and a click on it brings Sioul forward (on Windows, opens the sheet). Pressed the next day, it opens nothing. On a phone it comes on time only with Android's "Alarms & reminders" allowed (Settings ▸ Devices, this phone's card): without it, it mostly does not come. In the evening, from three hours before the wind-down, the status line offers it too; and on this page, under today, **Day done, before sleep** in the evening and during the night.
@@ -178,7 +189,7 @@ On a phone with Sioul for Android: under the night in [Settings ▸ Hours](setti
 
 ### What an AI agent sees {#what-an-ai-agent-sees}
 
-An AI agent you connect ([Using an AI agent](ai-agent.md)) has no tool that reads this page: not your medicines, your doses, your meals nor your nights. The pharmacy and renewal errands are kept from it too, whatever their projects: their tasks, their steps and the time planned for them are left out of what it lists, and it cannot change them. One thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when.
+An AI agent you connect ([Using an AI agent](ai-agent.md)) has no tool that reads this page: not your medicines, your doses, your meals nor your nights. The pharmacy and renewal errands are kept from it too, whatever their projects: their tasks, their steps and the time planned for them are left out of what it lists, and it cannot change them. One thing is told to it, so that it does not press you then: when now is a meal, a nap or sleep, and until when. It can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, and names the meal by its usual name alone.
 
 ## Why it works this way {#why-it-works-this-way}
 

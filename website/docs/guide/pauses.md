@@ -20,6 +20,8 @@ Press **Free time** and now is leisure, whatever the hour, until you press it ag
 - **The night comes first**: Free time ends by itself when your night begins (or at midnight without one), and a nap in it is a nap.
 - **While it lasts**, the plan already lays today as if you came back now, the end of work moved.
 
+Beside **Free time**, **I'm eating now** starts a meal now, whatever the clock says, over Free time while it lasts: [I'm eating now](health.md#im-eating-now).
+
 ### The end of the work day {#the-end-of-the-work-day}
 
 When Free time takes some of your working hours, the end of today's work moves later by as much, and Sioul says it once as you come back: "Today, work runs until 19:00." Then:
