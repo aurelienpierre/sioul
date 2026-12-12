@@ -64,6 +64,29 @@ fn minute(log: &str) -> Option<BTreeMap<String, u64>> {
     Some(sum)
 }
 
+/// The threads that called most in the minute between the two marks, by
+/// their calls (each second's `busiest threads:`, four at most a second),
+/// the busiest first: who keeps calling at rest.
+fn busiest(log: &str) -> Vec<(String, u64)> {
+    let Some(begin) = log.find("sioul-idle: begin") else { return Vec::new() };
+    let end = log[begin..].find("sioul-idle: end").map_or(log.len(), |end| begin + end);
+    let mut sum: BTreeMap<String, u64> = BTreeMap::new();
+    for line in log[begin..end].lines() {
+        let Some((_, threads)) = line.split_once("; busiest threads: ") else { continue };
+        for thread in threads.trim().split(", ") {
+            // "pool minute 600": the name may hold spaces, the count is last.
+            if let Some((name, count)) = thread.rsplit_once(' ')
+                && let Ok(count) = count.parse::<u64>()
+            {
+                *sum.entry(name.to_string()).or_default() += count;
+            }
+        }
+    }
+    let mut all: Vec<(String, u64)> = sum.into_iter().collect();
+    all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    all
+}
+
 /// The demo profile made anew in `profile` by make-demo.py, with Python 3
 /// (`python` first on Windows, where `python3` may be the store's stand-in).
 fn make_demo(repo: &Path, profile: &Path) {
@@ -140,7 +163,7 @@ fn an_idle_minute_costs_few_calls_of_what_sioul_keeps() {
         panic!("the window never said both marks of its idle minute (ended: {ended:?}, after {} s); its log's end:\n{tail}", began.elapsed().as_secs());
     };
     // Written past the test harness's capture, so that a passing run's log says them too.
-    let _ = writeln!(std::io::stderr(), "sioul-idle-test: an idle minute's calls of what Sioul keeps, by kind: {sum:?} (window ended: {ended:?})");
+    let _ = writeln!(std::io::stderr(), "sioul-idle-test: an idle minute's calls of what Sioul keeps, by kind: {sum:?}; the threads that called most: {:?} (window ended: {ended:?})", busiest(&text).into_iter().take(10).collect::<Vec<_>>());
     let config = profile.join("config").join("sioul");
     assert!(config.join("store.toml").exists(), "the demo profile was not sealed at the start (a window built without sioul-sync/test-store-key?); its log's end:\n{tail}");
     let over: Vec<String> = MOST.iter().filter(|(kind, most)| sum.get(*kind).copied().unwrap_or(0) > *most).map(|(kind, most)| format!("{kind} {} (at most {most})", sum.get(*kind).copied().unwrap_or(0))).collect();
@@ -160,4 +183,6 @@ fn a_minute_s_counts_are_read_between_its_marks() {
     let sum = minute(&log).unwrap();
     assert_eq!((sum["route"], sum["stat"]), (2 * 2814, 2 * 2276), "the two lines between the marks alone");
     assert_eq!(minute("qml: sioul-idle: begin\n"), None, "no end: nothing measured");
+    let threads = format!("{line}; busiest threads: minute 1200, pool minute 600\nqml: sioul-idle: begin\n{line}; busiest threads: pool minute 30, minute 20, share-watcher 211\nqml: sioul-idle: end\n");
+    assert_eq!(busiest(&threads), [("share-watcher".to_string(), 211), ("pool minute".to_string(), 30), ("minute".to_string(), 20)], "between the marks alone, a name with a space kept whole");
 }
