@@ -469,8 +469,8 @@ msgstr "Écrire une lettre"
 
 #. paragraph
 #: docs/guide/papers.md:134
-msgid "**Write a letter** on the Letters page opens the editor. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them."
-msgstr "**Écrire une lettre** sur la page Lettres ouvre l’éditeur. Sur un ordinateur, la lettre est à gauche et sa page à droite ; sur un téléphone, **Écrire** et **Page** passent de l’une à l’autre."
+msgid "**Write a letter** on the Letters page opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them."
+msgstr "**Écrire une lettre** sur la page Lettres ouvre l’éditeur ; **Répondre par lettre** sur la carte d’une lettre reçue l’ouvre avec l’expéditeur de cette lettre comme destinataire et sa référence comme la vôtre. Sur un ordinateur, la lettre est à gauche et sa page à droite ; sur un téléphone, **Écrire** et **Page** passent de l’une à l’autre."
 
 #. item
 #: docs/guide/papers.md:136

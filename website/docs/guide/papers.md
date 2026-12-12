@@ -131,7 +131,7 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 
 ### Writing a letter {#writing-a-letter}
 
-**Write a letter** on the Letters page opens the editor. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
+**Write a letter** on the Letters page opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
 
 1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window.
 2. **From**: your name and address as they print.
