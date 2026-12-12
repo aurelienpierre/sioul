@@ -721,7 +721,7 @@ impl Persons {
         self.me.agents_health != Some(false)
     }
 
-    /// Your own switch "Health reaches AI agents" set (your card's), written
+    /// Your own switch "Health reaches AI agents" set (your own page's), written
     /// as said, `true` too, so that the change travels as a value; whether
     /// anything changed.
     pub fn set_own_health(&mut self, open: bool) -> bool {
@@ -1541,7 +1541,7 @@ mod tests {
 
     /// Format 3 adds `[me]` (the owner's decision of 12 December 2026): your
     /// own health reads open from a file of format 2, which the migration
-    /// writes back as format 3 with nothing added; your card's switch closed
+    /// writes back as format 3 with nothing added; your own page's switch closed
     /// is written `false` and keeps your health papers from agents; opened
     /// again it is written `true`, so each change travels as a value; a file
     /// of format 3 read and written back by an older Sioul (the top-level
@@ -1558,7 +1558,7 @@ mod tests {
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("format = 3") && !written.contains("[me]"), "the migration adds nothing: {written}");
-        // Closed on your card: written, read back closed, your health papers kept.
+        // Closed on your own page: written, read back closed, your health papers kept.
         assert!(store.set_own_health(false) && !store.set_own_health(false));
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();

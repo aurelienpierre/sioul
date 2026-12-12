@@ -200,7 +200,7 @@ pub fn doses(_s: &Session, args: &Args) -> Result<Answer, String> {
     let mut chosen: Vec<(String, String, i64)> = keys
         .into_iter()
         .filter(|(_, (_, due))| *due >= since && *due <= now)
-        .filter(|(_, (medicine, _))| wanted.as_ref().is_none_or(|w| medicine.to_lowercase() == *w || name_of(medicine).to_lowercase() == *w))
+        .filter(|(_, (medicine, _))| wanted.as_ref().is_none_or(|w| medicine.to_lowercase() == *w || name_of(medicine.as_str()).to_lowercase() == *w))
         .map(|(key, (medicine, due))| (key, medicine, due))
         .collect();
     chosen.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
@@ -209,7 +209,7 @@ pub fn doses(_s: &Session, args: &Args) -> Result<Answer, String> {
     for (key, medicine, due) in &chosen {
         let answered = doses::answered(key, &state, &records);
         let (word, said, doubt) = dose_words(&answered);
-        let name = name_of(medicine);
+        let name = name_of(medicine.as_str());
         lines.push(format!("{} {}: {said}", moment(*due), one_line(&name)));
         let answers: Vec<Value> = match &answered {
             Answered::Taken(g) | Answered::Skipped(g) => vec![given_json(g)],

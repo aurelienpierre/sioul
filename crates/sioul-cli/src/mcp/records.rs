@@ -329,7 +329,7 @@ pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
     // agents_files` says, and one kept for a client's sake: `clients::protect::kept_for_agents`,
     // which `access::of` gives to `Consent::keep_persons` (12 December 2026).
     let address = |i: &invoice::Invoice| if i.number.is_empty() { links::draft_uri(&i.draft) } else { links::invoice_uri(&i.number) };
-    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !consent.keeps_for_persons(&address(i)) && consent.allows_projects([i.project.as_str()])).collect();
+    let shown: Vec<&&invoice::Invoice> = every.iter().filter(|i| !consent.keeps_for_persons(&address(**i)) && consent.allows_projects([i.project.as_str()])).collect();
     let closed = every.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();
