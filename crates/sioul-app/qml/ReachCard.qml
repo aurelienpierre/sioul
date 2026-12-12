@@ -163,13 +163,16 @@ Popup {
             Repeater {
                 model: card.view.now || []
 
-                delegate: Label {
+                delegate: CopyText {
                     required property string modelData
 
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: modelData
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
             }
@@ -272,12 +275,15 @@ Popup {
                 }
             }
             // Do not disturb: why it holds, where, and this device's own system.
-            Label {
+            CopyText {
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.dnd.on === true && (card.dnd.why_line || "") !== ""
                 Layout.fillWidth: true
                 text: card.dnd.why_line || ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 12
                 color: card.theme.muted
             }
@@ -292,13 +298,16 @@ Popup {
             }
 
             // 3. What the phone holds.
-            Label {
+            CopyText {
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.android && (card.view.held || "") !== ""
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 text: card.view.held || ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.text
             }
             Button {
@@ -345,11 +354,14 @@ Popup {
                     Layout.fillWidth: true
                     spacing: 2
 
-                    Label {
+                    CopyText {
+                        sioul: card.sioul
+                        theme: card.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         Layout.fillWidth: true
                         text: talk.modelData.title + (talk.modelData.app !== "" && talk.modelData.app !== talk.modelData.title ? " · " + talk.modelData.app : "")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         color: card.theme.text
                     }
                     Flow {
@@ -426,19 +438,25 @@ Popup {
                     color: card.theme.text
                     Accessible.role: Accessible.Heading
                 }
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.view.screening || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: card.view.calls !== undefined && card.view.calls.through === true
                     Layout.fillWidth: true
                     text: card.view.calls !== undefined ? (card.view.calls.line || "") : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.accent
                 }
                 Flow {

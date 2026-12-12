@@ -123,12 +123,15 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: 14
 
-            Label {
+            CopyText {
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.problem !== ""
                 Layout.fillWidth: true
                 text: card.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.warm
             }
 
@@ -138,12 +141,15 @@ SafeDialog {
                 title: card.sioul.text(card.mark && card.mark.file ? "bookmarks-card-file" : "bookmarks-card-page")
                 Layout.fillWidth: true
 
-                Label {
+                // Its address or its file's name: selected and copied (CopyText.qml).
+                CopyText {
+                    objectName: "bookmarkAddress"
                     Layout.fillWidth: true
+                    sioul: card.sioul
+                    theme: card.theme
+                    kind: card.mark && (card.mark.address || "") !== "" ? "url" : "plain"
                     text: card.mark ? (card.mark.address || card.mark.file || "") : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAnywhere
-                    color: card.theme.text
+                    wrapMode: TextEdit.WrapAnywhere
                 }
                 RowLayout {
                     visible: card.mark !== null && (card.mark.address || "") !== ""
@@ -163,14 +169,17 @@ SafeDialog {
                         onClicked: Qt.openUrlExternally(card.mark.address)
                     }
                 }
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: card.shown !== null && (card.shown.file_text || "") !== ""
                     Layout.fillWidth: true
                     Layout.maximumHeight: 240
                     clip: true
                     text: card.shown ? (card.shown.file_text || "") : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
             }
@@ -204,11 +213,14 @@ SafeDialog {
                             Layout.fillWidth: true
                             spacing: 8
 
-                            Label {
+                            CopyText {
+                                sioul: card.sioul
+                                theme: card.theme
+                                activeFocusOnTab: false
+                                copyButton: false
                                 Layout.fillWidth: true
                                 text: captureRow.modelData.line + " · " + captureRow.modelData.ended + (captureRow.modelData.keep ? " · " + card.sioul.text("bookmarks-kept") : "") + (captureRow.modelData.signed !== true && captureRow.modelData.open !== true ? " · " + card.sioul.text("bookmarks-agents-closed") : "")
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
+                                wrapMode: TextEdit.Wrap
                                 color: card.theme.text
                             }
                             Button {

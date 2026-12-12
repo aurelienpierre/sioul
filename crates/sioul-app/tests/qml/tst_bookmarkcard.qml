@@ -27,6 +27,13 @@ Item {
         id: mock
 
         property int tickets: 0
+        property string status: ""
+        property var copied: []
+
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
 
         signal bookmarksAnswered(int ticket, string answer)
 
@@ -69,6 +76,20 @@ Item {
             verify(CardCheck.all(card.contentItem, c => c.visible === true && c.objectName === "bookmarkRemove").length === 1, "Remove stays")
             CardCheck.all(card.header, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
             tryVerify(() => !card.visible)
+        }
+
+        // Its address selects and copies (CopyText.qml, 12 December 2026).
+        function test_its_address_copies() {
+            const card = createTemporaryObject(cardComponent, root)
+            card.show("b1")
+            tryVerify(() => card.opened && card.mark !== null)
+            const address = CardCheck.all(card.contentItem, c => c.objectName === "bookmarkAddress")[0]
+            compare([address.kind, address.text], ["url", "https://library.example.org/hours"])
+            verify(address.readOnly && address.selectByMouse)
+            address.copy(address.copied)
+            compare(mock.copied, ["https://library.example.org/hours"])
+            compare(mock.status, "ui-copied")
+            card.close()
         }
     }
 }

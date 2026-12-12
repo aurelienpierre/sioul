@@ -130,13 +130,16 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: card.theme.rowGap
 
-            Label {
+            CopyText {
                 objectName: "removalProblem"
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.problem !== ""
                 Layout.fillWidth: true
                 text: card.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.warm
             }
 
@@ -146,21 +149,27 @@ SafeDialog {
                 theme: card.theme
                 title: card.sioul.text("agenda-remove-card-holds")
 
-                Label {
+                CopyText {
                     objectName: "removalSentence"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.removal.sentence || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
                     objectName: "removalBlocked"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: card.blocked
                     Layout.fillWidth: true
                     text: card.removal.blocked || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.warm
                 }
                 RadioButton {
@@ -190,13 +199,16 @@ SafeDialog {
                     checked: !card.moving
                     onToggled: if (checked) card.moving = false
                 }
-                Label {
+                CopyText {
                     objectName: "removalNoTarget"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: card.yours && card.holds && !card.blocked && card.into.length === 0
                     Layout.fillWidth: true
                     text: card.sioul.text("agenda-remove-no-target")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
             }
@@ -208,32 +220,41 @@ SafeDialog {
                 theme: card.theme
                 title: card.sioul.text("agenda-remove-card-where")
 
-                Label {
+                CopyText {
                     objectName: "removalNote"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.removal.note || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
                 // An extension's sets go into it: which, and that they go nowhere once it is removed.
-                Label {
+                CopyText {
                     objectName: "removalFed"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.removal.fed || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
                     objectName: "removalDevices"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.removal.devices || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
             }
@@ -245,12 +266,15 @@ SafeDialog {
                 theme: card.theme
                 title: card.sioul.text("agenda-remove-card-copy")
 
-                Label {
+                CopyText {
                     objectName: "removalCopy"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.removal.copy || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
             }

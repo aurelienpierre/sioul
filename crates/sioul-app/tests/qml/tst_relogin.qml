@@ -40,6 +40,13 @@ Item {
         readonly property string formError: ""
         property string status: ""
         property var asked: []
+        // What was put on the clipboard.
+        property var copied: []
+
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
         // What the backend's `accounts_view` says now, when another process changed it ("" none).
         property string fresh: ""
 
@@ -170,6 +177,23 @@ Item {
                     compare(shown("passwordRefusedLine").length, wanted && !error ? 2 : 0, status)
                 }
             }
+        }
+
+        // An account's address, its server and its status select and copy (CopyText.qml,
+        // 12 December 2026): Copy gives the server alone, not its service's word.
+        function test_an_account_s_address_and_server_copy() {
+            mock.copied = []
+            show([account("home", "imap.example.org", "", "sync-error-network", true, false)])
+            const identity = shown("accountIdentity")[0]
+            compare([identity.kind, identity.text], ["email", "home@example.org"])
+            verify(identity.readOnly && identity.selectByMouse)
+            const server = shown("accountServer")[0]
+            compare(server.copied, "imap.example.org")
+            server.copy(server.copied)
+            const status = shown("accountStatus")[0]
+            status.copy(status.copied)
+            compare(mock.copied, ["imap.example.org", "sync-error-network"])
+            compare(mock.status, "ui-copied")
         }
 
         // A password refused by another process (the command line, a phone's background

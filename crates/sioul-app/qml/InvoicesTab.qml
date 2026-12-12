@@ -429,13 +429,15 @@ Item {
                     Accessible.name: tab.sioul.text("ui-back")
                     onClicked: tab.back()
                 }
-                Label {
+                // Its words, each selected and copied (CopyText.qml); its number by the menu too.
+                CopyText {
+                    objectName: "invoicePaneTitle"
                     Layout.fillWidth: true
+                    sioul: tab.sioul
+                    theme: tab.theme
                     text: tab.invoice ? tab.invoice.title : ""
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
+                    wrapMode: TextEdit.Wrap
                     font.pixelSize: 19
-                    color: tab.theme.text
                 }
                 ToolButton {
                     icon.name: "overflow-menu"
@@ -444,28 +446,30 @@ Item {
                     onClicked: tab.menuOf({ number: tab.invoice.number, draft: "", kind: tab.invoice.kind, title: tab.invoice.title, status: tab.invoice.status })
                 }
             }
-            Label {
+            CopyText {
                 Layout.fillWidth: true
+                sioul: tab.sioul
+                theme: tab.theme
                 text: tab.invoice ? [tab.invoice.client.split("\n")[0], tab.invoice.project, tab.invoice.date].filter(t => t !== "").join("  ·  ") : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: tab.theme.muted
             }
-            Label {
+            CopyText {
                 objectName: "invoicePaneStatus"
                 Layout.fillWidth: true
+                sioul: tab.sioul
+                theme: tab.theme
                 text: tab.invoice ? [tab.invoice.total, tab.invoice.status_words, tab.invoice.left_words, tab.invoice.sent].filter(t => t !== "").join("  ·  ") : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 17
-                color: tab.theme.text
             }
-            Label {
+            CopyText {
                 visible: tab.invoice !== null && (tab.invoice.due !== "" && tab.invoice.acts.paid || tab.invoice.corrects !== "")
                 Layout.fillWidth: true
+                sioul: tab.sioul
+                theme: tab.theme
                 text: tab.invoice ? [tab.invoice.corrects, tab.invoice.acts.paid && tab.invoice.due !== "" ? tab.sioul.textWith("invoices-due-on", "day", tab.invoice.due) : ""].filter(t => t !== "").join("  ·  ") : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: tab.theme.muted
             }
             Label {
@@ -549,15 +553,15 @@ Item {
             Repeater {
                 model: tab.invoice ? tab.invoice.payments : []
 
-                delegate: Label {
+                delegate: CopyText {
                     required property var modelData
 
                     objectName: "invoicePayment"
                     Layout.fillWidth: true
+                    sioul: tab.sioul
+                    theme: tab.theme
                     text: modelData.words
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: tab.theme.text
+                    wrapMode: TextEdit.Wrap
                 }
             }
             Label {
@@ -586,19 +590,22 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    Label {
+                    CopyText {
                         Layout.preferredWidth: 80
                         Layout.fillWidth: true
+                        sioul: tab.sioul
+                        theme: tab.theme
                         text: [billed.modelData.description, billed.modelData.time].filter(t => t !== "").join("  ·  ")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: tab.theme.text
+                        wrapMode: TextEdit.Wrap
                     }
-                    Label {
+                    CopyText {
+                        objectName: "invoiceLineAmount"
+                        sioul: tab.sioul
+                        theme: tab.theme
+                        kind: "amount"
+                        copyButton: false
                         text: billed.modelData.amount
-                        textFormat: Text.PlainText
                         font.features: { "tnum": 1 }
-                        color: tab.theme.text
                     }
                 }
             }
@@ -666,6 +673,17 @@ Item {
                     height: visible ? implicitHeight : 0
                     text: tab.sioul.text("invoices-write-mail")
                     onTriggered: tab.writeMail(menu.row.number)
+                }
+                // Its number, as it is printed, on the clipboard.
+                MenuItem {
+                    objectName: "invoiceMenuCopyNumber"
+                    visible: !menu.draft && menu.row !== null && (menu.row.number || "") !== ""
+                    height: visible ? implicitHeight : 0
+                    text: tab.sioul.text("copy-reference")
+                    onTriggered: {
+                        if (tab.sioul.copyText(menu.row.number))
+                            tab.sioul.status = tab.sioul.text("ui-copied")
+                    }
                 }
                 MenuItem {
                     visible: !menu.draft

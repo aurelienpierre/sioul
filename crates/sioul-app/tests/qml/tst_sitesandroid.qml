@@ -37,6 +37,13 @@ Item {
 
         property var asked: []
         property string status: ""
+        // What was put on the clipboard.
+        property var copied: []
+
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
         // What `siteOpen` answers next.
         property var answer: ({ here: true })
         property var given: [
@@ -239,8 +246,16 @@ Item {
             }
             for (const gone of ["site-background", "site-microphone", "site-camera", "site-screen", "site-devices…", "bitwarden-choose"])
                 verify(labels.indexOf(gone) < 0, gone + " in " + labels)
-            for (const kept of ["site-kind-chat", "chain-its-ties", "site-move-up", "site-move-down", "site-link", "site-edit", "site-remove"])
+            for (const kept of ["site-kind-chat", "chain-its-ties", "site-move-up", "site-move-down", "site-link", "copy-link", "site-edit", "site-remove"])
                 verify(labels.indexOf(kept) >= 0, kept + " not in " + labels)
+            // Its address copied, said in the status line (12 December 2026).
+            for (let i = 0; i < menu.count; i++) {
+                const item = menu.itemAt(i)
+                if (item && item.objectName === "siteCopyLink")
+                    item.triggered()
+            }
+            compare(mock.copied, ["https://chat.example.org"])
+            compare(mock.status, "ui-copied")
             menu.dismiss()
             menu.set("site", "video")
             compare(mock.asked[mock.asked.length - 1], "set chat site video")

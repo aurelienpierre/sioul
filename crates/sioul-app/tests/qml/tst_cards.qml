@@ -38,6 +38,13 @@ Item {
         property string status: ""
         property var calls: []
         property bool past: false
+        // What was put on the clipboard.
+        property var copied: []
+
+        function copyText(words) {
+            mock.copied = mock.copied.concat([words])
+            return true
+        }
 
         // What the cards follow.
         signal agendaChanged()
@@ -147,7 +154,7 @@ Item {
         // A call's card (`callCard`): one still kept, one gone.
         function callCard(address) {
             if (address === "sioul:call/phone-1:1793000000000-in")
-                return JSON.stringify({ there: true, address: address, title: "Missed call from Noa Linden", when: "Wed 4 Nov 09:30", fields: ["With", "Noa Linden", "Number", "01 99 00 12 34", "When", "Wednesday 4 November 2026 at 09:30", "Which way", "They called you", "Answered", "No", "On the phone", "Pocket"] })
+                return JSON.stringify({ there: true, address: address, title: "Missed call from Noa Linden", when: "Wed 4 Nov 09:30", fields: ["With", "Noa Linden", "call-card-number", "01 99 00 12 34", "When", "Wednesday 4 November 2026 at 09:30", "Which way", "They called you", "Answered", "No", "On the phone", "Pocket"] })
             return JSON.stringify({ there: false, gone: "Each phone keeps its calls a month: this one is no longer here." })
         }
         function deleteEvent(key, start, onlyThis) {
@@ -729,6 +736,42 @@ Item {
         // Map pressed: its own GEO draws it at once; else the places kept, else one
         // question (`locatePlace`), the map drawn once it answered; said the first time.
         // Directions: a geo: link, or the page of each system when no app takes it.
+        // An event's card selects and copies (CopyText.qml): its title and time, its place on
+        // one line or as a block, each person by name, address or both; a guest whose
+        // contact a tap opens is copied by its menu, not selected by the mouse.
+        function test_an_event_s_values_copy() {
+            mock.copied = []
+            const host = makeHost()
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            const title = root.find(host.eventCard, "cardTitle")
+            verify(title.readOnly && title.selectByMouse)
+            compare(title.text, "Dentist")
+            compare(root.find(host.eventCard, "cardWhen").kind, "date")
+            const place = root.find(host.eventCard, "eventCardLocation")
+            verify(place.visible)
+            compare([place.kind, place.copied, place.block], ["address", "Rue Blanche", "Rue Blanche"])
+            place.copy(place.copied)
+            compare(mock.copied, ["Rue Blanche"])
+            // Its other words select and copy too, as every card's read-only words, without
+            // a stop for Tab or a button: the values above keep those.
+            const pause = root.all(host.eventCard, c => c.objectName === "eventPauseLine")[0]
+            verify(pause !== undefined && pause.selectByMouse && pause.readOnly && !pause.activeFocusOnTab, "a card's sentence selects, without a Tab stop")
+            compare(mock.status, "ui-copied")
+            host.show({ kind: "event", srcKey: "/c/review.ics", srcStart: 4000260000 })
+            wait(20)
+            const people = root.all(host.eventCard, c => c.objectName === "eventCardPerson")
+            compare(people.map(p => p.both), ["Chair <chair@example.org>", "Anne Exemple <anne@example.org>", "bob@example.net"])
+            compare(people.map(p => p.copied), ["chair@example.org", "anne@example.org", "bob@example.net"])
+            compare(people.map(p => p.selectByMouse), [true, false, true])
+            mouseClick(people[1], 5, people[1].height / 2, Qt.RightButton)
+            tryVerify(() => people[1].menu !== null && people[1].menu.opened)
+            const both = root.all(people[1].menu.contentItem, c => c.objectName === "personCopyBoth")[0]
+            both.triggered()
+            people[1].menu.close()
+            compare(mock.copied[1], "Anne Exemple <anne@example.org>")
+        }
+
         function test_an_event_s_map_and_directions() {
             mock.kept = {}
             const host = makeHost()
@@ -1815,8 +1858,12 @@ Item {
             tryVerify(() => card !== undefined && card.there)
             compare(card.title, "Missed call from Noa Linden")
             verify(!root.find(card, "cardEdit").visible, "a call is what its phone says it was")
-            const fields = root.all(root.find(card, "callFields"), c => c instanceof Label && c.text !== "" && c.text !== "call-card-section-call").map(c => c.text)
-            compare(fields.slice(0, 4).join("|"), "With|Noa Linden|Number|01 99 00 12 34")
+            const fields = root.all(root.find(card, "callFields"), c => (c instanceof Label || c instanceof TextEdit) && c.text !== "" && c.text !== "call-card-section-call").map(c => c.text)
+            compare(fields.slice(0, 4).join("|"), "With|Noa Linden|call-card-number|01 99 00 12 34")
+            // Each value selected and copied; the number as written or international (CopyText.qml).
+            const values = root.all(root.find(card, "callFields"), c => c.objectName === "callValue")
+            compare(values.map(v => v.kind).slice(0, 2), ["plain", "phone"])
+            verify(values.every(v => v.readOnly && v.selectByMouse))
             verify(fields.indexOf("Pocket") > 0)
             const ties = root.find(card, "callTies")
             tryVerify(() => ties.visible && root.all(ties, c => c.text === "Call back Noa Linden").length > 0)

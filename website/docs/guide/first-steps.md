@@ -48,6 +48,22 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++ctrl+q++ | Quit Sioul (closing the window hides it in the system tray, where the desktop has one) |
 | ++ctrl+enter++ | Send, in the writing window |
 
+### Copying {#copying}
+
+What a card shows can be selected and copied: a name, an e-mail address, a phone number, a postal address, a web address, a date, an amount, a reference, a title, a line. Drag over the words with the mouse, or press and hold them on a touch screen, then copy them with your system's copy keys (++ctrl+c++). With nothing selected, the copy keys copy the whole value once the keyboard is on it (Tab reaches it).
+
+A right click on a value, a long press on a touch screen, or the Menu key (++shift+f10++ too) opens its menu of copies, the arrows and Enter choosing one:
+
+- **Copy**: the value as it is written;
+- a phone number: **Copy as written**, and **Copy in the international format**, `+33612345678`, which any form or phone takes; a number without its country's code is read as your system's country;
+- a postal address: **Copy on one line**, its lines joined by commas, or **Copy as a block of lines**, as on an envelope;
+- a person: **Copy the name**, **Copy the address**, or both as `Name <address>`;
+- a part you selected: **Copy the selection**.
+
+Where a value leaves room beside it, a small copy button shows while the pointer is on it or the keyboard is on it. The status line says "Copied.". An account number is copied as the screen shows it, masked: no copy gives more than you see.
+
+In a list, where a click opens a thing, its row's menu copies instead: a contact's name, first e-mail address and first phone number, an invoice's number, a site's address.
+
 ### On a phone or a tablet {#on-a-phone}
 
 Sioul on Android: [Install](install.md#on-android). On a small screen (a phone, a tablet in split screen, any window under 720 pixels wide):

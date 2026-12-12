@@ -66,13 +66,16 @@ CardFrame {
     why: card.there ? card.sioul.text("call-card-why") : ""
 
     // Gone: its phone keeps its calls a month.
-    Label {
+    CopyText {
         objectName: "callGone"
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.shown !== null && !card.there
         Layout.fillWidth: true
         text: card.shown && card.shown.gone ? card.shown.gone : ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
 
@@ -93,16 +96,21 @@ CardFrame {
             Repeater {
                 model: card.there ? card.shown.fields : []
 
-                delegate: Label {
+                // Each selected and copied (CopyText.qml); the number as written or in the
+                // international format.
+                delegate: CopyText {
                     required property var modelData
                     required property int index
 
+                    objectName: index % 2 === 1 ? "callValue" : ""
                     // Even places the labels, odd ones the values (two cells per field).
                     Layout.fillWidth: index % 2 === 1
                     Layout.topMargin: card.host.window.compact && index % 2 === 0 && index > 0 ? 6 : 0
+                    sioul: card.sioul
+                    theme: card.theme
+                    kind: index % 2 === 1 && card.shown.fields[index - 1] === card.sioul.text("call-card-number") ? "phone" : "plain"
                     text: modelData
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     font.pixelSize: index % 2 === 0 ? 13 : 15
                     font.weight: index % 2 === 0 ? Font.Normal : Font.DemiBold
                     color: index % 2 === 0 ? card.theme.muted : card.theme.text
@@ -141,12 +149,15 @@ CardFrame {
             uri: card.there ? card.shown.address : ""
             onOpenThing: item => card.window.openThing(item, true)
         }
-        Label {
+        CopyText {
+            sioul: card.sioul
+            theme: card.theme
+            activeFocusOnTab: false
+            copyButton: false
             visible: ties.items.length === 0
             Layout.fillWidth: true
             text: card.sioul.text("call-card-no-ties")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: card.theme.muted
         }
     }

@@ -103,42 +103,52 @@ CardFrame {
             border.color: card.theme.text
             border.width: 1
         }
-        Label {
+        CopyText {
             Layout.fillWidth: true
+            sioul: card.sioul
+            theme: card.theme
+            kind: "date"
             text: card.there ? card.shown.mark : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: card.theme.text
+            wrapMode: TextEdit.Wrap
         }
     }
+    // Its lines (a paper's holder, a letter's amount and dates, an invoice's total), each
+    // selected and copied (CopyText.qml).
     Repeater {
         model: card.there ? card.shown.lines || [] : []
 
-        delegate: Label {
+        delegate: CopyText {
             required property string modelData
 
+            objectName: "datedLine"
             Layout.fillWidth: true
+            sioul: card.sioul
+            theme: card.theme
             text: modelData
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: card.theme.text
+            wrapMode: TextEdit.Wrap
         }
     }
     // A letter's dates are read from its scan: they count until you correct them.
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.there && card.shown.read === true && card.shown.edit === "letter-dates"
         Layout.fillWidth: true
         text: card.sioul.text("dated-letter-dates-why")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.problem !== ""
         Layout.fillWidth: true
         text: card.problem
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.text
     }
 

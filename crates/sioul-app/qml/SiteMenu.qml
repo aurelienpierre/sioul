@@ -4,7 +4,7 @@
 // A site's menu, on a computer and on Android alike (SitesPage.qml,
 // android/SitesPage.qml): what it is (its type), its ties, what it is for
 // (the hours it comes forward in), its place in your order, a link, its
-// name and address, Remove. On a computer also what only Qt WebEngine
+// address copied, its name and address, Remove. On a computer also what only Qt WebEngine
 // carries: kept open to hear from it, the microphone, the camera, sharing
 // the screen, the devices of calls, another login from Bitwarden (`calls`,
 // `canChoose`). Every change is written at once (`sioul.setSite`); what went
@@ -183,6 +183,17 @@ SioulMenu {
     MenuItem {
         text: menu.sioul.text("site-link")
         onTriggered: menu.window.linkFrom({ uri: "sioul:site/" + encodeURIComponent(menu.siteId), kind: "site", key: menu.siteId, title: menu.site !== null ? menu.site.name : "" })
+    }
+    // Its address on the clipboard, said in the status line.
+    MenuItem {
+        objectName: "siteCopyLink"
+        visible: menu.site !== null && (menu.site.url || "") !== ""
+        height: visible ? implicitHeight : 0
+        text: menu.sioul.text("copy-link")
+        onTriggered: {
+            if (menu.sioul.copyText(menu.site.url))
+                menu.sioul.status = menu.sioul.text("ui-copied")
+        }
     }
     MenuSeparator {}
     // Another login than the site's own, or one of several: the vault searched (the site open).

@@ -2220,6 +2220,17 @@ Item {
                     text: page.sioul.text("ui-forward")
                     onTriggered: page.window.compose("forward", rowMenuForm.target.key)
                 }
+                // Who wrote it, copied without opening it (the reader copies the name too).
+                MenuItem {
+                    objectName: "menuCopySender"
+                    visible: rowMenuForm.target !== null && (rowMenuForm.target.address || "") !== ""
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("copy-sender")
+                    onTriggered: {
+                        if (page.sioul.copyText(rowMenuForm.target.address))
+                            page.sioul.status = page.sioul.text("ui-copied")
+                    }
+                }
                 MenuSeparator {}
                 MenuItem {
                     text: rowMenuForm.unread ? page.sioul.text("ui-mark-read") : page.sioul.text("ui-mark-unread")

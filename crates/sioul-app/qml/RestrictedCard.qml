@@ -33,11 +33,14 @@ ColumnLayout {
 
     spacing: 10
 
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         Layout.fillWidth: true
         text: card.view.intro || ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.text
     }
 
@@ -77,12 +80,15 @@ ColumnLayout {
                         color: stepItem.done ? card.theme.surface : card.theme.text
                     }
                 }
-                Label {
+                CopyText {
                     objectName: "restrictedSaid"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: stepItem.modelData.said
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                     Accessible.name: (stepItem.index + 1) + ". " + stepItem.modelData.said
                 }
@@ -176,15 +182,18 @@ ColumnLayout {
                             border.width: 2
                             border.color: card.theme.accent
                         }
-                        Label {
+                        CopyText {
                             id: menuWords
 
+                            sioul: card.sioul
+                            theme: card.theme
+                            activeFocusOnTab: false
+                            copyButton: false
                             anchors.verticalCenter: parent.verticalCenter
                             x: 12
                             width: parent.width - 24
                             text: card.sioul.text("restricted-picture-allow")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             font.pixelSize: 13
                             color: card.theme.text
                         }
@@ -200,11 +209,14 @@ ColumnLayout {
             }
         }
     }
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         Layout.fillWidth: true
         text: card.view.cannot || ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         font.pixelSize: 13
         color: card.theme.muted
     }

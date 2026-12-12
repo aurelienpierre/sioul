@@ -246,7 +246,8 @@ Item {
             if (!item || !item.visible || seen.has(item))
                 return found
             seen.add(item)
-            if (item.text !== undefined && item.text !== "" && item instanceof Label)
+            // A Label, or words that select and copy (CopyText.qml).
+            if (item.text !== undefined && item.text !== "" && (item instanceof Label || item instanceof TextEdit))
                 found.push(item.text)
             const kids = item.children || []
             for (let i = 0; i < kids.length; ++i)

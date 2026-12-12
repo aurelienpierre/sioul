@@ -124,11 +124,14 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: 8
 
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 Layout.fillWidth: true
                 text: sheet.shown.said
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: sheet.theme.text
             }
             // Their list: as their categories say, or one of the four.
@@ -154,13 +157,16 @@ SafeDialog {
             Repeater {
                 model: sheet.shown.own || []
 
-                delegate: Label {
+                delegate: CopyText {
                     required property string modelData
 
+                    sioul: sheet.sioul
+                    theme: sheet.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: modelData
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     font.pixelSize: 13
                     color: sheet.theme.muted
                 }
@@ -178,11 +184,14 @@ SafeDialog {
                     always.checked = Qt.binding(() => sheet.shown.always === true)
                 }
             }
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 Layout.fillWidth: true
                 text: sheet.shown.always_help
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 13
                 color: sheet.theme.muted
             }
@@ -210,21 +219,27 @@ SafeDialog {
                 }
             }
             // Their own times (decision 16): for their calls and texts, a cell each, As their list unless set.
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 text: sheet.shown.times ? sheet.shown.times.title : ""
-                textFormat: Text.PlainText
                 font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: sheet.theme.accent
                 Accessible.role: Accessible.Heading
             }
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 Layout.fillWidth: true
                 text: sheet.shown.times ? (sheet.shown.times.shown ? sheet.shown.times.help : sheet.shown.times.note) : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 13
                 color: sheet.theme.muted
             }
@@ -267,12 +282,15 @@ SafeDialog {
                     }
                 }
             }
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: sheet.shown.note !== ""
                 Layout.fillWidth: true
                 text: sheet.shown.note
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: sheet.theme.accent
             }
             // Their calls of the month, from every phone that shares its own,
@@ -281,14 +299,17 @@ SafeDialog {
             // there was none. The newest few first, the others one choice
             // away (the interface's rule 2); each opens the call's card, by a click or
             // the keyboard.
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: (sheet.shown.calls || []).length > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 text: sheet.shown.calls_title || ""
-                textFormat: Text.PlainText
                 font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: sheet.theme.accent
             }
             Repeater {
@@ -319,14 +340,17 @@ SafeDialog {
                 }
             }
             // Their messages of the week, from the phones that share them (phonemsgs.rs's `history`).
-            Label {
+            CopyText {
+                sioul: sheet.sioul
+                theme: sheet.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: (sheet.shown.texts || []).length > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 text: sheet.shown.texts_title || ""
-                textFormat: Text.PlainText
                 font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: sheet.theme.accent
             }
             Repeater {

@@ -480,11 +480,14 @@ SafeDialog {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.codeFilled ? card.codeFilled.line : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
                 Button {
@@ -630,12 +633,15 @@ SafeDialog {
                                 onClicked: card.compare()
                             }
                         }
-                        Label {
+                        CopyText {
+                            sioul: card.sioul
+                            theme: card.theme
+                            activeFocusOnTab: false
+                            copyButton: false
                             visible: card.lookedUp !== ""
                             Layout.fillWidth: true
                             text: card.lookedUp
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             color: card.theme.muted
                         }
                     }
@@ -982,11 +988,14 @@ SafeDialog {
                 title: card.sioul.text("supplies-card-code")
                 Layout.fillWidth: true
 
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.reading ? card.reading.line : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
                 Flow {
@@ -1049,11 +1058,14 @@ SafeDialog {
                     font.pixelSize: 22
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.shown ? card.shown.line : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
                 // A stock under zero, said as it is: counting again sets it right.
@@ -1065,12 +1077,15 @@ SafeDialog {
                     color: card.theme.muted
                 }
                 // A task to resupply done elsewhere, its arrival not said: asked here, once.
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: card.shown !== null && card.shown.resupplied !== null && card.shown.resupplied !== undefined
                     Layout.fillWidth: true
                     text: card.shown && card.shown.resupplied ? card.sioul.textArgs("supplies-resupplied", JSON.stringify({ title: card.shown.resupplied.title, day: card.shown.resupplied.day })) : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
                 Flow {
@@ -1180,11 +1195,14 @@ SafeDialog {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            Label {
+                            CopyText {
+                                sioul: card.sioul
+                                theme: card.theme
+                                activeFocusOnTab: false
+                                copyButton: false
                                 Layout.fillWidth: true
                                 text: lot.modelData.line
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
+                                wrapMode: TextEdit.Wrap
                                 color: lot.modelData.quantity > 0 ? card.theme.text : card.theme.muted
                             }
                             Button {
@@ -1379,11 +1397,14 @@ SafeDialog {
                         Layout.fillWidth: true
                         spacing: 0
 
-                        Label {
+                        CopyText {
+                            sioul: card.sioul
+                            theme: card.theme
+                            activeFocusOnTab: false
+                            copyButton: false
                             Layout.fillWidth: true
                             text: moved.modelData.when + " · " + moved.modelData.line + " → " + moved.modelData.after
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             color: card.theme.text
                         }
                         Button {
@@ -1415,12 +1436,15 @@ SafeDialog {
                 icon.color: card.theme.text
                 onClicked: card.change("archived", !card.shown.archived)
             }
-            Label {
+            CopyText {
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.problem !== ""
                 Layout.fillWidth: true
                 text: card.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.warm
             }
         }

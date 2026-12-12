@@ -191,23 +191,29 @@ SafeDialog {
                     interval: 300
                     onTriggered: card.renamed(nameField.text)
                 }
-                Label {
+                CopyText {
                     objectName: "downloadFrom"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: (card.offer.from || "") !== ""
                     Layout.fillWidth: true
                     text: card.offer.from || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
                 // Where it waits meanwhile, and what Cancel does.
-                Label {
+                CopyText {
                     objectName: "downloadWaits"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: (card.offer.waits || "") !== ""
                     Layout.fillWidth: true
                     text: card.offer.waits || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
                 RowLayout {
@@ -219,12 +225,15 @@ SafeDialog {
                         Layout.alignment: Qt.AlignTop
                         iconName: "dialog-warning"
                     }
-                    Label {
+                    CopyText {
                         objectName: "downloadCaution"
+                        sioul: card.sioul
+                        theme: card.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         Layout.fillWidth: true
                         text: card.offer.caution || ""
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         color: card.theme.warm
                     }
                 }
@@ -280,13 +289,16 @@ SafeDialog {
                             radio.checked = true
                             card.save()
                         }
-                        Label {
+                        CopyText {
+                            sioul: card.sioul
+                            theme: card.theme
+                            activeFocusOnTab: false
+                            copyButton: false
                             Layout.fillWidth: true
                             Layout.leftMargin: radio.indicator ? radio.indicator.width + radio.spacing + radio.leftPadding : 0
                             text: choice.modelData.detail
-                            textFormat: Text.PlainText
                             // At words; a long folder's path anywhere it must.
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             font.pixelSize: 12
                             color: card.theme.muted
                             opacity: radio.enabled ? 1 : 0.8
@@ -295,15 +307,18 @@ SafeDialog {
                 }
             }
 
-            Label {
+            CopyText {
                 id: problemLine
 
                 objectName: "downloadProblem"
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.problem !== ""
                 Layout.fillWidth: true
                 text: card.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.warm
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: card.problem

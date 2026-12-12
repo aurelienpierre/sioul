@@ -18,7 +18,9 @@ fn main() {
         "qml/PorchPage.qml",
         "qml/MailPage.qml",
         "qml/Reader.qml",
-        // One person a message names: selectable, and its menu of copies.
+        // A card's value: selectable, its copy button and its menu of copies by kind.
+        "qml/CopyText.qml",
+        // One person a message names: a CopyText of the kind "person".
         "qml/PersonText.qml",
         // The recipients, the first ones and "+N" that opens them all.
         "qml/PeopleLine.qml",

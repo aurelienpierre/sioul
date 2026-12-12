@@ -2224,6 +2224,8 @@ pub struct ContactRow {
     pub title: String,
     /// The first e-mail address, to write to them.
     pub email: String,
+    /// The first phone number, as the card writes it, for the row menu's "Copy the phone number".
+    pub phone: String,
     /// The first address, else number, else organisation: one line, never more.
     pub detail: String,
     /// Its picture, as the card gives it (`Contact::photo`).
@@ -2285,6 +2287,7 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
                 name: c.name.clone(),
                 title: crate::contacts::title_before_name(c),
                 email: c.emails.first().map(|e| e.value.clone()).unwrap_or_default(),
+                phone: c.phones.first().map(|p| p.value.clone()).unwrap_or_default(),
                 detail: c.emails.first().map(|e| e.value.clone()).or_else(|| c.phones.first().map(|p| p.value.clone())).unwrap_or_else(|| c.org.clone()),
                 photo: c.photo.clone(),
                 categories: c.categories.clone(),
@@ -2307,6 +2310,19 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A contact's row carries its first address and its first number, which
+    /// its menu copies; a card without them carries "" (invented people).
+    #[test]
+    fn a_contact_row_carries_what_its_menu_copies() {
+        let labeled = |value: &str| crate::contacts::Labeled { label: String::new(), value: value.into() };
+        let both = crate::contacts::Contact { key: "/books/ana.vcf".into(), uid: "ana".into(), name: "Ana Lima".into(), emails: vec![labeled("ana@example.org"), labeled("ana.work@example.org")], phones: vec![labeled("06 12 34 56 78"), labeled("+1 555 010 0199")], ..Default::default() };
+        let bare = crate::contacts::Contact { key: "/books/bo.vcf".into(), uid: "bo".into(), name: "Bo".into(), ..Default::default() };
+        let view = contacts_filtered(&[both, bare], &crate::contactfilter::Filter::default(), &Config::default(), &Translator::new("en"));
+        let row = |name: &str| view.contacts.iter().find(|r| r.name == name).expect(name);
+        assert_eq!((row("Ana Lima").email.as_str(), row("Ana Lima").phone.as_str()), ("ana@example.org", "06 12 34 56 78"));
+        assert_eq!((row("Bo").email.as_str(), row("Bo").phone.as_str()), ("", ""));
+    }
 
     /// A search's results by conversation: each under its newest result, the
     /// rest oldest first, an unread answer making the whole one unread;

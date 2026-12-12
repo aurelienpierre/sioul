@@ -246,7 +246,8 @@ Item {
             if (!item || !item.visible || seen.has(item))
                 return found
             seen.add(item)
-            if (item.text !== undefined && item.text !== "" && item instanceof Label)
+            // A Label, or words that select and copy (CopyText.qml).
+            if (item.text !== undefined && item.text !== "" && (item instanceof Label || item instanceof TextEdit))
                 found.push(item.text)
             const kids = item.children || []
             for (let i = 0; i < kids.length; ++i)
@@ -283,6 +284,7 @@ Item {
             verify(shown.indexOf("person-papers") >= 0 && shown.indexOf("person-contacts") >= 0, "both sections, each said once: " + shown.join(" | "))
             compare(shown.filter(t => t === "person-papers").length, 1)
             verify(shown.indexOf("lea@example.org") >= 0, "the linked card")
+            verify(find(person, "personTitle").selectByMouse, "the name selects and copies")
             const agents = find(person, "personAgents")
             verify(agents.visible && !agents.checked, "closed to agents until opened")
             // Pressed as a finger does, wherever the page's scroll has it.

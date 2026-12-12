@@ -774,13 +774,16 @@ Panel {
                             color: panel.theme.muted
                         }
                         // Preset, and why: the list decides who can see the task.
-                        Label {
+                        CopyText {
                             objectName: "taskAreaPreset"
+                            sioul: panel.sioul
+                            theme: panel.theme
+                            activeFocusOnTab: false
+                            copyButton: false
                             visible: panel.fresh && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand
                             width: taskArea.width
                             text: panel.sioul.text(panel.detail && panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail && panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             font.pixelSize: 12
                             color: panel.theme.muted
                         }
@@ -828,16 +831,18 @@ Panel {
                             panel.change("title", title.text.trim())
                     }
                 }
-                // Its details: the title, read; its own width, not its text's, as the field's.
-                Label {
+                // Its details: the title, read, selected and copied (CopyText.qml); its own
+                // width, not its text's, as the field's.
+                CopyText {
+                    objectName: "taskTitleRead"
                     visible: !panel.form
                     Layout.fillWidth: true
                     Layout.preferredWidth: 120
+                    sioul: panel.sioul
+                    theme: panel.theme
                     text: panel.card ? panel.card.title : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     font.pixelSize: 20
-                    color: panel.theme.text
                 }
                 // Its details or its form, one click apart. A new task is a form.
                 Button {
@@ -913,14 +918,17 @@ Panel {
                 }
             }
             // When to leave, and how, under it: "Leave at 13:10 · Bus 24" (composed tasks §7.2).
-            Label {
+            CopyText {
                 objectName: "taskAppointmentLeave"
+                sioul: panel.sioul
+                theme: panel.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: panel.detail !== null && !!panel.detail.appointment && panel.detail.appointment.here && !!panel.detail.appointment.leave
                 Layout.fillWidth: true
                 Layout.leftMargin: 22
                 text: panel.detail && panel.detail.appointment ? panel.detail.appointment.leave || "" : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: panel.theme.muted
             }
             TextField {
@@ -1151,13 +1159,16 @@ Panel {
                 color: panel.theme.muted
             }
             // What the availability you share holds for it, or that its time is not known yet.
-            Label {
+            CopyText {
                 objectName: "taskBusyLine"
+                sioul: panel.sioul
+                theme: panel.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: busySwitch.visible && text !== ""
                 Layout.fillWidth: true
                 text: panel.detail !== null && panel.detail.busy_line ? panel.detail.busy_line : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 12
                 color: panel.theme.muted
             }
@@ -1174,13 +1185,16 @@ Panel {
                 // Its date, unless its line at the top says it already ("Before: …").
                 model: panel.card ? [panel.detail.appointment && panel.detail.appointment.turn && panel.detail.appointment.turn.line === panel.card.due ? "" : panel.card.due, panel.detail.budget || "", panel.card.estimate, panel.card.waits, panel.card.unblocks, panel.card.stopped, panel.card.spent, panel.card.done_on, panel.detail.steps_total].filter(t => t !== "") : []
 
-                delegate: Label {
+                // Each selected and copied (CopyText.qml).
+                delegate: CopyText {
                     required property string modelData
 
+                    objectName: "taskSaid"
                     Layout.fillWidth: true
+                    sioul: panel.sioul
+                    theme: panel.theme
                     text: modelData
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: panel.theme.muted
                 }
             }
@@ -1195,20 +1209,26 @@ Panel {
                 text: (ratioAsk.shown ? "▾  " : "▸  ") + panel.sioul.text("task-ratio-ask")
                 onClicked: ratioAsk.shown = !ratioAsk.shown
             }
-            Label {
+            CopyText {
+                sioul: panel.sioul
+                theme: panel.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: ratioAsk.visible && ratioAsk.shown
                 Layout.fillWidth: true
                 text: panel.detail ? (panel.detail.ratio_line || "") : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: panel.theme.muted
             }
-            Label {
+            CopyText {
+                sioul: panel.sioul
+                theme: panel.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: panel.card !== null && panel.card.tight !== ""
                 Layout.fillWidth: true
                 text: panel.card ? panel.card.tight : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: panel.theme.warm
             }
             // Its tags: each taken off with ×, one more typed or chosen among those in use.
@@ -1277,13 +1297,16 @@ Panel {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Label {
+                CopyText {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     width: Math.min(implicitWidth, parent.width)
                     height: panelRetry.visible ? panelRetry.height : implicitHeight
                     verticalAlignment: Text.AlignVCenter
                     text: panel.save === null ? "" : panel.saving ? panel.sioul.text("task-saving") : panel.sioul.textWith(panel.save.failed === "done" ? "task-save-failed-done" : "task-save-failed", "problem", panel.save.problem)
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: panel.save !== null && !panel.saving ? panel.theme.warm : panel.theme.muted
                 }
                 Button {
@@ -1324,13 +1347,16 @@ Panel {
                     }
                 }
             }
-            Label {
+            CopyText {
                 id: error
 
+                sioul: panel.sioul
+                theme: panel.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: text !== ""
                 Layout.fillWidth: true
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: panel.theme.warm
             }
             // What a change would lose, asked first.
@@ -1339,11 +1365,14 @@ Panel {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Label {
+                CopyText {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: panel.composedAsk ? panel.composedAsk.said : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: panel.theme.text
                 }
                 Button {
@@ -1744,40 +1773,46 @@ Panel {
 
                     model: panel.form ? [] : panel.facts()
 
-                    delegate: Label {
+                    delegate: CopyText {
                         id: fact
 
                         required property var modelData
                         required property int index
 
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         // A label, then its value: two cells a row.
                         Layout.row: fact.index
                         Layout.column: 0
                         Layout.maximumWidth: 150
                         Layout.alignment: Qt.AlignTop
                         text: fact.modelData.label
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         color: panel.theme.muted
                     }
                 }
                 Repeater {
                     model: panel.form ? [] : panel.facts()
 
-                    delegate: Label {
+                    delegate: CopyText {
                         id: value
 
                         required property var modelData
                         required property int index
 
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         Layout.row: value.index
                         Layout.column: 1
                         Layout.fillWidth: true
                         // Its own width, not its text's: it wraps on a phone.
                         Layout.preferredWidth: 120
                         text: value.modelData.value
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         color: panel.theme.text
                     }
                 }
@@ -1813,37 +1848,46 @@ Panel {
                     font.pixelSize: 13
                     color: panel.theme.muted
                 }
-                Label {
+                CopyText {
                     objectName: "taskOfficeNow"
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: officeFollows.office ? officeFollows.office.now : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     font.weight: Font.DemiBold
                     color: panel.theme.text
                 }
                 Repeater {
                     model: officeFollows.office ? officeFollows.office.lines : []
 
-                    delegate: Label {
+                    delegate: CopyText {
                         required property string modelData
 
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         Layout.fillWidth: true
                         text: modelData
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         font.pixelSize: 13
                         color: panel.theme.muted
                     }
                 }
                 // Unticked, its office's card has hours: it does not follow them, said, with the link that makes it.
-                Label {
+                CopyText {
                     objectName: "taskOfficeNotFollowed"
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: officeFollows.office !== null && officeFollows.office.from === "card" && officeFollows.office.follows === false
                     Layout.fillWidth: true
                     text: panel.sioul.text("hours-task-not-followed")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     font.pixelSize: 13
                     color: panel.theme.muted
                 }
@@ -2398,12 +2442,15 @@ Panel {
                     }
                     // Hours set otherwise (several ranges of days): shown as they are, kept until changed here.
                     // None typed: its office's card's when it has some (said below), else the usual ones.
-                    Label {
+                    CopyText {
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         Layout.fillWidth: true
                         text: officeTimes.stored === "" ? (panel.detail !== null && panel.detail.office && panel.detail.office.from === "card" ? "" : panel.sioul.text("task-office-usual")) : officeTimes.parts ? "" : officeTimes.stored
-                        textFormat: Text.PlainText
                         visible: text !== ""
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         font.pixelSize: 13
                         color: panel.theme.muted
                     }
@@ -2472,13 +2519,16 @@ Panel {
             }
 
             // A new task from a card (Add ▾): what it will be tied to, until it is read.
-            Label {
+            CopyText {
+                sioul: panel.sioul
+                theme: panel.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: panel.fresh && (panel.detail.source || "") !== ""
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 text: visible ? panel.sioul.textWith("task-new-tied", "title", panel.detail.source) : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: panel.theme.muted
             }
             // Where it comes from, when an extension brought it (GitHub's issue): "From GitHub",
@@ -2508,17 +2558,20 @@ Panel {
                         Repeater {
                             model: brought.view ? brought.view.rows.length * 2 : 0
 
-                            delegate: Label {
+                            delegate: CopyText {
                                 required property int index
 
                                 readonly property var row: brought.view.rows[Math.floor(index / 2)]
                                 readonly property bool isLabel: index % 2 === 0
 
+                                sioul: panel.sioul
+                                theme: panel.theme
+                                activeFocusOnTab: false
+                                copyButton: false
                                 Layout.fillWidth: !isLabel
                                 Layout.alignment: Qt.AlignTop
                                 text: isLabel ? row[0] : row[1]
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
+                                wrapMode: TextEdit.Wrap
                                 color: isLabel ? panel.theme.muted : panel.theme.text
                             }
                         }
@@ -2823,12 +2876,15 @@ Panel {
                             Accessible.name: panel.sioul.text("task-do-at-length")
                         }
                     }
-                    Label {
+                    CopyText {
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         visible: doAtForm.problem !== ""
                         Layout.fillWidth: true
                         text: doAtForm.problem
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         color: panel.theme.warm
                     }
                     RowLayout {
