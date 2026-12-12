@@ -1561,7 +1561,7 @@ mod tests {
         assert!(!std::fs::read_to_string(&file).unwrap().contains("archived"));
         set_state(&file, "garden", State::Open).unwrap();
         let garden = ProjectStore::load(&dir).unwrap().get("garden").unwrap().clone();
-        assert_eq!((garden.status, garden.archived, garden.state()), (None, false, State::Open), "reopened: nothing said, as a new one");
+        assert_eq!((garden.status.as_deref(), garden.archived, garden.state()), (None, false, State::Open), "reopened: nothing said, as a new one");
         // A newer Sioul's word reads as closed, and stays through a form that does not change it.
         assert_eq!(state("later"), State::Closed);
         let later = ProjectEdit::of(ProjectStore::load(&dir).unwrap().get("later").unwrap());
