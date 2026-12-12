@@ -257,10 +257,17 @@ struct Pair {
     a: Computer,
     b: Computer,
     now: i64,
+    /// What B's entry says of the stores of your answers (0: an older Sioul's, which has none).
+    b_answers: u32,
 }
 
 impl Pair {
     fn new(name: &str) -> Pair {
+        Pair::with_b_answers(name, ANSWERS_SHARED)
+    }
+
+    /// Two devices, B's entry saying `b_answers` of the stores of your answers from the start.
+    fn with_b_answers(name: &str, b_answers: u32) -> Pair {
         let base = scratch(name);
         let folder = base.join("Sync").join("Sioul");
         let key = quick_key(&folder, "four words make a passphrase").unwrap();
@@ -268,7 +275,7 @@ impl Pair {
         // Each with its settings' file: a file not there is not one to write into.
         a.write("config/config.toml", "# A\n");
         b.write("config/config.toml", "# B\n");
-        let mut pair = Pair { base, folder, key, a, b, now: NOW };
+        let mut pair = Pair { base, folder, key, a, b, now: NOW, b_answers };
         for _ in 0..4 {
             pair.both();
             if format_of(&pair.a.memory) >= 2 && format_of(&pair.b.memory) >= 2 {
@@ -280,8 +287,8 @@ impl Pair {
 
     /// A, then B, each saying what it reads.
     fn both(&mut self) {
-        for c in [&self.a, &self.b] {
-            says_every_gate(c, &self.folder, &self.key);
+        for (c, answers) in [(&self.a, ANSWERS_SHARED), (&self.b, self.b_answers)] {
+            says_gates(c, &self.folder, &self.key, answers);
             c.exchange(&self.folder, &self.key, self.now);
             self.now += MINUTE;
         }
@@ -696,23 +703,17 @@ fn the_lists_you_left_and_the_conflicts_set_aside_reach_every_device() {
         set.set(given);
         set.save(&aside(c)).unwrap();
     };
-    let mut pair = Pair::new("audit-answers");
-    // The phone's Sioul does not have the stores yet.
-    let older = |pair: &mut Pair| {
-        says_gates(&pair.a, &pair.folder, &pair.key, ANSWERS_SHARED);
-        pair.a.exchange(&pair.folder, &pair.key, pair.now);
-        says_gates(&pair.b, &pair.folder, &pair.key, 0);
-        pair.b.exchange(&pair.folder, &pair.key, pair.now + MINUTE);
-        pair.now += 2 * MINUTE;
-    };
+    // The phone's Sioul does not have the stores yet, from the start: a gate once open stays open.
+    let mut pair = Pair::with_b_answers("audit-answers", 0);
     Record::add(&record(&pair.a), left("alpha", 100)).unwrap();
     Record::add(&record(&pair.b), left("beta", 200)).unwrap();
     set(&pair.a, "k1");
     set(&pair.b, "k2\nduring:ev1@1790000000");
-    older(&mut pair);
-    older(&mut pair);
+    pair.both();
+    pair.both();
     assert!(Record::load(&record(&pair.a)).find("beta").is_none() && Record::load(&record(&pair.b)).find("alpha").is_none(), "each its own while one does not have the stores");
     // Both have them: they join, and stay in step.
+    pair.b_answers = ANSWERS_SHARED;
     pair.both();
     pair.both();
     pair.both();
