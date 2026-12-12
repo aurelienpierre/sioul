@@ -204,9 +204,6 @@ fn act(s: &Session, file: &std::path::Path, action: ActionArg, to: Option<String
     Ok(())
 }
 
-/// The lists of the mail you called spam (docs/client.md, "Unsubscribing"):
-/// each with its sender's domain, and with `go` what became of it, a list
-/// after another; then what was not to leave. Never reached by an agent.
 /// `sioul mail icons`: each domain's icon asked as `sioul_sync::favicon::fetch_domain`
 /// asks it, `at_once` at a time, into `folder`; a line for each as it comes,
 /// with the seconds since the start, then how many came and when the
@@ -232,7 +229,7 @@ fn icons(s: &Session, domains: &[String], folder: &std::path::Path, at_once: usi
             let line = match &found {
                 Ok(path) => {
                     came.push(at);
-                    let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+                    let bytes = crate::files::metadata(path).map(|m| m.len()).unwrap_or(0);
                     let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     s.say("mail-icons-found", &[("seconds", seconds(at)), ("domain", domain), ("file", file), ("bytes", bytes.to_string())])
                 }
@@ -255,6 +252,9 @@ fn icons(s: &Session, domains: &[String], folder: &std::path::Path, at_once: usi
     }
 }
 
+/// The lists of the mail you called spam (docs/client.md, "Unsubscribing"):
+/// each with its sender's domain, and with `go` what became of it, a list
+/// after another; then what was not to leave. Never reached by an agent.
 fn leave_spam(s: &Session, go: bool) {
     let path = unsubscribe::Record::default_path();
     let found = sioul_sync::unsubscribe::spam_lists_here(&s.config, &labels::read_all(), &unsubscribe::Record::load(&path), None);
