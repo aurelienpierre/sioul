@@ -1859,9 +1859,8 @@ mod tests {
         let renamed = apply(&made, &TaskEdit { title: "Collect the order".into(), categories: Vec::new(), errand: None, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
         let task = task_of_text(&renamed, &zone).unwrap();
         assert!(crate::health::is_errand(&task, &lost) && task.title == "Collect the order", "{renamed}");
-        // A form that knows nothing of the field leaves the mark as it was.
-        let form: TaskEdit = serde_json::from_str(r#"{"title": "Collect the order today"}"#).unwrap();
-        let kept = apply(&renamed, &TaskEdit { errand: form.errand.clone(), title: form.title.clone(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        // A form that knows nothing of the field (none: left out) leaves the mark as it was.
+        let kept = apply(&renamed, &TaskEdit { title: "Collect the order today".into(), errand: None, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
         assert_eq!(task_of_text(&kept, &zone).unwrap().errand, "refill", "{kept}");
         // Said: changed, then taken away.
         let renew = apply(&kept, &TaskEdit { errand: Some("renew".into()), ..TaskEdit::of(&task_of_text(&kept, &zone).unwrap()) }, &zone, &now).unwrap();

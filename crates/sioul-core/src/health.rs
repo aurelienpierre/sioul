@@ -2272,8 +2272,8 @@ mod tests {
         assert_eq!(unmarked_errands(&record, &tasks), vec![("old-refill".to_string(), ErrandKind::Refill), ("old-renew".to_string(), ErrandKind::Renew)]);
         // The mark's words: read whatever their case, written in capitals.
         assert_eq!(errand_line("renew"), "X-SIOUL-ERRAND:RENEW");
-        assert_eq!((errand_marker_of("RENEW"), errand_marker_of(" refill "), errand_marker_of("LATER-KIND"), errand_marker_of("")), ("renew".into(), "refill".into(), "refill".into(), String::new()));
-        assert_eq!((errand_edit_of("Renew"), errand_edit_of("none"), errand_edit_of(""), errand_edit_of("health")), (Some("renew".into()), Some(String::new()), Some(String::new()), None));
+        assert_eq!([errand_marker_of("RENEW"), errand_marker_of(" refill "), errand_marker_of("LATER-KIND"), errand_marker_of("")], ["renew", "refill", "refill", ""]);
+        assert_eq!([errand_edit_of("Renew"), errand_edit_of("none"), errand_edit_of(""), errand_edit_of("health")], [Some(String::from("renew")), Some(String::new()), Some(String::new()), None]);
         // The record's UIDs alone: its keys (they name prescriptions) and its marks are not kept.
         let dir = std::env::temp_dir().join(format!("sioul-errand-uids-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
