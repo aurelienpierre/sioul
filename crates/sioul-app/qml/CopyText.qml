@@ -176,7 +176,8 @@ TextEdit {
     font.pixelSize: 15
     activeFocusOnTab: true
     Accessible.role: Accessible.StaticText
-    Accessible.name: person.kind === "person" ? person.both : person.text
+    // Its words; a link drawn as rich text, by the address it copies, never its markup.
+    Accessible.name: person.kind === "person" ? person.both : person.textFormat === TextEdit.PlainText ? person.text : person.copied
     Accessible.description: person.sioul.text("copy-keys-help")
 
     onButtonShownChanged: {

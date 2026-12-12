@@ -753,6 +753,10 @@ Item {
             compare([place.kind, place.copied, place.block], ["address", "Rue Blanche", "Rue Blanche"])
             place.copy(place.copied)
             compare(mock.copied, ["Rue Blanche"])
+            // Its other words select and copy too, as every card's read-only words, without
+            // a stop for Tab or a button: the values above keep those.
+            const pause = root.all(host.eventCard, c => c.objectName === "eventPauseLine")[0]
+            verify(pause !== undefined && pause.selectByMouse && pause.readOnly && !pause.activeFocusOnTab, "a card's sentence selects, without a Tab stop")
             compare(mock.status, "ui-copied")
             host.show({ kind: "event", srcKey: "/c/review.ics", srcStart: 4000260000 })
             wait(20)

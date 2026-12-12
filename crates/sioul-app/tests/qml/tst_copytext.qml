@@ -305,6 +305,14 @@ Item {
             compare(plain.button.Accessible.name, "ui-copy")
         }
 
+        // A link drawn as rich text is named and copied by its address, never its markup.
+        function test_a_rich_link_is_named_by_its_address() {
+            const link = freshShape.createObject(root, { sioul: mock, theme: light, kind: "url", value: "https://example.org/a", textFormat: TextEdit.RichText, text: '<a href="https://example.org/a">https://example.org/a</a>' })
+            compare(link.Accessible.name, "https://example.org/a")
+            compare(link.copied, "https://example.org/a")
+            link.destroy()
+        }
+
         // The button only where the words leave it room, never over them; none on a touch screen.
         function test_the_button_shows_only_where_there_is_room() {
             tight.forceActiveFocus()

@@ -327,13 +327,16 @@ CardFrame {
         }
     }
     // A series that pauses: its next pause, and when it resumes (`series::pause_line`).
-    Label {
+    CopyText {
         objectName: "eventPauseLine"
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.there && (card.event.pause || "") !== ""
         Layout.fillWidth: true
         text: card.there ? card.event.pause || "" : ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
     // Its categories (`CATEGORIES`), each with its icon and colour if given (TagChip.qml, docs/looks.md),
@@ -463,13 +466,16 @@ CardFrame {
                     textFormat: Text.PlainText
                     color: card.theme.muted
                 }
-                Label {
+                CopyText {
                     objectName: "eventCardMapSaid"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.mapState === "asking" ? [card.mapSaid, card.sioul.text("map-finding")].filter(t => t !== "").join(" ") : card.mapState === "missing" ? card.sioul.text("map-not-found") : card.mapState === "found" ? card.mapSaid : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                     font.pixelSize: 13
                 }
@@ -499,16 +505,19 @@ CardFrame {
     Repeater {
         model: card.there ? card.event.conflicts || [] : []
 
-        delegate: Label {
+        delegate: CopyText {
             id: conflictLine
 
             required property string modelData
 
             objectName: "eventConflict"
+            sioul: card.sioul
+            theme: card.theme
+            activeFocusOnTab: false
+            copyButton: false
             Layout.fillWidth: true
             text: conflictLine.modelData
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: card.theme.text
         }
     }
@@ -528,28 +537,37 @@ CardFrame {
 
                 spacing: 4
 
-                Label {
+                CopyText {
                     objectName: "eventHolder"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: child.info ? child.info.line : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: child.info !== null && child.info.back !== ""
                     Layout.fillWidth: true
                     text: child.info ? child.info.back : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
-                Label {
+                CopyText {
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: child.open && (child.info.why !== "" || (child.info.busy || "") !== "")
                     Layout.fillWidth: true
                     text: child.info ? [child.info.why, child.info.busy || ""].filter(w => w !== "").join(" ") : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
                 Flow {
@@ -604,12 +622,15 @@ CardFrame {
         }
     }
     // When it is reminded; changed here for every time it comes.
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: (card.reminder.line || "") !== ""
         Layout.fillWidth: true
         text: card.reminder.line || ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
     // As usual, an event that leaves you free gets none (`reminders::before_at`): said so.
@@ -651,14 +672,17 @@ CardFrame {
             busySwitch.checked = Qt.binding(() => card.there && card.event.marked_busy === true)
         }
     }
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         // Your rules for busy time never hold for another person's event: nothing said of them there.
         visible: busySwitch.visible && card.event.another_persons !== true
         Layout.fillWidth: true
         // Why it is greyed, when its calendar is free as a whole (review B7); else what it does.
         text: card.there && (card.event.busy_why || "") !== "" ? card.event.busy_why : card.sioul.text(card.there && card.event.with_others === true ? "busy-with-others" : "busy-help")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         font.pixelSize: 12
         color: card.theme.muted
     }
@@ -742,12 +766,15 @@ CardFrame {
         Layout.fillWidth: true
         spacing: 4
 
-        Label {
+        CopyText {
             objectName: "eventCardInviteLine"
+            sioul: card.sioul
+            theme: card.theme
+            activeFocusOnTab: false
+            copyButton: false
             Layout.fillWidth: true
             text: invitation.shown.line || ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: card.theme.text
             font.pixelSize: 13
         }
@@ -870,13 +897,16 @@ CardFrame {
         Layout.fillWidth: true
         spacing: 4
 
-        Label {
+        CopyText {
             objectName: "eventCardLeave"
+            sioul: card.sioul
+            theme: card.theme
+            activeFocusOnTab: false
+            copyButton: false
             visible: !!part.shown && (part.shown.line || "") !== ""
             Layout.fillWidth: true
             text: part.shown ? part.shown.line || "" : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: card.theme.text
         }
         // A leg: "Before Doctor (14:00) · moves with it", opened by a tap; its doubt; × unties it.
@@ -921,12 +951,15 @@ CardFrame {
                             }
                         }
                     }
-                    Label {
+                    CopyText {
+                        sioul: card.sioul
+                        theme: card.theme
+                        activeFocusOnTab: false
+                        copyButton: false
                         visible: part.legOf !== null && part.legOf.unconfirmed === true
                         Layout.fillWidth: true
                         text: card.sioul.text("leg-unconfirmed")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        wrapMode: TextEdit.Wrap
                         color: card.theme.muted
                     }
 
@@ -1199,11 +1232,14 @@ CardFrame {
 
                             Layout.fillWidth: true
 
-                            Label {
+                            CopyText {
+                                sioul: card.sioul
+                                theme: card.theme
+                                activeFocusOnTab: false
+                                copyButton: false
                                 Layout.fillWidth: true
                                 text: aside.modelData.title
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
+                                wrapMode: TextEdit.Wrap
                                 color: card.theme.muted
                             }
                             Button {

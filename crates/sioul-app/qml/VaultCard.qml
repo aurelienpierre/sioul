@@ -203,12 +203,15 @@ Section {
             }
         }
     }
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.problem !== ""
         Layout.fillWidth: true
         text: card.problem
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.warm
     }
 

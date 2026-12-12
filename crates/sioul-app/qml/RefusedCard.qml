@@ -91,13 +91,16 @@ SafeDialog {
             width: scroll.availableWidth
             spacing: card.theme.rowGap
 
-            Label {
+            CopyText {
                 objectName: "refusedProblem"
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.problem !== ""
                 Layout.fillWidth: true
                 text: card.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.warm
             }
 
@@ -107,46 +110,61 @@ SafeDialog {
                 theme: card.theme
                 title: card.sioul.text("refused-card-happened")
 
-                Label {
+                CopyText {
                     objectName: "refusedWhere"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: (card.entry.what || "") + "  ·  " + (card.entry.place || "")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
                     objectName: "refusedTried"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.entry.tried || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
                     objectName: "refusedWhen"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.entry.when || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
-                Label {
+                CopyText {
                     objectName: "refusedWait"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.entry.wait || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
-                Label {
+                CopyText {
                     objectName: "refusedHeld"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: card.entry.held_line || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.muted
                 }
                 // The request and the server's status (and its own words): small print, selectable.
@@ -170,12 +188,15 @@ SafeDialog {
                 theme: card.theme
                 title: card.sioul.text("refused-card-cause")
 
-                Label {
+                CopyText {
                     objectName: "refusedCause"
+                    sioul: card.sioul
+                    theme: card.theme
+                    activeFocusOnTab: false
+                    copyButton: false
                     Layout.fillWidth: true
                     text: card.entry.cause_line || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: card.theme.text
                 }
             }
@@ -203,12 +224,15 @@ SafeDialog {
                             enabled: way.modelData.way !== "move" || intoChoice.currentIndex >= 0
                             onClicked: card.take(way.modelData.way)
                         }
-                        Label {
+                        CopyText {
                             objectName: "refusedAbout:" + way.modelData.way
+                            sioul: card.sioul
+                            theme: card.theme
+                            activeFocusOnTab: false
+                            copyButton: false
                             Layout.fillWidth: true
                             text: way.modelData.about
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
+                            wrapMode: TextEdit.Wrap
                             color: card.theme.muted
                         }
                     }

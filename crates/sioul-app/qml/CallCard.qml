@@ -66,13 +66,16 @@ CardFrame {
     why: card.there ? card.sioul.text("call-card-why") : ""
 
     // Gone: its phone keeps its calls a month.
-    Label {
+    CopyText {
         objectName: "callGone"
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.shown !== null && !card.there
         Layout.fillWidth: true
         text: card.shown && card.shown.gone ? card.shown.gone : ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
 
@@ -146,12 +149,15 @@ CardFrame {
             uri: card.there ? card.shown.address : ""
             onOpenThing: item => card.window.openThing(item, true)
         }
-        Label {
+        CopyText {
+            sioul: card.sioul
+            theme: card.theme
+            activeFocusOnTab: false
+            copyButton: false
             visible: ties.items.length === 0
             Layout.fillWidth: true
             text: card.sioul.text("call-card-no-ties")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+            wrapMode: TextEdit.Wrap
             color: card.theme.muted
         }
     }

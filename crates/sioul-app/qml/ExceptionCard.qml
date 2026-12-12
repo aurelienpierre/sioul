@@ -250,12 +250,15 @@ SafeDialog {
                     }
                 }
             }
-            Label {
+            CopyText {
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: findField.visible && findField.text.length >= 2 && card.found.length === 0
                 Layout.fillWidth: true
                 text: card.sioul.text("reach-find-none")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 13
                 color: card.theme.muted
             }
@@ -300,13 +303,16 @@ SafeDialog {
                 }
             }
             // Nothing to choose: why (a device that cannot keep it, what and from whom not chosen yet).
-            Label {
+            CopyText {
                 objectName: "exceptionWhy"
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: !whenBox.visible
                 Layout.fillWidth: true
                 text: card.offered.why || card.sioul.text("reach-when-pick")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 font.pixelSize: 13
                 color: card.theme.muted
             }
@@ -354,12 +360,15 @@ SafeDialog {
                     }
                 }
             }
-            Label {
+            CopyText {
+                sioul: card.sioul
+                theme: card.theme
+                activeFocusOnTab: false
+                copyButton: false
                 visible: card.problem !== ""
                 Layout.fillWidth: true
                 text: card.problem
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
                 color: card.theme.warm
             }
         }

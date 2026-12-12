@@ -129,20 +129,26 @@ CardFrame {
         }
     }
     // A letter's dates are read from its scan: they count until you correct them.
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.there && card.shown.read === true && card.shown.edit === "letter-dates"
         Layout.fillWidth: true
         text: card.sioul.text("dated-letter-dates-why")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.muted
     }
-    Label {
+    CopyText {
+        sioul: card.sioul
+        theme: card.theme
+        activeFocusOnTab: false
+        copyButton: false
         visible: card.problem !== ""
         Layout.fillWidth: true
         text: card.problem
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        wrapMode: TextEdit.Wrap
         color: card.theme.text
     }
 
