@@ -109,6 +109,26 @@ impl Filter {
     pub fn is_empty(&self) -> bool {
         self.kind.is_empty() && self.category.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
     }
+
+    /// Drops the kept choices that no longer match anything: a category no
+    /// task carries any more, a kind no longer offered (`kinds`, by id), and
+    /// returns their names, as written, for the page to say once. A kept
+    /// filter on a category removed from every task showed an empty page
+    /// with no sign that a filter was on (12 December 2026). With no task
+    /// read yet nothing is dropped: an empty read says nothing about what exists.
+    pub fn drop_vanished(&mut self, tasks: &[Task], kinds: &[String]) -> Vec<String> {
+        let mut dropped = Vec::new();
+        if tasks.is_empty() {
+            return dropped;
+        }
+        if !self.category.is_empty() && !tasks.iter().any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
+            dropped.push(std::mem::take(&mut self.category));
+        }
+        if !self.kind.is_empty() && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
+            dropped.push(std::mem::take(&mut self.kind));
+        }
+        dropped
+    }
 }
 
 /// Whether offices are open now, for tasks that need one.
@@ -1337,6 +1357,28 @@ mod tests {
 
     fn task(uid: &str, title: &str) -> Task {
         Task { uid: uid.into(), title: title.into(), estimate: 15, ..Task::default() }
+    }
+
+    /// A kept filter on a category removed from every task (12 December 2026): dropped when
+    /// the view loads, its name given back once, so every task shows again.
+    #[test]
+    fn a_kept_filter_on_a_category_gone_shows_every_task() {
+        let tasks = vec![Task { categories: vec!["Home".into()], ..task("a", "Sort the papers") }, task("b", "Call the plumber")];
+        let kinds = vec!["call".to_string()];
+        let mut kept = Filter { category: "garden".into(), ..Filter::default() };
+        assert!(!tasks.iter().any(|t| kept.wants(t)), "the stale filter hides every task");
+        assert_eq!(kept.drop_vanished(&tasks, &kinds), vec!["garden".to_string()]);
+        assert!(kept.category.is_empty() && tasks.iter().all(|t| kept.wants(t)), "every task shows again");
+        // A category still on a task stays, whatever its case; a kind still offered stays.
+        let mut alive = Filter { category: "home".into(), kind: "call".into(), ..Filter::default() };
+        assert!(alive.drop_vanished(&tasks, &kinds).is_empty());
+        assert_eq!((alive.category.as_str(), alive.kind.as_str()), ("home", "call"));
+        // A kind no longer offered and on no task goes too.
+        let mut gone = Filter { kind: "fax".into(), ..Filter::default() };
+        assert_eq!(gone.drop_vanished(&tasks, &kinds), vec!["fax".to_string()]);
+        // Nothing read yet: nothing dropped.
+        let mut early = Filter { category: "garden".into(), ..Filter::default() };
+        assert!(early.drop_vanished(&[], &kinds).is_empty() && early.category == "garden");
     }
 
     /// Now and the task's panel follow the office's card (`opening`): the phone's hours for a

@@ -974,7 +974,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         if let Ok(mut cache) = shared.loaded.lock() {
             *cache = Some(Arc::clone(&fresh));
         }
-        let state = shared.work.lock().map(|s| s.clone()).unwrap_or_default();
+        let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
         let desk = Desk::new(fresh, &shared);
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
@@ -1276,6 +1276,23 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
         state.save();
     }
     show_work(qt, shared);
+}
+
+/// The page's choices, a kept category or kind that no longer matches any
+/// task dropped first (`Filter::drop_vanished`), saved, and said once:
+/// a filter on a category removed from every task showed an empty page with
+/// no sign of a filter (12 December 2026).
+fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkState {
+    let kinds: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
+    let Ok(mut state) = shared.work.lock() else { return WorkState::default() };
+    let dropped = state.filter.drop_vanished(tasks, &kinds);
+    if !dropped.is_empty() {
+        state.save();
+        for name in dropped {
+            tell(qt, shared, say("task-filter-vanished", &[("name", name)]));
+        }
+    }
+    state.clone()
 }
 
 /// Tasks of one kind and one category only ("" for all), kept for next time.
