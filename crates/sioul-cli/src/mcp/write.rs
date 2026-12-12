@@ -353,7 +353,7 @@ const LONGEST_ADDRESS: usize = 2000;
 /// it is never a file of this computer (`file:`) nor another program's
 /// scheme (`smb:`, `ms-…:`). A thing kept from agents is refused: it is not
 /// tied to, whatever ties it.
-fn known(world: &World, consent: &Consent, uri: &str) -> Result<String, String> {
+pub(super) fn known(world: &World, consent: &Consent, uri: &str) -> Result<String, String> {
     let uri = uri.trim();
     let shown = || one_line(&uri.chars().take(200).collect::<String>());
     // Sioul's own addresses come out percent-encoded ("Call%20with…"); anything else as it was given.
@@ -374,13 +374,13 @@ fn known(world: &World, consent: &Consent, uri: &str) -> Result<String, String> 
 }
 
 /// The projects named among addresses (`sioul:project/…`, or `sioul:case/…` as written before).
-fn projects_among(uris: &[String]) -> Vec<String> {
+pub(super) fn projects_among(uris: &[String]) -> Vec<String> {
     uris.iter().filter(|u| links::kind_of(u) == Kind::Project).map(|u| links::id_of(u)).collect()
 }
 
 /// Whether something new in these projects may be written for an agent: each
 /// open; in none, while things outside projects are open.
-fn may_write(consent: &Consent, projects: &[String]) -> Result<(), String> {
+pub(super) fn may_write(consent: &Consent, projects: &[String]) -> Result<(), String> {
     if let Some(closed) = projects.iter().find(|p| consent.knows(p) && !consent.is_open(p)) {
         return Err(access::closed_project(closed));
     }
@@ -388,7 +388,7 @@ fn may_write(consent: &Consent, projects: &[String]) -> Result<(), String> {
 }
 
 /// Addresses checked, each once.
-fn known_all(world: &World, consent: &Consent, uris: &[String]) -> Result<Vec<String>, String> {
+pub(super) fn known_all(world: &World, consent: &Consent, uris: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for uri in uris {
         let uri = known(world, consent, uri)?;
@@ -487,13 +487,57 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     for uri in tied {
         tie_in_task(&mut edit, &world, &uri);
     }
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
     let uid = vdir::new_name();
-    let text = tasks::new_task(&edit, &uid, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+    let text = tasks::new_task(&edit, &uid, &zone, &now)?;
     let path = free_item(tasks::new_path(&list), || tasks::new_path(&list));
+    // Planned at a time (`at`): its time block, as the window's "Do at…" makes it (`items::plan_pin`),
+    // planned before anything is written; not given, the plan places it.
+    let pin = match super::items::at_asked(args)?.flatten() {
+        Some(at) => {
+            let start = super::items::time_asked(&at, &zone)?;
+            let mut task = tasks::task_of_text(&text, &zone).ok_or("The new task does not read.")?;
+            (task.key, task.list_id) = (path.display().to_string(), format!("{}/{}", list.account, list.id));
+            Some(super::items::plan_pin(s, &task, Some(start), super::items::block_minutes(args)?, None)?)
+        }
+        None => None,
+    };
     vdir::write_item(&path, &text)?;
+    let mut planned = serde_json::Value::Null;
+    let mut said = String::new();
+    if let Some(plan) = pin {
+        said = format!("\n{}", plan.said(&zone));
+        planned = json!({ "at": read::instant(plan.start), "end": read::instant(plan.end) });
+        plan.write(&path, &now)?;
+    }
     let uri = links::task_uri(&uid);
-    let text = format!("{}\n{}  [{uid}]  <{uri}>", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false }) })
+    let text = format!("{}\n{}  [{uid}]  <{uri}>{said}", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
+    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false, "planned": planned }) })
+}
+
+/// When a task was done (`done_on`), never later than now: a day (a past
+/// one at noon, today now) or a day and a time; None when not given.
+fn done_on(args: &Args, now: &jiff::Zoned) -> Result<Option<jiff::Zoned>, String> {
+    let Some(asked) = args.moment("done_on")? else { return Ok(None) };
+    let zone = now.time_zone().clone();
+    let wrong = || format!("“done_on” is a day already come, as 2026-10-05, or a day and a time; not “{}”.", one_line(&asked));
+    let at = if asked.contains('T') {
+        asked.parse::<DateTime>().ok().and_then(|d| d.to_zoned(zone).ok()).ok_or_else(wrong)?
+    } else {
+        let day = asked.parse::<Date>().map_err(|_| wrong())?;
+        if day == now.date() { now.clone() } else { day.at(12, 0, 0, 0).to_zoned(zone).map_err(|_| wrong())? }
+    };
+    if at.timestamp() > now.timestamp() {
+        return Err(wrong());
+    }
+    Ok(Some(at))
+}
+
+/// The task's COMPLETED line set to `at`, its stamps `now`: a change made now, which the sync sends as such.
+fn completed_on(text: &str, at: &jiff::Zoned, now: &jiff::Zoned) -> Result<String, String> {
+    let done = at.timestamp().strftime("%Y%m%dT%H%M%SZ").to_string();
+    tasks::replace_lines(text, |l| sioul_core::lines::name(l) == "COMPLETED", vec![format!("COMPLETED:{done}")], now)
 }
 
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -506,12 +550,27 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(s.tr.text("task-read-only", None));
     }
     let said = s.tr.text("task-done-said", None);
-    // Done already, and not one that comes back: nothing to write.
+    let now = sioul_core::zone::now();
+    let done_at = done_on(args, &now)?;
+    // Done already, and not one that comes back: nothing to write, unless its day done is set right (`done_on`).
     if task.status == Status::Completed && task.repeat.is_empty() {
-        return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": false }) });
+        let Some(at) = done_at.filter(|at| task.completed != Some(at.timestamp().as_second())) else {
+            return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": false }) });
+        };
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        vdir::write_item(Path::new(&task.key), &completed_on(&current, &at, &now)?)?;
+        let day = at.date().to_string();
+        return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
     }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
-    let text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+    let mut text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &now)?;
+    // Done on another day (what was done before, imported): that day, so that today's day leaves it out.
+    // A repeating task's turn comes back open, its next turn counted from today.
+    if let Some(at) = &done_at
+        && sioul_core::composed::done_for_good(&text)
+    {
+        text = completed_on(&text, at, &now)?;
+    }
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md,
     // "Composed tasks"): only for a step done for good (a repeating one's turn comes back open),
     // and as far as agents may change them, worked out before anything is written.
@@ -944,6 +1003,27 @@ fn rewrite(s: &Session, change: &links::Rewrite) -> Result<(), String> {
     }
 }
 
+/// Ties two addresses already checked (`known`), as the window's Link does:
+/// in the task, the event or the note when one can hold it; else in Sioul's
+/// own file. Worked out and written with the notes' lock held, that file
+/// read again first: the window writing the same note meanwhile loses
+/// nothing. Returns the file written.
+pub(super) fn tie(s: &Session, loaded: &Loaded, from: &str, to: &str) -> Result<String, String> {
+    notes::with_lock(|| -> Result<String, String> {
+        match loaded.tie(from, to, &sioul_core::zone::now()) {
+            Some(change) => {
+                rewrite(s, &change)?;
+                Ok(change.path.display().to_string())
+            }
+            None => {
+                let path = LocalLinks::default_path();
+                LocalLinks::add_all(&path, &[links::Edge { from: from.to_string(), to: to.to_string(), how: "link".into() }])?;
+                Ok(path.display().to_string())
+            }
+        }
+    })
+}
+
 pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let world = loaded.world();
@@ -952,22 +1032,7 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     if from == to {
         return Err("A thing is not tied to itself.".into());
     }
-    // In the task, the event or the note when one can hold it; else in Sioul's
-    // own file. Worked out and written with the notes' lock held, that file
-    // read again first: the window writing the same note meanwhile loses nothing.
-    let written = notes::with_lock(|| -> Result<String, String> {
-        match loaded.tie(&from, &to, &sioul_core::zone::now()) {
-            Some(change) => {
-                rewrite(s, &change)?;
-                Ok(change.path.display().to_string())
-            }
-            None => {
-                let path = LocalLinks::default_path();
-                LocalLinks::add_all(&path, &[links::Edge { from: from.clone(), to: to.clone(), how: "link".into() }])?;
-                Ok(path.display().to_string())
-            }
-        }
-    })?;
+    let written = tie(s, &loaded, &from, &to)?;
     let tied = world.describe(&to);
     let title = if tied.kind == Kind::Mail { read::mail_shown(s, read::Shield::of(&s.config).as_ref(), Path::new(&tied.key), &tied.title, "").0 } else { tied.title };
     let text = s.say("link-made", &[("title", one_line(&title))]);

@@ -932,6 +932,192 @@ pub fn move_step(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: std::iter::once(line).chain(lines).collect::<Vec<_>>().join("\n"), data: json!({ "uri": links::task_uri(&step.uid), "changed": true, "steps": steps, "sent": false }) })
 }
 
+/// What `at` asks of a task: None, nothing (not given); Some(None), left to
+/// the plan again ("" or "none"); Some(Some(time)), planned at that time
+/// ("2026-12-12T15:05", the person's time zone).
+pub(super) fn at_asked(args: &Args) -> Result<Option<Option<String>>, String> {
+    if !args.has("at") {
+        return Ok(None);
+    }
+    match args.text("at")? {
+        None => Ok(Some(None)),
+        Some(text) if text.eq_ignore_ascii_case("none") => Ok(Some(None)),
+        Some(_) => Ok(Some(args.moment("at")?)),
+    }
+}
+
+/// The time `at` names, in Unix seconds: a day and a time; a day alone is no time.
+pub(super) fn time_asked(at: &str, zone: &TimeZone) -> Result<i64, String> {
+    Some(at)
+        .filter(|at| at.contains('T'))
+        .and_then(|at| at.parse::<jiff::civil::DateTime>().ok())
+        .and_then(|d| d.to_zoned(zone.clone()).ok())
+        .map(|z| z.timestamp().as_second())
+        .ok_or_else(|| format!("“at” is a day and a time, as 2026-10-05T09:00; not “{}”.", one_line(at)))
+}
+
+/// The length asked of a task's time block (`block_minutes`), 0 when not given.
+pub(super) fn block_minutes(args: &Args) -> Result<u32, String> {
+    Ok(args.number("block_minutes", 0, i64::from(sioul_core::blocks::SHORTEST), 1440)? as u32)
+}
+
+/// A task's time blocks where the plan reads them (the weeks of events, and
+/// the calendars for blocks further ahead), each file once, from a day ago
+/// on; never one given a guest (a meeting with others now) nor one another
+/// application made repeat: those stay as they are, as in the window.
+fn blocks_of(s: &Session, uid: &str, stamp: i64, zone: &TimeZone) -> Vec<agenda::Occurrence> {
+    let chosen = s.config.tasks.blocks.clone().unwrap_or_default();
+    let mut found = agenda::occurrences(stamp - 86_400, stamp + 60 * 86_400);
+    found.extend(sioul_core::blocks::read(&sioul_core::blocks::calendars(&chosen), stamp - 86_400, stamp + sioul_core::blocks::AHEAD_DAYS * 86_400, zone));
+    let mut seen = std::collections::BTreeSet::new();
+    found.retain(|b| b.task == uid && !b.with_others && !b.recurring && seen.insert(b.key.clone()));
+    found
+}
+
+/// A task's time, planned before anything is written (`plan_pin`), then
+/// written (`PinPlan::write`): the time block the window's "Do at…" and
+/// `event_to_task` make, so that the task shows at that time in Today and on
+/// the agenda's day, and can be ticked and timed there.
+pub(super) struct PinPlan {
+    /// Unix seconds.
+    pub start: i64,
+    pub end: i64,
+    /// Its block: its file, its text before (None: made now), its text
+    /// after, its UID. None: no calendar can take it, and the time is kept
+    /// on the task itself (`blocks::given_at`), nothing made anywhere.
+    block: Option<(PathBuf, Option<String>, String, String)>,
+}
+
+impl PinPlan {
+    /// Written: the block, then the task (its file at `task_path`, read as
+    /// it is now) tied to that block alone. The files changed, for Undo.
+    pub(super) fn write(self, task_path: &Path, now: &Zoned) -> Result<Vec<FileChange>, String> {
+        let mut files = Vec::new();
+        let task_before = crate::files::read_to_string(task_path).map_err(|e| format!("{}: {e}", task_path.display()))?;
+        let task_text = match self.block {
+            Some((path, before, text, uid)) => {
+                if before.as_deref() != Some(text.as_str()) {
+                    vdir::write_item(&path, &text)?;
+                    files.push(FileChange::of(&path, before));
+                }
+                sioul_core::blocks::task_pinned(&task_before, Some(&uid), now)?
+            }
+            None => sioul_core::blocks::given_at(&task_before, self.start, now)?,
+        };
+        if task_text != task_before {
+            vdir::write_item(task_path, &task_text)?;
+            files.push(FileChange::of(task_path, Some(task_before)));
+        }
+        Ok(files)
+    }
+
+    /// "Planned at 2026-12-12 15:05–15:35.", for the answer.
+    pub(super) fn said(&self, zone: &TimeZone) -> String {
+        let at = |seconds: i64, form: &str| jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(zone.clone()).strftime(form).to_string()).unwrap_or_default();
+        let kept = if self.block.is_none() { " No calendar takes its time blocks: the time is kept on the task itself (Tasks ⚙ chooses a calendar for them)." } else { "" };
+        format!("Planned at {}–{}.{kept}", at(self.start, "%Y-%m-%d %H:%M"), at(self.end, "%H:%M"))
+    }
+}
+
+/// A task planned at `start` (Unix seconds; None: its block's own start, to
+/// change its length) for `minutes` (0: its block's own length, else what
+/// the plan lays for it, `laid`, else its estimate), as the window's "Do
+/// at…" plans it (`sioul-app`'s `blocks::pin`, from the same pieces of
+/// `sioul_core::blocks`): its block to come moved there, else one made in
+/// the calendar its blocks go into (`blocks::place_of`, never one made by
+/// Sioul); none can take it, the time kept on the task itself. Never before
+/// the current five minutes, except a block under way keeping its start.
+/// Nothing written.
+pub(super) fn plan_pin(s: &Session, task: &Task, start: Option<i64>, minutes: u32, laid: Option<u32>) -> Result<PinPlan, String> {
+    use sioul_core::blocks::{self, Blocks, Place};
+    if task.read_only {
+        return Err(s.tr.text("task-read-only", None));
+    }
+    if !task.status.is_open() {
+        return Err("A task done or dropped is given no time: open it again first (“status”).".into());
+    }
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let stamp = now.timestamp().as_second();
+    let found = blocks_of(s, &task.uid, stamp, &zone);
+    let current = Blocks::of(&found, std::slice::from_ref(task), stamp, &zone).pins.remove(&task.uid).filter(|p| Path::new(&p.key).present_file());
+    let Some(start) = start.or(current.as_ref().map(|p| p.start)) else {
+        return Err("“block_minutes” needs “at”: this task has no time yet.".into());
+    };
+    if start < stamp.div_euclid(300) * 300 && current.as_ref().is_none_or(|p| p.start != start) {
+        return Err(s.tr.text("task-pin-before-now", None));
+    }
+    if current.as_ref().is_some_and(|p| p.read_only) {
+        return Err(s.tr.text("task-pinned-read-only", None));
+    }
+    let minutes = match (minutes, &current) {
+        (0, Some(pin)) => pin.minutes(),
+        (0, None) => blocks::default_minutes(task, laid, s.config.tasks.estimate.unwrap_or(30)),
+        (m, _) => m,
+    }
+    .max(blocks::SHORTEST);
+    let end = start + i64::from(minutes) * 60;
+    let block = match current {
+        Some(pin) => {
+            let path = PathBuf::from(&pin.key);
+            let before = crate::files::read_to_string(&path).map_err(|_| s.tr.text("agenda-gone", None))?;
+            let text = blocks::moved(&before, start, end, &zone)?;
+            let text = blocks::titled(&text, &task.title, &zone).unwrap_or(text);
+            Some((path, Some(before), text, pin.uid))
+        }
+        None => match blocks::place_of(&s.config, task) {
+            Place::Nowhere => None,
+            Place::Found(calendar) => {
+                let uid = vdir::new_name();
+                let text = blocks::new_block(task, &uid, start, end, s.config.tasks.block_alarms, &now)?;
+                Some((calendar.dir.join(format!("{uid}.ics")), None, text, uid))
+            }
+        },
+    };
+    Ok(PinPlan { start, end, block })
+}
+
+/// A task left to the plan again (`at` cleared), as the window's "Let the
+/// plan place it" does (`sioul-app`'s `blocks::unpin`): its blocks not begun
+/// deleted, one under way ending now, those over kept (the record of the
+/// work done); its tie to a block, and a time kept on the task itself, taken
+/// out. Written; the files changed, for Undo.
+pub(super) fn unpin(s: &Session, task: &Task) -> Result<Vec<FileChange>, String> {
+    use sioul_core::blocks::{self, Closing};
+    if task.read_only {
+        return Err(s.tr.text("task-read-only", None));
+    }
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let stamp = now.timestamp().as_second();
+    let mut files = Vec::new();
+    // A leg (`anchors`) belongs to its appointment: it stays.
+    for block in blocks_of(s, &task.uid, stamp, &zone).iter().filter(|b| !b.read_only && b.anchor.is_none()) {
+        let path = PathBuf::from(&block.key);
+        let Ok(before) = crate::files::read_to_string(&path) else { continue };
+        match blocks::closing(block.start, block.end, stamp) {
+            Closing::Keep => {}
+            Closing::Delete => {
+                vdir::remove_item(&path)?;
+                files.push(FileChange { path, before: Some(before), after: None });
+            }
+            Closing::EndAt(end) => {
+                let text = blocks::ended(&before, end, &zone)?;
+                vdir::write_item(&path, &text)?;
+                files.push(FileChange::of(&path, Some(before)));
+            }
+        }
+    }
+    let task_path = PathBuf::from(&task.key);
+    let before = crate::files::read_to_string(&task_path).map_err(|e| format!("{}: {e}", task.key))?;
+    let text = blocks::task_pinned(&before, None, &now)?;
+    if text != before {
+        vdir::write_item(&task_path, &text)?;
+        files.push(FileChange::of(&task_path, Some(before)));
+    }
+    Ok(files)
+}
+
 pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     refuse_marks(args, &["title", "location", "notes"])?;
     let desk = Desk::read(s);
@@ -1018,6 +1204,24 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
             text = tasks::set_status(&text, status, &zone, &now)?;
         }
     }
+    // A time asked (`at`, `block_minutes`): planned before anything is written, from the task as
+    // this change leaves it, written last (`PinPlan`, `unpin`). Cleared: left to the plan again.
+    let at = at_asked(args)?;
+    let length = block_minutes(args)?;
+    let clear = matches!(at, Some(None));
+    let start = match &at {
+        Some(Some(at)) => Some(Some(time_asked(at, &zone)?)),
+        None if length > 0 => Some(None),
+        _ => None,
+    };
+    let pin = match start {
+        Some(start) => {
+            let mut edited = tasks::task_of_text(&text, &zone).ok_or("This task's file does not read.")?;
+            (edited.key, edited.list_id, edited.read_only) = (task.key.clone(), task.list_id.clone(), task.read_only);
+            Some(plan_pin(s, &edited, start, length, desk.plan.items.get(&task.uid).map(|p| p.laid))?)
+        }
+        None => None,
+    };
     // Done for good (a repeating one's turn comes back open), its bigger tasks with it when it
     // was the last step, as far as agents may change them (docs/tasks.md, "Composed tasks"):
     // worked out before anything is written.
@@ -1091,11 +1295,25 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
             line = said;
         }
     }
+    // Its time last, on the task's file as it is now (moved to another list, or made a step, it may be another).
+    let mut planned = Value::Null;
+    if pin.is_some() || clear {
+        let fresh = tasks::all(&zone).into_iter().find(|t| t.uid == task.uid).ok_or("This task is no longer there.")?;
+        match pin {
+            Some(plan) => {
+                let said = plan.said(&zone);
+                planned = json!({ "at": read::instant(plan.start), "end": read::instant(plan.end) });
+                merge_files(&mut files, plan.write(Path::new(&fresh.key), &now)?);
+                line = format!("{line} {said}");
+            }
+            None => merge_files(&mut files, unpin(s, &fresh)?),
+        }
+    }
     if files.is_empty() {
         return Ok(Answer { text: "Nothing changed: the task already says so.".into(), data: json!({ "uri": links::task_uri(&task.uid), "changed": false }) });
     }
     say_in_window(line.clone(), files);
-    Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false }) })
+    Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
 }
 
 pub fn delete_task(s: &Session, args: &Args) -> Result<Answer, String> {

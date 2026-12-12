@@ -4,9 +4,9 @@
 //! Consent per project, as every tool keeps to it (docs/mcp.md, "Per-project
 //! access"; the rule itself is the core's: `sioul_core::consent`).
 //!
-//! Every project is closed to agents until the person opens it (`ai = true`
-//! in `sioul-projects.toml`); things in no project follow `[mcp]
-//! outside_projects`. A tool that lists leaves out what is closed and says
+//! Each project is open to agents as its switch says (`ai = true` in
+//! `sioul-projects.toml`; on for a new one, absent is closed); things in no
+//! project follow `[mcp] outside_projects`, open unless the person closes it. A tool that lists leaves out what is closed and says
 //! how many things it left out, never which: the agent knows something is
 //! there and does not invent it. A tool that reads one thing, or writes into
 //! one, refuses a closed one, saying so plainly.
@@ -90,13 +90,20 @@ pub(super) fn open_agendas(s: &Session) -> (Vec<sioul_core::agendas::Agenda>, st
 /// A wallet that does not read keeps nothing more here: its papers are not
 /// given either (`records::papers` fails).
 fn kept_for_persons(s: &Session, loaded: &Loaded) -> std::collections::BTreeSet<String> {
-    use sioul_core::persons::Persons;
     let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
-    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
-    let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
     let letters: Vec<(String, String)> = s.config.records_root().and_then(|root| sioul_core::letters::Letters::load(&root).ok()).map(|l| l.list.into_iter().map(|l| (l.id, l.reading.addressee)).collect()).unwrap_or_default();
-    let mut kept = persons.kept_from_agents(&papers, &loaded.local, &own);
-    kept.extend(persons.kept_letters(&letters, &loaded.local, &own));
+    kept_for_persons_in(s, &loaded.local, &papers, &letters)
+}
+
+/// The same over the papers and letters given (`letters`: each one's id and
+/// addressee): what an agent's new or changed paper or letter would be once
+/// written, so that it never writes one it could not see.
+pub(super) fn kept_for_persons_in(s: &Session, local: &LocalLinks, papers: &[sioul_core::papers::Paper], letters: &[(String, String)]) -> std::collections::BTreeSet<String> {
+    use sioul_core::persons::Persons;
+    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, papers, &own);
+    let mut kept = persons.kept_from_agents(papers, local, &own);
+    kept.extend(persons.kept_letters(letters, local, &own));
     kept
 }
 

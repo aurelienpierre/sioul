@@ -54,17 +54,11 @@ pub(crate) fn reader_hint() -> String {
 /// time (`source_of`). Known before the reading, so that a file a site
 /// offered, filed as a letter, opens its letter once read (`downloads`).
 pub(crate) fn letter_id(path: &Path) -> (String, jiff::civil::Date) {
-    let source = source_of(path);
-    let received = crate::files::metadata(path).and_then(|m| m.modified()).ok().map(|t| jiff::Timestamp::try_from(t).map(|t| t.to_zoned(sioul_core::zone::current()).date()).unwrap_or_else(|_| sioul_core::zone::now().date())).unwrap_or_else(|| sioul_core::zone::now().date());
-    let id = format!("{received}-{:08x}", source.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193)));
-    (id, received)
+    sioul_core::letters::scan_id(path)
 }
 
 fn source_of(path: &Path) -> String {
-    let meta = crate::files::metadata(path).ok();
-    let size = meta.as_ref().map_or(0, |m| m.len());
-    let time = meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
-    format!("{}|{size}|{time}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+    sioul_core::letters::scan_source(path)
 }
 
 /// The scans in the inbox not read yet, read; off the window's thread. A
@@ -383,6 +377,10 @@ struct LetterView {
     persons: Vec<String>,
     /// Its tags, each shown with its look (docs/looks.md).
     tags: Vec<String>,
+    /// Received, sent or a draft (`letters::State`).
+    state: &'static str,
+    /// The person's own folder it is in, as `a/b`; "" for none (`Letters::folder_of`).
+    folder: String,
 }
 
 /// The letters filed in one year, the newest first.
@@ -411,6 +409,10 @@ struct View {
     reader: String,
     /// Whom a letter may be for, {id, name}, you first (its card's "For").
     choices: Vec<serde_json::Value>,
+    /// The states, {id, label}, in their order: the page's tabs.
+    states: Vec<serde_json::Value>,
+    /// The person's own folders, each as `a/b`, sorted: the page's tree (`Letters::folders`).
+    folders: Vec<String>,
 }
 
 /// A letter's task as its row and its card say it (`task`), by the id this
@@ -512,7 +514,9 @@ pub(crate) fn view() -> String {
 /// The letters of the notes folder `root` into `view`: waiting, then filed by
 /// year; each one's task as `known` says it (`task_shown`).
 fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>) {
+    view.states = sioul_core::letters::State::ALL.iter().map(|st| serde_json::json!({ "id": st.id(), "label": tr().text(&format!("letters-state-{}", st.id()), None) })).collect();
     let Ok(letters) = Letters::load_at(places) else { return };
+    view.folders = letters.folders();
     let today = sioul_core::zone::now().date();
     // Whom each is for (docs/persons.md): its ties, else its address block's name.
     let config = load_config();
@@ -570,6 +574,8 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             waiting: letter.linked && letter.source.is_empty() && letter.problem.is_empty(),
             persons,
             tags: letter.tags.clone(),
+            state: letter.state.id(),
+            folder: letters.folder_of(letter),
         };
         if letter.status == "done" {
             let date = r.dated.or(letter.received).unwrap_or(today);
@@ -722,6 +728,24 @@ pub(crate) fn done(id: &str, project: &str) -> String {
         letter.status = "done".into();
         Ok(String::new())
     })
+}
+
+/// Moved to another state or folder of the person's own (`Letters::file_into`):
+/// its scan moved there, never copied; a linked scan stays where it is.
+/// Returns what went wrong, else "".
+pub(crate) fn move_to(id: &str, state: &str, folder: &str) -> String {
+    let state = sioul_core::letters::State::of(state).unwrap_or_default();
+    with_letter(id, |letters, letter| letters.file_into(letter, state, folder).map(|()| String::new()))
+}
+
+/// A folder of the person's own made under a state's folder (`Letters::make_folder`); what went wrong, else "".
+pub(crate) fn new_folder(state: &str, folder: &str) -> String {
+    let Some(places) = load_config().places() else { return tr().text("papers-no-store", None) };
+    let state = sioul_core::letters::State::of(state).unwrap_or_default();
+    match Letters::load_at(&places).and_then(|letters| letters.make_folder(state, folder)) {
+        Ok(_) => String::new(),
+        Err(e) => e,
+    }
 }
 
 /// Its tags, as typed ("car, home"): each once, the letter's own set (docs/looks.md).

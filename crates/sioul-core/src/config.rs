@@ -1492,10 +1492,13 @@ pub struct McpSettings {
     #[serde(default = "yes")]
     pub spam: bool,
     /// Things in no project (the Porch's other mail, tasks of no project,
-    /// general notes, the agenda, contacts, the phone's messages, papers):
-    /// closed to agents unless set to true. Projects are each opened on their
-    /// own (`ai = true` in `sioul-projects.toml`, `consent`).
-    #[serde(default)]
+    /// general notes, the agenda, contacts, the phone's messages, papers,
+    /// letters, budgets no project uses): open to agents unless set to false
+    /// (since 0.5.2: an agent is an aid only when it can reach the person's
+    /// admin; closed before). Projects are each opened on their own (`ai` in
+    /// `sioul-projects.toml`, `consent`); health and the persons of the
+    /// household keep their own switches.
+    #[serde(default = "yes")]
     pub outside_projects: bool,
     /// Your texts (SMS and MMS, docs/texts.md): read and searched, a draft
     /// written that waits in the Texts page. Off unless set to true: texts
@@ -1511,7 +1514,7 @@ pub struct McpSettings {
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { spam: true, outside_projects: false, texts: false, work_accounts: false }
+        McpSettings { spam: true, outside_projects: true, texts: false, work_accounts: false }
     }
 }
 
@@ -4237,11 +4240,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn things_outside_projects_are_closed_unless_opened() {
-        assert!(!McpSettings::default().outside_projects);
-        assert!(!toml::from_str::<Config>("").unwrap().mcp.outside_projects);
-        assert!(!toml::from_str::<Config>("[mcp]\nspam = false\n").unwrap().mcp.outside_projects);
-        assert!(toml::from_str::<Config>("[mcp]\noutside_projects = true\n").unwrap().mcp.outside_projects);
+    fn things_outside_projects_are_open_unless_closed() {
+        assert!(McpSettings::default().outside_projects);
+        assert!(toml::from_str::<Config>("").unwrap().mcp.outside_projects);
+        assert!(toml::from_str::<Config>("[mcp]\nspam = false\n").unwrap().mcp.outside_projects);
+        assert!(!toml::from_str::<Config>("[mcp]\noutside_projects = false\n").unwrap().mcp.outside_projects);
+        // What stays closed until opened: texts and calls, work and school accounts.
+        assert!(!McpSettings::default().texts && !McpSettings::default().work_accounts);
     }
 
     /// The notes folder: none set, set and read, set and not read (a drive not

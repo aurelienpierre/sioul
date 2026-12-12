@@ -46,7 +46,8 @@ SafeDialog {
         budget.currentIndex = page ? Math.max(0, dialog.budgets.findIndex(b => b.id === page.budget) + 1) : 0
         status.currentIndex = page ? Math.max(0, dialog.statuses.indexOf(page.status)) : 0
         dialog.area = page ? page.area || "" : ""
-        openToAi.checked = page ? page.ai === true : false
+        // A new project opens to agents unless the switch is turned off (since 0.5.2).
+        openToAi.checked = page ? page.ai === true : true
         dialog.open()
         title.forceActiveFocus()
     }

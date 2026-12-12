@@ -13,7 +13,7 @@
 //! listed after the others, unless the person keeps them from agents
 //! (`[mcp] spam = false`).
 
-use super::{items, money, phone, read, records, write};
+use super::{filing, items, money, phone, read, records, write};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -337,6 +337,11 @@ pub fn rule_schema(description: &str) -> Value {
 
 const DAY: &str = "A day, as 2026-10-05.";
 const MOMENT: &str = "A day (2026-10-05) or a day and a time (2026-10-05T09:00), in the person's time zone.";
+const START: &str = "When it can start from: a day (2026-10-05) or a day and a time, in the person's time zone. Not a time it is planned at (that is `at`): the plan places it from then on, in the hours its kind belongs to.";
+const DUE: &str = "The date it is asked by, from outside (a deadline): a day (2026-10-05) or a day and a time, in the person's time zone. Never overdue: said as time left.";
+const AT: &str = "The time it is planned at, a day and a time (2026-10-05T15:05, the person's time zone), from now on: a time block in the agenda, as the window's \"Do at…\" makes, so that it shows then in Today and on the agenda's day, even on a day off, and is ticked and timed there. Its length: `block_minutes`, else its estimate. Only for a time the person chose.";
+const AT_CHANGED: &str = "The time it is planned at, a day and a time (2026-10-05T15:05, the person's time zone): its time block moved there (made when it has none), keeping its length unless `block_minutes` says another; \"\" or \"none\" takes its time away, and the plan places it again. Only for a time the person chose.";
+const BLOCK_MINUTES: &str = "The length of its time block, in minutes; with `at`, or alone to change the length of the block it has.";
 const CLOCK: &str = "The clock the event keeps: UTC, or a time zone's name (America/New_York); the person's own time zone by default. Its times are still given in the person's time zone, or as instants: 15:00 UTC is 2026-11-04T15:00Z, never 2026-11-04T15:00 with the clock UTC. The answer says the times on both clocks: check them.";
 
 pub const TOOLS: &[Tool] = &[
@@ -425,7 +430,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_tasks",
         title: "Tasks",
-        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID (for get_task, complete_task, links and link), status, day to start and date asked (`start_date`, `due_date`, local dates, \"\" when none), estimate in minutes and task list, whatever the hour (in a quiet hour its first line says what now is for: those tasks wait for their own hours). Two views, given only when asked by name: `now`, the one next step for this hour, why, and the one after it (filtered by what the hour is for: it may be empty in the evening); `today`, today's events at their times, the steps the plan gives today, and those of today's plan that find no time left today (`planned`). Nothing is ever overdue: a date asked is said as time left.",
+        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID (for get_task, complete_task, links and link), status, day to start and date asked (`start_date`, `due_date`, local dates, \"\" when none), estimate in minutes and task list, whatever the hour (in a quiet hour its first line says what now is for: those tasks wait for their own hours). Two views, given only when asked by name: `now`, the one next step for this hour, why, and the one after it (filtered by what the hour is for: it may be empty in the evening); `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those of today's plan that find no time left today (`planned`); a task done on a past day (`done_on`) is not among today's. Nothing is ever overdue: a date asked is said as time left.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -811,7 +816,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "letters",
         title: "Paper letters",
-        description: "Paper letters the person received, as Sioul read their scans, newest first: who sent each, what it is (a bill, a decision, a reminder…), when it came, the amount, the date by which something is asked and why, an appointment, its project and the task made for it. The letter's text is not given. Read-only.",
+        description: "Paper letters, received, sent or drafts, as Sioul read their scans, newest first: each by its address (sioul:letter/…), who sent it (or to whom, for one sent), what it is (a bill, a decision, a reminder…), its state and the person's own folder it is in, its date, when it came, the amount, the date by which something is asked and why, an appointment, its project and the task made for it. The letter's text is not given. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1021,7 +1026,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_task",
         title: "Add a task",
-        description: "Writes one new task into a task list on this computer: a new VTODO file in the list's folder, in the first list made for tasks unless `list` names one. The next sync sends it to the list's server, as for a task made in the window; nothing is sent now, nothing else changes. `due` is the date asked from outside, `start` the day it can start; `parent` makes it a step of a bigger task, `after` makes it wait for others; `links` ties it to mail, notes, contacts or projects, `source` to what it was made from. A task is something to do; an appointment (somewhere, with someone, at a set time) is an event: add_event. Tasks can have a time too, so a time never decides: when the person has not said which it is, ask them.",
+        description: "Writes one new task into a task list on this computer: a new VTODO file in the list's folder, in the first list made for tasks unless `list` names one. The next sync sends it to the list's server, as for a task made in the window; nothing is sent now, nothing else changes. Three dates, each its own: `start` is when it can start from (the plan places it from then on, in the hours its kind belongs to), `due` the date it is asked by, `at` the time it is planned at (a time block in the agenda, as the window's \"Do at…\": it shows at that time in Today and on the agenda's day, even on a day off, and is ticked and timed there; `block_minutes` its length, else its estimate). Use `at` only when the person chose that time. `parent` makes it a step of a bigger task, `after` makes it wait for others; `links` ties it to mail, notes, contacts or projects, `source` to what it was made from. A task is something to do; an appointment (somewhere, with someone, at a set time) is an event: add_event. Tasks can have a time too, so a time never decides: when the person has not said which it is, ask them.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1030,8 +1035,10 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "title": { "type": "string", "description": "What to do, as a short action: \"Call the CAF about the housing aid\"." },
                     "notes": { "type": "string", "description": "More words, below the title." },
-                    "due": { "type": "string", "description": MOMENT },
-                    "start": { "type": "string", "description": MOMENT },
+                    "due": { "type": "string", "description": DUE },
+                    "start": { "type": "string", "description": START },
+                    "at": { "type": "string", "description": AT },
+                    "block_minutes": { "type": "integer", "minimum": 5, "maximum": 1440, "description": BLOCK_MINUTES },
                     "estimate": { "type": "integer", "minimum": 1, "maximum": 6000, "description": "Minutes it takes, roughly." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 9, "description": "1 first, 9 last (RFC 5545)." },
                     "tags": { "type": "array", "items": { "type": "string" }, "description": "Categories; \"joy\" and \"someday\" make it optional." },
@@ -1108,11 +1115,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "complete_task",
         title: "Mark a task done",
-        description: "Marks one task done in its file (STATUS:COMPLETED); a repeating task moves to its next turn instead. Only that task changes; the next sync sends the change, and the person can open it again in Sioul's Tasks page. Says what finishing it frees.",
+        description: "Marks one task done in its file (STATUS:COMPLETED); a repeating task moves to its next turn instead. `done_on` says when it was done, for what was done before (an import): that day, never later than now; a task done on a past day stays out of Today. On a task done already, `done_on` changes only its day done. Only that task changes; the next sync sends the change, and the person can open it again in Sioul's Tasks page. Says what finishing it frees.",
         writes: true,
         idempotent: false,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "done_on": { "type": "string", "description": "When it was done: a day (2026-10-05; a past day counts at noon, today now) or a day and a time; now when unsaid." } }), &["task"]),
         run: write::complete_task,
     },
     Tool {
@@ -1189,7 +1196,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_task",
         title: "Change a task",
-        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start, date asked, estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start (`start`), date asked (`due`), the time it is planned at (`at`: its time block, moved; \"\" leaves it to the plan again), estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1200,8 +1207,10 @@ pub const TOOLS: &[Tool] = &[
                     "title": { "type": "string" },
                     "notes": { "type": "string", "description": "Its free text: its checklist is kept as it is (set_checklist, check_item)." },
                     "location": { "type": "string" },
-                    "start": { "type": "string", "description": MOMENT },
-                    "due": { "type": "string", "description": MOMENT },
+                    "start": { "type": "string", "description": START },
+                    "due": { "type": "string", "description": DUE },
+                    "at": { "type": "string", "description": AT_CHANGED },
+                    "block_minutes": { "type": "integer", "minimum": 5, "maximum": 1440, "description": BLOCK_MINUTES },
                     "estimate": { "type": "integer", "minimum": 0, "maximum": 6000, "description": "Minutes it takes." },
                     "priority": { "type": "integer", "minimum": 0, "maximum": 9 },
                     "before": { "type": "integer", "minimum": 0, "maximum": 1440 },
@@ -1419,20 +1428,132 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "link",
         title: "Tie two things",
-        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has, or a web address (https://…). Nothing else changes.",
+        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has (a message, a task, an event, a note, a contact, a project, a draft, a paper, a letter, a budget, a contract, an invoice, a money movement, a person, a site, a supply, a bookmark), or a web address (https://…); a thing the person keeps from agents is refused. Nothing else changes.",
         writes: true,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "from": { "type": "string", "description": "An address: mid:…, sioul:task/…, sioul:event/…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:draft/…" },
+                    "from": { "type": "string", "description": "An address: mid:…, sioul:task/…, sioul:event/…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:draft/…, sioul:paper/…, sioul:letter/…, sioul:budget/…" },
                     "to": { "type": "string", "description": "Another address." },
                 }),
                 &["from", "to"],
             )
         },
         run: write::link,
+    },
+    // Papers and letters, filed as the window files them.
+    Tool {
+        name: "add_paper",
+        title: "Add a paper to the wallet",
+        description: "Adds one paper to the papers wallet, as the Papers page does: an identity card, a tax notice, rent receipts, bank details, a certificate… (papers are what the person keeps and shows; a letter received or sent goes through add_letter). Its file, by its whole path on this computer, is copied into the papers' folder under a free name; with move, the source is removed once the copy is checked whole. An end is proposed from the issue when the kind's usual length is known. Projects and other addresses are tied to it as link ties them. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "title": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["identity", "passport", "residence", "driving", "health-card", "health-cover", "insurance", "tax-notice", "rent-receipt", "bank-details", "payslip", "certificate", "warranty", "procuration", "protection", "other"] },
+                    "issued": { "type": "string", "description": "The day it was issued, as 2026-10-05." },
+                    "until": { "type": "string", "description": "The last day it holds." },
+                    "holder": { "type": "string", "description": "Whom it is for, by name; empty for the person's own." },
+                    "notes": { "type": "string" },
+                    "file": { "type": "string", "description": "Its file: a whole path on this computer (~/ for the home folder)." },
+                    "move": { "type": "boolean", "description": "Remove the source once its copy is whole." },
+                    "projects": { "type": "array", "items": { "type": "string" }, "description": "Projects it belongs with, by id or address." },
+                    "links": { "type": "array", "items": { "type": "string" }, "description": "Other addresses tied to it: a task, a contact, a letter…" },
+                }),
+                &["title"],
+            )
+        },
+        run: filing::add_paper,
+    },
+    Tool {
+        name: "update_paper",
+        title: "Change a paper",
+        description: "Changes what is given of one paper of the wallet (title, kind, issued, until, holder, notes), the rest kept; a day given as \"none\" is cleared. Its file stays. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "paper": { "type": "string", "description": "Its address, sioul:paper/…, or its id." },
+                    "title": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "issued": { "type": "string" },
+                    "until": { "type": "string" },
+                    "holder": { "type": "string" },
+                    "notes": { "type": "string" },
+                }),
+                &["paper"],
+            )
+        },
+        run: filing::update_paper,
+    },
+    Tool {
+        name: "add_letter",
+        title: "File a letter",
+        description: "Files one paper letter, as the Letters page files a scan: received from someone (the default), sent by the person, or a draft. Its scan or PDF, by its whole path on this computer, is copied (or moved, with move) into the letters' folder under its state, an optional folder of the person's own and its year; it is read as the page reads a scan (its text layer, else OCR), and what is given here counts over what was read. In a project (given, else the one its words name when that project is open to agents), tied to a task made for its date and to other addresses. It changes nothing else, and sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "file": { "type": "string", "description": "The scan or PDF: a whole path on this computer (~/ for the home folder)." },
+                    "move": { "type": "boolean", "description": "Move it rather than copy it: no copy stays where it was." },
+                    "state": { "type": "string", "enum": ["received", "sent", "draft"] },
+                    "folder": { "type": "string", "description": "A folder of the person's own inside the state's, as \"CPAM\" or \"Health/CPAM\"; none by default." },
+                    "sender": { "type": "string", "description": "Who sent it; for one sent by the person, to whom." },
+                    "kind": { "type": "string", "enum": ["formal-notice", "decision", "tax-notice", "reminder", "bill", "appointment", "acknowledgment", "attestation", "contract", "other"] },
+                    "date": { "type": "string", "description": "The letter's own date, as 2026-11-16." },
+                    "received": { "type": "string", "description": "The day it came; its file's day otherwise." },
+                    "deadline": { "type": "string", "description": "The day by which something is asked." },
+                    "amount": { "type": ["number", "string"], "description": "An amount it asks or gives; \"none\" for none, whatever was read." },
+                    "reference": { "type": "string", "description": "The person's number with the sender." },
+                    "notes": { "type": "string", "description": "A line on its card: what it asks, or that it was sent." },
+                    "done": { "type": "boolean", "description": "Nothing left to do with it (a sent letter is done unless said)." },
+                    "project": { "type": "string", "description": "Its project, by id or address." },
+                    "task": { "type": "string", "description": "The task already made for its date (sioul:task/…): tied, and no other proposed." },
+                    "links": { "type": "array", "items": { "type": "string" }, "description": "Other addresses tied to it." },
+                    "projects": { "type": "array", "items": { "type": "string" }, "description": "Other projects tied to it." },
+                }),
+                &["file"],
+            )
+        },
+        run: filing::add_letter,
+    },
+    Tool {
+        name: "update_letter",
+        title: "Change a letter",
+        description: "Changes what is given of one letter, the rest kept: its state (a draft becomes sent), its folder of the person's own (\"\" for none), its sender, kind, date, deadline, amount, reference, notes, project, task, and whether it is done; a day given as \"none\" is cleared. A new state or folder moves its scan there, never leaving a copy; a scan linked from elsewhere stays where it is. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "letter": { "type": "string", "description": "Its address, sioul:letter/…, or its id." },
+                    "state": { "type": "string", "enum": ["received", "sent", "draft"] },
+                    "folder": { "type": "string" },
+                    "sender": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "date": { "type": "string" },
+                    "deadline": { "type": "string" },
+                    "amount": { "type": ["number", "string"], "description": "\"none\" for none." },
+                    "reference": { "type": "string" },
+                    "notes": { "type": "string" },
+                    "done": { "type": "boolean" },
+                    "project": { "type": "string" },
+                    "task": { "type": "string" },
+                }),
+                &["letter"],
+            )
+        },
+        run: filing::update_letter,
     },
     // Money movements: records, never payments.
     Tool {

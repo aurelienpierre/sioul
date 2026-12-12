@@ -75,6 +75,51 @@ impl Kind {
     }
 }
 
+/// Where a letter stands (`state` in `letters.toml`, format 2): received
+/// from someone, sent by the person, or a draft still to send. Every letter
+/// written before the field is received. Its scan is filed under the state's
+/// folder (`State::id`): `received/`, `sent/`, `draft/` in the letters'
+/// folder, stable names whatever the language, so that every device of the
+/// sharing, in any language, finds one layout; the window shows them in
+/// the person's words (`letters-state-<id>`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum State {
+    #[default]
+    Received,
+    Sent,
+    Draft,
+}
+
+impl State {
+    pub const ALL: [State; 3] = [State::Received, State::Sent, State::Draft];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            State::Received => "received",
+            State::Sent => "sent",
+            State::Draft => "draft",
+        }
+    }
+
+    /// The state of that id; None for another word.
+    pub fn of(id: &str) -> Option<State> {
+        State::ALL.into_iter().find(|s| s.id() == id.trim())
+    }
+}
+
+/// The format `letters.toml` is written in: 2 since each letter has a state
+/// and the scans are filed under `<state>/[<folders>/]<year>/`. Written as
+/// `version = 2`; an older Sioul reads the file without it and writes it
+/// back without it (and without the states): the next change on a newer
+/// device files the scans it finds in the older `<year>/` layout again, and
+/// reads each letter's state back from its scan's folder (`state_in_file`).
+pub const VERSION: i64 = 2;
+
+/// The keys a letter's table holds that this version reads; any other is
+/// kept as written (`Letter::extra`), never dropped.
+const KNOWN_KEYS: &[&str] = &["id", "file", "source", "sender", "why", "reference", "addressee", "case", "project", "status", "task", "task_elsewhere", "problem", "kind", "amount", "received", "dated", "deadline", "appointment", "time", "registered", "linked", "tags", "state", "markdown"];
+
 /// Folded words, punctuation as spaces, padded: " avis d impot 2026 ".
 fn plain(text: &str) -> String {
     let words: String = crate::text::fold(text).into_iter().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
@@ -371,6 +416,26 @@ fn as_written(text: &str, phrase: &str) -> String {
         .unwrap_or_else(|| phrase.to_string())
 }
 
+/// A scan as it is now: its name, size and time (`Letter::source`), to read it once.
+pub fn scan_source(path: &Path) -> String {
+    let meta = crate::files::metadata(path).ok();
+    let size = meta.as_ref().map_or(0, |m| m.len());
+    let time = meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+    format!("{}|{size}|{time}", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
+}
+
+/// The id a scan's letter gets when it is read, and the day it came: the
+/// day of its file's time, then a digest of its name, size and time
+/// (`scan_source`). Known before the reading, so that a file a site offered,
+/// filed as a letter, opens its letter once read; the Letters page's inbox
+/// and an agent's `add_letter` name a scan the same way.
+pub fn scan_id(path: &Path) -> (String, Date) {
+    let source = scan_source(path);
+    let received = crate::files::metadata(path).and_then(|m| m.modified()).ok().map(|t| jiff::Timestamp::try_from(t).map(|t| t.to_zoned(crate::zone::current()).date()).unwrap_or_else(|_| crate::zone::now().date())).unwrap_or_else(|| crate::zone::now().date());
+    let id = format!("{received}-{:08x}", source.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193)));
+    (id, received)
+}
+
 /// One letter kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Letter {
@@ -406,6 +471,16 @@ pub struct Letter {
     /// letters keep their own set. Written only when given; an older Sioul
     /// reads the file without them, and drops them when it writes it again.
     pub tags: Vec<String>,
+    /// Received, sent or a draft (`State`); received for a letter written
+    /// before the field.
+    pub state: State,
+    /// The keys of its table this version does not know, each with its TOML
+    /// value as written: kept, and written back as they were.
+    pub extra: Vec<(String, String)>,
+    /// The editable source of a letter written in Sioul (`x.md` beside its
+    /// `x.pdf`), named as `file` is; "" for a scan. Written only when given;
+    /// it moves with the letter (`Letters::file_into`).
+    pub markdown: String,
 }
 
 impl Letter {
@@ -449,6 +524,8 @@ impl Letters {
         crate::files::create_below(&places.records, &Letters::folder(&places.records)).map_err(|e| e.to_string())?;
         crate::filelock::with_lock(&Letters::folder(&places.records).join(MANIFEST), || {
             let mut letters = Letters::load_at(places)?;
+            // Scans in the layout before the states (`<year>/`): filed under their state first.
+            letters.migrate();
             let out = change(&mut letters)?;
             letters.save()?;
             Ok(out)
@@ -550,6 +627,9 @@ impl Letters {
                     problem: text_of(t, "problem"),
                     linked: t.get("linked").and_then(toml::Value::as_bool).unwrap_or(false),
                     tags: crate::looks::tags_of(t.get("tags")),
+                    state: State::of(&text_of(t, "state")).or_else(|| state_in_file(&text_of(t, "file"))).unwrap_or_default(),
+                    markdown: text_of(t, "markdown"),
+                    extra: t.iter().filter(|(k, _)| !KNOWN_KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.to_string())).collect(),
                 })
             })
             .collect();
@@ -569,7 +649,18 @@ impl Letters {
 
     /// A scan's file, where it is on this computer.
     pub fn file_path(&self, letter: &Letter) -> PathBuf {
-        self.docs.path_of(&letter.file)
+        let path = self.docs.path_of(&letter.file);
+        // Named in the layout before the states while another device filed it under its state already.
+        if !letter.linked && !path.present()
+            && let Ok(rest) = path.strip_prefix(&self.docs.folder)
+            && rest.components().next().is_some_and(|c| is_year(&c.as_os_str().to_string_lossy()))
+        {
+            let moved = self.docs.folder.join(letter.state.id()).join(rest);
+            if moved.present() {
+                return moved;
+            }
+        }
+        path
     }
 
     /// Its text, as read.
@@ -582,26 +673,170 @@ impl Letters {
         crate::files::create_below(&self.root, &folder).and_then(|()| crate::files::write(folder.join(format!("{id}.txt")), text)).map_err(|e| e.to_string())
     }
 
-    /// Its scan moved out of the inbox into the letters' folder's `<year>/`,
-    /// named by its day, sender and kind; a linked scan stays where it is.
+    /// Its scan moved out of the inbox into the letters' folder, under its
+    /// state, the folders it is in, then its year (`file_into`); a linked
+    /// scan stays where it is.
     pub fn file_away(&self, letter: &mut Letter) -> Result<(), String> {
+        let folder = self.folder_of(letter);
+        self.file_into(letter, letter.state, &folder)
+    }
+
+    /// Its state set, and its scan moved to `<state>/<folder>/<year>/` in the
+    /// letters' folder (`folder` "" for none, "CPAM" or "Health/CPAM": the
+    /// person's own folders): moved, never copied, so that no copy stays
+    /// behind (a copy across disks is removed once whole). A scan filed
+    /// already keeps its name; one from the inbox is named by its day,
+    /// sender and kind. A linked scan (`Letter::linked`) stays where it is:
+    /// its state alone changes.
+    pub fn file_into(&self, letter: &mut Letter, state: State, folder: &str) -> Result<(), String> {
+        let folder = folder_path(folder)?;
+        letter.state = state;
         if letter.linked {
             return Ok(());
         }
         let from = self.file_path(letter);
         let day = letter.reading.dated.or(letter.received).unwrap_or(Date::constant(2000, 1, 1));
-        let folder = self.docs.folder.join(day.year().to_string());
-        if from.starts_with(&folder) {
+        let mut target_dir = self.docs.folder.join(state.id());
+        for part in folder.split('/').filter(|p| !p.is_empty()) {
+            target_dir.push(part);
+        }
+        target_dir.push(day.year().to_string());
+        if from.parent() == Some(target_dir.as_path()) {
             return Ok(());
         }
-        crate::files::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        crate::files::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
         let extension = from.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-        let sender: String = crate::projects::new_id(&letter.reading.sender, &[]);
-        let base = format!("{day} {sender} {}", letter.reading.kind.id());
-        let target = std::iter::once(folder.join(format!("{base}{extension}"))).chain((2..1000).map(|n| folder.join(format!("{base} {n}{extension}")))).find(|p| !p.present()).ok_or("no free name")?;
-        crate::files::rename(&from, &target).or_else(|_| crate::files::copy(&from, &target).and_then(|_| crate::files::remove_file(&from))).map_err(|e| e.to_string())?;
+        let base = if self.filed(letter) {
+            from.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+        } else {
+            let sender: String = crate::projects::new_id(&letter.reading.sender, &[]);
+            format!("{day} {sender} {}", letter.reading.kind.id())
+        };
+        // Its siblings (a written letter's `x.md`, its signature `x.pdf.sig`) go with it, renamed alike.
+        // Taken only from a scan filed already: a source elsewhere (Downloads) keeps its neighbours.
+        let siblings = if self.filed(letter) { siblings_of(&from) } else { Vec::new() };
+        let named = |name: &str| target_dir.join(name);
+        let free = |base: &str| named(&format!("{base}{extension}")).present() || siblings.iter().any(|(_, rest)| named(&format!("{base}{rest}")).present());
+        let base = std::iter::once(base.clone()).chain((2..1000).map(|n| format!("{base} {n}"))).find(|b| !free(b)).ok_or("no free name")?;
+        let target = named(&format!("{base}{extension}"));
+        move_file(&from, &target)?;
+        let markdown = (!letter.markdown.is_empty()).then(|| self.docs.path_of(&letter.markdown));
+        for (sibling, rest) in &siblings {
+            let to = named(&format!("{base}{rest}"));
+            move_file(sibling, &to)?;
+            if markdown.as_deref() == Some(sibling.as_path()) {
+                letter.markdown = self.docs.named(&to);
+            }
+        }
         letter.file = self.docs.named(&target);
         Ok(())
+    }
+
+    /// Its scan's place inside the letters' folder, by parts; None for one
+    /// elsewhere (linked, or written by hand).
+    fn parts(&self, letter: &Letter) -> Option<Vec<String>> {
+        let path = self.file_path(letter);
+        let rest = path.strip_prefix(&self.docs.folder).ok()?;
+        Some(rest.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect())
+    }
+
+    /// Whether its scan lies under a state's folder already.
+    fn filed(&self, letter: &Letter) -> bool {
+        self.parts(letter).is_some_and(|parts| parts.len() > 1 && State::of(&parts[0]).is_some())
+    }
+
+    /// The person's own folders its scan is in, as `a/b`: the parts between
+    /// its state's folder and its year (or its name); "" for none.
+    pub fn folder_of(&self, letter: &Letter) -> String {
+        let Some(parts) = self.parts(letter).filter(|p| p.len() > 1 && State::of(&p[0]).is_some()) else { return String::new() };
+        let mut inside: Vec<&str> = parts[1..parts.len() - 1].iter().map(String::as_str).collect();
+        if inside.last().is_some_and(|p| is_year(p)) {
+            inside.pop();
+        }
+        inside.join("/")
+    }
+
+    /// The person's own folders, each as `a/b`, sorted: those on disk under
+    /// any state's folder (made in the window or by hand), and those the
+    /// letters are in; years are not folders of theirs.
+    pub fn folders(&self) -> Vec<String> {
+        fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut std::collections::BTreeSet<String>) {
+            if depth == 0 {
+                return;
+            }
+            let Ok(entries) = crate::files::read_dir(dir) else { return };
+            for entry in entries.filter_map(Result::ok) {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.starts_with('.') || is_year(&name) || !crate::files::is_dir(entry.path()) {
+                    continue;
+                }
+                let path = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+                walk(&entry.path(), &path, depth - 1, out);
+                out.insert(path);
+            }
+        }
+        let mut out = std::collections::BTreeSet::new();
+        for state in State::ALL {
+            walk(&self.docs.folder.join(state.id()), "", 4, &mut out);
+        }
+        out.extend(self.list.iter().map(|l| self.folder_of(l)).filter(|f| !f.is_empty()));
+        out.into_iter().collect()
+    }
+
+    /// A folder of the person's own made under a state's folder; its path as `a/b`.
+    pub fn make_folder(&self, state: State, folder: &str) -> Result<String, String> {
+        let folder = folder_path(folder)?;
+        if folder.is_empty() {
+            return Err("A folder needs a name.".into());
+        }
+        let mut dir = self.docs.folder.join(state.id());
+        for part in folder.split('/') {
+            dir.push(part);
+        }
+        crate::files::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        Ok(folder)
+    }
+
+    /// The scans still in the layout before the states (`<year>/…` right in
+    /// the letters' folder) filed under their state's folder, their names
+    /// and places below kept; one another device moved already (gone from
+    /// there, present at its new place) is only named again. Whether any
+    /// changed. Run under the list's lock, before a change (`try_change_at`).
+    pub fn migrate(&mut self) -> bool {
+        let mut changed = false;
+        let folder = self.docs.folder.clone();
+        for letter in self.list.iter_mut().filter(|l| !l.linked && !l.file.is_empty()) {
+            let path = self.docs.path_of(&letter.file);
+            let Ok(rest) = path.strip_prefix(&folder) else { continue };
+            let first = rest.components().next().map(|c| c.as_os_str().to_string_lossy().to_string()).unwrap_or_default();
+            if !is_year(&first) {
+                continue;
+            }
+            let target = folder.join(letter.state.id()).join(rest);
+            if path.present() && !target.present() {
+                let siblings = siblings_of(&path);
+                if target.parent().is_some_and(|p| crate::files::create_dir_all(p).is_err()) || move_file(&path, &target).is_err() {
+                    continue;
+                }
+                // Its siblings beside it, under the same names.
+                for (sibling, _) in siblings {
+                    if let (Some(name), Some(dir)) = (sibling.file_name(), target.parent()) {
+                        let _ = move_file(&sibling, &dir.join(name));
+                    }
+                }
+            } else if !target.present() {
+                continue;
+            }
+            if !letter.markdown.is_empty()
+                && let Ok(md) = self.docs.path_of(&letter.markdown).strip_prefix(&folder).map(Path::to_path_buf)
+                && md.components().next().is_some_and(|c| is_year(&c.as_os_str().to_string_lossy()))
+            {
+                letter.markdown = self.docs.named(&folder.join(letter.state.id()).join(md));
+            }
+            letter.file = self.docs.named(&target);
+            changed = true;
+        }
+        changed
     }
 
     /// Written whole, under the file's lock.
@@ -651,13 +886,78 @@ impl Letters {
             if let Some(tags) = crate::looks::tags_array(&l.tags) {
                 t["tags"] = toml_edit::value(tags);
             }
+            t["state"] = toml_edit::value(l.state.id());
+            if !l.markdown.is_empty() {
+                t["markdown"] = toml_edit::value(&l.markdown);
+            }
+            // What a newer Sioul wrote that this one does not know: as it was.
+            for (k, v) in &l.extra {
+                if let Ok(item) = format!("v = {v}").parse::<toml_edit::DocumentMut>()
+                    && let Some(value) = item.get("v")
+                {
+                    t[k.as_str()] = value.clone();
+                }
+            }
             list.push(t);
         }
+        doc.insert("version", toml_edit::value(VERSION));
         doc.insert("letter", toml_edit::Item::ArrayOfTables(list));
         let path = folder.join(MANIFEST);
         let temporary = folder.join(format!("{MANIFEST}.new"));
         crate::files::write_whole(&path, &temporary, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
     }
+}
+
+/// Whether a folder's name is a year ("2026"): the layout's own level, never a folder of the person's.
+fn is_year(name: &str) -> bool {
+    name.len() == 4 && name.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The state a scan's file names by its first folder (`received/2026/…`),
+/// for a letter whose table lost its `state` (an older Sioul wrote it back).
+fn state_in_file(file: &str) -> Option<State> {
+    let file = file.replace('\\', "/");
+    file.split('/').filter(|p| !p.is_empty()).take(2).find_map(State::of)
+}
+
+/// A folder of the person's own, as given ("CPAM", "Health / CPAM"):
+/// its parts trimmed, joined by `/`; refused when a part climbs out (".."),
+/// is hidden, is a year, or holds what a file name cannot.
+pub fn folder_path(text: &str) -> Result<String, String> {
+    let mut parts = Vec::new();
+    for part in text.split(['/', '\\']).map(str::trim).filter(|p| !p.is_empty()) {
+        if part.starts_with('.') || is_year(part) || part.chars().any(|c| c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|')) {
+            return Err(format!("“{part}” cannot name a folder of letters: no dot first, no year alone, none of : * ? \" < > |."));
+        }
+        parts.push(part.to_string());
+    }
+    Ok(parts.join("/"))
+}
+
+/// The files beside a letter's file that belong to it: its editable source
+/// and its signatures (`x.md`, `x.pdf.sig` beside `x.pdf`), each with what
+/// follows the stem (`.md`, `.pdf.sig`), so that they move and are renamed
+/// with it. Another letter's file (`x 2.pdf`, or `x.jpg` in the inbox) is not one.
+fn siblings_of(file: &Path) -> Vec<(PathBuf, String)> {
+    let (Some(dir), Some(name), Some(stem)) = (file.parent(), file.file_name().map(|n| n.to_string_lossy().to_string()), file.file_stem().map(|n| n.to_string_lossy().to_string())) else { return Vec::new() };
+    let Ok(entries) = crate::files::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<(PathBuf, String)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let other = e.file_name().to_string_lossy().to_string();
+            let rest = other.strip_prefix(&stem)?.to_string();
+            // Its source and its signatures only: a scan of the same name in another format is another letter.
+            (other != name && (rest == ".md" || (rest.starts_with('.') && rest.ends_with(".sig"))) && crate::files::is_file(e.path())).then(|| (e.path(), rest))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// A scan moved to `to`: renamed, else copied whole then removed, so that
+/// no copy stays behind.
+fn move_file(from: &Path, to: &Path) -> Result<(), String> {
+    crate::files::rename(from, to).or_else(|_| crate::files::copy(from, to).and_then(|_| crate::files::remove_file(from))).map_err(|e| e.to_string())
 }
 
 /// The project a letter belongs with: the one whose name's words it carries most.
@@ -760,7 +1060,7 @@ mod tests {
         let mut letter = Letter { id: "a1".into(), file: "letters/inbox/scan.pdf".into(), received: Some(day("2026-10-02")), status: "new".into(), ..Letter::default() };
         letter.reading = read("CAF\nExempleville, le 28 septembre 2026\nDécision. Voies et délais de recours : recours dans un délai de deux mois.", day("2026-10-02"));
         letters.file_away(&mut letter).unwrap();
-        assert_eq!(letter.file, "letters/2026/2026-09-28 caf decision.pdf");
+        assert_eq!(letter.file, "letters/received/2026/2026-09-28 caf decision.pdf");
         assert!(root.join(&letter.file).is_file() && !root.join("letters/inbox/scan.pdf").exists());
         letters.put(letter.clone());
         letters.save_text("a1", "the text").unwrap();
@@ -848,6 +1148,102 @@ mod tests {
         // As an older Sioul writes it back, without the id: read as before.
         std::fs::write(&file, String::from_utf8(before).unwrap().replace("task_elsewhere = \"g-17\"\n", "")).unwrap();
         assert_eq!(Letters::load(&root).unwrap().get("caf").unwrap().task_elsewhere, "");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// States and folders (format 2): a letter moved between states and
+    /// into a folder of the person's own moves its scan, no copy left
+    /// behind, its name kept; its folder read back from its place; a linked
+    /// scan never moves; folders made on disk are listed, years not.
+    #[test]
+    fn states_and_folders_move_the_scan() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-states-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("letters/inbox")).unwrap();
+        std::fs::write(root.join("letters/inbox/scan.pdf"), b"%PDF-1").unwrap();
+        let letters = Letters::load(&root).unwrap();
+        let mut letter = Letter { id: "c1".into(), file: "letters/inbox/scan.pdf".into(), received: Some(day("2027-03-04")), status: "new".into(), ..Letter::default() };
+        letter.reading.sender = "Town Hall".into();
+        letters.file_away(&mut letter).unwrap();
+        assert_eq!((letter.file.as_str(), letter.state), ("letters/received/2027/2027-03-04 town-hall other.pdf", State::Received));
+        letters.file_into(&mut letter, State::Sent, "Civic / Town Hall").unwrap();
+        assert_eq!(letter.file, "letters/sent/Civic/Town Hall/2027/2027-03-04 town-hall other.pdf");
+        assert_eq!(std::fs::read(root.join(&letter.file)).unwrap(), b"%PDF-1");
+        assert!(!root.join("letters/received/2027/2027-03-04 town-hall other.pdf").exists(), "no copy behind");
+        assert_eq!(letters.folder_of(&letter), "Civic/Town Hall");
+        letters.file_into(&mut letter, State::Draft, "").unwrap();
+        assert_eq!((letter.file.as_str(), letters.folder_of(&letter).as_str()), ("letters/draft/2027/2027-03-04 town-hall other.pdf", ""));
+        assert!(letters.file_into(&mut letter, State::Sent, "../out").is_err() && letters.file_into(&mut letter, State::Sent, "2025").is_err());
+        assert_eq!(letters.make_folder(State::Received, "Bank").unwrap(), "Bank");
+        let mut with = letters.clone();
+        with.list.push(letter.clone());
+        assert_eq!(with.folders(), ["Bank", "Civic", "Civic/Town Hall"]);
+        // Linked: its state alone changes.
+        let mut linked = Letter { id: "l".into(), file: "/elsewhere/x.pdf".into(), linked: true, ..Letter::default() };
+        letters.file_into(&mut linked, State::Sent, "Bank").unwrap();
+        assert_eq!((linked.file.as_str(), linked.state), ("/elsewhere/x.pdf", State::Sent));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The layout before the states: a list without `version` and `state`,
+    /// scans under `<year>/`, read as received, filed under `received/` at
+    /// the next change, names kept; a scan another device moved already is
+    /// only named again; `version = 2` and the states are written; a key
+    /// this version does not know is kept; a list an older Sioul wrote back
+    /// without the states reads each state from its scan's folder.
+    #[test]
+    fn the_older_layout_is_migrated() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("letters/2025")).unwrap();
+        std::fs::create_dir_all(root.join("letters/received/2024")).unwrap();
+        std::fs::write(root.join("letters/2025/a.pdf"), b"A").unwrap();
+        std::fs::write(root.join("letters/received/2024/b.pdf"), b"B").unwrap();
+        std::fs::create_dir_all(Letters::folder(&root)).unwrap();
+        let older = "[[letter]]\nid = \"a\"\nfile = \"letters/2025/a.pdf\"\nstatus = \"done\"\nkind = \"other\"\nfuture = { x = 1 }\n\n[[letter]]\nid = \"b\"\nfile = \"letters/2024/b.pdf\"\nstatus = \"done\"\nkind = \"other\"\n";
+        std::fs::write(Letters::folder(&root).join(MANIFEST), older).unwrap();
+        let before = Letters::load(&root).unwrap();
+        assert!(before.list.iter().all(|l| l.state == State::Received));
+        assert_eq!(before.file_path(before.get("b").unwrap()), root.join("letters/received/2024/b.pdf"), "found where another device filed it");
+        Letters::change(&root, |_| ()).unwrap();
+        let after = Letters::load(&root).unwrap();
+        assert_eq!(after.get("a").unwrap().file, "letters/received/2025/a.pdf");
+        assert_eq!(after.get("b").unwrap().file, "letters/received/2024/b.pdf");
+        assert!(root.join("letters/received/2025/a.pdf").is_file() && !root.join("letters/2025/a.pdf").exists());
+        let text = std::fs::read_to_string(Letters::folder(&root).join(MANIFEST)).unwrap();
+        assert!(text.contains("version = 2") && text.contains("state = \"received\"") && text.contains("future = { x = 1 }"), "{text}");
+        // An older Sioul wrote it back without the states: read from the folders.
+        std::fs::write(Letters::folder(&root).join(MANIFEST), "[[letter]]\nid = \"s\"\nfile = \"letters/sent/2026/s.pdf\"\nkind = \"other\"\n").unwrap();
+        assert_eq!(Letters::load(&root).unwrap().get("s").unwrap().state, State::Sent);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A written letter's files move together (the letters editor's
+    /// design): its `x.md` and `x.pdf.sig` follow `x.pdf` between states and
+    /// folders, renamed alike, its `markdown` named again; another letter's
+    /// file beside it stays. The `markdown` key is read and written back.
+    #[test]
+    fn a_written_letter_s_files_move_together() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-siblings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let draft = root.join("letters/draft/2026");
+        std::fs::create_dir_all(&draft).unwrap();
+        for (name, bytes) in [("answer.pdf", "pdf"), ("answer.md", "md"), ("answer.pdf.sig", "sig"), ("answer 2.pdf", "other")] {
+            std::fs::write(draft.join(name), bytes).unwrap();
+        }
+        let mut letters = Letters::load(&root).unwrap();
+        let mut letter = Letter { id: "w".into(), file: "letters/draft/2026/answer.pdf".into(), markdown: "letters/draft/2026/answer.md".into(), received: Some(day("2027-03-20")), state: State::Draft, ..Letter::default() };
+        letters.file_into(&mut letter, State::Sent, "Town Hall").unwrap();
+        let sent = root.join("letters/sent/Town Hall/2027");
+        assert_eq!((letter.file.as_str(), letter.markdown.as_str()), ("letters/sent/Town Hall/2027/answer.pdf", "letters/sent/Town Hall/2027/answer.md"));
+        assert_eq!(std::fs::read_to_string(sent.join("answer.md")).unwrap(), "md");
+        assert_eq!(std::fs::read_to_string(sent.join("answer.pdf.sig")).unwrap(), "sig");
+        assert!(!draft.join("answer.md").exists() && !draft.join("answer.pdf.sig").exists() && draft.join("answer 2.pdf").is_file(), "another letter's file stays");
+        letters.put(letter.clone());
+        letters.save().unwrap();
+        let text = std::fs::read_to_string(Letters::folder(&root).join(MANIFEST)).unwrap();
+        assert!(text.contains("markdown = \"letters/sent/Town Hall/2027/answer.md\""), "{text}");
+        assert_eq!(Letters::load(&root).unwrap().get("w").unwrap().markdown, letter.markdown);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

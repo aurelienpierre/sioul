@@ -30,6 +30,8 @@ ColumnLayout {
     signal settingsWanted
     // A letter acted on: the page reads the letters again.
     signal changed
+    // "Move…" on a card: the page asks where it goes (its state, a folder of the person's own).
+    signal moveWanted(var letter)
 
     // A scan chosen on this computer, copied into the folder (the New menu's
     // "A paper letter (scan)…" too); without a folder, where to choose one.
@@ -215,6 +217,12 @@ ColumnLayout {
                         flat: true
                         text: section.sioul.text("letters-tags")
                         onClicked: section.editTags(card.modelData)
+                    }
+                    Button {
+                        objectName: "letterMove"
+                        flat: true
+                        text: section.sioul.text("letters-move")
+                        onClicked: section.moveWanted(card.modelData)
                     }
                     // Whom it is for (docs/persons.md): its address block read, or chosen here.
                     Button {
