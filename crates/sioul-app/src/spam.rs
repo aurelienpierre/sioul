@@ -95,6 +95,55 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
         .count()
 }
 
+/// Forged mail just fetched into the inbox of `account` (`new`), moved into
+/// the account's folder for it once you chose one (`Account::forged_folder`;
+/// docs/porch.md, "Forged mail"), as your filter's moves go, through the
+/// move journal, and noted in this device's list of moves
+/// (`forged::Moves`). Nothing at an account's first sync, nor without a
+/// folder chosen, nor into a folder with another purpose. Returns how many moved.
+pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool) -> usize {
+    let Some(folder) = account.forged_folder.as_deref().filter(|f| !f.trim().is_empty()) else { return 0 };
+    if first || new.is_empty() {
+        return 0;
+    }
+    let folders = sioul_sync::mailbox::folders(&account.id);
+    if sioul_core::forged::refused(&folders, folder).is_some() {
+        return 0;
+    }
+    let config = crate::backend::load_config();
+    let known = porch::KnownSenders::load(&config.known_senders_path());
+    let senders = porch::Senders::load(&config);
+    let judged = porch::judge(new, &config.mail_sources(), None, &known, &senders, jiff::Timestamp::now().as_second());
+    let planned = sioul_core::forged::plan(&account.id, &account.maildir_path(), &folders, &judged);
+    if planned.is_empty() {
+        return 0;
+    }
+    let Ok(password) = sioul_sync::secret::password(account) else { return 0 };
+    let files: Vec<PathBuf> = planned.iter().map(|p| p.file.clone()).collect();
+    let ids: Vec<Option<String>> = files.iter().map(|f| sioul_core::maildir::read_one(f).and_then(|c| c.message_id)).collect();
+    match sioul_sync::mailbox::act_many(account, &password, &files, &[], &sioul_sync::mailbox::Action::Move(folder.to_string())) {
+        Ok(went) => {
+            let now = jiff::Timestamp::now().as_second();
+            let noted: Vec<sioul_core::forged::Moved> = went
+                .iter()
+                .filter_map(|(before, after)| {
+                    let at = files.iter().position(|f| f == before)?;
+                    Some(sioul_core::forged::Moved { at: now, account: account.id.clone(), from: planned[at].from.clone(), message_id: ids[at].clone(), file: after.clone() })
+                })
+                .collect();
+            let moves = sioul_core::forged::Moves { path: sioul_core::forged::Moves::default_path() };
+            if let Err(e) = moves.note(&noted) {
+                eprintln!("sioul: forged mail: {}: {e}", moves.path.display());
+            }
+            went.len()
+        }
+        Err(e) => {
+            eprintln!("sioul: forged mail: {}: {e:?}", account.id);
+            0
+        }
+    }
+}
+
 /// Among messages judged, those whose class you chose `action` for (move
 /// them into a Junk folder, or flag them where they are): among the filter's
 /// catches by its verdict, and not moved yet.

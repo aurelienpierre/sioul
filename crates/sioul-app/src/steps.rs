@@ -518,6 +518,8 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                         // other devices did and undid, before your spam filter moves anything.
                         exchanged.wait();
                         crate::arrivals::in_background(&report.new, report.first);
+                        // Forged mail into its folder once chosen (docs/porch.md, "Forged mail"), then what your spam filter moves.
+                        crate::spam::forged_after_fetch(account, &report.new, report.first);
                         crate::spam::after_fetch(account, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
