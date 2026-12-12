@@ -162,6 +162,21 @@ fn shop_route() -> Route {
     Route { from_addresses: vec!["shop@example.org".into()], subject_contains: vec!["New sale".into()], ..Route::default() }
 }
 
+/// A filter's tag before the subject never goes into the task a route makes
+/// of it (`subject::shown`): the route still matches the subject as it came.
+#[test]
+fn a_task_s_title_leaves_a_filter_s_tag_out() {
+    let shop = Shop::new("tagged-subject", shop_route());
+    let sale = shop.store("Shop <shop@example.org>", GENUINE, "***SPAM*** [New sale] Gift card 50 €", "2026-11-20");
+    let nobody = |_: &str| false;
+    let made = shop.arrive(std::slice::from_ref(&sale), &nobody, &LocalLinks::default()).made;
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0].title, "Gift card 50 €");
+    let text = std::fs::read_to_string(shop.list.dir.join(format!("{}.ics", made[0].uid))).unwrap();
+    assert!(!text.contains("SPAM"), "{text}");
+    let _ = std::fs::remove_dir_all(&shop.dir);
+}
+
 /// One task per message, as the route makes it: its title, its project,
 /// its date asked, its estimate, its supplies, where it came from; tied to
 /// its message as made; its UID from the project and the Message-ID, so that

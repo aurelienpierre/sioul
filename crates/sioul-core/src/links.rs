@@ -931,7 +931,9 @@ impl World<'_> {
             }
             Kind::Mail => {
                 if let Some(mail) = self.mail.get(&uri) {
-                    out.title = if mail.subject.trim().is_empty() { id.clone() } else { mail.subject.clone() };
+                    // Its subject shown, without a filter's tags before it (`subject::shown`).
+                    let subject = crate::subject::shown(&crate::words::current(), &mail.subject);
+                    out.title = if subject.trim().is_empty() { id.clone() } else { subject.to_string() };
                     out.detail = mail.from.clone();
                     out.when = (mail.date > 0).then_some(mail.date);
                     out.key = mail.path.display().to_string();

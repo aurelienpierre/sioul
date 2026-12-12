@@ -417,7 +417,8 @@ fn reply_for(here: &Here, rule: &Rule, judged: &Triaged, seen: &Seen) -> Result<
     let card = &judged.card;
     let tr = crate::i18n::Translator::new(here.config.language.as_deref().unwrap_or(&crate::i18n::system_language()));
     let text = reply_text(rule, here.config, card, &here.now, &tr);
-    let subject = reply_subject(&card.subject);
+    // Its "Re:" on the subject shown: an answer never carries a filter's tag (`subject::shown`).
+    let subject = reply_subject(crate::subject::shown(&crate::words::Words::of(here.config), &card.subject));
     let in_reply_to = card.message_id.as_deref().map(|id| format!("<{}>", id.trim().trim_start_matches('<').trim_end_matches('>')));
     let mut references: Vec<String> = card.headers.first("References").map(|r| r.split_whitespace().map(str::to_string).collect()).unwrap_or_default();
     if let Some(id) = &in_reply_to
@@ -475,7 +476,7 @@ pub fn reply_text(rule: &Rule, config: &Config, card: &crate::card::Card, now: &
     // A text that names a date Sioul does not know ({back} or {until} with no days off nor typed dates): Sioul's own, undated.
     let written = rule.then.with.get("text").and_then(Param::text).filter(|t| !t.trim().is_empty()).filter(|t| back.is_some() || !(t.contains("{back}") || t.contains("{until}")));
     let mut text = written.unwrap_or_else(|| tr.text(if back.is_some() { "rules-reply-default" } else { "rules-reply-default-undated" }, Some(&args)));
-    for (insert, value) in [("name", name), ("back", said(back)), ("until", said(until)), ("sender", card.from_name.clone().unwrap_or_default()), ("subject", card.subject.trim().to_string())] {
+    for (insert, value) in [("name", name), ("back", said(back)), ("until", said(until)), ("sender", card.from_name.clone().unwrap_or_default()), ("subject", crate::subject::shown(&crate::words::Words::of(config), &card.subject).trim().to_string())] {
         text = text.replace(&format!("{{{insert}}}"), &value);
     }
     text

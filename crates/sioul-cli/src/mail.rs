@@ -149,6 +149,7 @@ fn list(s: &Session, account: &str, folder: Option<&str>) -> Result<(), String> 
     };
     let mut cards = maildir::read_messages(&account.maildir_path().join(&chosen.local));
     cards.reverse();
+    let words = sioul_core::words::Words::of(&s.config);
     for card in cards {
         let path = card.path.clone().unwrap_or_default();
         let letters = maildir::flags_of(&path);
@@ -156,7 +157,7 @@ fn list(s: &Session, account: &str, folder: Option<&str>) -> Result<(), String> 
         let keywords = maildir::KEYWORDS.iter().filter(|(letter, _)| letters.contains(*letter)).map(|(_, name)| name.to_string());
         let flags = std::iter::once(letters.chars().filter(char::is_ascii_uppercase).collect::<String>()).chain(keywords).filter(|f| !f.is_empty()).collect::<Vec<_>>().join(" ");
         // Sender and subject as the mail wrote them, never a terminal's escape sequences.
-        println!("{} · {} · {} · [{flags}] · {}", crate::date(s, card.date), crate::one_line(card.sender()), crate::one_line(&card.subject), crate::one_line(&path.display().to_string()));
+        println!("{} · {} · {} · [{flags}] · {}", crate::date(s, card.date), crate::one_line(card.sender()), crate::one_line(sioul_core::subject::shown(&words, &card.subject)), crate::one_line(&path.display().to_string()));
     }
     Ok(())
 }

@@ -40,8 +40,11 @@ pub fn mark_in(text: &str) -> Option<&'static str> {
 /// from the agent, as where the password sits is not known. Then the numbers
 /// `text` hides. `words`: what the codes detector looks for, as the
 /// configuration makes it (`Words::of`), so that a code it finds in the
-/// window is hidden from the agent too.
+/// window is hidden from the agent too. The subject is the one the window
+/// shows, without the tags a filter on the way wrote before it
+/// (`subject::shown`): every subject an agent reads comes through here.
 pub fn message(words: &Words, subject: &str, body: &str) -> (String, String) {
+    let subject = crate::subject::shown(words, subject);
     let found = secrets(words, subject, body);
     if found.kinds.is_empty() {
         return (text(subject), text(body));

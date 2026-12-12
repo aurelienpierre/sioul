@@ -408,7 +408,9 @@ pub fn answer(original: &Path, kind: DraftKind, account: &str, own: &[String]) -
     } else {
         reply_to
     };
-    let subject = message.subject().unwrap_or("").to_string();
+    // The subject shown: an answer or a forward never carries a filter's tag (`subject::shown`).
+    let words = crate::words::current();
+    let subject = crate::subject::shown(&words, message.subject().unwrap_or("")).to_string();
     let message_id = message.message_id().map(str::to_string);
     let mut references: Vec<String> = message.references().as_text_list().map(|l| l.iter().map(|r| r.to_string()).collect()).unwrap_or_default();
     references.extend(message_id.clone());
@@ -417,10 +419,10 @@ pub fn answer(original: &Path, kind: DraftKind, account: &str, own: &[String]) -
     draft.original = Some(original.to_path_buf());
     match kind {
         DraftKind::Forward => {
-            draft.subject = prefixed(&subject, "Fwd:", &crate::words::current().replies.forward);
+            draft.subject = prefixed(&subject, "Fwd:", &words.replies.forward);
         }
         DraftKind::Reply | DraftKind::ReplyAll => {
-            draft.subject = prefixed(&subject, "Re:", &crate::words::current().replies.reply);
+            draft.subject = prefixed(&subject, "Re:", &words.replies.reply);
             draft.in_reply_to = message_id;
             draft.references = references;
             draft.to = to_answer.into_iter().filter(|e| address_of(e).is_none_or(|a| !mine(&a))).collect();
@@ -1432,6 +1434,30 @@ mod tests {
         assert_eq!(all.cc, vec!["Other <other@example.com>".to_string()]);
         let forward = answer(&path, DraftKind::Forward, "me", &own).unwrap();
         assert!(forward.to.is_empty() && forward.subject == "Fwd: The lease");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// An answer's "Re:" and a forward's "Fwd:" go on the subject shown: a
+    /// filter's tags before it never travel back to its sender.
+    #[test]
+    fn an_answer_never_carries_a_filter_s_tag() {
+        let dir = std::env::temp_dir().join(format!("sioul-compose-tagged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = original(&dir);
+        let raw = std::fs::read_to_string(&path).unwrap();
+        for (subject, reply, forward) in [
+            ("***SPAM*** The lease", "Re: The lease", "Fwd: The lease"),
+            ("***Potentiel-SPAM*** [SPAM] The lease", "Re: The lease", "Fwd: The lease"),
+            ("{Spam?} Re: The lease", "Re: The lease", "Fwd: Re: The lease"),
+            ("[EXTERNAL] The lease", "Re: [EXTERNAL] The lease", "Fwd: [EXTERNAL] The lease"),
+            ("The lease [SPAM]", "Re: The lease [SPAM]", "Fwd: The lease [SPAM]"),
+        ] {
+            std::fs::write(&path, raw.replace("Subject: The lease", &format!("Subject: {subject}"))).unwrap();
+            assert_eq!(answer(&path, DraftKind::Reply, "me", &[]).unwrap().subject, reply, "{subject}");
+            assert_eq!(answer(&path, DraftKind::Forward, "me", &[]).unwrap().subject, forward, "{subject}");
+            // The message itself keeps its subject as it came.
+            assert!(std::fs::read_to_string(&path).unwrap().contains(&format!("Subject: {subject}\r\n")));
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

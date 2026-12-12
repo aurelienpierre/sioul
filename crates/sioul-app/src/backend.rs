@@ -5929,7 +5929,7 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
         let world = World::load();
         // Set aside, a message's attachments are not opened.
         let judged = world.judge(&key).filter(|(_, t)| t.lane != porch::Lane::SetAside);
-        let subject = judged.as_ref().map(|(_, t)| t.card.subject.clone()).unwrap_or_default();
+        let subject = judged.as_ref().map(|(_, t)| sioul_core::subject::shown(&sioul_core::words::current(), &t.card.subject).to_string()).unwrap_or_default();
         let found = judged.and_then(|(path, _)| reading::attachment_from(&crypto::readable(&path)?, u32::try_from(index).ok()?));
         let Some((name, bytes)) = found else {
             set_status(&qt, tr().text("ui-attachments-closed", None));

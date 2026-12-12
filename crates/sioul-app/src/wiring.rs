@@ -572,9 +572,11 @@ pub(crate) fn view(shared: &Shared) -> String {
     let acts = Acts::read(&acts::folder());
     // The messages the history names, from the index the window already holds.
     if let Some(loaded) = crate::work::loaded_known(shared) {
+        let words = sioul_core::words::Words::of(&config);
         for act in &acts.all {
             if let Some(mail) = act.object.strip_prefix("mid:").and_then(|id| loaded.mail.get(id)) {
-                names.subjects.insert(act.object.clone(), mail.subject.clone());
+                // The subject shown, without a filter's tags before it (`subject::shown`).
+                names.subjects.insert(act.object.clone(), sioul_core::subject::shown(&words, &mail.subject).to_string());
             }
         }
     }
@@ -1833,6 +1835,7 @@ struct Start {
 fn candidates(shared: &Shared, own: &[String]) -> Vec<Start> {
     let (now, since) = (now(), now() - i64::from(DAYS) * 86_400);
     let zone = sioul_core::zone::current();
+    let words = sioul_core::words::current();
     let mut found: Vec<Start> = crate::work::loaded_known(shared)
         .map(|loaded| {
             loaded
@@ -1841,7 +1844,7 @@ fn candidates(shared: &Shared, own: &[String]) -> Vec<Start> {
                 .filter(|(_, m)| m.date >= since && m.date <= now + 86_400 && !own.contains(&m.address))
                 .map(|(_, m)| {
                     let day = jiff::Timestamp::from_second(m.date).map(|t| tr().day_month(t.to_zoned(zone.clone()).date())).unwrap_or_default();
-                    Start { key: m.path.to_string_lossy().into_owned(), subject: m.subject.clone(), from: m.from.clone(), day, date: m.date }
+                    Start { key: m.path.to_string_lossy().into_owned(), subject: sioul_core::subject::shown(&words, &m.subject).to_string(), from: m.from.clone(), day, date: m.date }
                 })
                 .collect()
         })

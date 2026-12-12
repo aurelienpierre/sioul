@@ -319,6 +319,20 @@ fn a_reply_says_it_is_automatic_and_threads() {
     assert_eq!(text, format!("Sam Example is away until {}; back {back}.", tr.day(jiff::civil::date(2027, 1, 3))));
 }
 
+/// An automatic reply's "Re:" and its {subject} are the subject shown: a
+/// filter's tags before it never go back to the sender (`subject::shown`).
+#[test]
+fn an_automatic_reply_never_carries_a_filter_s_tag() {
+    let config = config_off();
+    let tagged = judged(mail_about(1, "friend@friend.example", "***SPAM*** [SPAM] Dinner", ""), Lane::People);
+    let reply = plan_of(&config, &[], vec![reply_rule()], Acts::default(), &tagged).reply.unwrap();
+    assert_eq!(reply.subject, "Auto: Re: Dinner");
+    let written = rule("away", "auto-reply", &[("text", Param::Text("About {subject}.".into()))], from_has("@"));
+    let tr = crate::i18n::Translator::new("en");
+    assert_eq!(reply_text(&written, &config, &tagged.card, &noon(), &tr), "About Dinner.");
+    assert_eq!(tagged.card.subject, "***SPAM*** [SPAM] Dinner", "the message keeps it");
+}
+
 #[test]
 fn days_off_are_a_moment_of_the_clock() {
     assert!(moments_now(&config_off(), &noon()).contains(&"days-off"));

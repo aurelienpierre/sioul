@@ -84,7 +84,8 @@ impl Letter {
         Letter {
             key: key(t),
             sender: one_line(t.card.sender()),
-            subject: one_line(&t.card.subject),
+            // Without a filter's tags before it (`subject::shown`), in the configuration's words.
+            subject: one_line(crate::subject::shown(&crate::words::current(), &t.card.subject)),
             through: false,
             address: crate::mailfind::address_of_card(&t.card),
             notice: crate::notices::mail_id_of(&t.card),
@@ -654,6 +655,17 @@ mod tests {
         card.account = Some(account.to_string());
         card.path = Some(PathBuf::from(format!("/mail/{account}/new/1759400000.U1-{}.sioul", fnv(id) % 10_000)));
         crate::porch::triage(card, &ctx)
+    }
+
+    /// A notification names a message by the subject shown, without the tags
+    /// a filter on the way wrote before it (`subject::shown`).
+    #[test]
+    fn a_notification_names_the_subject_without_a_filter_s_tags() {
+        let senders = Senders::default();
+        let t = message("home", "Alice <alice@example.org>", "", "[SPAM] ***UNCHECKED*** Dinner on Saturday", "21@example.org", &senders, crate::config::Priority::default());
+        assert_eq!(Letter::of(&t).subject, "Dinner on Saturday");
+        let kept = message("home", "Alice <alice@example.org>", "", "Dinner [SPAM] on Saturday", "22@example.org", &senders, crate::config::Priority::default());
+        assert_eq!(Letter::of(&kept).subject, "Dinner [SPAM] on Saturday", "a tag further in is the sender's");
     }
 
     fn mode(time: Time, reason: Why) -> Mode {
