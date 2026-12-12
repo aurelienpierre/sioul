@@ -106,9 +106,10 @@ pub struct Project {
     #[serde(default)]
     pub area: Option<String>,
     /// Open to AI agents (`ai = true`): an agent connected with `sioul mcp`
-    /// reads its things and writes into it (`consent`, docs/ai.md). Every
-    /// project is closed until you open it: a file written before the field
-    /// existed opens none.
+    /// reads its things and writes into it (`consent`, docs/ai.md). A project
+    /// made since 0.5.2 is written open unless its form says otherwise
+    /// (`save_project`); absent still reads closed, so that a file written
+    /// before, or by an older Sioul, opens nothing it did not open.
     #[serde(default)]
     pub ai: bool,
     /// Its models of task (`[[project.model]]`): what a task made of a
@@ -384,7 +385,8 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         let mut doc = read_doc(file, true)?;
         let taken = ids_in(&doc);
         let id = if id.is_empty() { new_id(&edit.title, &taken) } else { id.to_string() };
-        if !taken.contains(&id) {
+        let new = !taken.contains(&id);
+        if new {
             let name = table_of(&doc, file);
             let list = doc.entry(name).or_insert(Item::ArrayOfTables(ArrayOfTables::new())).as_array_of_tables_mut().ok_or_else(|| fail(format!("`{name}` is not a list of tables")))?;
             let mut table = Table::new();
@@ -415,7 +417,9 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         } else {
             project.remove("rate");
         }
-        if let Some(open) = edit.ai {
+        // A new project opens to agents unless its form says otherwise (since
+        // 0.5.2); one written before keeps what its file says.
+        if let Some(open) = edit.ai.or(new.then_some(true)) {
             write_ai(project, open);
         }
         write_doc(file, &doc)?;
@@ -1384,7 +1388,8 @@ mod tests {
         assert!(!dir.join(FILE).exists());
         assert!(text.starts_with("# My cases") && !text.contains("[[project") && text.matches("[[case]]").count() == 2 && text.contains("[[case.route]]"), "{text}");
         let store = ProjectStore::load(&dir).unwrap();
-        assert_eq!(store.projects.iter().map(|p| (p.id.as_str(), p.ai, p.routes.len())).collect::<Vec<_>>(), [("taxes", true, 1), ("lease", false, 1)]);
+        // The lease, made now, opens to agents as every new project does (since 0.5.2).
+        assert_eq!(store.projects.iter().map(|p| (p.id.as_str(), p.ai, p.routes.len())).collect::<Vec<_>>(), [("taxes", true, 1), ("lease", true, 1)]);
         remove_project(&old, "lease").unwrap();
         assert!(ProjectStore::load(&dir).unwrap().get("lease").is_none());
         assert!(remove_project(&old, "lease").is_err());
@@ -1555,7 +1560,7 @@ mod tests {
     }
 
     #[test]
-    fn projects_are_closed_to_agents_until_opened() {
+    fn projects_are_closed_to_agents_until_opened_and_new_ones_open() {
         let dir = scratch("ai");
         let path = dir.join(FILE);
         // A file written before the field: every project closed.
@@ -1574,6 +1579,11 @@ mod tests {
         // Closed writes nothing: absent is closed.
         assert!(!std::fs::read_to_string(&path).unwrap().contains("ai ="));
         assert!(set_ai(&path, "nowhere", true).is_err());
+        // A project made now opens unless its form says otherwise.
+        let made = save_project(&path, "", &ProjectEdit { title: "Garden".into(), ..ProjectEdit::default() }).unwrap();
+        let shut = save_project(&path, "", &ProjectEdit { title: "Diary".into(), ai: Some(false), ..ProjectEdit::default() }).unwrap();
+        let store = ProjectStore::load(&dir).unwrap();
+        assert!(store.get(&made).unwrap().ai && !store.get(&shut).unwrap().ai && !store.get("taxes").unwrap().ai);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

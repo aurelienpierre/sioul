@@ -4,13 +4,14 @@
 //! Consent per project: what of yours an AI agent connected with `sioul mcp`
 //! may read, and write into (docs/ai.md, "Consent per project"; docs/mcp.md).
 //!
-//! **Every project is closed until you open it** (`ai = true` on its entry in
-//! `sioul-projects.toml`, `projects::set_ai`): the switch on its page, or in the
-//! form that makes it. The sharing carries the entry, so the choice
-//! holds on every device. **Things in no project** (the Porch's other mail,
-//! tasks of no project, general notes, the agenda, contacts, the phone's
-//! messages and calls, papers) follow one setting, `[mcp] outside_projects`,
-//! closed unless you open it.
+//! **Each project has its switch** (`ai = true` on its entry in
+//! `sioul-projects.toml`, `projects::set_ai`): on its page, or in the form
+//! that makes it, on for a new project since 0.5.2; an entry without it is
+//! closed. The sharing carries the entry, so the choice holds on every
+//! device. **Things in no project** (the Porch's other mail, tasks of no
+//! project, general notes, the agenda, contacts, the phone's messages and
+//! calls, papers, letters, budgets no project uses) follow one setting,
+//! `[mcp] outside_projects`, open unless you close it (since 0.5.2).
 //!
 //! A thing belongs to a project as the project's page gathers it
 //! (`project::view`): a task or an event by its project (REFID) or a tie; a
@@ -46,7 +47,7 @@ use std::sync::Arc;
 /// Which projects are open to agents, and which project each thing is in.
 #[derive(Debug, Clone, Default)]
 pub struct Consent {
-    /// Things in no project: closed to agents unless opened (`[mcp] outside_projects`).
+    /// Things in no project: open to agents unless closed (`[mcp] outside_projects`).
     pub outside: bool,
     /// Every project, by id: open or not.
     projects: BTreeMap<String, bool>,

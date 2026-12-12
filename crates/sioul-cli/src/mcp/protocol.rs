@@ -117,7 +117,10 @@ impl Server {
     fn session(&self) -> Result<Session, String> {
         let config = match Config::load(&self.config_path) {
             Ok(config) => config,
-            Err(_) if !self.config_path.present() => Config::default(),
+            // Absent alone is "none written yet": a sealed store not open (its key not had yet) is
+            // said, never read as Sioul's defaults, which would give the agent another person's
+            // Sioul (every setting at its default, things outside projects among them).
+            Err(_) if matches!(crate::files::try_exists(&self.config_path), Ok(false)) => Config::default(),
             Err(e) => return Err(format!("Sioul's configuration cannot be read; the person can mend it: {e}")),
         };
         sioul_core::words::set_current(sioul_core::words::Words::of(&config));
