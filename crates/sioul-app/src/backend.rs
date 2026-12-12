@@ -4354,6 +4354,12 @@ pub(crate) struct Shared {
     pub(crate) pim: Mutex<pim::PimState>,
     pub(crate) pim_generation: AtomicU64,
     pub(crate) pim_shown_generation: AtomicU64,
+    /// When the agenda, the contacts and the tasks were last asked to be made
+    /// again (`changes::Asked`): a change said before is shown already.
+    pub(crate) asked: crate::changes::Asked,
+    /// The tasks, events, contacts and notes written by a writer that made no
+    /// view again (a rule, an upkeep, the sync), gathered for one remake (`changes::settle`).
+    pub(crate) settle: Mutex<crate::changes::Settle>,
     /// The running syncs of contacts and calendars, by account.
     pub(crate) dav_watchers: Mutex<BTreeMap<String, Arc<Control>>>,
     /// The task and notes pages' choices.
@@ -4726,6 +4732,13 @@ pub(crate) struct Job {
     again: AtomicBool,
     /// Asked while Sioul was put away: done once it is back.
     deferred: AtomicBool,
+}
+
+impl Job {
+    /// Whether its work runs now: what it writes meanwhile, it shows itself (`changes::settle` waits for it).
+    pub(crate) fn busy(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
 }
 
 /// Sioul put away on a phone: the pages are not computed for nobody (Android

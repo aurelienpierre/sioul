@@ -57,6 +57,7 @@ impl Default for PimState {
 /// Computes the contacts on a thread and shows them; the agenda follows in
 /// its own job (`agenda::show_agenda`), from the same change.
 pub(crate) fn show_pim(qt: &QtThread, shared: &Arc<Shared>) {
+    shared.asked.pim_now();
     crate::agenda::show_agenda(qt, shared);
     let qt = qt.clone();
     crate::backend::coalesced(shared, |s| &s.pim_job, move |shared| {
@@ -74,6 +75,7 @@ pub(crate) fn show_pim(qt: &QtThread, shared: &Arc<Shared>) {
             }
             sioul.as_mut().set_contacts(QString::from(&contacts));
         });
+        shared.asked.pim_now();
     });
 }
 

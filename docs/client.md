@@ -612,12 +612,12 @@ Each kind of object says it changed from the one place that writes it (`sioul_co
 |---|---|---|---|
 | Persons | `Persons::save` | your people's row, a person's page, Agenda ⚙'s choosers, Papers, Letters (`persons_changed`) | the agenda (names in its filter) |
 | Agendas | `agendas::set_field` and its kin, `set_availability`; a calendar made, renamed, recoloured, removed or left (`vdir`); a server's new calendars (the sync) | Agenda ⚙, a person's page (`agendas_changed`) | by their writers |
-| Events and tasks | the vdir's one door (`vdir::counted`: every item written, stored or taken out) | — | by their writers (the agenda, Tasks, the Porch, cards) |
-| Contacts | the same door, an address book's items | — | by their writers (Contacts, the open card) |
+| Events and tasks | the vdir's one door (`vdir::counted`: every item written, stored or taken out) | — | by their writers (the agenda, Tasks, the Porch, cards); any other writer's, once settled (`changes::settle`) |
+| Contacts | the same door, an address book's items | — | by their writers (Contacts, the open card); any other writer's, once settled |
 | Papers | `Wallet::save` | Papers, a person's page (`papers_changed`) | the agenda (a paper's last day) |
 | Letters | `Letters::save` | Letters, the Porch, a person's page (`letters_changed`) | the agenda (a letter's dates) |
 | Money | the budget file's writers, `Bank::save`, `Contracts::save`, the movements' `Store::edit` | the bank's and the contracts' sections, a person's page (`money_changed`) | the agenda (payments, a contract's notice); Budgets and the Porch by their writers |
-| Notes | `notes::write` and the notes' moves, renames and folders | — | by their writers (Notes, what is related) |
+| Notes | `notes::write` and the notes' moves, renames and folders | — | by their writers (Notes, what is related); any other writer's, once settled |
 | Links | `LocalLinks::save` | what is related, Projects, Time, a person's page (`links_changed`) | what the pages read links from, read again |
 | Sites | the configuration's writer, when `[[site]]` changed | Sites, the Porch (`sites_changed`) | — |
 | Projects | the projects file's writer | Projects, Time (`projects_changed`) | what the pages read projects from, read again |
@@ -626,8 +626,11 @@ Each kind of object says it changed from the one place that writes it (`sioul_co
 
 - **From another device**: the sharing says each kind among the files it wrote (`changes::arrived_stores`), and makes the Rust-made views again as those kinds need: the agenda and contacts, the Porch, budgets and accounts, the tasks and the notes. An earlier version put back counts the same.
 - **From another program**: the command line and the agents' tools (`sioul`, `sioul mcp`) have no window to tell; each kind they change leaves a stamp, `$XDG_STATE_HOME/sioul/changes/<kind>`, which the window looks at every second while it shows (`changes::watch`) and takes as an arrival. A phone has no other program writing Sioul's files, and does not look. A file changed by hand, or by another application, is seen when its view is next read.
+- **From a writer in the window that is not the view's own** (a rule, an upkeep, the calendars' sync as it writes, Undo): events, tasks, contacts and notes signal nothing in the window, so their words are gathered (`changes::settle`). Once the burst is quiet for 250 ms, or after 2 s during a long sync, the Rust-made views they reach are made again: the agenda and contacts, or the tasks, notes and plan. A view asked again at or after the burst's last write (`changes::Asked`, marked by `pim::show_pim` and `work::show_work` as they are asked and as their job ends) already shows it, so a view's own writer is never followed by a second remake. A remake running meanwhile is waited for. One thread per burst, none at rest.
+- **The sharing's lists**: each list the sharing keeps (`share::LISTS`) says a kind when another device wrote it. The paper letters' list (`files/notes/letters/letters.toml`) said none before 12 December 2026.
 - Views read again while they show, and when they show again.
-- **Tests**: `changes::tests` in core (a writer's word heard on its thread, a stamp written again) and in the window (each kind reaches its views; the sharing's stores by kind; a stamp written again is an arrival); `persons::tests::an_agenda_s_role_finds_or_makes_its_person`; QML, `tst_changes.qml` (money, papers, persons and projects read again while shown, never while hidden), `tst_household.qml`, `tst_agendasetup.qml`.
+- **Next**: a change will carry its collection and item ids beside its kind (`changes::touched`), across processes in the stamps' folder, so that an open card reads again only when its own item changed and the views remake only what shows them. Mail and drafts get a kind of their own. Files changed by another program in the notes, calendars and contacts folders will be told by the same watcher as the stamps. Android will watch the stamps while an agent reaches the phone over USB.
+- **Tests**: `changes::tests` in core (a writer's word heard on its thread, a stamp written again) and in the window (each kind reaches its views; the sharing's stores by kind; a stamp written again is an arrival; `every_kind_from_every_source_reaches_a_view` walks every kind from the window, another program and another device, and every list the sharing keeps; `a_write_no_view_made_again_is_shown_once_settled`; `an_agent_s_task_edit_shows_in_the_open_view_within_a_second`); `persons::tests::an_agenda_s_role_finds_or_makes_its_person`; QML, `tst_changes.qml` (money, papers, persons and projects read again while shown, never while hidden), `tst_household.qml`, `tst_agendasetup.qml`.
 
 ### Where it stands
 | | |
