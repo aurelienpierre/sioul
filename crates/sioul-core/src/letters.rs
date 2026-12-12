@@ -118,7 +118,7 @@ pub const VERSION: i64 = 2;
 
 /// The keys a letter's table holds that this version reads; any other is
 /// kept as written (`Letter::extra`), never dropped.
-const KNOWN_KEYS: &[&str] = &["id", "file", "source", "sender", "why", "reference", "addressee", "case", "project", "status", "task", "task_elsewhere", "problem", "kind", "amount", "received", "dated", "deadline", "appointment", "time", "registered", "linked", "tags", "state"];
+const KNOWN_KEYS: &[&str] = &["id", "file", "source", "sender", "why", "reference", "addressee", "case", "project", "status", "task", "task_elsewhere", "problem", "kind", "amount", "received", "dated", "deadline", "appointment", "time", "registered", "linked", "tags", "state", "markdown"];
 
 /// Folded words, punctuation as spaces, padded: " avis d impot 2026 ".
 fn plain(text: &str) -> String {
@@ -477,6 +477,10 @@ pub struct Letter {
     /// The keys of its table this version does not know, each with its TOML
     /// value as written: kept, and written back as they were.
     pub extra: Vec<(String, String)>,
+    /// The editable source of a letter written in Sioul (`x.md` beside its
+    /// `x.pdf`), named as `file` is; "" for a scan. Written only when given;
+    /// it moves with the letter (`Letters::file_into`).
+    pub markdown: String,
 }
 
 impl Letter {
@@ -624,6 +628,7 @@ impl Letters {
                     linked: t.get("linked").and_then(toml::Value::as_bool).unwrap_or(false),
                     tags: crate::looks::tags_of(t.get("tags")),
                     state: State::of(&text_of(t, "state")).or_else(|| state_in_file(&text_of(t, "file"))).unwrap_or_default(),
+                    markdown: text_of(t, "markdown"),
                     extra: t.iter().filter(|(k, _)| !KNOWN_KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.to_string())).collect(),
                 })
             })
@@ -707,8 +712,21 @@ impl Letters {
             let sender: String = crate::projects::new_id(&letter.reading.sender, &[]);
             format!("{day} {sender} {}", letter.reading.kind.id())
         };
-        let target = std::iter::once(target_dir.join(format!("{base}{extension}"))).chain((2..1000).map(|n| target_dir.join(format!("{base} {n}{extension}")))).find(|p| !p.present()).ok_or("no free name")?;
+        // Its siblings (a written letter's `x.md`, its signature `x.pdf.sig`) go with it, renamed alike.
+        let siblings = siblings_of(&from);
+        let named = |name: &str| target_dir.join(name);
+        let free = |base: &str| named(&format!("{base}{extension}")).present() || siblings.iter().any(|(_, rest)| named(&format!("{base}{rest}")).present());
+        let base = std::iter::once(base.clone()).chain((2..1000).map(|n| format!("{base} {n}"))).find(|b| !free(b)).ok_or("no free name")?;
+        let target = named(&format!("{base}{extension}"));
         move_file(&from, &target)?;
+        let markdown = (!letter.markdown.is_empty()).then(|| self.docs.path_of(&letter.markdown));
+        for (sibling, rest) in &siblings {
+            let to = named(&format!("{base}{rest}"));
+            move_file(sibling, &to)?;
+            if markdown.as_deref() == Some(sibling.as_path()) {
+                letter.markdown = self.docs.named(&to);
+            }
+        }
         letter.file = self.docs.named(&target);
         Ok(())
     }
@@ -795,11 +813,24 @@ impl Letters {
             }
             let target = folder.join(letter.state.id()).join(rest);
             if path.present() && !target.present() {
+                let siblings = siblings_of(&path);
                 if target.parent().is_some_and(|p| crate::files::create_dir_all(p).is_err()) || move_file(&path, &target).is_err() {
                     continue;
                 }
+                // Its siblings beside it, under the same names.
+                for (sibling, _) in siblings {
+                    if let (Some(name), Some(dir)) = (sibling.file_name(), target.parent()) {
+                        let _ = move_file(&sibling, &dir.join(name));
+                    }
+                }
             } else if !target.present() {
                 continue;
+            }
+            if !letter.markdown.is_empty()
+                && let Ok(md) = self.docs.path_of(&letter.markdown).strip_prefix(&folder).map(Path::to_path_buf)
+                && md.components().next().is_some_and(|c| is_year(&c.as_os_str().to_string_lossy()))
+            {
+                letter.markdown = self.docs.named(&folder.join(letter.state.id()).join(md));
             }
             letter.file = self.docs.named(&target);
             changed = true;
@@ -855,6 +886,9 @@ impl Letters {
                 t["tags"] = toml_edit::value(tags);
             }
             t["state"] = toml_edit::value(l.state.id());
+            if !l.markdown.is_empty() {
+                t["markdown"] = toml_edit::value(&l.markdown);
+            }
             // What a newer Sioul wrote that this one does not know: as it was.
             for (k, v) in &l.extra {
                 if let Ok(item) = format!("v = {v}").parse::<toml_edit::DocumentMut>()
@@ -897,6 +931,26 @@ fn folder_path(text: &str) -> Result<String, String> {
         parts.push(part.to_string());
     }
     Ok(parts.join("/"))
+}
+
+/// The files beside a letter's file that belong to it: its editable source
+/// and its signatures (`x.md`, `x.pdf.sig` beside `x.pdf`), each with what
+/// follows the stem (`.md`, `.pdf.sig`), so that they move and are renamed
+/// with it. Another letter's file (`x 2.pdf`, or `x.jpg` in the inbox) is not one.
+fn siblings_of(file: &Path) -> Vec<(PathBuf, String)> {
+    let (Some(dir), Some(name), Some(stem)) = (file.parent(), file.file_name().map(|n| n.to_string_lossy().to_string()), file.file_stem().map(|n| n.to_string_lossy().to_string())) else { return Vec::new() };
+    let Ok(entries) = crate::files::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<(PathBuf, String)> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let other = e.file_name().to_string_lossy().to_string();
+            let rest = other.strip_prefix(&stem)?.to_string();
+            // Its source and its signatures only: a scan of the same name in another format is another letter.
+            (other != name && (rest == ".md" || (rest.starts_with('.') && rest.ends_with(".sig"))) && crate::files::is_file(e.path())).then(|| (e.path(), rest))
+        })
+        .collect();
+    out.sort();
+    out
 }
 
 /// A scan moved to `to`: renamed, else copied whole then removed, so that
@@ -1160,6 +1214,35 @@ mod tests {
         // An older Sioul wrote it back without the states: read from the folders.
         std::fs::write(Letters::folder(&root).join(MANIFEST), "[[letter]]\nid = \"s\"\nfile = \"letters/sent/2026/s.pdf\"\nkind = \"other\"\n").unwrap();
         assert_eq!(Letters::load(&root).unwrap().get("s").unwrap().state, State::Sent);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A written letter's files move together (the letters editor's
+    /// design): its `x.md` and `x.pdf.sig` follow `x.pdf` between states and
+    /// folders, renamed alike, its `markdown` named again; another letter's
+    /// file beside it stays. The `markdown` key is read and written back.
+    #[test]
+    fn a_written_letter_s_files_move_together() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-siblings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let draft = root.join("letters/draft/2026");
+        std::fs::create_dir_all(&draft).unwrap();
+        for (name, bytes) in [("answer.pdf", "pdf"), ("answer.md", "md"), ("answer.pdf.sig", "sig"), ("answer 2.pdf", "other")] {
+            std::fs::write(draft.join(name), bytes).unwrap();
+        }
+        let mut letters = Letters::load(&root).unwrap();
+        let mut letter = Letter { id: "w".into(), file: "letters/draft/2026/answer.pdf".into(), markdown: "letters/draft/2026/answer.md".into(), received: Some(day("2026-12-12")), state: State::Draft, ..Letter::default() };
+        letters.file_into(&mut letter, State::Sent, "CPAM").unwrap();
+        let sent = root.join("letters/sent/CPAM/2026");
+        assert_eq!((letter.file.as_str(), letter.markdown.as_str()), ("letters/sent/CPAM/2026/answer.pdf", "letters/sent/CPAM/2026/answer.md"));
+        assert_eq!(std::fs::read_to_string(sent.join("answer.md")).unwrap(), "md");
+        assert_eq!(std::fs::read_to_string(sent.join("answer.pdf.sig")).unwrap(), "sig");
+        assert!(!draft.join("answer.md").exists() && !draft.join("answer.pdf.sig").exists() && draft.join("answer 2.pdf").is_file(), "another letter's file stays");
+        letters.put(letter.clone());
+        letters.save().unwrap();
+        let text = std::fs::read_to_string(Letters::folder(&root).join(MANIFEST)).unwrap();
+        assert!(text.contains("markdown = \"letters/sent/CPAM/2026/answer.md\""), "{text}");
+        assert_eq!(Letters::load(&root).unwrap().get("w").unwrap().markdown, letter.markdown);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
