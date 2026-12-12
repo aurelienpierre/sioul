@@ -1030,7 +1030,7 @@ fn merge(into: &mut serde_json::Value, from: serde_json::Value) {
 
 /// The numbers' country, for numbers written without one.
 fn region(config: &Config) -> Option<&'static sioul_core::phones::Region> {
-    sioul_core::phones::chosen(config.contacts.region.as_deref(), &tr().text("qt-locale", None))
+    sioul_core::phones::chosen(sioul_core::persons::region_of(config.contacts.region.as_deref(), &sioul_core::persons::here()).as_deref(), &tr().text("qt-locale", None))
 }
 
 /// The tab's own part, as JSON: what this device can do (the layer's line

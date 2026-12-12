@@ -145,6 +145,12 @@ pub(crate) fn run(s: &Session, command: Option<InvoicesCommand>) -> Result<(), S
     }
 }
 
+/// The invoices' settings with what they leave unsaid taken from your own
+/// page (`life::with_household`, docs/persons.md, "Defaults").
+fn settings(s: &Session) -> sioul_core::config::InvoiceSettings {
+    life::with_household(&s.config.invoice, &sioul_core::persons::here().me())
+}
+
 fn today() -> Date {
     sioul_core::zone::now().date()
 }
@@ -258,7 +264,7 @@ fn show(s: &Session, number: &str) -> Result<(), String> {
     let profiled = sioul_core::clients::resolve(&found.client_ref, &clients, &loaded.contacts).1.is_some();
     if found.number.is_empty() {
         life::refresh_client(&mut found, &clients, &loaded.contacts);
-        life::refresh(&mut found, &s.config.invoice, today());
+        life::refresh(&mut found, &settings(s), today());
     }
     let kind = if found.client.kind == "business" && !profiled && found.kind != Kind::CreditNote { s.tr.text("invoice-client-kind-unsaid", None) } else { s.tr.text(&format!("invoice-client-kind-{}", found.client.kind), None) };
     println!("  {} ({kind})", one_line(&found.client.name.replace('\n', ", ")));
@@ -280,7 +286,7 @@ fn show(s: &Session, number: &str) -> Result<(), String> {
         println!("  {}", s.say("invoice-cli-payment", &[("date", p.date.clone()), ("amount", s.tr.money_in(Money(p.amount), &found.currency)), ("means", p.means.clone())]));
     }
     if found.number.is_empty() {
-        for check in life::checks(&found, &s.config.invoice, today(), &all) {
+        for check in life::checks(&found, &settings(s), today(), &all) {
             println!("  {} {}", if check.required { "✗" } else { "·" }, check.text);
         }
     }
@@ -325,11 +331,11 @@ fn draft(s: &Session, id: &str) -> Result<(), String> {
     let loaded = sioul_core::links::Loaded::read(&s.config);
     let entries = sioul_core::timereport::entries(&sioul_core::timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
     let clients = sioul_core::clients::Clients::load(&root).unwrap_or_default();
-    let blank = life::for_client(&s.config.invoice, project.client.as_deref().unwrap_or(""), &clients, &loaded.contacts, s.tr.language(), today());
+    let blank = life::for_client(&settings(s), project.client.as_deref().unwrap_or(""), &clients, &loaded.contacts, s.tr.language(), today());
     let records = invoice::all_in(&invoice::folder());
     // Never time a draft holds already, nor time taken out of one of the project's drafts (the second review of phase 3, R15).
     let entries = life::untaken(entries, &invoice::drafts_in(&invoice::folder()), &project.id);
-    let made = life::from_time(&entries, &project, blank, &records, &s.config.invoice, today()).ok_or_else(|| s.tr.text("invoice-nothing", None))?;
+    let made = life::from_time(&entries, &project, blank, &records, &settings(s), today()).ok_or_else(|| s.tr.text("invoice-nothing", None))?;
     let saved = invoice::save_draft(&invoice::folder(), &made)?;
     println!("{}", s.say("invoice-cli-drafted", &[("id", saved.draft.clone())]));
     show(s, &saved.draft)
@@ -406,14 +412,14 @@ fn issue(s: &Session, id: &str) -> Result<(), String> {
     let steps = life::Steps { time: None, ledger: ledger.as_deref().map(|l| (l, budget.as_str())), clients: Some((&clients, &loaded.contacts)) };
     // Read and issued in one step: the revision is the one just read (R6).
     let revision = invoice::draft_revision(&folder, id);
-    let issued = life::issue_as_read(&folder, id, &revision, &s.config.invoice, today(), &numbering, &steps, &s.tr).map_err(|e| match e {
+    let issued = life::issue_as_read(&folder, id, &revision, &settings(s), today(), &numbering, &steps, &s.tr).map_err(|e| match e {
         life::NotIssued::Moved(why) | life::NotIssued::Refused(why) => why,
     })?;
     claim_numbers(sharing, &numbering.device);
     println!("{}", s.say("invoice-cli-issued", &[("number", issued.number.clone()), ("amount", s.tr.money_in(issued.total(), &issued.currency))]));
     // What the issue found to say (a file set aside), and the checks' notes (no Factur-X data, an IBAN whose key fails…).
     let records = invoice::all_in(&folder);
-    for note in issued.said.iter().cloned().chain(life::checks(&issued, &s.config.invoice, today(), &records).into_iter().filter(|c| !c.required).map(|c| c.text)) {
+    for note in issued.said.iter().cloned().chain(life::checks(&issued, &settings(s), today(), &records).into_iter().filter(|c| !c.required).map(|c| c.text)) {
         println!("  · {note}");
     }
     // Issued all the same when its copy cannot be written: said, and Print again later.
@@ -434,7 +440,7 @@ fn credit(s: &Session, number: &str, lines: &[usize]) -> Result<(), String> {
     let chosen: Vec<usize> = lines.iter().filter(|n| **n >= 1 && **n <= found.lines.len()).map(|n| n - 1).collect();
     let loaded = sioul_core::links::Loaded::read(&s.config);
     let entries = sioul_core::timereport::entries(&sioul_core::timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
-    let made = life::credit(&found, if lines.is_empty() { None } else { Some(&chosen) }, &entries, &s.config.invoice, today());
+    let made = life::credit(&found, if lines.is_empty() { None } else { Some(&chosen) }, &entries, &settings(s), today());
     let saved = invoice::save_draft(&folder, &made)?;
     println!("{}", s.say("invoice-cli-drafted", &[("id", saved.draft.clone())]));
     show(s, &saved.draft)

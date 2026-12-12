@@ -174,6 +174,7 @@ ColumnLayout {
             const household = JSON.parse(form.sioul.household() || "{}")
             const dialog = personForm.now()
             dialog.relations = household.relations || []
+            dialog.labels = household.labels || dialog.labels
             dialog.children = (household.persons || []).filter(p => p.relation === "child").map(p => ({ id: p.id, name: p.name }))
             dialog.begin("", "", relation, [])
         }

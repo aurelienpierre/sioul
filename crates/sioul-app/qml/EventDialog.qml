@@ -62,7 +62,7 @@ SafeDialog {
     // A suggestion chosen: its words in the place, its point kept on this device, and
     // written into the event (its GEO) when the event is yours to write.
     function choosePlace(suggestion) {
-        place.text = suggestion.label
+        place.text = suggestion.value || suggestion.label
         dialog.suggestions = []
         if (suggestion.lat === undefined)
             return
@@ -975,7 +975,7 @@ SafeDialog {
                         }
                         if (typed.length >= 3 && dialog.suggestSaid === "" && dialog.sioul.suggestsAddresses() && dialog.sioul.firstTime("suggest"))
                             dialog.suggestSaid = dialog.sioul.textWith("suggest-said", "service", dialog.sioul.addressService())
-                        dialog.sioul.suggestAddresses(typed)
+                        dialog.sioul.suggestAddresses(typed, dialog.savedInto)
                     }
                 }
                 Connections {
@@ -986,6 +986,10 @@ SafeDialog {
                             return
                         const read = JSON.parse(suggested || "{}")
                         const out = []
+                        // Your places first, then the agenda's person's (a child's school): their words shown, their address taken.
+                        for (const mine of read.mine || [])
+                            if (!out.some(o => (o.value || o.label).toLowerCase() === mine.value.toLowerCase()))
+                                out.push({ label: mine.label, value: mine.value, mine: true })
                         for (const label of read.used || [])
                             if (!out.some(o => o.label.toLowerCase() === label.toLowerCase()))
                                 out.push({ label: label })
@@ -1014,7 +1018,7 @@ SafeDialog {
                     highlighted: suggestion.index === dialog.suggestionAt
                     Layout.fillWidth: true
                     text: dialog.theme.plain(suggestion.modelData.label)
-                    icon.name: suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
+                    icon.name: suggestion.modelData.mine ? "go-home" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
                     onClicked: dialog.choosePlace(suggestion.modelData)
                 }
             }

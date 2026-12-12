@@ -1391,6 +1391,71 @@ fn the_persons_store_waits_for_a_device_that_has_it() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Format 3 of the persons' store (docs/persons.md): your own `[me]` and
+/// your people's phones, e-mail addresses and places travel entry by entry,
+/// a phone added on each device both kept, a city corrected on one and a
+/// label on the other both kept; a person removed on one device ("Remove…")
+/// is removed on the other, their name among those that are no person
+/// there too. (The data-driven harness of the sync audit had not landed:
+/// this is a two-device test of its own.)
+#[test]
+fn your_details_and_a_removal_travel_entry_by_entry() {
+    use sioul_core::persons::{ME, Persons};
+    let base = scratch("persons-profile");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    for c in [&desk, &phone] {
+        entry(c, &folder, &key, |e| {
+            e.start(now / 1000);
+            e.persons = PERSONS_SHARED;
+        });
+    }
+    let start = "format = 3\n\n[me]\nname = \"Camille\"\nagents = true\n\n[me.places.home1]\nlabel = \"home\"\nlines = [\"1 rue de l'Exemple\"]\npostcode = \"75011\"\ncity = \"Pari\"\ncountry = \"FR\"\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n\n[person.p-tom]\nname = \"Tom\"\nrelation = \"child\"\nagents = false\n";
+    desk.write(PERSONS, start);
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    let read = |c: &Computer| Persons::read(&c.path(PERSONS)).unwrap();
+    assert_eq!(read(&phone).me().place("home").map(|p| p.city.clone()).as_deref(), Some("Pari"), "{}", phone.read(PERSONS));
+    // Apart, in the same exchanges: a phone added on each, the city corrected on the desk, the label on the phone.
+    let mut on_desk = read(&desk);
+    on_desk.me.phones.insert("ph-desk".into(), sioul_core::persons::Reach { label: "work".into(), value: "+33 1 00 00 00 02".into(), ..Default::default() });
+    on_desk.me.places.get_mut("home1").unwrap().city = "Paris".into();
+    on_desk.me.places.get_mut("home1").unwrap().state = "IDF".into();
+    on_desk.save(&desk.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    on_phone.me.phones.insert("ph-phone".into(), sioul_core::persons::Reach { label: "mobile".into(), value: "+33 6 00 00 00 01".into(), order: 1, ..Default::default() });
+    on_phone.me.places.get_mut("home1").unwrap().label = "Home in Paris".into();
+    on_phone.me.places.get_mut("home1").unwrap().name = "Résidence Exemple".into();
+    on_phone.get_mut("p-lea").unwrap().places.insert("school1".into(), sioul_core::persons::Place { label: "school".into(), city: "Paris".into(), ..Default::default() });
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    let (desk_now, phone_now) = (read(&desk), read(&phone));
+    assert_eq!(desk_now.me(), phone_now.me(), "the same you on both: {}\n{}", desk.read(PERSONS), phone.read(PERSONS));
+    let me = phone_now.me();
+    assert_eq!(me.phones.len(), 2, "both phones kept: {}", phone.read(PERSONS));
+    let home = me.places.get("home1").unwrap();
+    assert_eq!((home.city.as_str(), home.label.as_str()), ("Paris", "Home in Paris"), "both fields kept: {}", phone.read(PERSONS));
+    assert_eq!((home.state.as_str(), home.name.as_str()), ("IDF", "Résidence Exemple"), "a place's state and name too: {}", phone.read(PERSONS));
+    assert!(desk_now.get("p-lea").unwrap().place("school").is_some(), "Léa's school on the desk: {}", desk.read(PERSONS));
+    assert_eq!(me.id, ME);
+    // Tom removed on the desk: gone on the phone too, and never made again from an old text there.
+    sioul_core::persons::change(&desk.path(PERSONS), |p| p.take_out("p-tom")).unwrap();
+    rounds(&mut now);
+    let phone_now = read(&phone);
+    assert!(phone_now.get("p-tom").is_none() && phone_now.get("p-lea").is_some(), "{}", phone.read(PERSONS));
+    assert!(phone_now.not_a_person("Tom"), "{}", phone.read(PERSONS));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Your word on topics (`state/topics/labels/<device>.jsonl`) beside a phone
 /// whose entry does not say it has the store, as an older Sioul's never
 /// does: kept on the desk; once the phone says so, the next exchanges bring

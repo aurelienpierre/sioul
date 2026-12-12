@@ -68,7 +68,7 @@ pub fn papers(s: &Session, _args: &Args) -> Result<Answer, String> {
     // A paper is in no project unless tied to one; a closed person's, and the health papers of one whose health is not open, are kept (`access::of`).
     let shown: Vec<&papers::Paper> = wallet.papers.iter().filter(|p| consent.allows(&links::paper_uri(&p.id))).collect();
     // Whom each is for, by address: the persons opened to agents, and you (`sioul:person/me`).
-    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let own = sioul_core::persons::own_names(&s.config, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()));
     let persons = sioul_core::persons::Persons::as_read(&sioul_core::persons::Persons::default_path(), &s.config.agenda.calendars, &wallet.papers, &own);
     let closed = before - shown.len();
     let mut lines = Vec::new();
@@ -107,7 +107,7 @@ pub fn papers(s: &Session, _args: &Args) -> Result<Answer, String> {
 pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
     use sioul_core::persons::{self, Persons, Relation};
     let (consent, loaded) = consent(s);
-    let own: Vec<String> = s.config.every_account().filter_map(|a| a.name.clone()).collect();
+    let own = sioul_core::persons::own_names(&s.config, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()));
     let root = s.config.records_root();
     let wallet = root.as_deref().and_then(|r| papers::Wallet::load(r).ok()).map(|w| w.papers).unwrap_or_default();
     let store = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &wallet, &own);

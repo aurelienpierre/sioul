@@ -279,12 +279,13 @@ impl Clock {
 }
 
 /// The country of numbers written without one: the contacts' setting, else
-/// the system's locale, else Sioul's language's (`phones::chosen`).
+/// your home's country (`persons::region_of`), else the system's locale,
+/// else Sioul's language's (`phones::chosen`).
 pub fn region(config: &Config) -> Option<&'static crate::phones::Region> {
     let language = config.language.clone().unwrap_or_else(crate::i18n::system_language);
     // As each language's `qt-locale` says (sioul.ftl): read without loading its sentences.
     let locale = if language.to_ascii_lowercase().starts_with("fr") { "fr_FR" } else { "en_GB" };
-    crate::phones::chosen(config.contacts.region.as_deref(), locale)
+    crate::phones::chosen(crate::persons::region_of(config.contacts.region.as_deref(), &crate::persons::here()).as_deref(), locale)
 }
 
 #[cfg(test)]

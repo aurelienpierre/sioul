@@ -9355,6 +9355,8 @@ agent-rule-added = An AI agent added a rule; it stays off until you turn it on i
 agent-rule-changed = An AI agent changed a rule; it stays off until you turn it on in Rules: { $rule }
 agent-rule-off = An AI agent turned a rule off: { $rule }
 agent-project-state = An AI agent marked the project “{ $project }” as { $state }.
+agent-profile-changed = An AI agent changed { $who }, as you asked.
+agent-profile-yours = your details
 rules-by-agent = An AI agent wrote this rule: it acts only on projects open to agents, and stops when they close.
 rules-agent-reach = An AI agent's rule never changes what reaches you (mail marked, moved or hidden, calls, do-not-disturb, pauses).
 rules-agent-unheld = An AI agent's rule needs a condition “project is …” that every other condition joins, so that it acts only on projects open to agents.
@@ -9568,7 +9570,7 @@ person-reaches-untied = Sioul cannot recognise { $name }'s mail, calls or messag
 person-card-sheet = How this contact reaches you
 person-card-of = linked to { $name }
 person-agents = Open to AI agents
-person-agents-help = An agent you connect with sioul mcp then sees their name, their relation and what is tied to them, never their date of birth or their cards; their health only with the switch below. What it reads goes to its model's provider.
+person-agents-help = An agent you connect with sioul mcp then sees their name, their relation, their phones, e-mail addresses, places and date of birth, and what is tied to them, never their cards; their health only with the switch below. What it reads goes to its model's provider.
 person-agents-health = Health reaches AI agents
 person-agents-health-help = Their health papers, and the health and dentist appointments of their agendas, then reach the agents you opened them to. Turn it on when an agent helps you plan their care; it stays off until you do, and no agent can turn it on.
 person-help = A person is who papers and agendas are for. Their record stays on your own devices, sealed when they share, and is never written into a contact card or sent to a server.
@@ -9609,6 +9611,80 @@ person-ended = Ended on { $date }.
 person-same-as = Same as…
 person-not-a-person = This is not a person
 person-make = Make a person of “{ $name }”
+person-label-place-home = Home
+person-label-place-work = Work
+person-label-place-school = School
+person-label-place-other = Other
+person-label-phone-mobile = Mobile
+person-label-phone-home = Home
+person-label-phone-work = Work
+person-label-phone-other = Other
+person-label-email-personal = Personal
+person-label-email-work = Work
+person-label-email-school = School
+person-label-email-other = Other
+person-section-names = Names
+person-section-phones = Phones
+person-section-emails = E-mail addresses
+person-section-places = Places
+person-usual-name = The name they go by
+person-usual-name-hint = For letters and mail; empty, as papers write it
+person-my-name = Your first name
+person-me-title = Your details
+person-label = Label
+person-label-hint = Home, work, or a word of your own
+person-add-phone = Add a phone
+person-add-email = Add an e-mail address
+person-add-place = Add a place
+person-place-street = Street, on lines
+person-place-postcode = Postcode
+person-place-city = City
+person-place-name = Its name, if it has one: Office, a school's name
+person-place-state = State
+person-place-country = Country
+person-row-take-out = Take this line out
+person-fill-from-card = Fill from the card
+person-fill-none = The linked cards give no phone, e-mail address or postal address.
+person-defaults-help = Your details fill in letters, invoices, the From of your mail, the places of your events and the forms an agent fills. Change them here; nothing is sent anywhere.
+person-more = More
+person-remove = Remove…
+person-remove-title = Remove { $name }
+person-remove-points = What points at { $name } now:
+person-remove-papers = { $n ->
+    [one] one paper
+   *[other] { $n } papers
+}
+person-remove-letters = { $n ->
+    [one] one letter
+   *[other] { $n } letters
+}
+person-remove-budgets = { $n ->
+    [one] one budget
+   *[other] { $n } budgets
+}
+person-remove-sites = { $n ->
+    [one] one site you open for them
+   *[other] { $n } sites you open for them
+}
+person-remove-agendas = { $n ->
+    [one] one agenda
+   *[other] { $n } agendas
+}
+person-remove-links = { $n ->
+    [one] one tie
+   *[other] { $n } ties
+}
+person-remove-nothing = Nothing points at { $name }.
+person-remove-to-me = Make their papers, letters, sites and ties yours
+person-remove-to-nobody = Leave them with no one: the papers keep the name as written
+person-remove-stays = Their budgets stay, for nobody, which makes them yours. Their agendas stay, under the name they have. Their contact cards stay in your address book. Their switches for AI agents go with them.
+person-remove-do = Remove { $name }
+person-removed = { $name } is no longer among your people.
+person-removed-to-me = { $name } is no longer among your people; what was theirs is yours now.
+person-undo = Undo
+person-undo-gone = There is nothing left to undo.
+person-undo-changed = Something changed since, here or on another device, so nothing was put back.
+person-me-stays = You stay: your own page can be changed, never removed.
 letter-for = For { $names }
 letters-for = For…
 letters-tags = Tags…

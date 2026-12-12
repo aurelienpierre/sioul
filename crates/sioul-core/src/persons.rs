@@ -70,8 +70,9 @@ use std::path::{Path, PathBuf};
 
 /// The store's file, in Sioul's data folder.
 pub const FILE: &str = "persons.toml";
-/// The store's format.
-pub const FORMAT: u32 = 2;
+/// The store's format: 3 since 12 December 2026 (names, phones, e-mails
+/// and places on every person, and yours in `[me]`).
+pub const FORMAT: u32 = 3;
 /// What `names_read` says once old texts were read on this device.
 pub const NAMES_READ: u32 = 1;
 /// What `circle_told` says once the notice that your people have a line of
@@ -179,6 +180,21 @@ pub struct Person {
     /// said once, on every device (`handover`).
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub handed: u8,
+    /// The name they go by, for letters and mail (format 3): a name of use,
+    /// a chosen name; empty, their full name (`written_name`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub usual_name: String,
+    /// Their phones (format 3), each a table named by its id, so that two
+    /// devices adding one each keep both (`[person.<id>.phones.<id>]`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub phones: BTreeMap<String, Reach>,
+    /// Their e-mail addresses (format 3), as their phones.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub emails: BTreeMap<String, Reach>,
+    /// Their places (format 3): home, work, school or a label of your own,
+    /// each a postal address in its country's fields, as their phones.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub places: BTreeMap<String, Place>,
     /// What a later version writes here, kept as it is: written back
     /// unchanged, so that this device never sends another version's person as changed.
     #[serde(flatten)]
@@ -191,6 +207,112 @@ fn date<S: Serializer>(day: &Option<Date>, s: S) -> Result<S::Ok, S::Error> {
         Some(d) => toml::value::Datetime { date: Some(toml::value::Date { year: d.year() as u16, month: d.month() as u8, day: d.day() as u8 }), time: None, offset: None }.serialize(s),
         None => s.serialize_none(),
     }
+}
+
+/// The labels a form offers for places, phones and e-mail addresses, in
+/// its order; any other text is a label of the person's own, kept as typed.
+pub const PLACE_LABELS: [&str; 4] = ["home", "work", "school", "other"];
+pub const PHONE_LABELS: [&str; 4] = ["mobile", "home", "work", "other"];
+pub const EMAIL_LABELS: [&str; 4] = ["personal", "work", "school", "other"];
+
+/// A label as compared: case and accents aside, spaces made one.
+pub fn label_key(label: &str) -> String {
+    key(label)
+}
+
+/// A phone number or an e-mail address, with its label (format 3).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Reach {
+    /// "mobile", "work", "personal", or the person's own word.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    #[serde(default)]
+    pub value: String,
+    /// Its place in the form's list, first 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub order: u32,
+    /// What a later version writes here, kept as it is.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+/// A place of a person's (format 3): its label ("home", "work", "school",
+/// or the person's own word), the name an address block prints first when
+/// the place has one (an office, a school's name), and its postal address in
+/// fields, as an invoice's (`invoice::Address`): street lines, postcode,
+/// city, the state or region where the country's addresses carry one (the
+/// United States; empty elsewhere), and the country's ISO 3166-1 code. The
+/// letters' formats lay these out country by country.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    /// The place's own name, printed before the street: "Office", a school's name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub postcode: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub city: String,
+    /// The state or region, where addresses carry one ("NY"); empty elsewhere.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub state: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub country: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub order: u32,
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+impl Place {
+    /// Its address as an invoice holds one, without the place's name (an
+    /// invoice prints its seller's own): the state, when said, after the city.
+    pub fn address(&self) -> crate::invoice::Address {
+        let city = [self.city.trim(), self.state.trim()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+        crate::invoice::Address { lines: self.lines.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(), postcode: self.postcode.trim().to_string(), city, country: self.country.trim().to_uppercase() }
+    }
+
+    /// Its block on lines: its name when it has one, then its address, its
+    /// country named when it is not `home`'s.
+    pub fn text(&self, home: &str, language: &str) -> String {
+        let address = self.address().text(home, language);
+        match self.name.trim() {
+            "" => address,
+            name if address.is_empty() => name.to_string(),
+            name => format!("{name}\n{address}"),
+        }
+    }
+
+    /// Its block on one line, as an event's place writes it: "12 rue des Lilas, 75011 Paris".
+    pub fn one_line(&self) -> String {
+        self.text(&self.country, "en").lines().collect::<Vec<_>>().join(", ")
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.address().is_empty() && self.name.trim().is_empty()
+    }
+}
+
+/// The entries of a list in the form's order (`order`, then id).
+fn in_order<T>(list: &BTreeMap<String, T>, order: impl Fn(&T) -> u32) -> Vec<(&String, &T)> {
+    let mut out: Vec<(&String, &T)> = list.iter().collect();
+    out.sort_by_key(|(id, entry)| (order(entry), (*id).clone()));
+    out
+}
+
+/// A list's entries as a form gives them: each kept under its id when it
+/// had one and still exists, a new id otherwise; numbered in the order given.
+pub fn keyed<T: Clone>(given: Vec<(String, T)>, before: &BTreeMap<String, T>, mut numbered: impl FnMut(&mut T, u32)) -> BTreeMap<String, T> {
+    let mut out = BTreeMap::new();
+    for (at, (id, mut entry)) in given.into_iter().enumerate() {
+        numbered(&mut entry, at as u32);
+        let id = if !id.trim().is_empty() && before.contains_key(id.trim()) && !out.contains_key(id.trim()) { id.trim().to_string() } else { crate::ids::new() };
+        out.insert(id, entry);
+    }
+    out
 }
 
 impl Person {
@@ -234,10 +356,120 @@ impl Person {
         let wanted = key(text);
         !wanted.is_empty() && (key(&self.name) == wanted || (!self.full_name.trim().is_empty() && key(&self.full_name) == wanted))
     }
+
+    /// The name letters and mail write: the name they go by, else their
+    /// full name, else their name.
+    pub fn written_name(&self) -> String {
+        [&self.usual_name, &self.full_name, &self.name].into_iter().map(|n| n.trim()).find(|n| !n.is_empty()).unwrap_or("").to_string()
+    }
+
+    /// The name papers and invoices write: their full name (as papers write
+    /// it), else the name they go by, else their name.
+    pub fn legal_name(&self) -> String {
+        [&self.full_name, &self.usual_name, &self.name].into_iter().map(|n| n.trim()).find(|n| !n.is_empty()).unwrap_or("").to_string()
+    }
+
+    /// Every name they are known by, each once: what a text naming them may say.
+    pub fn names(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for name in [&self.name, &self.full_name, &self.usual_name].into_iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
+            if !out.iter().any(|o| key(o) == key(name)) {
+                out.push(name.to_string());
+            }
+        }
+        out
+    }
+
+    /// Their places in the form's order.
+    pub fn places_in_order(&self) -> Vec<&Place> {
+        in_order(&self.places, |p| p.order).into_iter().map(|(_, p)| p).filter(|p| !p.is_empty()).collect()
+    }
+
+    /// Their phones in the form's order.
+    pub fn phones_in_order(&self) -> Vec<&Reach> {
+        in_order(&self.phones, |r| r.order).into_iter().map(|(_, r)| r).filter(|r| !r.value.trim().is_empty()).collect()
+    }
+
+    /// Their e-mail addresses in the form's order.
+    pub fn emails_in_order(&self) -> Vec<&Reach> {
+        in_order(&self.emails, |r| r.order).into_iter().map(|(_, r)| r).filter(|r| !r.value.trim().is_empty()).collect()
+    }
+
+    /// Their first place of this label ("home", "work", "school"), case and accents aside.
+    pub fn place(&self, label: &str) -> Option<&Place> {
+        let wanted = label_key(label);
+        self.places_in_order().into_iter().find(|p| label_key(&p.label) == wanted)
+    }
+
+    /// Their first phone of this label, else none.
+    pub fn phone(&self, label: &str) -> Option<&Reach> {
+        let wanted = label_key(label);
+        self.phones_in_order().into_iter().find(|r| label_key(&r.label) == wanted)
+    }
+
+    /// Their first e-mail address of this label, else none.
+    pub fn email(&self, label: &str) -> Option<&Reach> {
+        let wanted = label_key(label);
+        self.emails_in_order().into_iter().find(|r| label_key(&r.label) == wanted)
+    }
+
+    /// Their place for work, as an invoice's seller writes it: work, else home.
+    pub fn work_place(&self) -> Option<&Place> {
+        self.place("work").or_else(|| self.place("home"))
+    }
+
+    /// The country they live in (ISO 3166-1, upper case): their home's, else
+    /// their first place's that says one; none when no place says.
+    pub fn country(&self) -> Option<String> {
+        let said = |p: &Place| Some(p.country.trim().to_uppercase()).filter(|c| !c.is_empty());
+        self.place("home").and_then(said).or_else(|| self.places_in_order().into_iter().find_map(said))
+    }
+
+    /// A letter's sender block from them: the name letters write, then the
+    /// place of `label` (home when it has none, else their first), its
+    /// country named when not `home_country`'s; then a phone and an e-mail
+    /// address when `reach` (the label's first, else their first). Empty
+    /// when no name is known.
+    pub fn sender_block(&self, label: &str, home_country: &str, language: &str, reach: bool) -> Vec<String> {
+        let name = self.written_name();
+        if name.is_empty() {
+            return Vec::new();
+        }
+        let mut out = vec![name];
+        let place = self.place(label).or_else(|| self.place("home")).or_else(|| self.places_in_order().into_iter().next());
+        if let Some(place) = place {
+            out.extend(place.text(home_country, language).lines().map(str::to_string));
+        }
+        if reach {
+            // From home, a home phone else a mobile, and a personal address; from work, work's; else the first.
+            let home = label_key(label) == "home";
+            let first = |list: Vec<&Reach>| list.into_iter().next().map(|r| r.value.trim().to_string());
+            let phone = self.phone(label).or_else(|| if home { self.phone("mobile") } else { None });
+            if let Some(phone) = phone.map(|r| r.value.trim().to_string()).or_else(|| first(self.phones_in_order())) {
+                out.push(phone);
+            }
+            let email = self.email(label).or_else(|| if home { self.email("personal") } else { None });
+            if let Some(email) = email.map(|r| r.value.trim().to_string()).or_else(|| first(self.emails_in_order())) {
+                out.push(email);
+            }
+        }
+        out
+    }
+
+    /// Whether every field is unsaid, as a table the sharing emptied reads.
+    pub fn is_empty_table(&self) -> bool {
+        *self == Person { id: self.id.clone(), ..Person::default() }
+    }
+
+    /// Whether nothing of the profile is said: no name, phone, e-mail
+    /// address, place nor date of birth (your `[me]` is then not written).
+    pub fn is_blank(&self) -> bool {
+        self.names().is_empty() && self.phones.is_empty() && self.emails.is_empty() && self.places.is_empty() && self.born.is_none() && self.cards.is_empty() && self.other.is_empty()
+    }
 }
 
 /// The people your admin is done for, as the file holds them (`File`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "File", into = "File")]
 pub struct Persons {
     #[serde(default)]
@@ -256,9 +488,23 @@ pub struct Persons {
     #[serde(default, skip_serializing_if = "is_zero")]
     pub circle_told: u32,
     /// Each person, their id from their table's name; in the file's order (by id) once read.
+    /// You are not among them: you are `me`.
     pub persons: Vec<Person>,
+    /// You (format 3): your names, phones, e-mail addresses and places, the
+    /// defaults of letters, invoices, mail and the agenda; its id `ME`. Kept
+    /// in a table of its own, `[me]`, never among `[person.…]`: an older
+    /// Sioul keeps it as written (`other`) and never takes you for one of
+    /// your people (its "Same as…" would offer you).
+    pub me: Person,
     /// What a later version writes here, kept as it is.
     pub other: toml::Table,
+}
+
+impl Default for Persons {
+    /// Nobody yet, and you with nothing said.
+    fn default() -> Persons {
+        Persons { format: 0, names_read: 0, not_persons: Vec::new(), circle_told: 0, persons: Vec::new(), me: Person { id: ME.into(), ..Person::default() }, other: toml::Table::new() }
+    }
 }
 
 /// The file's own shape: each person a table named by its id.
@@ -274,21 +520,39 @@ struct File {
     circle_told: u32,
     #[serde(default, rename = "person", skip_serializing_if = "BTreeMap::is_empty")]
     persons: BTreeMap<String, Person>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    me: Option<Person>,
     #[serde(flatten)]
     other: toml::Table,
 }
 
 impl From<File> for Persons {
     fn from(file: File) -> Persons {
-        let persons = file.persons.into_iter().map(|(id, person)| Person { id, ..person }).collect();
-        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, other: file.other }
+        // A `[person.me]` written by hand is you, never one of your people.
+        // A table the sharing left empty (every field of it taken out on
+        // another device: a person removed, a phone deleted) is nobody.
+        let mut persons: Vec<Person> = file.persons.into_iter().map(|(id, person)| tidy(Person { id, ..person })).filter(|p| !p.is_empty_table()).collect();
+        let by_hand = persons.iter().position(|p| p.id == ME).map(|at| persons.remove(at));
+        let me = tidy(Person { id: ME.into(), ..file.me.or(by_hand).unwrap_or_default() });
+        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, other: file.other }
     }
+}
+
+/// A person's lists without the entries the sharing left empty.
+fn tidy(mut person: Person) -> Person {
+    person.phones.retain(|_, r| *r != Reach::default());
+    person.emails.retain(|_, r| *r != Reach::default());
+    person.places.retain(|_, p| *p != Place::default());
+    person
 }
 
 impl From<Persons> for File {
     fn from(store: Persons) -> File {
-        let persons = store.persons.into_iter().filter(|p| !p.id.is_empty()).map(|p| (p.id.clone(), p)).collect();
-        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, other: store.other }
+        let persons = store.persons.into_iter().filter(|p| !p.id.is_empty() && p.id != ME).map(|p| (p.id.clone(), p)).collect();
+        // You are always open to agents: written so, an older Sioul reading it
+        // keeps it as written. Nothing said of you, nothing written.
+        let me = (!store.me.is_blank()).then(|| Person { agents: true, relation: String::new(), ..store.me });
+        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, me, other: store.other }
     }
 }
 
@@ -415,6 +679,23 @@ impl Persons {
         self.persons.iter().find(|p| p.id == id)
     }
 
+    /// You, as you said yourself (`[me]`); nothing said, a blank person.
+    pub fn me(&self) -> Person {
+        Person { id: ME.into(), ..self.me.clone() }
+    }
+
+    /// A person's profile by id, you by `ME`: what the "You" page and a
+    /// person's page show, and what agents read (`profile`).
+    pub fn profile(&self, id: &str) -> Option<Person> {
+        if id == ME { Some(self.me()) } else { self.get(id).cloned() }
+    }
+
+    /// The names you are known by in the household's store (`Person::names`):
+    /// what holder texts and letters name you by, beside your accounts' names.
+    pub fn my_names(&self) -> Vec<String> {
+        self.me.names()
+    }
+
     pub fn get_mut(&mut self, id: &str) -> Option<&mut Person> {
         self.persons.iter_mut().find(|p| p.id == id)
     }
@@ -426,7 +707,12 @@ impl Persons {
     }
 
     /// A person added (a random id when it has none) or changed; their id.
+    /// You (`ME`) are changed in `[me]`, never added among your people.
     pub fn put(&mut self, mut person: Person) -> String {
+        if person.id == ME {
+            self.me = person;
+            return ME.into();
+        }
         if person.id.is_empty() {
             person.id = crate::ids::new();
         }
@@ -436,6 +722,35 @@ impl Persons {
             None => self.persons.push(person),
         }
         id
+    }
+
+    /// Someone taken out for good ("Remove…", docs/persons.md): their
+    /// record, and their id from every child's other parent's `of`; their
+    /// names join the names that are no person (`not_persons`), so that no
+    /// later read of an old text, nor an agenda's role, makes them again
+    /// (a person added by hand under that name later takes it out again).
+    /// You are never taken out. What they were, when they were here.
+    pub fn take_out(&mut self, id: &str) -> Option<Person> {
+        if id == ME {
+            return None;
+        }
+        let gone = self.get(id).cloned()?;
+        self.remove(id);
+        for parent in self.persons.iter_mut() {
+            parent.of.retain(|c| c != id);
+        }
+        for name in [&gone.name, &gone.full_name].into_iter().filter(|n| !n.trim().is_empty()) {
+            if !self.not_a_person(name) {
+                self.not_persons.push(name.trim().to_string());
+            }
+        }
+        Some(gone)
+    }
+
+    /// A person saved by hand under `name`: a person now, so their names
+    /// leave the names that are no person.
+    pub fn a_person_again(&mut self, names: &[String]) {
+        self.not_persons.retain(|n| !names.iter().any(|name| key(name) == key(n)));
     }
 
     /// Someone taken out of the store; their ties stay where they are.
@@ -1131,6 +1446,112 @@ pub fn card_of_address(person: &Person, cards: &[(String, Vec<String>)], agendas
     (holding.len() == 1).then(|| holding[0].clone())
 }
 
+/// Your names: your accounts' display names, then the names you gave
+/// yourself (`[me]`): what a holder text or a letter's block names you by.
+pub fn own_names(config: &crate::config::Config, store: &Persons) -> Vec<String> {
+    let mut out: Vec<String> = config.every_account().filter_map(|a| a.name.clone()).filter(|n| !n.trim().is_empty()).collect();
+    for name in store.my_names() {
+        if !out.iter().any(|o| key(o) == key(&name)) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// The name a message from an account goes out with: the account's own
+/// (Settings ▸ Accounts) when it has one, else the name you go by on your
+/// page (`Person::written_name`), else none (the address alone).
+pub fn from_name(account: Option<&str>, store: &Persons) -> String {
+    match account.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => name.to_string(),
+        None => store.me.written_name(),
+    }
+}
+
+/// A postal address written on lines, as a card or an envelope has it,
+/// made a place of this label: a line starting with a postal code is
+/// "code city", a line after it the country (its name or code read to its
+/// ISO code, else kept as written), the lines before the street.
+pub fn place_from_text(label: &str, text: &str) -> Place {
+    let parts = crate::contacts::address_parts(text);
+    let pick = |i: usize| parts.get(i).map(|p| p.trim().to_string()).unwrap_or_default();
+    let street = pick(2);
+    let country = pick(6);
+    Place {
+        label: label.trim().to_string(),
+        lines: street.split(", ").map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(),
+        postcode: pick(5),
+        city: pick(3),
+        country: crate::clients::country(&country).map_or(country.clone(), |c| c.code.to_string()),
+        ..Place::default()
+    }
+}
+
+/// What a contact card says of someone, as a person's form takes it ("Fill
+/// from the card", docs/persons.md): its phones, e-mail addresses and postal
+/// addresses, their vCard types read as the form's labels (a cell phone is
+/// "mobile", a home e-mail address "personal"), any other word kept.
+pub fn from_card(card: &crate::contacts::Contact) -> (Vec<Reach>, Vec<Reach>, Vec<Place>) {
+    let word = |label: &str, kind: &str| {
+        let label = label_key(label);
+        match (kind, label.as_str()) {
+            ("phone", "cell" | "mobile") => "mobile".to_string(),
+            ("email", "home" | "personal") => "personal".to_string(),
+            (_, "home" | "work" | "school" | "other") => label.clone(),
+            (_, "") => "other".to_string(),
+            _ => label.clone(),
+        }
+    };
+    let reaches = |list: &[crate::contacts::Labeled], kind: &str| list.iter().filter(|l| !l.value.trim().is_empty()).map(|l| Reach { label: word(&l.label, kind), value: l.value.trim().to_string(), ..Reach::default() }).collect::<Vec<_>>();
+    let places = card.addresses.iter().filter(|a| !a.value.trim().is_empty()).map(|a| place_from_text(&word(&a.label, "place"), &a.value)).collect();
+    (reaches(card.phones.as_slice(), "phone"), reaches(card.emails.as_slice(), "email"), places)
+}
+
+/// The country phone numbers written without one are read in: the one said
+/// in Contacts ⚙ (`setting`), else your home's (`Person::country`); none,
+/// the system's locale decides (`phones::chosen`).
+pub fn region_of(setting: Option<&str>, store: &Persons) -> Option<String> {
+    setting.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).or_else(|| store.me.country())
+}
+
+/// The store as the file holds it now, for a default read once (the From
+/// line, an invoice's seller): what cannot be read is nobody.
+pub fn here() -> Persons {
+    Persons::load(&Persons::default_path())
+}
+
+/// A person's papers handed over as they are taken out ("Remove…"): with
+/// `to_me`, each paper `before` (the store with them still in it) reads as
+/// theirs has their name taken out of its holder text, so that it reads as
+/// yours (alone, an empty text; among others, the others kept); without,
+/// the texts stay as written, naming nobody once they are gone. The ties
+/// are the caller's (`retie`). How many papers changed.
+pub fn hand_over_holders(papers: &mut [Paper], before: &Persons, local: &LocalLinks, own: &[String], id: &str, to_me: bool) -> usize {
+    let Some(person) = before.get(id) else { return 0 };
+    if !to_me {
+        return 0;
+    }
+    let mut changed = 0;
+    for paper in papers.iter_mut() {
+        if !before.holders_of(paper, local, own).has(id) {
+            continue;
+        }
+        let parts = split(&paper.holder);
+        let mut kept: Vec<String> = if person.named(&paper.holder) { Vec::new() } else { parts.into_iter().filter(|p| !person.named(p)).collect() };
+        // A paper of two stays one of two: yours now, named first unless it names you already.
+        let mine = before.me.written_name();
+        if !kept.is_empty() && !mine.is_empty() && !kept.iter().any(|p| is_me(p, own) || key(p) == key(&mine)) {
+            kept.insert(0, mine);
+        }
+        let text = kept.join(", ");
+        if text != paper.holder {
+            paper.holder = text;
+            changed += 1;
+        }
+    }
+    changed
+}
+
 /// The store changed under its lock, read again first: what the sharing
 /// brought meanwhile stays. A file that does not read is left alone, an
 /// error. Written only when `change` changed something; returns what it returned.
@@ -1439,7 +1860,7 @@ mod tests {
         assert!(store.get("p-lea").is_some_and(|p| p.agents && !p.agents_health), "format 1: health off");
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
-        assert!(written.contains("format = 2") && !written.contains("agents_health"), "{written}");
+        assert!(written.contains(&format!("format = {FORMAT}")) && !written.contains("agents_health"), "{written}");
         store.get_mut("p-lea").unwrap().agents_health = true;
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
@@ -1536,7 +1957,7 @@ mod tests {
         assert!(!inside(&other), "a child's other parent keeps their own list");
         assert!(!inside(&later), "a relation word of a later version: outside, its meaning unknown here (review L6)");
         assert_eq!(persons.get(&later).unwrap().relation(), Relation::Unsaid, "read as unsaid everywhere else, as before");
-        assert!(!inside(ME), "never yourself");
+        assert!(!persons.me().in_circle(today), "never yourself");
         // By card: one function answers.
         assert!(persons.in_circle("c-lea", today) && persons.in_circle(" c-tom ", today) && persons.in_circle("c-odile", today));
         for uid in ["c-old", "c-sam", "c-me", "c-nobody", ""] {
@@ -1618,5 +2039,182 @@ mod tests {
         let (_, again) = crate::changes::heard(|| change(&path, |p| p.for_role(Relation::Child, "Léa")).unwrap());
         assert!(again.is_empty(), "nothing written, nothing said");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn reach(label: &str, value: &str, order: u32) -> Reach {
+        Reach { label: label.into(), value: value.into(), order, ..Reach::default() }
+    }
+
+    fn place(label: &str, line: &str, postcode: &str, city: &str, country: &str) -> Place {
+        Place { label: label.into(), lines: vec![line.into()], postcode: postcode.into(), city: city.into(), country: country.into(), ..Place::default() }
+    }
+
+    /// Format 3: every person, you included, carries names, phones, e-mail
+    /// addresses and places, each entry a table of its own; you live in
+    /// `[me]`, never among your people; a format 2 file reads with nothing
+    /// said; an older Sioul keeps it all as written.
+    #[test]
+    fn names_phones_e_mails_and_places_are_kept_for_you_and_your_people() {
+        let dir = scratch("profile");
+        let path = dir.join(FILE);
+        std::fs::write(&path, "format = 2\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n").unwrap();
+        let mut store = Persons::read(&path).unwrap();
+        assert!(store.me().is_blank() && store.get("p-lea").unwrap().places.is_empty(), "format 2: nothing said");
+        let mut me = store.me();
+        me.name = "Camille".into();
+        me.full_name = "Camille Exemple".into();
+        me.usual_name = "Camille Demo".into();
+        me.phones = [("ph1".to_string(), reach("mobile", "+33 6 00 00 00 01", 0))].into();
+        me.emails = [("em1".to_string(), reach("personal", "camille@example.org", 1)), ("em2".to_string(), reach("work", "c.exemple@example.com", 0))].into();
+        me.places = [("pl1".to_string(), place("home", "1 rue de l'Exemple", "75011", "Paris", "FR")), ("pl2".to_string(), place("work", "2 avenue Démo", "69002", "Lyon", "fr"))].into();
+        assert_eq!(store.put(me), ME);
+        store.get_mut("p-lea").unwrap().places = [("pl3".to_string(), place("school", "3 rue de l'École", "75011", "Paris", "FR"))].into();
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("format = 3") && written.contains("[me]") && !written.contains("[person.me]"), "{written}");
+        assert!(written.contains("[me.places.pl1]") && written.contains("[person.p-lea.places.pl3]"), "each entry a table of its own: {written}");
+        let again = Persons::read(&path).unwrap();
+        assert_eq!(again.persons.len(), 1, "you are not one of your people");
+        let me = again.me();
+        assert_eq!((me.written_name(), me.legal_name()), ("Camille Demo".to_string(), "Camille Exemple".to_string()));
+        assert_eq!(me.email("work").map(|r| r.value.as_str()), Some("c.exemple@example.com"));
+        assert_eq!(me.emails_in_order()[0].label, "work", "in the form's order");
+        assert_eq!(me.work_place().map(|p| p.city.as_str()), Some("Lyon"));
+        assert_eq!(me.country().as_deref(), Some("FR"));
+        assert_eq!(again.profile("p-lea").and_then(|p| p.place("SCHOOL").map(|p| p.one_line())).as_deref(), Some("3 rue de l'École, 75011 Paris"));
+        assert_eq!(me.sender_block("home", "FR", "en", true), ["Camille Demo", "1 rue de l'Exemple", "75011 Paris", "+33 6 00 00 00 01", "camille@example.org"]);
+        assert_eq!(me.sender_block("work", "BE", "en", false), ["Camille Demo", "2 avenue Démo", "69002 Lyon", "France"], "the country named abroad");
+        // A place's own name first, its state after the city (format 3, the letters' request of 12 December 2026).
+        let office = Place { label: "work".into(), name: "Studio Exemple".into(), lines: vec!["10 Example Street".into()], postcode: "10001".into(), city: "New York".into(), state: "NY".into(), country: "US".into(), ..Place::default() };
+        assert_eq!(office.text("FR", "en"), "Studio Exemple\n10 Example Street\n10001 New York NY\nUnited States");
+        assert_eq!(office.address().lines, ["10 Example Street"], "an invoice prints its seller's own name");
+        assert!(!Place { name: "École du Parc".into(), ..Place::default() }.is_empty(), "a name alone is a place");
+        let abroad = dir.join("abroad.toml");
+        let mut offices = Persons::default();
+        offices.me.places.insert("o".into(), office.clone());
+        offices.save(&abroad).unwrap();
+        assert!(std::fs::read_to_string(&abroad).unwrap().contains("state = \"NY\""));
+        assert_eq!(Persons::read(&abroad).unwrap().me().places["o"], office, "name and state kept");
+        assert!(again.my_names().contains(&"Camille Exemple".to_string()));
+        // A Sioul of format 2 reads the file: everything new kept as written, you never a person.
+        #[derive(Serialize, Deserialize)]
+        struct Older {
+            #[serde(default)]
+            name: String,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        #[derive(Serialize, Deserialize)]
+        struct OlderFile {
+            format: u32,
+            person: BTreeMap<String, Older>,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        let older: OlderFile = toml::from_str(&written).unwrap();
+        assert_eq!(older.person.len(), 1, "an older Sioul sees one person, Léa");
+        let back = Persons::from(toml::from_str::<File>(&toml::to_string(&older).unwrap()).unwrap());
+        assert_eq!(back.me(), me, "you, kept through it");
+        assert_eq!(back.get("p-lea").unwrap().places, again.get("p-lea").unwrap().places);
+        // `[person.me]`, written by hand, is you too.
+        std::fs::write(&path, "format = 3\n\n[person.me]\nname = \"Camille\"\n").unwrap();
+        let by_hand = Persons::read(&path).unwrap();
+        assert!(by_hand.persons.is_empty() && by_hand.me().name == "Camille");
+        // Tables the sharing emptied (a person removed, a phone deleted on another device): nobody, nothing.
+        std::fs::write(&path, "format = 3\n\n[me]\nname = \"Camille\"\n\n[me.phones.gone]\n\n[person.p-tom]\n\n[person.p-lea]\nname = \"Léa\"\n").unwrap();
+        let emptied = Persons::read(&path).unwrap();
+        assert!(emptied.get("p-tom").is_none() && emptied.get("p-lea").is_some() && emptied.me().phones.is_empty());
+        // Nothing said of you: no `[me]` written.
+        Persons::default().save(&path).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("[me]"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The form's lists keep each entry's id while it is there, so that
+    /// the sharing merges an entry changed on two devices as one.
+    #[test]
+    fn a_form_s_lists_keep_their_ids() {
+        let before: BTreeMap<String, Reach> = [("a".to_string(), reach("mobile", "1", 0)), ("b".to_string(), reach("work", "2", 1))].into();
+        let given = vec![("b".to_string(), reach("work", "2", 9)), (String::new(), reach("home", "3", 9)), ("gone".to_string(), reach("other", "4", 9))];
+        let out = keyed(given, &before, |r, at| r.order = at);
+        assert_eq!(out.get("b").map(|r| r.order), Some(0));
+        assert!(!out.contains_key("a") && !out.contains_key("gone") && out.len() == 3);
+        assert_eq!(out.values().filter(|r| r.order == 1 || r.order == 2).count(), 2, "new ids, numbered in the order given");
+    }
+
+    /// "Fill from the card": a card's phones, e-mail addresses and postal
+    /// addresses as a person's form takes them, labels read; an address on
+    /// lines made fields.
+    #[test]
+    fn a_card_fills_a_person_s_form() {
+        use crate::contacts::{Contact, Labeled};
+        let labeled = |label: &str, value: &str| Labeled { label: label.into(), value: value.into() };
+        let card = Contact {
+            phones: vec![labeled("cell", "+33 6 00 00 00 01"), labeled("work", "+33 1 00 00 00 02"), labeled("", "")],
+            emails: vec![labeled("home", "camille@example.org"), labeled("x-club", "club@example.net")],
+            addresses: vec![labeled("home", "1 rue de l'Exemple\nBâtiment B\n69000 Lyon\nFrance")],
+            ..Contact::default()
+        };
+        let (phones, emails, places) = from_card(&card);
+        assert_eq!(phones.iter().map(|r| (r.label.as_str(), r.value.as_str())).collect::<Vec<_>>(), [("mobile", "+33 6 00 00 00 01"), ("work", "+33 1 00 00 00 02")]);
+        assert_eq!(emails.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["personal", "x-club"]);
+        let home = &places[0];
+        assert_eq!((home.label.as_str(), home.lines.clone(), home.postcode.as_str(), home.city.as_str(), home.country.as_str()), ("home", vec!["1 rue de l'Exemple".to_string(), "Bâtiment B".to_string()], "69000", "Lyon", "FR"));
+        assert_eq!(place_from_text("work", "2 avenue Démo\n1000 Bruxelles\nBelgique").country, "BE");
+    }
+
+    /// The From name and the region come from your page when the account
+    /// and Contacts ⚙ say none.
+    #[test]
+    fn your_page_gives_the_from_name_and_the_region() {
+        let mut store = Persons::default();
+        assert_eq!(from_name(None, &store), "", "nothing said: the address alone");
+        assert_eq!(region_of(None, &store), None);
+        store.me.full_name = "Camille Exemple".into();
+        store.me.places = [("h".to_string(), Place { label: "home".into(), city: "Bruxelles".into(), country: "be".into(), ..Place::default() })].into();
+        assert_eq!(from_name(None, &store), "Camille Exemple");
+        assert_eq!(from_name(Some("  "), &store), "Camille Exemple", "a name of spaces is none");
+        assert_eq!(from_name(Some("Camille at work"), &store), "Camille at work", "the account's own wins");
+        store.me.usual_name = "Camille Demo".into();
+        assert_eq!(from_name(None, &store), "Camille Demo", "the name you go by");
+        assert_eq!(region_of(None, &store).as_deref(), Some("BE"));
+        assert_eq!(region_of(Some("FR"), &store).as_deref(), Some("FR"), "Contacts ⚙ wins");
+    }
+
+    /// "Remove…": the person goes for good, their names among those that
+    /// are no person, their children's other parents told; their papers
+    /// read as yours when given to you, and keep their texts otherwise; you
+    /// are never removed; a person added again by hand is a person again.
+    #[test]
+    fn a_person_removed_gives_their_papers_to_you_or_to_nobody() {
+        let mut store = Persons::default();
+        store.me.full_name = "Camille Exemple".into();
+        let lea = store.put(Person { name: "Léa".into(), full_name: "Léa Exemple".into(), relation: "child".into(), ..Person::default() });
+        let sam = store.put(Person { name: "Sam".into(), relation: "other-parent".into(), of: vec![lea.clone()], ..Person::default() });
+        let own = vec!["Camille Exemple".to_string()];
+        let mut local = LocalLinks::default();
+        local.add(&links::paper_uri("tied"), &uri(&lea), HOLDER);
+        local.add(&links::paper_uri("tied"), "sioul:project/school", "in");
+        let papers = vec![paper("alone", "Léa"), paper("two", "Léa, Robin"), paper("tied", ""), paper("other", "Robin")];
+        let before = store.clone();
+        let mut given = papers.clone();
+        assert_eq!(hand_over_holders(&mut given, &before, &local, &own, &lea, true), 2);
+        assert_eq!(given.iter().map(|p| p.holder.as_str()).collect::<Vec<_>>(), ["", "Camille Exemple, Robin", "", "Robin"]);
+        let mut kept = papers.clone();
+        assert_eq!(hand_over_holders(&mut kept, &before, &local, &own, &lea, false), 0, "left to nobody: texts as written");
+        // Ties: to you, or out; the paper's other ties stay.
+        let mut to_me = local.clone();
+        assert!(retie(&mut to_me, &lea, ME));
+        assert_eq!(tied_persons(&to_me, "tied"), [ME]);
+        assert!(retie(&mut local, &lea, ""));
+        assert!(tied_persons(&local, "tied").is_empty() && local.links.iter().any(|e| e.to == "sioul:project/school"));
+        let gone = store.take_out(&lea).unwrap();
+        assert_eq!(gone.name, "Léa");
+        assert!(store.get(&lea).is_none() && store.get(&sam).unwrap().of.is_empty());
+        assert!(store.not_a_person("léa") && store.not_a_person("Léa Exemple"), "no later read makes them again");
+        assert_eq!(store.for_role(Relation::Child, "Léa"), None, "nor an agenda's role");
+        assert!(store.take_out(ME).is_none() && store.take_out("nobody").is_none());
+        store.a_person_again(&["Léa".to_string()]);
+        assert!(!store.not_a_person("Léa"));
     }
 }

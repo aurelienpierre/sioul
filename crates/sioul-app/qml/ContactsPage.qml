@@ -245,6 +245,7 @@ Item {
         const dialog = personForm.now()
         const household = JSON.parse(page.sioul.household() || "{}")
         dialog.relations = household.relations || []
+        dialog.labels = household.labels || dialog.labels
         dialog.children = (household.persons || []).filter(p => p.relation === "child").map(p => ({ id: p.id, name: p.name }))
         return dialog
     }
@@ -1626,6 +1627,7 @@ Item {
                     personId: page.personId
                     onCloseAsked: page.openPerson("")
                     onEditAsked: person => page.personFormNow().edit(person)
+                    onRemoveAsked: id => household.askRemove(id)
                     onOpenContact: key => page.open(key)
                     onChanged: household.reload()
                     onKeepsAsked: person => {

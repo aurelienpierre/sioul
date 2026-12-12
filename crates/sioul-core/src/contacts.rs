@@ -541,7 +541,7 @@ fn is_code_line(line: &str) -> bool {
 /// Lines back into ADR's parts, for an address typed or changed here: a line
 /// whose first word is a postal code is "code locality"; after it, a last line
 /// is the country; the lines before make the street.
-fn address_parts(text: &str) -> Vec<String> {
+pub(crate) fn address_parts(text: &str) -> Vec<String> {
     let mut lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     let code_line = lines.iter().rposition(|l| is_code_line(l));
     let country = match code_line {

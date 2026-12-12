@@ -519,7 +519,7 @@ impl Sources {
         // A budget file that does not read counts as none, as `Loaded::read` takes it.
         let books = root.as_deref().filter(|r| crate::budget::Ledger::load(r).is_ok()).map(|r| crate::movements::books(r, &words, today));
         let papers = root.as_deref().and_then(|r| crate::papers::Wallet::load(r).ok()).map(|w| w.papers).unwrap_or_default();
-        let own: Vec<String> = config.every_account().filter_map(|a| a.name.clone()).collect();
+        let own = crate::persons::own_names(config, &Persons::load(&Persons::default_path()));
         let persons = Persons::as_read(&Persons::default_path(), &config.agenda.calendars, &papers, &own);
         let (agendas, taken, children) = agenda_ties(config, &loaded.events, &persons);
         let (calls, call_tasks) = call_sources(config, loaded);

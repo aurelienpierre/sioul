@@ -187,7 +187,8 @@ pub fn build_draft(account: &Account, draft: &Draft, tr: &Translator, card: Opti
 /// (RFC 6047 §3; the event form's From, 10 December 2026). Every other
 /// message goes from the account's own address.
 fn build_draft_with(keys: &pgp::Keys, account: &Account, draft: &Draft, tr: &Translator, card: Option<&CardAccess>, sends_as: &[String]) -> Result<Outgoing, BuildError> {
-    let name = account.name.clone().unwrap_or_default();
+    // The account's name, else the one you go by on your page (docs/persons.md, "Defaults").
+    let name = sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here());
     let address = account.address.clone().unwrap_or_default();
     let from_address = draft
         .calendar

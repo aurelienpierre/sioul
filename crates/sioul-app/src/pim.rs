@@ -2298,7 +2298,7 @@ fn send_answer(qt: &QtThread, shared: &Arc<Shared>, message: &Path, me: &str, ic
     let config = load_config();
     let account = config.account_of(message).cloned().ok_or_else(|| tr().text("mail-no-account", None))?;
     let me = if agenda::account_addresses(&config, &account.id).contains(&me.trim().to_lowercase()) { me.trim().to_string() } else { account.address.clone().unwrap_or_default() };
-    let name = account.name.clone().unwrap_or_default();
+    let name = sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here());
     let sentence = say(&format!("invitation-sentence-{answer}"), &[("name", if name.is_empty() { me.clone() } else { name.clone() }), ("summary", asked.summary.clone())]);
     let subject = say(&format!("invitation-subject-{answer}"), &[("summary", asked.summary.clone())]);
     let outgoing = sioul_core::compose::invitation_answer((&name, &me), &asked.organizer_address, &subject, &sentence, ics, sioul_core::zone::now().timestamp().as_second())?;

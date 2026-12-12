@@ -1156,3 +1156,28 @@ fn a_record_changed_outside_sioul_is_said() {
     crate::invoice::keep_issued(&dir, &older).unwrap();
     assert!(!crate::invoice::outside(&dir, &find_in(&dir, "2026-900").unwrap(), &Journal::load(&dir)).record);
 }
+
+/// What the invoices' settings leave unsaid comes from your own page
+/// (docs/persons.md, "Defaults"): your full name, your work place (else
+/// your home), your work e-mail address; what they say always wins.
+#[test]
+fn the_seller_s_blanks_come_from_your_page() {
+    use crate::persons::{Person, Place, Reach};
+    let mut me = Person { full_name: "Camille Exemple".into(), usual_name: "Camille Demo".into(), ..Person::default() };
+    me.places.insert("h".into(), Place { label: "home".into(), lines: vec!["1 rue de l'Exemple".into()], postcode: "75011".into(), city: "Paris".into(), country: "FR".into(), ..Place::default() });
+    me.emails.insert("p".into(), Reach { label: "personal".into(), value: "camille@example.org".into(), ..Reach::default() });
+    let blank = InvoiceSettings { legal_form: "ei".into(), preset: "fr".into(), ..InvoiceSettings::default() };
+    let filled = with_household(&blank, &me);
+    let issuer = issuer_on(&filled, day("2026-11-16"));
+    assert_eq!(issuer.name, "Camille Exemple EI", "the legal name, marked");
+    assert_eq!((issuer.address.lines.clone(), issuer.address.postcode.as_str(), issuer.address.city.as_str(), issuer.address.country.as_str()), (vec!["1 rue de l'Exemple".to_string()], "75011", "Paris", "FR"), "home, with no work place");
+    assert_eq!(issuer.email, "camille@example.org");
+    me.places.insert("w".into(), Place { label: "work".into(), lines: vec!["2 avenue Démo".into()], postcode: "69002".into(), city: "Lyon".into(), country: "FR".into(), ..Place::default() });
+    me.emails.insert("w".into(), Reach { label: "work".into(), value: "c.exemple@example.com".into(), ..Reach::default() });
+    let issuer = issuer_on(&with_household(&blank, &me), day("2026-11-16"));
+    assert_eq!((issuer.address.city.as_str(), issuer.email.as_str()), ("Lyon", "c.exemple@example.com"), "work first");
+    let said = InvoiceSettings { name: "Studio Exemple".into(), city: "Nantes".into(), email: "studio@example.net".into(), ..blank.clone() };
+    let kept = with_household(&said, &me);
+    assert_eq!((kept.name.as_str(), kept.city.as_str(), kept.address.as_str(), kept.email.as_str()), ("Studio Exemple", "Nantes", "", "studio@example.net"), "the settings win, an address part said keeps the rest unsaid");
+    assert_eq!(with_household(&blank, &Person::default()), blank, "nothing said anywhere: nothing filled");
+}

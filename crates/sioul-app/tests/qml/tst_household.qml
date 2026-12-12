@@ -126,8 +126,32 @@ Item {
         function personCardChoices(query) {
             return "[]"
         }
+        property var saved: []
         function savePerson(id, edit) {
+            mock.saved.push(JSON.parse(edit))
             return JSON.stringify({ id: id })
+        }
+        // "Remove…": what points at Léa, the removal and its Undo, recorded.
+        property var removed: []
+        property var undone: []
+        function personRemoval(id) {
+            if (id === "me")
+                return "null"
+            return JSON.stringify({ id: id, name: "Léa", papers: 2, letters: 1, budgets: 1, sites: 0, agendas: 1, cards: 1, links: 3, health: false })
+        }
+        function removePerson(id, toMe) {
+            mock.removed.push(id + ":" + toMe)
+            return JSON.stringify({ line: "person-removed-to-me", undo: "1790000000000" })
+        }
+        function undoRemovePerson(undo) {
+            mock.undone.push(undo)
+            return ""
+        }
+        function personCardDetails(id) {
+            return JSON.stringify({ phones: [{ label: "mobile", value: "+33 6 00 00 00 09" }], emails: [], places: [] })
+        }
+        function textCounted(key, n) {
+            return key + ": " + n
         }
         function text(key) {
             return key
@@ -161,6 +185,15 @@ Item {
             persons: [{ id: "p-lea", name: "Léa" }, { id: "p-tom", name: "Tom" }]
             onChosen: id => chooser.picked = id
             onNewAsked: chooser.asked += 1
+        }
+        PersonDialog {
+            id: personForm
+
+            sioul: mock
+            theme: testTheme
+            window: root
+            relations: [{ id: "child", label: "Child" }, { id: "", label: "In your household" }]
+            labels: ({ place: [{ id: "home", label: "Home" }, { id: "work", label: "Work" }, { id: "school", label: "School" }, { id: "other", label: "Other" }], phone: [{ id: "mobile", label: "Mobile" }, { id: "work", label: "Work" }], email: [{ id: "personal", label: "Personal" }, { id: "work", label: "Work" }] })
         }
         PersonPage {
             id: person
@@ -385,7 +418,7 @@ Item {
             verify(find(person, "personFoot").visible, "Edit under a child's page")
             person.personId = "me"
             waitForRendering(person)
-            verify(!find(person, "personFoot").visible, "nothing to edit on your own page")
+            verify(find(person, "personFoot").visible, "your own page has Edit too: your details")
             compare(CardCheck.problems(person, { body: find(person, "personBody") }), [])
             let closed = 0
             person.closeAsked.connect(() => closed++)
@@ -399,6 +432,55 @@ Item {
             verify(!find(person, "personAgents").visible, "you are always open, as before")
             verify(!find(person, "personLinkCard").visible, "no card to link to you")
             verify(find(person, "personAddPaper").visible)
+            verify(find(person, "personFoot").visible, "your own page has Edit")
+            verify(find(person, "personAddDetails").visible, "your details asked for, nothing said yet")
+            verify(find(person, "personMore").visible)
+        }
+
+        // Your form: no relation, nothing required; a phone, a place with a word of your
+        // own kept as typed, a line added, one filled from the card; Save gives every list.
+        function test_your_form_with_its_lines() {
+            mock.saved = []
+            personForm.edit({ id: "me", me: true, name: "persons-you", form_name: "", full_name: "Alix Exemplaire", usual_name: "", relation: "me", born: "", lives_with: false, of: [], cards: ["c-me"],
+                details: { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }], emails: [], places: [{ id: "pl1", label: "Atelier", name: "Studio Exemple", lines: "1 rue de l'Exemple", postcode: "75011", city: "Paris", state: "", country: "FR" }] } })
+            waitForRendering(personForm.contentItem)
+            verify(!find(personForm.contentItem, "personRelation").visible, "you have no relation")
+            find(personForm.contentItem, "personAdd:email").clicked()
+            find(personForm.contentItem, "personFillFromCard").clicked()
+            find(personForm.contentItem, "personSave").clicked()
+            compare(mock.saved.length, 1)
+            const edit = mock.saved[0]
+            compare(edit.full_name, "Alix Exemplaire")
+            compare(edit.phones.length, 2, "yours and the card's")
+            compare(edit.phones[0].id, "ph1")
+            compare(edit.phones[1].value, "+33 6 00 00 00 09")
+            compare(edit.emails.length, 1, "a line added, empty: the backend leaves it out")
+            compare(edit.emails[0].label, "personal")
+            compare(edit.places[0].label, "Atelier", "a label of your own, as typed")
+            compare(edit.places[0].id, "pl1")
+            compare(edit.places[0].name, "Studio Exemple", "a place's own name kept")
+            compare(edit.places[0].state, "")
+        }
+
+        // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.
+        function test_a_person_removed_with_undo() {
+            mock.removed = []
+            mock.undone = []
+            household.askRemove("me")
+            compare(mock.removed.length, 0)
+            household.askRemove("p-lea")
+            // The dialog is a popup of the household: its content found through the overlay.
+            const overlay = household.Overlay.overlay
+            tryVerify(() => find(overlay, "personRemovePoints") !== null && find(overlay, "personRemovePoints").visible, 2000)
+            verify(find(overlay, "personRemovePoints").text.indexOf("person-remove-papers: 2") >= 0, find(overlay, "personRemovePoints").text)
+            verify(find(overlay, "personRemoveToMe").checked)
+            find(overlay, "personRemoveDo").clicked()
+            compare(mock.removed, ["p-lea:true"])
+            compare(household.removedLine, "person-removed-to-me")
+            verify(find(household, "householdUndo").visible)
+            find(household, "householdUndo").clicked()
+            compare(mock.undone, ["1790000000000"])
+            compare(household.removedUndo, "")
         }
     }
 }

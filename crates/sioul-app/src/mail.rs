@@ -2221,7 +2221,7 @@ fn unsubscribe_now(list: &unsubscribe::List, sender: &str, account: &str, way: &
                 return failed(say("account-unknown", &[("id", account.to_string())]));
             };
             let me = account.address.clone().unwrap_or_default();
-            let name = account.name.clone().unwrap_or_default();
+            let name = sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here());
             let mut moved = None;
             let sent = unsubscribe::request((&name, &me), to, subject, body, sioul_core::zone::now().timestamp().as_second()).and_then(|outgoing| {
                 let password = secret::password(&account).map_err(|e| e.sentence(tr(), &account.id))?;

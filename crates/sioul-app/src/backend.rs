@@ -417,6 +417,22 @@ pub mod qobject {
         #[qinvokable]
         fn not_a_person(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
+        /// What a person's linked cards say, for "Fill from the card" (`persons::card_details`).
+        #[qinvokable]
+        fn person_card_details(self: &Sioul, id: &QString) -> QString;
+
+        /// What points at a person, said before "Remove…" (`persons::removal`); "null" for you or someone gone.
+        #[qinvokable]
+        fn person_removal(self: &Sioul, id: &QString) -> QString;
+
+        /// "Remove…" (`persons::remove`): {line, undo} or {error}.
+        #[qinvokable]
+        fn remove_person(self: Pin<&mut Sioul>, id: &QString, to_me: bool) -> QString;
+
+        /// Undo of "Remove…" (`persons::undo_remove`); returns what went wrong, else "".
+        #[qinvokable]
+        fn undo_remove_person(self: Pin<&mut Sioul>, undo: &QString) -> QString;
+
         /// "Same as…": `other` joined into `keep`; returns what went wrong, else "".
         #[qinvokable]
         fn same_person(self: Pin<&mut Sioul>, keep: &QString, other: &QString) -> QString;
@@ -2050,9 +2066,10 @@ pub mod qobject {
         #[qinvokable]
         fn geo_handler(self: &Sioul) -> bool;
 
-        /// Addresses suggested for `typed` (`eventplace::suggest`): `addresses_suggested`.
+        /// Addresses suggested for `typed` (`eventplace::suggest`): `addresses_suggested`;
+        /// `agenda` ("account/id"): its person's places come after yours (a child's school).
         #[qinvokable]
-        fn suggest_addresses(self: Pin<&mut Sioul>, typed: &QString);
+        fn suggest_addresses(self: Pin<&mut Sioul>, typed: &QString, agenda: &QString);
 
         /// A suggested address chosen: its point kept (`eventplace::keep_point`).
         #[qinvokable]
@@ -6692,6 +6709,22 @@ impl qobject::Sioul {
         QString::from(&crate::persons::not_a_person(&id.to_string()))
     }
 
+    fn person_card_details(&self, id: &QString) -> QString {
+        QString::from(&crate::persons::card_details(&id.to_string()))
+    }
+
+    fn person_removal(&self, id: &QString) -> QString {
+        QString::from(&crate::persons::removal(&id.to_string()))
+    }
+
+    fn remove_person(self: Pin<&mut Self>, id: &QString, to_me: bool) -> QString {
+        QString::from(&crate::persons::remove(&id.to_string(), to_me))
+    }
+
+    fn undo_remove_person(self: Pin<&mut Self>, undo: &QString) -> QString {
+        QString::from(&crate::persons::undo_remove(&undo.to_string()))
+    }
+
     fn same_person(self: Pin<&mut Self>, keep: &QString, other: &QString) -> QString {
         QString::from(&crate::persons::same_as(&keep.to_string(), &other.to_string()))
     }
@@ -9258,9 +9291,9 @@ impl qobject::Sioul {
         crate::eventplace::geo_handler()
     }
 
-    fn suggest_addresses(self: Pin<&mut Self>, typed: &QString) {
+    fn suggest_addresses(self: Pin<&mut Self>, typed: &QString, agenda: &QString) {
         let loaded = crate::work::loaded(&self.shared());
-        crate::eventplace::suggest(&self.qt_thread(), &loaded, &typed.to_string());
+        crate::eventplace::suggest(&self.qt_thread(), &loaded, &typed.to_string(), &agenda.to_string());
     }
 
     fn keep_point(&self, label: &QString, lat: f64, lon: f64) {
