@@ -6,8 +6,10 @@
 # 10 GB (5 December 2026: 10.5 GB in 20 caches, half of them stale). After
 # each run of "Build on three systems" on main, and once a week, this keeps
 # the newest cache of each key and system, deletes the older ones, and
-# deletes the caches of keys no workflow uses any more. Qt's own caches
-# (install-qt-action) are left as they are.
+# deletes the caches of keys no workflow uses any more. Gradle's cache of
+# android.yml ("gradle-android-<hash of its inputs>") follows the same rule,
+# and a branch's copy goes once main holds one, since every branch reads
+# main's. Qt's own caches (install-qt-action) are left as they are.
 
 name: Caches
 
@@ -40,12 +42,21 @@ jobs:
       - name: Prune
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" \
-            --jq '.actions_caches[] | [.id, .key, .created_at, .size_in_bytes] | @tsv' > caches.tsv
+            --jq '.actions_caches[] | [.id, .key, .created_at, .size_in_bytes, .ref] | @tsv' > caches.tsv
           echo "$(wc -l < caches.tsv) caches, $(awk -F'\t' '{ s += $4 } END { printf "%.0f", s / 1048576 }' caches.tsv) MB"
-          # rust-cache's keys end with "-<hash of the lock file and toolchain>":
-          # the newest of each key without that hash stays.
-          sort -t "$(printf '\t')" -k3,3r caches.tsv | while IFS="$(printf '\t')" read -r id key created size; do
-            case "$key" in v0-rust-*) ;; *) continue ;; esac
+          # rust-cache's keys end with "-<hash of the lock file and toolchain>",
+          # Gradle's with "-<hash of build.gradle and Qt's version>": the
+          # newest of each key without that hash stays.
+          awk -F'\t' '$5 == "refs/heads/main" && $2 ~ /^gradle-/ { sub(/-[^-]*$/, "", $2); print $2 }' caches.tsv > gradle-on-main.txt
+          sort -t "$(printf '\t')" -k3,3r caches.tsv | while IFS="$(printf '\t')" read -r id key created size ref; do
+            case "$key" in v0-rust-*|gradle-*) ;; *) continue ;; esac
+            case "$key" in gradle-*)
+              if [ "$ref" != refs/heads/main ] && grep -qxF "${key%-*}" gradle-on-main.txt; then
+                echo "delete $key (on $ref; main's copy serves every branch)"
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" > /dev/null || true
+                continue
+              fi ;;
+            esac
             for gone in $GONE; do
               case "$key" in "$gone"*) echo "delete $key (a key no longer used)"; gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" > /dev/null || true; continue 2 ;; esac
             done
