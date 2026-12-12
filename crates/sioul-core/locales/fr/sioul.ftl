@@ -13938,6 +13938,14 @@ refused-not-here = Cette issue ne s’applique pas à cet élément.
 refused-late = Il a atteint son serveur entre-temps : il reste tel qu’il est maintenant.
 
 ## Written letters (letter/): one remark per line, none blocking.
+letter-rendered = Le PDF de la lettre est écrit : { $file } ({ $pages ->
+    [one] une page
+   *[other] { $pages } pages
+}).
+cli-letter = Les lettres écrites : la source Markdown d’une lettre rendue en PDF
+cli-letter-render = Rend la source d’une lettre (Markdown avec un en-tête YAML) en PDF, à côté d’elle sauf indication, et dit ses remarques
+cli-letter-render--file = La source de la lettre, un fichier .md
+cli-letter-render--out = Où va le PDF ; sinon à côté de la source, sous son nom
 letter-remark-no-recipient = Cette lettre n’a pas encore de destinataire.
 letter-remark-no-sender = L’expéditeur n’est pas connu : remplissez votre adresse dans votre profil, ou écrivez-la dans la lettre.
 letter-remark-too-many-lines = L’adresse a { $lines } lignes ; La Poste en lit { $most } au plus.

@@ -13494,6 +13494,10 @@ refused-not-here = This way out does not apply to this item.
 refused-late = It reached its server meanwhile, so it stays as it is now.
 
 ## Written letters (letter/): one remark per line, none blocking.
+letter-rendered = The letter's PDF is written: { $file } ({ $pages ->
+    [one] one page
+   *[other] { $pages } pages
+}).
 letter-remark-no-recipient = This letter has no recipient yet.
 letter-remark-no-sender = The sender is not known: fill in your address in your profile, or write it in the letter.
 letter-remark-too-many-lines = The address has { $lines } lines; the post reads { $most } at most.
