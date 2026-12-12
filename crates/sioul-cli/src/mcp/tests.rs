@@ -5455,3 +5455,53 @@ fn a_task_done_on_a_past_day_stays_out_of_today() {
         let _ = call(&mut server, "delete_task", json!({ "task": uid }));
     }
 }
+
+/// Whom a task is assigned to, through MCP (the standing rule of 12
+/// December 2026: every field read and written by agents): add_task and
+/// update_task take a contact's name, a mail address or a card's address;
+/// get_task and list_tasks give them back; the file holds ATTENDEE lines
+/// with no organizer, so nobody is invited. update_task changes the
+/// categories too, the whole list at once.
+#[test]
+fn a_task_is_assigned_and_its_tags_change_through_mcp() {
+    home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    std::fs::write(book.dir.join("alex-assignee.vcf"), "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:alex-assignee\r\nFN:Alex Assignee\r\nEMAIL:alex@example.org\r\nEND:VCARD\r\n").unwrap();
+    let added = call(&mut server, "add_task", json!({ "title": "Water the plants", "tags": ["home"], "assigned_to": ["Alex Assignee", "sam@example.net"] }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    let lines = ics_lines(&file);
+    let alex = lines.iter().find(|l| l.starts_with("ATTENDEE;CN=Alex Assignee;DIR=")).unwrap_or_else(|| panic!("{lines:?}"));
+    assert!(alex.contains("alex-assignee") && alex.contains(";SCHEDULE-AGENT=CLIENT") && alex.ends_with(":mailto:alex@example.org"), "{alex}");
+    assert!(lines.contains(&"ATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:sam@example.net".to_string()), "an address alone: {lines:?}");
+    assert!(!lines.iter().any(|l| l.starts_with("ORGANIZER")), "{lines:?}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    let people = got["structuredContent"]["assigned_to"].as_array().unwrap_or_else(|| panic!("{got}"));
+    assert_eq!(people.len(), 2, "{got}");
+    assert_eq!((people[0]["name"].as_str(), people[0]["address"].as_str(), people[0]["contact"].as_str()), (Some("Alex Assignee"), Some("alex@example.org"), Some("sioul:contact/alex-assignee")), "{got}");
+    assert_eq!((people[1]["address"].as_str(), people[1]["contact"].as_str()), (Some("sam@example.net"), None), "{got}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "Water the plants" }));
+    assert!(text(&listed).contains("Assigned to: Alex Assignee, sam@example.net"), "{}", text(&listed));
+    let row = listed["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap()).find(|r| r["uid"] == uid.as_str()).cloned().expect("listed");
+    assert_eq!(row["assigned_to"].as_array().map(Vec::len), Some(2), "{row}");
+    // Changed: Sam alone, by address; the categories replaced; an assigned task stays the agents' to change.
+    let changed = call(&mut server, "update_task", json!({ "task": uid, "assigned_to": ["mailto:Sam@Example.net"], "tags": ["garden", "joy"] }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(got["structuredContent"]["assigned_to"].as_array().map(Vec::len), Some(1), "{got}");
+    assert_eq!(got["structuredContent"]["assigned_to"][0]["address"], "sam@example.net", "{got}");
+    assert_eq!(got["structuredContent"]["tags"], json!(["garden", "joy"]), "{got}");
+    // Nobody, no category; a name no card holds is refused, nothing written.
+    let cleared = call(&mut server, "update_task", json!({ "task": uid, "assigned_to": [], "tags": [] }));
+    assert_eq!(cleared["isError"], false, "{cleared}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!((got["structuredContent"]["assigned_to"].clone(), got["structuredContent"]["tags"].clone()), (json!([]), json!([])), "{got}");
+    assert!(!ics_lines(&file).iter().any(|l| l.starts_with("ATTENDEE")), "{:?}", ics_lines(&file));
+    let unknown = call(&mut server, "update_task", json!({ "task": uid, "assigned_to": ["Nobody Known Here"] }));
+    assert_eq!(unknown["isError"], true, "{unknown}");
+    // A card kept from agents (the closed project's client) is no one they can assign.
+    let kept = call(&mut server, "add_task", json!({ "title": "Call them", "assigned_to": ["sioul:contact/zeugma-ltd"] }));
+    assert_eq!(kept["isError"], true, "{kept}");
+}

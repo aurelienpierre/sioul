@@ -1290,6 +1290,20 @@ Panel {
                     }
                 }
             }
+            // Whom it is assigned to (AssigneesRow.qml): each person copied as a message's people are.
+            AssigneesRow {
+                id: assigned
+
+                objectName: "taskAssigned"
+                Layout.fillWidth: true
+                sioul: panel.sioul
+                theme: panel.theme
+                people: panel.detail ? (panel.detail.edit.assigned_to || []) : []
+                editable: panel.detail !== null && panel.form && panel.canEdit && panel.keeps("assigned_to")
+                visible: panel.detail !== null && (assigned.editable || assigned.people.length > 0)
+                opacity: panel.keeps("assigned_to") ? 1 : 0.45
+                onChanged: people => panel.change("assigned_to", people)
+            }
             // Its change being written, said calmly; one that failed, with Try again and Leave it.
             Flow {
                 objectName: "taskSaving"

@@ -481,6 +481,7 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     for wanted in args.list("after")? {
         edit.waits_for.push(read::find_named(s, &open_tasks, &loaded.tasks, &|uid| consent.allows(&links::task_uri(uid)), &wanted, "This task")?.uid.clone());
     }
+    edit.assigned_to = super::items::assignees(&loaded.contacts, &|uri| consent.allows(uri), &args.list("assigned_to")?)?;
     let world = loaded.world();
     if let Some(source) = args.text("source")? {
         edit.links.push(Link { uri: known(&world, &consent, &source)?, label: String::new(), rel: "via".into() });

@@ -728,6 +728,65 @@ fn find_open_task(s: &Session, desk: &Desk, wanted: &str) -> Result<Task, String
     read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), wanted, "This task").cloned()
 }
 
+/// Whom a task is assigned to, as data: `[{name, address, contact}]`, the
+/// card as Sioul's own address (`sioul:contact/<UID>`) when it names one.
+pub(super) fn assignees_json(people: &[tasks::Assignee]) -> Value {
+    Value::Array(people.iter().map(|a| json!({ "name": a.name, "address": a.address, "contact": (!a.contact.is_empty()).then(|| contact_address(&a.contact)) })).collect())
+}
+
+/// A card's address in Sioul's form, `sioul:contact/<UID>`, from either form.
+fn contact_address(uri: &str) -> String {
+    let uri = uri.trim();
+    match uri.get(..9).filter(|p| p.eq_ignore_ascii_case("urn:uuid:")) {
+        Some(_) => links::contact_uri(&uri[9..]),
+        None => uri.to_string(),
+    }
+}
+
+/// Their names, or addresses, joined for a line.
+pub(super) fn assignee_names(people: &[tasks::Assignee]) -> String {
+    people.iter().map(|a| one_line(if !a.name.is_empty() { &a.name } else if !a.address.is_empty() { &a.address } else { &a.contact })).collect::<Vec<_>>().join(", ")
+}
+
+/// The people an agent names for `assigned_to`, each as one assignee: a
+/// card's address (`sioul:contact/<UID>`, `urn:uuid:<UID>`), a mail address
+/// (its card's when one holds it, else the address alone), or a name that
+/// matches one card alone. Only cards agents may see (`allows`, by the
+/// card's address); a card kept from them is refused as unknown.
+pub(super) fn assignees(contacts: &[sioul_core::contacts::Contact], allows: &dyn Fn(&str) -> bool, wanted: &[String]) -> Result<Vec<tasks::Assignee>, String> {
+    use sioul_core::contacts::Contact;
+    let open: Vec<&Contact> = contacts.iter().filter(|c| allows(&links::contact_uri(&c.uid))).collect();
+    let of = |card: &Contact, address: Option<String>| tasks::Assignee {
+        name: card.name.clone(),
+        address: address.or_else(|| card.emails.first().map(|e| e.value.trim().to_lowercase())).unwrap_or_default(),
+        contact: links::contact_uri(&card.uid),
+    };
+    let mut out = Vec::new();
+    for wanted in wanted.iter().map(|w| w.trim()).filter(|w| !w.is_empty()) {
+        let lower = wanted.to_lowercase();
+        let address = lower.strip_prefix("mailto:").unwrap_or(&lower).trim().to_string();
+        let person = if lower.starts_with("sioul:contact/") || lower.starts_with("urn:") {
+            let card = open.iter().copied().find(|c| links::contact_uri(&c.uid) == wanted || sioul_core::contacts::same_card(&links::contact_uri(&c.uid), wanted));
+            of(card.ok_or_else(|| format!("No contact “{}”: search_contacts gives their addresses.", one_line(wanted)))?, None)
+        } else if address.contains('@') {
+            match open.iter().copied().find(|c| c.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(&address))) {
+                Some(card) => of(card, Some(address)),
+                None => tasks::Assignee { name: String::new(), address, contact: String::new() },
+            }
+        } else {
+            let named: Vec<&Contact> = open.iter().copied().filter(|c| c.name.trim().eq_ignore_ascii_case(wanted)).collect();
+            let found: Vec<&Contact> = if named.is_empty() { open.iter().copied().filter(|c| c.name.to_lowercase().contains(&lower)).collect() } else { named };
+            match found.as_slice() {
+                [card] => of(*card, None),
+                [] => return Err(format!("No contact named “{}”: give a contact's address (search_contacts) or a mail address.", one_line(wanted))),
+                many => return Err(format!("“{}” names several contacts ({}): give one's address (search_contacts).", one_line(wanted), many.iter().take(5).map(|c| one_line(&c.name)).collect::<Vec<_>>().join(", "))),
+            }
+        };
+        out.push(person);
+    }
+    Ok(out)
+}
+
 fn task_json(task: &Task) -> Value {
     json!({
         "uri": links::task_uri(&task.uid),
@@ -745,6 +804,7 @@ fn task_json(task: &Task) -> Value {
         "after": task.margins.after,
         "kind": task.kind,
         "tags": task.categories,
+        "assigned_to": assignees_json(&task.assigned_to),
         "projects": task.projects,
         "repeat": task.repeat,
         "list": task.list_id,
@@ -1174,6 +1234,12 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     if args.has("priority") {
         edit.priority = args.number("priority", 0, 0, 9)? as u8;
+    }
+    if args.has("tags") {
+        edit.categories = args.list("tags")?.iter().map(|tag| one_line(tag)).filter(|tag| !tag.is_empty()).collect();
+    }
+    if args.has("assigned_to") {
+        edit.assigned_to = assignees(&desk.loaded.contacts, &|uri| desk.consent.allows(uri), &args.list("assigned_to")?)?;
     }
     if let Some(m) = minutes(args, "before")? {
         edit.margins.before = m;

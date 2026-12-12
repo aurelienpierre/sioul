@@ -71,6 +71,10 @@ pub struct Filter {
     pub kind: String,
     #[serde(default)]
     pub category: String,
+    /// Whom the tasks shown are assigned to ("" for anyone): a mail address,
+    /// or a card's address for someone without one (`assignee_id`).
+    #[serde(default)]
+    pub assignee: String,
     /// One project ("" for all); kept apart, as the page's own choice.
     #[serde(skip)]
     pub project: String,
@@ -95,6 +99,7 @@ impl Filter {
     pub fn wants(&self, task: &Task) -> bool {
         (self.kind.is_empty() || task.kind == self.kind)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
+            && (self.assignee.is_empty() || task.assigned_to.iter().any(|a| assignee_id(a) == self.assignee || (!a.contact.is_empty() && crate::contacts::same_card(&a.contact, &self.assignee))))
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project))
             && !self.lists_off.contains(&task.list_id)
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
@@ -107,8 +112,35 @@ impl Filter {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.kind.is_empty() && self.category.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
+        self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
     }
+}
+
+/// How the filter names someone a task is assigned to: their mail address,
+/// else their card's address.
+pub fn assignee_id(who: &crate::tasks::Assignee) -> String {
+    if who.address.trim().is_empty() { who.contact.trim().to_string() } else { who.address.trim().to_lowercase() }
+}
+
+/// The people open tasks are assigned to, for the filter: (id, name), the
+/// most assigned first, each once, named as first written (their address
+/// when no name is given).
+pub fn assignees_of(tasks: &[Task]) -> Vec<(String, String)> {
+    let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for task in tasks.iter().filter(|t| t.status.is_open()) {
+        for who in &task.assigned_to {
+            let id = assignee_id(who);
+            if id.is_empty() {
+                continue;
+            }
+            let name = if who.name.trim().is_empty() { id.clone() } else { who.name.trim().to_string() };
+            let entry = counted.entry(id).or_insert((0, name));
+            entry.0 += 1;
+        }
+    }
+    let mut out: Vec<(String, usize, String)> = counted.into_iter().map(|(id, (n, name))| (id, n, name)).collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then(a.2.to_lowercase().cmp(&b.2.to_lowercase())));
+    out.into_iter().map(|(id, _, name)| (id, name)).collect()
 }
 
 /// Whether offices are open now, for tasks that need one.
@@ -694,7 +726,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     } else {
         // Nothing free today: the step the plan puts first, and its day.
         let coming = cx.plan.order.iter().filter_map(|u| Some((cx.task(u)?, cx.planned(u)?))).filter(|(_, p)| p.open_steps == 0 && p.start.is_some()).min_by_key(|(_, p)| p.start);
-        let quiet_only = cx.filter.quiet.is_some() && cx.filter.kind.is_empty() && cx.filter.category.is_empty() && cx.filter.project.is_empty() && cx.filter.lists_off.is_empty();
+        let quiet_only = cx.filter.quiet.is_some() && cx.filter.kind.is_empty() && cx.filter.category.is_empty() && cx.filter.assignee.is_empty() && cx.filter.project.is_empty() && cx.filter.lists_off.is_empty();
         view.empty = if !ready.is_empty() {
             cx.tr.text("task-all-aside", None)
         } else if quiet_only {
@@ -1337,6 +1369,28 @@ mod tests {
 
     fn task(uid: &str, title: &str) -> Task {
         Task { uid: uid.into(), title: title.into(), estimate: 15, ..Task::default() }
+    }
+
+    /// The tasks page's filter by whom a task is assigned to: by address, or
+    /// by card for someone without one, either form of the card; the choices
+    /// the people of open tasks, the most assigned first, each once.
+    #[test]
+    fn the_filter_by_assignee() {
+        use crate::tasks::Assignee;
+        let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: "sioul:contact/alex-1".into() };
+        let sam = Assignee { name: "Sam".into(), address: String::new(), contact: "urn:uuid:sam-2".into() };
+        let both = Task { assigned_to: vec![alex.clone(), sam.clone()], ..task("both", "Both") };
+        let only_alex = Task { assigned_to: vec![Assignee { name: String::new(), ..alex.clone() }], ..task("alex", "Alex alone") };
+        let nobody = task("nobody", "Nobody");
+        let by = |who: &str| Filter { assignee: who.into(), ..Filter::default() };
+        let kept = |f: &Filter| [&both, &only_alex, &nobody].iter().filter(|t| f.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>();
+        assert_eq!(kept(&Filter::default()), ["both", "alex", "nobody"]);
+        assert_eq!(kept(&by("alex@example.org")), ["both", "alex"]);
+        assert_eq!(kept(&by("urn:uuid:sam-2")), ["both"]);
+        assert_eq!(kept(&by("sioul:contact/sam-2")), ["both"], "either form of the card");
+        assert!(!by("alex@example.org").is_empty());
+        let done = Task { status: crate::tasks::Status::Completed, assigned_to: vec![Assignee { name: "Old".into(), address: "old@example.org".into(), contact: String::new() }], ..task("done", "Done") };
+        assert_eq!(assignees_of(&[both.clone(), only_alex.clone(), nobody.clone(), done]), vec![("alex@example.org".to_string(), "Alex".to_string()), ("urn:uuid:sam-2".to_string(), "Sam".to_string())]);
     }
 
     /// Now and the task's panel follow the office's card (`opening`): the phone's hours for a
