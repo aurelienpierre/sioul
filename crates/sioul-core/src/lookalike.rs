@@ -171,7 +171,8 @@ fn fillers(brands: &crate::words::BrandWords, domains: &[String], service: &[Str
 
 /// Whether `word` is `brand` and `fillers` written as one, the brand at least
 /// once, a run of digits anywhere ("ServiceExemple", "lnfoAmeIi",
-/// "Exemple365"): "Amélie" is not Ameli, "Orangescrum" not Orange.
+/// "Exemple24"; 0, 1 and 5 are letters to the skeleton): "Amélie" is not
+/// Ameli, "Orangescrum" not Orange.
 fn run_together(word: &str, brand: &str, fillers: &[String]) -> bool {
     if brand.is_empty() || word.len() <= brand.len() || !word.contains(brand) {
         return false;
@@ -462,7 +463,8 @@ mod tests {
     fn run_together_names_claim_a_brand() {
         let words = exemple();
         let claim = |name: &str| super::impersonation(&words.brands, Some(name), Some("phish.example"), &[]);
-        for name in ["ServiceExemple", "ExempleSupportTeam", "lnfoExempIe", "ExempleXMPL", "Exemple365", "Service Exemple"] {
+        // Digits that read as letters (0, 1, 5) are letters to the skeleton: "Exemple24" holds none.
+        for name in ["ServiceExemple", "ExempleSupportTeam", "lnfoExempIe", "ExempleXMPL", "Exemple24", "Service Exemple"] {
             let found = claim(name).unwrap_or_else(|| panic!("{name}"));
             assert!(matches!(found.brand.as_str(), "Exemple" | "XMPL") && found.claim == Claim::Name, "{name}: {found:?}");
         }
