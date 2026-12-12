@@ -112,14 +112,16 @@ Panel {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Label {
+                    // Selected and copied (CopyText.qml).
+                    CopyText {
                         objectName: "personTitle"
                         Layout.fillWidth: true
+                        sioul: page.sioul
+                        theme: page.theme
+                        kind: "name"
                         text: page.shown ? page.shown.name : ""
-                        textFormat: Text.PlainText
                         font.pixelSize: 22
-                        wrapMode: Text.Wrap
-                        color: page.theme.text
+                        wrapMode: TextEdit.Wrap
                     }
                     // Their ties as a chain (ChainPage.qml): papers, letters, agendas, cards, sites.
                     ToolButton {
@@ -152,12 +154,13 @@ Panel {
                         onClicked: page.closeAsked()
                     }
                 }
-                Label {
+                CopyText {
                     visible: page.shown !== null && page.shown.line !== ""
                     Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
                     text: page.shown ? page.shown.line : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    wrapMode: TextEdit.Wrap
                     color: page.theme.muted
                 }
                 // Once, at 16 and at 18, in an admin window: what passes to them; at 18, what Sioul keeps can be handed over.
