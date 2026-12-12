@@ -2685,6 +2685,10 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
     let outcome = share::exchange(&sharing, &stores, began);
     if let Ok(outcome) = &outcome {
         exchanged(outcome, began);
+        // What it wrote said to the window: this process's, or stamped for the
+        // other's (a phone's background step runs in a process of its own),
+        // which shows another device's looks, topics and lists at once.
+        crate::changes::brought(&outcome.written);
         // Sioul keeping the folder itself: what it wrote goes up now; off this
         // thread for a quick exchange ("Taken" pressed: Android waits eight
         // seconds for its answer), the background step waiting for it.
