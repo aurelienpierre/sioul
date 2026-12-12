@@ -119,7 +119,7 @@ Item {
     // which says how many are set: the first task comes rows sooner. Unfolded by it.
     property alias filtersShown: head.filtersShown
     readonly property bool filtersFolded: head.filtersFolded
-    readonly property int filtersSet: (page.projectFilter !== "" ? 1 : 0) + (page.kindFilter !== "" ? 1 : 0) + (page.categoryFilter !== "" ? 1 : 0)
+    readonly property int filtersSet: (page.projectFilter !== "" ? 1 : 0) + (page.kindFilter !== "" ? 1 : 0) + (page.categoryFilter !== "" ? 1 : 0) + (page.assigneeFilter !== "" ? 1 : 0)
     // What the list keeps beside an open card: `listLeast` pixels, where its
     // rows still hold on one line (the day's weather and its three choices, in
     // French); narrower, the card covers its right part (main.qml).
@@ -128,6 +128,8 @@ Item {
     // One kind, one category; "" for all. Kept between sessions, as the choices above.
     readonly property string kindFilter: page.shown && page.shown.view ? page.shown.view.filter.kind : ""
     readonly property string categoryFilter: page.shown && page.shown.view ? page.shown.view.filter.category : ""
+    // Whom the tasks shown are assigned to, by address (a card's for someone without one); "" for anyone.
+    readonly property string assigneeFilter: page.shown && page.shown.view && page.shown.view.filter.assignee ? page.shown.view.filter.assignee : ""
     property bool restored: false
     // Asleep: Now behind its cover, unless you ask; the next visit asks again.
     // The other tabs show everything (a full view hides nothing).
@@ -427,6 +429,18 @@ Item {
                     model: choices.map(c => c === "" ? page.sioul.text("task-filter-any-category") : page.theme.plain(c))
                     currentIndex: Math.max(0, choices.findIndex(c => c.toLowerCase() === page.categoryFilter.toLowerCase()))
                     onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
+                }
+                // Whom they are assigned to (docs/tasks.md, "Assigned to"): one person, or anyone.
+                PlainComboBox {
+                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-any") }].concat(page.shown && page.shown.assignees ? page.shown.assignees : [])
+
+                    objectName: "taskAssigneeFilter"
+                    visible: choices.length > 1 && !page.filtersFolded && !page.searching
+                    width: page.narrow ? page.halfFlow : 190
+                    model: choices.map(c => page.theme.plain(c.name))
+                    currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
+                    Accessible.name: page.sioul.text("task-filter-assignee")
+                    onActivated: index => page.sioul.filterTasksByAssignee(choices[index].id)
                 }
                 // Which lists every view shows (several agendas): the agenda's one filter, its lists here;
                 // Search follows it too, as a full view.

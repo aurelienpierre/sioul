@@ -50,6 +50,9 @@ Item {
         // The Tasks page's kind and category, kept by Sioul (`filterTasks`).
         property string kind: "call"
         property string category: "Papers"
+        // Whom the tasks shown are assigned to (`filterTasksByAssignee`), and the people open tasks name.
+        property string assignee: ""
+        property var assigneesShown: []
 
         // Lists and calendars (CalDAV collections): home holds tasks and events, work tasks, club events.
         readonly property var agendas: [{ id: "dav/home", name: "Home", tasks: true, events: true }, { id: "dav/work", name: "Work", tasks: true, events: false }, { id: "dav/club", name: "Club", tasks: false, events: true }]
@@ -112,12 +115,17 @@ Item {
             mock.category = category
             mock.tasks = mock.tasksText()
         }
+        function filterTasksByAssignee(assignee) {
+            mock.assignee = assignee
+            mock.tasks = mock.tasksText()
+        }
 
         function tasksText() {
             return JSON.stringify({
-                view: { by: "project", done: false, project: "home", filter: { kind: mock.kind, category: mock.category } },
+                view: { by: "project", done: false, project: "home", filter: { kind: mock.kind, category: mock.category, assignee: mock.assignee } },
                 kinds: [{ id: "call", label: "Call" }],
                 categories: ["Papers"],
+                assignees: mock.assigneesShown,
                 weather: "clear",
                 now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
                 list: { groups: [] },
@@ -302,6 +310,8 @@ Item {
             mock.asked = []
             mock.kind = "call"
             mock.category = "Papers"
+            mock.assignee = ""
+            mock.assigneesShown = []
             mock.tasks = mock.tasksText()
             mock.agenda = mock.agendaText()
             shell.compact = false
@@ -335,6 +345,30 @@ Item {
         // In Tasks ▸ Search the page's project, type and category are not shown and take no
         // room: the words' field comes right under the row of New task, Routines, Agendas and ⚙. Back on List, they show again as they were, untouched by
         // what was changed in Search; the search started on them.
+        function test_tasks_filter_by_assignee() {
+            const page = tasksPage()
+            page.mode = "list"
+            const filter = root.named(page, "taskAssigneeFilter")
+            verify(!filter.visible, "nobody assigned: no filter")
+            mock.assigneesShown = [{ id: "alex@example.org", name: "Alex" }, { id: "urn:uuid:sam-2", name: "Sam" }]
+            mock.tasks = mock.tasksText()
+            tryVerify(() => root.seen(filter), 2000, "shown in List beside the type and the category")
+            compare(filter.currentText, "task-filter-assignee-any")
+            compare(filter.Accessible.name, "task-filter-assignee")
+            const set = page.filtersSet
+            filter.activated(2)
+            compare(mock.assignee, "urn:uuid:sam-2", "kept by Sioul")
+            tryCompare(filter, "currentText", "Sam")
+            compare(page.filtersSet, set + 1, "counted among the filters set")
+            compare([mock.kind, mock.category], ["call", "Papers"], "the type and the category untouched")
+            page.mode = "search"
+            searchOf(page)
+            verify(!filter.visible, "not shown in Search")
+            page.mode = "list"
+            filter.activated(0)
+            compare(mock.assignee, "", "anyone again")
+        }
+
         function test_tasks_search_has_one_set_of_filters() {
             const page = tasksPage()
             page.mode = "list"

@@ -1501,6 +1501,10 @@ pub mod qobject {
         #[qinvokable]
         fn filter_tasks(self: Pin<&mut Sioul>, kind: &QString, category: &QString);
 
+        /// Tasks assigned to one person only (an address, or a card's); "" for anyone. Kept for next time.
+        #[qinvokable]
+        fn filter_tasks_by_assignee(self: Pin<&mut Sioul>, assignee: &QString);
+
         /// A task with steps opened in List, Board and the Gantt (`open`), or folded again. Kept for next time.
         #[qinvokable]
         fn fold_task(self: Pin<&mut Sioul>, uid: &QString, open: bool);
@@ -8153,6 +8157,10 @@ impl qobject::Sioul {
 
     fn filter_tasks(self: Pin<&mut Self>, kind: &QString, category: &QString) {
         work::set_filter(&self.qt_thread(), &self.shared(), &kind.to_string(), &category.to_string());
+    }
+
+    fn filter_tasks_by_assignee(self: Pin<&mut Self>, assignee: &QString) {
+        work::set_assignee_filter(&self.qt_thread(), &self.shared(), &assignee.to_string());
     }
 
     fn forget_new_tasks(self: Pin<&mut Self>) {

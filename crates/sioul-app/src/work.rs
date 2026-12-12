@@ -359,6 +359,13 @@ struct ProjectChoice {
 }
 
 #[derive(Serialize)]
+struct AssigneeChoice {
+    /// What the filter keeps (`taskview::assignee_id`).
+    id: String,
+    name: String,
+}
+
+#[derive(Serialize)]
 struct KindChoice {
     id: String,
     label: String,
@@ -443,6 +450,8 @@ struct TasksShown {
     kinds: Vec<KindChoice>,
     /// The categories open tasks have, the most used first.
     categories: Vec<String>,
+    /// The people open tasks are assigned to, the most assigned first (`taskview::assignees_of`).
+    assignees: Vec<AssigneeChoice>,
     weather: Weather,
     now: NowView,
     list: ListView,
@@ -1054,6 +1063,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             view: state.clone(),
             kinds: kinds_offered(),
             categories,
+            assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
             list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
@@ -1281,7 +1291,18 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
 /// Tasks of one kind and one category only ("" for all), kept for next time.
 pub(crate) fn set_filter(qt: &QtThread, shared: &Arc<Shared>, kind: &str, category: &str) {
     if let Ok(mut state) = shared.work.lock() {
-        state.filter = Filter { kind: kind.to_string(), category: category.to_string(), ..Filter::default() };
+        let assignee = std::mem::take(&mut state.filter.assignee);
+        state.filter = Filter { kind: kind.to_string(), category: category.to_string(), assignee, ..Filter::default() };
+        state.save();
+    }
+    show_work(qt, shared);
+}
+
+/// Tasks assigned to one person only (`taskview::assignee_id`); "" for
+/// anyone. Kept for next time, beside the kind and the category.
+pub(crate) fn set_assignee_filter(qt: &QtThread, shared: &Arc<Shared>, assignee: &str) {
+    if let Ok(mut state) = shared.work.lock() {
+        state.filter.assignee = assignee.trim().to_string();
         state.save();
     }
     show_work(qt, shared);
