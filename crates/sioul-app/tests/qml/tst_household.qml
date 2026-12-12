@@ -131,6 +131,22 @@ Item {
             mock.saved.push(JSON.parse(edit))
             return JSON.stringify({ id: id })
         }
+        // "Remove…": what points at Léa, the removal and its Undo, recorded.
+        property var removed: []
+        property var undone: []
+        function personRemoval(id) {
+            if (id === "me")
+                return "null"
+            return JSON.stringify({ id: id, name: "Léa", papers: 2, letters: 1, budgets: 1, sites: 0, agendas: 1, cards: 1, links: 3, health: false })
+        }
+        function removePerson(id, toMe) {
+            mock.removed.push(id + ":" + toMe)
+            return JSON.stringify({ line: "person-removed-to-me", undo: "1790000000000" })
+        }
+        function undoRemovePerson(undo) {
+            mock.undone.push(undo)
+            return ""
+        }
         function personCardDetails(id) {
             return JSON.stringify({ phones: [{ label: "mobile", value: "+33 6 00 00 00 09" }], emails: [], places: [] })
         }
@@ -418,6 +434,7 @@ Item {
             verify(find(person, "personAddPaper").visible)
             verify(find(person, "personFoot").visible, "your own page has Edit")
             verify(find(person, "personAddDetails").visible, "your details asked for, nothing said yet")
+            verify(find(person, "personMore").visible)
         }
 
         // Your form: no relation, nothing required; a phone, a place with a word of your
@@ -441,6 +458,27 @@ Item {
             compare(edit.emails[0].label, "personal")
             compare(edit.places[0].label, "Atelier", "a label of your own, as typed")
             compare(edit.places[0].id, "pl1")
+        }
+
+        // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.
+        function test_a_person_removed_with_undo() {
+            mock.removed = []
+            mock.undone = []
+            household.askRemove("me")
+            compare(mock.removed.length, 0)
+            household.askRemove("p-lea")
+            // The dialog is a popup of the household: its content found through the overlay.
+            const overlay = household.Overlay.overlay
+            tryVerify(() => find(overlay, "personRemovePoints") !== null && find(overlay, "personRemovePoints").visible, 2000)
+            verify(find(overlay, "personRemovePoints").text.indexOf("person-remove-papers: 2") >= 0, find(overlay, "personRemovePoints").text)
+            verify(find(overlay, "personRemoveToMe").checked)
+            find(overlay, "personRemoveDo").clicked()
+            compare(mock.removed, ["p-lea:true"])
+            compare(household.removedLine, "person-removed-to-me")
+            verify(find(household, "householdUndo").visible)
+            find(household, "householdUndo").clicked()
+            compare(mock.undone, ["1790000000000"])
+            compare(household.removedUndo, "")
         }
     }
 }

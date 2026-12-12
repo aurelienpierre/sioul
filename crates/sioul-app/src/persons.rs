@@ -1086,6 +1086,115 @@ pub(crate) fn card_details(id: &str) -> String {
     json(&serde_json::json!({ "phones": phones, "emails": emails, "places": places }))
 }
 
+/// What points at a person, as "Remove…" says it before anything is done
+/// (docs/persons.md): how many papers, letters, budgets, sites and agendas,
+/// whether a card is linked, and whether their health was open to agents.
+pub(crate) fn removal(id: &str) -> String {
+    if id == ME {
+        return "null".into();
+    }
+    let store = store();
+    let Some(person) = store.get(id).cloned() else { return "null".into() };
+    let config = load_config();
+    let own = own_names(&config);
+    let local = LocalLinks::load(&LocalLinks::default_path());
+    let papers = config.places().and_then(|places| Wallet::load_at(&places).ok()).map(|w| w.papers.iter().filter(|p| store.holders_of(p, &local, &own).has(id)).count()).unwrap_or(0);
+    let letters = letters_for(&store, &config, &local, &own, id).len();
+    let budgets = budgets_for(&config, id).len();
+    let sites = persons::sites_for(&local, id).len();
+    let agendas = config.agenda.calendars.values().filter(|a| a.person.as_deref() == Some(id) || a.parent_person.as_deref() == Some(id)).count();
+    let links = local.links.iter().filter(|e| [&e.from, &e.to].iter().any(|end| sioul_core::links::kind_of(end) == sioul_core::links::Kind::Person && sioul_core::links::id_of(end) == id)).count();
+    json(&serde_json::json!({
+        "id": id, "name": person.name, "papers": papers, "letters": letters, "budgets": budgets, "sites": sites, "agendas": agendas,
+        "cards": person.cards.len(), "links": links, "health": person.agents && person.agents_health,
+    }))
+}
+
+/// Where the last removal's Undo is kept, on this device: the files as they
+/// were and as the removal left them (`agentwrites::Said`).
+fn removed_path() -> std::path::PathBuf {
+    sioul_core::config::state_dir().join("persons-removed.json")
+}
+
+/// "Remove…": a person taken out for good (docs/persons.md). With `to_me`,
+/// their papers, letters, sites and other ties become yours; without, their
+/// ties go and their papers keep their texts, naming nobody. Either way their
+/// budgets stay, for nobody (yours), their agendas stay, their key taken out,
+/// their cards stay in the address book, and their switches for agents go
+/// with them; their names join those that are no person, so that no old
+/// text makes them again. The files as they were are kept for Undo. You
+/// are never removed. Returns {"line", "undo"} or {"error"}.
+pub(crate) fn remove(id: &str, to_me: bool) -> String {
+    let fail = |e: String| serde_json::json!({ "error": e }).to_string();
+    if id == ME {
+        return fail(tr().text("person-me-stays", None));
+    }
+    let before = store();
+    let Some(person) = before.get(id).cloned() else { return fail(tr().text("person-gone", None)) };
+    let config = load_config();
+    let own = own_names(&config);
+    let local = LocalLinks::load(&LocalLinks::default_path());
+    let mut paths = vec![Persons::default_path(), LocalLinks::default_path(), crate::backend::config_path()];
+    if let Some(places) = config.places() {
+        paths.push(places.records.join(sioul_core::papers::MANIFEST));
+    }
+    if let Some(root) = config.records_root() {
+        paths.push(root.join(sioul_core::budget::LEDGER));
+    }
+    let was: Vec<(std::path::PathBuf, Option<String>)> = paths.into_iter().map(|p| {
+        let text = crate::files::read_to_string(&p).ok();
+        (p, text)
+    }).collect();
+    // Their papers' texts first, read with the store as it was; then their ties, budgets, agendas' keys, and them.
+    if let Some(places) = config.places()
+        && let Err(e) = Wallet::change_at(&places, |wallet| persons::hand_over_holders(&mut wallet.papers, &before, &local, &own, id, to_me))
+    {
+        return fail(e);
+    }
+    if let Err(e) = LocalLinks::change(&LocalLinks::default_path(), |local| persons::retie(local, id, if to_me { ME } else { "" })) {
+        return fail(e);
+    }
+    if let Some(root) = config.records_root()
+        && let Err(e) = sioul_core::budget::untie_person(&root.join(sioul_core::budget::LEDGER), id)
+    {
+        return fail(e);
+    }
+    move_agenda_keys(id, "");
+    if let Err(e) = persons::change(&Persons::default_path(), |store| store.take_out(id)) {
+        return fail(e);
+    }
+    let line = say(if to_me { "person-removed-to-me" } else { "person-removed" }, &[("name", person.name.clone())]);
+    let files: Vec<sioul_core::agentwrites::FileChange> = was.into_iter().map(|(path, before)| sioul_core::agentwrites::FileChange::of(&path, before)).filter(|f| f.before != f.after).collect();
+    let at = sioul_core::zone::now().timestamp().as_millisecond();
+    let undo = sioul_core::agentwrites::Said { at, line: line.clone(), files };
+    let path = removed_path();
+    if let Some(dir) = path.parent() {
+        let _ = crate::files::create_dir_all(dir);
+    }
+    let _ = crate::files::write(&path, serde_json::to_string(&undo).unwrap_or_default());
+    sioul_core::changes::said(sioul_core::changes::Kind::Persons);
+    sioul_core::changes::said(sioul_core::changes::Kind::Links);
+    serde_json::json!({ "line": line, "undo": at.to_string() }).to_string()
+}
+
+/// Undo of "Remove…" (`undo`: what `remove` gave): every file put back as it
+/// was, while each is still as the removal left it (`Said::put_back`); one
+/// changed since (on another device, by you), nothing is put back, and it
+/// is said. Returns what went wrong, else "".
+pub(crate) fn undo_remove(undo: &str) -> String {
+    let path = removed_path();
+    let said: Option<sioul_core::agentwrites::Said> = crate::files::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok());
+    let Some(said) = said.filter(|s| s.at.to_string() == undo.trim()) else { return tr().text("person-undo-gone", None) };
+    if !said.put_back() {
+        return tr().text("person-undo-changed", None);
+    }
+    let _ = crate::files::remove_file(&path);
+    for kind in [sioul_core::changes::Kind::Persons, sioul_core::changes::Kind::Links, sioul_core::changes::Kind::Papers, sioul_core::changes::Kind::Money, sioul_core::changes::Kind::Agendas] {
+        sioul_core::changes::said(kind);
+    }
+    String::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1368,5 +1477,56 @@ mod tests {
         // (Its country taken out again at once: your home's country is the region other tests read numbers in.)
         assert_eq!(again.phones.len(), 1, "a list the form did not give stays");
         assert!(own_names(&load_config()).contains(&"Alix Exemplaire".to_string()), "your names name you");
+    }
+
+    /// "Remove…" of a child with a paper, a budget and a link: given to
+    /// you, then undone, then left to nobody; you are never removed.
+    #[test]
+    fn a_person_removed_and_put_back() {
+        let own = OwnSetup::new("persons-remove");
+        let notes = own.notes();
+        let saved = |id: &str, edit: serde_json::Value| -> serde_json::Value { serde_json::from_str(&save(id, &edit.to_string())).unwrap() };
+        // A child with a paper, a budget and a link.
+        let pim = own.made(saved("", serde_json::json!({ "name": "Pim", "relation": "child", "places": [{ "label": "school", "city": "Paris" }] }))["id"].as_str().unwrap());
+        assert_eq!(crate::papers::save("", &serde_json::json!({ "kind": "identity", "title": "Pim's card", "for": [pim] }).to_string()), "");
+        let card = Wallet::load(&notes).unwrap().papers.iter().find(|p| p.title == "Pim's card").unwrap().id.clone();
+        std::fs::write(notes.join(sioul_core::budget::LEDGER), format!("[[budget]]\nid = \"pocket\"\ntitle = \"Pocket money\"\nperiod = \"month\"\nlinks = [\"{}\"]\n", persons::uri(&pim))).unwrap();
+        LocalLinks::change(&LocalLinks::default_path(), |local| {
+            local.add("sioul:project/holidays", &persons::uri(&pim), "about");
+            true
+        })
+        .unwrap();
+        let reaches: serde_json::Value = serde_json::from_str(&removal(&pim)).unwrap();
+        assert_eq!((reaches["papers"].as_u64(), reaches["budgets"].as_u64(), reaches["links"].as_u64()), (Some(1), Some(1), Some(2)), "{reaches}");
+        let holder = || Wallet::load(&notes).unwrap().papers.iter().find(|p| p.id == card).unwrap().holder.clone();
+        let budget_links = || sioul_core::budget::Ledger::load_file(&notes.join(sioul_core::budget::LEDGER)).unwrap().budgets[0].links.clone();
+        let tied = |thing: &str| LocalLinks::load(&LocalLinks::default_path()).links.iter().filter(|e| e.from == thing || e.to == thing).map(|e| if e.from == thing { e.to.clone() } else { e.from.clone() }).collect::<Vec<_>>();
+
+        // Given to you.
+        let done: serde_json::Value = serde_json::from_str(&remove(&pim, true)).unwrap();
+        let undo = done["undo"].as_str().unwrap_or_else(|| panic!("{done}")).to_string();
+        assert!(Persons::load(&Persons::default_path()).get(&pim).is_none());
+        assert_eq!(holder(), "", "the paper is yours");
+        assert_eq!(persons::tied_persons(&LocalLinks::load(&LocalLinks::default_path()), &card), [ME]);
+        assert!(budget_links().is_empty(), "the budget stays, for nobody");
+        assert_eq!(tied("sioul:project/holidays"), [persons::uri(ME)], "the link is yours");
+        // Undone: everything as it was.
+        assert_eq!(undo_remove(&undo), "");
+        assert_eq!(Persons::load(&Persons::default_path()).get(&pim).map(|p| p.name.clone()).as_deref(), Some("Pim"));
+        assert!(!Persons::load(&Persons::default_path()).not_a_person("Pim"));
+        assert_eq!((holder(), budget_links()), ("Pim".to_string(), vec![persons::uri(&pim)]));
+        assert_eq!(tied("sioul:project/holidays"), [persons::uri(&pim)]);
+        assert_eq!(undo_remove(&undo), tr().text("person-undo-gone", None), "undone once");
+        // Left to nobody: the paper keeps its text, the ties go.
+        let done: serde_json::Value = serde_json::from_str(&remove(&pim, false)).unwrap();
+        assert!(done["line"].is_string(), "{done}");
+        assert_eq!(holder(), "Pim");
+        assert!(persons::tied_persons(&LocalLinks::load(&LocalLinks::default_path()), &card).is_empty() && tied("sioul:project/holidays").is_empty());
+        assert!(budget_links().is_empty());
+        assert!(Persons::load(&Persons::default_path()).not_a_person("Pim"), "never made again from the paper's text");
+        // You stay.
+        assert!(serde_json::from_str::<serde_json::Value>(&remove(ME, true)).unwrap()["error"].is_string());
+        assert_eq!(removal(ME), "null");
+        persons::change(&Persons::default_path(), |s| s.a_person_again(&["Pim".to_string()])).unwrap();
     }
 }

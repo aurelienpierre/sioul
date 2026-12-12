@@ -24,12 +24,21 @@ ColumnLayout {
     // The person whose page is open, to mark their chip.
     property string chosen: ""
     property bool helpShown: false
+    // The last removal said, with its Undo for ten seconds: {line, undo}; "" none.
+    property string removedLine: ""
+    property string removedUndo: ""
 
     signal openPerson(string id)
     signal addPerson
     signal renamePerson(string id)
-    // "This is not a person" said from a chip's menu: their page, if open, closes.
+    // "This is not a person" or "Remove…" said from a chip's menu: their page, if open, closes.
     signal notAPerson(string id)
+
+    // "Remove…", from a chip's menu or a person's page: what points at them said first (RemovePersonDialog.qml).
+    function askRemove(id) {
+        if (id !== "" && id !== "me")
+            removeDialog.ask(id)
+    }
 
     // Sioul's window, with its own properties (not only a window's): where a long press opens a menu.
     function sioulWindow(): var {
@@ -82,6 +91,44 @@ ColumnLayout {
         wrapMode: Text.Wrap
         font.pixelSize: 13
         color: household.theme.muted
+    }
+    // Someone removed: said, with Undo for ten seconds.
+    RowLayout {
+        objectName: "householdRemoved"
+        visible: household.removedLine !== ""
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            Layout.fillWidth: true
+            text: household.removedLine
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 13
+            color: household.theme.text
+        }
+        Button {
+            objectName: "householdUndo"
+            visible: household.removedUndo !== ""
+            flat: true
+            text: household.sioul.text("person-undo")
+            onClicked: {
+                const problem = household.sioul.undoRemovePerson(household.removedUndo)
+                household.removedUndo = ""
+                household.removedLine = problem
+                removedFor.restart()
+                household.reload()
+            }
+        }
+    }
+    Timer {
+        id: removedFor
+
+        interval: 10000
+        onTriggered: {
+            household.removedLine = ""
+            household.removedUndo = ""
+        }
     }
     Flow {
         objectName: "householdChips"
@@ -163,10 +210,17 @@ ColumnLayout {
             onTriggered: household.openPerson(menu.target.id)
         }
         MenuItem {
-            // You have nothing to rename: your name is your accounts'.
-            enabled: menu.target !== null && menu.target.id !== "me"
-            text: household.sioul.text("person-rename")
+            // The same form for everyone, you included: names, relation, phones, e-mail addresses, places.
+            objectName: "householdEdit"
+            enabled: menu.target !== null
+            text: household.sioul.text("ui-edit")
             onTriggered: household.renamePerson(menu.target.id)
+        }
+        MenuItem {
+            objectName: "householdRemove"
+            enabled: menu.target !== null && menu.target.id !== "me"
+            text: household.sioul.text("person-remove")
+            onTriggered: household.askRemove(menu.target.id)
         }
         MenuItem {
             enabled: menu.target !== null && menu.target.id !== "me"
@@ -176,6 +230,20 @@ ColumnLayout {
                 household.reload()
                 household.notAPerson(menu.target.id)
             }
+        }
+    }
+
+    RemovePersonDialog {
+        id: removeDialog
+
+        sioul: household.sioul
+        theme: household.theme
+        onRemoved: (id, line, undo) => {
+            household.removedLine = line
+            household.removedUndo = undo
+            removedFor.restart()
+            household.reload()
+            household.notAPerson(id)
         }
     }
 }

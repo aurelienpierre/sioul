@@ -1627,6 +1627,7 @@ Item {
                     personId: page.personId
                     onCloseAsked: page.openPerson("")
                     onEditAsked: person => page.personFormNow().edit(person)
+                    onRemoveAsked: id => household.askRemove(id)
                     onOpenContact: key => page.open(key)
                     onChanged: household.reload()
                     onKeepsAsked: person => {

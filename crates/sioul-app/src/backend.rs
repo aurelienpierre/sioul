@@ -421,6 +421,18 @@ pub mod qobject {
         #[qinvokable]
         fn person_card_details(self: &Sioul, id: &QString) -> QString;
 
+        /// What points at a person, said before "Remove…" (`persons::removal`); "null" for you or someone gone.
+        #[qinvokable]
+        fn person_removal(self: &Sioul, id: &QString) -> QString;
+
+        /// "Remove…" (`persons::remove`): {line, undo} or {error}.
+        #[qinvokable]
+        fn remove_person(self: Pin<&mut Sioul>, id: &QString, to_me: bool) -> QString;
+
+        /// Undo of "Remove…" (`persons::undo_remove`); returns what went wrong, else "".
+        #[qinvokable]
+        fn undo_remove_person(self: Pin<&mut Sioul>, undo: &QString) -> QString;
+
         /// "Same as…": `other` joined into `keep`; returns what went wrong, else "".
         #[qinvokable]
         fn same_person(self: Pin<&mut Sioul>, keep: &QString, other: &QString) -> QString;
@@ -6665,6 +6677,18 @@ impl qobject::Sioul {
 
     fn person_card_details(&self, id: &QString) -> QString {
         QString::from(&crate::persons::card_details(&id.to_string()))
+    }
+
+    fn person_removal(&self, id: &QString) -> QString {
+        QString::from(&crate::persons::removal(&id.to_string()))
+    }
+
+    fn remove_person(self: Pin<&mut Self>, id: &QString, to_me: bool) -> QString {
+        QString::from(&crate::persons::remove(&id.to_string(), to_me))
+    }
+
+    fn undo_remove_person(self: Pin<&mut Self>, undo: &QString) -> QString {
+        QString::from(&crate::persons::undo_remove(&undo.to_string()))
     }
 
     fn same_person(self: Pin<&mut Self>, keep: &QString, other: &QString) -> QString {

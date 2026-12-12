@@ -32,7 +32,11 @@ A title the card keeps in its own field shows greyed before the name.
 
 ## Your people {#household}
 
-At the head of the page, **Your people** is a row of names: you first, then the people your admin is done for, a child, a parent you help, a partner, family, someone you help, and after a small gap a child's other parent. A name opens that person's page, in the place of a card; on a small screen it takes the page. Right click, or a long press on a touch screen, gives **Open**, **Rename** and **This is not a person**. **Add a person** at the end of the row adds one.
+At the head of the page, **Your people** is a row of names: you first, then the people your admin is done for, a child, a parent you help, a partner, family, someone you help, and after a small gap a child's other parent. A name opens that person's page, in the place of a card; on a small screen it takes the page. Right click, or a long press on a touch screen, gives **Open**, **Edit**, **Remove…** and **This is not a person**; a person's page has the same in its **⋮**. **Add a person** at the end of the row adds one.
+
+**Your details.** Your own page, **You**, has **Edit** too: your first name, your full name as papers write it, the name you go by, your date of birth, your phones, e-mail addresses and places (home, work, or a word of your own), each a postal address in its fields. They fill in what asks for them: the From of your mail when an account has no name of its own, an invoice's seller when Settings ▸ Invoices leaves the name, address or e-mail address empty, the places your events offer while you type one ("home" gives your home's address), the country phone numbers are read in when Contacts ⚙ does not say one, the names your papers and letters know you by, and what an AI agent fills in a form for you. Nothing is sent anywhere.
+
+**Remove…** takes someone out for good. It says first what points at them (their papers, letters, budgets, sites, agendas and ties) and asks what becomes of it: **Make their papers, letters, sites and ties yours**, or **Leave them with no one**, the papers then keeping the name as written. Their budgets stay, for nobody, which makes them yours; their agendas stay under the name they have; their cards stay in your address book; their switches for AI agents go with them. Their name is then never made into a person again from an old paper. **Undo** stays beside the line for ten seconds, and puts everything back as long as nothing changed since. Your own page can be changed, never removed.
 
 When Sioul makes people from what your agendas and papers already named (a child's agenda, a paper's holder), the Porch says once who it made, and from what, in your admin hours; there is nothing to answer.
 
@@ -51,7 +55,7 @@ A person is not a contact. A contact is a card for reaching someone; a person is
 
 On a child's page, once each and in your admin hours, a line says what passes to them: at 16, that they can have a carte Vitale and a reimbursement account in their own name; at 18, that their papers are their own, with **What Sioul keeps about Léa…** beside. A paper whose name for someone names nobody here offers **Make a person of "…"** on its card.
 
-**Edit** changes their name, how papers write it ("Léa Martin"), who they are to you, their date of birth, whether they live with you, and for a child's other parent, whose. A new name is also written into the papers that named the old one, so that a device on an older Sioul shows it too.
+**Edit** changes their name, who they are to you, how papers write it ("Léa Martin"), the name they go by, their date of birth, whether they live with you, and for a child's other parent, whose; then their phones, e-mail addresses and places, each with its label (a child's school is the child's place labelled **School**, which the child's events then offer as their place). **Fill from the card** copies what a linked card says into the form, for you to keep or not; the card is never changed. A new name is also written into the papers that named the old one, so that a device on an older Sioul shows it too.
 
 **On a contact's card**, **This is one of your people…** links the card to one of them, or makes a new person of it. Once linked, the button opens their page instead.
 
