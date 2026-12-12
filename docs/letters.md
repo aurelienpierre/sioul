@@ -66,7 +66,7 @@ Sioul's own PDF writer: krilla 0.8 and rustybuzz 0.20, already built for every d
 
 `letter::written`: `create` (a new draft under `draft/`, its source and PDF, its id written in its header), `save` (a draft changed and rendered again; refused for a sent letter or a scan), `rerender` (a draft rendered again; a sent letter's frozen PDF read, never rendered), `mark_sent` (written out, rendered one last time, filed under `sent/` with its source and signature, done), `back_to_draft` (its signature removed, filed under `draft/` again), `refresh` (read again after a change by hand). Each runs inside `Letters::try_change_at`, under the list's lock.
 
-Not done yet: the name made again with the day of sending (the name stays the draft's), and `update_letter` setting `sent` on a written draft goes through `Letters::file_into` alone, not through `mark_sent`.
+An agent's `update_letter` setting `sent` on a written draft goes through `mark_sent` too (`mcp::written::freeze`): today is the day it went, how and the tracking number are left for the person. Not done yet: the name made again with the day of sending (the name stays the draft's).
 
 ## The profile
 
