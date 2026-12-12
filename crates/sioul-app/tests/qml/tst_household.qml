@@ -410,8 +410,9 @@ Item {
             }
         }
 
-        // A person's page closes by its ✕ at its top right (CardClose.qml); your own,
-        // with no Edit, has no foot: its body down to the page's bottom.
+        // A person's page closes by its ✕ at its top right (CardClose.qml). Your own
+        // page has Edit in its foot too since your details are changed there (my-profile,
+        // 12 December 2026): its body stops above that foot, as a child's page does.
         function test_a_person_s_page_closes_by_its_cross() {
             person.personId = ""
             person.personId = "p-lea"
@@ -421,7 +422,10 @@ Item {
             person.personId = "me"
             waitForRendering(person)
             verify(find(person, "personFoot").visible, "your own page has Edit too: your details")
-            compare(CardCheck.problems(person, { body: find(person, "personBody") }), [])
+            compare(CardCheck.problems(person), [])
+            const body = find(person, "personBody"), foot = find(person, "personFoot")
+            const gap = foot.mapToItem(person, 0, 0).y - body.mapToItem(person, 0, body.height).y
+            verify(gap >= -1 && gap <= 16, "the body ends where the foot starts: " + gap)
             let closed = 0
             person.closeAsked.connect(() => closed++)
             CardCheck.all(person, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
