@@ -277,25 +277,45 @@ pub fn of_prescriptions(prescriptions: &[crate::health::Prescription], today: Da
 /// Every admin date asked of you from `today` on, each store read as it is
 /// now (the notes folder's letters, contracts, papers and budgets; this
 /// device's invoices), the tasks and each day's events given by the caller.
-/// Health's dates are not here (`of_prescriptions`).
+/// Health's dates are not here (`of_prescriptions`). A store whose optional
+/// feature is off (docs/features.md) is not read: its dates leave the agenda,
+/// the home card and the agents' `agenda` with it, and come back once it is on.
 pub fn read_all(config: &crate::config::Config, tasks: &[Task], events_on: &dyn Fn(Date) -> Vec<EventSeen>, today: Date, zone: &TimeZone, tr: &Translator) -> Vec<Dated> {
+    read_all_with(config, &crate::features::Features::read(config), tasks, events_on, today, zone, tr)
+}
+
+/// `read_all` with the features given: each store read only while its feature
+/// is on (letters Letters', contracts and planned payments Budgets', papers
+/// Papers', invoices Invoices'); the tasks' dates always.
+pub fn read_all_with(config: &crate::config::Config, features: &crate::features::Features, tasks: &[Task], events_on: &dyn Fn(Date) -> Vec<EventSeen>, today: Date, zone: &TimeZone, tr: &Translator) -> Vec<Dated> {
+    use crate::features::Feature;
     let mut out = of_tasks(tasks, today, zone);
     if let Some(places) = config.places() {
         let root = places.records.clone();
-        if let Ok(letters) = Letters::load_at(&places) {
+        if features.on(Feature::Letters)
+            && let Ok(letters) = Letters::load_at(&places)
+        {
             out.extend(of_letters(&letters, tasks, events_on, today, zone, tr));
         }
-        if let Ok(contracts) = crate::contracts::Contracts::load(&root) {
+        if features.on(Feature::Budgets)
+            && let Ok(contracts) = crate::contracts::Contracts::load(&root)
+        {
             out.extend(of_contracts(&contracts.list, today));
         }
-        if let Ok(wallet) = crate::papers::Wallet::load(&root) {
+        if features.on(Feature::Papers)
+            && let Ok(wallet) = crate::papers::Wallet::load(&root)
+        {
             out.extend(of_papers(&wallet.papers, tasks, today));
         }
-        if let Ok(ledger) = crate::budget::Ledger::load_with_bank(&root, &crate::words::Words::of(config)) {
+        if features.on(Feature::Budgets)
+            && let Ok(ledger) = crate::budget::Ledger::load_with_bank(&root, &crate::words::Words::of(config))
+        {
             out.extend(of_payments(&ledger, today, tr));
         }
     }
-    out.extend(of_invoices(&crate::invoice::all_in(&crate::invoice::folder()), today, tr));
+    if features.on(Feature::Invoices) {
+        out.extend(of_invoices(&crate::invoice::all_in(&crate::invoice::folder()), today, tr));
+    }
     out.sort_by(|a, b| (a.date, a.at, &a.title).cmp(&(b.date, b.at, &b.title)));
     out
 }
@@ -452,6 +472,27 @@ mod tests {
         let dates = of_contracts(&[contract("insurance", "year", 30), contract("phone", "month", 30), contract("free", "year", 0)], today);
         assert_eq!(dates.iter().map(|d| (d.key.as_str(), d.date)).collect::<Vec<_>>(), [("insurance", day("2026-12-02"))]);
         assert_eq!(dates[0].address, "sioul:contract/insurance");
+    }
+
+    /// A store whose optional feature is off gives no date (docs/features.md):
+    /// the papers' last days only while Papers is on; a task's date always;
+    /// the papers' file stays as it was.
+    #[test]
+    fn a_feature_off_gives_no_date() {
+        use crate::features::{Feature, Features};
+        let root = std::env::temp_dir().join(format!("sioul-dated-features-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let wallet = "[[paper]]\nid = \"passport\"\ntitle = \"Passport\"\nuntil = 2026-12-20\n";
+        std::fs::write(root.join(crate::papers::MANIFEST), wallet).unwrap();
+        let config = crate::config::Config { notes_root: Some(root.display().to_string()), ..crate::config::Config::default() };
+        let (today, tr) = (day("2026-10-26"), Translator::new("en"));
+        let tasks = [task("call", "2026-11-02")];
+        let keys = |features: &Features| -> Vec<String> { read_all_with(&config, features, &tasks, &|_| Vec::new(), today, &paris(), &tr).into_iter().map(|d| d.key).collect() };
+        assert_eq!(keys(&Features::only(&[Feature::Papers])), ["call", "passport"]);
+        assert_eq!(keys(&Features::only(&[])), ["call"], "Papers off: no paper's date, the task's still");
+        assert_eq!(std::fs::read_to_string(root.join(crate::papers::MANIFEST)).unwrap(), wallet, "nothing written");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// A paper's last valid day, unless its renewal task is open.

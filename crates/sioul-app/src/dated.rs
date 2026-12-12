@@ -48,8 +48,11 @@ pub(crate) fn items(tasks: &[Task], occurrences: &[Occurrence], health: Option<&
 /// however far: where What comes goes on to as it is scrolled (`agenda::made`'s `next`).
 pub(crate) fn items_and_next(tasks: &[Task], occurrences: &[Occurrence], health: Option<&sioul_core::health::Health>, from: Date, count: i64, now: &Zoned, errand: &dyn Fn(&str) -> bool) -> (Vec<timeline::Item>, Option<Date>) {
     let (today, zone) = (now.date(), now.time_zone().clone());
-    let mut all = dated::read_all(&load_config(), tasks, &events_on(occurrences, &zone), today, &zone, tr());
-    if let Some(health) = health {
+    let config = load_config();
+    let features = sioul_core::features::Features::read(&config);
+    let mut all = dated::read_all_with(&config, &features, tasks, &events_on(occurrences, &zone), today, &zone, tr());
+    // A prescription's dates are Health's (docs/features.md).
+    if let Some(health) = health.filter(|_| features.on(sioul_core::features::Feature::Health)) {
         all.extend(dated::of_prescriptions(&health.prescriptions, today));
     }
     let end = from.checked_add(jiff::Span::new().days(count)).unwrap_or(from);

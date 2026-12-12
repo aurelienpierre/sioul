@@ -419,3 +419,20 @@ fn a_features_table_of_another_shape_reads_as_none() {
     let c = config("[features]\nbudgets = \"yes\"\npapers = false\n");
     assert_eq!((key(&c, Feature::Budgets), key(&c, Feature::Papers)), (None, Some(false)), "a value that is no yes or no is no key");
 }
+
+/// The rules' types say the feature they belong to, as the one list says
+/// (`Entry::types`): a type of the list declares its feature, any other none.
+#[test]
+fn the_rules_types_say_their_feature() {
+    for decl in crate::wiring::declare::TYPES {
+        let listed = Feature::ALL.into_iter().find(|f| f.entry().types.contains(&decl.id)).map(Feature::id);
+        assert_eq!(decl.feature, listed, "{}", decl.id);
+    }
+    for entry in &LIST {
+        for id in entry.types {
+            let declared = crate::wiring::declare::TYPES.iter().any(|d| d.id == *id);
+            // A client and a medicine are not rule types yet.
+            assert!(declared || ["client", "medicine"].contains(id), "{id} of {} is no rule type", entry.id);
+        }
+    }
+}

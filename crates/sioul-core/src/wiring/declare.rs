@@ -262,8 +262,11 @@ pub struct ActionDecl {
 #[derive(Debug, Clone, Copy)]
 pub struct TypeDecl {
     pub id: &'static str,
-    /// The optional feature it belongs to: a type whose feature is off
-    /// declares nothing to the rules' editor. None for every type for now.
+    /// The optional feature it belongs to, by its id (`features::LIST`,
+    /// whose entry names the same type among its `types`); None for the
+    /// backbone's and the frame's. Said to the rules' editor; a type whose
+    /// feature is off is to declare nothing there once the window has its
+    /// switches (docs/features.md).
     pub feature: Option<&'static str>,
     /// The group the rules' editor lists it under when asking what happens
     /// (`GROUPS`: what others send you, what you keep, money, the moments);
@@ -963,7 +966,7 @@ pub const MOVEMENT_STATES: &[Choice] = &[Choice { id: "planned", phase: 5 }, Cho
 /// money's own doors and Undo (`movements::acts`).
 const MOVEMENT: TypeDecl = TypeDecl {
     id: "movement",
-    feature: None,
+    feature: Some("budgets"),
     group: "money",
     phase: 5,
     read: Some(super::money::movements_here),
@@ -1040,7 +1043,7 @@ const MOVEMENT: TypeDecl = TypeDecl {
 /// supplies' module's own ids (presets B.1, B.2). Its count is yours: never a rule's.
 const SUPPLY: TypeDecl = TypeDecl {
     id: "supply",
-    feature: None,
+    feature: Some("supplies"),
     group: "money",
     phase: 5,
     read: Some(super::money::supplies_here),
@@ -1111,7 +1114,7 @@ pub const DOCUMENTS: &[Choice] = &[Choice { id: "invoice", phase: 5 }, Choice { 
 /// never read (`money::of_invoice`), its notice names its number alone.
 const INVOICE: TypeDecl = TypeDecl {
     id: "invoice",
-    feature: None,
+    feature: Some("invoices"),
     group: "money",
     phase: 5,
     read: Some(super::money::invoices_here),
@@ -1144,7 +1147,7 @@ pub const PAPER_FAMILIES: &[Choice] = &[
 /// papers", or by a rule; its renewal and its end are its own moments.
 const PAPER: TypeDecl = TypeDecl {
     id: "paper",
-    feature: None,
+    feature: Some("papers"),
     group: "kept",
     phase: 4,
     read: Some(super::filed::papers_here),
@@ -1210,7 +1213,7 @@ pub const LETTER_TYPES: &[Choice] = &[
 /// OCR, preset G.1's own module), its date asked nears.
 const LETTER: TypeDecl = TypeDecl {
     id: "letter",
-    feature: None,
+    feature: Some("letters"),
     group: "sent",
     phase: 4,
     read: Some(super::filed::letters_here),
@@ -1252,7 +1255,7 @@ const LETTER: TypeDecl = TypeDecl {
 /// payment (`wiring::money`).
 const CONTRACT: TypeDecl = TypeDecl {
     id: "contract",
-    feature: None,
+    feature: Some("budgets"),
     group: "money",
     phase: 4,
     read: Some(super::filed::contracts_here),
