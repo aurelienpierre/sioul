@@ -73,7 +73,9 @@ pub(super) fn find_event(consent: &Consent, wanted: &str) -> Result<Found, Strin
 
 /// Whether something in these projects may be changed for an agent: each open; in none, while things outside projects are open.
 pub(super) fn may_change(consent: &Consent, uri: &str) -> Result<(), String> {
-    // Health (an errand, its steps, its blocks): never written for an agent, whatever its projects.
+    // Health kept from agents (the person's errands, their steps and blocks, while their own
+    // health is closed; a household member's while theirs is): never written for an agent,
+    // whatever its projects.
     if consent.is_health(uri) {
         return Err(access::kept(if uri.starts_with("sioul:event/") { "This event" } else { "This task" }));
     }

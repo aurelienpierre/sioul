@@ -94,7 +94,7 @@ pub fn open_projects(store: Option<&crate::projects::ProjectStore>, config: &cra
 /// persons' store says (`persons::Persons::own_health_open`); a store that
 /// does not read keeps it closed.
 pub fn own_health_to_agents() -> bool {
-    crate::persons::Persons::read(&crate::persons::Persons::default_path()).is_ok_and(|p| p.own_health_open())
+    crate::persons::own_health_open_in(&crate::persons::Persons::default_path())
 }
 
 /// The rules' list on this device: `$XDG_DATA_HOME/sioul/rules.toml`.

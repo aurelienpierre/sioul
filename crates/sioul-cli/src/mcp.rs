@@ -49,6 +49,7 @@ pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
 mod filing;
+mod health;
 mod items;
 mod log;
 mod mailbox;
