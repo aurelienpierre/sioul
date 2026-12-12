@@ -174,7 +174,7 @@ pub(crate) fn form(project: &str, route: &str, key: &str) -> String {
     let config = load_config();
     let mut form = Form::default();
     if let Some(kept) = &kept {
-        form.projects = kept.projects.iter().filter(|p| p.status.as_deref() != Some("closed")).map(|p| Choice { id: p.id.clone(), title: p.title.clone(), kept: None }).collect();
+        form.projects = kept.projects.iter().filter(|p| p.is_current()).map(|p| Choice { id: p.id.clone(), title: p.title.clone(), kept: None }).collect();
     }
     if !key.is_empty() {
         let Some(card) = sioul_core::maildir::read_one(Path::new(key)) else {

@@ -3323,6 +3323,42 @@ project-field-status = Où il en est
 project-status-open = Ouvert
 project-status-waiting = En attente
 project-status-closed = Fermé
+project-status-archived = Archivé
+projects-show-current = En cours
+projects-show-closed = Fermés
+projects-show-archived = Archivés
+projects-show-help = Les projets en cours sont ouverts ou en attente. Les projets fermés sont terminés ; les projets archivés sont terminés et rangés, hors de toutes les listes et de tous les choix.
+projects-none-closed = Aucun projet fermé.
+projects-none-archived = Aucun projet archivé.
+projects-search = Trouver un projet, fermé ou archivé aussi
+projects-none-found = Aucun projet n’a ces mots.
+project-menu = Que faire de ce projet
+project-close = Fermer…
+project-archive = Archiver…
+project-reopen = Rouvrir
+project-close-ask = Fermer « { $title } » ? Il quitte la liste des projets en cours et attend sous Fermés, où vous pouvez le rouvrir.
+project-archive-ask = Archiver « { $title } » ? Il est rangé : hors de toutes les listes et de tous les choix, trouvé par la recherche et sous Archivés. Ses fichiers et ses liens restent tels quels, et vous pouvez le rouvrir.
+project-close-routes = Ses routes n’y apportent plus de nouveaux courriels ; ce qui est venu avant y reste lié.
+project-close-tasks = { $n ->
+    [one] Il a une tâche ouverte.
+   *[other] Il a { $n } tâches ouvertes.
+}
+project-tasks-leave = Les laisser telles quelles
+project-tasks-complete = Les marquer faites
+project-tasks-move = Les sortir de ce projet
+project-closed-said = « { $title } » est fermé.
+project-archived-said = « { $title } » est archivé.
+project-reopened-said = « { $title } » est rouvert.
+project-tasks-completed-said = { $n ->
+    [one] Une tâche marquée faite.
+   *[other] { $n } tâches marquées faites.
+}
+project-tasks-moved-said = { $n ->
+    [one] Une tâche sortie du projet.
+   *[other] { $n } tâches sorties du projet.
+}
+project-archived-note = Archivé : montré tel qu’il était, en lecture seule. Rouvrez-le pour le changer.
+project-closed-note = Fermé : ses routes n’y apportent plus de nouveaux courriels.
 project-kind-project = Pour un client
 project-kind-own = À vous
 project-rate = { $rate } de l’heure
@@ -11704,6 +11740,7 @@ rules-once-screening = Décidé une fois, par le filtrage du téléphone, avant 
 rules-once-tell = Dit une fois, par l’appareil qui garde vos notifications.
 rules-once-everywhere = Tenu de la même façon sur tous vos appareils à la fois. Ce que vous changez ensuite à la main tient jusqu’à son prochain début.
 rules-refused-no-project = Le projet qu’elle nomme n’existe plus.
+rules-refused-project-closed = Le projet qu’elle nomme est fermé : rien de nouveau n’y entre.
 rules-refused-no-topic = Le thème qu’elle nomme n’existe plus.
 rules-refused-your-word = Vous avez donné vous-même un thème à ce courriel : le vôtre reste.
 rules-refused-no-id = Ce courriel n’a pas d’identifiant par lequel lui donner un thème.

@@ -519,7 +519,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
     let (store, local, own) = (crate::persons::store(), sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path()), crate::persons::own_names(&config));
     view.choices = crate::persons::paper_choices(&store);
     let projects = sioul_core::projects::ProjectStore::load(&places.records).map(|s| s.projects).unwrap_or_default();
-    view.projects = projects.iter().filter(|c| c.status.as_deref() != Some("closed")).map(|c| ProjectChoice { id: c.id.clone(), title: c.title.clone() }).collect();
+    view.projects = projects.iter().filter(|c| c.is_current()).map(|c| ProjectChoice { id: c.id.clone(), title: c.title.clone() }).collect();
     let mut filed: std::collections::BTreeMap<i16, Vec<(jiff::civil::Date, LetterView)>> = std::collections::BTreeMap::new();
     for letter in letters.list.iter() {
         let r = &letter.reading;

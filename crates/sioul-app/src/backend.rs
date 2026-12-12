@@ -2177,6 +2177,13 @@ pub mod qobject {
         #[qinvokable]
         fn remove_project(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
+        /// A project closed, archived or opened again ("open", "waiting",
+        /// "closed", "archived"), its open tasks left, marked done or taken
+        /// out of it as it closes ("leave", "complete", "move"); with Undo in
+        /// the status line. Returns {said} or {error}.
+        #[qinvokable]
+        fn set_project_state(self: Pin<&mut Sioul>, id: &QString, state: &QString, tasks: &QString) -> QString;
+
         /// A budget made (`id` empty) or changed (JSON); returns {"id"} or {"error"}.
         #[qinvokable]
         fn save_budget(self: Pin<&mut Sioul>, id: &QString, edit: &QString) -> QString;
@@ -8506,6 +8513,10 @@ impl qobject::Sioul {
 
     fn remove_project(self: Pin<&mut Self>, id: &QString) -> QString {
         QString::from(&crate::projects::remove(&self.qt_thread(), &self.shared(), &id.to_string()))
+    }
+
+    fn set_project_state(self: Pin<&mut Self>, id: &QString, state: &QString, tasks: &QString) -> QString {
+        QString::from(&crate::projects::set_state(&self.qt_thread(), &self.shared(), &id.to_string(), &state.to_string(), &tasks.to_string()))
     }
 
     fn save_budget(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {

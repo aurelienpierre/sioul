@@ -63,7 +63,10 @@ pub struct ProjectView {
     pub title: String,
     /// Work for a client, its time billable (`Project::is_for_client`).
     pub for_client: bool,
+    /// Its `status` as written.
     pub status: String,
+    /// Where it stands (`Project::state`): "open", "waiting", "closed", "archived".
+    pub state: String,
     pub client: String,
     pub rate: f64,
     pub budget: String,
@@ -83,14 +86,18 @@ pub struct ProjectView {
     pub invoices: Vec<InvoiceRow>,
 }
 
-/// Every project, for the list: open ones first, those for a client first.
+/// Every project, for the list: current ones first (open and waiting), then
+/// the closed, then the archived; those for a client first.
 #[derive(Debug, Clone, Serialize)]
 pub struct ProjectRow {
     pub id: String,
     pub title: String,
     /// Work for a client, its time billable.
     pub for_client: bool,
+    /// Its `status` as written.
     pub status: String,
+    /// Where it stands (`Project::state`): "open", "waiting", "closed", "archived".
+    pub state: String,
     pub client: String,
     pub open_tasks: usize,
     pub unbilled: String,
@@ -116,6 +123,7 @@ pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project]) -> Vec<Pro
                 title: c.title.clone(),
                 for_client: c.is_for_client(),
                 status: c.status.clone().unwrap_or_default(),
+                state: c.state().id().to_string(),
                 client: c.client.clone().unwrap_or_default(),
                 open_tasks: loaded.tasks.iter().filter(|t| t.status.is_open() && t.projects.iter().any(|x| x == &c.id)).count(),
                 unbilled: if unbilled > 0 { duration(unbilled) } else { String::new() },
@@ -124,7 +132,12 @@ pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project]) -> Vec<Pro
             }
         })
         .collect();
-    out.sort_by_key(|r| (r.status == "closed", !r.for_client, r.title.to_lowercase()));
+    let order = |state: &str| match crate::projects::State::parse(state).unwrap_or(crate::projects::State::Closed) {
+        crate::projects::State::Open | crate::projects::State::Waiting => 0,
+        crate::projects::State::Closed => 1,
+        crate::projects::State::Archived => 2,
+    };
+    out.sort_by_key(|r| (order(&r.state), !r.for_client, r.title.to_lowercase()));
     out
 }
 
@@ -286,6 +299,7 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         title: project.title.clone(),
         for_client: project.is_for_client(),
         status: project.status.clone().unwrap_or_default(),
+        state: project.state().id().to_string(),
         client: project.client.clone().unwrap_or_default(),
         rate,
         budget: project.budget.clone().unwrap_or_default(),

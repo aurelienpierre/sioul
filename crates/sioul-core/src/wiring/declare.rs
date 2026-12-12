@@ -2302,7 +2302,8 @@ pub fn choices(config: &crate::config::Config, store: Option<&crate::projects::P
     let mut lists: Vec<ListChoice> = crate::tasks::lists().into_iter().map(|c| ListChoice { id: format!("{}/{}", c.account, c.id), name: c.name, read_only: c.read_only }).collect();
     lists.sort_by_key(|l| l.read_only);
     Choices {
-        projects: store.map(|s| s.projects.iter().map(|p| Pick { id: p.id.clone(), name: p.title.clone() }).collect()).unwrap_or_default(),
+        // The current projects alone: a closed or archived one takes nothing new (`Project::is_current`).
+        projects: store.map(|s| s.projects.iter().filter(|p| p.is_current()).map(|p| Pick { id: p.id.clone(), name: p.title.clone() }).collect()).unwrap_or_default(),
         topics: config.topics.iter().map(|t| Pick { id: t.id.clone(), name: t.name.clone() }).collect(),
         accounts: config.accounts.iter().map(|a| Pick { id: a.id.clone(), name: a.address.clone().unwrap_or_else(|| a.id.clone()) }).collect(),
         lists,

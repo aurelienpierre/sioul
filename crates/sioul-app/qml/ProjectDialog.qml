@@ -5,7 +5,8 @@
 // an hour costs and which budget its invoices are expected in; what it is
 // for, by the switches used everywhere and two more of its own
 // (AreaSwitches.qml: work, your admin, personal, creative, leisure; nothing
-// ticked, none, whatever its client, docs/areas.md); for a new one,
+// ticked, none, whatever its client, docs/areas.md); where it stands (open,
+// waiting, closed, archived); for a new one,
 // whether AI agents may read it and add to it (closed until opened,
 // docs/ai.md), changed afterwards on its page alone.
 
@@ -25,7 +26,8 @@ SafeDialog {
     // What it is for, its kinds as the form shows them ("work+creative"); "" for unsaid: none, client or not.
     property string area: ""
     readonly property var budgets: dialog.sioul.budgets ? JSON.parse(dialog.sioul.budgets).choices || [] : []
-    readonly property var statuses: ["open", "waiting", "closed"]
+    // Where it stands (`projects::State`): a word no Sioul knows reads as closed, its state.
+    readonly property var statuses: ["open", "waiting", "closed", "archived"]
 
     signal saved(string id)
     signal removed
@@ -44,7 +46,7 @@ SafeDialog {
         client.text = page ? page.client : ""
         rate.text = page && page.rate > 0 ? String(page.rate).replace(".", Qt.locale(dialog.sioul.text("qt-locale")).decimalPoint) : ""
         budget.currentIndex = page ? Math.max(0, dialog.budgets.findIndex(b => b.id === page.budget) + 1) : 0
-        status.currentIndex = page ? Math.max(0, dialog.statuses.indexOf(page.status)) : 0
+        status.currentIndex = page ? Math.max(0, dialog.statuses.indexOf(page.state || "open")) : 0
         dialog.area = page ? page.area || "" : ""
         openToAi.checked = page ? page.ai === true : false
         dialog.open()

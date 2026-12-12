@@ -81,9 +81,19 @@ pub struct Project {
     /// Files of the record, relative to the notes folder's root.
     #[serde(default)]
     pub files: Vec<String>,
-    /// "open", "waiting" or "closed"; free text is kept as written.
+    /// "open", "waiting" or "closed"; free text is kept as written. Where it
+    /// stands is read by `Project::state`: a word no Sioul knows reads as
+    /// closed, never as open.
     #[serde(default)]
     pub status: Option<String>,
+    /// Put away (`archived = true`, beside `status = "closed"`): done and out
+    /// of every list and picker (`State::Archived`). Written beside "closed"
+    /// rather than as a status of its own, so that a device still on an older
+    /// Sioul, which knows "closed" and not this key, reads an archived project
+    /// as closed, never as open. Read only with "closed": a project an older
+    /// device opened again is open.
+    #[serde(default)]
+    pub archived: bool,
     /// Which mail belongs here: a message matches if any route matches.
     #[serde(rename = "route", default)]
     pub routes: Vec<Route>,
@@ -186,6 +196,16 @@ impl Project {
         (!id.is_empty()).then(|| self.models.iter().find(|m| m.id == id)).flatten()
     }
 
+    /// Where it stands (`state_of`).
+    pub fn state(&self) -> State {
+        state_of(self.status.as_deref(), self.archived)
+    }
+
+    /// Open or waiting: in the lists and pickers, its routes bringing mail in (`State::is_current`).
+    pub fn is_current(&self) -> bool {
+        self.state().is_current()
+    }
+
     /// Work done for a client: its time can be billed.
     pub fn is_for_client(&self) -> bool {
         self.kind.as_deref() == Some("project")
@@ -209,6 +229,123 @@ impl Project {
     pub fn said_area(&self) -> Option<Area> {
         self.area_of()
     }
+}
+
+/// Where a project stands (`Project::state`): open and waiting are current,
+/// in every list and picker; closed is done, its routes no longer bring new
+/// mail into it, out of the list's default view and out of pickers; archived
+/// is done and put away: out of every list and picker too, read-only in the
+/// window, found by the Projects page's search and its "Archived" filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    Open,
+    Waiting,
+    Closed,
+    Archived,
+}
+
+impl State {
+    /// Every state, in their order.
+    pub const ALL: [State; 4] = [State::Open, State::Waiting, State::Closed, State::Archived];
+
+    /// Its word, as the window and the agents name it.
+    pub fn id(self) -> &'static str {
+        match self {
+            State::Open => "open",
+            State::Waiting => "waiting",
+            State::Closed => "closed",
+            State::Archived => "archived",
+        }
+    }
+
+    /// A state by its word ("" is open); none for a word that names none.
+    pub fn parse(word: &str) -> Option<State> {
+        State::ALL.into_iter().find(|s| s.id() == word.trim()).or_else(|| word.trim().is_empty().then_some(State::Open))
+    }
+
+    /// Open or waiting: in the lists and pickers, its routes bringing mail in.
+    pub fn is_current(self) -> bool {
+        matches!(self, State::Open | State::Waiting)
+    }
+}
+
+/// Where a project stands, from its `status` and `archived` keys: nothing,
+/// "open" (and older words for it), open; "waiting", waiting; "closed",
+/// closed, or archived beside `archived = true`; "archived", archived. Any
+/// other word, one a newer Sioul or a hand wrote, reads as closed: a state
+/// this Sioul does not know is never shown as open.
+pub fn state_of(status: Option<&str>, archived: bool) -> State {
+    let word = status.unwrap_or_default().trim().to_lowercase();
+    match word.as_str() {
+        "" | "open" | "ouvert" | "en cours" | "active" => State::Open,
+        "waiting" | "en attente" => State::Waiting,
+        "closed" if archived => State::Archived,
+        "archived" | "archivé" => State::Archived,
+        _ => State::Closed,
+    }
+}
+
+/// What a project's `status` and `archived` keys were, for an Undo
+/// (`set_state`, `put_state_back`): as written, a word of a newer Sioul too.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StateWas {
+    pub status: Option<String>,
+    pub archived: Option<bool>,
+}
+
+/// A project's state written into its table: open takes `status` out,
+/// archived writes "closed" with `archived = true`, the others their word;
+/// `archived` goes with any other state.
+fn write_state(project: &mut Table, state: State) {
+    use toml_edit::value;
+    match state {
+        State::Open => {
+            project.remove("status");
+        }
+        State::Archived => project["status"] = value(State::Closed.id()),
+        other => project["status"] = value(other.id()),
+    }
+    if state == State::Archived {
+        project["archived"] = value(true);
+    } else {
+        project.remove("archived");
+    }
+}
+
+/// A project's state changed in its file, in place, its other fields and the
+/// file's comments kept; what its keys were, for `put_state_back`.
+pub fn set_state(file: &Path, project_id: &str, state: State) -> Result<StateWas, String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let was = StateWas { status: project.get("status").and_then(Item::as_str).map(str::to_string), archived: project.get("archived").and_then(Item::as_bool) };
+        write_state(project, state);
+        write_doc(file, &doc)?;
+        Ok(was)
+    })
+}
+
+/// A project's state put back as `set_state` found it (its Undo); nothing
+/// when the project is gone.
+pub fn put_state_back(file: &Path, project_id: &str, was: &StateWas) -> Result<(), String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let Some(project) = entry_mut(&mut doc, project_id) else { return Ok(()) };
+        match &was.status {
+            Some(status) => project["status"] = toml_edit::value(status.as_str()),
+            None => {
+                project.remove("status");
+            }
+        }
+        match was.archived {
+            Some(archived) => project["archived"] = toml_edit::value(archived),
+            None => {
+                project.remove("archived");
+            }
+        }
+        write_doc(file, &doc)
+    })
 }
 
 /// What a project's record says it is for (its `area`), whatever its
@@ -261,6 +398,8 @@ pub struct ProjectEdit {
     /// "project" for work for a client, "" for one of yours.
     #[serde(default)]
     pub kind: String,
+    /// Where it stands, by its word (`State::id`, "" for open); written only
+    /// when it is another state than the file's (`save_project`).
     #[serde(default)]
     pub status: String,
     #[serde(default)]
@@ -286,7 +425,8 @@ impl ProjectEdit {
         ProjectEdit {
             title: project.title.clone(),
             kind: project.kind.clone().unwrap_or_default(),
-            status: project.status.clone().unwrap_or_default(),
+            // Where it stands, as the form's choices name it ("" for open).
+            status: Some(project.state()).filter(|s| *s != State::Open).map(|s| s.id().to_string()).unwrap_or_default(),
             client: project.client.clone().unwrap_or_default(),
             rate: project.rate.unwrap_or(0.0),
             budget: project.budget.clone().unwrap_or_default(),
@@ -396,7 +536,18 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         // What it is for: only what the switches changed (`area_written`), so that a save never
         // takes out a word another Sioul wrote and this one reads the same.
         let area = area_written(project.get("area").and_then(Item::as_str), edit.area.trim());
-        for (key, text) in [("kind", edit.kind.trim()), ("status", edit.status.trim()), ("client", edit.client.trim()), ("budget", edit.budget.trim())] {
+        // Where it stands: written only when the form asks another state than the one it read
+        // (`state_of`), so that a word a newer Sioul wrote stays; a word no state names, as written.
+        let was = state_of(project.get("status").and_then(Item::as_str), project.get("archived").and_then(Item::as_bool).unwrap_or(false));
+        match State::parse(&edit.status) {
+            Some(asked) if asked == was => {}
+            Some(asked) => write_state(project, asked),
+            None => {
+                project["status"] = value(edit.status.trim());
+                project.remove("archived");
+            }
+        }
+        for (key, text) in [("kind", edit.kind.trim()), ("client", edit.client.trim()), ("budget", edit.budget.trim())] {
             if text.is_empty() {
                 project.remove(key);
             } else {
@@ -739,10 +890,15 @@ impl ProjectStore {
     /// Every project a message belongs to, in the file's order: the first is
     /// its home. Without a route, a message tied to a project, or answering
     /// or citing one that is, belongs to it.
+    ///
+    /// A closed or archived project takes no new mail: its routes and its
+    /// conversations bring nothing in (`Project::is_current`); what it took
+    /// before stays tied to it.
     pub fn route(&self, card: &Card) -> Vec<Routing<'_>> {
         let routed: Vec<Routing<'_>> = self
             .projects
             .iter()
+            .filter(|project| project.is_current())
             .filter_map(|project| {
                 let matched = project.routes.iter().find_map(|r| r.explain(card))?;
                 Some(Routing { project, matched })
@@ -755,6 +911,7 @@ impl ProjectStore {
             .iter()
             .find_map(|id| self.ties.get(id))
             .and_then(|id| self.get(id))
+            .filter(|project| project.is_current())
             .map(|project| Routing { project, matched: vec![RouteMatch { field: RouteField::Thread, value: String::new() }] })
             .into_iter()
             .collect()
@@ -1289,6 +1446,112 @@ mod tests {
         assert_eq!(area_in("later"), Some("someday".into()), "a word no Sioul reads is never written, nor taken out");
         assert_eq!(area_words(Some("Travail, créatif")), "work+creative");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Where a project stands: open (nothing said), waiting, closed,
+    /// archived; a word no state names reads as closed, never as open.
+    /// Closing and archiving write in place, comments and other keys kept;
+    /// archived is "closed" with `archived = true`; the Undo puts back the
+    /// keys as they were, a newer Sioul's word too; a form that gives back
+    /// the state it read writes nothing, so that such a word stays.
+    #[test]
+    fn a_project_is_closed_archived_reopened_and_put_back() {
+        assert_eq!(
+            [state_of(None, false), state_of(Some("open"), false), state_of(Some("waiting"), false), state_of(Some("closed"), false), state_of(Some("closed"), true), state_of(Some("archived"), false), state_of(Some("someday"), false), state_of(Some("open"), true)],
+            [State::Open, State::Open, State::Waiting, State::Closed, State::Archived, State::Archived, State::Closed, State::Open]
+        );
+        assert!(State::Open.is_current() && State::Waiting.is_current() && !State::Closed.is_current() && !State::Archived.is_current());
+        assert_eq!(State::ALL.map(State::id).map(State::parse), State::ALL.map(Some));
+        assert_eq!((State::parse(""), State::parse("later")), (Some(State::Open), None));
+        let dir = scratch("project-states");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "# Mine.\n[[project]]\nid = \"garden\"\ntitle = \"Garden\" # the allotment\nai = true\n\n[[project]]\nid = \"later\"\ntitle = \"Later\"\nstatus = \"someday\"\n").unwrap();
+        let state = |id: &str| ProjectStore::load(&dir).unwrap().get(id).unwrap().state();
+        let was = set_state(&file, "garden", State::Closed).unwrap();
+        assert_eq!(was, StateWas::default());
+        assert_eq!(state("garden"), State::Closed);
+        let was = set_state(&file, "garden", State::Archived).unwrap();
+        assert_eq!(was, StateWas { status: Some("closed".into()), archived: None });
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with("# Mine.") && text.contains("# the allotment") && text.contains("ai = true"), "in place: {text}");
+        assert!(text.contains("status = \"closed\"\narchived = true"), "archived is closed, and put away: {text}");
+        assert_eq!(state("garden"), State::Archived);
+        // Its Undo: the keys as they were.
+        put_state_back(&file, "garden", &was).unwrap();
+        assert_eq!(state("garden"), State::Closed);
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("archived"));
+        set_state(&file, "garden", State::Open).unwrap();
+        let garden = ProjectStore::load(&dir).unwrap().get("garden").unwrap().clone();
+        assert_eq!((garden.status, garden.archived, garden.state()), (None, false, State::Open), "reopened: nothing said, as a new one");
+        // A newer Sioul's word reads as closed, and stays through a form that does not change it.
+        assert_eq!(state("later"), State::Closed);
+        let later = ProjectEdit::of(ProjectStore::load(&dir).unwrap().get("later").unwrap());
+        assert_eq!(later.status, "closed");
+        save_project(&file, "later", &ProjectEdit { title: "Later on".into(), ..later.clone() }).unwrap();
+        assert_eq!(ProjectStore::load(&dir).unwrap().get("later").unwrap().status.as_deref(), Some("someday"));
+        // Archived from its form, and its Undo puts back that word.
+        save_project(&file, "later", &ProjectEdit { status: "archived".into(), ..later.clone() }).unwrap();
+        assert_eq!(state("later"), State::Archived);
+        let was = set_state(&file, "later", State::Open).unwrap();
+        assert_eq!(was, StateWas { status: Some("closed".into()), archived: Some(true) });
+        save_project(&file, "later", &ProjectEdit { status: "waiting".into(), ..later }).unwrap();
+        assert_eq!(state("later"), State::Waiting);
+        assert!(set_state(&file, "nowhere", State::Closed).is_err());
+        put_state_back(&file, "nowhere", &StateWas::default()).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An older Sioul (0.1.x, 0.2.x) knows "closed" and no `archived` key:
+    /// an archived project reads there as closed (its list's `status !=
+    /// "closed"` filters, its form's "Closed"), never as open; one it opens
+    /// again is open here too, its `archived` key left behind read only with
+    /// "closed".
+    #[test]
+    fn an_older_device_reads_an_archived_project_as_closed() {
+        #[derive(Deserialize)]
+        struct Older {
+            project: Vec<OlderProject>,
+        }
+        #[derive(Deserialize)]
+        struct OlderProject {
+            id: String,
+            status: Option<String>,
+        }
+        let dir = scratch("project-archived-older");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "[[project]]\nid = \"choir\"\ntitle = \"Choir\"\n").unwrap();
+        set_state(&file, "choir", State::Archived).unwrap();
+        let older: Older = toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(older.project.iter().map(|p| (p.id.as_str(), p.status.as_deref())).collect::<Vec<_>>(), [("choir", Some("closed"))]);
+        // The older device opens it again from its form: `status` taken out, the key it does not know left.
+        let text = std::fs::read_to_string(&file).unwrap().replace("status = \"closed\"\n", "");
+        std::fs::write(&file, text).unwrap();
+        let choir = ProjectStore::load(&dir).unwrap().get("choir").unwrap().clone();
+        assert_eq!((choir.archived, choir.state()), (true, State::Open));
+        // Closed here again: closed, the stale key taken out.
+        set_state(&file, "choir", State::Closed).unwrap();
+        assert_eq!(ProjectStore::load(&dir).unwrap().get("choir").unwrap().state(), State::Closed);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A closed or archived project takes no new mail, by its routes nor by
+    /// a conversation one of its messages is in; reopened, it takes it again.
+    #[test]
+    fn a_closed_project_s_routes_bring_no_new_mail() {
+        let mut store = store();
+        let card = card("dgfip@finances.example", "Avis des sommes à payer");
+        assert_eq!(store.route(&card).iter().map(|r| r.project.id.as_str()).collect::<Vec<_>>(), ["taxes", "bill"]);
+        store.projects[0].status = Some("closed".into());
+        assert_eq!(store.route(&card).iter().map(|r| r.project.id.as_str()).collect::<Vec<_>>(), ["bill"], "closed: its routes take nothing");
+        store.projects[1].status = Some("closed".into());
+        store.projects[1].archived = true;
+        assert!(store.route(&card).is_empty(), "archived: nothing either");
+        // A reply in a conversation tied to it: nothing either.
+        store.ties.insert("q1@finances.example".into(), "taxes".into());
+        let answer = Card::from_bytes(b"From: Jane <jane@else.example>\r\nSubject: Re: avis\r\nIn-Reply-To: <q1@finances.example>\r\n\r\nAny question?\r\n").unwrap();
+        assert!(store.route(&answer).is_empty());
+        store.projects[0].status = Some("waiting".into());
+        assert_eq!(store.route(&answer).first().map(|r| r.project.id.as_str()), Some("taxes"), "waiting is current: it takes mail");
     }
 
     /// The projects' file: a model and its route written in one step, read
