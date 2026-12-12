@@ -228,6 +228,9 @@ pub struct Kept {
     /// …to its end, waking up included.
     pub end: i64,
     pub notices: bool,
+    /// A meal started by hand ("I'm eating now", `DayBlock::taken`): while
+    /// it lasts, it comes before Free time and "Work now" (`quiet::mode`).
+    pub taken: bool,
 }
 
 /// The alarm at the end of a night (`Needs::alarm_of`), or of a nap (`Needs::wakings`).
@@ -327,6 +330,32 @@ pub struct DayBlock {
     /// there writes the file again without it, for every device.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub alarm: bool,
+    /// A meal started by hand that day ("I'm eating now", the status line's
+    /// button): moved to start when it was pressed, nothing to get ready, its
+    /// notices given (`quiet`), whatever its usual time said; while it lasts
+    /// it comes before Free time and "Work now" (`quiet::mode`), and "I'm
+    /// eating now" picks another meal first (`Needs::nearest_meal`). An older
+    /// Sioul passes the mark over: it reads the meal at its new time, quiet,
+    /// as any meal moved that day, and drops the mark when it writes that day
+    /// again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub taken: bool,
+}
+
+/// One of a day's meals that "I'm eating now" may start (`Needs::meal_choices`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MealChoice {
+    /// "meal:1", or "added-…" for one added that day.
+    pub key: String,
+    /// Its place among the usual meals, from 0 (its usual name); 0 for one added.
+    pub index: usize,
+    /// Its name as set; "" for the usual one.
+    pub name: String,
+    /// When it usually starts that day, eating (Unix seconds): its usual
+    /// time, whatever that day changed; one added, its time that day.
+    pub usual: i64,
+    /// Started by hand that day already (`DayBlock::taken`).
+    pub taken: bool,
 }
 
 /// Whether a block's key names one added for a day only.
@@ -509,8 +538,9 @@ pub struct DayEdit {
     pub key: String,
     /// "later", "move", "times", "quiet", "loud", "off", "on", "usual", "add";
     /// "had" (a meal or a nap had before its time, today: from `from`, or
-    /// ending now); the night's or a nap's "no-alarm" and "alarm" (its alarm
-    /// at its end off or on, that day alone).
+    /// ending now); a meal's "now" (started now, "I'm eating now") and
+    /// "finished" (the meal going on ends now); the night's or a nap's
+    /// "no-alarm" and "alarm" (its alarm at its end off or on, that day alone).
     pub action: String,
     /// "12:10", "13:00": from getting it ready (winding down), to its end (waking).
     pub from: String,
@@ -542,6 +572,10 @@ pub enum DayProblem {
     Over,
     /// An action this version does not know.
     Unknown,
+    /// "I'm eating now" with no meal set that day.
+    NoMeal,
+    /// "I've finished" with no meal going on.
+    NotEating,
 }
 
 /// How early the night's and a nap's own notice comes when sleep turns
@@ -703,6 +737,7 @@ impl Needs {
             start: start_at - i64::from(before) * 60,
             at: start_at,
             end: start_at + i64::from(minutes + after) * 60,
+            taken: kind == "meal" && changes.and_then(|c| c.get(&key)).is_some_and(|c| c.taken),
             key,
             kind,
             index,
@@ -809,6 +844,7 @@ impl Needs {
             at: bed_at,
             end: wake_at,
             notices: self.sleep.notices && !change.is_some_and(|c| c.quiet),
+            taken: false,
         })
     }
 
@@ -864,6 +900,92 @@ impl Needs {
     /// Whether `key` names a nap on `date`: a usual one, or one added that day.
     fn is_nap(&self, date: Date, key: &str, days: &Days) -> bool {
         key.starts_with("nap:") || (is_added(key) && days.get(date, key).is_some_and(|b| b.kind == "nap"))
+    }
+
+    /// Whether `key` names one of `date`'s meals "I'm eating now" may start
+    /// (`meal_choices`).
+    fn is_meal(&self, date: Date, key: &str, days: &Days) -> bool {
+        self.meal_choices(date, &TimeZone::UTC, days).iter().any(|m| m.key == key)
+    }
+
+    /// The meals "I'm eating now" may start on `date`, in the order of their
+    /// usual times: each usual meal of that weekday (meals on, the meal on),
+    /// whatever that day changed of it (moved, quiet, taken out, over), at its
+    /// usual time; and each meal added that day, at its time then. None when
+    /// no meal is set.
+    pub fn meal_choices(&self, date: Date, zone: &TimeZone, days: &Days) -> Vec<MealChoice> {
+        let weekday = date.weekday().to_monday_zero_offset() as usize;
+        let mut out = Vec::new();
+        if self.meals_on {
+            for (index, block) in self.meals.iter().enumerate().filter(|(_, b)| b.on && b.days[weekday]) {
+                let key = format!("meal:{index}");
+                let Some(usual) = time_of(&block.at).and_then(|time| at(date, time, zone)) else { continue };
+                let taken = days.get(date, &key).is_some_and(|c| c.taken);
+                out.push(MealChoice { key, index, name: block.name.clone(), usual, taken });
+            }
+        }
+        for (key, block) in days.0.get(&date).into_iter().flatten().filter(|(key, b)| is_added(key) && b.kind == "meal" && !b.off) {
+            let Some(usual) = time_of(&block.at).and_then(|time| at(date, time, zone)) else { continue };
+            out.push(MealChoice { key: key.clone(), index: 0, name: block.name.clone(), usual, taken: block.taken });
+        }
+        out.sort_by_key(|m| m.usual);
+        out
+    }
+
+    /// The meal "I'm eating now" starts at `now` (Unix seconds) among
+    /// `choices` (`meal_choices`): the one whose usual time is nearest, lunch
+    /// around midday, dinner in the evening; one not yet started by hand that
+    /// day first, so that a second press after a late lunch takes dinner; the
+    /// earlier at equal distance, as a meal is more often late than early.
+    pub fn nearest_meal(choices: &[MealChoice], now: i64) -> Option<&MealChoice> {
+        choices.iter().min_by_key(|m| (m.taken, (m.usual - now).abs(), m.usual))
+    }
+
+    /// The meal whose eating goes on at `now` (Unix seconds), among a day's
+    /// blocks (`kept_with`, `quiet::Blocks::kept`): from when it starts proper
+    /// to its end; one started by hand first. What "I've finished" ends.
+    pub fn eating(kept: &[Kept], now: i64) -> Option<&Kept> {
+        kept.iter().filter(|k| k.kind == "meal" && k.at <= now && now < k.end).min_by_key(|k| !k.taken)
+    }
+
+    /// "I'm eating now" on `days` at `now` (the status line's button, or an
+    /// agent the person asked): `asked`, a meal's key, or "" for the one
+    /// nearest in time (`nearest_meal`), starts now (`change_day`'s "now").
+    /// Another meal started by hand and going on gives way to it, which is how
+    /// another meal is chosen instead ("Dinner instead"): `put_back` puts it
+    /// back as it was before its own press when the caller knows how (true),
+    /// else it goes back to usual that day. Returns the meal started and
+    /// those that gave way.
+    pub fn eat_now(&self, days: &mut Days, asked: &str, now: &Zoned, held: &[(i64, i64)], put_back: &mut dyn FnMut(&mut Days, &str) -> bool) -> Result<(String, Vec<String>), DayProblem> {
+        let (date, zone, stamp) = (now.date(), now.time_zone(), now.timestamp().as_second());
+        let choices = self.meal_choices(date, zone, days);
+        let key = if asked.trim().is_empty() {
+            Self::nearest_meal(&choices, stamp).map(|c| c.key.clone()).ok_or(DayProblem::NoMeal)?
+        } else if choices.iter().any(|c| c.key == asked) {
+            asked.to_string()
+        } else {
+            return Err(if choices.is_empty() { DayProblem::NoMeal } else { DayProblem::Unknown });
+        };
+        let gave_way: Vec<String> = self.blocks_of(date, zone, days, &|_| 0).into_iter().filter(|k| k.kind == "meal" && k.taken && k.key != key && k.start <= stamp && stamp < k.end).map(|k| k.key).collect();
+        for other in &gave_way {
+            if !put_back(&mut *days, other.as_str()) {
+                days.forget(date, other);
+            }
+        }
+        self.change_day(days, date, &DayEdit { key: key.clone(), action: "now".into(), ..DayEdit::default() }, now, held)?;
+        Ok((key, gave_way))
+    }
+
+    /// "I've finished" on `days` at `now`: the meal whose eating goes on (one
+    /// started by hand first, `eating`) ends now (`change_day`'s
+    /// "finished"). Returns its key.
+    pub fn done_eating(&self, days: &mut Days, now: &Zoned, held: &[(i64, i64)]) -> Result<String, DayProblem> {
+        let (date, zone, stamp) = (now.date(), now.time_zone(), now.timestamp().as_second());
+        let pushed = self.past_events_on(date, zone, days, held);
+        let kept = self.blocks_of(date, zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+        let key = Self::eating(&kept, stamp).map(|k| k.key.clone()).ok_or(DayProblem::NotEating)?;
+        self.change_day(days, date, &DayEdit { key: key.clone(), action: "finished".into(), ..DayEdit::default() }, now, held)?;
+        Ok(key)
     }
 
     /// The alarms that ring after `now`, in order, until the same time
@@ -1088,6 +1210,41 @@ impl Needs {
                     days.change(date, key, |b| b.at = clock(at, &zone));
                 }
             }
+            // "I'm eating now" (the status line, 12 December 2026): a meal of today starts
+            // now, to the minute, for its usual length (Settings ▸ Hours; one added that day,
+            // its own), whatever the clock says: before, during or after its usual time,
+            // over already, taken out or quiet that day. Nothing to get ready; its notices
+            // given (`quiet`, which an older Sioul reads too); marked started by hand. It
+            // replaces that day's meal, never adds a second one.
+            "now" => {
+                if night || date != now.date() || !self.is_meal(date, key, days) {
+                    return Err(DayProblem::Unknown);
+                }
+                let start = clock(stamp.div_euclid(60) * 60, &zone);
+                days.change(date, key, |b| {
+                    b.at = start;
+                    b.before = own(0, usual.map(|u| u.1));
+                    if !added {
+                        b.minutes = None;
+                    }
+                    b.off = false;
+                    b.quiet = true;
+                    b.taken = true;
+                });
+            }
+            // "I've finished" (the status line): the meal going on, eating begun, ends now,
+            // to the minute ahead, one minute at least; on its day, its other choices kept.
+            "finished" => {
+                let Some(k) = current.filter(|k| k.kind == "meal") else { return Err(DayProblem::Unknown) };
+                if over {
+                    return Err(DayProblem::Over);
+                }
+                if date != now.date() || stamp < k.at {
+                    return Err(DayProblem::Times);
+                }
+                let minutes = u32::try_from((stamp - k.at + 59) / 60).unwrap_or(1).max(1);
+                days.change(date, key, |b| b.minutes = own(minutes, usual.map(|u| u.0)));
+            }
             "quiet" | "loud" => days.change(date, key, |b| b.quiet = edit.action == "quiet"),
             "off" if added => days.forget(date, key),
             "off" => days.change(date, key, |b| b.off = true),
@@ -1254,6 +1411,190 @@ mod tests {
         assert_eq!(Days::change_file(&path, today, |days| needs.change_day(days, today, &later, &now, &[])).unwrap(), Ok(()));
         assert!(path.exists(), "a change: written");
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// "I'm eating now" (12 December 2026) on Monday 5 October 2026, three
+    /// meals as Health first sets them (breakfast 08:00, lunch 12:30, dinner
+    /// 19:30): `edit` made at `time` on `days`.
+    fn eat(days: &mut Days, key: &str, action: &str, time: (i8, i8)) -> Result<(), DayProblem> {
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        let now = jiff::civil::date(2026, 10, 5).at(time.0, time.1, 0, 0).to_zoned(zone()).unwrap();
+        needs.change_day(days, now.date(), &DayEdit { key: key.into(), action: action.into(), ..DayEdit::default() }, &now, &[])
+    }
+
+    /// That Monday's meals as the day has them: (key, start, end, notices, taken).
+    fn meals_of(days: &Days) -> Vec<(String, String, String, bool, bool)> {
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        needs.blocks_of(jiff::civil::date(2026, 10, 5), &zone(), days, &none).into_iter().filter(|k| k.kind == "meal").map(|k| (k.key, hm(k.start), hm(k.end), k.notices, k.taken)).collect()
+    }
+
+    /// A lunch long past its time, started now: it starts at once, nothing to
+    /// get ready, for its usual half hour, its notices given, marked started
+    /// by hand; the writer refuses to move it over, but not to start it now.
+    #[test]
+    fn a_lunch_after_its_window_starts_now() {
+        let mut days = Days::default();
+        assert_eq!(eat(&mut days, "meal:1", "move", (15, 10)), Err(DayProblem::Over), "a move of a meal over is still refused");
+        assert_eq!(eat(&mut days, "meal:1", "now", (15, 10)), Ok(()));
+        let meals = meals_of(&days);
+        assert!(meals.contains(&("meal:1".into(), "05 15:10".into(), "05 15:40".into(), false, true)), "{meals:?}");
+        // The minute it was pressed, its seconds dropped.
+        let mut late = Days::default();
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        let now = jiff::civil::date(2026, 10, 5).at(15, 10, 42, 0).to_zoned(zone()).unwrap();
+        assert_eq!(needs.change_day(&mut late, now.date(), &DayEdit { key: "meal:1".into(), action: "now".into(), ..DayEdit::default() }, &now, &[]), Ok(()));
+        assert_eq!(late.get(now.date(), "meal:1").map(|b| b.at.as_str()), Some("15:10"));
+        // Its usual length, though that day had another; another day's or the night: refused.
+        let mut longer = Days::default();
+        longer.change(jiff::civil::date(2026, 10, 5), "meal:1", |b| b.minutes = Some(60));
+        assert_eq!(eat(&mut longer, "meal:1", "now", (15, 10)), Ok(()));
+        assert!(meals_of(&longer).contains(&("meal:1".into(), "05 15:10".into(), "05 15:40".into(), false, true)));
+        assert_eq!(eat(&mut days, "sleep", "now", (15, 10)), Err(DayProblem::Unknown));
+        assert_eq!(eat(&mut days, "nap:0", "now", (15, 10)), Err(DayProblem::Unknown));
+        let tomorrow = jiff::civil::date(2026, 10, 6);
+        let now = jiff::civil::date(2026, 10, 5).at(15, 10, 0, 0).to_zoned(zone()).unwrap();
+        assert_eq!(needs.change_day(&mut days, tomorrow, &DayEdit { key: "meal:1".into(), action: "now".into(), ..DayEdit::default() }, &now, &[]), Err(DayProblem::Unknown));
+    }
+
+    /// A lunch said "Not today" (quiet), or taken out of the day, then
+    /// eaten later all the same: started now, back in the day.
+    #[test]
+    fn a_skipped_lunch_taken_later() {
+        let monday = jiff::civil::date(2026, 10, 5);
+        for skip in ["quiet", "off"] {
+            let mut days = Days::default();
+            assert_eq!(eat(&mut days, "meal:1", skip, (9, 0)), Ok(()), "{skip}");
+            assert!(meals_of(&days).iter().all(|m| m.0 != "meal:1" || !m.3), "{skip}: no notice");
+            assert_eq!(eat(&mut days, "meal:1", "now", (14, 5)), Ok(()), "{skip}");
+            assert!(meals_of(&days).contains(&("meal:1".into(), "05 14:05".into(), "05 14:35".into(), false, true)), "{skip}: {:?}", meals_of(&days));
+            assert!(!days.get(monday, "meal:1").unwrap().off, "{skip}");
+        }
+    }
+
+    /// One lunch that day, whatever "I'm eating now" did: the usual one moved,
+    /// never a second one added beside it; pressed again, it starts again.
+    #[test]
+    fn a_late_lunch_replaces_that_day_s_lunch() {
+        let monday = jiff::civil::date(2026, 10, 5);
+        let mut days = Days::default();
+        assert_eq!(eat(&mut days, "meal:1", "now", (15, 10)), Ok(()));
+        assert_eq!(eat(&mut days, "meal:1", "now", (15, 20)), Ok(()));
+        let meals = meals_of(&days);
+        assert_eq!(meals.iter().filter(|m| m.0 == "meal:1").count(), 1, "{meals:?}");
+        assert_eq!(meals.len(), 3, "breakfast, lunch, dinner: {meals:?}");
+        assert!(days.0[&monday].keys().all(|key| !is_added(key)), "nothing added");
+        assert!(meals.contains(&("meal:1".into(), "05 15:20".into(), "05 15:50".into(), false, true)));
+    }
+
+    /// The meal "I'm eating now" picks: the nearest by its usual time, one not
+    /// started by hand that day first, the earlier at equal distance; dinner
+    /// chosen instead of lunch starts now, lunch put back as usual.
+    #[test]
+    fn the_nearest_meal_and_dinner_instead() {
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        let monday = jiff::civil::date(2026, 10, 5);
+        let stamp = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone()).unwrap().timestamp().as_second();
+        let nearest = |days: &Days, h: i8, m: i8| Needs::nearest_meal(&needs.meal_choices(monday, &zone(), days), stamp(h, m)).map(|c| c.key.clone());
+        let days = Days::default();
+        assert_eq!(needs.meal_choices(monday, &zone(), &days).iter().map(|c| c.key.as_str()).collect::<Vec<_>>(), ["meal:0", "meal:1", "meal:2"]);
+        assert_eq!(nearest(&days, 7, 0).as_deref(), Some("meal:0"));
+        assert_eq!(nearest(&days, 15, 10).as_deref(), Some("meal:1"), "a late lunch");
+        assert_eq!(nearest(&days, 16, 0).as_deref(), Some("meal:1"), "as far from both: the earlier");
+        assert_eq!(nearest(&days, 16, 30).as_deref(), Some("meal:2"), "dinner in the evening");
+        // Lunch started by hand: the next press takes dinner, even nearer lunch.
+        let mut days = Days::default();
+        assert_eq!(eat(&mut days, "meal:1", "now", (13, 0)), Ok(()));
+        assert_eq!(nearest(&days, 14, 0).as_deref(), Some("meal:2"));
+        // Dinner instead: lunch as usual again (the window puts it back), dinner now.
+        days.forget(monday, "meal:1");
+        assert_eq!(eat(&mut days, "meal:2", "now", (13, 0)), Ok(()));
+        let meals = meals_of(&days);
+        assert!(meals.contains(&("meal:1".into(), "05 12:10".into(), "05 13:00".into(), true, false)), "{meals:?}");
+        assert!(meals.contains(&("meal:2".into(), "05 13:00".into(), "05 13:30".into(), false, true)), "{meals:?}");
+        // A meal not set that weekday, or meals off: nothing to start.
+        let mut weekdays = needs.clone();
+        weekdays.meals[2].days[0] = false;
+        assert!(weekdays.meal_choices(monday, &zone(), &Days::default()).iter().all(|c| c.key != "meal:2"));
+        assert!(Needs::default().meal_choices(monday, &zone(), &Days::default()).is_empty());
+        // One added that day is one of them, at its time.
+        let mut added = Days::default();
+        added.change(monday, "added-1", |b| {
+            b.kind = "meal".into();
+            b.at = "16:00".into();
+        });
+        assert!(needs.meal_choices(monday, &zone(), &added).iter().any(|c| c.key == "added-1" && c.usual == stamp(16, 0)));
+        assert_eq!(eat(&mut added, "added-1", "now", (16, 20)), Ok(()));
+        assert_eq!(added.get(monday, "added-1").map(|b| (b.at.as_str(), b.minutes, b.taken)), Some(("16:20", None, true)));
+    }
+
+    /// "I've finished": the meal going on ends now, to the minute ahead; not
+    /// before eating begins, nor once over, nor with no meal going on.
+    #[test]
+    fn a_meal_ended_early() {
+        let mut days = Days::default();
+        assert_eq!(eat(&mut days, "meal:1", "now", (15, 10)), Ok(()));
+        assert_eq!(eat(&mut days, "meal:1", "finished", (15, 22)), Ok(()));
+        assert!(meals_of(&days).contains(&("meal:1".into(), "05 15:10".into(), "05 15:22".into(), false, true)), "{:?}", meals_of(&days));
+        assert_eq!(eat(&mut days, "meal:1", "finished", (15, 30)), Err(DayProblem::Over), "over already");
+        // The usual dinner, eating begun at 19:30: ended at 19:41, a minute at least.
+        let mut usual = Days::default();
+        assert_eq!(eat(&mut usual, "meal:2", "finished", (19, 10)), Err(DayProblem::Times), "still getting it ready");
+        assert_eq!(eat(&mut usual, "meal:2", "finished", (19, 41)), Ok(()));
+        assert!(meals_of(&usual).contains(&("meal:2".into(), "05 19:00".into(), "05 19:41".into(), true, false)));
+        assert_eq!(eat(&mut Days::default(), "meal:1", "finished", (10, 0)), Err(DayProblem::Times), "not begun");
+        assert_eq!(eat(&mut Days::default(), "nap:0", "finished", (14, 5)), Err(DayProblem::Unknown), "a meal's only");
+        // The meal going on, one started by hand first.
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        let monday = jiff::civil::date(2026, 10, 5);
+        let kept = needs.blocks_of(monday, &zone(), &usual, &none);
+        let at = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone()).unwrap().timestamp().as_second();
+        assert_eq!(Needs::eating(&kept, at(19, 35)).map(|k| k.key.as_str()), Some("meal:2"));
+        assert!(Needs::eating(&kept, at(19, 15)).is_none(), "getting it ready");
+    }
+
+    /// "I'm eating now" and "I've finished" as the window and an agent ask
+    /// them: the nearest meal, or the one named; a meal started by hand going
+    /// on gives way, put back as the caller knows, else as usual; none set,
+    /// none going on, or a meal not of that day: said so, nothing changed.
+    #[test]
+    fn eating_now_and_finished_as_asked() {
+        let needs = Needs { meals_on: true, ..Needs::default() };
+        let monday = jiff::civil::date(2026, 10, 5);
+        let at = |h: i8, m: i8| monday.at(h, m, 0, 0).to_zoned(zone()).unwrap();
+        let mut days = Days::default();
+        let mut nothing = |_: &mut Days, _: &str| false;
+        assert_eq!(needs.eat_now(&mut days, "", &at(15, 10), &[], &mut nothing), Ok(("meal:1".to_string(), Vec::new())));
+        // Dinner instead: lunch put back as the caller knew it.
+        let mut known = |days: &mut Days, key: &str| {
+            days.change(monday, key, |b| *b = DayBlock { quiet: true, ..DayBlock::default() });
+            true
+        };
+        assert_eq!(needs.eat_now(&mut days, "meal:2", &at(15, 12), &[], &mut known), Ok(("meal:2".to_string(), vec!["meal:1".to_string()])));
+        assert_eq!(days.get(monday, "meal:1"), Some(&DayBlock { quiet: true, ..DayBlock::default() }));
+        // Lunch again, with no memory of dinner's press: dinner as usual.
+        assert_eq!(needs.eat_now(&mut days, "meal:1", &at(15, 14), &[], &mut nothing).map(|e| e.1), Ok(vec!["meal:2".to_string()]));
+        assert_eq!(days.get(monday, "meal:2"), None);
+        assert_eq!(needs.done_eating(&mut days, &at(15, 30), &[]), Ok("meal:1".to_string()));
+        assert!(meals_of(&days).contains(&("meal:1".into(), "05 15:14".into(), "05 15:30".into(), false, true)));
+        assert_eq!(needs.done_eating(&mut days, &at(15, 31), &[]), Err(DayProblem::NotEating));
+        let before = days.clone();
+        assert_eq!(needs.eat_now(&mut days, "nap:0", &at(15, 31), &[], &mut nothing), Err(DayProblem::Unknown));
+        assert_eq!(Needs::default().eat_now(&mut days, "", &at(15, 31), &[], &mut nothing), Err(DayProblem::NoMeal));
+        assert_eq!(Needs::default().eat_now(&mut days, "meal:1", &at(15, 31), &[], &mut nothing), Err(DayProblem::NoMeal));
+        assert_eq!(days, before, "nothing changed");
+    }
+
+    /// The mark travels as a field of its own: read back from the file as
+    /// written, and an older Sioul's file without it reads as no mark.
+    #[test]
+    fn the_mark_of_a_meal_started_by_hand_reads_back() {
+        let mut days = Days::default();
+        assert_eq!(eat(&mut days, "meal:1", "now", (15, 10)), Ok(()));
+        let text = toml::to_string(&days).unwrap();
+        assert!(text.contains("taken = true") && text.contains("quiet = true") && text.contains("at = \"15:10\""), "{text}");
+        assert_eq!(toml::from_str::<Days>(&text).unwrap(), days);
+        let older: Days = toml::from_str(&text.replace("taken = true\n", "")).unwrap();
+        assert!(!older.get(jiff::civil::date(2026, 10, 5), "meal:1").unwrap().taken);
     }
 
     #[test]

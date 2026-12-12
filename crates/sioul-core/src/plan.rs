@@ -2207,6 +2207,25 @@ mod tests {
         assert_eq!(jiff::Timestamp::from_second(lunch.0).unwrap().to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string(), "12:25");
     }
 
+    /// "I'm eating now" (12 December 2026): a lunch started at 15:00, long
+    /// after its time, takes its half hour out of the afternoon's room, at
+    /// once; the rest of the day goes around it.
+    #[test]
+    fn a_meal_started_now_moves_the_rest_of_the_day() {
+        let windows: Vec<AdminWindow> = ["monday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        let needs = crate::needs::Needs { meals_on: true, ..crate::needs::Needs::default() };
+        let now: Zoned = "2026-10-05T15:00[Europe/Paris]".parse().unwrap();
+        let before = Settings::of_hours(&windows, TaskAreas::usual()).with_needs(&needs, BTreeMap::new()).with_days(crate::needs::Days::default()).with_events(&now, &[]);
+        assert_eq!(before.room_on(now.date()).total(), 120, "15:00 to 17:00, lunch over");
+        let mut days = crate::needs::Days::default();
+        let eat = crate::needs::DayEdit { key: "meal:1".into(), action: "now".into(), ..crate::needs::DayEdit::default() };
+        assert_eq!(needs.change_day(&mut days, now.date(), &eat, &now, &[]), Ok(()));
+        let after = Settings::of_hours(&windows, TaskAreas::usual()).with_needs(&needs, BTreeMap::new()).with_days(days).with_events(&now, &[]);
+        assert_eq!(after.room_on(now.date()).total(), 90, "its half hour out of the room");
+        let stamp = |time: &str| format!("2026-10-05T{time}[Europe/Paris]").parse::<Zoned>().unwrap().timestamp().as_second();
+        assert!(after.kept_on(now.date(), now.time_zone(), now.date()).contains(&(stamp("15:00"), stamp("15:30"))));
+    }
+
     #[test]
     fn a_day_s_own_meals_and_naps_in_the_plan() {
         // Work 9:00–17:00 on Tuesdays and Wednesdays; lunch kept 12:10–13:00, a nap 14:00–14:35.
