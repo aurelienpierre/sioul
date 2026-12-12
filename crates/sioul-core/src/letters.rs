@@ -713,7 +713,8 @@ impl Letters {
             format!("{day} {sender} {}", letter.reading.kind.id())
         };
         // Its siblings (a written letter's `x.md`, its signature `x.pdf.sig`) go with it, renamed alike.
-        let siblings = siblings_of(&from);
+        // Taken only from a scan filed already: a source elsewhere (Downloads) keeps its neighbours.
+        let siblings = if self.filed(letter) { siblings_of(&from) } else { Vec::new() };
         let named = |name: &str| target_dir.join(name);
         let free = |base: &str| named(&format!("{base}{extension}")).present() || siblings.iter().any(|(_, rest)| named(&format!("{base}{rest}")).present());
         let base = std::iter::once(base.clone()).chain((2..1000).map(|n| format!("{base} {n}"))).find(|b| !free(b)).ok_or("no free name")?;
@@ -922,7 +923,7 @@ fn state_in_file(file: &str) -> Option<State> {
 /// A folder of the person's own, as given ("CPAM", "Health / CPAM"):
 /// its parts trimmed, joined by `/`; refused when a part climbs out (".."),
 /// is hidden, is a year, or holds what a file name cannot.
-fn folder_path(text: &str) -> Result<String, String> {
+pub fn folder_path(text: &str) -> Result<String, String> {
     let mut parts = Vec::new();
     for part in text.split(['/', '\\']).map(str::trim).filter(|p| !p.is_empty()) {
         if part.starts_with('.') || is_year(part) || part.chars().any(|c| c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|')) {
@@ -1161,22 +1162,22 @@ mod tests {
         std::fs::create_dir_all(root.join("letters/inbox")).unwrap();
         std::fs::write(root.join("letters/inbox/scan.pdf"), b"%PDF-1").unwrap();
         let letters = Letters::load(&root).unwrap();
-        let mut letter = Letter { id: "c1".into(), file: "letters/inbox/scan.pdf".into(), received: Some(day("2026-11-16")), status: "new".into(), ..Letter::default() };
-        letter.reading.sender = "CPAM".into();
+        let mut letter = Letter { id: "c1".into(), file: "letters/inbox/scan.pdf".into(), received: Some(day("2027-03-04")), status: "new".into(), ..Letter::default() };
+        letter.reading.sender = "Town Hall".into();
         letters.file_away(&mut letter).unwrap();
-        assert_eq!((letter.file.as_str(), letter.state), ("letters/received/2026/2026-11-16 cpam other.pdf", State::Received));
-        letters.file_into(&mut letter, State::Sent, "Health / CPAM").unwrap();
-        assert_eq!(letter.file, "letters/sent/Health/CPAM/2026/2026-11-16 cpam other.pdf");
+        assert_eq!((letter.file.as_str(), letter.state), ("letters/received/2027/2027-03-04 town-hall other.pdf", State::Received));
+        letters.file_into(&mut letter, State::Sent, "Civic / Town Hall").unwrap();
+        assert_eq!(letter.file, "letters/sent/Civic/Town Hall/2027/2027-03-04 town-hall other.pdf");
         assert_eq!(std::fs::read(root.join(&letter.file)).unwrap(), b"%PDF-1");
-        assert!(!root.join("letters/received/2026/2026-11-16 cpam other.pdf").exists(), "no copy behind");
-        assert_eq!(letters.folder_of(&letter), "Health/CPAM");
+        assert!(!root.join("letters/received/2027/2027-03-04 town-hall other.pdf").exists(), "no copy behind");
+        assert_eq!(letters.folder_of(&letter), "Civic/Town Hall");
         letters.file_into(&mut letter, State::Draft, "").unwrap();
-        assert_eq!((letter.file.as_str(), letters.folder_of(&letter).as_str()), ("letters/draft/2026/2026-11-16 cpam other.pdf", ""));
+        assert_eq!((letter.file.as_str(), letters.folder_of(&letter).as_str()), ("letters/draft/2027/2027-03-04 town-hall other.pdf", ""));
         assert!(letters.file_into(&mut letter, State::Sent, "../out").is_err() && letters.file_into(&mut letter, State::Sent, "2025").is_err());
         assert_eq!(letters.make_folder(State::Received, "Bank").unwrap(), "Bank");
         let mut with = letters.clone();
         with.list.push(letter.clone());
-        assert_eq!(with.folders(), ["Bank", "Health", "Health/CPAM"]);
+        assert_eq!(with.folders(), ["Bank", "Civic", "Civic/Town Hall"]);
         // Linked: its state alone changes.
         let mut linked = Letter { id: "l".into(), file: "/elsewhere/x.pdf".into(), linked: true, ..Letter::default() };
         letters.file_into(&mut linked, State::Sent, "Bank").unwrap();
@@ -1231,17 +1232,17 @@ mod tests {
             std::fs::write(draft.join(name), bytes).unwrap();
         }
         let mut letters = Letters::load(&root).unwrap();
-        let mut letter = Letter { id: "w".into(), file: "letters/draft/2026/answer.pdf".into(), markdown: "letters/draft/2026/answer.md".into(), received: Some(day("2026-12-12")), state: State::Draft, ..Letter::default() };
-        letters.file_into(&mut letter, State::Sent, "CPAM").unwrap();
-        let sent = root.join("letters/sent/CPAM/2026");
-        assert_eq!((letter.file.as_str(), letter.markdown.as_str()), ("letters/sent/CPAM/2026/answer.pdf", "letters/sent/CPAM/2026/answer.md"));
+        let mut letter = Letter { id: "w".into(), file: "letters/draft/2026/answer.pdf".into(), markdown: "letters/draft/2026/answer.md".into(), received: Some(day("2027-03-20")), state: State::Draft, ..Letter::default() };
+        letters.file_into(&mut letter, State::Sent, "Town Hall").unwrap();
+        let sent = root.join("letters/sent/Town Hall/2027");
+        assert_eq!((letter.file.as_str(), letter.markdown.as_str()), ("letters/sent/Town Hall/2027/answer.pdf", "letters/sent/Town Hall/2027/answer.md"));
         assert_eq!(std::fs::read_to_string(sent.join("answer.md")).unwrap(), "md");
         assert_eq!(std::fs::read_to_string(sent.join("answer.pdf.sig")).unwrap(), "sig");
         assert!(!draft.join("answer.md").exists() && !draft.join("answer.pdf.sig").exists() && draft.join("answer 2.pdf").is_file(), "another letter's file stays");
         letters.put(letter.clone());
         letters.save().unwrap();
         let text = std::fs::read_to_string(Letters::folder(&root).join(MANIFEST)).unwrap();
-        assert!(text.contains("markdown = \"letters/sent/CPAM/2026/answer.md\""), "{text}");
+        assert!(text.contains("markdown = \"letters/sent/Town Hall/2027/answer.md\""), "{text}");
         assert_eq!(Letters::load(&root).unwrap().get("w").unwrap().markdown, letter.markdown);
         let _ = std::fs::remove_dir_all(&root);
     }

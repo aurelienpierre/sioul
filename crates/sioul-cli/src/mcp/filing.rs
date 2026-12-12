@@ -31,19 +31,86 @@ use sioul_core::money::Money;
 use sioul_core::papers::{self, Paper, Wallet};
 use std::path::{Path, PathBuf};
 
-/// The file an agent names: one file on this computer, by its whole path
-/// (`~/` for the home folder). A folder, a link to nothing, a path that is
-/// not whole is refused.
-fn source_file(args: &Args, name: &str) -> Result<Option<PathBuf>, String> {
-    let Some(text) = args.text(name)? else { return Ok(None) };
-    let path = match text.strip_prefix("~/") {
-        Some(rest) => std::env::var_os("HOME").map(PathBuf::from).ok_or("No home folder is known here.")?.join(rest),
+/// The file an agent names, checked before anything reads it (review of
+/// 12 December 2026, blockers 2 and 3): one regular file, given whole (`~/`
+/// for the home folder), never a link, checked again once resolved; never
+/// among Sioul's own folders nor in its sealed store, whatever the store's
+/// door would answer (a sealed file is refused, never decrypted); never in
+/// a hidden folder (`~/.ssh`, `~/.gnupg`, `~/.config`…); only in Downloads,
+/// the Desktop, Documents, the notes folder (a note kept from agents
+/// refused) or the letters' inbox; never a file that is already a paper's
+/// or a letter's. `move` only for a file in Downloads or the letters'
+/// inbox, and a scan in the inbox is always moved, so that the inbox does
+/// not read it again. Returns the file, resolved.
+fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent, moving: bool) -> Result<Option<PathBuf>, String> {
+    use sioul_core::config;
+    use std::path::Component;
+    let Some(text) = args.text("file")? else { return Ok(None) };
+    let shown = crate::one_line(&text);
+    let not_a_file = || format!("“{shown}” is not a file on this computer: give the whole path of one file, as /home/…/letter.pdf.");
+    let refused = |why: &str| format!("“{shown}” is not filed for an agent: {why}");
+    let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("No home folder is known here.")?;
+    let given = match text.strip_prefix("~/") {
+        Some(rest) => home.join(rest),
         None => PathBuf::from(&text),
     };
-    if !path.is_absolute() || !crate::files::Probe::present_file(path.as_path()) {
-        return Err(format!("“{}” is not a file on this computer: give the whole path of one file, as /home/…/letter.pdf.", crate::one_line(&text)));
+    if !given.is_absolute() {
+        return Err(not_a_file());
     }
-    Ok(Some(path))
+    // Sioul's own folders, as named and as resolved (a folder reached through a link).
+    let own: Vec<PathBuf> = [config::config_dir(), config::data_dir(), config::state_dir(), config::cache_dir()].into_iter().flat_map(|d| [crate::files::canonicalize(&d).unwrap_or_else(|_| d.clone()), d]).collect();
+    let among_own = |p: &Path| own.iter().any(|d| p.starts_with(d)) || crate::files::is_sealed(p) || crate::files::inside_sioul(p);
+    let hidden = |p: &Path| p.components().any(|c| matches!(c, Component::Normal(n) if n.to_string_lossy().starts_with('.')));
+    let regular = |p: &Path| crate::files::symlink_metadata(p).ok().map(|m| (m.file_type().is_symlink(), m.is_file()));
+    for (path, after) in [(given.clone(), false), (PathBuf::new(), true)] {
+        let path = if after { crate::files::canonicalize(&given).map_err(|_| not_a_file())? } else { path };
+        if among_own(&path) {
+            return Err(refused("it is among Sioul's own files, which an agent never reads that way."));
+        }
+        if hidden(&path) {
+            return Err(refused("it lies in a hidden folder."));
+        }
+        match regular(&path) {
+            Some((true, _)) => return Err(refused("it is a link; give the file itself.")),
+            Some((false, true)) => {}
+            _ => return Err(not_a_file()),
+        }
+    }
+    let real = crate::files::canonicalize(&given).map_err(|_| not_a_file())?;
+    let resolved = |p: PathBuf| crate::files::canonicalize(&p).unwrap_or(p);
+    let downloads = resolved(config::downloads_dir());
+    let inboxes: Vec<PathBuf> = s.config.letters_inboxes().into_iter().map(resolved).collect();
+    let notes = s.config.notes_root_path().map(resolved);
+    let mut allowed = vec![downloads.clone(), resolved(home.join("Desktop")), resolved(sioul_core::storage::documents(notes.as_deref()))];
+    allowed.extend(inboxes.iter().cloned());
+    allowed.extend(notes.iter().cloned());
+    if !allowed.iter().any(|d| real.starts_with(d)) {
+        return Err(refused("an agent files only what lies in Downloads, the Desktop, Documents, the notes folder or the letters' inbox."));
+    }
+    // A note kept from agents is not read through a letter or a paper.
+    if let Some(rest) = notes.as_deref().and_then(|n| real.strip_prefix(n).ok())
+        && !consent.allows_note(&rest.to_string_lossy().replace('\\', "/"))
+    {
+        return Err(access::kept("This file"));
+    }
+    // Already a paper's or a letter's: changed through update_paper or update_letter, never filed twice.
+    if let Some(places) = s.config.places() {
+        let wallet = Wallet::load_at(&places).unwrap_or_default();
+        let letters = Letters::load_at(&places).unwrap_or_default();
+        let papers = wallet.papers.iter().filter_map(|p| wallet.file_path(p));
+        let scans = letters.list.iter().filter(|l| !l.file.is_empty()).map(|l| letters.file_path(l));
+        if papers.chain(scans).map(resolved).any(|f| f == real) {
+            return Err(refused("it is already a paper's or a letter's file; update_paper or update_letter change those."));
+        }
+    }
+    let in_inbox = inboxes.iter().any(|i| real.starts_with(i));
+    if moving && !(real.starts_with(&downloads) || in_inbox) {
+        return Err(refused("move is only for a file in Downloads or the letters' inbox; without move, it is copied."));
+    }
+    if in_inbox && !moving {
+        return Err(refused("a scan in the letters' inbox is filed with move: true, so that the inbox does not read it again."));
+    }
+    Ok(Some(real))
 }
 
 /// Whether two files hold the same bytes: a copy checked whole before its source goes.
@@ -104,10 +171,10 @@ pub fn add_paper(s: &Session, args: &Args) -> Result<Answer, String> {
     let holder = args.line("holder")?.unwrap_or_default();
     let notes = args.body("notes")?;
     let moving = args.flag("move")?;
-    let source = source_file(args, "file")?;
     let loaded = Loaded::read(&s.config);
     let world = loaded.world();
     let consent = access::of(s, &loaded);
+    let source = source_file(s, args, &consent, moving)?;
     let ties = ties_of(args, &world, &consent)?;
     write::may_write(&consent, &write::projects_among(&ties))?;
     let wallet = Wallet::load_at(&places)?;
@@ -265,13 +332,13 @@ fn read_fields(args: &Args, letter: &mut Letter) -> Result<(), String> {
 
 pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let places = s.config.places().ok_or_else(|| s.tr.text("error-no-store", None))?;
-    let source = source_file(args, "file")?.ok_or("“file” is needed: the whole path of the letter's scan or PDF.")?;
     let state = letter_state(args)?.unwrap_or_default();
     let folder = args.line("folder")?.unwrap_or_default();
     let moving = args.flag("move")?;
     let loaded = Loaded::read(&s.config);
     let world = loaded.world();
     let consent = access::of(s, &loaded);
+    let source = source_file(s, args, &consent, moving)?.ok_or("“file” is needed: the whole path of the letter's scan or PDF.")?;
     let ties = ties_of(args, &world, &consent)?;
     let task = letter_task(args, &world, &consent)?;
     let given_project = letter_project(args, &world, &consent)?;
@@ -322,11 +389,12 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         letter.task = links::id_of(task);
     }
     let was = before(&Letters::folder(&places.records).join(letters::MANIFEST));
-    let inside = source.starts_with(&places.letters.folder);
+    // Nothing inside the letters' folder moves unless asked (`source_file` asks it for the inbox).
+    letters::folder_path(&folder)?;
     let letter = Letters::try_change_at(&places, |all| {
         // Moved: named where it is, then filed (renamed, or copied whole then removed).
         // Copied: placed whole in the letters' folder under a free name, then filed.
-        if moving || inside {
+        if moving {
             letter.file = all.docs.named(&source);
         } else {
             crate::files::create_dir_all(&all.docs.folder).map_err(|e| format!("{}: {e}", all.docs.folder.display()))?;
@@ -350,7 +418,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let sender = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     say_in_window(s.say("agent-letter-made", &[("sender", sender.clone())]), undo_of(was));
-    Ok(Answer { text: letter_said(&letter, &uri, if moving || inside { "moved there" } else { "copied there" }), data: letter_json(&letter, &uri, &tied) })
+    Ok(Answer { text: letter_said(&letter, &uri, if moving { "moved there" } else { "copied there" }), data: letter_json(&letter, &uri, &tied) })
 }
 
 fn letter_said(letter: &Letter, uri: &str, how: &str) -> String {

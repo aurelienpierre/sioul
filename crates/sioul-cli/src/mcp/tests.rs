@@ -4852,7 +4852,7 @@ fn an_agent_adds_papers_as_the_window_does() {
     let mut server = server();
     let inbox = drop_box("papers");
     std::fs::write(inbox.join("notice.pdf"), b"%PDF first").unwrap();
-    let first = call(&mut server, "add_paper", json!({ "title": "Housing notice", "kind": "certificate", "issued": "2026-11-16", "file": inbox.join("notice.pdf").display().to_string(), "projects": ["housing"] }));
+    let first = call(&mut server, "add_paper", json!({ "title": "Housing notice", "kind": "certificate", "issued": "2027-03-04", "file": inbox.join("notice.pdf").display().to_string(), "projects": ["housing"] }));
     assert_ne!(first["isError"], true, "{first}");
     let uri = first["structuredContent"]["paper"].as_str().unwrap().to_string();
     let file = first["structuredContent"]["file"].as_str().unwrap().to_string();
@@ -4902,23 +4902,23 @@ fn an_agent_files_letters_by_state_and_folder() {
     let inbox = drop_box("letters");
     std::fs::write(inbox.join("request.pdf"), b"%PDF request").unwrap();
     std::fs::write(inbox.join("answer.pdf"), b"%PDF answer").unwrap();
-    let request = call(&mut server, "add_letter", json!({ "file": inbox.join("request.pdf").display().to_string(), "sender": "Health Office", "date": "2026-11-16", "deadline": "2026-12-16", "project": "housing", "folder": "Health Office" }));
+    let request = call(&mut server, "add_letter", json!({ "file": inbox.join("request.pdf").display().to_string(), "sender": "Town Hall", "date": "2027-03-04", "deadline": "2027-04-04", "project": "housing", "folder": "Town Hall" }));
     assert_ne!(request["isError"], true, "{request}");
     let data = &request["structuredContent"];
-    assert_eq!((data["state"].as_str(), data["status"].as_str(), data["deadline"].as_str(), data["project"].as_str()), (Some("received"), Some("new"), Some("2026-12-16"), Some("housing")), "{request}");
+    assert_eq!((data["state"].as_str(), data["status"].as_str(), data["deadline"].as_str(), data["project"].as_str()), (Some("received"), Some("new"), Some("2027-04-04"), Some("housing")), "{request}");
     let file = data["file"].as_str().unwrap();
-    assert!(file.starts_with("letters/received/Health Office/2026/2026-11-16 health-office"), "{file}");
+    assert!(file.starts_with("letters/received/Town Hall/2027/2027-03-04 town-hall"), "{file}");
     assert!(inbox.join("request.pdf").is_file(), "copied: the source stays");
     let again = call(&mut server, "add_letter", json!({ "file": inbox.join("request.pdf").display().to_string() }));
     assert!(again["isError"] == true && text(&again).contains("a letter already"), "{again}");
-    let answer = call(&mut server, "add_letter", json!({ "file": inbox.join("answer.pdf").display().to_string(), "move": true, "state": "draft", "sender": "Health Office", "date": "2026-12-12", "notes": "To hand in on Monday.", "links": [data["letter"]] }));
+    let answer = call(&mut server, "add_letter", json!({ "file": inbox.join("answer.pdf").display().to_string(), "move": true, "state": "draft", "sender": "Town Hall", "date": "2027-03-20", "notes": "Sent by post.", "links": [data["letter"]] }));
     assert_ne!(answer["isError"], true, "{answer}");
     assert!(!inbox.join("answer.pdf").exists(), "moved: no copy left");
     let address = answer["structuredContent"]["letter"].as_str().unwrap().to_string();
-    assert!(answer["structuredContent"]["file"].as_str().unwrap().starts_with("letters/draft/2026/"), "{answer}");
-    let sent = call(&mut server, "update_letter", json!({ "letter": address, "state": "sent", "folder": "Health Office", "done": true }));
+    assert!(answer["structuredContent"]["file"].as_str().unwrap().starts_with("letters/draft/2027/"), "{answer}");
+    let sent = call(&mut server, "update_letter", json!({ "letter": address, "state": "sent", "folder": "Town Hall", "done": true }));
     let now = sent["structuredContent"]["file"].as_str().unwrap().to_string();
-    assert!(now.starts_with("letters/sent/Health Office/2026/") && sent["structuredContent"]["status"] == "done", "{sent}");
+    assert!(now.starts_with("letters/sent/Town Hall/2027/") && sent["structuredContent"]["status"] == "done", "{sent}");
     assert_eq!(std::fs::read(home.root.join("store").join(&now)).unwrap(), b"%PDF answer");
     assert!(!home.root.join("store").join(answer["structuredContent"]["file"].as_str().unwrap()).exists(), "no copy behind");
     // An amount read or given is taken away with "none".
@@ -4928,11 +4928,11 @@ fn an_agent_files_letters_by_state_and_folder() {
     assert_eq!(unpriced["structuredContent"]["amount"], Value::Null, "{unpriced}");
     let listed = call(&mut server, "letters", json!({}));
     let answer_row = listed["structuredContent"]["letters"].as_array().unwrap().iter().find(|l| l["uri"] == address).unwrap_or_else(|| panic!("{listed}")).clone();
-    assert_eq!((answer_row["state"].as_str(), answer_row["folder"].as_str()), (Some("sent"), Some("Health Office")), "{listed}");
+    assert_eq!((answer_row["state"].as_str(), answer_row["folder"].as_str()), (Some("sent"), Some("Town Hall")), "{listed}");
     assert!(text(&listed).contains(&format!("<{address}>")), "{listed}");
     let tied = call(&mut server, "link", json!({ "from": address, "to": "sioul:task/receipt" }));
     assert_ne!(tied["isError"], true, "{tied}");
-    let _ = said_about("Health Office");
+    let _ = said_about("Town Hall");
 }
 
 /// Things outside projects reach agents while `[mcp] outside_projects` is
@@ -4969,3 +4969,84 @@ fn things_outside_projects_reach_agents_when_open() {
     }
 }
 
+
+/// What an agent may give `add_paper` and `add_letter` (review of 12
+/// December 2026, blockers 2 and 3): a key in a hidden folder, a link, a
+/// file among Sioul's own (its data folder, where the sealed store lives), a
+/// file outside Downloads, the Desktop, Documents, the notes and the
+/// letters' inbox, `move` from Documents, and a file that is already a
+/// paper's or a letter's are each refused, and each source stays where it was.
+#[test]
+fn an_agent_files_only_what_lies_in_plain_sight() {
+    let home = home();
+    let mut server = server();
+    let user = home.root.join("home");
+    let ssh = user.join(".ssh");
+    std::fs::create_dir_all(&ssh).unwrap();
+    std::fs::write(ssh.join("id_x"), b"secret key").unwrap();
+    let downloads = drop_box("sight");
+    std::fs::write(downloads.join("bill.pdf"), b"%PDF bill").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(ssh.join("id_x"), downloads.join("innocent.pdf")).unwrap();
+    let own = home.root.join("data/sioul/health.toml");
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    if !own.exists() {
+        std::fs::write(&own, b"[errands]\n").unwrap();
+    }
+    let elsewhere = home.root.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("x.pdf"), b"%PDF x").unwrap();
+    let documents = user.join("Documents");
+    std::fs::create_dir_all(&documents).unwrap();
+    std::fs::write(documents.join("kept.pdf"), b"%PDF kept").unwrap();
+    let mut wrong: Vec<(Value, &str)> = vec![
+        (json!({ "file": "~/.ssh/id_x", "move": true }), "hidden folder"),
+        (json!({ "file": own.display().to_string(), "move": true }), "Sioul's own files"),
+        (json!({ "file": elsewhere.join("x.pdf").display().to_string() }), "Downloads, the Desktop, Documents"),
+        (json!({ "file": documents.join("kept.pdf").display().to_string(), "move": true }), "move is only for"),
+    ];
+    #[cfg(unix)]
+    wrong.push((json!({ "file": downloads.join("innocent.pdf").display().to_string() }), "is a link"));
+    for (arguments, why) in wrong {
+        for tool in ["add_paper", "add_letter"] {
+            let mut arguments = arguments.clone();
+            if tool == "add_paper" {
+                arguments["title"] = json!("Nothing");
+            }
+            let refused = call(&mut server, tool, arguments.clone());
+            assert!(refused["isError"] == true && text(&refused).contains(why), "{tool} {arguments}: {refused}");
+        }
+    }
+    assert!(ssh.join("id_x").is_file() && own.is_file() && elsewhere.join("x.pdf").is_file() && documents.join("kept.pdf").is_file(), "every source where it was");
+    // A paper's file and a letter's scan are never filed again, and never taken from them.
+    let paper = call(&mut server, "add_paper", json!({ "title": "Water bill", "file": downloads.join("bill.pdf").display().to_string() }));
+    let paper_file = home.root.join("store").join(paper["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{paper}")));
+    let letter = call(&mut server, "add_letter", json!({ "file": downloads.join("bill.pdf").display().to_string(), "sender": "Water Board" }));
+    let scan = home.root.join("store").join(letter["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{letter}")));
+    for filed in [&paper_file, &scan] {
+        for tool in ["add_paper", "add_letter"] {
+            let arguments = if tool == "add_paper" { json!({ "title": "Again", "file": filed.display().to_string() }) } else { json!({ "file": filed.display().to_string(), "state": "sent" }) };
+            let refused = call(&mut server, tool, arguments);
+            assert!(refused["isError"] == true && text(&refused).contains("already a paper's or a letter's"), "{tool} {}: {refused}", filed.display());
+        }
+        assert!(filed.is_file(), "{} stays", filed.display());
+    }
+}
+
+/// A project list that does not read closes things outside projects for
+/// agents (review of 12 December 2026, 2.3): no project is known then, and
+/// a closed project's task would otherwise pass for one in no project.
+#[test]
+fn an_unreadable_project_list_keeps_everything_closed() {
+    let home = home();
+    let store = home.root.join("store-unreadable");
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::write(store.join("sioul-cases.toml"), "[[case]\nid = \"taxes\"\n").unwrap();
+    let source = std::fs::read_to_string(&home.config).unwrap();
+    let path = home.root.join("config/sioul/unreadable-projects.toml");
+    write_config_with(&path, &source, "case_store", &format!("\"{}\"", store.display().to_string().replace('\\', "\\\\")));
+    let mut server = Server::new(&path, "en");
+    let tasks = call(&mut server, "list_tasks", json!({ "view": "list" }));
+    assert!(!text(&tasks).contains("Zeugma") && !text(&tasks).contains("Find the rent receipt"), "{tasks}");
+    assert!(tasks["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0) >= 2, "{tasks}");
+}
