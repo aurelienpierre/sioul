@@ -353,7 +353,7 @@ const LONGEST_ADDRESS: usize = 2000;
 /// it is never a file of this computer (`file:`) nor another program's
 /// scheme (`smb:`, `ms-…:`). A thing kept from agents is refused: it is not
 /// tied to, whatever ties it.
-fn known(world: &World, consent: &Consent, uri: &str) -> Result<String, String> {
+pub(super) fn known(world: &World, consent: &Consent, uri: &str) -> Result<String, String> {
     let uri = uri.trim();
     let shown = || one_line(&uri.chars().take(200).collect::<String>());
     // Sioul's own addresses come out percent-encoded ("Call%20with…"); anything else as it was given.
@@ -374,13 +374,13 @@ fn known(world: &World, consent: &Consent, uri: &str) -> Result<String, String> 
 }
 
 /// The projects named among addresses (`sioul:project/…`, or `sioul:case/…` as written before).
-fn projects_among(uris: &[String]) -> Vec<String> {
+pub(super) fn projects_among(uris: &[String]) -> Vec<String> {
     uris.iter().filter(|u| links::kind_of(u) == Kind::Project).map(|u| links::id_of(u)).collect()
 }
 
 /// Whether something new in these projects may be written for an agent: each
 /// open; in none, while things outside projects are open.
-fn may_write(consent: &Consent, projects: &[String]) -> Result<(), String> {
+pub(super) fn may_write(consent: &Consent, projects: &[String]) -> Result<(), String> {
     if let Some(closed) = projects.iter().find(|p| consent.knows(p) && !consent.is_open(p)) {
         return Err(access::closed_project(closed));
     }
@@ -388,7 +388,7 @@ fn may_write(consent: &Consent, projects: &[String]) -> Result<(), String> {
 }
 
 /// Addresses checked, each once.
-fn known_all(world: &World, consent: &Consent, uris: &[String]) -> Result<Vec<String>, String> {
+pub(super) fn known_all(world: &World, consent: &Consent, uris: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for uri in uris {
         let uri = known(world, consent, uri)?;
@@ -944,6 +944,27 @@ fn rewrite(s: &Session, change: &links::Rewrite) -> Result<(), String> {
     }
 }
 
+/// Ties two addresses already checked (`known`), as the window's Link does:
+/// in the task, the event or the note when one can hold it; else in Sioul's
+/// own file. Worked out and written with the notes' lock held, that file
+/// read again first: the window writing the same note meanwhile loses
+/// nothing. Returns the file written.
+pub(super) fn tie(s: &Session, loaded: &Loaded, from: &str, to: &str) -> Result<String, String> {
+    notes::with_lock(|| -> Result<String, String> {
+        match loaded.tie(from, to, &sioul_core::zone::now()) {
+            Some(change) => {
+                rewrite(s, &change)?;
+                Ok(change.path.display().to_string())
+            }
+            None => {
+                let path = LocalLinks::default_path();
+                LocalLinks::add_all(&path, &[links::Edge { from: from.to_string(), to: to.to_string(), how: "link".into() }])?;
+                Ok(path.display().to_string())
+            }
+        }
+    })
+}
+
 pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     let loaded = Loaded::read(&s.config);
     let world = loaded.world();
@@ -952,22 +973,7 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     if from == to {
         return Err("A thing is not tied to itself.".into());
     }
-    // In the task, the event or the note when one can hold it; else in Sioul's
-    // own file. Worked out and written with the notes' lock held, that file
-    // read again first: the window writing the same note meanwhile loses nothing.
-    let written = notes::with_lock(|| -> Result<String, String> {
-        match loaded.tie(&from, &to, &sioul_core::zone::now()) {
-            Some(change) => {
-                rewrite(s, &change)?;
-                Ok(change.path.display().to_string())
-            }
-            None => {
-                let path = LocalLinks::default_path();
-                LocalLinks::add_all(&path, &[links::Edge { from: from.clone(), to: to.clone(), how: "link".into() }])?;
-                Ok(path.display().to_string())
-            }
-        }
-    })?;
+    let written = tie(s, &loaded, &from, &to)?;
     let tied = world.describe(&to);
     let title = if tied.kind == Kind::Mail { read::mail_shown(s, read::Shield::of(&s.config).as_ref(), Path::new(&tied.key), &tied.title, "").0 } else { tied.title };
     let text = s.say("link-made", &[("title", one_line(&title))]);

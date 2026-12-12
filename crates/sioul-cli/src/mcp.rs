@@ -46,6 +46,7 @@ mod access;
 pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
+mod filing;
 mod items;
 mod log;
 mod mailbox;

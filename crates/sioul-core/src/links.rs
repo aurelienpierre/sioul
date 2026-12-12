@@ -977,6 +977,14 @@ impl World<'_> {
                         out.title = line.budget.clone();
                         out.key = uri.clone();
                         out.found = true;
+                    } else {
+                        // A budget with no line yet: by the budget file's own list, read here alone.
+                        let root = self.places.map(|p| p.records.clone()).or_else(|| self.vault.map(|v| v.root.clone()));
+                        if let Some(budget) = root.and_then(|r| crate::budget::Ledger::load(&r).ok()).and_then(|l| l.budgets.into_iter().find(|b| b.id == id)) {
+                            out.title = budget.title;
+                            out.key = uri.clone();
+                            out.found = true;
+                        }
                     }
                 }
             }

@@ -13,7 +13,7 @@
 //! listed after the others, unless the person keeps them from agents
 //! (`[mcp] spam = false`).
 
-use super::{items, money, phone, read, records, write};
+use super::{filing, items, money, phone, read, records, write};
 use crate::Session;
 use jiff::civil::{Date, DateTime};
 use jiff::{Timestamp, Zoned};
@@ -1419,20 +1419,132 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "link",
         title: "Tie two things",
-        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has, or a web address (https://…). Nothing else changes.",
+        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has (a message, a task, an event, a note, a contact, a project, a draft, a paper, a letter, a budget, a contract, an invoice, a money movement, a person, a site, a supply, a bookmark), or a web address (https://…); a thing the person keeps from agents is refused. Nothing else changes.",
         writes: true,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "from": { "type": "string", "description": "An address: mid:…, sioul:task/…, sioul:event/…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:draft/…" },
+                    "from": { "type": "string", "description": "An address: mid:…, sioul:task/…, sioul:event/…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:draft/…, sioul:paper/…, sioul:letter/…, sioul:budget/…" },
                     "to": { "type": "string", "description": "Another address." },
                 }),
                 &["from", "to"],
             )
         },
         run: write::link,
+    },
+    // Papers and letters, filed as the window files them.
+    Tool {
+        name: "add_paper",
+        title: "Add a paper to the wallet",
+        description: "Adds one paper to the papers wallet, as the Papers page does: an identity card, a tax notice, rent receipts, bank details, a certificate… (papers are what the person keeps and shows; a letter received or sent goes through add_letter). Its file, by its whole path on this computer, is copied into the papers' folder under a free name; with move, the source is removed once the copy is checked whole. An end is proposed from the issue when the kind's usual length is known. Projects and other addresses are tied to it as link ties them. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "title": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["identity", "passport", "residence", "driving", "health-card", "health-cover", "insurance", "tax-notice", "rent-receipt", "bank-details", "payslip", "certificate", "warranty", "procuration", "protection", "other"] },
+                    "issued": { "type": "string", "description": "The day it was issued, as 2026-10-05." },
+                    "until": { "type": "string", "description": "The last day it holds." },
+                    "holder": { "type": "string", "description": "Whom it is for, by name; empty for the person's own." },
+                    "notes": { "type": "string" },
+                    "file": { "type": "string", "description": "Its file: a whole path on this computer (~/ for the home folder)." },
+                    "move": { "type": "boolean", "description": "Remove the source once its copy is whole." },
+                    "projects": { "type": "array", "items": { "type": "string" }, "description": "Projects it belongs with, by id or address." },
+                    "links": { "type": "array", "items": { "type": "string" }, "description": "Other addresses tied to it: a task, a contact, a letter…" },
+                }),
+                &["title"],
+            )
+        },
+        run: filing::add_paper,
+    },
+    Tool {
+        name: "update_paper",
+        title: "Change a paper",
+        description: "Changes what is given of one paper of the wallet (title, kind, issued, until, holder, notes), the rest kept; a day given as \"none\" is cleared. Its file stays. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "paper": { "type": "string", "description": "Its address, sioul:paper/…, or its id." },
+                    "title": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "issued": { "type": "string" },
+                    "until": { "type": "string" },
+                    "holder": { "type": "string" },
+                    "notes": { "type": "string" },
+                }),
+                &["paper"],
+            )
+        },
+        run: filing::update_paper,
+    },
+    Tool {
+        name: "add_letter",
+        title: "File a letter",
+        description: "Files one paper letter, as the Letters page files a scan: received from someone (the default), sent by the person, or a draft. Its scan or PDF, by its whole path on this computer, is copied (or moved, with move) into the letters' folder under its state, an optional folder of the person's own and its year; it is read as the page reads a scan (its text layer, else OCR), and what is given here counts over what was read. In a project (given, else the one its words name when that project is open to agents), tied to a task made for its date and to other addresses. It changes nothing else, and sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "file": { "type": "string", "description": "The scan or PDF: a whole path on this computer (~/ for the home folder)." },
+                    "move": { "type": "boolean", "description": "Move it rather than copy it: no copy stays where it was." },
+                    "state": { "type": "string", "enum": ["received", "sent", "draft"] },
+                    "folder": { "type": "string", "description": "A folder of the person's own inside the state's, as \"CPAM\" or \"Health/CPAM\"; none by default." },
+                    "sender": { "type": "string", "description": "Who sent it; for one sent by the person, to whom." },
+                    "kind": { "type": "string", "enum": ["formal-notice", "decision", "tax-notice", "reminder", "bill", "appointment", "acknowledgment", "attestation", "contract", "other"] },
+                    "date": { "type": "string", "description": "The letter's own date, as 2026-11-16." },
+                    "received": { "type": "string", "description": "The day it came; its file's day otherwise." },
+                    "deadline": { "type": "string", "description": "The day by which something is asked." },
+                    "amount": { "type": "number", "description": "An amount it asks or gives." },
+                    "reference": { "type": "string", "description": "The person's number with the sender." },
+                    "notes": { "type": "string", "description": "A line on its card: what it asks, or that it was sent." },
+                    "done": { "type": "boolean", "description": "Nothing left to do with it (a sent letter is done unless said)." },
+                    "project": { "type": "string", "description": "Its project, by id or address." },
+                    "task": { "type": "string", "description": "The task already made for its date (sioul:task/…): tied, and no other proposed." },
+                    "links": { "type": "array", "items": { "type": "string" }, "description": "Other addresses tied to it." },
+                    "projects": { "type": "array", "items": { "type": "string" }, "description": "Other projects tied to it." },
+                }),
+                &["file"],
+            )
+        },
+        run: filing::add_letter,
+    },
+    Tool {
+        name: "update_letter",
+        title: "Change a letter",
+        description: "Changes what is given of one letter, the rest kept: its state (a draft becomes sent), its folder of the person's own (\"\" for none), its sender, kind, date, deadline, amount, reference, notes, project, task, and whether it is done; a day given as \"none\" is cleared. A new state or folder moves its scan there, never leaving a copy; a scan linked from elsewhere stays where it is. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "letter": { "type": "string", "description": "Its address, sioul:letter/…, or its id." },
+                    "state": { "type": "string", "enum": ["received", "sent", "draft"] },
+                    "folder": { "type": "string" },
+                    "sender": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "date": { "type": "string" },
+                    "deadline": { "type": "string" },
+                    "amount": { "type": "number" },
+                    "reference": { "type": "string" },
+                    "notes": { "type": "string" },
+                    "done": { "type": "boolean" },
+                    "project": { "type": "string" },
+                    "task": { "type": "string" },
+                }),
+                &["letter"],
+            )
+        },
+        run: filing::update_letter,
     },
     // Money movements: records, never payments.
     Tool {
