@@ -182,9 +182,12 @@ Item {
             tabs.currentIndex = 1
             tryVerify(() => page.visible && !write.visible)
             verify(labels(page, []).indexOf("Fits a DL. Fits a C5.") >= 0, labels(page, []).join(" | "))
+            // The row lays its panes out again at its next polish, once the tab changed.
+            tryVerify(() => past(editor.contentItem, []).length === 0, 2000, "nothing past 412 points")
             compare(past(editor.contentItem, []).join("; "), "", "nothing past 412 points")
             tabs.currentIndex = 0
             tryVerify(() => write.visible)
+            tryVerify(() => past(editor.contentItem, []).length === 0, 2000, "nothing past 412 points, the form shown")
             compare(past(editor.contentItem, []).join("; "), "", "nothing past 412 points, the form shown")
             compare(past(editor.header, []).join("; "), "", "the actions wrap within 412 points")
         }
