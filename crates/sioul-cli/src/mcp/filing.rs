@@ -40,7 +40,7 @@ fn source_file(args: &Args, name: &str) -> Result<Option<PathBuf>, String> {
         Some(rest) => std::env::var_os("HOME").map(PathBuf::from).ok_or("No home folder is known here.")?.join(rest),
         None => PathBuf::from(&text),
     };
-    if !path.is_absolute() || !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
+    if !path.is_absolute() || !crate::files::Probe::present_file(path.as_path()) {
         return Err(format!("“{}” is not a file on this computer: give the whole path of one file, as /home/…/letter.pdf.", crate::one_line(&text)));
     }
     Ok(Some(path))
