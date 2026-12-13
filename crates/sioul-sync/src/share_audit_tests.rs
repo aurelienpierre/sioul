@@ -1653,6 +1653,8 @@ fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
     memory.part_switch.clear();
     memory.save(&g.c(1).memory).unwrap();
     g.devices[1].1 = false;
+    // A change of its file there, so that it reads it again with its own rules (it would keep its last look's otherwise).
+    g.c(1).write("config/config.toml", &format!("{}\n# put back\n", g.c(1).read("config/config.toml")));
     g.round();
     g.round();
     assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.1 does");
