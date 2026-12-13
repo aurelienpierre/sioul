@@ -314,8 +314,8 @@ msgstr "Du plus récent au plus ancien, la recherche en haut et les filtres repl
 
 #. paragraph
 #: docs/guide/budgets.md:111
-msgid "**A payment…**, in a message's menu, in Mail's list and on a paper letter's card, turns any message or letter into a payment, whatever Sioul read in it: a short form filled from what it says (who, the amount, the day), any budget. The message or the letter stays its source. A payment a message tells is counted once: added again, from another view, by an AI agent or on another of your devices, it stays one line, and Sioul says it is counted already; another part of it, another amount or another day, is a line of its own."
-msgstr "**Un paiement…**, dans le menu d’un courriel, dans la liste de Courriels et sur la carte d’un courrier papier, fait de n’importe quel courriel ou courrier un paiement, quoi que Sioul y ait lu : un court formulaire rempli de ce qu’il dit (qui, le montant, le jour), n’importe quel budget. Le courriel ou le courrier en reste la source. Un paiement qu’un courriel annonce est compté une fois : ajouté de nouveau, depuis une autre vue, par un agent d’IA ou sur un autre de vos appareils, il reste une seule ligne, et Sioul dit qu’il est déjà compté ; une autre partie, un autre montant ou un autre jour, est une ligne à part."
+msgid "**Add ▾ ▸ A payment, from what the message says**, on a message (in the reader, in Mail's list and on the Porch), and **A payment…** on a paper letter's card turn any message or letter into a payment, whatever Sioul read in it: a short form filled from what it says (who, the amount, the day), any budget. The message or the letter stays its source. A payment a message tells is counted once: added again, from another view, by an AI agent or on another of your devices, it stays one line, and Sioul says it is counted already; another part of it, another amount or another day, is a line of its own."
+msgstr "**Ajouter ▾ ▸ Un paiement, d’après ce que dit le message**, sur un courriel (dans le lecteur, dans la liste de Courriels et sur le Porche), et **Un paiement…** sur la carte d’un courrier papier font de n’importe quel courriel ou courrier un paiement, quoi que Sioul y ait lu : un court formulaire rempli de ce qu’il dit (qui, le montant, le jour), n’importe quel budget. Le courriel ou le courrier en reste la source. Un paiement qu’un courriel annonce est compté une fois : ajouté de nouveau, depuis une autre vue, par un agent d’IA ou sur un autre de vos appareils, il reste une seule ligne, et Sioul dit qu’il est déjà compté ; une autre partie, un autre montant ou un autre jour, est une ligne à part."
 
 #. heading
 #: docs/guide/budgets.md:113
@@ -493,8 +493,8 @@ msgstr "**L’arrêter…** : **Ouvrir sa page de résiliation**, ou **Écrire
 
 #. paragraph
 #: docs/guide/budgets.md:173
-msgid "Recurring payments with no contract yet are listed below, each with **Note it**. A message can become one with **Keep as a contract…**, in its menu."
-msgstr "Les paiements réguliers sans contrat noté sont listés dessous, chacun avec **Le noter**. Un courriel peut en devenir un avec **Garder comme contrat…**, dans son menu."
+msgid "Recurring payments with no contract yet are listed below, each with **Note it**. A message can become one with **Add ▾ ▸ A contract**, its party the sender."
+msgstr "Les paiements réguliers sans contrat noté sont listés dessous, chacun avec **Le noter**. Un courriel peut en devenir un avec **Ajouter ▾ ▸ Un contrat**, l’expéditeur pour partie."
 
 #. paragraph
 #: docs/guide/budgets.md:175

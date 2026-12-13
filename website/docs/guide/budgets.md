@@ -108,7 +108,7 @@ With PayPal's or Stripe's own export taken in, a payout is a move between your a
 
 Newest first, the search on top and the filters folded away, as in Movements, each row says what became of it: *the same payment as* a movement already counted (a bill and its debit, a receipt and its card payment, which the message joins by itself, or *probably* so when Sioul is not sure); *part of* a payout; *counted* in a budget; *not counted*, as you said; or *not tied to any movement*, with **Add** and **Not a payment**. Tied or not is a filter of its own, never the default, never counted. **Not a payment** also stops counting mail of the same kind from that sender (its subject, its numbers aside), said once on its row with **Count it again**. When the mail of a payment names one of your contacts, it is tied to them. A line from someone new and not verified says to check it is genuine first, and joins nothing by itself. Forged mail, spam and blocked senders are never read as payments. An amount in another currency is marked "to convert": Sioul does not convert it yet.
 
-**A payment…**, in a message's menu, in Mail's list and on a paper letter's card, turns any message or letter into a payment, whatever Sioul read in it: a short form filled from what it says (who, the amount, the day), any budget. The message or the letter stays its source. A payment a message tells is counted once: added again, from another view, by an AI agent or on another of your devices, it stays one line, and Sioul says it is counted already; another part of it, another amount or another day, is a line of its own.
+**Add ▾ ▸ A payment, from what the message says**, on a message (in the reader, in Mail's list and on the Porch), and **A payment…** on a paper letter's card turn any message or letter into a payment, whatever Sioul read in it: a short form filled from what it says (who, the amount, the day), any budget. The message or the letter stays its source. A payment a message tells is counted once: added again, from another view, by an AI agent or on another of your devices, it stays one line, and Sioul says it is counted already; another part of it, another amount or another day, is a line of its own.
 
 ### Mail that counts here {#mail-that-counts-here}
 
@@ -170,7 +170,7 @@ What you are bound to: rent, energy, phone and internet, insurances, health cove
 - **A reminder**, once, two weeks before the last day a notice can leave, for contracts that renew each year. Like the money reminders, it comes from a computer or a tablet, never from a phone.
 - **Stop it…**: **Open its cancel page**, or **Write the letter**: a formal draft to its address, with your number, asking for a written confirmation. You read it, sign it and send it. **It has ended** keeps it, faded, as a record.
 
-Recurring payments with no contract yet are listed below, each with **Note it**. A message can become one with **Keep as a contract…**, in its menu.
+Recurring payments with no contract yet are listed below, each with **Note it**. A message can become one with **Add ▾ ▸ A contract**, its party the sender.
 
 Sioul never shows offers, comparisons or "better deals": only facts about your contracts.
 
