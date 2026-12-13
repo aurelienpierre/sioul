@@ -1698,6 +1698,98 @@ mod tests {
 
     /// Against GreenMail (docs/building.md), with invented mail only:
     /// `SIOUL_TEST_INSECURE_TLS=1 cargo test --release -p sioul-sync
+    /// --features insecure-test-tls -- --ignored greenmail_forged`. "It is
+    /// forged" moves a message into the folder for forged mail and marks it
+    /// `$Phishing` only where the account says so; Sioul's own move never
+    /// marks it; "It is genuine" brings it back into the inbox with no
+    /// keyword, its word in the label log; every move into the folder is
+    /// noted for every device (review of dde0aba0, S8).
+    #[cfg(feature = "insecure-test-tls")]
+    #[test]
+    #[ignore]
+    fn greenmail_forged_mail_moves_and_its_words() {
+        use sioul_core::config::Security;
+        let home = crate::dav::stand_in::home();
+        assert!(std::env::var_os("SIOUL_TEST_INSECURE_TLS").is_some(), "GreenMail tests need SIOUL_TEST_INSECURE_TLS=1 and the container sioul-greenmail (docs/building.md)");
+        let (pid, stamp) = (std::process::id(), jiff::Timestamp::now().as_second());
+        let login = format!("forged-{pid}-{stamp}@example.org");
+        let mut a = Account::imap(&format!("forged-a-{pid}"), &login, "localhost", 3993, Security::Tls, None);
+        a.maildir = Some(home.join(format!("mail-forged-{pid}")).display().to_string());
+        a.forged_folder = Some("Usurpations".into());
+        let id = |n: u32| format!("forged-{n}-{pid}-{stamp}@example.org");
+        let raw = |n: u32| format!("Message-ID: <{}>\r\nFrom: Exemple <service@web.example>\r\nTo: {login}\r\nSubject: Votre compte {n}\r\nDate: Mon, 02 Nov 2026 09:00:00 +0100\r\n\r\nRenouvelez.\r\n", id(n)).into_bytes();
+        let server = Server::of(&a).unwrap();
+        crate::fetch::block_on(async {
+            let mut session = imap::open(&server, "x").await?;
+            for n in 1..=3 {
+                imap::within(COMMAND, session.append("INBOX", None, None, raw(n))).await?.map_err(imap::server)?;
+            }
+            let _ = imap::within(COMMAND, session.create("Usurpations")).await?;
+            let listed = list(&mut session).await?;
+            save_marked(&a, listed)?;
+            let _ = session.logout().await;
+            Ok(())
+        })
+        .unwrap();
+        assert!(folders(&a.id).iter().any(|f| f.name == "Usurpations" && f.role == Role::Forged), "the folder chosen takes its role");
+        crate::fetch::sync(&a, "x").unwrap();
+        // Message `n`'s file here, and its folder's server name.
+        let (account_id, root) = (a.id.clone(), a.maildir_path());
+        let here = |n: u32| -> (String, PathBuf) {
+            let wanted = format!("Message-ID: <{}>", id(n));
+            folders(&account_id)
+                .into_iter()
+                .flat_map(|f| ["cur", "new"].map(|sub| (f.name.clone(), root.join(&f.local).join(sub))))
+                .flat_map(|(name, dir)| std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(move |e| (name.clone(), e.path())))
+                .find(|(_, path)| std::fs::read_to_string(path).is_ok_and(|text| text.contains(&wanted)))
+                .unwrap_or_else(|| panic!("message {n} here"))
+        };
+        // Message `n`'s keywords on the server, in `folder`.
+        let keywords = |folder: &str, n: u32| -> String {
+            crate::fetch::block_on(async {
+                let mut session = imap::open(&server, "x").await?;
+                imap::within(COMMAND, session.select(folder)).await?.map_err(imap::server)?;
+                let found = imap::within(COMMAND, session.uid_search(format!("HEADER Message-ID \"{}\"", id(n)))).await?.map_err(imap::server)?;
+                let mut flags = String::new();
+                if let Some(uid) = found.into_iter().next() {
+                    let mut fetches = imap::within(COMMAND, session.uid_fetch(uid.to_string(), "(UID FLAGS)")).await?.map_err(imap::server)?;
+                    while let Some(fetch) = fetches.next().await {
+                        flags.extend(fetch.map_err(imap::server)?.flags().map(|f| format!("{f:?} ")));
+                    }
+                } else {
+                    flags.push_str("absent");
+                }
+                let _ = session.logout().await;
+                Ok(flags)
+            })
+            .unwrap()
+        };
+        // Your word, the switch off: moved, no keyword.
+        act(&a, "x", &here(1).1, &Action::Forged("Usurpations".into())).unwrap();
+        assert!(!keywords("Usurpations", 1).contains("Phishing") && !keywords("Usurpations", 1).contains("absent"));
+        // The switch on: `$Phishing` for your other mail apps.
+        a.mark_phishing = true;
+        act(&a, "x", &here(2).1, &Action::Forged("Usurpations".into())).unwrap();
+        assert!(keywords("Usurpations", 2).contains("$Phishing"), "{}", keywords("Usurpations", 2));
+        // Sioul's own move, the switch on: never.
+        act_many(&a, "x", &[here(3).1], &[], &Action::Move("Usurpations".into())).unwrap();
+        assert!(!keywords("Usurpations", 3).contains("Phishing"));
+        // "It is genuine": back into the inbox, no keyword a provider would learn as "not spam".
+        crate::fetch::sync(&a, "x").unwrap();
+        let (folder, file) = here(2);
+        assert_eq!(folder, "Usurpations");
+        act(&a, "x", &file, &Action::Genuine).unwrap();
+        let back = keywords("INBOX", 2);
+        assert!(!back.contains("absent") && !back.contains("NotJunk"), "{back}");
+        // Every move noted for every device; the word in the label log.
+        let state = labels::state();
+        assert!(labels::read_forged_moves_in(&state).iter().any(|m| m.message_id.as_deref() == Some(id(1).as_str()) && m.forged == "Usurpations"));
+        assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(2).as_str()) && e.source == labels::Source::Genuine));
+        let _ = std::fs::remove_dir_all(a.maildir_path());
+    }
+
+    /// Against GreenMail (docs/building.md), with invented mail only:
+    /// `SIOUL_TEST_INSECURE_TLS=1 cargo test --release -p sioul-sync
     /// --features insecure-test-tls -- --ignored greenmail_a_move` (with
     /// `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true`). Archive, junk, the
     /// trash, a move, a selection's move and a move into another address keep
