@@ -48,6 +48,17 @@ Everything works from the keyboard: Tab to move, Enter to choose, Escape to go b
 | ++ctrl+q++ | Quit Sioul (closing the window hides it in the system tray, where the desktop has one) |
 | ++ctrl+enter++ | Send, in the writing window |
 
+**In a list** (the Porch, Mail's messages, the Agenda's What comes, Tasks, Contacts, Notes), Tab reaches a row, then the row's own buttons. The arrows go from row to row without stopping on those buttons, a Porch section's title included, and a screen reader says each row in words as the focus lands on it (on the Porch: who, what and when). In these lists no letter or digit does anything, whatever the keyboard's layout.
+
+| Keys, in a list | What they do |
+|---|---|
+| ++up++ ++down++ | The row above or below; on the first or the last row, the focus stays where it is |
+| ++home++ ++end++ | The first or the last row |
+| ++page-up++ ++page-down++ | About a screen up or down |
+| ++space++ or ++enter++ | Opens the row: a message, an appointment's card, a contact, a note, a task's details; on a Porch section's title, folds or unfolds it |
+| the Menu key, or ++shift+f10++ | The row's menu |
+| ++escape++ | Closes what the row opened, and the focus comes back to the row |
+
 ### Copying {#copying}
 
 What a card shows can be selected and copied: a name, an e-mail address, a phone number, a postal address, a web address, a date, an amount, a reference, a title, a line. Drag over the words with the mouse, or press and hold them on a touch screen, then copy them with your system's copy keys (++ctrl+c++). With nothing selected, the copy keys copy the whole value once the keyboard is on it (Tab reaches it).
