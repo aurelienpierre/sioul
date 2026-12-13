@@ -1177,6 +1177,8 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
                 "notes": notes, "calendar": event.calendar, "all_day": listed.all_day, "recurring": event.recurring, "cancelled": event.cancelled,
                 "tentative": event.tentative, "organizer": event.organizer, "attendees": event.attendees,
                 "whose": whose_id, "whose_said": whose_said, "another_persons": event.another_persons(),
+                // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same.
+                "for_you": event.for_you,
             }));
         }
         // The dates asked that day, at the head (part 8): its title, its kind and the time left.

@@ -14265,3 +14265,7 @@ mode-work-now-for-you = Travailler maintenant, sur ce temps pour vous
 for-you-event-falls = Cela tombe dans votre temps pour vous (de { $from } à { $to }).
 for-you-event-counts = Compte comme du temps pour vous : un rendez-vous tout de même.
 availability-for-you = Le temps pour vous compte comme occupé
+event-for-you = Compte comme du temps pour vous
+event-for-you-help = Un rendez-vous tout de même, avec ses rappels et ses invités. Pendant qu’il dure, le travail et les démarches attendent, et ce qui vous parvient est ce qui vous parvient pendant Du temps pour vous.
+agent-event-for-you = Un agent d’IA a dit que l’événement « { $title } » compte comme du temps pour vous.
+agent-event-not-for-you = Un agent d’IA a dit que l’événement « { $title } » ne compte plus comme du temps pour vous.

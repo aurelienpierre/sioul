@@ -709,6 +709,8 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
         repeat: args.text("repeat")?.unwrap_or_default(),
         every: args.number("every", 1, 1, 99)? as u32,
         clock: args.clock("clock")?.unwrap_or_default(),
+        // It counts as time for you when asked (docs/areas.md, "Time for you"): an appointment all the same.
+        for_you: args.flag("for_you")?,
         ..EventEdit::default()
     };
     // Every other field (`fields`), over what the arguments say; `calendar` given as its

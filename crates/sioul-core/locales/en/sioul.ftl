@@ -13811,3 +13811,7 @@ mode-work-now-for-you = Work now, over this time for you
 for-you-event-falls = This falls in your time for you ({ $from } to { $to }).
 for-you-event-counts = Counts as time for you: an appointment all the same.
 availability-for-you = Time for you counts as busy
+event-for-you = Counts as time for you
+event-for-you-help = An appointment all the same, with its reminders and its guests. While it lasts, work and admin wait, and what reaches you is what reaches you in Time for you.
+agent-event-for-you = An AI agent said the event “{ $title }” counts as time for you.
+agent-event-not-for-you = An AI agent said the event “{ $title }” no longer counts as time for you.

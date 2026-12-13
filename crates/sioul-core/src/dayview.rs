@@ -141,6 +141,9 @@ pub const BREAK_AFTER_HEAVY: i64 = 15;
 pub const LOOK_AHEAD: usize = 3;
 /// A gain slot: this long, a quarter of an hour when that is all a gap holds (G11).
 pub const GAIN_LEAST: i64 = 15;
+/// Minutes of a time for you after the day's hours that make the plan's own
+/// evening slot stand back (docs/areas.md, "Time for you"): half an hour.
+pub const FOR_YOU_EVENING: i64 = 30;
 /// The free time kept for steps running long is shown from this long.
 pub const SLACK_SHOWN: i64 = 10;
 
@@ -702,9 +705,14 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             busy.push((from, to));
         }
     }
-    // In the evening, once the day's hours are over, before the night: time for you (G15).
-    if gain_on {
-        let evening = if hours.is_empty() { at(18) } else { closing };
+    // In the evening, once the day's hours are over, before the night: time for you (G15). It
+    // stands back on a day that holds a time for you of half an hour or more after the day's
+    // hours, the person's own or an event that counts as one: that is the evening's slot
+    // (docs/areas.md, "Time for you"). The slot after the heaviest step stays: it answers that step.
+    let evening_of_hours = if hours.is_empty() { at(18) } else { closing };
+    let own_evening = settings.for_you_on(date, &zone).into_iter().map(|k| (k.start, k.end)).chain(events.iter().filter(|e| e.for_you && !e.cancelled && !e.all_day).map(|e| (e.start, e.end))).any(|(from, to)| to.min(day_end) - from.max(evening_of_hours) >= FOR_YOU_EVENING * 60);
+    if gain_on && !own_evening {
+        let evening = evening_of_hours;
         let night = settings.needs.kept_with(date, &zone, &settings.needs_days, &shift).into_iter().filter(|k| k.kind == "sleep" && k.start > evening).map(|k| k.start).min().unwrap_or(at(23));
         if let Some((from, to)) = first_gap(&anywhere(&busy), evening.max(start_at), GAIN_LEAST * 60, gain_length).filter(|(_, to)| *to <= night) {
             gains.push((from, to, "gain:evening"));
@@ -1198,6 +1206,23 @@ mod tests {
         assert_eq!(gains[0].0, "gain:after");
         assert_eq!((gains[0].1, gains[0].2), ((heavy.end - midnight) / 60 + 5, 30), "right after the heavy step, its pause between");
         assert_eq!((gains[1].0, gains[1].1, gains[1].2), ("gain:evening", 13 * 60, 30), "once the day's hours are over");
+        // A time for you of half an hour or more after the day's hours (docs/areas.md, "Time for
+        // you"): the evening slot stands back, the one after the heavy step stays; the day draws
+        // its band, its words under it.
+        let list = vec![crate::for_you::ForYou { id: "m".into(), name: "Music".into(), from: "18:00".into(), to: "19:00".into(), ..crate::for_you::ForYou::default() }];
+        let mut kept = settings.clone().with_for_you(&list, &BTreeMap::new());
+        kept.capacity.gain_slot = 30;
+        let view = day(&now, &[], &made, &tasks, &kept);
+        let keys: Vec<&str> = view.blocks.iter().filter(|b| b.kind == "gain").map(|b| b.key.as_str()).collect();
+        assert_eq!(keys, ["gain:after"], "the evening's stands back");
+        let band = view.blocks.iter().find(|b| b.kind == crate::for_you::KIND).unwrap();
+        assert_eq!(((band.start - midnight) / 60, (band.end - band.start) / 60, band.note.as_str(), band.title.as_str()), (18 * 60, 60, "Music", ""));
+        // An event that counts as time for you does the same; a quarter of an hour does not.
+        let meditation = Occurrence { uid: "med".into(), summary: "Guided meditation".into(), start: at("2026-10-05T19:00").timestamp().as_second(), end: at("2026-10-05T19:45").timestamp().as_second(), for_you: true, ..Occurrence::default() };
+        let view = day(&now, std::slice::from_ref(&meditation), &made, &tasks, &settings);
+        assert_eq!(view.blocks.iter().filter(|b| b.kind == "gain").count(), 1, "the marked event is the evening's slot");
+        let short = Occurrence { end: at("2026-10-05T19:15").timestamp().as_second(), ..meditation };
+        assert_eq!(day(&now, std::slice::from_ref(&short), &made, &tasks, &settings).blocks.iter().filter(|b| b.kind == "gain").count(), 2);
         // Off: none.
         settings.capacity.gain_slot = 0;
         let view = day(&now, &[], &made, &tasks, &settings);

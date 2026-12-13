@@ -146,6 +146,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `clock` | read and written | |
 | `geo` | read and written | |
 | `busy` | read and written | null: its kind's own. |
+| `for_you` | read and written | Its own line, Sioul's; for a meeting with others, in the person's own file. |
 | `uid` | read only | Sioul makes it with the event. |
 | `file` | internal | Its file on this computer: its address names it. |
 | `calendar` | read and written | Through the move journal. |

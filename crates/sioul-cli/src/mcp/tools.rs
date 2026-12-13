@@ -1222,6 +1222,7 @@ pub const TOOLS: &[Tool] = &[
                     "timetable": { "type": "boolean", "description": "A leg whose time was read from a timetable: once moved with its appointment, said as not checked." },
                     "step": { "type": "string", "description": "The leg as the time of one of the preparation's open steps (its UID or address), once every device runs a Sioul that keeps such a leg; refused until then." },
                     "fields": super::fields::schema("event"),
+                    "for_you": { "type": "boolean", "description": "It counts as time for you (a guided meditation, a lesson the person enjoys): an appointment all the same, its reminders and guests as they are; while it lasts, work and admin wait. Only when the person said so." },
                 }),
                 &["title", "start"],
             )
@@ -1231,7 +1232,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_event",
         title: "Change an event",
-        description: "Changes what is given of one event (nothing else changes), the rest kept as it is (another program's fields too): its title, start and end (a day for a whole day, a time otherwise, in the person's time zone), its clock, place, notes, repeat, reminder, the time kept before and after it, or its calendar, which moves it there through Sioul's move journal (never twice, never lost); `fields` changes any field, as get_event's `fields` gives them, merged over it (how its repeat ends, its pauses, costs and gain, busy or free, its point, status, categories, projects…): a field given as it reads changes nothing, one read only is refused, saying why. A meeting with others never moves, and only the person's own time around it changes (before, after, remind; in `fields`: margins, demands, remind), kept in the person's own file, never in the meeting. Its legs to come move with it unless `legs` says stay; one kept from agents is never written here, counted (legs_kept_back) when its times change, and moves with it at Sioul's next pass whatever `legs` says. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one event (nothing else changes), the rest kept as it is (another program's fields too): its title, start and end (a day for a whole day, a time otherwise, in the person's time zone), its clock, place, notes, repeat, reminder, the time kept before and after it, or its calendar, which moves it there through Sioul's move journal (never twice, never lost), or whether it counts as time for you; `fields` changes any field, as get_event's `fields` gives them, merged over it (how its repeat ends, its pauses, costs and gain, busy or free, its point, status, categories, projects…): a field given as it reads changes nothing, one read only is refused, saying why. A meeting with others never moves, and only the person's own time around it changes (before, after, remind, for_you; in `fields`: margins, demands, remind, for_you), kept in the person's own file, never in the meeting. Its legs to come move with it unless `legs` says stay; one kept from agents is never written here, counted (legs_kept_back) when its times change, and moves with it at Sioul's next pass whatever `legs` says. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1254,6 +1255,7 @@ pub const TOOLS: &[Tool] = &[
                     "clock": { "type": "string", "description": "The clock the event keeps from now on: UTC, a time zone's name (America/New_York), or local, the person's own; its own kept when unsaid. Its times stay the same instants; those given are in the person's time zone." },
                     "legs": { "type": "string", "enum": ["follow", "stay"], "description": "Its legs when its times change: they move with it (follow, the default; the answer lists them), or stay where they are." },
                     "fields": super::fields::schema("event"),
+                    "for_you": { "type": "boolean", "description": "Whether it counts as time for you: an appointment all the same; while it lasts, work and admin wait. On a meeting with others it is the one field that may be given: kept in the person's own file, never in the meeting. Only when the person said so." },
                 }),
                 &["event"],
             )

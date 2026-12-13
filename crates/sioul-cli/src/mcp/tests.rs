@@ -3338,6 +3338,49 @@ fn an_event_keeps_the_clock_it_is_given() {
     assert!(text(&answer).contains("11:00 – 12:00 New York"), "{}", text(&answer));
 }
 
+/// Counting as time for you (the owner's decision of 13 December 2026),
+/// read and written through MCP: `add_event` and `update_event` set it,
+/// `get_event` and `agenda` give it; on a meeting with others it is the one
+/// field `update_event` sets, in the person's own file (`own_time`), never in
+/// the meeting, said in the window with Undo; with another field, refused.
+#[test]
+fn an_event_counts_as_time_for_you_through_mcp() {
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_event", json!({ "title": "Guided meditation", "start": "2099-12-03T18:00", "end": "2099-12-03T18:45", "for_you": true }));
+    assert_eq!(added["isError"], false, "{added}");
+    let file = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    assert!(ics_lines(&file).contains(&"X-SIOUL-FOR-YOU:TRUE".to_string()), "{:?}", ics_lines(&file));
+    let uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "get_event", json!({ "event": uri }))["structuredContent"]["for_you"], true);
+    let answer = call(&mut server, "agenda", json!({ "from": "2099-12-03", "days": 1 }));
+    let events: Vec<Value> = answer["structuredContent"]["days"].as_array().unwrap().iter().flat_map(|d| d["events"].as_array().cloned().unwrap_or_default()).collect();
+    assert_eq!(events.iter().find(|e| e["uri"] == uri.as_str()).map(|e| e["for_you"].clone()), Some(json!(true)), "{}", text(&answer));
+    let unmarked = call(&mut server, "update_event", json!({ "event": uri, "for_you": false }));
+    assert_eq!(unmarked["isError"], false, "{unmarked}");
+    assert!(!ics_lines(&file).iter().any(|l| l.starts_with("X-SIOUL-FOR-YOU")), "{:?}", ics_lines(&file));
+    assert_eq!(call(&mut server, "get_event", json!({ "event": uri }))["structuredContent"]["for_you"], false);
+    // A meeting with others: the mark alone, in the person's own file; the meeting untouched.
+    let agenda = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
+    let meeting = agenda.dir.join("lesson.ics");
+    std::fs::write(&meeting, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:lesson-1\r\nDTSTART:20991204T170000Z\r\nDTEND:20991204T180000Z\r\nSUMMARY:Piano lesson\r\nORGANIZER:mailto:teacher@example.org\r\nATTENDEE:mailto:pupil@example.org\r\nX-SIOUL-BEFORE:10\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+    let kept = std::fs::read_to_string(&meeting).unwrap();
+    let own_path = sioul_core::own_time::default_path();
+    let _ = sioul_core::own_time::set(&own_path, "lesson-1", None);
+    let refused = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true, "title": "Lesson" }));
+    assert_eq!(refused["isError"], true, "with another field: refused, {refused}");
+    let marked = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true }));
+    assert_eq!(marked["isError"], false, "{marked}");
+    assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
+    let own = sioul_core::own_time::load(&own_path).events.get("lesson-1").cloned().unwrap();
+    assert!(own.for_you && own.before == 10, "the mark in the person's file, an older Sioul's line carried over: {own:?}");
+    assert_eq!(call(&mut server, "get_event", json!({ "event": "lesson-1" }))["structuredContent"]["for_you"], true);
+    assert!(said_about("Piano lesson").files.iter().any(|f| f.path == own_path), "said in the window with Undo");
+    let again = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true }));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    let _ = sioul_core::own_time::set(&own_path, "lesson-1", None);
+}
+
 #[test]
 fn notes_stay_in_the_notes() {
     let home = home();

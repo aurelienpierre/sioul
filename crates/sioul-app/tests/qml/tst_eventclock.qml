@@ -160,7 +160,12 @@ Item {
         // Hours laid over a time for you (docs/areas.md, "Time for you"): said once where they
         // are typed, nothing to confirm; gone when they leave it, or for an event that counts
         // as time for you itself.
-        function test_a_time_for_you_is_said_where_the_hours_are_typed() {
+        function test_a_time_for_you_is_said_where_the_hours_are_typed_data() {
+            return [{ tag: "computer", width: 900 }, { tag: "phone", width: 412 }]
+        }
+
+        function test_a_time_for_you_is_said_where_the_hours_are_typed(data) {
+            root.width = data.width
             dialog.edit("", "2026-11-04", 15)
             tryCompare(dialog, "opened", true)
             const said = find(dialog.contentItem, "eventForYou")
@@ -168,12 +173,21 @@ Item {
             dialog.fill("Call", "18:30", "19:00", "")
             verify(said.visible)
             compare(said.text, "for-you-event-falls")
-            dialog.forYou = true
+            // Marked as counting as time for you (the owner's decision of 13 December 2026): its own
+            // box, saved with the form; nothing to say of itself then.
+            const mark = find(dialog.contentItem, "eventForYouMark")
+            verify(mark.visible && !mark.checked)
+            mouseClick(mark)
+            verify(dialog.forYou)
             verify(!said.visible, "counting as time for you itself: nothing to say")
-            dialog.forYou = false
+            compare(dialog.form().for_you, true, "saved with the form")
+            mouseClick(mark)
+            verify(!dialog.forYou)
+            verify(mark.mapToItem(dialog.contentItem, 0, 0).x + mark.width <= dialog.contentItem.width + 1, "within the form")
             dialog.fill("Call", "20:00", "20:30", "")
             verify(!said.visible)
             dialog.close()
+            root.width = 900
         }
 
         // UTC chosen: the line beside says the times here, as typed; the save keeps UTC.

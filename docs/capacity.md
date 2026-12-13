@@ -236,7 +236,7 @@ R: G6 (median of the last five after-ratings), CB6 (after-task ratings for learn
 - **Breaks**: after a heavy step, a light one or a break of a quarter of an hour. A usual or heavy step waits fifteen minutes past it; a light one only the usual five. R: CB29 (Albulescu 2022: more than ten minutes after demanding tasks). G: 15.
 - **Time for you**: two slots a day, half an hour each, or a quarter of an hour when that is all a gap holds.
   - The first comes right after the day's costliest block, a task or an event (by load, section 4), within its hours when they hold it, else in the free time after it. It is looked for within two hours.
-  - The second comes in the evening: the first free gap after today's hours (18:00 on a day without hours), before the night.
+  - The second comes in the evening: the first free gap after today's hours (18:00 on a day without hours), before the night. It stands back on a day that holds a time for you of half an hour or more after the day's hours, set by the person or an event that counts as one: the person's time is that slot ([areas.md](areas.md#time-for-you)).
   - They are yours to fill or leave empty: shown "Time for you", with at most one line ("Perhaps: Walk by the river") taken from your own items said to give back well (felt gain 6 or more, no felt cost above 3), rotated by day.
   - They are quiet, a layer of the matrix of what reaches you (`state/slots.toml`, read by every process, [attention.md](attention.md)); as usual, new mail is at most shown, the messages of sites, other apps' automatons and the pauses to move wait. Doses, meals and sleep, codes asked for, calls and an event's alarm still come.
   - Off in Tasks ⚙.
