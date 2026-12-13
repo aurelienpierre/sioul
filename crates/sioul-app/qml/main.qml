@@ -212,6 +212,9 @@ SioulWindow {
     property var made: sioul.grabFolder() !== "" && !["memory", "rest", "rest-shared", "idle", "speed", "window-reads"].includes(sioul.grabSteps()) ? ({ 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 14: true, 15: true, 16: true, 17: true, 18: true, 19: true }) : ({ 0: true })
     onPageChanged: {
         window.placesOpen = false
+        // The crash log's page, by its id alone (docs/crash-log.md).
+        if (typeof sioul.crashPlace === "function")
+            sioul.crashPlace(window.pageNames[window.page] || "")
         // On a phone the card covers the page: the page asked for shows (review of 590eb18, M3).
         cardHost.leave()
         if (window.made[window.page] !== true) {
@@ -1473,6 +1476,9 @@ SioulWindow {
         sioul.mark("the window's own objects made")
         window.makePages()
         sioul.mark("the Porch made")
+        // The crash log's first page (later ones follow `page`).
+        if (typeof sioul.crashPlace === "function")
+            sioul.crashPlace(window.pageNames[window.page] || "")
         sioul.start()
         // The places beside the pages, made before the first frame.
         window.placesMade = window.placesMade || window.railShown

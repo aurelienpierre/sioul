@@ -3939,6 +3939,12 @@ stopped-hint = Où j’en suis, en une ligne, pour quand je reviens
 stopped-title = Où vous en étiez
 stopped-done = C’est fait
 stopped-at = Où vous en étiez, { $when }
+
+# The crash log (docs/crash-log.md): the report of the last time Sioul stopped, named once on the Porch.
+crash-said = Sioul s’est arrêté la dernière fois. Le compte rendu est ici : { $path }
+crash-holds = Il ne contient aucun message, aucune adresse, aucun nom : seulement la version de Sioul, la page, l’étape, les derniers messages de Qt et l’erreur. Vous pouvez le joindre à un signalement de bogue.
+crash-copy = Copier le compte rendu
+crash-copied = Le compte rendu est copié.
 site-chats-covered = Les discussions se reposent pour l’instant : leur temps du jour est passé. Elles reviennent d’elles-mêmes.
 weather-now = Maintenant
 weather-this-morning = Ce matin

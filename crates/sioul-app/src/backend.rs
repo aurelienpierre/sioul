@@ -3827,6 +3827,19 @@ pub mod qobject {
         #[qinvokable]
         fn copy_text(self: &Sioul, text: &QString) -> bool;
 
+        /// The report of the last time Sioul stopped, named once on the Porch
+        /// (CrashCard.qml; docs/crash-log.md): `{"path", "url", "text"}`, or "null".
+        #[qinvokable]
+        fn crash_report(self: &Sioul) -> QString;
+
+        /// The report seen (its card's ✕): not named again.
+        #[qinvokable]
+        fn crash_report_seen(self: &Sioul);
+
+        /// The page in view, by its id (main.qml's `pageNames`), for the crash log; never what it shows.
+        #[qinvokable]
+        fn crash_place(self: &Sioul, page: &QString);
+
         /// Real time on or off: every folder of every address fetched each minute, and the Porch open.
         #[qinvokable]
         fn set_realtime_mode(self: Pin<&mut Sioul>, on: bool);
@@ -10900,6 +10913,18 @@ impl qobject::Sioul {
         let text = text.to_string();
         // SAFETY: cpp/clipboard.cpp reads `length` bytes at `text`, which lives through the call; the window's thread calls it.
         unsafe { crate::sioul_copy_text(text.as_ptr().cast(), text.len()) }
+    }
+
+    fn crash_report(&self) -> QString {
+        QString::from(&crate::crash::report_json())
+    }
+
+    fn crash_report_seen(&self) {
+        crate::crash::seen();
+    }
+
+    fn crash_place(&self, page: &QString) {
+        crate::crash::page(&page.to_string());
     }
 
     fn set_realtime_mode(mut self: Pin<&mut Self>, on: bool) {

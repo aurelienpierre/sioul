@@ -115,6 +115,7 @@
 //! - [`reaches`]: Settings ▸ What reaches you in words, and a person's sheet.
 //! - [`access`]: what Android withholds from Sioul on a phone, said where you look.
 //! - [`agents`]: what an AI agent changed, said in the status line with Undo.
+//! - [`crash`]: the crash log, and the last stop's report named on the Porch, on every system.
 //! - [`appointments`]: a task made an appointment and an appointment a task, from the agenda.
 
 // The links above name this crate's modules, all private: they are documented
@@ -160,6 +161,8 @@ mod contactbatch;
 mod contactexport;
 mod contactimport;
 mod contracts;
+// The crash log: begun at the start, the last stop named on the Porch (docs/crash-log.md).
+mod crash;
 mod crypto;
 mod dated;
 mod desktop;
@@ -689,6 +692,10 @@ pub fn run() -> i32 {
     if !outside::listen() && outside::hand_over(&addresses, &calendar_files) == outside::HandOver::Taken {
         return 0;
     }
+    // The crash log, this window's alone: a report of the last stop kept to be
+    // named on the Porch, the handlers armed (docs/crash-log.md).
+    crash::begin();
+    crash::step("store");
     // After the hand-over: a window already open takes the request, and nothing
     // is sealed by a start that leaves at once (review-finish F2).
     let begin = sioul_sync::storekey::begin("window");
@@ -718,6 +725,7 @@ pub fn run() -> i32 {
     // said once (G1).
     #[cfg(not(target_os = "android"))]
     if matches!(begin, sioul_sync::storekey::Begin::NeedsKey(_)) || (matches!(begin, sioul_sync::storekey::Begin::Move { .. }) && !resumes) {
+        crash::step("gate");
         let made = matches!(begin, sioul_sync::storekey::Begin::Move { made: true });
         if !gate(made) {
             return 1;
@@ -754,6 +762,7 @@ pub fn run() -> i32 {
     unsafe {
         sioul_start_web_engine()
     };
+    crash::step("application");
     // On a computer, a widgets application: Plasma's system tray makes its menu
     // of widgets, and aborted Sioul without one. A phone has no tray.
     #[cfg(not(target_os = "android"))]
@@ -789,6 +798,7 @@ pub fn run() -> i32 {
     sioul_core::sealed::mark_window_thread();
     after_store();
     crate::spawn_named("sioul-app", read_ahead);
+    crash::step("window");
     let mut engine = QQmlApplicationEngine::new();
     // SAFETY: the engine exists and outlives the call, which gives it an interceptor that lives as long as the program.
     unsafe { sioul_style_overrides(engine.as_mut_ptr().cast()) };
@@ -801,6 +811,7 @@ pub fn run() -> i32 {
         sioul_android_lean_window()
     };
     timing("the window loaded");
+    crash::step("running");
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
     crate::spawn_named("sioul-app", devices::window_opened);
@@ -808,6 +819,7 @@ pub fn run() -> i32 {
         Some(app) => app.exec(),
         None => 1,
     };
+    crash::step("closing");
     sioul_core::sealed::say_window_places();
     // The sites' pages closed before Qt WebEngine shuts down with the
     // application: some sites write their login back only then (docs/sites.md, "Closing").
@@ -827,6 +839,8 @@ pub fn run() -> i32 {
     backend::forget_opened_attachments();
     // The next Sioul started opens by itself rather than knocking here.
     outside::stop_listening();
+    // Closed as it should: nothing to name at the next start.
+    crash::finish();
     code
 }
 
