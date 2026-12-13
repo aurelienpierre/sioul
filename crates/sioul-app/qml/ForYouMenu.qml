@@ -25,6 +25,8 @@ SioulMenu {
     signal acted(string action)
     signal moveAsked
     signal usualAsked
+    // Its words open what the person gave them (a note, a project…): `openAsked(address)`.
+    signal openAsked(string address)
 
     function show(row, today) {
         menu.row = row
@@ -32,6 +34,13 @@ SioulMenu {
         menu.popup()
     }
 
+    MenuItem {
+        objectName: "forYouOpen"
+        visible: menu.row !== null && (menu.row.address || "") !== ""
+        height: visible ? implicitHeight : 0
+        text: menu.theme.plain(menu.row === null ? "" : menu.sioul.textWith("for-you-open", "words", menu.row.line || menu.sioul.text("capacity-gain-slot")))
+        onTriggered: menu.openAsked(menu.row.address)
+    }
     MenuItem {
         objectName: "forYouMove"
         text: menu.sioul.text(menu.today ? "for-you-move" : "for-you-move-day")

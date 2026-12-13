@@ -573,6 +573,20 @@ Item {
                                         wrapMode: Text.Wrap
                                         color: page.theme.muted
                                     }
+                                    // A time for you's words open what the person gave them (docs/areas.md,
+                                    // "Time for you"): a link, never a start; nothing starts by itself.
+                                    Button {
+                                        readonly property var forYou: page.window.moment.for_you || null
+
+                                        objectName: "tasksForYouOpen"
+                                        visible: forYou !== null && (forYou.open || "") !== ""
+                                        flat: true
+                                        icon.name: "go-next"
+                                        icon.color: page.theme.text
+                                        text: forYou === null ? "" : page.theme.plain(forYou.words || page.sioul.text("capacity-gain-slot"))
+                                        Accessible.name: forYou === null ? "" : page.sioul.textWith("for-you-open", "words", forYou.words || page.sioul.text("capacity-gain-slot"))
+                                        onClicked: page.window.openThing({ uri: forYou.open, kind: forYou.kind || "" })
+                                    }
                                     // Work at once, until this time ends (the status line has it too, everywhere).
                                     Button {
                                         objectName: "tasksWorkNow"

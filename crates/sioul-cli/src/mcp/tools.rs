@@ -980,19 +980,27 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "hours",
-        title: "Working and admin hours",
-        description: "Lists the week's working and admin hours, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first. Leisure is every other time.",
+        title: "Working and admin hours, and time for you",
+        description: "Lists the week's working and admin hours and the times for you, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said in Sioul's window with Undo. Times for you (kind for_you) are stretches the person keeps for what they enjoy: added (start, end, and name, days, before, opening, open when given), changed or removed by their id, or changed for one day (action day: date, change move with start and end, off, or back), as the band's menu does. Only when the person asked for it; say the change first. Time for you is the person's own: never propose work in it, never remind them of it, never count it. Leisure is every other time.",
         writes: true,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["list", "add", "change", "remove"], "description": "List the hours, or add, change or remove one day's." },
-                    "kind": { "type": "string", "enum": ["work", "admin"], "description": "Working hours, or the person's own admin hours." },
+                    "action": { "type": "string", "enum": ["list", "add", "change", "remove", "day"], "description": "List the hours, or add, change or remove one day's (a time for you by its id); day: one day of a time for you." },
+                    "kind": { "type": "string", "enum": ["work", "admin", "for_you"], "description": "Working hours, the person's own admin hours, or a time for you." },
+                    "id": { "type": "string", "description": "A time for you's id, as list gives it: for change, remove and day." },
+                    "name": { "type": "string", "description": "A time for you's words, the person's own (\"Music\"); empty for none. Never one they did not say." },
+                    "days": { "type": "array", "items": { "type": "string" }, "description": "A time for you's weekdays, monday to sunday; every day when unsaid on add." },
+                    "before": { "type": "boolean", "description": "A time for you: the one notice about the work a quarter of an hour before it (on by default)." },
+                    "opening": { "type": "boolean", "description": "A time for you: a quiet notice at its opening (off by default)." },
+                    "open": { "type": "string", "description": "A time for you: an address its words open (sioul:note/…, sioul:project/…, sioul:task/…, https://…); empty for none." },
+                    "date": { "type": "string", "description": "For day: the day, as 2026-12-12 (today or later)." },
+                    "change": { "type": "string", "enum": ["move", "off", "back"], "description": "For day: moved that day (start, end), taken out of that day, or back at its usual time." },
                     "day": { "type": "string", "description": "monday to sunday." },
-                    "start": { "type": "string", "description": "For add and change: 09:00." },
-                    "end": { "type": "string", "description": "For add and change: 17:00; before start, it ends the next day." },
+                    "start": { "type": "string", "description": "For add and change (and day with move): 09:00." },
+                    "end": { "type": "string", "description": "For add and change (and day with move): 17:00; before start, it ends the next day." },
                     "was": { "type": "string", "description": "For change and remove: the start of the range meant, when the day has several; remove without it takes the whole day off." }
                 }),
                 &["action"],

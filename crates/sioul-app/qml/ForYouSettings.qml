@@ -81,6 +81,25 @@ ColumnLayout {
         position: -1
     }
 
+    // What a card's words open, chosen among what Sioul keeps ("Link to…", choosing only).
+    Later {
+        id: openPicker
+
+        property var editor: null
+
+        sourceComponent: Component {
+            LinkPicker {
+                sioul: section.sioul
+                theme: section.theme
+                chooseOnly: true
+                onChosen: item => {
+                    if (openPicker.editor !== null)
+                        openPicker.editor.change(one => one.open = item.uri)
+                }
+            }
+        }
+    }
+
     Button {
         objectName: "forYouAdd"
         visible: !section.adding
@@ -251,6 +270,43 @@ ColumnLayout {
                 text: section.sioul.text("for-you-opening")
                 checked: editor.draft.opening === true
                 onToggled: editor.change(one => one.opening = checked)
+            }
+            // What its words open, if the person wants (a note, a project, a task): chosen, or none.
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Label {
+                    text: section.sioul.text("for-you-opens")
+                    textFormat: Text.PlainText
+                    color: section.theme.muted
+                }
+                Label {
+                    objectName: "forYouOpens"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    text: (editor.draft.open || "") !== "" ? editor.draft.open : section.sioul.text("for-you-opens-none")
+                    textFormat: Text.PlainText
+                    elide: Text.ElideMiddle
+                    color: section.theme.muted
+                }
+                Button {
+                    objectName: "forYouChoose"
+                    flat: true
+                    implicitWidth: implicitContentWidth + leftPadding + rightPadding
+                    text: section.sioul.text("for-you-choose")
+                    onClicked: {
+                        openPicker.editor = editor
+                        openPicker.now().show({ uri: "" }, "")
+                    }
+                }
+                ToolButton {
+                    objectName: "forYouOpensClear"
+                    visible: (editor.draft.open || "") !== ""
+                    text: "×"
+                    Accessible.name: section.sioul.text("for-you-opens-clear")
+                    onClicked: editor.change(one => one.open = "")
+                }
             }
         }
     }

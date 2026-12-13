@@ -496,6 +496,17 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "for_you": own.for_you, "sent": false }) })
 }
 
+/// The line said once when an event's times (a form's, on `clock`: "" the
+/// person's time zone) fall in a time for you of the settings
+/// (`for_you::falls_line`): "This falls in your time for you (18:00 to
+/// 19:30)."; "" otherwise. The event holds; nothing is asked.
+pub(super) fn for_you_line(s: &Session, start: &str, end: &str, clock: &str) -> String {
+    let zone = sioul_core::zone::current();
+    let own = agenda::clock_zone(clock).unwrap_or_else(|| zone.clone());
+    let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+    sioul_core::for_you::falls_line(&s.config.for_you, &changes, start, end, &own, &zone, &s.tr)
+}
+
 /// The collection a file is in.
 fn pim_collection(path: &Path) -> Option<Collection> {
     let dir = path.parent()?;
@@ -1725,7 +1736,8 @@ pub fn task_to_event(s: &Session, args: &Args) -> Result<Answer, String> {
         let new_uid = appointments::uid_in(&path);
         let line = s.say("agent-attached", &[("title", one_line(&task.title)), ("event", one_line(&edit.title))]);
         say_in_window(line.clone(), files);
-        return Ok(Answer { text: format!("{line}\n<{}>", links::event_uri(&new_uid)), data: json!({ "uri": links::event_uri(&new_uid), "task": links::task_uri(&task.uid), "kept": true, "sent": false }) });
+        let falls = for_you_line(s, &edit.start, &edit.end, &edit.clock);
+        return Ok(Answer { text: format!("{line}\n<{}>{}", links::event_uri(&new_uid), if falls.is_empty() { String::new() } else { format!("\n{falls}") }), data: json!({ "uri": links::event_uri(&new_uid), "task": links::task_uri(&task.uid), "kept": true, "sent": false, "for_you_line": falls }) });
     }
     let plan = appointments::task_to_event(&task, &desk.loaded.tasks, &blocks, &edit, &target, &zone).map_err(|r| r.said(&s.tr))?;
     let mut before = before_of(&plan);
@@ -1737,7 +1749,9 @@ pub fn task_to_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let files = after_of(before);
     let line = s.say("agent-task-to-event", &[("title", one_line(&task.title)), ("calendar", target.label(&s.config, &s.tr))]);
     say_in_window(line.clone(), files.into_iter().filter(|f| f.before.is_some() || f.after.is_some()).collect());
-    Ok(Answer { text: format!("{line}\n<{}>", links::event_uri(&new_uid)), data: json!({ "uri": links::event_uri(&new_uid), "was": links::task_uri(&task.uid), "sent": false }) })
+    // Its hours in a time for you (docs/areas.md, "Time for you"): said once, for the agent to say; the event holds.
+    let falls = for_you_line(s, &edit.start, &edit.end, &edit.clock);
+    Ok(Answer { text: format!("{line}\n<{}>{}", links::event_uri(&new_uid), if falls.is_empty() { String::new() } else { format!("\n{falls}") }), data: json!({ "uri": links::event_uri(&new_uid), "was": links::task_uri(&task.uid), "sent": false, "for_you_line": falls }) })
 }
 
 pub fn event_to_task(s: &Session, args: &Args) -> Result<Answer, String> {

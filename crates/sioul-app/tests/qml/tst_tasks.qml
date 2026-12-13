@@ -83,7 +83,9 @@ Item {
         property var cardHost: null
         property var cardRef: null
         property string today: "2099-01-05"
+        property var opened: []
         function openCard(ref) {}
+        function openThing(item) { shell.opened = shell.opened.concat([item]) }
     }
 
     Component {
@@ -202,6 +204,27 @@ Item {
             compare(mock.worked, 1)
             shell.moment = Object.assign({}, shell.moment, { work_now_until: "" })
             verify(all(page, i => i.objectName === "tasksWorkNow" && i.visible).length === 0, "not offered when it does not apply")
+            shell.moment = was
+        }
+
+        // During a time for you (docs/areas.md, "Time for you"): Now's title says it, the line
+        // its words, "Work now" over it; its words a link to what the person gave them, never a start.
+        function test_a_time_for_you_on_now() {
+            const was = shell.moment
+            shell.moment = { quiet: true, sleep: false, reason: "for-you", line: "Time for you: Music.", work_now_until: "19:30", for_you: { words: "Music", open: "sioul:note/music.md", kind: "note" } }
+            shell.opened = []
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            tryVerify(() => all(page, i => i.objectName === "tasksForYouOpen" && i.visible).length === 1, 2000, "its words, a link")
+            verify(all(page, i => i.visible && i.text === "capacity-gain-slot").length > 0, "titled Time for you")
+            const work = all(page, i => i.objectName === "tasksWorkNow" && i.visible)[0]
+            compare(work.text, "mode-work-now-for-you")
+            const open = all(page, i => i.objectName === "tasksForYouOpen" && i.visible)[0]
+            compare(open.text, "Music")
+            mouseClick(open)
+            compare(JSON.stringify(shell.opened), JSON.stringify([{ uri: "sioul:note/music.md", kind: "note" }]))
+            shell.moment = Object.assign({}, shell.moment, { for_you: { words: "Music", open: "", kind: null } })
+            verify(all(page, i => i.objectName === "tasksForYouOpen" && i.visible).length === 0, "nothing given: no link")
             shell.moment = was
         }
 

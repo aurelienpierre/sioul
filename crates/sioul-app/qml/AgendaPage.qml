@@ -1706,6 +1706,14 @@ Item {
         return String(row.itemId || "").replace(/^for-you:/, "").split("/")[0]
     }
 
+    // An address's kind, as `links::kind_of` names it: what `openThing` opens it as.
+    function kindOfAddress(address) {
+        if (address.startsWith("mid:"))
+            return "mail"
+        const found = /^sioul:([a-z]+)\//.exec(address)
+        return found ? found[1] : "web"
+    }
+
     function forYouMenuOf(row) {
         const day = page.forYouDayOf(row)
         if (day < page.window.today)
@@ -1725,6 +1733,7 @@ Item {
                 onActed: action => page.said(page.sioul.forYouDay(JSON.stringify({ key: bandMenu.row.owner, date: page.forYouDayOf(bandMenu.row), action: action })))
                 onMoveAsked: forYouMove.now().ask(bandMenu.row.owner, page.forYouDayOf(bandMenu.row))
                 onUsualAsked: page.window.showParameters("for_you")
+                onOpenAsked: address => page.window.openThing({ uri: address, kind: page.kindOfAddress(address) })
             }
         }
     }

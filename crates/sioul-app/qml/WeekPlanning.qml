@@ -321,6 +321,8 @@ ColumnLayout {
             kind: item.kind,
             title: item.title || "",
             line: item.line || "",
+            // What it opens, when it says (a time for you's words: ForYouMenu.qml).
+            address: item.address || "",
             when: placed.when || "",
             // On another clock: both its times, for a list's line (the blocks say `when` alone).
             both: placed.both || "",

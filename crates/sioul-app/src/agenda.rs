@@ -1492,7 +1492,8 @@ fn for_you_items(list: &[sioul_core::for_you::ForYou], changes: &std::collection
                 said: String::new(),
                 tone: Tone::Quiet,
                 colour: None,
-                address: String::new(),
+                // What its words open, when the person gave it (a note, a project…): the band's menu opens it.
+                address: list.iter().find(|f| f.key() == kept.key).map(|f| f.open.clone()).unwrap_or_default(),
                 owner: kept.key.clone(),
                 holds_time: true,
             });

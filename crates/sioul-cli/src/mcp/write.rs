@@ -773,8 +773,10 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let uid = agenda::event_ref(&text, &path.display().to_string(), &zone).map(|e| e.uid).unwrap_or_default();
     let uri = links::event_uri(&uid);
     let there = if edit.clock.is_empty() { String::new() } else { format!(" ({} – {} {})", edit.start, edit.end, edit.clock) };
-    let text = format!("{}\n{} · {when}{there}  <{uri}>", s.tr.text("event-saved", None), edit.title);
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false }) })
+    // Its hours in a time for you (docs/areas.md, "Time for you"): said once, for the agent to say; the event holds.
+    let falls = if edit.for_you { String::new() } else { super::items::for_you_line(s, &edit.start, &edit.end, &edit.clock) };
+    let text = format!("{}\n{} · {when}{there}  <{uri}>{}", s.tr.text("event-saved", None), edit.title, if falls.is_empty() { String::new() } else { format!("\n{falls}") });
+    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false, "for_you_line": falls }) })
 }
 
 /// A leg (part E): a ride or a walk before or after the appointment `anchor`,

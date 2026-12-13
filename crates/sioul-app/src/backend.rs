@@ -5220,6 +5220,8 @@ pub(crate) fn mode_json() -> String {
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
         "meal": crate::health::meal_moment(&now),
+        // The time for you going on: the person's words, and what they open when one was given (a note, a project…).
+        "for_you": for_you_now(&config, &now),
         // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
         "for_you_next": crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) })),
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
@@ -5228,6 +5230,17 @@ pub(crate) fn mode_json() -> String {
         "calls": crate::calls::moment()
     })
     .to_string()
+}
+
+/// The time for you going on at `now` (docs/areas.md, "Time for you"): its
+/// words, and the address they open with its kind (`links::kind_of`), when
+/// one of the settings gave one; none outside one. An event that counts as
+/// time for you opens nothing here: its card is the agenda's.
+fn for_you_now(config: &sioul_core::config::Config, now: &jiff::Zoned) -> serde_json::Value {
+    let blocks = crate::hours::blocks(now);
+    let Some((block, _)) = blocks.for_you_at(now.timestamp().as_second()) else { return serde_json::Value::Null };
+    let open = config.for_you.iter().find(|f| f.key() == block.key).map(|f| f.open.clone()).unwrap_or_default();
+    serde_json::json!({ "words": block.name, "open": open, "kind": if open.is_empty() { serde_json::Value::Null } else { serde_json::to_value(sioul_core::links::kind_of(&open)).unwrap_or_default() } })
 }
 
 fn compute(shared: &Shared) -> Views {

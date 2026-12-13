@@ -123,6 +123,9 @@ Item {
             compare(root.saved.shown[0].days[5], false, "with what the block showed")
             mouseClick(root.named(row, "forYouOpening")[0])
             compare(root.saved.value[0].opening, true)
+            // What its words open: none yet, said; chosen among what Sioul keeps.
+            compare(root.named(row, "forYouOpens")[0].text, "for-you-opens-none")
+            verify(root.named(row, "forYouChoose").length === 1 && root.named(row, "forYouOpensClear").length === 0)
             // Keep a time: an empty card, nothing saved until both hours read.
             root.saved = null
             mouseClick(root.named(row, "forYouAdd")[0])
@@ -155,7 +158,7 @@ Item {
         // once changed, taken out of the day, its usual time; each says what was chosen.
         function test_the_band_s_menu() {
             const menu = createTemporaryObject(menuComponent, root)
-            const band = { kind: "for-you", owner: "for-you:m", itemId: "for-you:2096-10-01/m", certainty: "usual" }
+            const band = { kind: "for-you", owner: "for-you:m", itemId: "for-you:2096-10-01/m", certainty: "usual", address: "", line: "Music" }
             let acted = [], moved = 0, usual = 0
             menu.acted.connect(a => acted.push(a))
             menu.moveAsked.connect(() => moved++)
@@ -177,6 +180,16 @@ Item {
             verify(item("forYouBack").visible, "changed that day: put back")
             item("forYouBack").triggered()
             compare(acted, ["off", "back"])
+            menu.close()
+            // Its words open what the person gave them.
+            let opened = []
+            menu.openAsked.connect(a => opened.push(a))
+            verify(!item("forYouOpen").visible, "nothing given: nothing to open")
+            menu.show(Object.assign({}, band, { address: "sioul:note/music.md" }), true)
+            verify(item("forYouOpen").visible)
+            compare(item("forYouOpen").text, "for-you-open:Music")
+            item("forYouOpen").triggered()
+            compare(opened, ["sioul:note/music.md"])
             menu.close()
         }
 

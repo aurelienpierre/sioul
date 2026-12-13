@@ -157,8 +157,8 @@ pub(super) fn write_week(path: &Path, kind: &str, week: &[WindowValue], line: St
 /// range of one day at a time, as Settings ▸ Hours shows and writes them.
 pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
     let action = args.needed("action")?;
-    if !matches!(action.as_str(), "list" | "add" | "change" | "remove") {
-        return Err("action is list, add, change or remove.".into());
+    if !matches!(action.as_str(), "list" | "add" | "change" | "remove" | "day") {
+        return Err("action is list, add, change or remove (day: one day of a time for you).".into());
     }
     if action == "list" {
         let mut lines = Vec::new();
@@ -170,12 +170,23 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
             lines.push(format!("{title}: {}.", if said.is_empty() { "none".to_string() } else { said.join(", ") }));
             data.insert(kind.to_string(), week_json(&rows));
         }
+        // The times for you, every field (docs/areas.md, "Time for you"), and the day's changes.
+        let (said, list) = for_you_listed(&s.config);
+        lines.push(said);
+        data.insert("for_you".to_string(), list);
         lines.push("Leisure is every other time. An end before its start ends the next day.".to_string());
+        lines.push(FOR_YOU_RULE.to_string());
         return Ok(Answer { text: lines.join("\n"), data: Value::Object(data) });
     }
     let kind = args.needed("kind")?;
+    if kind == "for_you" {
+        return times_for_you(s, args, &action);
+    }
+    if action == "day" {
+        return Err("action day is for a time for you (kind for_you). Nothing was changed.".into());
+    }
     if !KINDS.contains(&kind.as_str()) {
-        return Err("kind is work or admin: leisure is every other time.".into());
+        return Err("kind is work, admin or for_you: leisure is every other time.".into());
     }
     let asked = args.needed("day")?;
     let day = sioul_core::window::day_name(&asked).ok_or_else(|| format!("“{}” is not a day: monday to sunday. Nothing was changed.", one_line(&asked)))?;
@@ -205,6 +216,207 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     let said = write_week(&path, &kind, &after, line)?;
     Ok(Answer { text: told(said.clone()), data: json!({ "kind": kind, "day": day, "changed": said.is_some(), "week": week_json(&after) }) })
+}
+
+// ---------------------------------------------------------------- time for you
+
+/// What an agent is told of the times for you, with the list and with `now`.
+pub(super) const FOR_YOU_RULE: &str = "Time for you is the person's own: never propose work in it, never remind them of it or of what it is for, never ask whether it was used, never count it.";
+
+/// One time for you as an agent reads it: every field, and its day's change.
+fn for_you_json(one: &sioul_core::for_you::ForYou, changes: &std::collections::BTreeMap<String, String>) -> Value {
+    let days: Vec<&str> = DAYS.iter().zip(one.days).filter(|(_, on)| *on).map(|(d, _)| *d).collect();
+    json!({ "id": one.id, "name": one.name, "start": one.from, "end": one.to, "days": days, "before": one.before, "opening": one.opening, "open": one.open, "day_change": changes.get(&one.id).cloned().unwrap_or_default() })
+}
+
+/// The times for you said in one line, and as data.
+fn for_you_listed(config: &Config) -> (String, Value) {
+    let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+    let said: Vec<String> = config.for_you.iter().map(|f| {
+        let days: Vec<&str> = DAYS.iter().zip(f.days).filter(|(_, on)| *on).map(|(d, _)| *d).collect();
+        let words = if f.name.trim().is_empty() { String::new() } else { format!(" ({})", f.name.trim()) };
+        format!("{}–{} on {}{words} [id {}]", f.from, f.to, if days.len() == 7 { "every day".to_string() } else { days.join(", ") }, f.id)
+    }).collect();
+    let line = format!("Time for you (kept for what the person enjoys; the plan lays nothing in it, work waits): {}.", if said.is_empty() { "none".to_string() } else { said.join("; ") });
+    (line, Value::Array(config.for_you.iter().map(|f| for_you_json(f, &changes)).collect()))
+}
+
+/// An address a time for you's words may open: Sioul's own, a message, or
+/// a web page, one line; "" for none.
+fn opened(given: &str) -> Result<String, String> {
+    let given = given.trim();
+    if given.is_empty() {
+        return Ok(String::new());
+    }
+    let known = ["sioul:", "mid:", "https://"].iter().any(|p| given.starts_with(p));
+    if !known || given.chars().count() > 2000 || given.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(format!("“open” is an address, one line: sioul:note/…, sioul:project/…, sioul:task/… or https://…; not “{}”. Nothing was changed.", one_line(&given.chars().take(80).collect::<String>())));
+    }
+    Ok(given.to_string())
+}
+
+/// What an agent gives of a time for you (`hours`, kind for_you), each
+/// field none when not given.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Given {
+    pub(super) id: Option<String>,
+    pub(super) start: Option<String>,
+    pub(super) end: Option<String>,
+    pub(super) name: Option<String>,
+    pub(super) days: Option<Vec<String>>,
+    pub(super) before: Option<bool>,
+    pub(super) opening: Option<bool>,
+    pub(super) open: Option<String>,
+}
+
+impl Given {
+    fn of(args: &Args) -> Result<Given, String> {
+        let clock = |name: &str| -> Result<Option<String>, String> {
+            match args.text(name)? {
+                Some(said) => sioul_core::window::clock_time(&said).map(Some).ok_or_else(|| format!("“{name}” is a time of the day, as 18:00; “{}” is not. Nothing was changed.", one_line(&said))),
+                None => Ok(None),
+            }
+        };
+        let days = match args.raw("days").filter(|v| !v.is_null()) {
+            Some(days) => Some(days.as_array().ok_or("“days” is a list of days: monday to sunday.")?.iter().map(|d| d.as_str().unwrap_or_default().to_string()).collect()),
+            None => None,
+        };
+        let flag = |name: &str| -> Result<Option<bool>, String> { if args.has(name) { args.flag(name).map(Some) } else { Ok(None) } };
+        Ok(Given {
+            id: args.text("id")?,
+            start: clock("start")?,
+            end: clock("end")?,
+            name: if args.has("name") { Some(args.line("name")?.unwrap_or_default()) } else { None },
+            days,
+            before: flag("before")?,
+            opening: flag("opening")?,
+            open: if args.has("open") { Some(args.text("open")?.unwrap_or_default()) } else { None },
+        })
+    }
+}
+
+/// The times for you after `action` (add, change or remove by id) with what
+/// was given, each field given set; refused, said, when an id, a day, an
+/// address or the hours do not read. Pure.
+pub(super) fn for_you_after(list: &[sioul_core::for_you::ForYou], action: &str, given: &Given) -> Result<Vec<sioul_core::for_you::ForYou>, String> {
+    use sioul_core::for_you::ForYou;
+    let mut list = list.to_vec();
+    let find = |list: &[ForYou]| -> Result<usize, String> {
+        let id = given.id.clone().ok_or("“id” is needed: hours with action list gives it.")?;
+        list.iter().position(|f| f.id == id.trim()).ok_or_else(|| format!("No time for you has the id “{}” (hours with action list gives them). Nothing was changed.", one_line(&id)))
+    };
+    let at = match action {
+        "add" => {
+            let (Some(from), Some(to)) = (given.start.clone(), given.end.clone()) else { return Err("start and end are needed: from an hour to an hour, as 18:00 and 19:30. Nothing was changed.".into()) };
+            list.push(ForYou { from, to, ..ForYou::default() });
+            list.len() - 1
+        }
+        "change" => find(&list)?,
+        "remove" => {
+            let at = find(&list)?;
+            list.remove(at);
+            return Ok(list);
+        }
+        other => return Err(format!("action is list, add, change, remove or day; not “{}”.", one_line(other))),
+    };
+    let one = &mut list[at];
+    if let Some(from) = &given.start {
+        one.from = from.clone();
+    }
+    if let Some(to) = &given.end {
+        one.to = to.clone();
+    }
+    if let Some(name) = &given.name {
+        one.name = name.trim().to_string();
+    }
+    if let Some(days) = &given.days {
+        let mut ticked = [false; 7];
+        for name in days {
+            let day = sioul_core::window::day_name(name).ok_or_else(|| format!("“{}” is not a day: monday to sunday. Nothing was changed.", one_line(name)))?;
+            ticked[day_order(day)] = true;
+        }
+        if !ticked.contains(&true) {
+            return Err("“days” names at least one day. Nothing was changed.".into());
+        }
+        one.days = ticked;
+    }
+    if let Some(before) = given.before {
+        one.before = before;
+    }
+    if let Some(opening) = given.opening {
+        one.opening = opening;
+    }
+    if let Some(open) = &given.open {
+        one.open = opened(open)?;
+    }
+    if !one.valid() {
+        return Err("start and end are two different times, as 18:00 and 19:30. Nothing was changed.".into());
+    }
+    Ok(list)
+}
+
+/// The times for you written as Settings ▸ Hours writes them (`settings::change`),
+/// and said in the window with Undo. Answers the sentence said, none when nothing changed.
+pub(super) fn for_you_written(path: &Path, list: &[sioul_core::for_you::ForYou], line: String) -> Result<Option<String>, String> {
+    change_and_say(path, || sioul_core::settings::change(path, "for_you", None, &SettingValue::ForYou(list.to_vec())), |_| line)
+}
+
+/// One time for you changed for one day (`day`, `change` move with `start`
+/// and `end`, off, or back), in quiet.toml (`path`) as the band's menu writes
+/// it, said in the window with Undo: the value written, none when it said so already.
+pub(super) fn for_you_day(path: &Path, id: &str, date: jiff::civil::Date, change: &str, start: Option<&str>, end: Option<&str>, line: String) -> Result<Option<String>, String> {
+    use sioul_core::for_you::{self, Change};
+    if date < sioul_core::zone::now().date() {
+        return Err("That day has passed: it stays as it was.".into());
+    }
+    let value = match change {
+        "move" => {
+            let (Some(Ok(from)), Some(Ok(to))) = (start.map(str::parse::<jiff::civil::Time>), end.map(str::parse::<jiff::civil::Time>)) else { return Err("start and end are needed to move it that day, as 18:00; nothing was changed.".into()) };
+            if from == to {
+                return Err("start and end are the same time; nothing was changed.".into());
+            }
+            for_you::stamp(date, Change::Moved(from, to))
+        }
+        "off" => for_you::stamp(date, Change::Off),
+        "back" => format!("{date} usual"),
+        other => return Err(format!("“change” is move, off or back; not “{}”.", one_line(other))),
+    };
+    let before = crate::files::read_to_string(path).ok();
+    let mut overrides = sioul_core::quiet::Overrides::load(path);
+    if overrides.for_you.get(id) == Some(&value) {
+        return Ok(None);
+    }
+    overrides.for_you.insert(id.to_string(), value.clone());
+    overrides.save(path)?;
+    super::items::say_in_window(line, vec![sioul_core::agentwrites::FileChange::of(path, before)]);
+    Ok(Some(value))
+}
+
+/// The times for you (`kind` for_you): added, changed or removed by id, as
+/// Settings ▸ Hours ▸ Time for you writes them; or one day changed (`action`
+/// day), as the band's menu does. Each said in the window with Undo.
+fn times_for_you(s: &Session, args: &Args, action: &str) -> Result<Answer, String> {
+    let given = Given::of(args)?;
+    if action == "day" {
+        let id = given.id.clone().ok_or("“id” is needed: hours with action list gives it.")?;
+        if !s.config.for_you.iter().any(|f| f.id == id) {
+            return Err(format!("No time for you has the id “{}”. Nothing was changed.", one_line(&id)));
+        }
+        let date: jiff::civil::Date = args.needed("date")?.trim().parse().map_err(|_| "“date” is a day, as 2026-12-12. Nothing was changed.".to_string())?;
+        let line = s.say("agent-for-you-day", &[("day", date.to_string())]);
+        let path = sioul_core::quiet::Overrides::default_path();
+        return match for_you_day(&path, &id, date, &args.needed("change")?, given.start.as_deref(), given.end.as_deref(), line.clone())? {
+            Some(value) => Ok(Answer { text: line, data: json!({ "id": id, "changed": true, "day_change": value }) }),
+            None => Ok(Answer { text: "Nothing changed: that day already says so.".into(), data: json!({ "id": id, "changed": false }) }),
+        };
+    }
+    let list = for_you_after(&s.config.for_you, action, &given)?;
+    let path = writable_config(s)?;
+    let line = s.say(match action { "add" => "agent-for-you-added", "remove" => "agent-for-you-removed", _ => "agent-for-you-changed" }, &[]);
+    let said = for_you_written(&path, &list, line)?;
+    let config = Config::load(&path).unwrap_or_default();
+    let (listed, data) = for_you_listed(&config);
+    Ok(Answer { text: format!("{}\n{listed}", told(said.clone())), data: json!({ "changed": said.is_some(), "for_you": data }) })
 }
 
 // ---------------------------------------------------------------- meals

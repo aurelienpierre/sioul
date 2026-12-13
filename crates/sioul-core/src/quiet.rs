@@ -451,13 +451,19 @@ impl Blocks {
     /// for you of the settings with their day's changes, and those of
     /// `events` that count as time for you.
     pub fn read(now: &Zoned, events: &[crate::agenda::Occurrence]) -> Blocks {
+        // The settings' `[[for_you]]` alone, as the default profile's file says it.
+        Blocks::read_with(now, events, &crate::for_you::read(&crate::config::default_path()))
+    }
+
+    /// The same with the times for you of the settings read already (`list`:
+    /// an agent's server reads its own configuration, maybe another file).
+    pub fn read_with(now: &Zoned, events: &[crate::agenda::Occurrence], list: &[crate::for_you::ForYou]) -> Blocks {
         // Health's `[needs]` alone: no medicine read here (an agent's `now`, docs/mcp.md).
         let needs = crate::needs::Needs::read(&crate::health::Health::default_path());
         let days = crate::needs::Days::load(&crate::needs::Days::default_path());
-        // The settings' `[[for_you]]` alone, and the day's changes in quiet.toml.
-        let list = crate::for_you::read(&crate::config::default_path());
+        // The day's changes in quiet.toml.
         let changes = Overrides::load(&Overrides::default_path()).for_you;
-        Blocks::of(&needs, &days, &crate::plan::event_spans(events, 0), now).with_for_you(&list, &changes, &crate::for_you::of_events(events), now)
+        Blocks::of(&needs, &days, &crate::plan::event_spans(events, 0), now).with_for_you(list, &changes, &crate::for_you::of_events(events), now)
     }
 
     /// The same blocks with the times for you around `now` (`for_you`):
@@ -494,8 +500,13 @@ impl Blocks {
 
     /// The same, today's events read first.
     pub fn read_now(now: &Zoned) -> Blocks {
+        Blocks::read_now_with(now, &crate::for_you::read(&crate::config::default_path()))
+    }
+
+    /// `read_now` with the times for you of the settings read already.
+    pub fn read_now_with(now: &Zoned, list: &[crate::for_you::ForYou]) -> Blocks {
         let midnight = now.date().to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
-        Blocks::read(now, &crate::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400))
+        Blocks::read_with(now, &crate::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), list)
     }
 
     /// The block of one of `kinds` going on at `stamp` (Unix seconds).
