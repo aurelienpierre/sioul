@@ -49,7 +49,9 @@ fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent,
     let shown = crate::one_line(&text);
     let not_a_file = || format!("“{shown}” is not a file on this computer: give the whole path of one file, as /home/…/letter.pdf.");
     let refused = |why: &str| format!("“{shown}” is not filed for an agent: {why}");
-    let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("No home folder is known here.")?;
+    // The home folders: HOME, else Windows' own (USERPROFILE), which holds no HOME of its own.
+    let homes: Vec<PathBuf> = ["HOME", "USERPROFILE"].into_iter().filter_map(std::env::var_os).filter(|h| !h.is_empty()).map(PathBuf::from).collect();
+    let home = homes.first().cloned().ok_or("No home folder is known here.")?;
     let given = match text.strip_prefix("~/") {
         Some(rest) => home.join(rest),
         None => PathBuf::from(&text),
@@ -78,10 +80,17 @@ fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent,
     }
     let real = crate::files::canonicalize(&given).map_err(|_| not_a_file())?;
     let resolved = |p: PathBuf| crate::files::canonicalize(&p).unwrap_or(p);
-    let downloads = resolved(config::downloads_dir());
+    // Downloads: the system's own, and the one under each home folder by its usual name.
+    let downloads: Vec<PathBuf> = std::iter::once(config::downloads_dir()).chain(homes.iter().map(|h| h.join("Downloads"))).map(resolved).collect();
     let inboxes: Vec<PathBuf> = s.config.letters_inboxes().into_iter().map(resolved).collect();
     let notes = s.config.notes_root_path().map(resolved);
-    let mut allowed = vec![downloads.clone(), resolved(home.join("Desktop")), resolved(sioul_core::storage::documents(notes.as_deref()))];
+    let mut allowed = downloads.clone();
+    allowed.push(resolved(sioul_core::storage::documents(notes.as_deref())));
+    // The Desktop and Documents under each home folder by their usual names: where the system's
+    // own (Windows' and macOS's known folders) are elsewhere, or a home said apart (the tests').
+    for home in &homes {
+        allowed.extend(["Desktop", "Documents"].map(|name| resolved(home.join(name))));
+    }
     allowed.extend(inboxes.iter().cloned());
     allowed.extend(notes.iter().cloned());
     if !allowed.iter().any(|d| real.starts_with(d)) {
@@ -104,7 +113,7 @@ fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent,
         }
     }
     let in_inbox = inboxes.iter().any(|i| real.starts_with(i));
-    if moving && !(real.starts_with(&downloads) || in_inbox) {
+    if moving && !(downloads.iter().any(|d| real.starts_with(d)) || in_inbox) {
         return Err(refused("move is only for a file in Downloads or the letters' inbox; without move, it is copied."));
     }
     if in_inbox && !moving {
