@@ -73,6 +73,12 @@ pub(crate) struct WorkState {
     /// older Sioul passes the table over, and drops it when it writes the file.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub numbers: std::collections::BTreeMap<String, f64>,
+    /// Words of how pages were left on this device ("letters-node": the
+    /// line chosen in the Letters page's tree, "bookmarks-folder": the
+    /// Bookmarks page's folder). An older Sioul passes the table over, and
+    /// drops it when it writes the file: the page then opens on its first line.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub texts: std::collections::BTreeMap<String, String>,
     /// The tasks with steps opened in List, Board and the Gantt, by UID: the
     /// others are one row each (`taskview::Fold`, composed tasks §7.2). Kept
     /// here, never in the task.
@@ -2712,6 +2718,21 @@ pub(crate) fn set_view_number(shared: &Shared, name: &str, value: f64) {
     }
 }
 
+/// A word kept of how a page was left (`WorkState::texts`); "" when none.
+pub(crate) fn view_text(shared: &Shared, name: &str) -> String {
+    shared.work.lock().ok().and_then(|state| state.texts.get(name).cloned()).unwrap_or_default()
+}
+
+/// A word kept, written at once when it changed; "" forgets it.
+pub(crate) fn set_view_text(shared: &Shared, name: &str, value: &str) {
+    if let Ok(mut state) = shared.work.lock() {
+        let changed = if value.is_empty() { state.texts.remove(name).is_some() } else { state.texts.insert(name.to_string(), value.to_string()).as_deref() != Some(value) };
+        if changed {
+            state.save();
+        }
+    }
+}
+
 /// The address book the last card made in the form on this device went into ("account/id"; "" none).
 pub(crate) fn contact_book(shared: &Shared) -> String {
     shared.work.lock().map(|state| state.contact_book.clone()).unwrap_or_default()
@@ -3959,6 +3980,28 @@ mod tests {
         assert!(!toml::to_string(&*shared.work.lock().unwrap()).unwrap().contains("numbers"), "an empty table is not written");
         let older: WorkState = toml::from_str("by = \"project\"\n[flags]\nsites-narrow = true\n").unwrap();
         assert!(older.numbers.is_empty() && older.flags.get("sites-narrow") == Some(&true));
+    }
+
+    /// The line chosen in a page's folder tree (FolderTree.qml) is kept on
+    /// this device: read again as written, from the file's text too, and
+    /// forgotten at ""; an empty table is not written, and a file from
+    /// before the texts (an older Sioul's) reads with none.
+    #[test]
+    fn a_view_text_is_kept_read_again_and_forgotten() {
+        sioul_core::config::stand_ins_only();
+        let shared = Shared::default();
+        assert_eq!(view_text(&shared, "letters-node"), "", "none kept");
+        set_view_text(&shared, "letters-node", "sent/Town hall");
+        assert_eq!(view_text(&shared, "letters-node"), "sent/Town hall");
+        let state = shared.work.lock().unwrap().clone();
+        let text = toml::to_string(&state).unwrap();
+        let again: WorkState = toml::from_str(&text).unwrap();
+        assert_eq!(again.texts.get("letters-node").map(String::as_str), Some("sent/Town hall"), "{text}");
+        set_view_text(&shared, "letters-node", "");
+        assert_eq!(view_text(&shared, "letters-node"), "", "forgotten");
+        assert!(!toml::to_string(&*shared.work.lock().unwrap()).unwrap().contains("texts"), "an empty table is not written");
+        let older: WorkState = toml::from_str("by = \"project\"\n[numbers]\nagenda-hour = 60.0\n").unwrap();
+        assert!(older.texts.is_empty() && older.numbers.get("agenda-hour") == Some(&60.0));
     }
 
     /// A kept filter on a category removed from every task (12 December 2026): the view

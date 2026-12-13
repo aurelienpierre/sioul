@@ -189,39 +189,15 @@ Item {
         }
     }
 
-    // Folders first, then the notes in them, each folder folded until opened.
+    // Folders first, then the notes in them, each folder folded until opened:
+    // the folder tree's lines (FolderNodes.qml), as Bookmarks' and Letters' sidebars have them.
     function tree() {
-        const root = { folders: {}, notes: [] }
-        // Every folder, empty ones too.
-        for (const folder of page.shown.folders || []) {
-            let at = root
-            for (const part of folder.split("/")) {
-                at.folders[part] = at.folders[part] || { folders: {}, notes: [] }
-                at = at.folders[part]
-            }
-        }
-        for (const n of page.shown.notes) {
-            let at = root
-            for (const part of n.folder === "" ? [] : n.folder.split("/")) {
-                at.folders[part] = at.folders[part] || { folders: {}, notes: [] }
-                at = at.folders[part]
-            }
-            at.notes.push(n)
-        }
-        const rows = []
-        const walk = (node, prefix, depth) => {
-            for (const name of Object.keys(node.folders).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))) {
-                const path = prefix === "" ? name : prefix + "/" + name
-                const open = page.openFolders[path] === true
-                rows.push({ type: "folder", path: path, title: name, depth: depth, open: open })
-                if (open)
-                    walk(node.folders[name], path, depth + 1)
-            }
-            for (const n of node.notes)
-                rows.push({ type: "note", note: n, depth: depth, showPath: false })
-        }
-        walk(root, "", 0)
-        return rows
+        return folderNodes.rows({ folders: page.shown.folders || [], items: page.shown.notes, folderOf: n => n.folder, open: page.openFolders, withItems: true })
+            .map(r => r.type === "item" ? { type: "note", note: r.item, depth: r.depth, showPath: false } : { type: "folder", path: r.path, title: r.title, depth: r.depth, open: r.open })
+    }
+
+    FolderNodes {
+        id: folderNodes
     }
 
     function open(path) {

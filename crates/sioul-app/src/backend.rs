@@ -2257,6 +2257,16 @@ pub mod qobject {
         #[qinvokable]
         fn set_view_number(self: Pin<&mut Sioul>, name: &QString, value: f64);
 
+        /// A word of how a page was left on this device ("letters-node": the
+        /// line chosen in the Letters page's folder tree, FolderTree.qml),
+        /// kept between sessions, never shared; "" when none was kept.
+        #[qinvokable]
+        fn view_text(self: &Sioul, name: &QString) -> QString;
+
+        /// "" forgets it.
+        #[qinvokable]
+        fn set_view_text(self: Pin<&mut Sioul>, name: &QString, value: &QString);
+
 
         /// A movement added by hand, once or recurring (JSON); returns what went wrong, else "".
         #[qinvokable]
@@ -9669,6 +9679,14 @@ impl qobject::Sioul {
 
     fn set_view_number(self: Pin<&mut Self>, name: &QString, value: f64) {
         work::set_view_number(&self.shared(), &name.to_string(), value);
+    }
+
+    fn view_text(&self, name: &QString) -> QString {
+        QString::from(&work::view_text(&self.shared(), &name.to_string()))
+    }
+
+    fn set_view_text(self: Pin<&mut Self>, name: &QString, value: &QString) {
+        work::set_view_text(&self.shared(), &name.to_string(), &value.to_string());
     }
 
     fn add_movement(mut self: Pin<&mut Self>, edit: &QString) -> QString {
