@@ -268,8 +268,8 @@ toggle.name = "Colours as the system has them"
 # (overrides/main.html) names: the guide describes main, ahead of it. Changed
 # with each release, in zensical-fr.toml too.
 [project.extra.release]
-version = "0.1.0"
-date = "23 November 2026"
+version = "0.5.2"
+date = "14 December 2026"
 
 # The guide in each language; the developers' notes are in English only.
 [[project.extra.alternate]]
