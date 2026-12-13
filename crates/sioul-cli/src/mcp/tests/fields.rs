@@ -405,7 +405,7 @@ fn a_tie_is_made_and_undone_with_undo() {
     let task = format!("sioul:task/{uid}");
     let file = task_file(&uid);
     let before = std::fs::read_to_string(&file).unwrap();
-    let tied = call(&mut server, "link", json!({ "from": task, "to": "sioul:note/letters.md" }));
+    let tied = call(&mut server, "link", json!({ "from": task, "to": "sioul:note/notes/letters.md" }));
     assert_eq!(tied["isError"], false, "{tied}");
     let tied_text = std::fs::read_to_string(&file).unwrap();
     assert_ne!(tied_text, before, "written in the task");
@@ -414,9 +414,9 @@ fn a_tie_is_made_and_undone_with_undo() {
     assert!(said.put_back(), "Undo");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "put back");
     // Tied again, then undone by unlink, which Undo ties back.
-    assert_eq!(call(&mut server, "link", json!({ "from": task, "to": "sioul:note/letters.md" }))["isError"], false);
+    assert_eq!(call(&mut server, "link", json!({ "from": task, "to": "sioul:note/notes/letters.md" }))["isError"], false);
     let tied_text = std::fs::read_to_string(&file).unwrap();
-    let undone = call(&mut server, "unlink", json!({ "from": "sioul:note/letters.md", "to": task }));
+    let undone = call(&mut server, "unlink", json!({ "from": "sioul:note/notes/letters.md", "to": task }));
     assert_eq!(undone["isError"], false, "{undone}");
     assert_eq!(undone["structuredContent"]["undone"], true, "{undone}");
     assert!(!call(&mut server, "links", json!({ "uri": task }))["structuredContent"].to_string().contains("letters.md"), "the tie is gone");
