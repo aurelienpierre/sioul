@@ -634,17 +634,9 @@ Panel {
         function onTasksChanged() {
             panel.reload()
         }
-    }
-    // This task written, here or by another program (an agent, a sync, a box of its
-    // notes ticked): read again, whatever the lists show (`items_changed`; `[]` for every item).
-    Connections {
-        target: panel.sioul
-        ignoreUnknownSignals: true
-        function onItemsChanged(kind, keys) {
-            if (kind !== "calendars" || panel.uid === "")
-                return
-            const named = JSON.parse(keys || "[]")
-            if (named.length === 0 || named.indexOf(panel.uid) >= 0)
+        // Only this task's cards changed (a box of its notes ticked, here or elsewhere).
+        function onItemChanged(kind, key) {
+            if (key === panel.uid)
                 panel.reload()
         }
     }

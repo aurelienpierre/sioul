@@ -1354,8 +1354,8 @@ pub fn write(root: &Path, path: &str, text: &str) -> Result<PathBuf, String> {
         Births::keep(&target);
     }
     crate::files::rename(&temporary, &target).map_err(|e| format!("{}: {e}", target.display()))?;
-    // A note's writes, its links among them: every view of notes and ties reads them again, and its open note.
-    crate::changes::said_of(crate::changes::Kind::Notes, std::slice::from_ref(&relative));
+    // A note's writes, its links among them: every view of notes and ties reads them again.
+    crate::changes::said(crate::changes::Kind::Notes);
     // The notes' signal for the rules (`wiring::signals`).
     crate::wiring::signals::raise("note");
     Ok(target)
@@ -1379,7 +1379,7 @@ pub fn write_whole(root: &Path, path: &str, text: &str) -> Result<PathBuf, Strin
     crate::files::write_whole(&target, &temporary, text).map_err(|e| format!("{}: {e}", target.display()))?;
     // `write_whole` makes the file the person's alone: a note keeps what it had.
     let _ = crate::files::set_permissions(&target, permissions);
-    crate::changes::said_of(crate::changes::Kind::Notes, std::slice::from_ref(&relative));
+    crate::changes::said(crate::changes::Kind::Notes);
     crate::wiring::signals::raise("note");
     Ok(target)
 }

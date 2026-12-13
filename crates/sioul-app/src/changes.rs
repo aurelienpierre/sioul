@@ -78,12 +78,6 @@ pub(crate) fn heard(kind: Kind) -> Heard {
         Kind::Clients => (true, false, false),
         // Made in Rust by their writers as they write.
         Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts => (false, false, false),
-        // The mailbox, its drafts and the Porch: made again by the window's mail writers as they
-        // write (a fetch, a move, a draft saved as it is typed); from elsewhere, by `arrived`.
-        Kind::Mail | Kind::Drafts => (false, false, false),
-        // Settings: the window's Settings page makes what they shape again as it writes
-        // (`change_setting`); from elsewhere, by `arrived` (`settings_arrived`).
-        Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings => (false, false, false),
     };
     // The tie index reads the persons, papers, letters, money, agendas and sites beside `loaded`.
     let ties = loaded || matches!(kind, Kind::Persons | Kind::Papers | Kind::Letters | Kind::Money | Kind::Agendas | Kind::Sites | Kind::Issued | Kind::Clients);
@@ -92,15 +86,14 @@ pub(crate) fn heard(kind: Kind) -> Heard {
 
 /// The window listens, from its start: each kind said becomes what its views need.
 pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
-    // Items named by their writer (`changes::said_of`), or one that only its
-    // own cards show (a box of a task's notes ticked, `changes::said_item`):
-    // the cards that show one of them read it again (`items_changed`),
-    // whatever the lists show; the views of the kind hear its own word.
-    let (cards, told) = (Mutex::new(qt.clone()), Arc::clone(shared));
-    sioul_core::changes::listen_items(move |kind, ids| {
-        if let Ok(qt) = cards.lock() {
-            items_heard(&qt, &told, kind, Some(ids));
-        }
+    // One item that only its own cards show (a box of a task's notes ticked,
+    // `changes::said_item`): those cards read it again (`item_changed`), and
+    // no list, plan or agenda is made again.
+    let cards = Mutex::new(qt.clone());
+    sioul_core::changes::listen_items(move |kind, uid| {
+        let Ok(qt) = cards.lock() else { return };
+        let (kind, uid) = (kind.id().to_string(), uid.to_string());
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().item_changed(cxx_qt_lib::QString::from(&kind), cxx_qt_lib::QString::from(&uid)));
     });
     let (qt, shared) = (Mutex::new(qt.clone()), Arc::clone(shared));
     sioul_core::changes::listen(move |kind| {
@@ -144,58 +137,6 @@ pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
-/// Items said changed and not told to their cards yet: by kind, those named
-/// (None: every card of the kind reads again), gathered until the window's
-/// thread tells them (`items_heard`).
-pub(crate) type ItemsSaid = BTreeMap<Kind, Option<BTreeSet<String>>>;
-
-/// Named items beyond this, for one kind in one turn of the window's
-/// thread, make every card of the kind read again: a long sync's items are
-/// not carried one by one to every card.
-pub(crate) const ITEMS_NAMED: usize = 64;
-
-/// `ids` of `kind` (None: every item) gathered for their cards, and told on
-/// the window's thread at its next turn, one word per kind, however many
-/// writes said them meanwhile.
-pub(crate) fn items_heard(qt: &QtThread, shared: &Arc<Shared>, kind: Kind, ids: Option<&[String]>) {
-    if let Some(ids) = ids {
-        keep_said(shared, ids);
-    }
-    let Ok(mut said) = shared.items_said.lock() else { return };
-    let first = said.is_empty();
-    gather(said.entry(kind).or_insert_with(|| Some(BTreeSet::new())), ids);
-    drop(said);
-    if first {
-        let shared = Arc::clone(shared);
-        let _ = qt.queue(move |mut sioul| {
-            let said = shared.items_said.lock().map(|mut said| std::mem::take(&mut *said)).unwrap_or_default();
-            for (kind, ids) in said {
-                sioul.as_mut().items_changed(cxx_qt_lib::QString::from(kind.id()), cxx_qt_lib::QString::from(&items_word(ids.as_ref())));
-            }
-        });
-    }
-}
-
-/// `ids` (None: every item) added to what waits for a kind's cards; past
-/// `ITEMS_NAMED`, every card of the kind.
-pub(crate) fn gather(waiting: &mut Option<BTreeSet<String>>, ids: Option<&[String]>) {
-    match (waiting.as_mut(), ids) {
-        (Some(named), Some(ids)) => {
-            named.extend(ids.iter().cloned());
-            if named.len() > ITEMS_NAMED {
-                *waiting = None;
-            }
-        }
-        _ => *waiting = None,
-    }
-}
-
-/// The word the cards read (`items_changed`): the items' names as a JSON
-/// list; `[]` for every card of the kind.
-pub(crate) fn items_word(ids: Option<&BTreeSet<String>>) -> String {
-    serde_json::to_string(&ids.map(|named| named.iter().collect::<Vec<_>>()).unwrap_or_default()).unwrap_or_else(|_| "[]".to_string())
-}
-
 fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kind) {
     match kind {
         Kind::Persons => sioul.as_mut().persons_changed(),
@@ -216,144 +157,41 @@ fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kin
         Kind::Rules => sioul.as_mut().rules_changed(),
         // The clients' view adds its signal here.
         Kind::Clients => {}
-        Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts | Kind::Mail | Kind::Drafts => {}
-        Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings => {}
+        Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts => {}
     }
 }
 
-/// The kinds whose views in the window are made again by their writers
-/// there, never by their word: the accounts and every other setting (the
-/// Settings page, `change_setting`), mail and drafts (the mail's own jobs,
-/// and a draft saved as it is typed must make nothing again). Said by
-/// another program or another device, they reach their views through `arrived`.
-pub(crate) fn made_by_their_writers(kind: Kind) -> bool {
-    matches!(kind, Kind::Accounts | Kind::Mail | Kind::Drafts) || kind.of_settings()
-}
-
-/// The kinds a setting's change may say (`changes::config_kinds`): when they
-/// come from elsewhere, the pages showing settings read them again
-/// (`config_changed`), beside what `remade` makes again.
-pub(crate) fn told_as_settings(kind: Kind) -> bool {
-    kind.of_settings() || matches!(kind, Kind::Accounts | Kind::Sites | Kind::Topics | Kind::Agendas | Kind::Mail)
-}
-
-/// What settings changed elsewhere need beyond the Rust-made views, on the
-/// window's thread: the time's mode read again for the hours (what the time
-/// is for now, what the Porch asks), the reading's and the tags' looks for
-/// the looks, the device's kind for the devices; and the pages showing
-/// settings read them again (`config_changed`).
-fn settings_arrived(qt: &QtThread, kinds: &BTreeSet<Kind>) {
-    let told: Vec<Kind> = kinds.iter().copied().filter(|kind| told_as_settings(*kind)).collect();
-    if told.is_empty() {
-        return;
-    }
-    if told.contains(&Kind::Devices) {
-        crate::devicekind::name_in_words();
-    }
-    let _ = qt.queue(move |mut sioul| {
-        for kind in told {
-            match kind {
-                Kind::Hours => sioul.as_mut().set_mode(cxx_qt_lib::QString::from(&crate::backend::mode_json())),
-                Kind::Looks => {
-                    sioul.as_mut().set_reading(cxx_qt_lib::QString::from(&crate::backend::reading_json()));
-                    sioul.as_mut().set_tag_looks(cxx_qt_lib::QString::from(&crate::backend::tag_looks_json()));
-                }
-                Kind::Devices => sioul.as_mut().set_device_kind(cxx_qt_lib::QString::from(crate::devicekind::kind().word())),
-                _ => {}
-            }
-            sioul.as_mut().config_changed(cxx_qt_lib::QString::from(kind.id()));
-        }
-    });
-}
-
-/// The kinds a store of the sharing holds (`sioul_sync::share`'s names);
-/// one this table does not know is said, and makes every view again: never
-/// nothing (the sharing's own test walks every store, `every_kind_from_every_source_reaches_a_view`).
+/// The kinds a store of the sharing holds (`sioul_sync::share`'s names).
 pub(crate) fn kinds_of(store: &str) -> Vec<Kind> {
-    known_kinds_of(store).unwrap_or_else(|| {
-        eprintln!("sioul: the sharing wrote {store}, which no view is known to show: every view is made again");
-        Kind::ALL.to_vec()
-    })
-}
-
-/// The kinds a store of the sharing holds, every store named: None for a
-/// store this table does not know. An empty list is a store no view made
-/// in Rust or told by a kind shows: its pages read it again on `shared_in`.
-pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
-    use sioul_sync::share;
-    Some(match store {
-        share::PERSONS => vec![Kind::Persons],
-        // The settings, whichever changed: what each agenda is, the accounts, the sites, the
-        // topics, the hours, the looks, the language, the devices, mail's and the others.
-        "config/config.toml" => vec![Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics, Kind::Hours, Kind::Looks, Kind::Language, Kind::Devices, Kind::Mail, Kind::Settings],
-        // Who is known, blocked, safe, neutral or restricted: the Porch and the mailbox judge again.
-        "config/known-senders.txt" | "config/blocked-senders.txt" | "config/safe-senders.txt" | "config/neutral-senders.txt" | "config/restricted-senders.txt" => vec![Kind::Mail],
+    match store {
+        sioul_sync::share::PERSONS => vec![Kind::Persons],
+        // The settings: what each agenda is, the accounts, the sites.
+        "config/config.toml" => vec![Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics],
         // Your word on mail's topics, as your other devices said it.
-        share::TOPICS | share::TOPICS_TABLE => vec![Kind::Topics],
+        sioul_sync::share::TOPICS | sioul_sync::share::TOPICS_TABLE => vec![Kind::Topics],
         "data/links.toml" => vec![Kind::Links],
         "notes/sioul-cases.toml" | "notes/sioul-projects.toml" => vec![Kind::Projects],
         // Drafts, invoices, their lives and journals; the client profiles.
         // The invoices' folder holds drafts and records alike: both are said when it arrives.
         "data/invoices/" => vec![Kind::Invoices, Kind::Issued],
-        share::CLIENTS => vec![Kind::Invoices],
-        // Clients' files, each whole.
-        share::CLIENT_FILES_STORE => vec![Kind::Clients],
-        // Mail's drafts, written on another device: the mailbox's drafts and the Porch.
-        "data/drafts/" => vec![Kind::Drafts],
+        "notes/sioul-clients.toml" => vec![Kind::Invoices],
         // The supplies' list and every device's movements.
-        share::SUPPLIES | share::SUPPLY_MOVES => vec![Kind::Supplies],
+        sioul_sync::share::SUPPLIES | sioul_sync::share::SUPPLY_MOVES => vec![Kind::Supplies],
         // Your rules and what they did, as your other devices keep them.
-        share::RULES | share::RULES_ACTS => vec![Kind::Rules],
-        "notes/sioul-budgets.toml" | "notes/sioul-bank.toml" | "notes/sioul-contracts.toml" | share::MOVEMENTS | "state/money.toml" => vec![Kind::Money],
+        sioul_sync::share::RULES | sioul_sync::share::RULES_ACTS => vec![Kind::Rules],
+        "notes/sioul-budgets.toml" | "notes/sioul-bank.toml" | "notes/sioul-contracts.toml" | sioul_sync::share::MOVEMENTS => vec![Kind::Money],
         "notes/sioul-papers.toml" | "files/papers/" => vec![Kind::Papers],
-        // The paper letters' list, shared on its own beside the notes folder, their records and their scans.
-        share::LETTERS_LIST | share::LETTERS_RECORDS | share::LETTERS_FILES => vec![Kind::Letters],
+        // The paper letters' list, shared on its own beside the notes folder: its page and the agenda.
+        sioul_sync::share::LETTERS_LIST => vec![Kind::Letters],
         // The notes folder, paper letters and notes' own links in it.
         "files/notes/" => vec![Kind::Notes, Kind::Letters, Kind::Links],
         // This device's own calendars and address books, as your other devices keep them.
         "data/calendars/local/" | "state/dav/local/" => vec![Kind::Calendars, Kind::Agendas],
         // Who takes a child's meeting and its kind, as your other devices keep them: its card and its stand-ins.
-        share::MEETING_LINES => vec![Kind::Calendars],
+        sioul_sync::share::MEETING_LINES => vec![Kind::Calendars],
         "data/contacts/local/" => vec![Kind::Contacts],
-        // Two cards said not to be the same person: the duplicates the contacts offer.
-        share::APART => vec![Kind::Contacts],
-        // What the Porch keeps of your word, the shielded addresses, the spam filter's table and
-        // every device's word on spam: the Porch and the mailbox judge again.
-        "state/porch.toml" | "state/shield/" | share::SPAM_TABLE | share::SPAM_LABELS | share::SPAM_MOVED | share::SPAM_FLAGGED => vec![Kind::Mail],
-        // Read again by their own pages on `shared_in`, or where they are used (no view made in Rust
-        // shows them): health, time and its reviews, the day's state, do-not-disturb, others' keys,
-        // the notices' words, the phones' calls, messages and texts.
-        "config/dnd-people.toml"
-        | "data/health.toml"
-        | "data/health-days.toml"
-        | "state/health-state.toml"
-        | "state/health-doses.toml"
-        | "state/health-reminders.toml"
-        | "state/health-back.toml"
-        | "data/time/running.toml"
-        | share::OWN_TIME
-        | "data/time/"
-        | "data/reviews/"
-        | "state/today.toml"
-        | "state/quiet.toml"
-        | "state/stopped.toml"
-        | "state/do-not-disturb.toml"
-        | "data/pgp/others/"
-        | "data/pgp/cards/"
-        | share::NOTICES
-        | share::CALLS_LOG
-        | share::CALLS_SEEN
-        | share::PHONE_MESSAGES_LOG
-        | share::PHONE_MESSAGES_SEEN
-        | share::PHONE_MESSAGES_LIVE
-        | share::PHONE_MESSAGES_ASK
-        | share::PHONE_MESSAGES_OUTCOME
-        | share::TEXTS_LOG
-        | share::TEXTS_SEND
-        | share::TEXTS_OUTCOME
-        | share::TEXTS_MARKS => Vec::new(),
-        _ => return None,
-    })
+        _ => Vec::new(),
+    }
 }
 
 /// What the Rust-made views need when these kinds came from elsewhere.
@@ -370,15 +208,12 @@ pub(crate) struct Remade {
 pub(crate) fn remade(kinds: &BTreeSet<Kind>) -> Remade {
     let any = |of: &[Kind]| of.iter().any(|k| kinds.contains(k));
     Remade {
-        // The hours and any other setting: as the window's own Settings page makes them again (`change_setting`).
-        pim: any(&[Kind::Calendars, Kind::Contacts, Kind::Agendas, Kind::Hours, Kind::Settings]),
-        // The Porch says the declarations and the invoices not paid yet; it makes the mailbox and its drafts in the same look.
-        // What each device is for decides what reaches it now.
-        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued, Kind::Mail, Kind::Drafts, Kind::Hours, Kind::Devices, Kind::Settings]),
+        pim: any(&[Kind::Calendars, Kind::Contacts, Kind::Agendas]),
+        // The Porch says the declarations and the invoices not paid yet.
+        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued]),
         // Contacts too: an office's card says the hours its tasks follow (`opening`).
         // Supplies: another device's movements may make a supply low, its task to resupply due (`supplies::upkeep`).
-        // The hours: the plan fills them by kind.
-        work: any(&[Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Links, Kind::Projects, Kind::Supplies, Kind::Hours, Kind::Settings]),
+        work: any(&[Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Links, Kind::Projects, Kind::Supplies]),
     }
 }
 
@@ -484,79 +319,16 @@ fn settle(qt: &QtThread, shared: &Arc<Shared>, kind: Kind) {
     });
 }
 
-/// What came of one kind from elsewhere: the items named (`Some(empty)`:
-/// none named; None: not known, so every card of the kind reads again), and
-/// whether only their cards show it (a box of a task's notes ticked by an
-/// agent, `changes::said_item`): then no view of the kind is made again.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Came {
-    pub ids: Option<BTreeSet<String>>,
-    pub cards_only: bool,
-}
-
-impl Came {
-    /// The kind alone, no item named (another program's word without names).
-    pub(crate) fn kind() -> Came {
-        Came { ids: Some(BTreeSet::new()), cards_only: false }
-    }
-
-    /// The kind, its items not known (the sharing, an earlier version put back): every card of the kind reads again.
-    pub(crate) fn unknown() -> Came {
-        Came { ids: None, cards_only: false }
-    }
-}
-
-/// What another program said of `kind` since the window last read it, from
-/// its lines beside the stamp (`changes::ids_since`): the items named, and
-/// whether only their cards show it (every line said so). No line: the kind
-/// alone; lines lost: every card.
-pub(crate) fn came_of(lines: Option<Vec<sioul_core::changes::IdsLine>>) -> Came {
-    match lines {
-        None => Came::unknown(),
-        Some(lines) if lines.is_empty() => Came::kind(),
-        Some(lines) => Came { cards_only: lines.iter().all(|line| line.cards), ids: Some(lines.into_iter().flat_map(|line| line.ids).collect()) },
-    }
-}
-
 /// These kinds came from elsewhere (the sharing, another program): each
 /// said, as its own writer would, and the Rust-made views made again.
 pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>) {
-    arrived_came(qt, shared, &kinds.iter().map(|kind| (*kind, Came::kind())).collect());
-}
-
-/// What came from elsewhere, by kind: each kind said, as its own writer
-/// would, with the items it named (their cards read them again), and the
-/// Rust-made views made again for the kinds whose views show it; a change
-/// for its items' cards alone makes no view again.
-pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<Kind, Came>) {
-    if came.is_empty() {
-        return;
-    }
-    for (kind, what) in came {
-        let ids: Vec<String> = what.ids.iter().flatten().cloned().collect();
-        if what.cards_only {
-            // A box of a task's notes ticked elsewhere: what shows its notes from the plan's read reads them from its file (`work::fresher_notes`).
-            if *kind == Kind::Calendars {
-                sioul_core::timeline::note_written();
-                if let Ok(mut ticked) = shared.ticked.lock() {
-                    for id in &ids {
-                        ticked.insert(id.clone(), sioul_core::timeline::written());
-                    }
-                }
-            }
-            items_heard(qt, shared, *kind, Some(ids.as_slice()));
-            continue;
-        }
-        sioul_core::changes::said_of(*kind, &ids);
-        if what.ids.is_none() {
-            items_heard(qt, shared, *kind, None);
-        }
-    }
-    let kinds: BTreeSet<Kind> = came.iter().filter(|(_, what)| !what.cards_only).map(|(kind, _)| *kind).collect();
     if kinds.is_empty() {
         return;
     }
-    let remade = remade(&kinds);
+    for kind in kinds {
+        sioul_core::changes::said(*kind);
+    }
+    let remade = remade(kinds);
     if remade.work {
         if let Ok(mut cache) = shared.loaded.lock() {
             *cache = None;
@@ -577,15 +349,12 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
     if kinds.contains(&Kind::Rules) || kinds.contains(&Kind::Papers) {
         crate::arrivals::settle(qt, shared);
     }
-    // Settings: the time's mode, the looks, the device's kind, and the pages showing settings.
-    settings_arrived(qt, &kinds);
 }
 
-/// What the sharing wrote here, said by kind, each once; which items it
-/// wrote is not known, so every open card of those kinds reads again.
+/// What the sharing wrote here, said by kind, each once.
 pub(crate) fn arrived_stores(qt: &QtThread, shared: &Arc<Shared>, written: &BTreeSet<String>) {
     let kinds: BTreeSet<Kind> = written.iter().flat_map(|store| kinds_of(store)).collect();
-    arrived_came(qt, shared, &kinds.into_iter().map(|kind| (kind, Came::unknown())).collect());
+    arrived(qt, shared, &kinds);
 }
 
 /// A kind's stamp: its file's time and size (`changes::stamped_in`).
@@ -597,299 +366,30 @@ pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
     now.iter().filter(|(kind, stamp)| before.get(kind) != Some(stamp)).map(|(kind, _)| *kind).collect()
 }
 
-/// Every stamp of the folder by its name (`changes::listed_in`): the kinds' and the agents' journal's.
-type Listed = BTreeMap<String, (std::time::SystemTime, u64)>;
-
-/// The names whose stamp changed between two looks.
-pub(crate) fn names_changed(before: &Listed, now: &Listed) -> BTreeSet<String> {
-    now.iter().filter(|(name, stamp)| before.get(*name) != Some(stamp)).map(|(name, _)| name.clone()).collect()
-}
-
-/// What another program said since the last look, from the stamps that
-/// moved (`changed`): each kind with the items its lines name
-/// (`changes::ids_since`, read from `offsets`, which move on).
-pub(crate) fn came_from_stamps(dir: &std::path::Path, changed: &BTreeSet<String>, offsets: &mut BTreeMap<Kind, u64>) -> BTreeMap<Kind, Came> {
-    Kind::ALL
-        .into_iter()
-        .filter(|kind| changed.contains(kind.id()))
-        .map(|kind| {
-            let offset = offsets.get(&kind).copied().unwrap_or(0);
-            let (lines, next) = sioul_core::changes::ids_since(dir, kind, offset);
-            offsets.insert(kind, next);
-            (kind, came_of(lines))
-        })
-        .collect()
-}
-
-/// Folders of the notes watched at most: past it, the notes are not watched
-/// (a notes folder that big shows another program's changes when its view
-/// is next read, as before), and the log says so once.
-pub(crate) const MOST_FOLDERS: usize = 4096;
-
-/// A folder watched for other programs' changes: the kind its files hold,
-/// the folder their names are taken from (the notes' root: a note is named
-/// by its path there; a calendar's or an address book's item by its file's
-/// whole path), and its files as last seen (their time and size).
-#[derive(Debug, Clone)]
-pub(crate) struct Seen {
-    pub kind: Kind,
-    pub root: Option<std::path::PathBuf>,
-    pub files: BTreeMap<String, (std::time::SystemTime, u64)>,
-}
-
-/// Files changed on the disk by another program (an editor on a note, a
-/// drive's app syncing the notes, a tool writing a calendar's folder):
-/// this device's plain folders of the notes, calendars and address books,
-/// watched by the stamps' watcher (`Told`), each folder told of a change
-/// compared with what was seen of it. What changed waits one look, so that
-/// what Sioul's own writers said meanwhile (here, or another program's
-/// stamps) is never said twice (`said_here`).
-#[derive(Debug, Default)]
-pub(crate) struct Disk {
-    pub folders: BTreeMap<std::path::PathBuf, Seen>,
-    /// Changes found and not said yet, by kind: their items' names, and
-    /// when the watch was told of the first (ms).
-    pub pending: BTreeMap<Kind, (BTreeSet<String>, i64)>,
-}
-
-/// A folder's files and the folders in it, as the disk holds them now: hidden
-/// names and files half written (`.new`, `.tmp`) left out.
-fn listed_folder(dir: &std::path::Path) -> (BTreeMap<String, (std::time::SystemTime, u64)>, Vec<std::path::PathBuf>) {
-    use crate::files::Probe as _;
-    let (mut files, mut folders) = (BTreeMap::new(), Vec::new());
-    let Ok(entries) = crate::files::read_dir(dir) else { return (files, folders) };
-    for entry in entries.filter_map(Result::ok) {
-        let Some(name) = entry.file_name().to_str().map(str::to_string) else { continue };
-        if name.starts_with('.') || name.ends_with(".new") || name.ends_with(".tmp") {
-            continue;
-        }
-        let path = entry.path();
-        if path.present_dir() {
-            folders.push(path);
-        } else if let Ok(meta) = entry.metadata()
-            && let Ok(time) = meta.modified()
-        {
-            files.insert(name, (time, meta.len()));
-        }
-    }
-    (files, folders)
-}
-
-/// What another program's files are named by, for the cards (`changes::said_of`'s names):
-/// a note by its path in the notes, `/` between folders; an item by its file's path and its UID.
-fn disk_ids(seen: &Seen, dir: &std::path::Path, name: &str) -> Vec<String> {
-    let path = dir.join(name);
-    match (&seen.root, seen.kind) {
-        (Some(root), Kind::Notes) => path.strip_prefix(root).map(|rel| vec![rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")]).unwrap_or_default(),
-        _ => {
-            let text = crate::files::read_to_string(&path).ok();
-            sioul_core::vdir::item_ids(&path, text.as_deref())
-        }
-    }
-}
-
-impl Disk {
-    /// The folders to watch: the notes' root and every folder below it but
-    /// hidden ones, at most `MOST_FOLDERS`; each calendar's and address
-    /// book's folder of this device; a sealed folder never (only Sioul writes
-    /// there, and says so). Each listed once, as it is now: what is there is
-    /// not news. On Linux and Android alone (inotify): on Windows a folder
-    /// watched cannot be renamed or moved while Sioul runs, and each look
-    /// opens every file of a folder told; macOS tells of nothing. There,
-    /// another program's files show when their view is next read, as before.
-    pub(crate) fn plan(notes: Option<std::path::PathBuf>, collections: Vec<(Kind, std::path::PathBuf)>) -> Disk {
-        let mut disk = Disk::default();
-        if !cfg!(any(target_os = "linux", target_os = "android")) {
-            return disk;
-        }
-        let plain = |dir: &std::path::Path| !crate::files::is_sealed(dir);
-        if let Some(root) = notes.filter(|root| plain(root.as_path())) {
-            let mut todo = vec![root.clone()];
-            while let Some(dir) = todo.pop() {
-                if disk.folders.len() >= MOST_FOLDERS {
-                    eprintln!("sioul: more than {MOST_FOLDERS} folders of notes: another program's changes to them show when their view is next read");
-                    disk.folders.retain(|_, seen| seen.kind != Kind::Notes);
-                    break;
-                }
-                let (files, below) = listed_folder(&dir);
-                todo.extend(below);
-                disk.folders.insert(dir, Seen { kind: Kind::Notes, root: Some(root.clone()), files });
-            }
-        }
-        for (kind, dir) in collections.into_iter().filter(|(_, dir)| plain(dir.as_path())) {
-            let (files, _) = listed_folder(&dir);
-            disk.folders.insert(dir, Seen { kind, root: None, files });
-        }
-        disk
-    }
-
-    /// The folders watched.
-    pub(crate) fn places(&self) -> BTreeSet<std::path::PathBuf> {
-        self.folders.keys().cloned().collect()
-    }
-
-    /// The changes found a look ago or more (their watch told before
-    /// `now - LOOK_MS`), taken: Sioul's own writers' words have come meanwhile.
-    pub(crate) fn take_due(&mut self, now: i64) -> BTreeMap<Kind, (BTreeSet<String>, i64)> {
-        let due: Vec<Kind> = self.pending.iter().filter(|(_, (_, woke))| *woke <= now - LOOK_MS).map(|(kind, _)| *kind).collect();
-        due.into_iter().filter_map(|kind| Some((kind, self.pending.remove(&kind)?))).collect()
-    }
-
-    /// The folders told of a change (`all`: every folder), each compared with
-    /// what was seen of it: a file made, written or taken out is pending for
-    /// its kind, named; a notes folder made below is watched from now on,
-    /// its files pending; one gone is let go. `woke`: when the watch was told (ms).
-    pub(crate) fn told(&mut self, folders: &BTreeSet<std::path::PathBuf>, all: bool, woke: i64) {
-        let looked: Vec<std::path::PathBuf> = if all { self.folders.keys().cloned().collect() } else { folders.iter().filter(|dir| self.folders.contains_key(*dir)).cloned().collect() };
-        let mut todo = looked;
-        while let Some(dir) = todo.pop() {
-            let Some(seen) = self.folders.get(&dir).cloned() else { continue };
-            let (now, below) = listed_folder(&dir);
-            let changed: Vec<&String> = now.iter().filter(|(name, stamp)| seen.files.get(*name) != Some(stamp)).map(|(name, _)| name).chain(seen.files.keys().filter(|name| !now.contains_key(*name))).collect();
-            if !changed.is_empty() {
-                let entry = self.pending.entry(seen.kind).or_insert_with(|| (BTreeSet::new(), woke));
-                for name in changed {
-                    entry.0.extend(disk_ids(&seen, &dir, name));
-                }
-            }
-            if let Some(kept) = self.folders.get_mut(&dir) {
-                kept.files = now;
-            }
-            if seen.kind == Kind::Notes {
-                // Folders gone below (moved, removed): let go, and every folder under them; their notes are gone.
-                let gone: Vec<std::path::PathBuf> = self.folders.keys().filter(|folder| folder.parent() == Some(dir.as_path()) && !below.contains(*folder)).cloned().collect();
-                for folder in gone {
-                    let under: Vec<(std::path::PathBuf, Seen)> = self.folders.iter().filter(|(kept, _)| kept.starts_with(&folder)).map(|(kept, seen)| (kept.clone(), seen.clone())).collect();
-                    let entry = self.pending.entry(Kind::Notes).or_insert_with(|| (BTreeSet::new(), woke));
-                    for (kept, was) in &under {
-                        for name in was.files.keys() {
-                            entry.0.extend(disk_ids(was, kept, name));
-                        }
-                        // A folder alone, its name: the list of notes changed all the same.
-                        entry.0.extend(kept.strip_prefix(seen.root.as_deref().unwrap_or(kept.as_path())).ok().map(|rel| rel.to_string_lossy().replace('\\', "/")).filter(|rel| !rel.is_empty()));
-                    }
-                    self.folders.retain(|kept, _| !kept.starts_with(&folder));
-                }
-                let made: Vec<std::path::PathBuf> = below.into_iter().filter(|folder| !self.folders.contains_key(folder)).collect();
-                for folder in made {
-                    if self.folders.len() >= MOST_FOLDERS {
-                        break;
-                    }
-                    // A folder made below (or moved in): its files are new, read at once.
-                    self.folders.insert(folder.clone(), Seen { kind: Kind::Notes, root: seen.root.clone(), files: BTreeMap::new() });
-                    todo.push(folder);
-                }
-            }
-        }
-    }
-}
-
-/// A look's least time apart (`watch`): a change found on the disk is said a look later.
-pub(crate) const LOOK_MS: i64 = 1000;
-
-/// Names told to the cards this long ago or less are Sioul's own (`said_here`).
-const SAID_HERE_MS: i64 = 10_000;
-
-/// Names told to their cards (`items_heard`), kept a few seconds with when
-/// (ms): the disk's watcher leaves out what Sioul's own writers said.
-pub(crate) type SaidHere = BTreeMap<String, i64>;
-
-/// `ids` told now, kept for the disk's watcher; the old ones dropped once many.
-fn keep_said(shared: &Shared, ids: &[String]) {
-    let Ok(mut here) = shared.said_here.lock() else { return };
-    let now = now_ms();
-    for id in ids {
-        here.insert(id.clone(), now);
-    }
-    if here.len() > 4 * ITEMS_NAMED * 16 {
-        here.retain(|_, at| now - *at < SAID_HERE_MS);
-    }
-}
-
-/// Another program's files changed on the disk, said once a look went by
-/// (`Disk::take_due`): the names Sioul's own writers told around that time
-/// left out (`said_here`: the window's writes, another program's stamps);
-/// the items' cards told; the Rust-made views made again for their kinds
-/// unless one was asked after the watch was told (`still_due`: the sharing's
-/// own arrival, say, made them again already).
-pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Kind, (BTreeSet<String>, i64)>) {
-    let here: SaidHere = shared.said_here.lock().map(|said| said.clone()).unwrap_or_default();
-    let mut remake = Remade::default();
-    for (kind, (ids, woke)) in due {
-        let ids = others_only(ids, &here, woke);
-        if ids.is_empty() {
-            continue;
-        }
-        items_heard(qt, shared, kind, Some(ids.as_slice()));
-        let need = still_due(&[kind].into_iter().collect(), woke, shared.asked.pim.load(Ordering::Acquire), shared.asked.work.load(Ordering::Acquire));
-        remake.pim |= need.pim;
-        remake.work |= need.work;
-    }
-    if remake.work {
-        if let Ok(mut cache) = shared.loaded.lock() {
-            *cache = None;
-        }
-        crate::work::show_work(qt, shared);
-    }
-    if remake.pim {
-        crate::pim::show_pim(qt, shared);
-    }
-}
-
-/// The names among `ids` that Sioul's own writers did not tell around
-/// `woke` (ms, when the watch was told): another program's alone. A name
-/// Sioul told well before (two looks) and changed again since is another's.
-pub(crate) fn others_only(ids: BTreeSet<String>, here: &SaidHere, woke: i64) -> Vec<String> {
-    ids.into_iter().filter(|id| here.get(id).is_none_or(|at| *at < woke - 2 * LOOK_MS)).collect()
-}
-
-/// The folders the disk's watcher watches now: the notes' root (from the
-/// settings) and this device's calendars and address books.
-fn disk_now() -> Disk {
-    let collections = [(Kind::Calendars, sioul_core::vdir::Kind::Calendars), (Kind::Contacts, sioul_core::vdir::Kind::Contacts)]
-        .into_iter()
-        .flat_map(|(kind, of)| sioul_core::vdir::every_collection(of).into_iter().map(move |c| (kind, c.dir)))
-        .collect();
-    Disk::plan(crate::backend::load_config().notes_root_path(), collections)
-}
-
 /// While the window shows, the stamps another program leaves (the command
-/// line, `sioul mcp`) looked at: a kind stamped again arrived, with the
-/// items its lines name, and the agents' journal moved is read for Undo
-/// (`agents::Journal`). Those of before the window started are not news.
-/// Where the system tells of changes in their folder (`share::Told`:
-/// inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where its
-/// changes are written, `files::change_places`; a folder not made yet, from
-/// the nearest one above it, `changes::watch_places`), looked at when told,
-/// and once a minute whatever; elsewhere, every second as before. Hidden,
-/// every watch let go and nothing read until the window shows again (a
-/// phone's Sioul put away: `share::wait_shown`), so that the window shown
-/// again looks at once. On a phone too: a program reaching its files (an
-/// agent over USB, the background service's steps) leaves the same stamps.
+/// line, `sioul mcp`) looked at: a kind stamped again arrived. Those of
+/// before the window started are not news. Where the system tells of
+/// changes in their folder (`share::Told`: inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where
+/// its changes are written, `files::change_places`; a folder not made yet,
+/// from the nearest one above it, `changes::watch_places`), looked at when
+/// told, and once a minute whatever; elsewhere, every second as before. Hidden, every watch let go, a second's wait and nothing read, so
+/// that the window shown again looks within a second. A phone has no other
+/// program writing Sioul's files.
 pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
+    if cfg!(target_os = "android") {
+        return;
+    }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("changes-watch", move || {
         let dir = sioul_core::changes::stamps_dir();
-        let mut before = sioul_core::changes::listed_in(&dir);
-        // What other programs named before this window started is not news: its views read afresh.
-        sioul_core::changes::ids_start(&dir);
-        let mut offsets: BTreeMap<Kind, u64> = BTreeMap::new();
-        // What an AI agent changed: said with Undo, what it changed while the window was closed first.
-        let mut journal = crate::agents::Journal::open(&qt, &shared);
+        let mut before = sioul_core::changes::stamped_in(&dir);
         let mut told = crate::share::Told::new();
         let mut watched = false;
         let mut looked = std::time::Instant::now();
-        // Files changed on the disk by another program: the folders, planned at the first
-        // look (and again when the agendas, the address books or the settings change), only where
-        // the system tells of changes; looked at again whole once shown again.
-        let mut disk = Disk::default();
-        let (mut planned, mut away) = (false, false);
         loop {
             if let Some(told) = told.as_mut().filter(|_| watched) {
-                // A change found on the disk is said a look later: then a second at most.
-                told.wait(if disk.pending.is_empty() { std::time::Duration::from_secs(60) } else { std::time::Duration::from_millis(LOOK_MS.unsigned_abs()) });
+                told.wait(std::time::Duration::from_secs(60));
             }
-            let woke = now_ms();
             // Never two looks within a second (other sealed files share the folders watched).
             std::thread::sleep(std::time::Duration::from_secs(1).saturating_sub(looked.elapsed()));
             looked = std::time::Instant::now();
@@ -899,46 +399,18 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                     told.let_go();
                 }
                 watched = false;
-                away = true;
-                // Nothing read until shown again: no look on a clock while away.
-                crate::share::wait_shown(std::time::Duration::from_secs(3600));
                 continue;
-            }
-            if told.is_some() && !planned {
-                disk = disk_now();
-                planned = true;
             }
             // Watched before the look: a stamp written after it is told. A
             // folder not made yet, from the nearest one above it (`watch_places`).
             if let Some(told) = told.as_mut() {
                 let places = sioul_core::changes::watch_places(&dir);
-                let mut all = places.clone();
-                all.extend(disk.places());
-                told.watch(&all);
-                // A folder of the disk's not watched (the system's limit) makes no look on a clock.
-                watched = !places.is_empty() && places.iter().all(|place| told.watches(place));
-                let heard = told.take_told();
-                // Shown again: what changed while away, every folder looked at.
-                disk.told(&heard.folders, heard.all || std::mem::take(&mut away), woke);
+                watched = !places.is_empty() && told.watch(&places);
             }
-            let now = sioul_core::changes::listed_in(&dir);
-            let changed = names_changed(&before, &now);
+            let now = sioul_core::changes::stamped_in(&dir);
+            let kinds = stamps_changed(&before, &now);
             before = now;
-            if !changed.is_empty() {
-                let came = came_from_stamps(&dir, &changed, &mut offsets);
-                // A calendar or an address book made or taken out, the notes' folder moved: planned again.
-                if came.keys().any(|kind| matches!(kind, Kind::Agendas | Kind::Contacts | Kind::Settings)) {
-                    planned = false;
-                }
-                arrived_came(&qt, &shared, &came);
-                if changed.contains(sioul_core::changes::JOURNAL) {
-                    journal.heard(&qt, &shared);
-                }
-            }
-            let due = disk.take_due(now_ms());
-            if !due.is_empty() {
-                disk_arrived(&qt, &shared, due);
-            }
+            arrived(&qt, &shared, &kinds);
         }
     });
 }
@@ -969,8 +441,7 @@ mod tests {
     fn what_another_device_brought_is_said_by_kind() {
         let written: BTreeSet<String> = ["data/persons.toml", "config/config.toml", "data/health.toml", "notes/sioul-bank.toml", "files/papers/"].into_iter().map(String::from).collect();
         let kinds: BTreeSet<Kind> = written.iter().flat_map(|s| kinds_of(s)).collect();
-        let settings = [Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics, Kind::Hours, Kind::Looks, Kind::Language, Kind::Devices, Kind::Mail, Kind::Settings];
-        assert_eq!(kinds, [Kind::Persons, Kind::Papers, Kind::Money].into_iter().chain(settings).collect());
+        assert_eq!(kinds, [Kind::Persons, Kind::Agendas, Kind::Papers, Kind::Money, Kind::Sites, Kind::Accounts, Kind::Topics].into_iter().collect());
         assert_eq!(kinds_of(sioul_sync::share::TOPICS), [Kind::Topics], "your word on topics, from another device");
         assert_eq!(kinds_of("state/today.toml"), []);
         assert!(kinds_of("data/calendars/local/").contains(&Kind::Calendars));
@@ -990,11 +461,11 @@ mod tests {
     fn each_kind_reaches_its_views() {
         for kind in Kind::ALL {
             let h = heard(kind);
-            let rust_made = matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes) || made_by_their_writers(kind);
+            let rust_made = matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts);
             assert_eq!(h.signal, !rust_made, "{kind:?}");
             let alone: BTreeSet<Kind> = [kind].into_iter().collect();
             let r = remade(&alone);
-            assert!(h.signal || r.pim || r.views || r.work || told_as_settings(kind), "{kind:?} reaches no view when it comes from elsewhere");
+            assert!(h.signal || r.pim || r.views || r.work, "{kind:?} reaches no view when it comes from elsewhere");
         }
         assert!(heard(Kind::Papers).agenda && heard(Kind::Money).agenda && heard(Kind::Persons).agenda, "dates and names in the agenda");
         // The tie index reads these beside what the pages read: made again when they change.
@@ -1056,359 +527,26 @@ mod tests {
     /// Every kind, from every source, reaches a view: said in the window
     /// (its signal, the agenda, or the settle), from another program or
     /// device (`arrived`: its signal, and the Rust-made views by `remade`).
-    /// A new kind that reaches nothing fails here. The kinds whose window
-    /// writers make their views themselves (`made_by_their_writers`: the
-    /// accounts, mail, drafts) reach no view when said in the window, and
-    /// every other source reaches theirs.
-    ///
-    /// Every store the sharing keeps, in both layouts of the lists and with
-    /// every part on, is named in its table (`known_kinds_of`): a new store
-    /// fails here until it says which kinds it holds, or that its pages read
-    /// it again themselves (the table had a silent default before 13
-    /// December 2026: the drafts and the senders' lists told no view).
+    /// A new kind that reaches nothing fails here. Accounts alone reach no
+    /// view when said in the window: their settings page makes the views again
+    /// itself (the next step of docs/client.md, "Every view shows a change at once").
     #[test]
     fn every_kind_from_every_source_reaches_a_view() {
         for kind in Kind::ALL {
             let h = heard(kind);
             let in_window = h.signal || h.agenda || settled(kind);
-            assert!(in_window || made_by_their_writers(kind), "{kind:?} said in the window reaches no view");
+            assert!(in_window || kind == Kind::Accounts, "{kind:?} said in the window reaches no view");
             let alone: BTreeSet<Kind> = [kind].into_iter().collect();
             let r = remade(&alone);
-            assert!(h.signal || r.pim || r.views || r.work || told_as_settings(kind), "{kind:?} from another program or device reaches no view");
+            assert!(h.signal || r.pim || r.views || r.work, "{kind:?} from another program or device reaches no view");
             // The settle covers exactly the kinds that signal nothing in the window.
-            assert_eq!(settled(kind), !h.signal && !h.agenda && !made_by_their_writers(kind), "{kind:?}");
+            assert_eq!(settled(kind), !h.signal && !h.agenda && kind != Kind::Accounts, "{kind:?}");
         }
         // Every list the sharing keeps says a kind when another device wrote it: none falls to nothing.
         for store in sioul_sync::share::LISTS {
             assert!(!kinds_of(store).is_empty(), "{store}: the sharing wrote it and no view hears");
         }
         assert_eq!(kinds_of(sioul_sync::share::LETTERS_LIST), [Kind::Letters], "letters from another device reach their page");
-        // Every store of both layouts, every part on: named.
-        let roots = sioul_sync::share::Roots { config: "config".into(), data: "data".into(), state: "state".into() };
-        let config = sioul_core::config::Config { notes_root: Some("notes".into()), ..Default::default() };
-        let moved = sioul_core::config::Config { storage: sioul_core::storage::Storage { moved: 1, from: "notes".into(), ..Default::default() }, papers: sioul_core::config::PaperSettings { folder: Some("/papers".into()) }, letters: sioul_core::config::LetterSettings { folder: Some("/letters".into()), inbox: None, ..Default::default() }, ..config.clone() };
-        let mut names: BTreeSet<String> = BTreeSet::new();
-        for layout in [&config, &moved] {
-            names.extend(sioul_sync::share::stores_of(layout, &roots, &|_| true).into_iter().map(|store| store.name));
-        }
-        assert!(names.len() > 40, "the sharing's stores, listed: {names:?}");
-        let unknown: Vec<&String> = names.iter().filter(|name| known_kinds_of(name).is_none()).collect();
-        assert!(unknown.is_empty(), "stores the sharing writes that no view is known to show (name their kinds in `known_kinds_of`): {unknown:?}");
-        assert_eq!(kinds_of("data/drafts/"), [Kind::Drafts], "drafts from another device reach the mailbox");
-        assert_eq!(kinds_of("config/blocked-senders.txt"), [Kind::Mail], "the senders' lists: the Porch judges again");
-        assert_eq!(kinds_of("state/a-store-from-a-later-version/"), Kind::ALL.to_vec(), "a store no table knows: every view, never nothing");
-        writers_say_their_kinds();
-        programs_tell_the_window();
-        cards_hear_their_items();
-    }
-
-    /// The text of the function that starts with `head` in `text` (its first
-    /// line's own indentation closes it), or "" when there is none.
-    fn body_of(text: &str, head: &str) -> String {
-        let Some(at) = text.find(head) else { return String::new() };
-        let line = text[..at].rfind('\n').map_or(0, |n| n + 1);
-        let indent: String = text[line..at].chars().take_while(|c| c.is_whitespace()).collect();
-        let end = text[at..].find(&format!("\n{indent}}}\n")).map_or(text.len(), |end| at + end);
-        text[at..end].to_string()
-    }
-
-    /// The guard's writers (live refresh, 13 December 2026): every kind has
-    /// its doors, the one place each of its stores is written through, and
-    /// each door says its kind once written. A new kind fails until its door
-    /// is named here; a door that stops saying its kind fails; the settings'
-    /// kinds are said by the configuration's one writer for the keys that
-    /// changed (`changes::config_kinds`). The raw writers around the vdir's
-    /// doors are guarded by `agenda::tests::no_writer_of_an_event_goes_around_the_rule`.
-    fn writers_say_their_kinds() {
-        let core = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sioul-core/src");
-        let source = |file: &str| std::fs::read_to_string(core.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
-        let doors: &[(Kind, &str, &str)] = &[
-            (Kind::Persons, "persons.rs", "pub fn save("),
-            (Kind::Agendas, "vdir.rs", "fn collection_said("),
-            (Kind::Calendars, "vdir.rs", "fn counted_as("),
-            (Kind::Contacts, "vdir.rs", "fn counted_as("),
-            (Kind::Papers, "papers.rs", "pub fn save("),
-            (Kind::Letters, "letters.rs", "pub fn save("),
-            (Kind::Money, "budget.rs", "fn write_ledger("),
-            (Kind::Money, "bank.rs", "pub fn save("),
-            (Kind::Money, "contracts.rs", "pub fn save("),
-            (Kind::Notes, "notes.rs", "pub fn write("),
-            (Kind::Links, "links.rs", "pub fn save("),
-            (Kind::Projects, "projects.rs", "fn write_doc("),
-            (Kind::Topics, "topics/labels.rs", "pub fn append("),
-            (Kind::Invoices, "invoice/mod.rs", "pub fn save_draft("),
-            (Kind::Issued, "invoice/series.rs", "pub fn save("),
-            (Kind::Supplies, "supplies.rs", "pub fn change("),
-            (Kind::Rules, "wiring/store.rs", "pub fn change<R>("),
-            (Kind::Clients, "clients/record.rs", "pub fn change("),
-            (Kind::Mail, "maildir.rs", "pub fn store("),
-            (Kind::Mail, "maildir.rs", "pub fn set_flags("),
-            (Kind::Mail, "maildir.rs", "pub fn move_into("),
-            (Kind::Drafts, "compose.rs", "pub fn save("),
-            (Kind::Drafts, "compose.rs", "pub fn discard("),
-        ];
-        for &(kind, file, head) in doors {
-            let body = body_of(&source(file), head);
-            assert!(!body.is_empty(), "{file}: no {head}");
-            assert!(body.contains("changes::said") && body.contains(&format!("Kind::{kind:?}")), "{file} {head} writes {kind:?} and says it not");
-        }
-        // The configuration's one writer says the kinds of what changed; every settings' kind is one a key says.
-        let config = body_of(&source("config.rs"), "pub(crate) fn write_document(");
-        assert!(config.contains("changed_kinds(") && config.contains("crate::changes::said(kind)"), "the configuration's writer says what changed");
-        let keyed: BTreeSet<Kind> = ["account", "site", "topic", "agenda", "window", "theme", "language", "device", "mail", "a-key-of-a-later-version"].iter().flat_map(|key| sioul_core::changes::config_kinds(key).iter().copied()).collect();
-        for kind in Kind::ALL {
-            let door = doors.iter().any(|(of, _, _)| *of == kind) || keyed.contains(&kind);
-            assert!(door, "{kind:?}: name its door (the place that writes it and says it) in this table");
-        }
-    }
-
-    /// Every program that writes Sioul's files tells the window: the window
-    /// listens (`changes::listen`), a program without one stamps
-    /// (`changes::stamp_for_the_window`): the command line and `sioul mcp`,
-    /// and a phone's background service. A new program fails until placed.
-    fn programs_tell_the_window() {
-        let crates = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap_or_default();
-        let mut mains: Vec<std::path::PathBuf> = Vec::new();
-        for entry in std::fs::read_dir(&crates).unwrap().flatten() {
-            let src = entry.path().join("src");
-            mains.push(src.join("main.rs"));
-            if let Ok(bins) = std::fs::read_dir(src.join("bin")) {
-                mains.extend(bins.flatten().map(|bin| bin.path()));
-            }
-        }
-        mains.retain(|path| std::fs::metadata(path).is_ok());
-        let named: Vec<String> = mains.iter().map(|path| path.strip_prefix(&crates).unwrap_or(path).to_string_lossy().replace('\\', "/")).collect();
-        let mut sorted = named.clone();
-        sorted.sort();
-        assert_eq!(sorted, ["sioul-app/src/main.rs", "sioul-cli/src/main.rs"], "a new program: say how it tells the window (it listens, or it stamps)");
-        assert!(read(&crates.join("sioul-app/src/main.rs")).contains("sioul_app::run()"), "the window");
-        assert!(read(&crates.join("sioul-app/src/backend.rs")).contains("crate::changes::listen(&self.qt_thread(), &self.shared())"), "the window listens");
-        assert!(read(&crates.join("sioul-cli/src/main.rs")).contains("sioul_core::changes::stamp_for_the_window()"), "the command line and `sioul mcp` stamp");
-        let service = body_of(&read(&crates.join("sioul-app/src/steps.rs")), "pub extern \"C\" fn sioul_steps_in_service(");
-        assert!(service.contains("stamp_for_the_window()"), "a phone's background service stamps");
-    }
-
-    /// The views of items hear their items' word: every kind whose writes name
-    /// their items (`vdir::item_ids`, `notes::write`, a draft's id) has a card
-    /// that reads its item again on `items_changed` for that kind; the pages
-    /// of settings hear `config_changed`.
-    fn cards_hear_their_items() {
-        let qml = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml");
-        let read = |file: &str| std::fs::read_to_string(qml.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
-        for (kind, cards) in [(Kind::Calendars, &["TaskPanel.qml", "EventCard.qml"][..]), (Kind::Contacts, &["ContactsPage.qml"][..]), (Kind::Notes, &["NotesPage.qml"][..])] {
-            for &card in cards {
-                let text = read(card);
-                let heard = text.split("function onItemsChanged(kind, keys)").nth(1).unwrap_or_default();
-                assert!(heard.contains(&format!("\"{}\"", kind.id())), "{card} reads its {kind:?} item again on items_changed");
-            }
-        }
-        assert!(read("SettingsPanel.qml").contains("function onConfigChanged("), "settings changed elsewhere reach their page");
-    }
-
-    /// Live refresh (13 December 2026): what another program said of a kind
-    /// comes with the items its lines name (`came_of`): a write the lists
-    /// show makes the views again and names its items for their cards; a
-    /// tick for its cards alone makes no view again; no line is the kind
-    /// alone; lines lost are every card. Read through the stamps' folder as
-    /// the watcher reads it, a kind whose stamp did not move yet waits for
-    /// it, and its place in the lines moves on.
-    #[test]
-    fn what_another_program_named_reaches_its_cards() {
-        use sioul_core::changes::IdsLine;
-        assert_eq!(came_of(None), Came::unknown());
-        assert_eq!(came_of(Some(Vec::new())), Came::kind());
-        let edit = IdsLine { ids: vec!["/c/t.ics".into(), "t".into()], cards: false };
-        let tick = IdsLine { ids: vec!["u".into()], cards: true };
-        assert_eq!(came_of(Some(vec![tick.clone()])), Came { ids: Some(["u".to_string()].into_iter().collect()), cards_only: true });
-        let both = came_of(Some(vec![edit, tick]));
-        assert!(!both.cards_only, "one write the lists show: the views too");
-        assert_eq!(both.ids.map(|ids| ids.len()), Some(3));
-        let dir = std::env::temp_dir().join(format!("sioul-came-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        sioul_core::changes::note_ids_in(&dir, Kind::Calendars, &["/c/t.ics".into(), "t".into()], false).unwrap();
-        sioul_core::changes::stamp_in(&dir, Kind::Calendars).unwrap();
-        // Named, its stamp not written yet: it waits for it.
-        sioul_core::changes::note_ids_in(&dir, Kind::Contacts, &["/b/c.vcf".into()], false).unwrap();
-        let changed = names_changed(&Listed::new(), &sioul_core::changes::listed_in(&dir));
-        let mut offsets = BTreeMap::new();
-        let came = came_from_stamps(&dir, &changed, &mut offsets);
-        assert_eq!(came.keys().copied().collect::<Vec<_>>(), [Kind::Calendars]);
-        assert!(came[&Kind::Calendars].ids.as_ref().is_some_and(|ids| ids.contains("t") && ids.contains("/c/t.ics")), "{came:?}");
-        assert!(!came[&Kind::Calendars].cards_only);
-        assert!(offsets[&Kind::Calendars] > 0, "its place moved on");
-        assert!(remade(&came.keys().copied().collect()).work, "the tasks made again for an edit the lists show");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Live refresh (13 December 2026): an agent's draft (`draft_message`,
-    /// `draft_reply` save it through `Draft::save`, which says `Drafts`) or
-    /// another program's mail moved (`Mail`) reaches the mailbox, its
-    /// drafts and the Porch (`backend::show` makes them in one look); in the
-    /// window, the mail's own writers make them, and a draft saved as it is
-    /// typed makes nothing again.
-    #[test]
-    fn an_agent_s_draft_reaches_the_mailbox_and_the_porch() {
-        for kind in [Kind::Mail, Kind::Drafts] {
-            assert_eq!(heard(kind), Heard::default(), "{kind:?} in the window: its writers make its views");
-            assert!(made_by_their_writers(kind) && !settled(kind));
-            assert_eq!(remade(&[kind].into_iter().collect()), Remade { pim: false, views: true, work: false }, "{kind:?} from elsewhere: the mailbox and the Porch");
-        }
-        let dir = std::env::temp_dir().join(format!("sioul-draft-stamp-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        sioul_core::changes::note_ids_in(&dir, Kind::Drafts, &["d-1".into()], false).unwrap();
-        sioul_core::changes::stamp_in(&dir, Kind::Drafts).unwrap();
-        let came = came_from_stamps(&dir, &names_changed(&Listed::new(), &sioul_core::changes::listed_in(&dir)), &mut BTreeMap::new());
-        assert_eq!(came.get(&Kind::Drafts), Some(&Came { ids: Some(["d-1".to_string()].into_iter().collect()), cards_only: false }));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Live refresh (13 December 2026): settings have kinds (the hours, the
-    /// looks, the language, the devices, any other setting), said by the
-    /// configuration's one writer for the keys that changed
-    /// (`config::write_document`, `changes::config_kinds`). From another
-    /// program (an agent's `hours`, `edit_config`, `devices`) or device they
-    /// reach the views they shape and the pages showing settings
-    /// (`config_changed`); in the window, the Settings page makes them itself.
-    #[test]
-    fn a_setting_changed_elsewhere_reaches_the_views_showing_it() {
-        let settings = [Kind::Hours, Kind::Looks, Kind::Language, Kind::Devices, Kind::Settings];
-        for kind in settings {
-            assert!(kind.of_settings() && made_by_their_writers(kind) && told_as_settings(kind), "{kind:?}");
-            assert_eq!(heard(kind), Heard::default(), "{kind:?}: the Settings page makes its views itself");
-        }
-        // The hours: what the time is for, the plan, the agenda, the Porch's asks.
-        assert_eq!(remade(&[Kind::Hours].into_iter().collect()), Remade { pim: true, views: true, work: true });
-        // The looks and the language: the window's own values, nothing made in Rust again.
-        assert_eq!(remade(&[Kind::Looks, Kind::Language].into_iter().collect()), Remade::default());
-        assert_eq!(remade(&[Kind::Devices].into_iter().collect()), Remade { pim: false, views: true, work: false });
-        // Every kind a setting may say is told to the pages showing settings.
-        for key in ["account", "site", "topic", "agenda", "window", "theme", "language", "device", "mail", "planning", "a-key-of-a-later-version"] {
-            for kind in sioul_core::changes::config_kinds(key) {
-                assert!(told_as_settings(*kind), "{key}: {kind:?} reaches no page of settings");
-            }
-        }
-        assert!(sioul_core::changes::config_kinds("format").is_empty(), "the settings' format mark shows nowhere");
-        // The window's own writers listen to their own words.
-        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml").join("SettingsPanel.qml")).unwrap();
-        assert!(source.contains("function onConfigChanged("), "Settings' panel reads its rows again when they change elsewhere");
-    }
-
-    /// Live refresh (13 December 2026): a phone's window listens to the
-    /// stamps as a computer's does (it returned at once before: "a phone has
-    /// no other program writing Sioul's files"), so that an agent reaching
-    /// the phone's files over USB, or the background service's steps (a
-    /// process of their own, which now stamp what they write), show while
-    /// Sioul is on the screen. Put away, the watcher waits to be shown again
-    /// (`share::wait_shown`): no look on a clock, and every watch let go.
-    #[test]
-    fn a_phone_listens_to_the_stamps() {
-        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
-        let body = |text: &str, head: &str| text.split(head).nth(1).and_then(|rest| rest.split("\n}\n").next()).map(str::to_string).unwrap_or_default();
-        let watch = body(&source("changes.rs"), "pub(crate) fn watch(");
-        assert!(!watch.is_empty() && !watch.contains("android"), "a phone's window watches the stamps: {watch}");
-        let hidden = watch.split("if !crate::share::window_shown() {").nth(1).and_then(|rest| rest.split("continue;").next()).unwrap_or_default();
-        assert!(hidden.contains("told.let_go()") && hidden.contains("crate::share::wait_shown("), "put away: every watch let go, and no clock but being shown again");
-        let service = body(&source("steps.rs"), "pub extern \"C\" fn sioul_steps_in_service()");
-        assert!(service.contains("sioul_core::changes::stamp_for_the_window()"), "the background service stamps what it writes");
-    }
-
-    /// Live refresh (13 December 2026): files changed on the disk by another
-    /// program (an editor on a note, a drive's app, a tool writing a
-    /// calendar's folder) are seen by the folder the system told of
-    /// (`Disk::told`): the notes and their folders but hidden ones, this
-    /// device's calendars; a note named by its path in the notes, a
-    /// calendar's item by its file and UID; a folder made below watched and
-    /// its notes new, one removed let go and its notes gone; said a look
-    /// later (`take_due`), every folder looked at when the window is shown
-    /// again. Sioul's own writes told around that time are left out (`others_only`).
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    #[test]
-    fn a_file_changed_by_another_program_is_seen_by_its_folder() {
-        let base = std::env::temp_dir().join(format!("sioul-disk-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let (notes, cal) = (base.join("notes"), base.join("cal"));
-        for dir in [notes.join("sub"), notes.join(".hidden"), cal.clone()] {
-            std::fs::create_dir_all(dir).unwrap();
-        }
-        std::fs::write(notes.join("a.md"), "a").unwrap();
-        std::fs::write(notes.join("sub/b.md"), "b").unwrap();
-        std::fs::write(notes.join(".hidden/c.md"), "c").unwrap();
-        let ics = |uid: &str, summary: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nSUMMARY:{summary}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
-        std::fs::write(cal.join("one.ics"), ics("one-uid", "One")).unwrap();
-        let mut disk = Disk::plan(Some(notes.clone()), vec![(Kind::Calendars, cal.clone())]);
-        assert_eq!(disk.places(), [notes.clone(), notes.join("sub"), cal.clone()].into_iter().collect::<BTreeSet<_>>(), "hidden folders left out");
-        assert!(disk.pending.is_empty(), "what is there is not news");
-        // A note written by another program.
-        std::fs::write(notes.join("sub/b.md"), "b, changed elsewhere").unwrap();
-        disk.told(&[notes.join("sub")].into(), false, 1_000);
-        assert_eq!(disk.pending.get(&Kind::Notes), Some(&(["sub/b.md".to_string()].into_iter().collect::<BTreeSet<_>>(), 1_000)));
-        // A folder made below with its note; the first change's time kept.
-        std::fs::create_dir(notes.join("new")).unwrap();
-        std::fs::write(notes.join("new/d.md"), "d").unwrap();
-        disk.told(&[notes.clone()].into(), false, 1_500);
-        assert!(disk.folders.contains_key(&notes.join("new")), "watched from now on");
-        assert!(disk.pending[&Kind::Notes].0.contains("new/d.md") && disk.pending[&Kind::Notes].1 == 1_000);
-        // A folder removed: let go, its notes gone.
-        std::fs::remove_dir_all(notes.join("sub")).unwrap();
-        disk.told(&[notes.clone()].into(), false, 1_600);
-        assert!(!disk.folders.contains_key(&notes.join("sub")));
-        // A calendar's item written: its path and its UID, for the event's card and the task's.
-        std::fs::write(cal.join("one.ics"), ics("one-uid", "One, moved elsewhere")).unwrap();
-        disk.told(&[cal.clone()].into(), false, 2_000);
-        assert_eq!(disk.pending[&Kind::Calendars].0, [cal.join("one.ics").display().to_string(), "one-uid".to_string()].into_iter().collect::<BTreeSet<_>>());
-        // Said a look later.
-        assert!(disk.take_due(1_999).is_empty());
-        assert_eq!(disk.take_due(2_000).keys().copied().collect::<Vec<_>>(), [Kind::Notes]);
-        assert_eq!(disk.take_due(3_000).keys().copied().collect::<Vec<_>>(), [Kind::Calendars]);
-        // Shown again: every folder looked at.
-        std::fs::write(notes.join("a.md"), "a, changed while away").unwrap();
-        disk.told(&BTreeSet::new(), true, 5_000);
-        assert!(disk.pending[&Kind::Notes].0.contains("a.md"));
-        // Sioul's own writes told around then are left out; one told long before and changed since is another's.
-        let here: SaidHere = [("a.md".to_string(), 4_900), ("x.md".to_string(), 1_000)].into_iter().collect();
-        assert_eq!(others_only(["a.md".to_string(), "x.md".to_string(), "y.md".to_string()].into_iter().collect(), &here, 5_000), ["x.md", "y.md"]);
-        let _ = std::fs::remove_dir_all(&base);
-    }
-
-    /// Items said in a burst are gathered for one word per kind: past
-    /// `ITEMS_NAMED`, every card of the kind (`[]`), and that stays so.
-    #[test]
-    fn many_items_make_every_card_read_again() {
-        let mut waiting = Some(BTreeSet::new());
-        gather(&mut waiting, Some(&["a".to_string()][..]));
-        assert_eq!(items_word(waiting.as_ref()), "[\"a\"]");
-        let many: Vec<String> = (0..=ITEMS_NAMED).map(|n| n.to_string()).collect();
-        gather(&mut waiting, Some(many.as_slice()));
-        assert_eq!(waiting, None, "past ITEMS_NAMED: every card");
-        gather(&mut waiting, Some(&["b".to_string()][..]));
-        assert_eq!(waiting, None, "every card stays every card");
-        assert_eq!(items_word(None), "[]");
-        let mut one = Some(BTreeSet::new());
-        gather(&mut one, None);
-        assert_eq!(one, None, "not known: every card");
-    }
-
-    /// Regression (live refresh, 13 December 2026): the agents' journal was
-    /// looked at every two seconds (agents.rs) and each change remade the
-    /// agenda, the contacts and the tasks whatever it was. Now its stamp sits
-    /// beside the kinds' (`changes::JOURNAL`), the watcher reads it from the
-    /// same listing when told, and the journal serves Undo alone: agents.rs
-    /// sleeps nowhere, and an agent's change is offered quietly.
-    #[test]
-    fn the_agents_journal_is_told_never_polled() {
-        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
-        let agents = source("agents.rs");
-        assert!(!agents.contains("sleep("), "the journal read on a clock again");
-        let quietly = agents.split("pub(crate) fn heard_from_agent(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_default();
-        assert!(quietly.contains("offer_back_quietly") && !quietly.contains("refresh("), "an agent's change remakes nothing itself: {quietly}");
-        assert!(source("changes.rs").contains("journal.heard(&qt, &shared)"));
-        let dir = std::env::temp_dir().join(format!("sioul-journal-stamp-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let before = sioul_core::changes::listed_in(&dir);
-        sioul_core::changes::stamp_journal_in(&dir).unwrap();
-        assert!(names_changed(&before, &sioul_core::changes::listed_in(&dir)).contains(sioul_core::changes::JOURNAL));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Regression (live refresh, 12 December 2026): an agent's task edit, in

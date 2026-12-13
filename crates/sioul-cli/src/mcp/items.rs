@@ -751,13 +751,7 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
     let ticked = checklist::ticked(&notes, item.line, mark).map_err(|_| "The list changed while it was read: read it again.".to_string())?;
     let title = holder.title();
     let mut lines = Vec::new();
-    // A task's notes are shown by its cards alone: its write names that task for them
-    // (`changes::for_its_cards`), and the window makes no list, plan or agenda again.
-    let written = match &holder {
-        Holder::Task(task) => sioul_core::changes::for_its_cards(sioul_core::changes::Kind::Calendars, &task.uid, || holder.write_notes(s, &ticked))?,
-        Holder::Event(_) => holder.write_notes(s, &ticked)?,
-    };
-    match written {
+    match holder.write_notes(s, &ticked)? {
         Some(change) => {
             let line = s.say("agent-item-checked", &[("item", one_line(&item.text)), ("state", mark.id().to_string()), ("title", one_line(&title))]);
             say_in_window(line.clone(), vec![change]);

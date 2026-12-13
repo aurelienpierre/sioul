@@ -176,8 +176,6 @@ impl Draft {
         crate::files::rename(&temporary, &path).map_err(fail)?;
         // Saved here: its copy goes to its account's Drafts folder at the next round (`draftserver`).
         crate::draftserver::saved(self);
-        // The mailbox's drafts, the outbox and the Porch are told, and its open card (`changes`).
-        crate::changes::said_of(crate::changes::Kind::Drafts, std::slice::from_ref(&self.id));
         Ok(path)
     }
 
@@ -209,7 +207,6 @@ impl Draft {
         for path in &self.attachments {
             remove_own_copy(path);
         }
-        crate::changes::said_of(crate::changes::Kind::Drafts, std::slice::from_ref(&self.id));
     }
 
     fn original_copy(&self) -> PathBuf {

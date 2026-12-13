@@ -269,8 +269,6 @@ pub(crate) struct MailboxPages {
     pub indexing: bool,
     /// How long it took to make (`sioul-perf`).
     pub made: Duration,
-    /// A topic asked that is no longer one of yours, by id, dropped (`topic_still_there`); "" none.
-    pub topic_dropped: String,
 }
 
 /// The mailbox as `ask` asks it (`mailbox::page`), through this device's
@@ -282,13 +280,8 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     let now = sioul_core::zone::now();
     let mode = crate::hours::mode_at(&now);
     let (filter, shown) = mailbox_filter(&mode, now.timestamp().as_second());
-    // A topic kept that is no longer one of yours (removed here, on another device, by an
-    // agent): never applied, forgotten where it was kept, and said once (0c, 13 December
-    // 2026): the list showed nothing while the filter said "All topics".
-    let topic_dropped = if topic_still_there(config, &ask.topic) { String::new() } else { forget_topic(shared, &ask.topic) };
-    let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
-    let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
+    let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, ..ask.clone() };
     let mut page = mailbox_page(config, &ask, hidden, waiting, &mode, &now);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
     let faces = crate::faces::faces(shared);
@@ -297,33 +290,7 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
         row.face = crate::faces::row_picture(shared, &faces, &row.address, asks, &row.key, row.trust_level);
     }
     let hidden = hidden_parts(config, &ask);
-    MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden, &topic_dropped), indexing: page.indexing, made: started.elapsed(), topic_dropped }
-}
-
-/// Whether `topic` (an id; "" for every topic) is still one of yours.
-pub(crate) fn topic_still_there(config: &Config, topic: &str) -> bool {
-    topic.is_empty() || config.topics.iter().any(|t| t.id == topic)
-}
-
-/// A topic gone, forgotten where the mailbox keeps it: the view kept on this
-/// device and the ask of the list open; its id, for the page to drop it and say so.
-fn forget_topic(shared: &Shared, topic: &str) -> String {
-    forget_topic_in(&mailbox_view_path(), topic);
-    if let Ok(mut open) = shared.open_mailbox.lock()
-        && let Some(ask) = open.as_mut().filter(|ask| ask.topic == topic)
-    {
-        ask.topic.clear();
-    }
-    topic.to_string()
-}
-
-/// `forget_topic` in the view kept at `path`: its topic, when it is `topic`, forgotten.
-fn forget_topic_in(path: &Path, topic: &str) {
-    let mut view = kept_view(path);
-    if view.topic == topic {
-        view.topic.clear();
-        write_view(path, &view);
-    }
+    MailboxPages { texts: page_texts(&page, &ask, &shown, &hidden), indexing: page.indexing, made: started.elapsed() }
 }
 
 fn mailbox_page(config: &Config, ask: &sioul_core::mailbox::Ask, hidden: &BTreeSet<PathBuf>, waiting: &BTreeMap<PathBuf, sioul_core::spam::labels::Label>, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> sioul_core::mailbox::Page {
@@ -424,10 +391,6 @@ struct PageOut<'a> {
     chip: sioul_core::mailbox::Chip,
     account: &'a str,
     prefix: &'a str,
-    /// A topic the list was asked for that is no longer one of yours, by id:
-    /// the page drops it from its filter when it is the one chosen.
-    #[serde(skip_serializing_if = "str::is_empty")]
-    topic_dropped: &'a str,
 }
 
 /// One thing the mailbox does not show now, said at the head of its list,
@@ -478,7 +441,7 @@ fn key_prefix(keys: &[&str]) -> String {
 /// The page's rows cut into the pages the window takes, each published only
 /// when it changed (`show_mail_here`); one page, empty, when nothing shows.
 /// `ask` the page was made for (its filter's addresses switched off), `filter` its button.
-fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, filter: &sioul_core::areafilter::Shown, hidden: &[Hidden], topic_dropped: &str) -> Vec<String> {
+fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, filter: &sioul_core::areafilter::Shown, hidden: &[Hidden]) -> Vec<String> {
     use sioul_core::mailbox::PAGE;
     let off: &[String] = ask.filter.as_ref().map_or(&[], |f| f.off.as_slice());
     let addresses: Vec<AddressOut> = page.addresses.iter().map(|mark| AddressOut { mark, on: !off.contains(&mark.account) }).collect();
@@ -541,7 +504,6 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                 chip: page.chip,
                 account: &page.account,
                 prefix: &prefix,
-                topic_dropped,
             })
         })
         .collect()
@@ -981,10 +943,6 @@ pub(crate) fn show_mail_here(qt: &QtThread, shared: &Arc<Shared>) {
     }
     // The senders' pictures these rows wait for, asked now rather than at the next minute.
     crate::faces::tick(qt, shared);
-    // A kept topic gone: said once, as the task list says a kept filter gone (0c).
-    if let Some(dropped) = views.mailbox.as_ref().map(|m| m.topic_dropped.clone()).filter(|d| !d.is_empty()) {
-        tell(qt, shared, say("mailbox-topic-vanished", &[("name", dropped)]));
-    }
     let pages = views.mailbox.take().map(|m| m.texts);
     let _ = qt.queue(move |mut sioul| {
         // Only the newest (see `backend::show`).
@@ -2676,26 +2634,6 @@ pub(crate) fn source(key: &str) -> String {
 mod tests {
     use super::*;
 
-    /// 0c (13 December 2026): a topic the mailbox's filter keeps that is no
-    /// longer one of yours (removed here, on another device, by an agent) is
-    /// never applied: the list showed nothing while the filter said "All
-    /// topics". It is forgotten where the view keeps it; another topic kept stays.
-    #[test]
-    fn a_kept_topic_gone_is_forgotten() {
-        let config: Config = toml::from_str("[[topic]]\nid = \"choir\"\nname = \"Choir\"\n").unwrap();
-        assert!(topic_still_there(&config, "choir") && topic_still_there(&config, ""), "a topic of yours, or every topic");
-        assert!(!topic_still_there(&config, "tax"), "a topic removed");
-        let dir = std::env::temp_dir().join(format!("sioul-topic-gone-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("mailbox-view.toml");
-        write_view(&path, &MailboxView { topic: "tax".into(), ..MailboxView::default() });
-        forget_topic_in(&path, "other");
-        assert_eq!(kept_view(&path).topic, "tax", "another topic gone: the kept one stays");
-        forget_topic_in(&path, "tax");
-        assert_eq!(kept_view(&path).topic, "", "gone: forgotten");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     /// New mail's notice on a computer (the notifications' phase 2): a click
     /// on it opens its first message, never the mailbox's top; a button for
     /// each message it names, its file the hint; the mailbox only when no
@@ -2785,7 +2723,7 @@ mod tests {
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
         let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
-        let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[], "");
+        let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[]);
         let page_of = |rows: Vec<Row>, more: bool| Page { rows, resting: Vec::new(), addresses: marks.clone(), earlier: true, more, indexing: false, closed: 0, blocked: 0, sentence: String::new(), chip: Chip::All, account: String::new(), windows: 1 };
         let rows: Vec<Row> = (0..PAGE * 2 + 10).map(|n| row(n, if n == 1 { &["work", "home"] } else { &["work"] })).collect();
         let texts = texts_of(&page_of(rows.clone(), false));
@@ -3486,7 +3424,7 @@ mod tests {
         };
         use sioul_core::mailbox::{Ask, Chip};
         let shown = sioul_core::areafilter::Shown { work: true, admin: true, leisure: true, label: String::new(), own: false, device: String::new() };
-        let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[], "");
+        let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[]);
         // The first index: the newest of each folder at once, then steps while the page shows.
         let at = std::time::Instant::now();
         let first = make(&Ask::default());
@@ -3613,7 +3551,7 @@ mod tests {
         assert!(parts[0].text.contains("noa@home.example.org"), "the address by its name: {}", parts[0].text);
         let only_areas = Ask { filter: Some(Filter { areas: sioul_core::areas::Area::WORK, off: Vec::new() }), ..Ask::default() };
         assert!(hidden_parts(&config, &only_areas).is_empty(), "an area left out by the hours or by you: nothing said");
-        let head: serde_json::Value = serde_json::from_str(&page_texts(&page, &ask, &shown, &parts, "")[0]).unwrap();
+        let head: serde_json::Value = serde_json::from_str(&page_texts(&page, &ask, &shown, &parts)[0]).unwrap();
         assert!(head.get("end").is_none() && head.get("earlier").is_none() && head.get("windows").is_none(), "no line at the list's end: {head}");
     }
 

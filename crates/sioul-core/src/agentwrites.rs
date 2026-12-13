@@ -91,14 +91,11 @@ pub fn path() -> PathBuf {
     crate::config::state_dir().join("mcp").join("said.jsonl")
 }
 
-/// A change written, for the window to say: its line, then the journal's
-/// stamp beside the kinds' (`changes::JOURNAL`), which the window's watcher
-/// is told of; the journal itself is never looked at on a clock.
+/// A change written, for the window to say.
 pub fn note(said: &Said) -> Result<(), String> {
     let path = path();
     let line = serde_json::to_string(said).map_err(|e| e.to_string())? + "\n";
-    crate::filelock::with_lock(&path, || crate::calls::append_private(&path, &line))?;
-    crate::changes::stamp_journal_in(&crate::changes::stamps_dir()).map_err(|e| e.to_string())
+    crate::filelock::with_lock(&path, || crate::calls::append_private(&path, &line))
 }
 
 /// What was added since `offset` bytes, and the new offset; from the start

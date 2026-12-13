@@ -268,7 +268,7 @@ Item {
             return ""
         }
         // A box of a task's notes ticked, written apart (`tickItem`); its cards told once written.
-        signal itemsChanged(string kind, string keys)
+        signal itemChanged(string kind, string key)
         function tickItem(kind, key, line, state, words) {
             mock.calls.push({ what: "tickItem", kind: kind, key: key, line: line, state: state, words: words })
             return ""
@@ -306,10 +306,8 @@ Item {
         function taskDetail(uid, title) {
             return { card: { title: title, status: "needs-action", read_only: false, due: "", estimate: 30, has_steps: false, spent: 0, stopped: "", tight: false, unblocks: [], waits: [], done_on: "" }, edit: { title: title, notes: "", area: "", billable: false, categories: [], demands: {}, due: "", energy: "", estimate: 30, felt: {}, kind: "", margins: { before: 0, after: 0 }, office_hours: "", office_times: [], parent: "", projects: [], repeat: "", start: "" }, steps: [], steps_total: "", waits_for: [], frees: [], sessions: [], related: [], area_tags: "", level: "", felt_on: "", ratio_line: "", pin: null, pin_minutes: 0, list: "Tasks", lists: [], parent_title: "", appointment: null, budget: null, limited: null, proposed: null, source: null, keeps_ties: false }
         }
-        // A task's title as another program left it since the card opened (live refresh, `items_changed`).
-        property string retitled: ""
         function task(uid) {
-            const titles = { t1: "Write the letter", t2: mock.retitled !== "" ? mock.retitled : "Call the office", t9: "Book the room", t3: "Going to the doctor", t4: "Bring the form", t5: "Fill the form", t6: "On a list of Google's", t7: "Bring the keys", t8: "Bring the key" }
+            const titles = { t1: "Write the letter", t2: "Call the office", t9: "Book the room", t3: "Going to the doctor", t4: "Bring the form", t5: "Fill the form", t6: "On a list of Google's", t7: "Bring the keys", t8: "Bring the key" }
             if (uid === "t4") {
                 const detail = mock.taskDetail(uid, titles[uid])
                 detail.keeps_ties = true
@@ -1644,36 +1642,13 @@ Item {
             compare(root.all(panel, c => c.text === "task-saving" && c.visible).length, 0, "nothing said: the box shows it")
             verify(notes.drawn.indexOf("[x] Health card") >= 0, "kept while it is written")
             // Its cards told while its line is still busy: the card keeps the tick, read once the line ends.
-            mock.itemsChanged("calendars", JSON.stringify(["t3"]))
+            mock.itemChanged("calendars", "t3")
             verify(notes.drawn.indexOf("[x] Health card") >= 0, "not read over while it is written")
             mock.taskSaves = JSON.stringify({ t3: { saving: false, settling: false, problem: "Refused.", failed: "check", to: "", quiet: false } })
             wait(20)
             compare(root.all(panel, c => c.text === mock.textWith("task-save-failed-check", "problem", "Refused.") && c.visible).length, 1, "said as a tick's")
             verify(notes.drawn.indexOf("[ ] Health card") >= 0, "the box back as its file says: " + notes.drawn)
             mock.taskSaves = ""
-        }
-
-        // Live refresh (13 December 2026): a task changed by another program (an agent through
-        // `sioul mcp`, a sync) while its card is open is read again when its items' word names it,
-        // whatever the Tasks page's JSON says (a filter hiding every task leaves `tasks` unchanged);
-        // another task's word, or another kind's, leaves it; `[]` (too many to name) reads it.
-        function test_an_open_task_reads_again_when_its_item_is_named() {
-            const host = makeHost()
-            host.show({ kind: "step", owner: "t2" })
-            wait(50)
-            const panel = host.taskPanel
-            compare(panel.detail.edit.title, "Call the office")
-            mock.retitled = "Call the office back"
-            mock.itemsChanged("calendars", JSON.stringify(["/c/other.ics", "t9"]))
-            compare(panel.detail.edit.title, "Call the office", "another task's word: not read")
-            mock.itemsChanged("contacts", JSON.stringify(["t2"]))
-            compare(panel.detail.edit.title, "Call the office", "another kind's word: not read")
-            mock.itemsChanged("calendars", JSON.stringify(["/c/t2.ics", "t2"]))
-            compare(panel.detail.edit.title, "Call the office back", "its own word: read again")
-            mock.retitled = "Call the office on Monday"
-            mock.itemsChanged("calendars", "[]")
-            compare(panel.detail.edit.title, "Call the office on Monday", "every item of the kind: read again")
-            mock.retitled = ""
         }
 
         // A card made wide (its edge dragged, CardEdge.qml) keeps its notes at a line that
