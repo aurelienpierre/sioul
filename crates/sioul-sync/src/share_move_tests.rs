@@ -421,3 +421,44 @@ fn filters_fold_once_every_device_runs_phase_seven() {
     assert!(open(&desk) && open(&phone));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The budgets' mail rules fold into the rules only once every other
+/// device that counts runs the rules' phase 10 (`every_device_runs` with
+/// `MAIL_RULES_AS_RULES`, asked by the window before
+/// `wiring::migrate::fold_mail_rules`): alone, at once; a device of phase 9
+/// (0.5.0) or one whose entry never said its phase keeps them in the file,
+/// since it would keep a rule that proposes unknown and stop proposing its
+/// line; a device of a later phase than this one counts as ready; phase 7's
+/// gate opens earlier and does not open this one.
+#[test]
+fn budget_mail_rules_fold_once_every_device_runs_phase_ten() {
+    let base = scratch("budget-mail-as-rules");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Device::new(&base, "desk"), Device::new(&base, "phone"));
+    let says = |d: &Device, wiring: u32| {
+        let id = d.c.id.clone();
+        crate::devices::change_at(&crate::devices::own_path(&d.c.roots.state), Some((folder.as_path(), &key)), NOW / 1000, |e| {
+            e.id = id;
+            e.kind = crate::devices::COMPUTER.into();
+            e.wiring = wiring;
+        })
+        .unwrap();
+    };
+    let open = |d: &Device| every_device_runs(&folder, &key, &d.c.memory, &d.c.id, NOW, MAIL_RULES_AS_RULES);
+    assert_eq!(MAIL_RULES_AS_RULES, u32::from(sioul_core::wiring::declare::PROPOSES), "the phase a rule that proposes needs");
+    assert!(MAIL_RULES_AS_RULES <= u32::from(sioul_core::wiring::declare::PHASE), "this Sioul runs it");
+    assert!(open(&desk), "alone: nothing to wait for");
+    says(&desk, u32::from(sioul_core::wiring::declare::PHASE));
+    says(&phone, 0);
+    assert!(!open(&desk), "a phone that never said its phase keeps them in the file");
+    assert!(open(&phone), "the phone's own gate looks at the others alone");
+    says(&phone, MAIL_RULES_AS_RULES - 1);
+    assert!(!open(&desk), "0.5.0 (phase 9) would stop proposing their lines");
+    assert!(filters_as_rules(&folder, &key, &desk.c.memory, &desk.c.id, NOW), "phase 7's gate is open already");
+    says(&phone, MAIL_RULES_AS_RULES);
+    assert!(open(&desk) && open(&phone));
+    says(&phone, MAIL_RULES_AS_RULES + 1);
+    assert!(open(&desk), "a later Sioul counts as ready");
+    let _ = std::fs::remove_dir_all(&base);
+}
