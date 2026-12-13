@@ -1977,7 +1977,7 @@ fn keeper_renewed(part: &str, rule: sioul_sync::lease::Rule, active: i64, take: 
     // Invoices: the claim carries each series' last number known here, so
     // that a device whose records have not come yet never gives one again.
     let series = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
-    let renewal = sioul_sync::lease::Renewal { now: jiff::Timestamp::now().as_second(), active, take, rule, wrote, series };
+    let renewal = sioul_sync::lease::Renewal { now: jiff::Timestamp::now().as_second(), active, take, rule, wrote, series, ..sioul_sync::lease::Renewal::default() };
     match sioul_sync::lease::renew_with(&folder, &key, part, &here.id, renewal) {
         Ok(keeper) => (keeper, false),
         Err(_) => (alone, true),
