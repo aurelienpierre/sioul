@@ -659,7 +659,8 @@ mod tests {
         for (name, from) in [("Vente-privee.com", "veepee.fr"), ("impots.gouv.fr", "dgfip.finances.gouv.fr"), ("Amazon.fr", "marketplace.amazon.fr"), ("Ma Banque", "phish.example"), ("Doctolib", "doctolib.fr")] {
             assert_eq!(impersonation(Some(name), Some(from), &[]), None, "{name} from {from}");
         }
-        let brands = &crate::words::Words::builtin().brands;
+        let builtin = crate::words::Words::builtin();
+        let brands = &builtin.brands;
         for (subject, from) in [("Doctolib : rappel", "doctolib.fr"), ("Apple : ce qu'il faut retenir de la keynote", "newsletter.example"), ("EDF : votre facture", "edf-oa.fr"), ("Votre crédit chez AMAZON", "shop.example"), ("Temu : les soldes", "presse.example")] {
             assert_eq!(super::subject_claim(brands, subject, from), None, "{subject}");
         }
