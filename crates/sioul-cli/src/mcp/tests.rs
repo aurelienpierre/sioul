@@ -5051,7 +5051,7 @@ fn an_agent_reads_and_keeps_times_for_you() {
     assert!(text(&listed).contains("Time for you is the person's own"), "{}", text(&listed));
     for (arguments, said) in [
         (json!({ "action": "day", "kind": "for_you", "id": "nobody", "date": "2099-01-01", "change": "off" }), "No time for you has the id"),
-        (json!({ "action": "day", "kind": "work", "day": "monday" }), "action day is for a time for you"),
+        (json!({ "action": "day", "kind": "work", "day": "monday" }), "action day is for the times for you"),
         (json!({ "action": "add", "kind": "for_you", "start": "25:00", "end": "19:00" }), "is a time of the day"),
     ] {
         let refused = call(&mut server, "hours", arguments.clone());
