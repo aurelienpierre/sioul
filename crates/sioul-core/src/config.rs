@@ -2339,9 +2339,15 @@ impl Config {
         config_dir().join("neutral-senders.txt")
     }
 
-    /// Every authserv-id of every account, for messages read outside an account.
+    /// Every authserv-id of every account, for messages read outside an
+    /// account (the money history, a folder given to `sioul porch`): Sioul's
+    /// own checks first (`sioul_authserv_id`), as `mail_sources` gives each
+    /// account's. Without them, a message only this installation's checks
+    /// judged (a host that writes no results of its own) read "not verified"
+    /// here where the Porch said verified, and a forgery found only by them
+    /// passed (TODO of 12 December 2026, item 2).
     pub fn all_trusted_ids(&self) -> Vec<String> {
-        self.accounts.iter().flat_map(|a| a.trusted_authserv_ids.iter().cloned()).collect()
+        std::iter::once(sioul_authserv_id()).chain(self.accounts.iter().flat_map(|a| a.trusted_authserv_ids.iter().cloned())).collect()
     }
 
     /// The account with this id.

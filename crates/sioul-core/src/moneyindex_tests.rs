@@ -112,3 +112,34 @@ fn the_history_holds_every_money_mail_once() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A money mail that only this installation's own checks found forged (its
+/// host writes no results of its own) stays out of the history, as the
+/// mailbox and the Porch judge it; one they verified is shown (TODO of 12
+/// December 2026, item 2: `Config::all_trusted_ids` left Sioul's own checks
+/// out, so such a forgery was listed).
+#[test]
+fn a_forgery_found_by_sioul_s_own_checks_stays_out() {
+    let account = format!("stand-money-forged-{}", std::process::id());
+    let root = std::env::temp_dir().join(format!("sioul-moneyindex-{account}"));
+    let _ = std::fs::remove_dir_all(&root);
+    let own = crate::config::sioul_authserv_id();
+    let stamped = |results: &str, id: &str, amount: &str| format!("Authentication-Results: {own}; {results}\r\n{}", mail(id, "PayPal <service@paypal.fr>", "Vous avez reçu un paiement", "Thu, 01 Oct 2026 10:00:00 +0200", &format!("Vous avez reçu un paiement de {amount} € EUR de Client A.")));
+    message(&root, 1, &stamped("dmarc=pass header.from=paypal.fr", "real-1@paypal.example", "52,00"));
+    message(&root, 2, &stamped("dmarc=fail header.from=paypal.fr policy.dmarc=reject", "fake-1@paypal.example", "900,00"));
+    let config: crate::config::Config = toml::from_str(&format!("language = \"fr\"\n[[account]]\nid = \"{account}\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.provider.example\"]\n", root.display())).unwrap();
+    assert_eq!(config.all_trusted_ids().first(), Some(&own), "Sioul's own checks first");
+    let (ledger, bank, store) = (Ledger::default(), crate::bank::Bank::default(), Store::default());
+    let words = crate::words::Words::of(&config);
+    let input = Input { ledger: &ledger, bank: &bank, contracts: &[], letters: &[], store: &store, words: &words };
+    let (movements, gone) = derive_with_gone(&input, day("2026-09-01"), day("2026-12-31"), day("2026-11-01"));
+    let books = Books { counted: ledger.clone(), ledger, bank, movements, gone, from: day("2026-09-01"), to: day("2026-12-31") };
+    let page = history(&config, &books, &books.ledger.mail_rules, &store, &BTreeSet::new(), &MailQuery::default(), usize::MAX);
+    let keys: Vec<&str> = page.rows.iter().map(|r| r.key.as_str()).collect();
+    assert_eq!(keys, ["mid:real-1@paypal.example"], "{:#?}", page.rows);
+    let _ = crate::mailpass::forget_account(&account);
+    if let Some(dir) = crate::mailcache::account_dir(&account) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

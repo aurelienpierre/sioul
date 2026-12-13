@@ -95,6 +95,7 @@
 //! - [`device_table`]: every device of yours in one table, for the window and the command line.
 //! - [`lease`]: one computer at a time for a part of the work: reminding doses, numbering invoices.
 //! - [`claims`]: one device at a time for an act on one object: the logbook of what each device intends to act on.
+//! - [`replymark`]: the mark an automatic reply leaves on its message at the mail server before it goes, so that two devices never answer it twice.
 //! - [`remote`]: the shared folder read from its server too, when the sync app is late.
 //! - [`plain`]: notes, papers and letters kept in step with a folder of a WebDAV server as plain files, where no sync app carries them.
 //! - [`loginflow`]: signing in to a Nextcloud through its own page in the browser, for a device joining the others.
@@ -173,6 +174,8 @@ pub mod power;
 pub mod products;
 // The sharing folder fetched from its server too, beside the sync app (docs/database.md).
 pub mod remote;
+// The mark an automatic reply leaves on its message at the mail server before it goes (docs/rules.md).
+pub mod replymark;
 pub mod renumbered;
 pub mod ringer;
 // Signing in to IMAP and SMTP with an access token (XOAUTH2): Google's mail, Microsoft's.

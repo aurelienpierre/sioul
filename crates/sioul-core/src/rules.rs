@@ -896,9 +896,17 @@ impl Act {
 /// alone (sioul-sync's `filters`).
 pub const FILTERED: &str = "$SioulFiltered";
 
+/// The keyword that says an automatic reply answered a message: set on its
+/// server before the reply goes, only by the device that finds it unset
+/// (with CONDSTORE, atomically), so that two devices never answer one
+/// message twice, even when the sharing's folder cannot carry their claims
+/// (sioul-sync's `replymark`). Never `\Answered`: that one says the person
+/// answered it, and every mail program shows it so.
+pub const REPLIED: &str = "$SioulReplied";
+
 /// Whether `name` can be an IMAP keyword a filter adds (RFC 9051 §2.3.2, an
 /// atom): no space, no `( ) { % * " \ ]`, no control character; never a
-/// system flag, the spam keywords (the spam action sets those) nor Sioul's own mark.
+/// system flag, the spam keywords (the spam action sets those) nor Sioul's own marks.
 pub fn keyword(name: &str) -> bool {
     let name = name.trim();
     let lower = name.to_ascii_lowercase();
@@ -909,6 +917,7 @@ pub fn keyword(name: &str) -> bool {
         && lower != "$junk"
         && lower != "$notjunk"
         && lower != FILTERED.to_ascii_lowercase()
+        && lower != REPLIED.to_ascii_lowercase()
 }
 
 // ---------------------------------------------------------------- filters
@@ -1464,6 +1473,8 @@ mod tests {
         assert_eq!(filter.problem(), None);
         assert!(filter.runs_on("home"));
         assert!(!keyword("two words") && !keyword(FILTERED) && !keyword("\\Seen") && keyword("$label1"));
+        // Sioul's mark before an automatic reply: a filter that set it would keep every reply from going.
+        assert!(!keyword(REPLIED) && !keyword("$siouLREPLIED"));
     }
 
     #[test]
