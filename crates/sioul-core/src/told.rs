@@ -37,6 +37,17 @@ pub struct Told {
     fd: std::os::fd::OwnedFd,
     /// Each folder watched, by its watch.
     watched: std::collections::BTreeMap<std::path::PathBuf, i32>,
+    /// The folders told of a change since `take_told` (`Heard`).
+    heard: Heard,
+}
+
+/// The folders a watch was told of a change in, since they were last taken
+/// (`Told::take_told`): a watcher of many folders looks at those alone.
+/// `all`: the system could not say which (its queue overflowed).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Heard {
+    pub folders: std::collections::BTreeSet<std::path::PathBuf>,
+    pub all: bool,
 }
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -51,7 +62,7 @@ impl Told {
         // SAFETY: no pointer; the flags are inotify's.
         let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
         // SAFETY: a descriptor just made, owned here alone from now on.
-        (fd >= 0).then(|| Told { fd: unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) }, watched: std::collections::BTreeMap::new() })
+        (fd >= 0).then(|| Told { fd: unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) }, watched: std::collections::BTreeMap::new(), heard: Heard::default() })
     }
 
     /// Watches exactly `dirs`, those no longer wanted let go; whether each is watched.
@@ -88,6 +99,16 @@ impl Told {
     /// (review of 0.3.0, W5).
     pub fn let_go(&mut self) {
         self.watch(&std::collections::BTreeSet::new());
+    }
+
+    /// The folders told of a change since the last call (none hidden alone).
+    pub fn take_told(&mut self) -> Heard {
+        std::mem::take(&mut self.heard)
+    }
+
+    /// Whether `dir` is watched now.
+    pub fn watches(&self, dir: &std::path::Path) -> bool {
+        self.watched.contains_key(dir)
     }
 
     /// Waits for a change in a folder watched, `most` at most: whether one
@@ -154,7 +175,14 @@ impl Told {
                 // Its name, after the header, padded with zeros (none for the folder's own events, or a queue overflowed).
                 let name = buffer.get(at + header..(at + header + event.len as usize).min(read)).unwrap_or(&[]);
                 let name = name.split(|b| *b == 0).next().unwrap_or(&[]);
-                told |= !hidden(name);
+                if !hidden(name) {
+                    told = true;
+                    if event.mask & libc::IN_Q_OVERFLOW != 0 {
+                        self.heard.all = true;
+                    } else if let Some(dir) = self.watched.iter().find(|(_, wd)| **wd == event.wd).map(|(dir, _)| dir.clone()) {
+                        self.heard.folders.insert(dir);
+                    }
+                }
                 at += header + event.len as usize;
             }
         }
@@ -203,13 +231,15 @@ pub struct Told {
     /// The next watch's key on the port: never given twice, so that the
     /// answer of a watch let go (still on its way) is known for none.
     next: usize,
+    /// The folders told of a change since `take_told`.
+    heard: Heard,
 }
 
 #[cfg(windows)]
 impl Told {
     /// None when the system refuses a completion port.
     pub fn new() -> Option<Told> {
-        win::port().map(|port| Told { port, watched: std::collections::BTreeMap::new(), next: 1 })
+        win::port().map(|port| Told { port, watched: std::collections::BTreeMap::new(), next: 1, heard: Heard::default() })
     }
 
     /// Watches exactly `dirs`, those no longer wanted let go; whether each is
@@ -243,6 +273,16 @@ impl Told {
         self.watch(&std::collections::BTreeSet::new());
     }
 
+    /// The folders told of a change since the last call (none hidden alone).
+    pub fn take_told(&mut self) -> Heard {
+        std::mem::take(&mut self.heard)
+    }
+
+    /// Whether `dir` is watched now.
+    pub fn watches(&self, dir: &std::path::Path) -> bool {
+        self.watched.contains_key(dir)
+    }
+
     /// Waits for a change in a folder watched, `most` at most: whether one
     /// came (or the wait was cut short: a look then costs nothing wrong).
     /// What came is taken whole, so that many changes make one look; a
@@ -274,7 +314,12 @@ impl Told {
                     // Its names read before the next call writes the same buffer: a
                     // change to a hidden name alone (a lock, a file half written) is
                     // not one, and the wait goes on (`windows_told`).
-                    told |= !ok || watch.told(bytes);
+                    let this = !ok || watch.told(bytes);
+                    if this {
+                        // An answer of no names (too many changes to say) says nothing of which file.
+                        self.heard.folders.insert(dir.clone());
+                    }
+                    told |= this;
                     if !ok || !watch.arm() {
                         self.watched.remove(&dir);
                     }
@@ -489,6 +534,14 @@ impl Told {
         None
     }
 
+    pub fn take_told(&mut self) -> Heard {
+        Heard::default()
+    }
+
+    pub fn watches(&self, _: &std::path::Path) -> bool {
+        false
+    }
+
     pub fn watch(&mut self, _: &std::collections::BTreeSet<std::path::PathBuf>) -> bool {
         false
     }
@@ -578,6 +631,33 @@ mod tests {
         let _ = told.wait(quiet);
         std::fs::write(a.join("event.ics"), "seven").unwrap();
         assert!(!told.wait(quiet), "let go: nothing told");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The system says which folders changed (`take_told`), so that a
+    /// watcher of many folders (the notes, live refresh of 13 December 2026)
+    /// lists those alone: each folder told once however many changes, none
+    /// for a hidden name alone, and nothing more once taken.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn the_system_says_which_folders_changed() {
+        use std::time::Duration;
+        let base = std::env::temp_dir().join(format!("sioul-told-which-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (a, b) = (base.join("a"), base.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        let mut told = Told::new().expect("inotify");
+        assert!(told.watch(&[a.clone(), b.clone()].into()));
+        assert!(told.watches(&a) && told.watches(&b) && !told.watches(&base));
+        std::fs::write(b.join("note.md"), "one").unwrap();
+        std::fs::write(b.join("other.md"), "two").unwrap();
+        std::fs::write(a.join(".hidden.lock"), "").unwrap();
+        assert!(told.wait(Duration::from_secs(2)));
+        let _ = told.wait(Duration::from_millis(100));
+        assert_eq!(told.take_told(), Heard { folders: [b.clone()].into(), all: false }, "b alone: a's change was a hidden name's");
+        assert_eq!(told.take_told(), Heard::default(), "taken");
+        told.let_go();
         let _ = std::fs::remove_dir_all(&base);
     }
 

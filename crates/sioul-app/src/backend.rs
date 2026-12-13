@@ -4435,6 +4435,9 @@ pub(crate) struct Shared {
     pub(crate) settle: Mutex<crate::changes::Settle>,
     /// Items said changed, waiting for the window's thread to tell their cards (`changes::items_heard`).
     pub(crate) items_said: Mutex<crate::changes::ItemsSaid>,
+    /// The items' names told lately, with when (ms): another program's change on the disk
+    /// is never one of Sioul's own writes said again (`changes::disk_arrived`).
+    pub(crate) said_here: Mutex<crate::changes::SaidHere>,
     /// The running syncs of contacts and calendars, by account.
     pub(crate) dav_watchers: Mutex<BTreeMap<String, Arc<Control>>>,
     /// The task and notes pages' choices.
