@@ -12834,6 +12834,14 @@ store-phone-started-again = What was sealed here is set aside. Sioul closes now:
 store-phone-not-started-again = Nothing was set aside ({ $why }).
 store-phone-why-waiting = What Sioul keeps on this phone is sealed already, but it did not open in this window: Android has not given its key yet. Nothing needs sealing. Close Sioul and open it again.
 store-phone-why-starting = Setting aside what was sealed here. Sioul closes in a moment.
+# The phone's sealing in the foreground (SealService.java, phonestore.rs): its notification and its stop.
+store-phone-note-channel = Sealing what Sioul keeps
+store-phone-note-sealing = Sealing what Sioul keeps on this phone
+store-phone-note-unsealing = Putting what Sioul keeps on this phone back in clear
+store-phone-note-files = { $done } of { $of } files. You can lock the phone or open another app meanwhile: it goes on.
+store-phone-note-stop = Stop for now
+store-phone-stopped = The sealing stopped at { $done } of { $of } files, as you asked. What is sealed stays sealed and the other files stay in clear: nothing is lost. It goes on at Sioul's next start, or now with Go on.
+store-phone-go-on = Go on
 share-store-link = What Sioul keeps on this device: Settings ▸ Sealing
 store-left-plain = { $count ->
     [one] A file could not be sealed and stays in clear where it is, read as before: the next start tries again.

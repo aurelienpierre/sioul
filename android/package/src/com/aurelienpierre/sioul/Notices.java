@@ -552,7 +552,7 @@ final class Notices
      * waking's is left without one: a full-screen alarm while it rings, its
      * "rings again" line a minute after its time at most.
      */
-    static final String[] GROUPS = { GROUP + INFORMATIVE, GROUP + ACTIONABLE, StepService.GROUP, TimeNote.GROUP, HeldNotices.GROUP_HELD, HeldNotices.GROUP_WAITED };
+    static final String[] GROUPS = { GROUP + INFORMATIVE, GROUP + ACTIONABLE, StepService.GROUP, TimeNote.GROUP, SealService.GROUP, HeldNotices.GROUP_HELD, HeldNotices.GROUP_WAITED };
 
     /**
      * The channel a group's summary goes to while Android does not show its

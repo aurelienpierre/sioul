@@ -409,16 +409,20 @@ impl Default for Prepared {
 /// every plain file moved in, in turns (`move_in_turns`), `progress` told.
 /// The person's choice to keep it in clear is taken away once it is sealed.
 /// Stopped half way, the next start goes on where it stopped: the store and
-/// its ways exist from the moment the move began, never before.
-pub fn seal_prepared(prepared: Prepared, origin: &'static str, progress: &dyn Fn(usize, usize)) -> Result<sioul_core::sealed::Moved, KeyError> {
+/// its ways exist from the moment the move began, never before. `stop` is
+/// asked between two turns (the person's "Stop for now" on a phone); with
+/// what was moved, whether the move reached its end.
+pub fn seal_prepared(prepared: Prepared, origin: &'static str, progress: &dyn Fn(usize, usize), stop: &dyn Fn() -> bool) -> Result<(sioul_core::sealed::Moved, bool), KeyError> {
     if !prepared.ready() {
         return Err(KeyError::Other("the recovery code is not said kept yet: nothing was sealed".to_string()));
     }
     let folders = Folders::of_profile();
     let store = mount(make_prepared(&folders, prepared, origin, &keep_new_key)?);
-    let moved = move_in_turns(&store, progress)?;
-    keep_in_clear(&folders, false).map_err(|e| KeyError::Other(e.to_string()))?;
-    Ok(moved)
+    let (moved, finished) = move_in_turns_until(&store, progress, stop)?;
+    if finished {
+        keep_in_clear(&folders, false).map_err(|e| KeyError::Other(e.to_string()))?;
+    }
+    Ok((moved, finished))
 }
 
 /// `seal_prepared`'s store: checked, its key kept (`keep_key`: the keyring, or a test's stand-in), made with its ways.
@@ -493,6 +497,15 @@ const TURN: Duration = Duration::from_millis(150);
 pub fn move_in_turns(store: &Store, progress: &dyn Fn(usize, usize)) -> Result<sioul_core::sealed::Moved, KeyError> {
     let person = person_folders()?;
     store.move_plain_files_in_turns(&person, progress, TURN).map_err(|e| KeyError::Other(e.to_string()))
+}
+
+/// `move_in_turns`, `stop` asked between two turns: stopped there, every file
+/// is sealed or still in clear where it was, and the move goes on at the next
+/// call or start (`Store::move_plain_files_in_turns_until`). Whether it
+/// reached the end.
+pub fn move_in_turns_until(store: &Store, progress: &dyn Fn(usize, usize), stop: &dyn Fn() -> bool) -> Result<(sioul_core::sealed::Moved, bool), KeyError> {
+    let person = person_folders()?;
+    store.move_plain_files_in_turns_until(&person, progress, TURN, stop).map_err(|e| KeyError::Other(e.to_string()))
 }
 
 /// The person's own folders, which the move never seals where it finds them:

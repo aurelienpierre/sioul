@@ -107,6 +107,8 @@ extern "C" char *sioul_appnotes_shade(const char *verb, const char *json);
 extern "C" char *sioul_replies_listener(const char *verb, const char *json);
 // Your security key held against the phone (crates/sioul-app/src/nfc.rs): a key came.
 extern "C" void sioul_key_came();
+// The phone's sealing: "Stop for now" pressed on its notification (crates/sioul-app/src/phonestore.rs).
+extern "C" void sioul_seal_stop();
 // Java's door to Sioul's own files (crates/sioul-app/src/door.rs; Door.java):
 // read whole (0, the bytes given back to sioul_android_bytes_free; 1 none;
 // 2 not read), written whole.
@@ -950,6 +952,14 @@ extern "C" void sioul_android_key_settings()
 extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_SecurityKeyLink_nativeHeld(JNIEnv *, jclass)
 {
     sioul_key_came();
+}
+
+// SealService.java's side: "Stop for now" pressed on the sealing's
+// notification; Rust stops the sealing between two of its turns. In Sioul's
+// own process, where the sealing runs and this library is loaded.
+extern "C" JNIEXPORT void JNICALL Java_com_aurelienpierre_sioul_SealService_nativeStop(JNIEnv *, jclass)
+{
+    sioul_seal_stop();
 }
 
 // ShareActivity.java's side: a request written in Sioul's drafts folder, or

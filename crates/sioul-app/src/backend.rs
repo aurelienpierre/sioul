@@ -2644,6 +2644,12 @@ pub mod qobject {
         /// Back in clear, begun on a thread of its own: whether it began.
         #[qinvokable]
         fn unseal_store_here(self: &Sioul) -> bool;
+        /// "Stop for now" on a sealing under way: it stops between two turns of its move (phonestore.rs).
+        #[qinvokable]
+        fn seal_stop(self: &Sioul);
+        /// A sealing stopped for now, gone on with where it stopped: whether it began.
+        #[qinvokable]
+        fn seal_go_on(self: &Sioul) -> bool;
         /// The passphrase way changed or added, the current one (or, "", the keyring's answer)
         /// first: begun on a thread, what it said on the page.
         #[qinvokable]
@@ -11237,6 +11243,14 @@ impl qobject::Sioul {
 
     fn unseal_store_here(&self) -> bool {
         crate::phonestore::unseal()
+    }
+
+    fn seal_stop(&self) {
+        crate::phonestore::stop_now();
+    }
+
+    fn seal_go_on(&self) -> bool {
+        crate::phonestore::go_on()
     }
 
     fn change_store_passphrase(&self, current: &QString, passphrase: &QString, sharing: bool) -> bool {

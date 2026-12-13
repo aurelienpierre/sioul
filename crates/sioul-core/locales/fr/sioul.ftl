@@ -13284,6 +13284,14 @@ store-phone-started-again = Ce qui était scellé ici est mis de côté. Sioul s
 store-phone-not-started-again = Rien n’a été mis de côté ({ $why }).
 store-phone-why-waiting = Ce que Sioul garde sur ce téléphone est déjà scellé, mais il ne s’est pas ouvert dans cette fenêtre : Android n’a pas encore donné sa clé. Il n’y a rien à sceller. Fermez Sioul et ouvrez-le de nouveau.
 store-phone-why-starting = Ce qui était scellé ici est mis de côté. Sioul se ferme dans un instant.
+# The phone's sealing in the foreground (SealService.java, phonestore.rs): its notification and its stop.
+store-phone-note-channel = Scellement de ce que Sioul garde
+store-phone-note-sealing = Sioul scelle ce qu’il garde sur ce téléphone
+store-phone-note-unsealing = Sioul remet en clair ce qu’il garde sur ce téléphone
+store-phone-note-files = { $done } fichiers sur { $of }. Vous pouvez verrouiller le téléphone ou ouvrir une autre application pendant ce temps : cela continue.
+store-phone-note-stop = Arrêter pour l’instant
+store-phone-stopped = Le scellement s’est arrêté à { $done } fichiers sur { $of }, comme vous l’avez demandé. Ce qui est scellé le reste, les autres fichiers restent en clair : rien n’est perdu. Il reprend au prochain démarrage de Sioul, ou maintenant avec Reprendre.
+store-phone-go-on = Reprendre
 share-store-link = Ce que Sioul garde sur cet appareil : Paramètres ▸ Scellement
 store-left-plain = { $count ->
     [one] Un fichier n’a pas pu être scellé et reste en clair là où il est, lu comme avant : le prochain démarrage réessaie.
