@@ -626,7 +626,7 @@ mod tests {
         }
         // At the window's start, its thread spawned once the environment is set, which it reads (F10).
         let start = source("src/lib.rs");
-        let (set, spawn) = (start.rfind("std::env::set_var(").unwrap(), start.find("std::thread::spawn(crypto::seal_clear_drafts)").expect("the start looks"));
+        let (set, spawn) = (start.rfind("std::env::set_var(").unwrap(), start.find("crate::spawn_named(\"sioul-app\", crypto::seal_clear_drafts)").expect("the start looks"));
         assert!(set < spawn, "the look's thread after the environment is set");
     }
 

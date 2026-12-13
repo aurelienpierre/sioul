@@ -3519,7 +3519,7 @@ mod tests {
         assert_eq!(calls, ["backend.rs"], "the opener is the window's alone: called from its invokable");
         let backend = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();
         let invokable = backend.find("fn find_message(self: Pin<&mut Self>").expect("the window's invokable");
-        let spawned = backend[invokable..].find("std::thread::spawn").expect("a thread of its own");
+        let spawned = ["std::thread::spawn", "spawn_named("].iter().filter_map(|t| backend[invokable..].find(t)).min().expect("a thread of its own");
         let found = backend[invokable..].find(&[opener.as_str(), "find(&asked"].concat()).expect("the opener called");
         assert!(spawned < found, "the finding runs off the window's thread");
     }

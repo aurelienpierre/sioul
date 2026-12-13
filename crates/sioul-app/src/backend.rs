@@ -11903,7 +11903,7 @@ mod tests {
             ("fn answer_invitation(mut self: Pin<&mut Self>", "pim::answer("),
         ] {
             let start = backend.find(function).unwrap_or_else(|| panic!("{function}"));
-            let spawned = backend[start..].find("std::thread::spawn").unwrap_or_else(|| panic!("{function}: a thread of its own"));
+            let spawned = ["std::thread::spawn", "spawn_named("].iter().filter_map(|t| backend[start..].find(t)).min().unwrap_or_else(|| panic!("{function}: a thread of its own"));
             let waited = backend[start..].find(waits).unwrap_or_else(|| panic!("{function}: {waits}"));
             assert!(spawned < waited, "{function}: {waits} runs off the window's thread");
         }
@@ -11974,7 +11974,8 @@ mod tests {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let start = backend.find("fn read_message(self: Pin<&mut Self>").unwrap();
-        let spawned = backend[start..].find("std::thread::spawn").unwrap();
+        // A thread of its own, named (perf-idle) or not.
+        let spawned = ["std::thread::spawn", "spawn_named("].iter().filter_map(|t| backend[start..].find(t)).min().unwrap();
         let contact = backend[start..].find("with_sender_contact(").unwrap();
         assert!(spawned < contact, "the sender's contact found off the window's thread");
         let reader = std::fs::read_to_string(dir.join("qml/Reader.qml")).unwrap();
