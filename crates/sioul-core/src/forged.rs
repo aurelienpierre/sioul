@@ -35,6 +35,15 @@ pub fn scanned(role: Role) -> bool {
     matches!(role, Role::Inbox | Role::Junk | Role::Archive | Role::Other)
 }
 
+/// The folder forged mail of `account` moves into by itself as it arrives,
+/// its folders being `listed`: only when the account says so
+/// (`Account::forged_move`, off by default) and a folder is chosen that may
+/// hold it (`refused`). None otherwise: forged mail is then only marked.
+pub fn moves_by_itself<'a>(account: &'a crate::config::Account, listed: &[Folder]) -> Option<&'a str> {
+    let folder = account.forged_folder.as_deref().map(str::trim).filter(|f| !f.is_empty())?;
+    (account.forged_move && refused(listed, folder).is_none()).then_some(folder)
+}
+
 /// One message that moves into its account's forged-mail folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Planned {
@@ -255,6 +264,24 @@ mod tests {
         assert_eq!(named(&listed, "Usurpations").map(|f| f.name.as_str()), Some("INBOX.Usurpations"));
         assert_eq!(suggested(&crate::i18n::Translator::new("fr")), "Usurpations");
         assert_eq!(suggested(&crate::i18n::Translator::new("en")), "Forged");
+    }
+
+    /// Forged mail moves by itself only when the account says so, apart from
+    /// choosing its folder: off by default, and never into a folder with
+    /// another purpose.
+    #[test]
+    fn forged_mail_moves_by_itself_only_when_switched_on() {
+        let listed = listed();
+        let mut account = crate::config::Account::imap("home", "me@example.org", "imap.example.org", 993, crate::config::Security::Tls, None);
+        assert_eq!(moves_by_itself(&account, &listed), None, "no folder chosen");
+        account.forged_folder = Some("INBOX.Usurpations".into());
+        assert_eq!(moves_by_itself(&account, &listed), None, "a folder chosen, the switch off: only marked");
+        account.forged_move = true;
+        assert_eq!(moves_by_itself(&account, &listed), Some("INBOX.Usurpations"));
+        account.forged_folder = Some("INBOX.Junk".into());
+        assert_eq!(moves_by_itself(&account, &listed), None, "never into Junk");
+        let config: crate::config::Config = toml::from_str("[[account]]\nid = \"a\"\naddress = \"me@example.org\"\nforged_folder = \"INBOX.Usurpations\"\n").unwrap();
+        assert!(!config.accounts[0].forged_move, "off unless written");
     }
 
     /// The scan reads the inbox, Junk, the archive and your own folders;

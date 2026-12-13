@@ -102,14 +102,12 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
 /// (`forged::Moves`). Nothing at an account's first sync, nor without a
 /// folder chosen, nor into a folder with another purpose. Returns how many moved.
 pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool) -> usize {
-    let Some(folder) = account.forged_folder.as_deref().filter(|f| !f.trim().is_empty()) else { return 0 };
     if first || new.is_empty() {
         return 0;
     }
     let folders = sioul_sync::mailbox::folders(&account.id);
-    if sioul_core::forged::refused(&folders, folder).is_some() {
-        return 0;
-    }
+    // Only marked until the account's switch says to move it (`Account::forged_move`, off by default).
+    let Some(folder) = sioul_core::forged::moves_by_itself(account, &folders) else { return 0 };
     let config = crate::backend::load_config();
     let known = porch::KnownSenders::load(&config.known_senders_path());
     let senders = porch::Senders::load(&config);

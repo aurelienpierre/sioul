@@ -1963,6 +1963,13 @@ pub struct Account {
     /// Off by default; never for what Sioul found forged by itself.
     #[serde(default)]
     pub mark_phishing: bool,
+    /// Forged mail moves into `forged_folder` by itself as it arrives, each
+    /// move said with Undo. Off by default, apart from choosing the folder:
+    /// until it is on, forged mail is only marked (its banner, the Porch's
+    /// Forged lane) and moves only on your word ("It is forged", `sioul
+    /// forged scan --move`).
+    #[serde(default)]
+    pub forged_move: bool,
     /// How far back this account's mail reaches, in weeks, 0 for everything;
     /// the configuration's `history_weeks` when unset.
     #[serde(default)]
@@ -2041,6 +2048,7 @@ impl Account {
             skip_folders: Vec::new(),
             forged_folder: None,
             mark_phishing: false,
+            forged_move: false,
             trusted_authserv_ids: Vec::new(),
             host: Some(host.to_string()),
             port: Some(port),
