@@ -22,7 +22,7 @@ On computers for now.
 
 **Bookmarks** is among the places, after Sites.
 
-- On the left, your **folders**; **Every bookmark** shows them all. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty).
+- On the left, your **folders**, as the Letters page shows its own; **Every bookmark** shows them all. Each line says how many bookmarks it holds, its folders' included. The folder chosen is the one Sioul opens on next time, or **Every bookmark** if it is gone. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty).
 - On the right, the bookmarks of the folder chosen, the latest changed first: the title, the site or the file's name, the categories, and one line of the last capture ("Captured 2026-12-03 · 35 pages"). Nothing turns red, nothing is "stale": an old capture is an old capture.
 - A field filters by words of a title, an address or a note; a list filters by category.
 - Each category shows with its icon and its colour, if you gave it one: Bookmarks ⚙ (beside **Write them out…**) lists the categories in use, each with **Icon and colour…**. Bookmarks keep their own set of categories.

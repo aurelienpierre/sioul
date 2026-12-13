@@ -87,11 +87,11 @@ The letters have their own page, **Letters** in the sidebar. It opens on the let
 
 ### Received, sent, drafts, and your folders {#states-and-folders}
 
-Each letter is **received** (every letter Sioul reads from a scan, and every letter kept before this version), **sent** (one you sent, kept with its answer), or a **draft** (one still to send). Three tabs at the top of the Letters page show one of them at a time, received first. Below them, **All folders** opens a tree of your own folders, such as one per office you write to: choosing one narrows the tab to it and the folders inside it. **New folder…** makes one inside the tab shown.
+Each letter is **received** (every letter Sioul reads from a scan, and every letter kept before this version), **sent** (one you sent, kept with its answer), or a **draft** (one still to send). The tree at the left of the Letters page shows the three, received first, each with your own folders inside it, such as one per office you write to, as the Bookmarks page shows its folders. Each line says how many letters it holds, its folders' included. Choosing a line shows its letters, waiting and filed, and those of the folders inside it; Sioul opens on that line again next time, and on **Received** if the folder is gone. **New folder…**, under the tree, makes one inside the line chosen. On a phone, the tree is folded above the list, behind one button that says where you are (**Sent › Town hall**): touch it to open the tree, choose a line, and it folds again.
 
 **Move…** on a letter, waiting or filed, says where it goes: received, sent or a draft, and in which of your folders, or a new one typed there. A draft you sent becomes sent this way. Its scan moves with it, and no copy stays behind; a scan linked from elsewhere stays where it is, and only its state changes.
 
-In the letters' folder, the scans are kept as `received/`, `sent/` and `draft/`, then your folders, then the year: `sent/Water board/2027/2027-03-20 water-board bill.pdf`. These three names stay in English on every device, whatever its language, so that the folder looks the same everywhere it syncs; the page shows them in your language. A folder you make there by hand, with your file manager, shows in the tree too.
+In the letters' folder, the scans are kept as `received/`, `sent/` and `draft/`, then your folders, then the year: `sent/Water board/2027/2027-03-20 water-board bill.pdf`. These three names stay in English on every device, whatever its language, so that the folder looks the same everywhere it syncs; the page shows them in your language. A folder you make there by hand, with your file manager, shows in the tree too, under its state, and leaves the tree once you remove it.
 
 ### Setting it up {#setting-it-up}
 
