@@ -1423,6 +1423,10 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(felt) = &asked.felt {
         text = tasks::set_felt(&text, felt, now.date(), &now)?;
     }
+    // Who takes a child's task (`fields.holder`), as the child's page answers it.
+    if let Some(holder) = &asked.holder {
+        text = super::fields::holder_written(s, &task.list_id, &text, holder.as_ref())?;
+    }
     // When it was done (`fields.done_on`, or `done_on`), for a task done once this change is made.
     if let Some(at) = super::write::done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
