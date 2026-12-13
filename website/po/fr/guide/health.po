@@ -549,7 +549,7 @@ msgstr "Un agent d’IA que vous connectez ([Utiliser un agent d’IA](ai-agent.
 
 #. item
 #: docs/guide/health.md:196
-msgid "**On**, it reads your prescriptions, your medicines and when each is taken, the pause to move, the chats' limit, and your meals, naps and nights and each day's changes to them. The pharmacy and renewal errands are tasks like any other for it, in their project, and the agenda gives it the day a prescription ends. It changes nothing on this page. Your doses are not given to it: they wait for a redesign of how your devices share them."
+msgid "**On**, it reads your prescriptions, your medicines and when each is to be taken, the pause to move, the chats' limit, and your meals, naps and nights and each day's changes to them. The pharmacy and renewal errands are tasks like any other for it, in their project, and the agenda gives it the day a prescription ends. It changes nothing on this page. Your doses are not given to it: they wait for a redesign of how your devices share them."
 msgstr "**Allumé**, il lit vos ordonnances, vos médicaments et quand prendre chacun, la pause pour bouger, la limite des discussions, et vos repas, siestes et nuits et les changements de chaque jour. Les démarches de pharmacie et de renouvellement sont pour lui des tâches comme les autres, dans leur projet, et l’agenda lui donne le jour où une ordonnance prend fin. Il ne change rien sur cette page. Vos prises ne lui sont pas données : elles attendent une refonte de la façon dont vos appareils les partagent."
 
 #. item
@@ -559,8 +559,8 @@ msgstr "**Éteint**, rien de tout cela ne parvient à l’agent : les démarch
 
 #. paragraph
 #: docs/guide/health.md:199
-msgid "Either way it is told when now is a meal, a nap or sleep, and until when, so that it does not press you then, and it can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, naming the meal by its usual name alone. Your appointments follow their projects, whatever the switch says. The switch travels between your devices with your settings: a device that does not share its settings keeps its own. What it reads goes to its model's provider."
-msgstr "Dans les deux cas, il apprend quand le moment présent est un repas, une sieste ou le sommeil, et jusqu’à quand, pour ne pas vous presser à ce moment-là, et il peut commencer ou finir un repas maintenant ([Je mange maintenant](#im-eating-now)) seulement quand vous le lui dites, en nommant le repas par son nom habituel seulement. Vos rendez-vous suivent leurs projets, quoi que dise l’interrupteur. L’interrupteur voyage entre vos appareils avec vos réglages : un appareil qui ne partage pas ses réglages garde le sien. Ce qu’il lit part chez le fournisseur de son modèle."
+msgid "Either way it is told when now is a meal, a nap, sleep or winding down, and until when, so that it does not press you then, and it can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, naming the meal by its usual name alone. Your appointments follow their projects, whatever the switch says. The switch travels between your devices with your settings: a device that does not share its settings keeps its own. What it reads goes to its model's provider."
+msgstr "Dans les deux cas, il apprend quand le moment présent est un repas, une sieste, le sommeil ou le moment de se préparer à dormir, et jusqu’à quand, pour ne pas vous presser à ce moment-là, et il peut commencer ou finir un repas maintenant ([Je mange maintenant](#im-eating-now)) seulement quand vous le lui dites, en nommant le repas par son nom habituel seulement. Vos rendez-vous suivent leurs projets, quoi que dise l’interrupteur. L’interrupteur voyage entre vos appareils avec vos réglages : un appareil qui ne partage pas ses réglages garde le sien. Ce qu’il lit part chez le fournisseur de son modèle."
 
 #. heading
 #: docs/guide/health.md:201

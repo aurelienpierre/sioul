@@ -193,10 +193,10 @@ On a phone with Sioul for Android: under the night in [Settings ▸ Hours](setti
 
 An AI agent you connect ([Using an AI agent](ai-agent.md)) reads your health unless you turn it off: on your own page in [Contacts](contacts.md#household), the first of your people, **Health reaches AI agents** is on until you turn it off.
 
-- **On**, it reads your prescriptions, your medicines and when each is taken, the pause to move, the chats' limit, and your meals, naps and nights and each day's changes to them. The pharmacy and renewal errands are tasks like any other for it, in their project, and the agenda gives it the day a prescription ends. It changes nothing on this page. Your doses are not given to it: they wait for a redesign of how your devices share them.
+- **On**, it reads your prescriptions, your medicines and when each is to be taken, the pause to move, the chats' limit, and your meals, naps and nights and each day's changes to them. The pharmacy and renewal errands are tasks like any other for it, in their project, and the agenda gives it the day a prescription ends. It changes nothing on this page. Your doses are not given to it: they wait for a redesign of how your devices share them.
 - **Off**, none of it reaches the agent: the errands, their steps and the time planned for them are left out of what it lists, counted, and it cannot change them; your health papers are kept from it too.
 
-Either way it is told when now is a meal, a nap or sleep, and until when, so that it does not press you then, and it can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, naming the meal by its usual name alone. Your appointments follow their projects, whatever the switch says. The switch travels between your devices with your settings: a device that does not share its settings keeps its own. What it reads goes to its model's provider.
+Either way it is told when now is a meal, a nap, sleep or winding down, and until when, so that it does not press you then, and it can start a meal now or end it ([I'm eating now](#im-eating-now)) only when you tell it so, naming the meal by its usual name alone. Your appointments follow their projects, whatever the switch says. The switch travels between your devices with your settings: a device that does not share its settings keeps its own. What it reads goes to its model's provider.
 
 ## Why it works this way {#why-it-works-this-way}
 
