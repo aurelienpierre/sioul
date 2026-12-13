@@ -125,10 +125,10 @@ A message is **forged** when it is not from who it claims to be. Some say so thr
 
 Forged mail waits in its own lane, **Forged**, folded below Set aside: never told, never counted, nothing deleted. Opened, it shows a banner before its text, "This message is not from Exemple.", with where the claim was read, where it really comes from, and the addresses that name really uses. Its links say where they really go when you first press them, and open only on a second press.
 
-- **It is genuine**: its sender's address passes for that name from now on, on all your devices, and it goes back to its lane or to your inbox.
+- **It is genuine**: it goes back to its lane, or to your inbox, on all your devices. When its sender's own domain proved the message, that domain passes for that name from then on; **Undo** takes it back.
 - **Block**: only when its sender's own domain proved the message, so that you never block the real owner of an address someone forged.
 
-**Its own folder.** Forged mail moves into a folder of its own on each address, apart from Junk, once you choose one. The first time you open a forged message, its banner asks where forged mail of that address goes: one of your folders, or a new one under the name you type, offered as "Forged". Sioul never makes it on its own. After that, forged mail goes there as it arrives, on the server, so your other mail apps see it apart too.
+**Its own folder.** Forged mail can go into a folder of its own on each address, apart from Junk. The first time you open a forged message, its banner asks where forged mail of that address goes: one of your folders, or a new one under the name you type, offered as "Forged". Sioul never makes it on its own. Choosing it moves nothing by itself: it lets you move a message there when you say it is forged. Moving forged mail there as it arrives is a switch of its own on the address's card, off until you turn it on; each move is then said with **Undo**, and what moved stays in this lane for two weeks and in your mail with the word "forged". Mail whose domain's check alone failed, mailing lists and replies to your own messages never move by themselves, nor does anything already in Junk.
 
 **Your spam filter never learns from it.** Mail in that folder is left out of your own filter's training, whatever folder it came from: a fake copies the words of the real mail it imitates, and would teach them as spam.
 
