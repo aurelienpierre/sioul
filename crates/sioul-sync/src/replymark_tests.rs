@@ -343,7 +343,8 @@ fn without_condstore_the_flags_are_read_then_the_mark_added() {
     }
     let stand_in = StandIn::start(Server::inbox(false, false, vec![kept(7, ID)]));
     stand_in.race(2);
-    let (a, b) = runtime().block_on(async { tokio::join!(stand_in.mark_now(&in_inbox(7)), stand_in.mark_now(&in_inbox(7))) });
+    let (first, second) = (in_inbox(7), in_inbox(7));
+    let (a, b) = runtime().block_on(async { tokio::join!(stand_in.mark_now(&first), stand_in.mark_now(&second)) });
     stand_in.calm();
     assert_eq!([a, b], [Mark::Won, Mark::Won], "the documented window of a server without CONDSTORE");
 }
