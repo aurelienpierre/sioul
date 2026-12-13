@@ -14,7 +14,7 @@
 // and the QML engine's errors, with their file and line.
 
 #include <QByteArray>
-#include <QMessageLogContext>
+#include <QtCore/qlogging.h>
 #include <QString>
 #include <QtGlobal>
 
