@@ -181,8 +181,9 @@ pub struct Config {
     /// from the state folder by `load`, never from this file, which travels.
     #[serde(skip)]
     pub storage: crate::storage::Storage,
-    /// Routines: timed steps played one at a time (docs/tasks.md).
-    /// Timed routines (`[[routine]]`): their ordered steps and whether the next step starts automatically.
+    /// Step by step (« Pas à pas », once Routines; docs/tasks.md, "Step by step"):
+    /// sequences (`[[routine]]`) of steps played one at a time, a step given
+    /// minutes with a timer, and whether the next step starts by itself when one's time is up.
     #[serde(rename = "routine", default)]
     pub routines: Vec<crate::routines::Routine>,
     /// The place of the weather in the status line; none, no weather.

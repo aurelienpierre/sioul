@@ -449,6 +449,9 @@ Item {
         readonly property var sioulLocale: Qt.locale("en_GB")
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
+        // Step by step (RoutinePanel.qml): the sequence asked to play.
+        property var played: null
+        function playRoutine(routine) { shell.played = routine }
         function openMail(ref) { shell.opened.push({ kind: "openMail", ref: ref }) }
         function agendaAgain() { shell.agendaAsked += 1 }
         function openPage(kind, key) { shell.opened.push({ kind: kind, key: key }) }
@@ -1955,6 +1958,14 @@ Item {
             const said = root.all(panel, c => c.text === "Asked for Thursday 29 October" && c.visible)[0]
             verify(said && place("taskAppointment") < at(said), "at the top, above what it says of itself")
             verify(!root.find(panel, "taskRowHandle"), "no handle outside Edit")
+            // Its open steps gone through step by step (docs/tasks.md, "Step by step"): nothing written, no timer.
+            shell.played = null
+            const play = root.find(panel, "taskStepByStep")
+            verify(play && play.visible, "offered on a task with steps")
+            compare(play.text, "task-step-by-step")
+            mouseClick(play)
+            verify(shell.played !== null)
+            compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
             panel.editing = true
             wait(20)
             compare(root.all(panel, c => c.objectName === "taskRowHandle" && c.visible).filter((c, i, all) => all.indexOf(c) === i).length, 2, "Edit: a handle on each step")
