@@ -3748,7 +3748,18 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
 /// The kinds whose settings differ between `before` (None: no file yet) and
 /// `after`, by their top-level keys (`changes::config_kinds`), each once.
 pub(crate) fn changed_kinds(before: Option<&DocumentMut>, after: &DocumentMut) -> std::collections::BTreeSet<crate::changes::Kind> {
-    let shown = |doc: Option<&DocumentMut>, key: &str| doc.and_then(|d| d.get(key)).map(|item| item.to_string());
+    // Each key's item whole, the tables below it included, as a document of
+    // its own writes it: an item's own text leaves its sub-tables out
+    // (`[[agenda.availabilities]]`, `[device.<id>]`), so a change made there
+    // said nothing (the 0.5.2 train's run, 13 December 2026: an availability
+    // written told no view of the agendas).
+    let shown = |doc: Option<&DocumentMut>, key: &str| {
+        doc.and_then(|d| d.get(key)).map(|item| {
+            let mut alone = DocumentMut::new();
+            alone.insert(key, item.clone());
+            alone.to_string()
+        })
+    };
     let mut keys: std::collections::BTreeSet<String> = after.iter().map(|(key, _)| key.to_string()).collect();
     if let Some(before) = before {
         keys.extend(before.iter().map(|(key, _)| key.to_string()));

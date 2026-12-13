@@ -731,6 +731,14 @@ mod tests {
         let more = "language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n\n[device.desk]\nname = \"Desk\"\n\n[agenda]\nbetween = 5\n\n[mail]\nthreads = true\n\n[planning]\nlighter = true\n";
         assert_eq!(changed(more), [Kind::Agendas, Kind::Mail, Kind::Devices, Kind::Settings], "each kind once, by its key");
         assert_eq!(crate::config::changed_kinds(None, &doc("theme = \"dark\"\n")).into_iter().collect::<Vec<_>>(), [Kind::Looks], "no file before: what it holds");
+        // Regression (the 0.5.2 train's run, 13 December 2026): a change in a table below a
+        // key (an availability, a device's own table) is that key's: a table's own text
+        // leaves its sub-tables out, and an availability written told no view.
+        let agenda = doc("[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"one\"\n\n[device.desk]\nname = \"Desk\"\n");
+        let below = |after: &str| crate::config::changed_kinds(Some(&agenda), &doc(after)).into_iter().collect::<Vec<_>>();
+        assert_eq!(below("[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"one\"\n\n[[agenda.availabilities]]\nid = \"two\"\n\n[device.desk]\nname = \"Desk\"\n"), [Kind::Agendas], "an availability added");
+        assert_eq!(below("[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"one\"\n\n[device.desk]\nname = \"Desk at home\"\n"), [Kind::Devices], "a device's own table");
+        assert_eq!(below("[agenda]\nbetween = 5\n\n[[agenda.availabilities]]\nid = \"one\"\n\n[device.desk]\nname = \"Desk\"\n"), [], "nothing changed below");
         assert_eq!(config_kinds("a-key-of-a-later-version"), [Kind::Settings]);
         assert!(Kind::ALL.iter().filter(|kind| kind.of_settings()).count() == 5);
     }
