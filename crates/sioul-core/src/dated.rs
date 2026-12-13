@@ -69,7 +69,8 @@ impl Kind {
         }
     }
 
-    /// Health's: never named outside its card, never given to an agent.
+    /// Health's: never named outside its card; given to an agent only while
+    /// the person's own health is open to agents (`sioul mcp`'s `Desk::dates_of`).
     pub fn is_health(self) -> bool {
         matches!(self, Kind::PrescriptionEnds | Kind::RunsOut)
     }

@@ -44,7 +44,11 @@
 //! so that each change travels as a value, never as a key taken out. An older
 //! Sioul keeps it as written (`Person::other`) and writes it back unchanged;
 //! it never reads it, and keeps your health from its own agents as it always
-//! did (its errands kept, no health tool), whatever the switch says.
+//! did (its errands kept, no health tool), whatever the switch says, though
+//! it gives them your health papers, as it always did. A store that does not
+//! read, or one this device wrote and then lost, keeps your health closed
+//! (`Persons::read`, `Persons::load`). The switch travels with the sharing's
+//! Settings part: a device that does not share its settings keeps its own.
 //!
 //! It travels in the settings part, each field of each person an entry, once
 //! every other device says it has the store (`sioul_sync::share::PERSONS`).
@@ -711,17 +715,35 @@ impl Persons {
     /// The store as it is; none there is nobody yet. One that does not read is
     /// an error, never an empty store (a change would otherwise take everyone
     /// out on every device).
+    ///
+    /// A store this device wrote once (`health::witnessed`) and then lost,
+    /// gone or of no bytes, reads as nobody with your own health closed
+    /// (`Persons::health_closed`): a switch open by default never opens
+    /// because its file went (review S3 of 13 December 2026).
     pub fn read(path: &Path) -> Result<Persons, String> {
         match crate::files::read_to_string(path) {
+            Ok(text) if text.trim().is_empty() && crate::health::witnessed(path) => Ok(Persons::health_closed()),
             Ok(text) => toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Persons::default()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(if crate::health::witnessed(path) { Persons::health_closed() } else { Persons::default() }),
             Err(e) => Err(format!("{}: {e}", path.display())),
         }
     }
 
-    /// For a question: what cannot be read is nobody.
+    /// For a question: what cannot be read is nobody, and your own health
+    /// closed (`health_closed`), as agents' consent reads it
+    /// (`own_health_open_in`), so that its papers are kept as its errands
+    /// are (review S2 of 13 December 2026).
     pub fn load(path: &Path) -> Persons {
-        Persons::read(path).unwrap_or_default()
+        Persons::read(path).unwrap_or_else(|_| Persons::health_closed())
+    }
+
+    /// Nobody, and your own health closed: what a store that does not read,
+    /// or that was lost, stands for. Never written: a change reads the store
+    /// again (`change`), which refuses one that does not read.
+    pub fn health_closed() -> Persons {
+        let mut persons = Persons::default();
+        persons.me.health_to_agents = Some(false);
+        persons
     }
 
     /// Written whole, next to its place then moved: never half a file.
@@ -740,6 +762,8 @@ impl Persons {
             let _ = crate::files::remove_file(&fresh);
             fail(e)
         })?;
+        // Written here: gone or emptied later, it reads as lost (`read`), its switch for your health closed.
+        crate::health::witness(path);
         // Every view of a person reads them again (the household, a person's page, the choosers).
         crate::changes::said(crate::changes::Kind::Persons);
         Ok(())
@@ -2046,6 +2070,29 @@ mod tests {
         store.save(&path).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("health_to_agents = true") && Persons::read(&path).unwrap().own_health_open(), "{written}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A store that does not read, or one this device wrote and then lost,
+    /// keeps your own health closed (review S2 and S3 of 13 December 2026),
+    /// your health card with it; never written, it is open, as nothing was said.
+    #[test]
+    fn a_lost_store_keeps_your_health_closed() {
+        let dir = scratch("lost");
+        let path = dir.join(FILE);
+        assert!(own_health_open_in(&path) && Persons::load(&path).own_health_open(), "never written: open");
+        Persons::default().save(&path).unwrap();
+        assert!(own_health_open_in(&path), "written, nothing said: open");
+        std::fs::remove_file(&path).unwrap();
+        let lost = Persons::read(&path).unwrap();
+        assert!(!own_health_open_in(&path) && !lost.own_health_open() && lost.persons.is_empty(), "lost: nobody, your health closed");
+        std::fs::write(&path, "").unwrap();
+        assert!(!own_health_open_in(&path) && !Persons::load(&path).own_health_open(), "emptied: closed");
+        std::fs::write(&path, "format = [").unwrap();
+        assert!(Persons::read(&path).is_err() && !own_health_open_in(&path), "unreadable: closed");
+        let card = Paper { kind: crate::papers::Kind::HealthCard, ..paper("my-card", "") };
+        assert!(Persons::load(&path).kept_from_agents(std::slice::from_ref(&card), &LocalLinks::default(), &[]).contains("sioul:paper/my-card"), "an unreadable store keeps your health card");
+        assert!(change(&path, |p| p.set_own_health(true)).is_err(), "never written over: a change reads the store again");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
