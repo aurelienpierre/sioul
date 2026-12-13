@@ -770,7 +770,8 @@ impl Disk {
                     }
                     self.folders.retain(|kept, _| !kept.starts_with(&folder));
                 }
-                for folder in below.into_iter().filter(|folder| !self.folders.contains_key(folder)) {
+                let made: Vec<std::path::PathBuf> = below.into_iter().filter(|folder| !self.folders.contains_key(folder)).collect();
+                for folder in made {
                     if self.folders.len() >= MOST_FOLDERS {
                         break;
                     }
