@@ -439,6 +439,9 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
         if record.get(key) == Some(value) {
             continue;
         }
+        if !super::fields::OWN_TIME.contains(&key.as_str()) {
+            return Err(refused());
+        }
         match key.as_str() {
             "margins" => {
                 let merged = sioul_core::fields::merged(&json!(own.margins()), value);
