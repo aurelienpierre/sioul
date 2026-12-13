@@ -25,6 +25,7 @@ use crate::{Session, one_line};
 use jiff::civil::{Date, DateTime};
 use serde_json::json;
 use sioul_core::agenda::{self, EventEdit};
+use sioul_core::agentwrites::FileChange;
 use sioul_core::compose::{self, Draft, DraftKind};
 use sioul_core::config::Account;
 use sioul_core::consent::Consent;
@@ -447,9 +448,17 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         edit.kind = kind;
     }
-    let list = target_list(s, args.text("list")?.as_deref())?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
+    // Every other field (`fields`), over what the arguments say; those with an argument of their own
+    // (at, status, parent, list…) given as that argument. A field given both ways is refused.
+    let (more, asked) = match super::fields::given(args)? {
+        Some(given) => super::fields::task_fields(s, &loaded, &consent, None, &given, args, &mut edit)?,
+        None => (serde_json::Map::new(), super::fields::TaskAsked::default()),
+    };
+    let joined = args.joined(more);
+    let args = &Args::of(&joined);
+    let list = target_list(s, args.text("list")?.as_deref())?;
     // "cases": the argument's name before the one name (`tools::FORMER`).
     let mut wanted = args.list("projects")?;
     wanted.extend(args.list("cases")?);
@@ -495,7 +504,33 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
     let uid = vdir::new_name();
-    let text = tasks::new_task(&edit, &uid, &zone, &now)?;
+    let mut text = tasks::new_task(&edit, &uid, &zone, &now)?;
+    // Its state (`fields.status`), as the window ticks it; how it went today (`felt`); when it was done (`done_on`).
+    if let Some(status) = args.text("status")? {
+        let status = status_named(&status)?;
+        if status != Status::NeedsAction {
+            text = tasks::set_status(&text, status, &zone, &now)?;
+        }
+    }
+    if let Some(felt) = &asked.felt {
+        text = tasks::set_felt(&text, felt, now.date(), &now)?;
+    }
+    if let Some(at) = done_on(args, &now)? {
+        if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
+            return Err("“done_on” is when a task done was done: give it with its status completed.".into());
+        }
+        text = completed_on(&text, &at, &now)?;
+    }
+    // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.
+    let mut others = Vec::new();
+    for (other, gap) in &asked.others {
+        let found = loaded.tasks.iter().find(|t| t.uid == *other).ok_or_else(|| format!("No task “{}”: list_tasks gives their UIDs.", one_line(other)))?;
+        super::items::may_change(&consent, &links::task_uri(other))?;
+        if found.read_only {
+            return Err(s.tr.text("task-read-only", None));
+        }
+        others.push((PathBuf::from(&found.key), *gap));
+    }
     let path = free_item(tasks::new_path(&list), || tasks::new_path(&list));
     // Planned at a time (`at`): its time block, as the window's "Do at…" makes it (`items::plan_pin`),
     // planned before anything is written; not given, the plan places it.
@@ -509,21 +544,51 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         None => None,
     };
     vdir::write_item(&path, &text)?;
+    let mut files = vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }];
     let mut planned = serde_json::Value::Null;
     let mut said = String::new();
     if let Some(plan) = pin {
         said = format!("\n{}", plan.said(&zone));
         planned = json!({ "at": read::instant(plan.start), "end": read::instant(plan.end) });
-        plan.write(&path, &now)?;
+        for change in plan.write(&path, &now)? {
+            match files.iter_mut().find(|f| f.path == change.path) {
+                Some(made) => made.after = change.after,
+                None => files.push(change),
+            }
+        }
     }
+    // Its waits with a gap, written in the tasks that come first, as the window writes them.
+    for (other, gap) in &others {
+        let was = crate::files::read_to_string(other).map_err(|e| format!("{}: {e}", other.display()))?;
+        let written = match gap {
+            Some(gap) => tasks::set_gap(&was, &uid, *gap, &now)?,
+            None => tasks::without_gap(&was, &uid, &now)?,
+        };
+        if written != was {
+            vdir::write_item(other, &written)?;
+            files.push(FileChange::of(other, Some(was)));
+        }
+    }
+    super::items::say_in_window(s.say("agent-task-made", &[("title", one_line(&edit.title))]), files);
     let uri = links::task_uri(&uid);
     let text = format!("{}\n{}  [{uid}]  <{uri}>{said}", s.say("ui-saved", &[("path", path.display().to_string())]), edit.title);
     Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "file": path, "sent": false, "planned": planned }) })
 }
 
+/// A task's state as agents name it: needs-action, in-process, completed, cancelled.
+fn status_named(word: &str) -> Result<Status, String> {
+    match word.trim() {
+        "needs-action" => Ok(Status::NeedsAction),
+        "in-process" => Ok(Status::InProcess),
+        "completed" => Ok(Status::Completed),
+        "cancelled" => Ok(Status::Cancelled),
+        other => Err(format!("“status” is needs-action, in-process, completed or cancelled; not “{}”.", one_line(other))),
+    }
+}
+
 /// When a task was done (`done_on`), never later than now: a day (a past
 /// one at noon, today now) or a day and a time; None when not given.
-fn done_on(args: &Args, now: &jiff::Zoned) -> Result<Option<jiff::Zoned>, String> {
+pub(super) fn done_on(args: &Args, now: &jiff::Zoned) -> Result<Option<jiff::Zoned>, String> {
     let Some(asked) = args.moment("done_on")? else { return Ok(None) };
     let zone = now.time_zone().clone();
     let wrong = || format!("“done_on” is a day already come, as 2026-10-05, or a day and a time; not “{}”.", one_line(&asked));
@@ -540,7 +605,7 @@ fn done_on(args: &Args, now: &jiff::Zoned) -> Result<Option<jiff::Zoned>, String
 }
 
 /// The task's COMPLETED line set to `at`, its stamps `now`: a change made now, which the sync sends as such.
-fn completed_on(text: &str, at: &jiff::Zoned, now: &jiff::Zoned) -> Result<String, String> {
+pub(super) fn completed_on(text: &str, at: &jiff::Zoned, now: &jiff::Zoned) -> Result<String, String> {
     let done = at.timestamp().strftime("%Y%m%dT%H%M%SZ").to_string();
     tasks::replace_lines(text, |l| sioul_core::lines::name(l) == "COMPLETED", vec![format!("COMPLETED:{done}")], now)
 }
@@ -632,33 +697,58 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     if args.has("anchor") {
         return add_leg(s, args);
     }
-    // A new event is in no project.
-    if !s.config.mcp.outside_projects {
-        return Err(access::OUTSIDE_CLOSED.into());
-    }
     let title = args.needed_line("title")?;
-    let all_day = args.flag("all_day")?;
     let start = args.moment("start")?.ok_or("“start” is needed.")?;
-    let end = args.moment("end")?.unwrap_or_else(|| start.clone());
+    let mut edit = EventEdit {
+        title,
+        location: args.line("location")?.unwrap_or_default(),
+        notes: args.body("notes")?,
+        end: args.moment("end")?.unwrap_or_else(|| start.clone()),
+        start,
+        all_day: args.flag("all_day")?,
+        repeat: args.text("repeat")?.unwrap_or_default(),
+        every: args.number("every", 1, 1, 99)? as u32,
+        clock: args.clock("clock")?.unwrap_or_default(),
+        ..EventEdit::default()
+    };
+    // Every other field (`fields`), over what the arguments say; `calendar` given as its
+    // argument. A field given both ways is refused. A new event is in no project, unless
+    // `fields` gives it projects open to agents.
+    let (more, asked) = match super::fields::given(args)? {
+        Some(given) => {
+            let loaded = Loaded::read(&s.config);
+            let consent = access::of(s, &loaded);
+            let asked = super::fields::event_fields(s, &consent, None, &given, args, &mut edit)?;
+            may_write(&consent, asked.1.projects.as_deref().unwrap_or_default())?;
+            asked
+        }
+        None => {
+            if !s.config.mcp.outside_projects {
+                return Err(access::OUTSIDE_CLOSED.into());
+            }
+            (serde_json::Map::new(), super::fields::EventAsked::default())
+        }
+    };
+    let joined = args.joined(more);
+    let args = &Args::of(&joined);
     // `moment` gave days as "2026-10-05" and times as "2026-10-05T09:00".
     let timed = |m: &str| m.contains('T');
-    let backwards = if all_day {
-        if timed(&start) || timed(&end) {
+    let backwards = if edit.all_day {
+        if timed(&edit.start) || timed(&edit.end) {
             return Err("A whole-day event starts and ends on days, as 2026-10-05.".into());
         }
-        end.parse::<Date>().ok() < start.parse::<Date>().ok()
+        edit.end.parse::<Date>().ok() < edit.start.parse::<Date>().ok()
     } else {
-        if !timed(&start) || !timed(&end) {
+        if !timed(&edit.start) || !timed(&edit.end) {
             return Err("An event at a time starts and ends at times, as 2026-10-05T09:00; a day alone is all_day.".into());
         }
-        end.parse::<DateTime>().ok() < start.parse::<DateTime>().ok()
+        edit.end.parse::<DateTime>().ok() < edit.start.parse::<DateTime>().ok()
     };
     if backwards {
         return Err("“end” comes before “start”.".into());
     }
-    let repeat = args.text("repeat")?.unwrap_or_default();
-    if !matches!(repeat.as_str(), "" | "daily" | "weekly" | "monthly" | "yearly") {
-        return Err(format!("“repeat” is daily, weekly, monthly or yearly; not “{}”.", one_line(&repeat)));
+    if !matches!(edit.repeat.as_str(), "" | "daily" | "weekly" | "monthly" | "yearly") {
+        return Err(format!("“repeat” is daily, weekly, monthly or yearly; not “{}”.", one_line(&edit.repeat)));
     }
     let calendar = match args.text("calendar")? {
         Some(id) => vdir::collections(vdir::Kind::Calendars)
@@ -667,16 +757,17 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
             .ok_or_else(|| format!("No calendar “{}” takes events here (account/id).", one_line(&id)))?,
         None => agenda::default_calendar().ok_or_else(|| s.tr.text("dav-no-calendar", None))?,
     };
-    let clock = args.clock("clock")?.unwrap_or_default();
-    let every = args.number("every", 1, 1, 99)? as u32;
-    let edit = EventEdit { title, location: args.line("location")?.unwrap_or_default(), notes: args.body("notes")?, start, end, all_day, repeat, every, ..EventEdit::default() };
     let zone = sioul_core::zone::current();
     // Its times given here, kept on its own clock when one is given: the same instants.
     let when = if edit.start == edit.end { edit.start.clone() } else { format!("{} – {}", edit.start, edit.end) };
+    let clock = edit.clock.clone();
     let edit = agenda::on_clock(edit, &clock, &zone);
     let text = agenda::new_event(&edit, &zone)?;
+    // Its status, categories and projects, as `fields` asked.
+    let text = if asked.is_empty() { text } else { asked.written(&text)? };
     let path = free_item(agenda::new_path(&calendar), || agenda::new_path(&calendar));
     vdir::write_item(&path, &text)?;
+    super::items::say_in_window(s.say("agent-event-made", &[("title", one_line(&edit.title))]), vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }]);
     let uid = agenda::event_ref(&text, &path.display().to_string(), &zone).map(|e| e.uid).unwrap_or_default();
     let uri = links::event_uri(&uid);
     let there = if edit.clock.is_empty() { String::new() } else { format!(" ({} – {} {})", edit.start, edit.end, edit.clock) };
@@ -1041,18 +1132,22 @@ fn rewrite(s: &Session, change: &links::Rewrite) -> Result<(), String> {
 /// in the task, the event or the note when one can hold it; else in Sioul's
 /// own file. Worked out and written with the notes' lock held, that file
 /// read again first: the window writing the same note meanwhile loses
-/// nothing. Returns the file written.
-pub(super) fn tie(s: &Session, loaded: &Loaded, from: &str, to: &str) -> Result<String, String> {
-    notes::with_lock(|| -> Result<String, String> {
+/// nothing. Returns the file written (its path), and its change, for Undo:
+/// none when the tie was there already.
+pub(super) fn tie(s: &Session, loaded: &Loaded, from: &str, to: &str) -> Result<(String, Option<FileChange>), String> {
+    notes::with_lock(|| -> Result<(String, Option<FileChange>), String> {
         match loaded.tie(from, to, &sioul_core::zone::now()) {
             Some(change) => {
+                let before = crate::files::read_to_string(&change.path).ok();
                 rewrite(s, &change)?;
-                Ok(change.path.display().to_string())
+                let made = FileChange::of(&change.path, before);
+                Ok((change.path.display().to_string(), (made.before != made.after).then_some(made)))
             }
             None => {
                 let path = LocalLinks::default_path();
-                LocalLinks::add_all(&path, &[links::Edge { from: from.to_string(), to: to.to_string(), how: "link".into() }])?;
-                Ok(path.display().to_string())
+                let before = crate::files::read_to_string(&path).ok();
+                let added = LocalLinks::add_all(&path, &[links::Edge { from: from.to_string(), to: to.to_string(), how: "link".into() }])?;
+                Ok((path.display().to_string(), added.then(|| FileChange::of(&path, before))))
             }
         }
     })
@@ -1066,9 +1161,68 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     if from == to {
         return Err("A thing is not tied to itself.".into());
     }
-    let written = tie(s, &loaded, &from, &to)?;
-    let tied = world.describe(&to);
-    let title = if tied.kind == Kind::Mail { read::mail_shown(s, read::Shield::of(&s.config).as_ref(), Path::new(&tied.key), &tied.title, "").0 } else { tied.title };
-    let text = s.say("link-made", &[("title", one_line(&title))]);
+    let (written, change) = tie(s, &loaded, &from, &to)?;
+    let text = s.say("link-made", &[("title", one_line(&shown_title(s, &world, &to)))]);
+    // Said in the window with Undo, as every write of an agent's (R9 of the field audit, 12 December 2026).
+    if let Some(change) = change {
+        super::items::say_in_window(s.say("agent-tied", &[("from", one_line(&shown_title(s, &world, &from))), ("to", one_line(&shown_title(s, &world, &to)))]), vec![change]);
+    }
     Ok(Answer { text, data: json!({ "from": from, "to": to, "written_in": written }) })
+}
+
+/// What a thing is called where a tie is said: its title, a message's subject as an agent reads it.
+fn shown_title(s: &Session, world: &World, uri: &str) -> String {
+    let tied = world.describe(uri);
+    if tied.kind == Kind::Mail { read::mail_shown(s, read::Shield::of(&s.config).as_ref(), Path::new(&tied.key), &tied.title, "").0 } else { tied.title }
+}
+
+/// Undoes a tie between two addresses already checked (`known`), as the
+/// window's Unlink does (`work::unlink`): wherever it is written, a task's
+/// or an event's line, a note's front matter (read again and written with the
+/// notes' lock held), Sioul's own file. A tie written in a meeting with
+/// others stays; a step, a wait, a guest or a link in a note's text are
+/// changed where they are, and said. Each file changed said in the window,
+/// with Undo.
+pub fn unlink(s: &Session, args: &Args) -> Result<Answer, String> {
+    let loaded = Loaded::read(&s.config);
+    let world = loaded.world();
+    let consent = access::of(s, &loaded);
+    let (from, to) = (known(&world, &consent, &args.needed("from")?)?, known(&world, &consent, &args.needed("to")?)?);
+    if from == to {
+        return Err("A thing is not tied to itself.".into());
+    }
+    let now = sioul_core::zone::now();
+    let kept = loaded.kept_in_meeting(&from, &to);
+    let mut files: Vec<FileChange> = notes::with_lock(|| -> Result<Vec<FileChange>, String> {
+        let mut files = Vec::new();
+        for change in loaded.untie(&from, &to, &now) {
+            let before = crate::files::read_to_string(&change.path).ok();
+            rewrite(s, &change)?;
+            files.push(FileChange::of(&change.path, before));
+        }
+        Ok(files)
+    })?;
+    let path = LocalLinks::default_path();
+    let before = crate::files::read_to_string(&path).ok();
+    if LocalLinks::change(&path, |local| local.untie(&world, &from, &to))? {
+        files.push(FileChange::of(&path, before));
+    }
+    files.retain(|f| f.before != f.after);
+    if !files.is_empty() {
+        super::items::say_in_window(s.say("agent-untied", &[("from", one_line(&shown_title(s, &world, &from))), ("to", one_line(&shown_title(s, &world, &to)))]), files);
+        let text = if kept { format!("{} {}", s.tr.text("link-undone", None), s.tr.text("link-kept-in-meeting", None)) } else { s.tr.text("link-undone", None) };
+        return Ok(Answer { text, data: json!({ "from": from, "to": to, "undone": true, "sent": false }) });
+    }
+    // Nothing undone: written in a meeting with others, or elsewhere (a step, a wait, a guest, a note's text): said.
+    let word = if kept {
+        "link-kept-in-meeting"
+    } else {
+        match world.related(&from).into_iter().find(|r| r.uri == to).map(|r| r.how).unwrap_or_default().as_str() {
+            "waits-for" | "unblocks" | "part-of" | "step" => "link-is-plan",
+            "mentions" | "mentioned-by" => "link-in-text",
+            "contact" | "involves" => "link-is-guest",
+            _ => "link-not-found",
+        }
+    };
+    Ok(Answer { text: s.tr.text(word, None), data: json!({ "from": from, "to": to, "undone": false, "sent": false }) })
 }

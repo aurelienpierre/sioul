@@ -829,7 +829,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -4266,18 +4266,32 @@ fn events_and_tasks_are_changed_one_by_one() {
     }
     assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept);
     // Its own time set (the window's "Your time around it"): `get_event` says it, and
-    // `update_event` refuses the meeting before writing, in its own words (review of part 4, later 3).
+    // `update_event` refuses anything of the meeting before writing, in its own words (review
+    // of part 4, later 3); the person's own time around it alone is written, in their own file,
+    // never in the meeting (the standing rule of 12 December 2026, R3 of the field audit).
     let own_path = sioul_core::own_time::default_path();
     sioul_core::own_time::set(&own_path, "meeting-1", Some(sioul_core::own_time::Own { before: 25, after: 10, remind: "30".into(), ..Default::default() })).unwrap();
     let got = call(&mut server, "get_event", json!({ "event": "meeting-1" }));
     let data = &got["structuredContent"];
     assert_eq!((data["before"].as_u64(), data["after"].as_u64(), data["remind"].as_str()), (Some(25), Some(10), Some("30")), "{got}");
-    let refused = call(&mut server, "update_event", json!({ "event": "meeting-1", "before": 5 }));
-    assert_eq!((refused["isError"].as_bool(), text(&refused)), (Some(true), session().tr.text("agent-meeting-never-written", None)), "{refused}");
-    // Said as it is: Sioul does not change it here; your answer to it goes from the window (re-check of 857c39e, §3.7).
-    assert!(text(&refused).contains("Sioul does not change it here") && !text(&refused).contains("never writes"), "{refused}");
+    assert_eq!(data["fields"]["margins"], json!({ "before": 25, "after": 10 }), "{got}");
+    for arguments in [json!({ "event": "meeting-1", "title": "Board, moved" }), json!({ "event": "meeting-1", "before": 5, "location": "Room 2" }), json!({ "event": "meeting-1", "fields": { "margins": { "before": 5 }, "notes": "Bring the minutes." } })] {
+        let refused = call(&mut server, "update_event", arguments.clone());
+        assert_eq!((refused["isError"].as_bool(), text(&refused)), (Some(true), session().tr.text("agent-meeting-never-written", None)), "{arguments}: {refused}");
+        // Said as it is: Sioul does not change it here; your answer to it goes from the window (re-check of 857c39e, §3.7).
+        assert!(text(&refused).contains("Sioul does not change it here") && !text(&refused).contains("never writes"), "{refused}");
+    }
+    assert_eq!(sioul_core::own_time::load(&own_path).events.get("meeting-1").map(|o| o.before), Some(25), "refused: your own time as it was");
+    let own = call(&mut server, "update_event", json!({ "event": "meeting-1", "before": 5, "fields": { "demands": { "anxiety": 6 }, "remind": "none" } }));
+    assert_eq!(own["isError"], false, "{own}");
     assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
-    assert_eq!(sioul_core::own_time::load(&own_path).events.get("meeting-1").map(|o| o.before), Some(25), "your own time as it was");
+    let written = sioul_core::own_time::load(&own_path).events.get("meeting-1").cloned().expect("your own time");
+    assert_eq!((written.before, written.after, written.demands.anxiety, written.remind.as_str()), (5, 10, Some(6), "none"));
+    let got = call(&mut server, "get_event", json!({ "event": "meeting-1" }));
+    assert_eq!((got["structuredContent"]["fields"]["margins"]["before"].as_u64(), got["structuredContent"]["fields"]["demands"]["anxiety"].as_u64()), (Some(5), Some(6)), "{got}");
+    // Said with Undo, which puts your own file back.
+    assert!(said_about("Board").put_back(), "Undo");
+    assert_eq!(sioul_core::own_time::load(&own_path).events.get("meeting-1").map(|o| o.before), Some(25), "put back");
     let _ = sioul_core::own_time::set(&own_path, "meeting-1", None);
     // Deleted, then put back by Undo.
     let gone = call(&mut server, "delete_event", json!({ "event": uri }));
@@ -5526,3 +5540,6 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
     let kept = call(&mut server, "add_task", json!({ "title": "Call them", "assigned_to": ["sioul:contact/zeugma-ltd"] }));
     assert_eq!(kept["isError"], true, "{kept}");
 }
+
+// Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
+mod fields;

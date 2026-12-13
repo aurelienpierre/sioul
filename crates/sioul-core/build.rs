@@ -244,8 +244,12 @@ fn module_for(src: &Path, file: &Path) -> String {
     parts.join("::")
 }
 
-fn config_catalog(src: &Path) -> serde_json::Value {
+/// Every struct of sioul-core's sources, by `module::Name`: those serde can
+/// read (`deserializable`, the configuration's catalogue), and all of them
+/// (the records' catalogue reads `tasks::Task` too, which serde only writes).
+fn structs_of(src: &Path) -> (std::collections::HashMap<String, ConfigType>, std::collections::HashMap<String, ConfigType>) {
     let mut structs = std::collections::HashMap::<String, ConfigType>::new();
+    let mut every = std::collections::HashMap::<String, ConfigType>::new();
     let mut pending = vec![src.to_path_buf()];
     while let Some(dir) = pending.pop() {
         let Ok(entries) = std::fs::read_dir(dir) else { continue };
@@ -259,7 +263,7 @@ fn config_catalog(src: &Path) -> serde_json::Value {
             let module = module_for(src, &path);
             for item in file.items {
                 let Item::Struct(item) = item else { continue };
-                if !deserializable(&item.attrs) { continue; }
+                let readable = deserializable(&item.attrs);
                 let structure_description = doc(&item.attrs);
                 let rename_all = serde_rename_all(&item.attrs);
                 let mut fields = Vec::new();
@@ -280,22 +284,55 @@ fn config_catalog(src: &Path) -> serde_json::Value {
                     }
                 }
                 let key = format!("{module}::{}", item.ident);
-                structs.insert(key, ConfigType { module: module.clone(), fields });
+                let found = ConfigType { module: module.clone(), fields };
+                if readable {
+                    structs.insert(key.clone(), found.clone());
+                }
+                every.insert(key, found);
             }
         }
     }
+    (structs, every)
+}
+
+fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let root = structs.get("config::Config").expect("config.rs declares Config");
     let mut fields = Vec::new();
     let mut visited = vec!["config::Config".to_string()];
     for (name, ty, description) in &root.fields {
         let parsed_type = syn::parse_str::<Type>(ty).expect("parsed Config field type");
-        collect_field("", name, &parsed_type, description.clone(), &structs, "config", &mut visited, &mut fields);
+        collect_field("", name, &parsed_type, description.clone(), structs, "config", &mut visited, &mut fields);
     }
     serde_json::json!({
         "title": "Sioul configuration keys",
         "description": "Every deserializable setting accepted from config.toml. Paths use TOML spelling; [] denotes each array-of-tables entry and <key> a user-chosen map key. Descriptions come from the Rust field documentation beside each declaration.",
         "source": "crates/sioul-core/src",
         "fields": fields
+    })
+}
+
+/// The data types agents read and write field by field (`fields`, the
+/// standing rule of 12 December 2026): each by the struct the window's form
+/// writes (`form`) and the struct Sioul reads from the item's file (`read`).
+const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
+
+/// The records' catalogue (`record-fields.json`, read by `fields`): for each
+/// type of `RECORDS`, both structs' fields, each with its name as serde
+/// writes it, its type and its documentation.
+fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
+    let mut types = serde_json::Map::new();
+    for (kind, form, read) in RECORDS {
+        let part = |key: &str| {
+            let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
+            let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();
+            serde_json::json!({"struct": key, "fields": fields})
+        };
+        types.insert(kind.to_string(), serde_json::json!({"form": part(form), "read": part(read)}));
+    }
+    serde_json::json!({
+        "title": "Sioul's records, field by field",
+        "description": "For each data type agents read and write field by field: the struct the window's form writes and the struct read from the item's file, each field with its name as serde writes it, its Rust type and its documentation.",
+        "types": types
     })
 }
 use std::process::Command;
@@ -319,9 +356,12 @@ fn main() {
     println!("cargo::rerun-if-env-changed=SOURCE_DATE_EPOCH");
     let committed = committed_at(&manifest).or_else(|| std::env::var("SOURCE_DATE_EPOCH").ok().map(|t| t.trim().to_string()).filter(|t| t.parse::<i64>().is_ok())).unwrap_or_else(|| "0".into());
     println!("cargo::rustc-env=SIOUL_BUILD_COMMITTED={committed}");
-    let catalog = config_catalog(&manifest.join("src"));
-    let generated = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("config-keys.json");
-    std::fs::write(generated, serde_json::to_vec_pretty(&catalog).expect("serialize config catalog")).expect("write config catalog");
+    let (structs, every) = structs_of(&manifest.join("src"));
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
+    let catalog = config_catalog(&structs);
+    std::fs::write(out.join("config-keys.json"), serde_json::to_vec_pretty(&catalog).expect("serialize config catalog")).expect("write config catalog");
+    let records = record_catalog(&every);
+    std::fs::write(out.join("record-fields.json"), serde_json::to_vec_pretty(&records).expect("serialize the records' catalogue")).expect("write the records' catalogue");
     icon_index(&manifest);
 }
 

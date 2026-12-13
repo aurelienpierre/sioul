@@ -1,0 +1,737 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Every field of a task and an event, read and written by agents (the
+//! standing rule of 12 December 2026; docs/mcp.md, "Every field"):
+//! `get_task` and `get_event` give the whole record in `fields`, and
+//! `add_task`, `update_task`, `add_event` and `update_event` take a `fields`
+//! object merged over it (RFC 7396: an object's keys one by one, null for a
+//! field's default), each field written where the type's table says
+//! (`sioul_core::fields`), through the window's own paths: the form's change
+//! (`tasks::apply`, `agenda::apply`), a list or a calendar through the move
+//! journal, a time as its block, a wait's gap in the task waited for, a
+//! meeting's own time in the person's own file. Said in the window with
+//! Undo, as every other write.
+//!
+//! A field given as it reads changes nothing: the whole record read can be
+//! given back with one field changed, the masked notes and the read-only
+//! facts in it left as they are. What the agent may not see stays out of
+//! what it reads (a tie to a thing kept from agents, a wait for one), and
+//! stays in what it writes.
+
+use super::access;
+use super::items::Found;
+use super::tools::Args;
+use crate::{Session, one_line};
+use serde_json::{Map, Value, json};
+use sioul_core::agenda::{self, EventEdit};
+use sioul_core::consent::Consent;
+use sioul_core::fields::{self as table, Access, Field};
+use sioul_core::links::{self, Kind, Loaded, World};
+use sioul_core::tasks::{self, ContactRef, Gap, Link, Task, TaskEdit};
+use std::collections::BTreeMap;
+
+/// A field's JSON schema, from its Rust type, with its words.
+fn shape_schema(field: &Field) -> Value {
+    let shape = field.shape.replace(' ', "");
+    let mut schema = match shape.as_str() {
+        "String" | "Status" => json!({ "type": "string" }),
+        "bool" => json!({ "type": "boolean" }),
+        "u8" | "u32" | "u64" | "i64" | "usize" => json!({ "type": "integer" }),
+        "Option<bool>" => json!({ "type": ["boolean", "null"] }),
+        "Option<String>" => json!({ "type": ["string", "null"] }),
+        "Option<u32>" | "Option<i64>" => json!({ "type": ["integer", "null"] }),
+        "Vec<String>" => json!({ "type": "array", "items": { "type": "string" } }),
+        other if other.starts_with("Vec<") => json!({ "type": "array" }),
+        other if other.starts_with("BTreeMap<") || other.ends_with("Margins") || other.ends_with("Demands") => json!({ "type": "object" }),
+        _ => json!({}),
+    };
+    let words: String = table::described(field).chars().take(240).collect();
+    schema["description"] = json!(words);
+    schema
+}
+
+/// The `fields` argument of a tool that writes a `kind` (a task, an
+/// event): each field it writes described; the read-only ones taken too,
+/// unchanged, so that a whole record read can be given back.
+pub(super) fn schema(kind: &str) -> Value {
+    let properties: Map<String, Value> = table::table(kind).unwrap_or_default().iter().filter(|f| f.access == Access::ReadWrite).map(|f| (f.name.clone(), shape_schema(f))).collect();
+    json!({
+        "type": "object",
+        "description": format!("Any field of the {kind}, as `fields` of get_{kind} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."),
+        "properties": properties,
+    })
+}
+
+/// The `fields` given, an object; None when not given.
+pub(super) fn given(args: &Args) -> Result<Option<Map<String, Value>>, String> {
+    match args.raw("fields") {
+        None => Ok(None),
+        Some(Value::Object(map)) => Ok(Some(map.clone())),
+        Some(_) => Err("“fields” is an object: each field's name and its value, as get_task and get_event give them in their own “fields”.".into()),
+    }
+}
+
+/// Refuses a value holding one of the masks' own marks ("[code hidden]"…):
+/// it was shown masked, and written it would erase what the mark hides
+/// (`items::refuse_marks`, the same rule for the named arguments).
+fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
+    fn strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
+        match value {
+            Value::String(s) => out.push(s),
+            Value::Array(items) => items.iter().for_each(|v| strings(v, out)),
+            Value::Object(map) => map.values().for_each(|v| strings(v, out)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    strings(value, &mut found);
+    match found.iter().find_map(|text| super::mask::mark_in(text)) {
+        Some(mark) => Err(format!("“{key}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it, or leave “{key}” as it is; the hidden parts are changed in Sioul's window.")),
+        None => Ok(()),
+    }
+}
+
+/// The fields given that differ from the record's (one given as it reads
+/// changes nothing), each one the table gives agents; a field it does not
+/// know, or one read only, refused, saying why.
+fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+    let fields = table::table(kind).unwrap_or_default();
+    let mut out = Map::new();
+    for (key, value) in given {
+        let Some(field) = fields.iter().find(|f| &f.name == key && f.access != Access::Internal) else {
+            return Err(format!("“fields” of a {kind} takes no field “{}”; its fields: {}.", one_line(key), table::readable(kind).join(", ")));
+        };
+        if record.get(key) == Some(value) || (value.is_null() && record.get(key).is_none()) {
+            continue;
+        }
+        if field.access == Access::ReadOnly {
+            return Err(format!("“{key}” is read only: {}", field.reason));
+        }
+        refuse_marks(key, value)?;
+        out.insert(key.clone(), value.clone());
+    }
+    Ok(out)
+}
+
+/// A value read from a field, of the type its table says.
+fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<T, String> {
+    serde_json::from_value(value.clone()).map_err(|e| format!("“{key}”: {e}"))
+}
+
+/// Unix seconds as the person's local time, "2026-10-05T09:00".
+fn local(seconds: i64) -> String {
+    jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
+}
+
+/// A field's value when the item says nothing of it, by its Rust type.
+fn default_of(shape: &str) -> Value {
+    let shape = shape.replace(' ', "");
+    if shape.starts_with("Option<") {
+        Value::Null
+    } else if shape == "bool" {
+        json!(false)
+    } else if shape == "String" {
+        json!("")
+    } else if shape.starts_with("Vec<") {
+        json!([])
+    } else if shape.starts_with("BTreeMap<") {
+        json!({})
+    } else if matches!(shape.as_str(), "u8" | "u32" | "u64" | "i64" | "usize") {
+        json!(0)
+    } else {
+        Value::Null
+    }
+}
+
+/// Whether the agent may see what an address names: a web page, or a thing of Sioul's open to it.
+fn shows(consent: &Consent, world: &World, uri: &str) -> bool {
+    let canonical = world.canonical(uri);
+    match links::kind_of(&canonical) {
+        Kind::Web | Kind::File | Kind::Other => true,
+        _ => access::allows(consent, world, &canonical),
+    }
+}
+
+/// A contact the agent may see: one without a card, or a card open to it.
+fn shows_contact(consent: &Consent, uri: &str) -> bool {
+    uri.trim().is_empty() || consent.allows(&super::items::contact_address(uri))
+}
+
+/// What a task's record keeps from the agent, put back in what it writes:
+/// its waits for tasks kept from agents, its ties to things kept from them.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Hidden {
+    waits: Vec<String>,
+    links: Vec<Link>,
+    contacts: Vec<ContactRef>,
+}
+
+/// A task's whole record, as agents read it (`get_task`'s `fields`): its
+/// form's fields (`TaskEdit`), its notes masked as any text, its time as
+/// planned (its block, `items::planned_of`), its waits from both sides
+/// (`tasks::waits_of`), then the facts beside them (`sioul_core::fields`);
+/// what is kept from agents left out, and returned apart.
+pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task: &Task) -> (Map<String, Value>, Hidden) {
+    let world = loaded.world();
+    let allows = |uid: &str| consent.allows(&links::task_uri(uid));
+    let mut hidden = Hidden::default();
+    let mut edit = TaskEdit::of(task);
+    let (links_shown, links_kept): (Vec<Link>, Vec<Link>) = edit.links.drain(..).partition(|l| shows(consent, &world, &l.uri));
+    (edit.links, hidden.links) = (links_shown, links_kept);
+    let (contacts_shown, contacts_kept): (Vec<ContactRef>, Vec<ContactRef>) = edit.contacts.drain(..).partition(|c| shows_contact(consent, &c.uri));
+    (edit.contacts, hidden.contacts) = (contacts_shown, contacts_kept);
+    let (waits, gaps, months) = tasks::waits_of(&loaded.tasks, &task.uid);
+    let (shown, kept): (Vec<String>, Vec<String>) = waits.into_iter().partition(|uid| allows(uid));
+    hidden.waits = kept;
+    edit.wait_gaps = gaps.into_iter().filter(|(uid, _)| shown.contains(uid)).collect();
+    edit.wait_months = months.into_iter().filter(|(uid, _)| shown.contains(uid)).collect();
+    edit.waits_for = shown;
+    edit.notes = super::items::masked_notes(s, &edit.notes);
+    let mut record = match serde_json::to_value(&edit) {
+        Ok(Value::Object(map)) => map,
+        _ => Map::new(),
+    };
+    // Those serde leaves out when empty or unsaid: every field is in the record.
+    record.insert("wait_gaps".into(), json!(edit.wait_gaps));
+    record.insert("wait_months".into(), json!(edit.wait_months));
+    record.insert("errand".into(), json!(edit.errand));
+    record.insert("sort_order".into(), json!(task.sort_order));
+    let (at, minutes) = super::items::planned_of(s, task);
+    record.insert("at".into(), json!(at));
+    record.insert("block_minutes".into(), json!(minutes));
+    let file = serde_json::to_value(task).unwrap_or(Value::Null);
+    let read_as = table::read_fields("task");
+    for field in table::table("task").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
+        if record.contains_key(&field.name) {
+            continue;
+        }
+        let value = match field.name.as_str() {
+            "done_on" => json!(task.completed.filter(|_| task.status == tasks::Status::Completed).map(local).unwrap_or_default()),
+            "appointment" => json!(sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)).filter(|uri| consent.allows(uri))),
+            // A tie to a task kept from agents, left out.
+            "relations" => json!(task.relations.iter().filter(|r| !loaded.tasks.iter().any(|t| t.uid == r.uid) || allows(&r.uid)).collect::<Vec<_>>()),
+            "origin" => json!(Some(task.origin.as_str()).filter(|o| shows(consent, &world, o)).unwrap_or_default()),
+            name => {
+                let source = read_as.iter().find(|(_, record)| record == name).map_or(name, |(read, _)| read.as_str());
+                file.get(source).cloned().unwrap_or_else(|| default_of(&field.shape))
+            }
+        };
+        record.insert(field.name, value);
+    }
+    (record, hidden)
+}
+
+/// What a task's `fields` ask beside its form and its own arguments:
+/// written once the task is, each where its table says.
+#[derive(Debug, Clone, Default)]
+pub(super) struct TaskAsked {
+    /// Today's rating, as the window's “How was it?” (`tasks::set_felt`).
+    pub felt: Option<sioul_core::demands::Demands>,
+    /// The tasks that come first, each with its wait written there (a gap)
+    /// or taken away there (None), as the window writes a wait (`work::set_waits`).
+    pub others: Vec<(String, Option<Gap>)>,
+}
+
+/// The task fields written through an argument of their own, each by the argument's name.
+const TASK_ARGUMENTS: &[&str] = &["at", "block_minutes", "status", "parent", "list", "done_on"];
+
+/// Each field with the named arguments of `update_task` that say it too.
+const TASK_NAMED_UPDATE: &[(&str, &[&str])] = &[
+    ("title", &["title"]),
+    ("notes", &["notes"]),
+    ("location", &["location"]),
+    ("start", &["start"]),
+    ("due", &["due"]),
+    ("at", &["at"]),
+    ("block_minutes", &["block_minutes"]),
+    ("estimate", &["estimate"]),
+    ("priority", &["priority"]),
+    ("margins", &["before", "after"]),
+    ("status", &["status"]),
+    ("list", &["list"]),
+    ("parent", &["parent"]),
+    ("errand", &["errand"]),
+    ("categories", &["tags"]),
+    ("assigned_to", &["assigned_to"]),
+    ("done_on", &["done_on"]),
+];
+
+/// Each field with the named arguments of `add_task` that say it too.
+const TASK_NAMED_ADD: &[(&str, &[&str])] = &[
+    ("title", &["title"]),
+    ("notes", &["notes"]),
+    ("due", &["due"]),
+    ("start", &["start"]),
+    ("at", &["at"]),
+    ("block_minutes", &["block_minutes"]),
+    ("estimate", &["estimate"]),
+    ("priority", &["priority"]),
+    ("categories", &["tags"]),
+    ("kind", &["kind"]),
+    ("projects", &["projects", "cases"]),
+    ("parent", &["parent"]),
+    ("waits_for", &["after"]),
+    ("list", &["list"]),
+    ("links", &["links", "source"]),
+    ("assigned_to", &["assigned_to"]),
+    ("status", &["status"]),
+    ("done_on", &["done_on"]),
+];
+
+/// Each field with the named arguments of `update_event` that say it too.
+const EVENT_NAMED_UPDATE: &[(&str, &[&str])] = &[
+    ("title", &["title"]),
+    ("start", &["start"]),
+    ("end", &["end"]),
+    ("all_day", &["all_day"]),
+    ("location", &["location"]),
+    ("notes", &["notes"]),
+    ("repeat", &["repeat"]),
+    ("every", &["every"]),
+    ("remind", &["remind"]),
+    ("margins", &["before", "after"]),
+    ("calendar", &["calendar"]),
+    ("clock", &["clock"]),
+];
+
+/// Each field with the named arguments of `add_event` that say it too.
+const EVENT_NAMED_ADD: &[(&str, &[&str])] = &[
+    ("title", &["title"]),
+    ("start", &["start"]),
+    ("end", &["end"]),
+    ("all_day", &["all_day"]),
+    ("location", &["location"]),
+    ("notes", &["notes"]),
+    ("repeat", &["repeat"]),
+    ("every", &["every"]),
+    ("calendar", &["calendar"]),
+    ("clock", &["clock"]),
+];
+
+/// Refuses a field given in `fields` that a named argument given says too:
+/// one value each, never two to choose from.
+fn given_once(key: &str, named: &[(&str, &[&str])], args: &Args) -> Result<(), String> {
+    match named.iter().find(|(field, _)| *field == key).and_then(|(_, names)| names.iter().find(|n| args.has(n))) {
+        Some(name) => Err(format!("“{key}” is given twice, in “fields” and as “{name}”: give it once.")),
+        None => Ok(()),
+    }
+}
+
+/// A task's `fields` (`given`) over its form (`edit`: the task as its file
+/// holds it, with `record` and what it hides; or a new task's, with none):
+/// the form's fields merged in, checked as the window and the named
+/// arguments check them; the fields that are arguments of their own (`at`,
+/// `block_minutes`, `status`, `parent`, `list`, `done_on`) returned as such,
+/// for the tool's own path; today's rating and the waits written in other
+/// tasks returned as asked.
+pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, record: Option<(&Map<String, Value>, &Hidden)>, given: &Map<String, Value>, args: &Args, edit: &mut TaskEdit) -> Result<(Map<String, Value>, TaskAsked), String> {
+    let empty = Map::new();
+    let shown = record.map_or(&empty, |(r, _)| r);
+    let changed = changed("task", shown, given)?;
+    let mut arguments = Map::new();
+    let mut patch = Map::new();
+    let mut asked = TaskAsked::default();
+    let named = if record.is_some() { TASK_NAMED_UPDATE } else { TASK_NAMED_ADD };
+    for (key, value) in &changed {
+        given_once(key, named, args)?;
+        if TASK_ARGUMENTS.contains(&key.as_str()) {
+            // A new task's: one empty, null or 0 (a record read given back) says nothing.
+            if record.is_none() && (value.is_null() || value.as_str().is_some_and(|v| v.trim().is_empty()) || value.as_i64() == Some(0)) {
+                continue;
+            }
+            let value = match (key.as_str(), value) {
+                ("parent", Value::Null) => json!("none"),
+                ("parent", Value::String(p)) if p.trim().is_empty() => json!("none"),
+                ("at" | "done_on", Value::Null) => json!(""),
+                _ => value.clone(),
+            };
+            arguments.insert(key.clone(), value);
+            continue;
+        }
+        match key.as_str() {
+            "felt" => asked.felt = Some(read("felt", value)?),
+            "waits_for" | "wait_gaps" | "wait_months" => {}
+            _ => {
+                patch.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    let own_waits = edit.waits_for.clone();
+    if !patch.is_empty() {
+        let base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
+        let mut next: TaskEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
+        // What the merge does not write: a new step's place, the waits (below).
+        (next.sort_order, next.waits_for, next.wait_gaps, next.wait_months) = (edit.sort_order, edit.waits_for.clone(), edit.wait_gaps.clone(), edit.wait_months.clone());
+        check_task(s, loaded, consent, edit, &mut next, &patch, record.map(|(_, h)| h))?;
+        *edit = next;
+    }
+    if ["waits_for", "wait_gaps", "wait_months"].iter().any(|k| changed.contains_key(*k)) {
+        asked.others = waits_asked(loaded, consent, shown, record.map(|(_, h)| h), &own_waits, &changed, edit)?;
+    }
+    Ok((arguments, asked))
+}
+
+/// Each new value of a task's form checked as the window and the named
+/// arguments check it, a text on one line where its file keeps one, the
+/// ties kept from agents put back.
+fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, next: &mut TaskEdit, patch: &Map<String, Value>, hidden: Option<&Hidden>) -> Result<(), String> {
+    let world = loaded.world();
+    for key in patch.keys() {
+        match key.as_str() {
+            "title" => {
+                next.title = one_line(&next.title).trim().to_string();
+                if next.title.is_empty() {
+                    return Err("“title” is needed, and not empty.".into());
+                }
+            }
+            "location" => next.location = one_line(&next.location),
+            "notes" => next.notes = super::tools::text_lines(&next.notes).trim_end().to_string(),
+            "categories" => next.categories = next.categories.iter().map(|c| one_line(c)).filter(|c| !c.trim().is_empty()).collect(),
+            "kind" if !next.kind.trim().is_empty() => {
+                let kinds = s.config.task_kinds(&s.tr);
+                if !kinds.iter().any(|(id, _)| *id == next.kind.trim()) {
+                    return Err(format!("“kind” is one of: {}; not “{}”.", kinds.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(", "), one_line(&next.kind)));
+                }
+            }
+            "area" if !next.area.trim().is_empty() && sioul_core::areas::Area::parse(&next.area).is_none() => {
+                return Err(format!("“area” is work, admin, leisure or personal, or \"\" to go by its categories; not “{}”.", one_line(&next.area)));
+            }
+            "energy" if !matches!(next.energy.trim(), "" | "light" | "heavy" | "rest") => {
+                return Err(format!("“energy” is light, heavy, rest, or \"\" for the usual; not “{}”.", one_line(&next.energy)));
+            }
+            "repeat" if !matches!(next.repeat.trim(), "" | "daily" | "weekly" | "monthly" | "yearly") => {
+                return Err(format!("“repeat” is daily, weekly, monthly, yearly, or \"\" for none; not “{}”.", one_line(&next.repeat)));
+            }
+            "priority" if next.priority > 9 => return Err("“priority” is 0 (unsaid), or 1 (first) to 9 (last).".into()),
+            "estimate" if next.estimate > 6000 => return Err("“estimate” is a whole number of minutes, 0 to 6000.".into()),
+            "start" | "due" => {
+                for (name, value) in [("start", &next.start), ("due", &next.due)] {
+                    if !moment_reads(value) {
+                        return Err(format!("“{name}” is a day or a day and a time, as 2026-10-05 or 2026-10-05T09:00, or \"\"; not “{}”.", one_line(value)));
+                    }
+                }
+                if let Some(word) = tasks::dates_refusal(&next.start, &next.due) {
+                    return Err(s.tr.text(word, None));
+                }
+            }
+            "errand" if next.errand.as_deref().is_some_and(|word| sioul_core::health::errand_edit_of(word).is_none()) => {
+                return Err(format!("“errand” is refill, renew or none; not “{}”.", one_line(next.errand.as_deref().unwrap_or_default())));
+            }
+            "projects" => {
+                for project in next.projects.iter().filter(|p| !was.projects.contains(p)) {
+                    let Some(found) = loaded.projects.iter().find(|c| c.id == *project) else {
+                        return Err(format!("No project “{}”: list_projects gives their ids.", one_line(project)));
+                    };
+                    if !consent.is_open(project) {
+                        return Err(access::closed_project(project));
+                    }
+                    if !found.is_current() {
+                        return Err(format!("“{}” is closed or archived: nothing new goes into it unless the person opens it again.", one_line(&found.title)));
+                    }
+                }
+                super::write::may_write(consent, &next.projects)?;
+            }
+            "links" => {
+                for link in next.links.iter().filter(|l| !was.links.contains(l)) {
+                    super::write::known(&world, consent, &world.canonical(&link.uri))?;
+                }
+                if let Some(hidden) = hidden {
+                    next.links.extend(hidden.links.iter().filter(|l| !next.links.contains(l)).cloned().collect::<Vec<_>>());
+                }
+            }
+            "contacts" => {
+                for contact in next.contacts.iter().filter(|c| !was.contacts.contains(c) && !c.uri.trim().is_empty()) {
+                    super::write::known(&world, consent, &super::items::contact_address(&contact.uri))?;
+                }
+                if let Some(hidden) = hidden {
+                    next.contacts.extend(hidden.contacts.iter().filter(|c| !next.contacts.contains(c)).cloned().collect::<Vec<_>>());
+                }
+            }
+            "assigned_to" => {
+                for person in next.assigned_to.iter().filter(|a| !was.assigned_to.contains(a) && !a.contact.trim().is_empty()) {
+                    super::write::known(&world, consent, &super::items::contact_address(&person.contact))?;
+                }
+                // Each address tied to the card that holds it, as the window's field does: only cards agents may see.
+                let open: Vec<sioul_core::contacts::Contact> = loaded.contacts.iter().filter(|c| consent.allows(&links::contact_uri(&c.uid))).cloned().collect();
+                next.assigned_to = tasks::assignees_with_cards(&next.assigned_to, &open);
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// A day ("2026-10-05"), a day and a time ("2026-10-05T09:00"), or nothing.
+fn moment_reads(text: &str) -> bool {
+    let text = text.trim();
+    text.is_empty() || (text.len() == 10 && text.parse::<jiff::civil::Date>().is_ok()) || (text.contains('T') && text.parse::<jiff::civil::DateTime>().is_ok())
+}
+
+/// The waits asked (`waits_for`, `wait_gaps`, `wait_months` of `changed`,
+/// the others as the record has them), set in the form (`edit`) where the
+/// task that waits holds them (DEPENDS-ON), and returned for the tasks that
+/// come first where a gap is written, as the window writes a wait
+/// (`work::set_waits`): a wait with a gap in the task waited for, and no
+/// DEPENDS-ON beside it; one taken away, taken away on both sides; one
+/// written in the other task already, with no gap, left there. Each task
+/// waited for is one the agent may see; those kept from it stay as they were.
+fn waits_asked(loaded: &Loaded, consent: &Consent, record: &Map<String, Value>, hidden: Option<&Hidden>, own: &[String], changed: &Map<String, Value>, edit: &mut TaskEdit) -> Result<Vec<(String, Option<Gap>)>, String> {
+    let field = |key: &str| changed.get(key).or_else(|| record.get(key)).cloned().unwrap_or(Value::Null);
+    let asked: Vec<String> = if field("waits_for").is_null() { Vec::new() } else { read("waits_for", &field("waits_for"))? };
+    let gaps: BTreeMap<String, i64> = if field("wait_gaps").is_null() { BTreeMap::new() } else { read("wait_gaps", &field("wait_gaps"))? };
+    let months: BTreeMap<String, u32> = if field("wait_months").is_null() { BTreeMap::new() } else { read("wait_months", &field("wait_months"))? };
+    let before: Vec<String> = record.get("waits_for").map(|v| read("waits_for", v)).transpose()?.unwrap_or_default();
+    let gaps_before: BTreeMap<String, i64> = record.get("wait_gaps").map(|v| read("wait_gaps", v)).transpose()?.unwrap_or_default();
+    let months_before: BTreeMap<String, u32> = record.get("wait_months").map(|v| read("wait_months", v)).transpose()?.unwrap_or_default();
+    let mut waits: Vec<String> = Vec::new();
+    for wanted in &asked {
+        let uid = if wanted.trim().starts_with("sioul:task/") { links::id_of(wanted.trim()) } else { wanted.trim().to_string() };
+        if !loaded.tasks.iter().any(|t| t.uid == uid) || !consent.allows(&links::task_uri(&uid)) {
+            return Err(format!("“waits_for” names no task an agent may see: “{}”; list_tasks gives their UIDs.", one_line(wanted)));
+        }
+        if !waits.contains(&uid) {
+            waits.push(uid);
+        }
+    }
+    if let Some(stray) = gaps.keys().chain(months.keys()).find(|uid| !waits.contains(uid)) {
+        return Err(format!("“wait_gaps” and “wait_months” give a gap to a task waited for (in “waits_for”); “{}” is not.", one_line(stray)));
+    }
+    if gaps.values().any(|m| *m < 0) || months.values().any(|m| *m > tasks::MOST_GAP_MONTHS) {
+        return Err(format!("A wait's gap is minutes from 0 on, or 1 to {} months.", tasks::MOST_GAP_MONTHS));
+    }
+    let wait_of = |uid: &str, gaps: &BTreeMap<String, i64>, months: &BTreeMap<String, u32>| match months.get(uid).copied().filter(|m| *m > 0) {
+        Some(m) => Gap::months(m),
+        None => Gap::minutes(gaps.get(uid).copied().unwrap_or(0).max(0)),
+    };
+    let mut others = Vec::new();
+    let mut here: Vec<String> = Vec::new();
+    for uid in &waits {
+        let (now, was) = (wait_of(uid, &gaps, &months), wait_of(uid, &gaps_before, &months_before));
+        let theirs = before.contains(uid) && !own.contains(uid);
+        if now.minutes > 0 || now.months > 0 {
+            if !theirs || now != was {
+                others.push((uid.clone(), Some(now)));
+            }
+            here.push(uid.clone());
+        } else if theirs && was.minutes == 0 && was.months == 0 {
+            // Written in the task that comes first already, with no gap: left there.
+        } else {
+            if theirs {
+                others.push((uid.clone(), None));
+            }
+            here.push(uid.clone());
+        }
+    }
+    for uid in before.iter().filter(|u| !waits.contains(u) && !own.contains(u)) {
+        others.push((uid.clone(), None));
+    }
+    // A wait for a task kept from agents, written in this one, stays.
+    here.extend(hidden.map(|h| h.waits.iter().filter(|u| own.contains(u)).cloned().collect::<Vec<_>>()).unwrap_or_default());
+    edit.waits_for = here;
+    edit.wait_gaps = gaps.into_iter().filter(|(_, m)| *m > 0).collect();
+    edit.wait_months = months.into_iter().filter(|(_, m)| *m > 0).collect();
+    Ok(others)
+}
+
+/// An event's whole record, as agents read it (`get_event`'s `fields`):
+/// its form's fields as `get_event` shows them (`shown`: in the person's
+/// time zone, a meeting's own time from the person's own file, its notes
+/// masked), its own clock (`clock`), then the facts beside them
+/// (`sioul_core::fields`), a tie to what is kept from agents left out.
+pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found: &Found, shown: &EventEdit, clock: &str) -> Map<String, Value> {
+    let mut record = match serde_json::to_value(shown) {
+        Ok(Value::Object(map)) => map,
+        _ => Map::new(),
+    };
+    record.insert("clock".into(), json!(clock));
+    record.insert("busy".into(), json!(shown.busy));
+    let zone = sioul_core::zone::current();
+    let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).unwrap_or_default();
+    for field in table::table("event").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
+        let value = match field.name.as_str() {
+            "uid" => json!(found.uid),
+            "calendar" => json!(format!("{}/{}", found.calendar.account, found.calendar.id)),
+            "calendar_name" => json!(found.calendar.label(&s.config, &s.tr)),
+            "read_only" => json!(found.calendar.read_only),
+            "status" => json!(agenda::status_of(&found.text)),
+            "categories" => json!(agenda::categories_in(&found.text)),
+            "projects" => json!(agenda::projects_in(&found.text)),
+            "links" => json!(reference.links.iter().filter(|l| shows(consent, world, &l.uri)).collect::<Vec<_>>()),
+            "relations" => json!(reference.related.iter().filter(|r| shows(consent, world, &format!("uid:{}", r.uid))).collect::<Vec<_>>()),
+            "contacts" => json!(reference.contacts.iter().filter(|c| shows_contact(consent, c)).map(|c| super::items::contact_address(c)).collect::<Vec<_>>()),
+            "participants" => json!(agenda::participants(&found.text)),
+            "with_others" => json!(agenda::with_others(&found.text)),
+            "task_block" => json!(sioul_core::appointments::block_of(&found.text, "")),
+            "leg_of" => sioul_core::anchors::parse(&found.text)
+                .filter(|a| consent.allows(&links::event_uri(&a.appointment)))
+                .map_or(Value::Null, |a| json!({ "event": links::event_uri(&a.appointment), "side": a.side, "timetable": a.timetable, "unconfirmed": a.unconfirmed.is_some() })),
+            "recurring" => json!(reference.recurring),
+            "created" => json!(reference.created),
+            _ => default_of(&field.shape),
+        };
+        record.insert(field.name, value);
+    }
+    record
+}
+
+/// What an event's `fields` ask beside its form: written over the text
+/// the form's change gives, before it is written (`with_status`, `with_lists`).
+#[derive(Debug, Clone, Default)]
+pub(super) struct EventAsked {
+    pub status: Option<String>,
+    pub categories: Option<Vec<String>>,
+    pub projects: Option<Vec<String>>,
+}
+
+impl EventAsked {
+    /// The event's text with what was asked: its status, categories and projects.
+    pub(super) fn written(&self, text: &str) -> Result<String, String> {
+        let text = match &self.status {
+            Some(status) if !status.is_empty() => agenda::with_status(text, status).ok_or("This event's file does not read.")?,
+            Some(_) => agenda::remove_lines(text, |l| sioul_core::lines::name(l) == "STATUS").ok_or("This event's file does not read.")?,
+            None => text.to_string(),
+        };
+        if self.categories.is_none() && self.projects.is_none() {
+            return Ok(text);
+        }
+        agenda::with_lists(&text, self.categories.as_deref(), self.projects.as_deref()).ok_or_else(|| "This event's file does not read.".to_string())
+    }
+
+    /// Whether it asks anything.
+    pub(super) fn is_empty(&self) -> bool {
+        self.status.is_none() && self.categories.is_none() && self.projects.is_none()
+    }
+}
+
+/// The fields of a meeting with others that the person's own file holds
+/// (`own_time`), never the meeting's: the only ones written for one.
+pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind"];
+
+/// The fields of an event written through an argument of their own.
+const EVENT_ARGUMENTS: &[&str] = &["calendar"];
+
+/// An event's `fields` (`given`) over its form (`edit`: in the person's
+/// time zone, its own clock in `clock`, as `record` reads it; or a new
+/// event's, with no record): the form's fields merged in and checked as the
+/// window and the named arguments check them; `calendar` returned as an
+/// argument; its status, categories and projects returned as asked.
+pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<String, Value>>, given: &Map<String, Value>, args: &Args, edit: &mut EventEdit) -> Result<(Map<String, Value>, EventAsked), String> {
+    let empty = Map::new();
+    let changed = changed("event", record.unwrap_or(&empty), given)?;
+    let mut arguments = Map::new();
+    let mut patch = Map::new();
+    let mut asked = EventAsked::default();
+    let named = if record.is_some() { EVENT_NAMED_UPDATE } else { EVENT_NAMED_ADD };
+    for (key, value) in &changed {
+        given_once(key, named, args)?;
+        if EVENT_ARGUMENTS.contains(&key.as_str()) {
+            arguments.insert(key.clone(), value.clone());
+            continue;
+        }
+        match key.as_str() {
+            "status" => {
+                let status: String = if value.is_null() { String::new() } else { read("status", value)? };
+                let status = status.trim().to_lowercase();
+                if !matches!(status.as_str(), "" | "confirmed" | "tentative" | "cancelled") {
+                    return Err(format!("“status” is confirmed, tentative, cancelled, or \"\" for none; not “{}”.", one_line(&status)));
+                }
+                asked.status = Some(status);
+            }
+            "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
+            "projects" => {
+                let projects: Vec<String> = if value.is_null() { Vec::new() } else { read("projects", value)? };
+                let before: Vec<String> = record.and_then(|r| r.get("projects")).map(|v| read("projects", v)).transpose()?.unwrap_or_default();
+                let loaded = Loaded::read(&s.config);
+                for project in projects.iter().filter(|p| !before.contains(p)) {
+                    let Some(found) = loaded.projects.iter().find(|c| c.id == *project) else {
+                        return Err(format!("No project “{}”: list_projects gives their ids.", one_line(project)));
+                    };
+                    if !consent.is_open(project) {
+                        return Err(access::closed_project(project));
+                    }
+                    if !found.is_current() {
+                        return Err(format!("“{}” is closed or archived: nothing new goes into it unless the person opens it again.", one_line(&found.title)));
+                    }
+                }
+                super::write::may_write(consent, &projects)?;
+                asked.projects = Some(projects);
+            }
+            _ => {
+                patch.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    if !patch.is_empty() {
+        let base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
+        let mut next: EventEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
+        check_event(s, &mut next, &patch)?;
+        *edit = next;
+    }
+    Ok((arguments, asked))
+}
+
+/// Each new value of an event's form checked as the window and the named arguments check it.
+fn check_event(s: &Session, next: &mut EventEdit, patch: &Map<String, Value>) -> Result<(), String> {
+    for key in patch.keys() {
+        match key.as_str() {
+            "title" => {
+                next.title = one_line(&next.title).trim().to_string();
+                if next.title.is_empty() {
+                    return Err("“title” is needed, and not empty.".into());
+                }
+            }
+            "location" => next.location = one_line(&next.location),
+            "notes" => next.notes = super::tools::text_lines(&next.notes).trim_end().to_string(),
+            "repeat" => {
+                if next.repeat.trim() == "none" {
+                    next.repeat = String::new();
+                }
+                if !matches!(next.repeat.trim(), "" | "daily" | "weekly" | "monthly" | "yearly") {
+                    return Err(format!("“repeat” is daily, weekly, monthly, yearly, or \"\" for none; not “{}”.", one_line(&next.repeat)));
+                }
+            }
+            "every" if next.every > 99 => return Err("“every” is a whole number from 1 to 99.".into()),
+            "ends" if !matches!(next.ends.trim(), "" | "until" | "count") => {
+                return Err(format!("“ends” is until (a day, in “until”), count (a number of times, in “count”), or \"\" for never; not “{}”.", one_line(&next.ends)));
+            }
+            "until" if !next.until.trim().is_empty() && next.until.trim().parse::<jiff::civil::Date>().is_err() => {
+                return Err(format!("“until” is a day, as 2027-06-26; not “{}”.", one_line(&next.until)));
+            }
+            "remind" => {
+                if next.remind.trim() == "usual" {
+                    next.remind = String::new();
+                }
+                let remind = next.remind.trim();
+                if !(remind.is_empty() || remind == "none" || remind.parse::<u32>().is_ok_and(|m| m <= 10_080)) {
+                    return Err("“remind” is \"\" (as usual), none, or minutes before it (\"15\").".into());
+                }
+            }
+            "clock" => {
+                let clock = next.clock.trim();
+                if !(clock.is_empty() || clock == "UTC" || jiff::tz::TimeZone::get(clock).is_ok()) {
+                    return Err(format!("“clock” is \"\" (the person's time zone), UTC, or a time zone's name, as America/New_York; not “{}”.", one_line(clock)));
+                }
+            }
+            "geo" => {
+                let geo = next.geo.trim();
+                let reads = geo.split_once([';', ',']).and_then(|(lat, lon)| Some((lat.trim().parse::<f64>().ok()?, lon.trim().parse::<f64>().ok()?))).is_some_and(|(lat, lon)| (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon));
+                if !geo.is_empty() && !reads {
+                    return Err(format!("“geo” is a point, \"latitude;longitude\" in degrees (48.8566;2.3522), or \"\"; not “{}”.", one_line(geo)));
+                }
+            }
+            "start" | "end" => {
+                for value in [&next.start, &next.end] {
+                    if value.trim().is_empty() || !moment_reads(value) {
+                        return Err(format!("“start” and “end” are days (2026-10-05) for a whole day, times (2026-10-05T09:00) otherwise; not “{}”.", one_line(value)));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if agenda::ends_before_it_starts(next) {
+        return Err(s.tr.text("event-until-before-start", None));
+    }
+    Ok(())
+}

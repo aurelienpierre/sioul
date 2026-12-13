@@ -132,7 +132,27 @@ pub struct Args<'a> {
     map: &'a Map<String, Value>,
 }
 
-impl Args<'_> {
+impl<'a> Args<'a> {
+    /// Arguments read from `map`: those a tool's `fields` add beside the given ones (`joined`).
+    pub fn of(map: &'a Map<String, Value>) -> Args<'a> {
+        Args { map }
+    }
+
+    /// The arguments given, with `more` beside them: those given first (a
+    /// field of `fields` that has an argument of its own, `fields::TASK_ARGUMENTS`).
+    pub fn joined(&self, more: Map<String, Value>) -> Map<String, Value> {
+        let mut out = self.map.clone();
+        for (name, value) in more {
+            out.entry(name).or_insert(value);
+        }
+        out
+    }
+
+    /// The names of the arguments given (not null).
+    pub fn given(&self) -> Vec<&str> {
+        self.map.iter().filter(|(_, v)| !v.is_null()).map(|(k, _)| k.as_str()).collect()
+    }
+
     /// Whether the argument was given (and is not null).
     pub fn has(&self, name: &str) -> bool {
         self.map.get(name).is_some_and(|v| !v.is_null())
@@ -452,7 +472,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_task",
         title: "Read a task",
-        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of.",
+        description: "One task, by its UID or address: its title, notes, place, status, day to start, date asked, the time it is planned at (`at`, its block's `block_minutes`), when it was done (`done_on`), estimate, priority, the time kept before and after it, kind, tags, projects, repeat, its list, and the bigger task it is a step of. `fields` gives every field of the task, as update_task and add_task take them in their own `fields`: each one Sioul keeps (area, billable, busy, energy, costs and gain, how it went, office hours, waits and their gaps, links, contacts, supplies, when it was made…), its notes whole with their checklist (masked as any text). docs topic “mcp” says each field.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -480,7 +500,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_event",
         title: "Read an event",
-        description: "One event, by its address: its title, times (in the person's time zone; on another clock, `clock` names it, UTC or a zone, and clock_start and clock_end say its times there), place, notes, repeat, reminder before it (remind: \"\" as usual, \"none\", or minutes), the time kept before and after it (minutes; from its legs while it has some), its calendar, and whether it is a meeting with others (with_others), which is never moved nor deleted here. An appointment gives its legs (a ride or a walk before or after it, which move with it: side, and unconfirmed when one was moved with it and its timetable not checked), those kept from agents counted (legs_kept_back), never named nor counted in the time kept; a leg gives the appointment it is before or after (leg_of).",
+        description: "One event, by its address: its title, times (in the person's time zone; on another clock, `clock` names it, UTC or a zone, and clock_start and clock_end say its times there), place, notes, repeat, reminder before it (remind: \"\" as usual, \"none\", or minutes), the time kept before and after it (minutes; from its legs while it has some), its calendar, and whether it is a meeting with others (with_others), which is never moved nor deleted here. An appointment gives its legs (a ride or a walk before or after it, which move with it: side, and unconfirmed when one was moved with it and its timetable not checked), those kept from agents counted (legs_kept_back), never named nor counted in the time kept; a leg gives the appointment it is before or after (leg_of). `fields` gives every field of the event, as update_event and add_event take them in their own `fields`: how its repeat ends (ends, until, count), what it pauses during (pauses), its point (geo), busy or free (busy), its costs and gain (demands), status, categories, projects, its guests and ties (read only), its own clock.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1079,7 +1099,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_task",
         title: "Add a task",
-        description: "Writes one new task into a task list on this computer: a new VTODO file in the list's folder, in the first list made for tasks unless `list` names one. The next sync sends it to the list's server, as for a task made in the window; nothing is sent now, nothing else changes. Three dates, each its own: `start` is when it can start from (the plan places it from then on, in the hours its kind belongs to), `due` the date it is asked by, `at` the time it is planned at (a time block in the agenda, as the window's \"Do at…\": it shows at that time in Today and on the agenda's day, even on a day off, and is ticked and timed there; `block_minutes` its length, else its estimate). Use `at` only when the person chose that time. `parent` makes it a step of a bigger task, `after` makes it wait for others; `links` ties it to mail, notes, contacts or projects, `source` to what it was made from. A task is something to do; an appointment (somewhere, with someone, at a set time) is an event: add_event. Tasks can have a time too, so a time never decides: when the person has not said which it is, ask them.",
+        description: "Writes one new task into a task list on this computer: a new VTODO file in the list's folder, in the first list made for tasks unless `list` names one. The next sync sends it to the list's server, as for a task made in the window; nothing is sent now, nothing else changes. Three dates, each its own: `start` is when it can start from (the plan places it from then on, in the hours its kind belongs to), `due` the date it is asked by, `at` the time it is planned at (a time block in the agenda, as the window's \"Do at…\": it shows at that time in Today and on the agenda's day, even on a day off, and is ticked and timed there; `block_minutes` its length, else its estimate). Use `at` only when the person chose that time. `parent` makes it a step of a bigger task, `after` makes it wait for others; `links` ties it to mail, notes, contacts or projects, `source` to what it was made from. `fields` sets any other field (get_task's `fields` lists them: area, billable, busy, energy, costs and gain, office hours, waits with their gaps, contacts, supplies, repeat…); a field given there and as an argument too is refused. A task is something to do; an appointment (somewhere, with someone, at a set time) is an event: add_event. Tasks can have a time too, so a time never decides: when the person has not said which it is, ask them.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1103,6 +1123,7 @@ pub const TOOLS: &[Tool] = &[
                     "links": { "type": "array", "items": { "type": "string" }, "description": "Addresses of what it is tied to: mid:…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:event/…, sioul:task/…, or a web address (https://…)." },
                     "source": { "type": "string", "description": "The address of what it was made from, usually a message (mid:…)." },
                     "assigned_to": { "type": "array", "items": { "type": "string" }, "description": ASSIGNED_TO },
+                    "fields": super::fields::schema("task"),
                 }),
                 &["title"],
             )
@@ -1179,7 +1200,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_event",
         title: "Add an event",
-        description: "Writes one new event into a calendar on this computer: a new VEVENT file in the calendar's folder, in the first calendar that takes events unless `calendar` names one. The next sync sends it to the calendar's server; nothing is sent now, nobody is invited, nothing else changes. An appointment, not a task: something to do goes in add_task, even with a time; when the person has not said which it is, ask them. With `anchor` (an appointment's address) it is a leg of that appointment: a ride or a walk `side` before or after it, at the times given, which then moves with it; in the appointment's calendar and projects (the calendar for new events when that one cannot hold it, said). Never invent a timetable: give `timetable` only for a time read from one, and leave a ride out rather than guess. Not for an appointment that repeats or lasts the whole day. An event on another clock (`clock`: a call set in UTC, an appointment abroad) keeps it: its wall time there, summer or winter. Said in Sioul's window with Undo.",
+        description: "Writes one new event into a calendar on this computer: a new VEVENT file in the calendar's folder, in the first calendar that takes events unless `calendar` names one. The next sync sends it to the calendar's server; nothing is sent now, nobody is invited, nothing else changes. An appointment, not a task: something to do goes in add_task, even with a time; when the person has not said which it is, ask them. With `anchor` (an appointment's address) it is a leg of that appointment: a ride or a walk `side` before or after it, at the times given, which then moves with it; in the appointment's calendar and projects (the calendar for new events when that one cannot hold it, said). Never invent a timetable: give `timetable` only for a time read from one, and leave a ride out rather than guess. Not for an appointment that repeats or lasts the whole day. An event on another clock (`clock`: a call set in UTC, an appointment abroad) keeps it: its wall time there, summer or winter. `fields` sets any other field (get_event's `fields` lists them: how its repeat ends, its pauses, its reminder, the time kept around it, its costs and gain, busy or free, its point, status, categories, projects open to agents); a field given there and as an argument too is refused. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1200,6 +1221,7 @@ pub const TOOLS: &[Tool] = &[
                     "side": { "type": "string", "enum": ["before", "after"], "description": "A leg: before the appointment (getting there; the default) or after it (coming back)." },
                     "timetable": { "type": "boolean", "description": "A leg whose time was read from a timetable: once moved with its appointment, said as not checked." },
                     "step": { "type": "string", "description": "The leg as the time of one of the preparation's open steps (its UID or address), once every device runs a Sioul that keeps such a leg; refused until then." },
+                    "fields": super::fields::schema("event"),
                 }),
                 &["title", "start"],
             )
@@ -1209,7 +1231,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_event",
         title: "Change an event",
-        description: "Changes what is given of one event (nothing else changes), the rest kept as it is (another program's fields too): its title, start and end (a day for a whole day, a time otherwise, in the person's time zone), its clock, place, notes, repeat, reminder, the time kept before and after it, or its calendar, which moves it there through Sioul's move journal (never twice, never lost). A meeting with others never moves. Its legs to come move with it unless `legs` says stay; one kept from agents is never written here, counted (legs_kept_back) when its times change, and moves with it at Sioul's next pass whatever `legs` says. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one event (nothing else changes), the rest kept as it is (another program's fields too): its title, start and end (a day for a whole day, a time otherwise, in the person's time zone), its clock, place, notes, repeat, reminder, the time kept before and after it, or its calendar, which moves it there through Sioul's move journal (never twice, never lost); `fields` changes any field, as get_event's `fields` gives them, merged over it (how its repeat ends, its pauses, costs and gain, busy or free, its point, status, categories, projects…): a field given as it reads changes nothing, one read only is refused, saying why. A meeting with others never moves, and only the person's own time around it changes (before, after, remind; in `fields`: margins, demands, remind), kept in the person's own file, never in the meeting. Its legs to come move with it unless `legs` says stay; one kept from agents is never written here, counted (legs_kept_back) when its times change, and moves with it at Sioul's next pass whatever `legs` says. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1231,6 +1253,7 @@ pub const TOOLS: &[Tool] = &[
                     "calendar": { "type": "string", "description": "Another calendar, as account/id: the event moves there." },
                     "clock": { "type": "string", "description": "The clock the event keeps from now on: UTC, a time zone's name (America/New_York), or local, the person's own; its own kept when unsaid. Its times stay the same instants; those given are in the person's time zone." },
                     "legs": { "type": "string", "enum": ["follow", "stay"], "description": "Its legs when its times change: they move with it (follow, the default; the answer lists them), or stay where they are." },
+                    "fields": super::fields::schema("event"),
                 }),
                 &["event"],
             )
@@ -1250,7 +1273,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_task",
         title: "Change a task",
-        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start (`start`), date asked (`due`), the time it is planned at (`at`: its time block, moved; \"\" leaves it to the plan again), estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start (`start`), date asked (`due`), the time it is planned at (`at`: its time block, moved; \"\" leaves it to the plan again), estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. `fields` changes any field, as get_task's `fields` gives them, merged over the task: its tags, kind, area, billable, busy, energy, costs and gain, how it went today (felt), office hours, waits and their gaps (written in the task waited for, as the window does), links, contacts, projects, repeat, supplies…; a field given as it reads changes nothing, one read only is refused, saying why, and one given there and as an argument too is refused. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1276,6 +1299,7 @@ pub const TOOLS: &[Tool] = &[
                     "confirm": { "type": "boolean", "description": "Move it even where the list would not keep everything it uses (said first)." },
                     "tags": { "type": "array", "items": { "type": "string" }, "description": "Its categories, the whole list in place of the one it has; [] for none. \"joy\" and \"someday\" make it optional." },
                     "assigned_to": { "type": "array", "items": { "type": "string" }, "description": ASSIGNED_TO },
+                    "fields": super::fields::schema("task"),
                 }),
                 &["task"],
             )
@@ -1485,7 +1509,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "link",
         title: "Tie two things",
-        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has (a message, a task, an event, a note, a contact, a project, a draft, a paper, a letter, a budget, a contract, an invoice, a money movement, a person, a site, a supply, a bookmark), or a web address (https://…); a thing the person keeps from agents is refused. Nothing else changes.",
+        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has (a message, a task, an event, a note, a contact, a project, a draft, a paper, a letter, a budget, a contract, an invoice, a money movement, a person, a site, a supply, a bookmark), or a web address (https://…); a thing the person keeps from agents is refused. Nothing else changes. Said in Sioul's window with Undo; unlink undoes a tie.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1499,6 +1523,24 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: write::link,
+    },
+    Tool {
+        name: "unlink",
+        title: "Undo a tie",
+        description: "Undoes the tie between two things, as the window's Unlink does, wherever it is written: a task's or an event's line (its link, contact or project), a note's front matter, Sioul's own links file; nothing else changes. A tie written in a meeting with others stays (its guests would hear of the change); a step, a wait or a guest is changed where it is (update_task's parent and fields.waits_for), a link in a note's text by editing the note: each is said. Said in Sioul's window with Undo; a changed task or event goes to its server at the next sync. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "from": { "type": "string", "description": "An address, as links gives them: mid:…, sioul:task/…, sioul:event/…, sioul:note/…, sioul:contact/…, sioul:project/…" },
+                    "to": { "type": "string", "description": "The other address." },
+                }),
+                &["from", "to"],
+            )
+        },
+        run: write::unlink,
     },
     // Papers and letters, filed as the window files them.
     Tool {
