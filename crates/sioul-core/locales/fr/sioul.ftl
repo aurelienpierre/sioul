@@ -14230,3 +14230,22 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+
+## Du temps pour vous (docs/areas.md, « Time for you ») : des heures gardées pour ce qui vous plaît.
+set-for-you = Du temps pour vous
+set-for-you-help = Des heures que Sioul garde libres pour ce qui vous plaît : le plan n’y met rien, et le travail attend. Ce que vous en faites vous appartient. Sioul ne demande rien et ne compte rien.
+for-you-reason = Quand le travail presse, le temps à soi part en premier. Gardé d’avance, il est encore là ces jours-là.
+for-you-keep = Garder un moment
+for-you-name = Pour quoi, si vous voulez le dire
+for-you-name-hint = De la musique, une marche, rien de particulier
+for-you-from = De
+for-you-to = À
+for-you-wide = Prévoyez large : le temps est gardé, et le moment où vous commencez vous appartient.
+for-you-before = Un mot avant, sur le travail
+for-you-before-help = Un quart d’heure avant, Sioul dit « Pas de nouvelle grosse tâche ». Il ne dit rien de ce à quoi sert ce temps.
+for-you-opening = Un mot discret quand il commence
+for-you-remove = Retirer ce moment
+mode-for-you-until-name = Du temps pour vous jusqu’à { $until } : { $name }.
+mode-for-you-name = Du temps pour vous : { $name }.
+mode-for-you-until = Du temps pour vous jusqu’à { $until } : le travail attend.
+mode-for-you = Du temps pour vous : le travail attend.

@@ -65,6 +65,9 @@ pub enum Reason {
     Paused,
     /// After the usual end, while today's end of work moved by free time (docs/pauses.md).
     Extended,
+    /// A time for you (`for_you`): leisure Sioul defends, set by the person,
+    /// or an event that counts as time for you. Work and admin wait.
+    ForYou,
 }
 
 /// What now is for, and until when.
@@ -216,6 +219,12 @@ pub struct Overrides {
     /// After a pause, the Porch rests until then, unless opened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub porch_rests_until: Option<i64>,
+    /// The times for you changed for one day (`for_you::stamp`), by their
+    /// id: one value each, "2026-12-12 20:00-21:30" or "2026-12-12 off",
+    /// for that date alone. The sharing merges them key by key; an older
+    /// Sioul keeps the table and reads nothing of it.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub for_you: std::collections::BTreeMap<String, String>,
 }
 
 impl Overrides {
@@ -376,6 +385,28 @@ pub fn frames(hours: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
     out
 }
 
+/// The status line's sentence during a time for you (`Reason::ForYou`,
+/// docs/areas.md): its words if any, else "work waits"; the hour it ends
+/// only when something else begins then (work, admin, a meal, the night),
+/// none when leisure follows: the end is then only where the protection
+/// stops, and no stop for the person (KT3). `after` is the time at its end.
+pub fn for_you_line(tr: &crate::i18n::Translator, mode: &Mode, after: Option<&Mode>, now: &Zoned) -> String {
+    let leisure_follows = after.is_some_and(|next| next.time == Time::Leisure && !next.paused());
+    let until = mode.until.as_ref().filter(|_| !leisure_follows).map(|u| until_text(tr, u, now));
+    let name = mode.label.trim();
+    let mut args = crate::i18n::args();
+    args.set("name", name.to_string());
+    let id = match (&until, name.is_empty()) {
+        (Some(until), unnamed) => {
+            args.set("until", until.clone());
+            if unnamed { "mode-for-you-until" } else { "mode-for-you-until-name" }
+        }
+        (None, true) => "mode-for-you",
+        (None, false) => "mode-for-you-name",
+    };
+    tr.text(id, Some(&args))
+}
+
 /// "17:00", "tomorrow at 9:00", "Monday 5 October at 09:00".
 pub fn until_text(tr: &crate::i18n::Translator, until: &Zoned, now: &Zoned) -> String {
     let mut args = crate::i18n::args();
@@ -416,12 +447,49 @@ impl Blocks {
         Blocks { kept, meals, sleep: needs.sleep_on || naps, night: needs.sleep_on }
     }
 
-    /// Read from Health's files, the meals pushed past `events`.
+    /// Read from Health's files, the meals pushed past `events`; the times
+    /// for you of the settings with their day's changes, and those of
+    /// `events` that count as time for you.
     pub fn read(now: &Zoned, events: &[crate::agenda::Occurrence]) -> Blocks {
         // Health's `[needs]` alone: no medicine read here (an agent's `now`, docs/mcp.md).
         let needs = crate::needs::Needs::read(&crate::health::Health::default_path());
         let days = crate::needs::Days::load(&crate::needs::Days::default_path());
-        Blocks::of(&needs, &days, &crate::plan::event_spans(events, 0), now)
+        // The settings' `[[for_you]]` alone, and the day's changes in quiet.toml.
+        let list = crate::for_you::read(&crate::config::default_path());
+        let changes = Overrides::load(&Overrides::default_path()).for_you;
+        Blocks::of(&needs, &days, &crate::plan::event_spans(events, 0), now).with_for_you(&list, &changes, &crate::for_you::of_events(events), now)
+    }
+
+    /// The same blocks with the times for you around `now` (`for_you`):
+    /// `list` as the settings say them, each day's `changes` applied, and
+    /// `marked`, the events that count as time for you (`for_you::of_events`).
+    /// No event moves a time for you: an event laid over one holds, and what
+    /// is left of the time for you stays kept.
+    pub fn with_for_you(mut self, list: &[crate::for_you::ForYou], changes: &std::collections::BTreeMap<String, String>, marked: &[crate::needs::Kept], now: &Zoned) -> Blocks {
+        self.kept.extend(crate::for_you::kept_around(list, changes, now));
+        self.kept.extend(marked.iter().cloned());
+        self.kept.sort_by_key(|k| k.start);
+        self
+    }
+
+    /// The time for you going on at `stamp`, if any, and when the time for
+    /// you ends there: its end, or the end of another that joins or overlaps
+    /// it (a marked event running into a time of the settings), whichever is later.
+    pub fn for_you_at(&self, stamp: i64) -> Option<(&crate::needs::Kept, i64)> {
+        let block = self.at(stamp, &[crate::for_you::KIND])?;
+        let mut end = block.end;
+        loop {
+            let further = self.kept.iter().filter(|k| k.kind == crate::for_you::KIND && k.start <= end && k.end > end).map(|k| k.end).max();
+            match further {
+                Some(later) => end = later,
+                None => return Some((block, end)),
+            }
+        }
+    }
+
+    /// When the next time for you begins after `stamp`.
+    pub fn next_for_you(&self, stamp: i64) -> Option<i64> {
+        self.kept.iter().filter(|k| k.kind == crate::for_you::KIND).map(|k| k.start).filter(|start| *start > stamp).min()
     }
 
     /// The same, today's events read first.
@@ -507,7 +575,8 @@ fn earliest(a: Option<Zoned>, b: Option<Zoned>) -> Option<Zoned> {
 
 /// What now is for, and until when (docs/areas.md): sleep first (the night
 /// from winding down to waking, a nap), then a meal started by hand ("I'm
-/// eating now"), then "Work now" and Free time, then meals, then the hours:
+/// eating now"), then "Work now" and Free time, then meals, then a time for
+/// you (`for_you`: leisure, work coming back after it), then the hours:
 /// "Done for today" is leisure, "A little longer" and "Work now" are work,
 /// time off is leisure, then working and admin hours; every other time is
 /// leisure. No working or admin hours at all: everything comes (`Time::Any`),
@@ -555,10 +624,23 @@ pub fn mode(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
     if let Some(block) = blocks.at(stamp, &["meal"]) {
         return Mode { quiet: true, time: Time::Meals, week, reason: Reason::Meal, until: at(block.end), back: back_after(block.end), label: String::new(), here: Here::default() };
     }
+    // A time for you (docs/areas.md, "Time for you"): leisure Sioul defends, above
+    // the hours' own overrides ("Work an hour more" holds its rank below it, as
+    // below a meal), work coming back after it; its words, if any, as its label.
+    if let Some((block, end)) = blocks.for_you_at(stamp) {
+        return Mode { quiet: true, time: Time::Leisure, week, reason: Reason::ForYou, until: at(end), back: back_after(end), label: block.name.clone(), here: Here::default() };
+    }
     // The hours' own end, or the next meal or night when it comes first; an
-    // override and time off say their own time.
+    // override and time off say their own time; working late stops where a
+    // time for you begins, which then shows.
     let cut = matches!(hours.reason, Reason::Working | Reason::AdminTime | Reason::Evening | Reason::DayOff | Reason::NoHours | Reason::Extended);
-    let until = if cut { earliest(hours.until.clone(), blocks.next_start(stamp).and_then(at)) } else { hours.until.clone() };
+    let until = if cut {
+        earliest(hours.until.clone(), blocks.next_start(stamp).and_then(at))
+    } else if hours.reason == Reason::WorkingLate {
+        earliest(hours.until.clone(), blocks.next_for_you(stamp).and_then(at))
+    } else {
+        hours.until.clone()
+    };
     Mode { quiet: !(hours.time.works() || hours.time == Time::Any), time: hours.time, week, reason: hours.reason, until, back: hours.until, label: hours.label, here: Here::default() }
 }
 
@@ -816,6 +898,83 @@ mod tests {
         // At 17:30, admin alone.
         let m = mode(&hours, &crate::vacations::DaysOff::default(), &none, &self::none(), &at("2026-10-02T17:30[Europe/Paris]"));
         assert_eq!((m.time, m.reason, m.quiet), (Time::Admin, Reason::AdminTime, true));
+    }
+
+    /// A time for you (docs/areas.md, "Time for you"): leisure with a reason
+    /// of its own while it lasts, its words as its label; at work, work until
+    /// it begins; "Work an hour more" holds its rank below it, stops where it
+    /// begins and comes back after it; "Work now" and a meal go over it; the
+    /// matrix's layer of Time for you is on; an event that counts as time for
+    /// you is kept the same way while it lasts.
+    #[test]
+    fn a_time_for_you_is_kept_from_work() {
+        use crate::for_you::ForYou;
+        let list = vec![ForYou { id: "m".into(), name: "Music".into(), from: "16:00".into(), to: "17:30".into(), ..ForYou::default() }];
+        let blocks = |now: &Zoned| Blocks::default().with_for_you(&list, &std::collections::BTreeMap::new(), &[], now);
+        let off = crate::vacations::DaysOff::default();
+        let none = Overrides::default();
+        let stamp = |text: &str| at(text).timestamp().as_second();
+        // Friday 2 October 2026, work 09:00–17:00.
+        let during = at("2026-10-02T16:30[Europe/Paris]");
+        let m = mode(&week(), &off, &none, &blocks(&during), &during);
+        assert_eq!((m.time, m.reason.clone(), m.quiet, m.label.as_str()), (Time::Leisure, Reason::ForYou, true, "Music"));
+        assert_eq!(m.until.as_ref().unwrap().datetime().to_string(), "2026-10-02T17:30:00");
+        let now = crate::attention::Now::of(&m);
+        assert!(now.slot && now.is(crate::attention::Column::Leisure), "what reaches you is what reaches you in Time for you");
+        let before = at("2026-10-02T15:00[Europe/Paris]");
+        let m = mode(&week(), &off, &none, &blocks(&before), &before);
+        assert_eq!((m.reason.clone(), m.until.unwrap().datetime().to_string()), (Reason::Working, "2026-10-02T16:00:00".to_string()), "work until it begins");
+        // "Work an hour more" until 18:30, pressed at 15:30: work until 16:00, then the time for you, then work again.
+        let late = Overrides { work_until: Some(stamp("2026-10-02T18:30[Europe/Paris]")), ..Overrides::default() };
+        let pressed = at("2026-10-02T15:30[Europe/Paris]");
+        let m = mode(&week(), &off, &late, &blocks(&pressed), &pressed);
+        assert_eq!((m.reason.clone(), m.until.unwrap().datetime().to_string()), (Reason::WorkingLate, "2026-10-02T16:00:00".to_string()), "it stops where the time for you begins");
+        assert_eq!(mode(&week(), &off, &late, &blocks(&during), &during).reason, Reason::ForYou);
+        let after = at("2026-10-02T17:45[Europe/Paris]");
+        assert_eq!(mode(&week(), &off, &late, &blocks(&after), &after).reason, Reason::WorkingLate, "work comes back after it");
+        // "Work now" is the one press that goes over it, until it ends.
+        let over = Overrides { work_now: Some(stamp("2026-10-02T17:30[Europe/Paris]")), ..Overrides::default() };
+        assert_eq!(mode(&week(), &off, &over, &blocks(&during), &during).reason, Reason::WorkNow);
+        let m = mode(&week(), &off, &none, &blocks(&during), &during);
+        assert_eq!(work_now_until(&m, &during), Some(stamp("2026-10-02T17:30[Europe/Paris]")), "offered until it ends");
+        // A meal comes first: Health's needs keep their rank.
+        let mut with_meal = blocks(&during);
+        with_meal.kept.push(crate::needs::Kept { key: "meal:2".into(), kind: "meal", start: stamp("2026-10-02T16:20[Europe/Paris]"), at: stamp("2026-10-02T16:20[Europe/Paris]"), end: stamp("2026-10-02T16:50[Europe/Paris]"), ..Default::default() });
+        assert_eq!(mode(&week(), &off, &none, &with_meal, &during).reason, Reason::Meal);
+        // Not on a day it is not ticked: Saturdays off.
+        let weekdays = vec![ForYou { days: [true, true, true, true, true, false, false], ..list[0].clone() }];
+        let saturday = at("2026-10-03T16:30[Europe/Paris]");
+        let on_saturday = Blocks::default().with_for_you(&weekdays, &std::collections::BTreeMap::new(), &[], &saturday);
+        assert_eq!(mode(&week(), &off, &none, &on_saturday, &saturday).reason, Reason::DayOff);
+        // An event that counts as time for you: kept while it lasts, its own title its label, an appointment all the same.
+        let meditation = crate::agenda::Occurrence { uid: "med".into(), summary: "Guided meditation".into(), start: stamp("2026-10-02T11:00[Europe/Paris]"), end: stamp("2026-10-02T11:45[Europe/Paris]"), for_you: true, ..Default::default() };
+        let morning = at("2026-10-02T11:15[Europe/Paris]");
+        let marked = Blocks::default().with_for_you(&[], &std::collections::BTreeMap::new(), &crate::for_you::of_events(std::slice::from_ref(&meditation)), &morning);
+        let m = mode(&week(), &off, &none, &marked, &morning);
+        assert_eq!((m.reason.clone(), m.label.as_str(), m.until.unwrap().datetime().to_string()), (Reason::ForYou, "Guided meditation", "2026-10-02T11:45:00".to_string()));
+        assert_eq!(mode(&week(), &off, &none, &marked, &at("2026-10-02T11:50[Europe/Paris]")).reason, Reason::Working, "work again after it");
+        // The status line: its end said only when something else begins then.
+        let tr = crate::i18n::Translator::new("en");
+        let line = |m: &Mode, at_end: &Zoned, now: &Zoned| for_you_line(&tr, m, Some(&mode(&week(), &off, &none, &blocks(at_end), at_end)), now);
+        let m = mode(&week(), &off, &none, &blocks(&during), &during);
+        assert_eq!(line(&m, &at("2026-10-02T17:30[Europe/Paris]"), &during), "Time for you: Music.", "leisure follows: no hour");
+        let noon_list = vec![ForYou { id: "n".into(), from: "12:00".into(), to: "13:00".into(), ..ForYou::default() }];
+        let noon = at("2026-10-02T12:15[Europe/Paris]");
+        let m = mode(&week(), &off, &none, &Blocks::default().with_for_you(&noon_list, &std::collections::BTreeMap::new(), &[], &noon), &noon);
+        let back = at("2026-10-02T13:00[Europe/Paris]");
+        assert_eq!(for_you_line(&tr, &m, Some(&mode(&week(), &off, &none, &Blocks::default(), &back)), &noon), "Time for you until 13:00: work waits.", "work follows: its hour");
+    }
+
+    /// The day's changes to the times for you travel in `quiet.toml` as one
+    /// value each, by id, and an older file without them reads as before.
+    #[test]
+    fn the_day_s_changes_are_kept_in_the_overrides() {
+        let changes = Overrides { for_you: std::collections::BTreeMap::from([("m".to_string(), "2026-10-02 off".to_string())]), ..Overrides::default() };
+        let text = toml::to_string(&changes).unwrap();
+        assert!(text.contains("[for_you]") && text.contains("m = \"2026-10-02 off\""), "{text}");
+        assert_eq!(toml::from_str::<Overrides>(&text).unwrap().for_you, changes.for_you);
+        assert!(toml::from_str::<Overrides>("work_until = 5\n").unwrap().for_you.is_empty(), "an older file");
+        assert!(!toml::to_string(&Overrides::default()).unwrap().contains("for_you"), "none written while none");
     }
 
     #[test]

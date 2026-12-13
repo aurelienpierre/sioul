@@ -575,6 +575,11 @@ pub(super) fn moment_read(s: &Session) -> Moment {
         Reason::WindingDown => s.tr.text("mode-wind-down", Some(&args)),
         Reason::Nap => s.tr.text("mode-nap", Some(&args)),
         Reason::Sleep => s.tr.text("mode-sleep", Some(&args)),
+        // A time for you: its words, and its end only when something else begins then.
+        Reason::ForYou => {
+            let after = mode.until.as_ref().map(|until| quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), &overrides, &blocks, until));
+            quiet::for_you_line(&s.tr, &mode, after.as_ref(), &now)
+        }
     };
     let kind = match mode.reason {
         Reason::Paused => "pause",

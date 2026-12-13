@@ -229,7 +229,7 @@ Item {
         const hide = page.hide
         if (hide.steps && (item.kind === "step" || item.kind === "done"))
             return false
-        if (hide.needs && (item.kind === "meal" || item.kind === "nap" || item.kind === "night"))
+        if (hide.needs && (item.kind === "meal" || item.kind === "nap" || item.kind === "night" || item.kind === "for-you"))
             return false
         if ((item.kind === "event" || item.kind === "block" || item.kind === "leg") && hide.calendars.indexOf((item.source || {}).collection) >= 0)
             return false
@@ -703,7 +703,7 @@ Item {
             stepMenu.now().popup()
         } else if (row.kind === "meal" || row.kind === "nap" || row.kind === "night") {
             page.window.cardHost.needMenu(row)
-        } else if (row.kind !== "gain" && row.kind !== "slack") {
+        } else if (row.kind !== "gain" && row.kind !== "slack" && row.kind !== "for-you") {
             page.window.openCard(row)
         }
     }

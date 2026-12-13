@@ -13776,3 +13776,22 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+
+## Time for you (docs/areas.md, "Time for you"): hours kept for what you enjoy.
+set-for-you = Time for you
+set-for-you-help = Hours Sioul keeps free for what you enjoy: the plan lays nothing in them, and work waits. What you do with them is yours. Sioul does not ask and counts nothing.
+for-you-reason = When work presses, time of your own is what goes first. Kept beforehand, it is still there on those days.
+for-you-keep = Keep a time
+for-you-name = What for, if you want to say
+for-you-name-hint = Music, a walk, nothing in particular
+for-you-from = From
+for-you-to = To
+for-you-wide = Set it wide: the time is kept, and when you begin is yours.
+for-you-before = A word before, about the work
+for-you-before-help = A quarter of an hour before, Sioul says "No new big task". It says nothing of what the time is for.
+for-you-opening = A quiet word when it opens
+for-you-remove = Remove this time
+mode-for-you-until-name = Time for you until { $until }: { $name }.
+mode-for-you-name = Time for you: { $name }.
+mode-for-you-until = Time for you until { $until }: work waits.
+mode-for-you = Time for you: work waits.

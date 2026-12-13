@@ -358,6 +358,15 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                 view.blocks.push(Block { start, end, kind: kept.kind, title: kept.name.clone(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
             }
         }
+        // Each time for you, as that day has it (docs/areas.md, "Time for you"): a soft
+        // band at its place, with no box, no timer and no hours written on it (KT1, KT13).
+        // Its title is the window's ("Time for you"); the person's words on the line under it.
+        for kept in settings.for_you_on(date, &zone) {
+            let (start, end) = (kept.start.max(midnight), kept.end.min(day_end));
+            if end > start {
+                view.blocks.push(Block { start, end, kind: crate::for_you::KIND, title: String::new(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: kept.name.clone(), read_only: false, recurring: false, with_others: false });
+            }
+        }
     }
     // A day gone by: no step, no free time; only what was. Beyond the plan's
     // horizon (`plan::HORIZON_DAYS`), where it takes no event into account:

@@ -5170,6 +5170,8 @@ pub(crate) fn mode_json() -> String {
         Reason::FreeTime => tr().text(if sioul_core::pause::nothing_now(&overrides, &config.free_time) { "mode-free-time-nothing" } else { "mode-free-time" }, None),
         Reason::Paused => tr().text("mode-paused", None),
         Reason::Extended => String::new(),
+        // A time for you (docs/areas.md, "Time for you"): its words, and its end only when something else begins then.
+        Reason::ForYou => sioul_core::quiet::for_you_line(tr(), &mode, mode.until.as_ref().map(crate::hours::mode_at).as_ref(), &now),
     };
     // Where this device, and not the hour, keeps what the time brings back: said after the
     // time's own sentence (docs/areas.md, "What each device is for").
@@ -10883,8 +10885,12 @@ impl qobject::Sioul {
             crate::homecard::now();
         }
         // Hours or days off changed: what the time is for now, and what the Porch asks.
-        if key.starts_with("window") || key == "time_off" {
+        if key.starts_with("window") || key == "time_off" || key == "for_you" {
             self.as_mut().set_mode(QString::from(&mode_json()));
+        }
+        // A time for you changed (docs/areas.md, "Time for you"): the plan lays the day around it again.
+        if key == "for_you" {
+            work::show_work(&qt, &shared);
         }
         if key.starts_with("mail.") {
             mail::show_mail(&qt, &shared);

@@ -1210,6 +1210,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
         let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
+        // The times for you, each day's own as it has them (docs/areas.md, "Time for you").
+        items.extend(for_you_items(&load_config().for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, state.from, state.days, &now));
         let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
         match &health {
             Ok(health) => items.extend(dose_items(health, state.from, state.days, &now)),
@@ -1441,6 +1443,44 @@ fn laid_items(plan: &work::PlanShown, occurrences: &[Occurrence], from: jiff::ci
         let events: Vec<Occurrence> = occurrences.iter().filter(|o| o.end > start && o.start < end).cloned().collect();
         let laid = sioul_core::dayview::lay_on(date, now, &events, plan.plan(), tasks, plan.settings(), sioul_core::dayview::Drawn::ADMIN);
         out.extend(timeline::from_day(&laid, date, tasks));
+    }
+    out
+}
+
+/// The times for you of the settings (docs/areas.md, "Time for you"), each
+/// day's own as it has them (`for_you::kept_on`: moved that day, or taken out
+/// of it: not there), one from the evening before the first day running past
+/// its midnight among them: a soft band each, no box, no timer and no hours
+/// written on it (KT1, KT13), titled "Time for you", the person's words on the
+/// line under it. What its band's menu offers is the window's (`owner`: its
+/// key; `id`: its day and id).
+fn for_you_items(list: &[sioul_core::for_you::ForYou], changes: &std::collections::BTreeMap<String, String>, from: jiff::civil::Date, count: i64, now: &Zoned) -> Vec<timeline::Item> {
+    use sioul_core::timeline::{Can, Certainty, Item, Kind, Privacy, Source, Time, Tone};
+    let zone = now.time_zone();
+    let first = midnight(from, zone);
+    let mut out = Vec::new();
+    for date in from.yesterday().ok().into_iter().chain(dates(from, count)) {
+        for kept in sioul_core::for_you::kept_on(list, changes, date, zone).into_iter().filter(|k| k.end > first) {
+            let id = kept.key.trim_start_matches(sioul_core::for_you::KEY_PREFIX).to_string();
+            let changed = changes.get(&id).and_then(|s| sioul_core::for_you::change_of(s)).is_some_and(|(day, _)| day == date);
+            out.push(Item {
+                id: format!("for-you:{date}/{id}"),
+                kind: Kind::ForYou,
+                time: Time::span(kept.start, kept.end),
+                certainty: if changed { Certainty::ThatDay } else { Certainty::Usual },
+                source: Source::Frame,
+                can: Can::nothing(),
+                privacy: Privacy::Frame,
+                title: tr().text("capacity-gain-slot", None),
+                line: kept.name.clone(),
+                said: String::new(),
+                tone: Tone::Quiet,
+                colour: None,
+                address: String::new(),
+                owner: kept.key.clone(),
+                holds_time: true,
+            });
+        }
     }
     out
 }

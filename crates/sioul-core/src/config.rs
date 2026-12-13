@@ -227,6 +227,14 @@ pub struct Config {
     /// Your working windows (`[[window]]`), used to plan tasks and reminders.
     #[serde(rename = "window", default)]
     pub windows: Vec<AdminWindow>,
+    /// Time for you (`[[for_you]]`, `for_you::ForYou`, docs/areas.md): hours
+    /// you keep for what you enjoy, from an hour to an hour on the days
+    /// ticked, with a few words of your own if you want. The plan lays nothing
+    /// in them and work waits. Read leniently: an entry that does not read is
+    /// passed over. A Sioul before it passes the list over and keeps it in
+    /// the file; the sharing carries it whole.
+    #[serde(rename = "for_you", default, deserialize_with = "crate::for_you::lenient")]
+    pub for_you: Vec<crate::for_you::ForYou>,
     /// When offices are open, for tasks that need one; Monday to Friday 9:00–17:00 when unsaid.
     #[serde(rename = "office_hours", default)]
     pub office_hours: Vec<AdminWindow>,
@@ -3099,6 +3107,9 @@ pub enum SettingValue {
     Texts(Vec<String>),
     Windows(Vec<WindowValue>),
     TimeOff(Vec<TimeOffValue>),
+    /// Times for you (`[[for_you]]`): each needs its from and to, so that a
+    /// list of routes or of names never reads as one.
+    ForYou(Vec<crate::for_you::ForYou>),
     Routes(Vec<crate::projects::RouteValue>),
     /// Names with their ids: kinds of task, categories. Shown, never read back.
     Named(Vec<NamedValue>),
@@ -3168,9 +3179,65 @@ impl SettingValue {
             SettingValue::Ints(list) => value(list.iter().copied().collect::<Array>()),
             SettingValue::Texts(list) if list.is_empty() => return None,
             SettingValue::Texts(list) => value(list.iter().map(String::as_str).collect::<Array>()),
-            SettingValue::Windows(_) | SettingValue::TimeOff(_) | SettingValue::Routes(_) | SettingValue::Named(_) | SettingValue::Rename(_) => return None,
+            SettingValue::Windows(_) | SettingValue::TimeOff(_) | SettingValue::ForYou(_) | SettingValue::Routes(_) | SettingValue::Named(_) | SettingValue::Rename(_) => return None,
         })
     }
+}
+
+/// The times for you (`[[for_you]]`) as `list` says them, in its order:
+/// each one already there, named by its id, keeps its own table (what a
+/// newer Sioul wrote in it stays), its fields set; a new one takes an id; one
+/// whose hours do not read is refused, said; an entry of the file that does
+/// not read is kept as it is, at the end. Nothing about what the person did
+/// is written: there is no such field.
+fn set_for_you(doc: &mut DocumentMut, list: &[crate::for_you::ForYou]) -> Result<(), String> {
+    let key = "for_you";
+    let mut there: Vec<Table> = doc.get(key).and_then(Item::as_array_of_tables).map(|list| list.iter().cloned().collect()).unwrap_or_default();
+    let reads = |t: &Table| toml::from_str::<crate::for_you::ForYou>(&t.to_string()).is_ok();
+    let unread: Vec<Table> = there.iter().filter(|t| !reads(t)).cloned().collect();
+    there.retain(reads);
+    let mut tables = ArrayOfTables::new();
+    let mut ids: Vec<String> = Vec::new();
+    for one in list {
+        let Some((from, to)) = one.times() else {
+            return Err(format!("{key}: two times, as 18:00 and 19:30"));
+        };
+        if from == to {
+            return Err(format!("{key}: its end differs from its start"));
+        }
+        let id = Some(one.id.trim().to_string()).filter(|id| !id.is_empty() && !ids.contains(id)).unwrap_or_else(crate::for_you::new_id);
+        ids.push(id.clone());
+        let mut table = match there.iter().position(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str())) {
+            Some(at) => there.remove(at),
+            None => Table::new(),
+        };
+        table["id"] = value(id.as_str());
+        let text = |table: &mut Table, name: &str, text: &str| {
+            if text.trim().is_empty() {
+                table.remove(name);
+            } else {
+                table[name] = value(text.trim());
+            }
+        };
+        text(&mut table, "name", &one.name);
+        table["from"] = value(crate::for_you::hh_mm(from));
+        table["to"] = value(crate::for_you::hh_mm(to));
+        // Every day, the default, is written too: what a list says reads the same on every Sioul.
+        table["days"] = value(one.days.iter().copied().collect::<Array>());
+        table["before"] = value(one.before);
+        table["opening"] = value(one.opening);
+        text(&mut table, "open", &one.open);
+        tables.push(table);
+    }
+    for table in unread {
+        tables.push(table);
+    }
+    if tables.is_empty() {
+        doc.remove(key);
+    } else {
+        doc[key] = Item::ArrayOfTables(tables);
+    }
+    Ok(())
 }
 
 /// Sets one setting in the file, in place, keeping its comments and order:
@@ -3271,6 +3338,16 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
                     mark.insert("stamp", value(jiff::Timestamp::now().to_string()));
                 }
             }
+            return write_document(path, &doc);
+        }
+        if key == "for_you" {
+            let list: &[crate::for_you::ForYou] = match setting {
+                SettingValue::ForYou(list) => list,
+                // An empty list reads as the first kind of list it fits, numbers: none.
+                SettingValue::Ints(none) if none.is_empty() => &[],
+                _ => return Err(format!("{key}: times for you expected")),
+            };
+            set_for_you(&mut doc, list)?;
             return write_document(path, &doc);
         }
         if key == "window" || key == "window.admin" || key == "window.leisure" || key == "office_hours" {
@@ -4500,6 +4577,53 @@ mod tests {
         assert_eq!(config.account_of(&resolved).map(|a| a.id.as_str()), Some("a"));
         assert_eq!(config.account_of(&dir.join("link/mail-a/cur/1.x:2,S")).map(|a| a.id.as_str()), Some("a"));
         assert!(config.account_of(&dir.join("elsewhere/1.x")).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Settings ▸ Hours ▸ Time for you writes its list in place: each one
+    /// already there keeps its own table (a field a newer Sioul wrote stays),
+    /// a new one takes an id, hours that do not read are refused; an older
+    /// Sioul (up to 0.5.x), which knows nothing of the list, reads the file
+    /// whole and keeps the list when it writes another setting; the last
+    /// one taken out leaves no key.
+    #[test]
+    fn times_for_you_are_written_in_place_and_kept_by_older_devices() {
+        use crate::for_you::ForYou;
+        let dir = std::env::temp_dir().join(format!("sioul-for-you-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "# mine\nlanguage = \"fr\"\n\n[[for_you]]\nid = \"m\"\nfrom = \"18:00\"\nto = \"19:30\"\nnewer = 3\n").unwrap();
+        let music = ForYou { id: "m".into(), name: "Music".into(), from: "18:00".into(), to: "19:30".into(), ..ForYou::default() };
+        let walk = ForYou { name: "Walk".into(), from: "7:00".into(), to: "08:00".into(), days: [true, true, true, true, true, false, false], before: false, opening: true, ..ForYou::default() };
+        set_value(&path, "for_you", &SettingValue::ForYou(vec![music.clone(), walk])).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# mine") && text.contains("newer = 3") && text.contains("name = \"Music\""), "{text}");
+        let read = Config::load(&path).unwrap();
+        assert_eq!(read.for_you.len(), 2);
+        assert!(!read.for_you[1].id.is_empty() && read.for_you[1].id != "m", "a new one takes an id of its own");
+        assert_eq!((read.for_you[1].from.as_str(), read.for_you[1].before, read.for_you[1].opening), ("07:00", false, true));
+        // Hours that do not read are refused, the file left as it was.
+        assert!(set_value(&path, "for_you", &SettingValue::ForYou(vec![ForYou { from: "soon".into(), to: "19:00".into(), ..ForYou::default() }])).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        // An older Sioul: its settings read whole, the list passed over, kept when it writes another setting.
+        #[derive(serde::Deserialize)]
+        struct Older {
+            language: Option<String>,
+            #[serde(rename = "window", default)]
+            windows: Vec<AdminWindow>,
+        }
+        let older: Older = toml::from_str(&text).unwrap();
+        assert_eq!((older.language.as_deref(), older.windows.len()), (Some("fr"), 0));
+        set_value(&path, "language", &SettingValue::Text("en".into())).unwrap();
+        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
+        assert_eq!(Config::load(&path).unwrap().for_you.len(), 2, "kept");
+        // The whole list taken out: no key left.
+        set_value(&path, "for_you", &SettingValue::Ints(Vec::new())).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("for_you"));
+        // The window's JSON reads as a list of times for you, never as routes or names.
+        let sent: SettingValue = serde_json::from_str(r#"[{"id":"m","name":"Music","from":"18:00","to":"19:30","days":[true,true,true,true,true,true,true],"before":true,"opening":false,"open":""}]"#).unwrap();
+        assert_eq!(sent, SettingValue::ForYou(vec![music]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -183,6 +183,13 @@ pub struct Occurrence {
     /// day's time where a whole day otherwise takes none (`overlaps::takes_time`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub opaque: bool,
+    /// It counts as time for you (the owner's decision of 13 December 2026,
+    /// `for_you`): its own line `X-SIOUL-FOR-YOU:TRUE`, or, for a meeting
+    /// with others, the person's own file (`own_time::Own::for_you`), never
+    /// the meeting's. It stays an appointment in every way; while it lasts,
+    /// work and admin wait and Time for you's layer says what reaches you.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub for_you: bool,
 }
 
 /// Someone invited, and what they answered.
@@ -824,6 +831,7 @@ fn read_occurrences(path: &Path, calendar: &Collection, marks: &crate::agendas::
                 task: text_of(component, &ICalendarProperty::Other(crate::blocks::TASK.to_string())),
                 turn: text_of(component, &ICalendarProperty::Other(crate::blocks::TURN.to_string())),
                 remind: remind_of(&ical, component),
+                for_you: crate::for_you::marked(&text_of(component, &ICalendarProperty::Other(crate::for_you::EVENT_LINE.to_string()))),
                 with_others,
                 organized,
                 answering_as: answering_as.clone(),

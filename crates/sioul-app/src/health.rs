@@ -8451,9 +8451,9 @@ mod tests {
     fn a_phone_is_given_the_needs_alarms_while_they_may_come() {
         let zone = TimeZone::fixed(jiff::tz::offset(1));
         let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, taken: false };
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, taken: false };
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, taken: false };
+        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, opening: false, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, opening: false, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, opening: false, taken: false };
         let kept = [lunch.clone(), nap, night.clone()];
         let none = |_: &Kept, _: &str| false;
         let alarms = needs_alarms(&kept, 15 * 60, false, at(9, 0), none);
@@ -8469,7 +8469,7 @@ mod tests {
         assert_eq!(needs_alarms(&kept, 15 * 60, false, at(9, 0), |block: &Kept, what: &str| block.key == "meal:0" && what == "heads-up").len(), 2, "given here already");
         assert_eq!(needs_alarms(&kept, 0, false, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30))], "no heads-up set");
         // Sleep turning do-not-disturb on (`[dnd] sleep`): a nap's own a minute before its start, a meal's at its time.
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, opening: false, taken: false };
         let naps = [lunch.clone(), nap];
         assert_eq!(needs_alarms(&naps, 0, true, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30)), (format!("day:need:{}:nap:0:start", at(13, 59)), at(13, 59))]);
         // A meal's heads-up and its own share their place; the night's own keeps its day's.
@@ -8548,9 +8548,9 @@ mod tests {
         let now = Zoned::now();
         let zone = now.time_zone().clone();
         let at = |h: i8, m: i8| now.date().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, taken: false };
+        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, opening: false, taken: false };
         assert!(moved_line(&lunch, now.date(), None, None, &now).contains("13:30"));
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, opening: false, taken: false };
         let bed = sioul_core::needs::DayBlock { at: "23:30".into(), ..Default::default() };
         let wake = sioul_core::needs::DayBlock { wake: "07:30".into(), ..Default::default() };
         assert!(moved_line(&night, now.date(), None, Some(&bed), &now).contains("23:30"), "its bedtime");

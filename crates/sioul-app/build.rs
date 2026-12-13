@@ -298,6 +298,7 @@ fn main() {
         "qml/DoubtLine.qml",
         "qml/Description.qml",
         "qml/NeedsSection.qml",
+        "qml/ForYouSettings.qml",
         "qml/HealthSettings.qml",
         "qml/NeedDayForm.qml",
         "qml/MedicinesSection.qml",

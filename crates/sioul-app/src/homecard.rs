@@ -776,6 +776,11 @@ fn status(m: &Moment, mode: &Mode, at: &Zoned) -> String {
         Reason::WindingDown => "mode-wind-down",
         Reason::Nap => "mode-nap",
         Reason::Sleep => "mode-sleep",
+        // Its words, and its end only when something else begins then (docs/areas.md, "Time for you").
+        Reason::ForYou => {
+            let after = mode.until.as_ref().map(|until| quiet::mode(&m.config.week_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, until));
+            return quiet::for_you_line(m.tr, mode, after.as_ref(), at);
+        }
     };
     let mut args = i18n::args();
     args.set("until", until);
