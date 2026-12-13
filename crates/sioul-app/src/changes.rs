@@ -1096,6 +1096,113 @@ mod tests {
         assert_eq!(kinds_of("data/drafts/"), [Kind::Drafts], "drafts from another device reach the mailbox");
         assert_eq!(kinds_of("config/blocked-senders.txt"), [Kind::Mail], "the senders' lists: the Porch judges again");
         assert_eq!(kinds_of("state/a-store-from-a-later-version/"), Kind::ALL.to_vec(), "a store no table knows: every view, never nothing");
+        writers_say_their_kinds();
+        programs_tell_the_window();
+        cards_hear_their_items();
+    }
+
+    /// The text of the function that starts with `head` in `text` (its first
+    /// line's own indentation closes it), or "" when there is none.
+    fn body_of(text: &str, head: &str) -> String {
+        let Some(at) = text.find(head) else { return String::new() };
+        let line = text[..at].rfind('\n').map_or(0, |n| n + 1);
+        let indent: String = text[line..at].chars().take_while(|c| c.is_whitespace()).collect();
+        let end = text[at..].find(&format!("\n{indent}}}\n")).map_or(text.len(), |end| at + end);
+        text[at..end].to_string()
+    }
+
+    /// The guard's writers (live refresh, 13 December 2026): every kind has
+    /// its doors, the one place each of its stores is written through, and
+    /// each door says its kind once written. A new kind fails until its door
+    /// is named here; a door that stops saying its kind fails; the settings'
+    /// kinds are said by the configuration's one writer for the keys that
+    /// changed (`changes::config_kinds`). The raw writers around the vdir's
+    /// doors are guarded by `agenda::tests::no_writer_of_an_event_goes_around_the_rule`.
+    fn writers_say_their_kinds() {
+        let core = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sioul-core/src");
+        let source = |file: &str| std::fs::read_to_string(core.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let doors: &[(Kind, &str, &str)] = &[
+            (Kind::Persons, "persons.rs", "pub fn save("),
+            (Kind::Agendas, "vdir.rs", "fn collection_said("),
+            (Kind::Calendars, "vdir.rs", "fn counted_as("),
+            (Kind::Contacts, "vdir.rs", "fn counted_as("),
+            (Kind::Papers, "papers.rs", "pub fn save("),
+            (Kind::Letters, "letters.rs", "pub fn save("),
+            (Kind::Money, "budget.rs", "fn write_ledger("),
+            (Kind::Money, "bank.rs", "pub fn save("),
+            (Kind::Money, "contracts.rs", "pub fn save("),
+            (Kind::Notes, "notes.rs", "pub fn write("),
+            (Kind::Links, "links.rs", "pub fn save("),
+            (Kind::Projects, "projects.rs", "fn write_doc("),
+            (Kind::Topics, "topics/labels.rs", "pub fn append("),
+            (Kind::Invoices, "invoice/mod.rs", "pub fn save_draft("),
+            (Kind::Issued, "invoice/series.rs", "pub fn save("),
+            (Kind::Supplies, "supplies.rs", "pub fn change("),
+            (Kind::Rules, "wiring/store.rs", "pub fn change<R>("),
+            (Kind::Clients, "clients/record.rs", "pub fn change("),
+            (Kind::Mail, "maildir.rs", "pub fn store("),
+            (Kind::Mail, "maildir.rs", "pub fn set_flags("),
+            (Kind::Mail, "maildir.rs", "pub fn move_into("),
+            (Kind::Drafts, "compose.rs", "pub fn save("),
+            (Kind::Drafts, "compose.rs", "pub fn discard("),
+        ];
+        for &(kind, file, head) in doors {
+            let body = body_of(&source(file), head);
+            assert!(!body.is_empty(), "{file}: no {head}");
+            assert!(body.contains("changes::said") && body.contains(&format!("Kind::{kind:?}")), "{file} {head} writes {kind:?} and says it not");
+        }
+        // The configuration's one writer says the kinds of what changed; every settings' kind is one a key says.
+        let config = body_of(&source("config.rs"), "pub(crate) fn write_document(");
+        assert!(config.contains("changed_kinds(") && config.contains("crate::changes::said(kind)"), "the configuration's writer says what changed");
+        let keyed: BTreeSet<Kind> = ["account", "site", "topic", "agenda", "window", "theme", "language", "device", "mail", "a-key-of-a-later-version"].iter().flat_map(|key| sioul_core::changes::config_kinds(key).iter().copied()).collect();
+        for kind in Kind::ALL {
+            let door = doors.iter().any(|(of, _, _)| *of == kind) || keyed.contains(&kind);
+            assert!(door, "{kind:?}: name its door (the place that writes it and says it) in this table");
+        }
+    }
+
+    /// Every program that writes Sioul's files tells the window: the window
+    /// listens (`changes::listen`), a program without one stamps
+    /// (`changes::stamp_for_the_window`): the command line and `sioul mcp`,
+    /// and a phone's background service. A new program fails until placed.
+    fn programs_tell_the_window() {
+        let crates = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap_or_default();
+        let mut mains: Vec<std::path::PathBuf> = Vec::new();
+        for entry in std::fs::read_dir(&crates).unwrap().flatten() {
+            let src = entry.path().join("src");
+            mains.push(src.join("main.rs"));
+            if let Ok(bins) = std::fs::read_dir(src.join("bin")) {
+                mains.extend(bins.flatten().map(|bin| bin.path()));
+            }
+        }
+        mains.retain(|path| std::fs::metadata(path).is_ok());
+        let named: Vec<String> = mains.iter().map(|path| path.strip_prefix(&crates).unwrap_or(path).to_string_lossy().replace('\\', "/")).collect();
+        let mut sorted = named.clone();
+        sorted.sort();
+        assert_eq!(sorted, ["sioul-app/src/main.rs", "sioul-cli/src/main.rs"], "a new program: say how it tells the window (it listens, or it stamps)");
+        assert!(read(&crates.join("sioul-app/src/main.rs")).contains("sioul_app::run()"), "the window");
+        assert!(read(&crates.join("sioul-app/src/backend.rs")).contains("crate::changes::listen(&self.qt_thread(), &self.shared())"), "the window listens");
+        assert!(read(&crates.join("sioul-cli/src/main.rs")).contains("sioul_core::changes::stamp_for_the_window()"), "the command line and `sioul mcp` stamp");
+        let service = body_of(&read(&crates.join("sioul-app/src/steps.rs")), "pub extern \"C\" fn sioul_steps_in_service(");
+        assert!(service.contains("stamp_for_the_window()"), "a phone's background service stamps");
+    }
+
+    /// The views of items hear their items' word: every kind whose writes name
+    /// their items (`vdir::item_ids`, `notes::write`, a draft's id) has a card
+    /// that reads its item again on `items_changed` for that kind; the pages
+    /// of settings hear `config_changed`.
+    fn cards_hear_their_items() {
+        let qml = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml");
+        let read = |file: &str| std::fs::read_to_string(qml.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        for (kind, cards) in [(Kind::Calendars, &["TaskPanel.qml", "EventCard.qml"][..]), (Kind::Contacts, &["ContactsPage.qml"][..]), (Kind::Notes, &["NotesPage.qml"][..])] {
+            for &card in cards {
+                let text = read(card);
+                let heard = text.split("function onItemsChanged(kind, keys)").nth(1).unwrap_or_default();
+                assert!(heard.contains(&format!("\"{}\"", kind.id())), "{card} reads its {kind:?} item again on items_changed");
+            }
+        }
+        assert!(read("SettingsPanel.qml").contains("function onConfigChanged("), "settings changed elsewhere reach their page");
     }
 
     /// Live refresh (13 December 2026): what another program said of a kind
