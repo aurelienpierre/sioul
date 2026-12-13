@@ -403,6 +403,18 @@ CardFrame {
         text: card.there ? card.event.location : ""
         wrapMode: TextEdit.Wrap
     }
+    // Time for you (docs/areas.md, "Time for you"): it counts as time for you, an appointment
+    // all the same; or an invitation whose hours fall in a time for you, said once, nothing
+    // answered by itself.
+    Label {
+        objectName: "eventCardForYou"
+        visible: card.there && (card.event.for_you === true || (card.event.for_you_line || "") !== "")
+        Layout.fillWidth: true
+        text: !card.there ? "" : card.event.for_you === true ? card.sioul.text("for-you-event-counts") : (card.event.for_you_line || "")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.muted
+    }
     // Its own status (chosen here when it is yours), your answer to an invitation, its
     // place's map and the way there, on a press: nothing is asked of a server before.
     // Made only for an event with one of them to say.

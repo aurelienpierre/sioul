@@ -189,6 +189,8 @@ SafeDialog {
         fromBox.currentIndex = Math.max(0, dialog.senders.indexOf(dialog.fromChosen))
     }
     onFromChosenChanged: dialog.showFrom()
+    // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same.
+    property bool forYou: false
     property bool moreShown: false
     property string problem: ""
     // The clock its times are on (`EventEdit::clock`): "" the time zone shown
@@ -920,6 +922,18 @@ SafeDialog {
                 theme: dialog.theme
                 zone: dialog.clockOther ? dialog.clock : ""
                 onPicked: name => dialog.clock = name
+            }
+            // A time for you its hours fall in (docs/areas.md, "Time for you"): said once, here;
+            // nothing to confirm, and the event holds that day. Not for an event marked as
+            // counting as time for you itself.
+            Label {
+                objectName: "eventForYou"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: allDay.checked || dialog.forYou ? "" : dialog.sioul.forYouFalls(startDay.date + "T" + startTime.text, endDay.date + "T" + endTime.text, dialog.clock)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
             }
             Label {
                 objectName: "eventClockLine"

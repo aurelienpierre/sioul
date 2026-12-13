@@ -3890,6 +3890,13 @@ pub mod qobject {
         #[qinvokable]
         fn clock_line(self: &Sioul, start: &QString, end: &QString, clock: &QString) -> QString;
 
+        /// The line said where an event's hours are typed when they fall in a
+        /// time for you (`for_you::falls_line`): "This falls in your time for
+        /// you (18:00 to 19:30)."; "" otherwise. `start` and `end` as the form
+        /// gives them, on `clock` ("" the time zone shown).
+        #[qinvokable]
+        fn for_you_falls(self: &Sioul, start: &QString, end: &QString, clock: &QString) -> QString;
+
         /// The time zones whose name holds `query`, at most twelve, as a JSON list (`zone::matching`).
         #[qinvokable]
         fn zone_names(self: &Sioul, query: &QString) -> QString;
@@ -11013,6 +11020,13 @@ impl qobject::Sioul {
 
     fn clock_line(&self, start: &QString, end: &QString, clock: &QString) -> QString {
         QString::from(&sioul_core::agenda::clock_line(&start.to_string(), &end.to_string(), &clock.to_string(), &sioul_core::zone::current(), tr()))
+    }
+
+    fn for_you_falls(&self, start: &QString, end: &QString, clock: &QString) -> QString {
+        let zone = sioul_core::zone::current();
+        let own = sioul_core::agenda::clock_zone(&clock.to_string()).unwrap_or_else(|| zone.clone());
+        let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+        QString::from(&sioul_core::for_you::falls_line(&load_config().for_you, &changes, &start.to_string(), &end.to_string(), &own, &zone, tr()))
     }
 
     fn zone_names(&self, query: &QString) -> QString {

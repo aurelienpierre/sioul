@@ -14262,3 +14262,6 @@ for-you-notice-before = Du temps pour vous à partir de { $time }.
 for-you-notice-opening = Du temps pour vous.
 mode-work-then-for-you = Travailler jusqu’à { $time }, puis du temps pour vous
 mode-work-now-for-you = Travailler maintenant, sur ce temps pour vous
+for-you-event-falls = Cela tombe dans votre temps pour vous (de { $from } à { $to }).
+for-you-event-counts = Compte comme du temps pour vous : un rendez-vous tout de même.
+availability-for-you = Le temps pour vous compte comme occupé

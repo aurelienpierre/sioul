@@ -403,7 +403,23 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     card["another_persons"] = serde_json::json!(o.another_persons());
     // Its categories, each with its look (EventCard.qml, docs/looks.md).
     card["categories"] = serde_json::json!(o.categories);
+    // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
+    // whose hours fall in one, said once on its card (nothing answered by itself).
+    card["for_you"] = serde_json::json!(o.for_you);
+    card["for_you_line"] = serde_json::json!(for_you_line(&o, &own_answer, &zone));
     json(&card)
+}
+
+/// An invitation's line when its hours fall in a time for you of the
+/// settings (`for_you::falls_in`): "This falls in your time for you (18:00
+/// to 19:30)."; "" for an event that counts as time for you itself, a whole
+/// day, or no invitation of yours (`own_answer` "").
+fn for_you_line(o: &Occurrence, own_answer: &str, zone: &TimeZone) -> String {
+    if o.for_you || o.all_day || own_answer.is_empty() || o.organized {
+        return String::new();
+    }
+    let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+    sioul_core::for_you::falls_in(&load_config().for_you, &changes, o.start, o.end, zone).map(|(from, to)| sioul_core::for_you::said_falls(from, to, zone, tr())).unwrap_or_default()
 }
 
 /// Whether a calendar's name names `person` already, as whole words, case

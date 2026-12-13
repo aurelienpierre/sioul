@@ -13808,3 +13808,6 @@ for-you-notice-before = Time for you from { $time }.
 for-you-notice-opening = Time for you.
 mode-work-then-for-you = Work until { $time }, then time for you
 mode-work-now-for-you = Work now, over this time for you
+for-you-event-falls = This falls in your time for you ({ $from } to { $to }).
+for-you-event-counts = Counts as time for you: an appointment all the same.
+availability-for-you = Time for you counts as busy

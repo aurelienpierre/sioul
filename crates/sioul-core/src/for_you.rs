@@ -265,6 +265,32 @@ pub fn falls_in(list: &[ForYou], changes: &BTreeMap<String, String>, start: i64,
     [date.yesterday().ok(), Some(date)].into_iter().flatten().flat_map(|d| kept_on(list, changes, d, zone)).find(|k| k.start < end.max(start + 60) && start < k.end).map(|k| (k.start, k.end))
 }
 
+/// The line said once where an event's hours are typed (the event form) or
+/// on an invitation's card, when they fall in a time for you of the
+/// settings: "This falls in your time for you (18:00 to 19:30)." Nothing to
+/// confirm, nothing after: that day the event holds, and what is left of the
+/// time for you stays kept (KT9). "" when they fall in none. `start` and
+/// `end` are a form's ("2026-12-12T18:30"), on `own`'s clock; the time for
+/// you is said on `zone`'s, the one shown.
+#[allow(clippy::too_many_arguments)]
+pub fn falls_line(list: &[ForYou], changes: &BTreeMap<String, String>, start: &str, end: &str, own: &TimeZone, zone: &TimeZone, tr: &crate::i18n::Translator) -> String {
+    let read = |wall: &str| wall.trim().parse::<jiff::civil::DateTime>().ok().filter(|_| wall.trim().len() > 10).and_then(|w| w.to_zoned(own.clone()).ok()).map(|z| z.timestamp().as_second());
+    let (Some(from), Some(until)) = (read(start), read(end)) else { return String::new() };
+    match falls_in(list, changes, from, until, zone) {
+        Some((kept_from, kept_to)) => said_falls(kept_from, kept_to, zone, tr),
+        None => String::new(),
+    }
+}
+
+/// "This falls in your time for you (18:00 to 19:30).", its hours on `zone`'s clock.
+pub fn said_falls(from: i64, to: i64, zone: &TimeZone, tr: &crate::i18n::Translator) -> String {
+    let clock = |at: i64| jiff::Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+    let mut args = crate::i18n::args();
+    args.set("from", clock(from));
+    args.set("to", clock(to));
+    tr.text("for-you-event-falls", Some(&args))
+}
+
 /// A new id for a time for you: short, unique enough for one person's list.
 pub fn new_id() -> String {
     crate::ids::new()
@@ -371,5 +397,11 @@ mod tests {
         assert_eq!((clock(falls.0), clock(falls.1)), ("2026-12-11 18:00".to_string(), "2026-12-11 19:30".to_string()));
         assert!(falls_in(&[music()], &BTreeMap::new(), at("2026-12-11T16:00[Europe/Paris]"), at("2026-12-11T17:00[Europe/Paris]"), &zone()).is_none());
         assert!(falls_in(&[music()], &BTreeMap::new(), at("2026-12-11T19:30[Europe/Paris]"), at("2026-12-11T20:00[Europe/Paris]"), &zone()).is_none(), "touching its end is outside");
+        // The form's line, on its own clock, said on the clock shown.
+        let tr = crate::i18n::Translator::new("en");
+        assert_eq!(falls_line(&[music()], &BTreeMap::new(), "2026-12-11T18:30", "2026-12-11T19:00", &zone(), &zone(), &tr), "This falls in your time for you (18:00 to 19:30).");
+        assert_eq!(falls_line(&[music()], &BTreeMap::new(), "2026-12-11T17:30", "2026-12-11T18:00", &TimeZone::UTC, &zone(), &tr), "This falls in your time for you (18:00 to 19:30).", "17:30 UTC is 18:30 here");
+        assert_eq!(falls_line(&[music()], &BTreeMap::new(), "2026-12-11T16:00", "2026-12-11T17:00", &zone(), &zone(), &tr), "");
+        assert_eq!(falls_line(&[music()], &BTreeMap::new(), "2026-12-11", "2026-12-12", &zone(), &zone(), &tr), "", "a whole day: no line");
     }
 }
