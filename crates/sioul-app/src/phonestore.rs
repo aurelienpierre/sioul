@@ -292,7 +292,9 @@ pub(crate) fn set_result(ok: bool, said: String) {
 /// "Go on": a sealing the person stopped, gone on with where it stopped
 /// (`resume`); whether it began.
 pub(crate) fn go_on() -> bool {
-    if state().stopped.is_none() || busy() {
+    // Read alone first: `busy` takes the same lock.
+    let stopped = state().stopped.is_some();
+    if !stopped || busy() {
         return false;
     }
     resume();

@@ -575,7 +575,8 @@ mod tests {
             .unwrap();
         assert!(!finished, "stopped");
         assert_eq!(asked.get(), 1, "asked between two turns, once");
-        assert_eq!(moved.files, 1, "one turn, one file");
+        // A turn of no time takes a folder's first file (and finishes a folder of one): some, never all.
+        assert!(moved.files >= 1 && moved.files < FILES.len(), "{} files in the first turn", moved.files);
         let mut sealed = 0;
         for (path, text) in FILES {
             let inside = store.read(&LogicalPath::new(path).unwrap()).unwrap().map(|o| String::from_utf8(o.bytes).unwrap());
@@ -584,8 +585,8 @@ mod tests {
             assert_eq!(inside.as_deref().or(outside.as_deref()), Some(*text), "{path}: its words kept");
             sealed += usize::from(inside.is_some());
         }
-        assert_eq!(sealed, 1);
-        assert_eq!(store.plain_files_left(), FILES.len() - 1, "the rest counted, waiting");
+        assert_eq!(sealed, moved.files, "what the turn took, sealed; nothing else");
+        assert_eq!(store.plain_files_left(), FILES.len() - moved.files, "the rest counted, waiting");
         // Gone on with: everything sealed, nothing left in clear.
         let (_, finished) = store.move_plain_files_in_turns_until(&[], &|_, _| {}, std::time::Duration::ZERO, &|| false).unwrap();
         assert!(finished);

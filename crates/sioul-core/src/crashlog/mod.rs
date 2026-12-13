@@ -445,6 +445,7 @@ mod windows {
     }
 
     #[repr(C)]
+    #[allow(dead_code, reason = "Windows' own layout, written for WriteFile")]
     struct Overlapped {
         internal: usize,
         internal_high: usize,
