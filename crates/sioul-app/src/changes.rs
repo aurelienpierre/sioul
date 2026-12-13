@@ -81,6 +81,9 @@ pub(crate) fn heard(kind: Kind) -> Heard {
         // The mailbox, its drafts and the Porch: made again by the window's mail writers as they
         // write (a fetch, a move, a draft saved as it is typed); from elsewhere, by `arrived`.
         Kind::Mail | Kind::Drafts => (false, false, false),
+        // Settings: the window's Settings page makes what they shape again as it writes
+        // (`change_setting`); from elsewhere, by `arrived` (`settings_arrived`).
+        Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings => (false, false, false),
     };
     // The tie index reads the persons, papers, letters, money, agendas and sites beside `loaded`.
     let ties = loaded || matches!(kind, Kind::Persons | Kind::Papers | Kind::Letters | Kind::Money | Kind::Agendas | Kind::Sites | Kind::Issued | Kind::Clients);
@@ -211,16 +214,53 @@ fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kin
         // The clients' view adds its signal here.
         Kind::Clients => {}
         Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts | Kind::Mail | Kind::Drafts => {}
+        Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings => {}
     }
 }
 
 /// The kinds whose views in the window are made again by their writers
-/// there, never by their word: the accounts (their settings page), mail
-/// and drafts (the mail's own jobs, and a draft saved as it is typed must
-/// make nothing again). Said by another program or another device, they
-/// reach their views through `arrived`.
+/// there, never by their word: the accounts and every other setting (the
+/// Settings page, `change_setting`), mail and drafts (the mail's own jobs,
+/// and a draft saved as it is typed must make nothing again). Said by
+/// another program or another device, they reach their views through `arrived`.
 pub(crate) fn made_by_their_writers(kind: Kind) -> bool {
-    matches!(kind, Kind::Accounts | Kind::Mail | Kind::Drafts)
+    matches!(kind, Kind::Accounts | Kind::Mail | Kind::Drafts) || kind.of_settings()
+}
+
+/// The kinds a setting's change may say (`changes::config_kinds`): when they
+/// come from elsewhere, the pages showing settings read them again
+/// (`config_changed`), beside what `remade` makes again.
+pub(crate) fn told_as_settings(kind: Kind) -> bool {
+    kind.of_settings() || matches!(kind, Kind::Accounts | Kind::Sites | Kind::Topics | Kind::Agendas | Kind::Mail)
+}
+
+/// What settings changed elsewhere need beyond the Rust-made views, on the
+/// window's thread: the time's mode read again for the hours (what the time
+/// is for now, what the Porch asks), the reading's and the tags' looks for
+/// the looks, the device's kind for the devices; and the pages showing
+/// settings read them again (`config_changed`).
+fn settings_arrived(qt: &QtThread, kinds: &BTreeSet<Kind>) {
+    let told: Vec<Kind> = kinds.iter().copied().filter(|kind| told_as_settings(*kind)).collect();
+    if told.is_empty() {
+        return;
+    }
+    if told.contains(&Kind::Devices) {
+        crate::devicekind::name_in_words();
+    }
+    let _ = qt.queue(move |mut sioul| {
+        for kind in told {
+            match kind {
+                Kind::Hours => sioul.as_mut().set_mode(cxx_qt_lib::QString::from(&crate::backend::mode_json())),
+                Kind::Looks => {
+                    sioul.as_mut().set_reading(cxx_qt_lib::QString::from(&crate::backend::reading_json()));
+                    sioul.as_mut().set_tag_looks(cxx_qt_lib::QString::from(&crate::backend::tag_looks_json()));
+                }
+                Kind::Devices => sioul.as_mut().set_device_kind(cxx_qt_lib::QString::from(crate::devicekind::kind().word())),
+                _ => {}
+            }
+            sioul.as_mut().config_changed(cxx_qt_lib::QString::from(kind.id()));
+        }
+    });
 }
 
 /// The kinds a store of the sharing holds (`sioul_sync::share`'s names);
@@ -240,8 +280,9 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
     use sioul_sync::share;
     Some(match store {
         share::PERSONS => vec![Kind::Persons],
-        // The settings: what each agenda is, the accounts, the sites.
-        "config/config.toml" => vec![Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics],
+        // The settings, whichever changed: what each agenda is, the accounts, the sites, the
+        // topics, the hours, the looks, the language, the devices, mail's and the others.
+        "config/config.toml" => vec![Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics, Kind::Hours, Kind::Looks, Kind::Language, Kind::Devices, Kind::Mail, Kind::Settings],
         // Who is known, blocked, safe, neutral or restricted: the Porch and the mailbox judge again.
         "config/known-senders.txt" | "config/blocked-senders.txt" | "config/safe-senders.txt" | "config/neutral-senders.txt" | "config/restricted-senders.txt" => vec![Kind::Mail],
         // Your word on mail's topics, as your other devices said it.
@@ -326,12 +367,15 @@ pub(crate) struct Remade {
 pub(crate) fn remade(kinds: &BTreeSet<Kind>) -> Remade {
     let any = |of: &[Kind]| of.iter().any(|k| kinds.contains(k));
     Remade {
-        pim: any(&[Kind::Calendars, Kind::Contacts, Kind::Agendas]),
+        // The hours and any other setting: as the window's own Settings page makes them again (`change_setting`).
+        pim: any(&[Kind::Calendars, Kind::Contacts, Kind::Agendas, Kind::Hours, Kind::Settings]),
         // The Porch says the declarations and the invoices not paid yet; it makes the mailbox and its drafts in the same look.
-        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued, Kind::Mail, Kind::Drafts]),
+        // What each device is for decides what reaches it now.
+        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued, Kind::Mail, Kind::Drafts, Kind::Hours, Kind::Devices, Kind::Settings]),
         // Contacts too: an office's card says the hours its tasks follow (`opening`).
         // Supplies: another device's movements may make a supply low, its task to resupply due (`supplies::upkeep`).
-        work: any(&[Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Links, Kind::Projects, Kind::Supplies]),
+        // The hours: the plan fills them by kind.
+        work: any(&[Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Links, Kind::Projects, Kind::Supplies, Kind::Hours, Kind::Settings]),
     }
 }
 
@@ -530,6 +574,8 @@ pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<
     if kinds.contains(&Kind::Rules) || kinds.contains(&Kind::Papers) {
         crate::arrivals::settle(qt, shared);
     }
+    // Settings: the time's mode, the looks, the device's kind, and the pages showing settings.
+    settings_arrived(qt, &kinds);
 }
 
 /// What the sharing wrote here, said by kind, each once; which items it
@@ -661,7 +707,8 @@ mod tests {
     fn what_another_device_brought_is_said_by_kind() {
         let written: BTreeSet<String> = ["data/persons.toml", "config/config.toml", "data/health.toml", "notes/sioul-bank.toml", "files/papers/"].into_iter().map(String::from).collect();
         let kinds: BTreeSet<Kind> = written.iter().flat_map(|s| kinds_of(s)).collect();
-        assert_eq!(kinds, [Kind::Persons, Kind::Agendas, Kind::Papers, Kind::Money, Kind::Sites, Kind::Accounts, Kind::Topics].into_iter().collect());
+        let settings = [Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics, Kind::Hours, Kind::Looks, Kind::Language, Kind::Devices, Kind::Mail, Kind::Settings];
+        assert_eq!(kinds, [Kind::Persons, Kind::Papers, Kind::Money].into_iter().chain(settings).collect());
         assert_eq!(kinds_of(sioul_sync::share::TOPICS), [Kind::Topics], "your word on topics, from another device");
         assert_eq!(kinds_of("state/today.toml"), []);
         assert!(kinds_of("data/calendars/local/").contains(&Kind::Calendars));
@@ -681,11 +728,11 @@ mod tests {
     fn each_kind_reaches_its_views() {
         for kind in Kind::ALL {
             let h = heard(kind);
-            let rust_made = matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts | Kind::Mail | Kind::Drafts);
+            let rust_made = matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes) || made_by_their_writers(kind);
             assert_eq!(h.signal, !rust_made, "{kind:?}");
             let alone: BTreeSet<Kind> = [kind].into_iter().collect();
             let r = remade(&alone);
-            assert!(h.signal || r.pim || r.views || r.work, "{kind:?} reaches no view when it comes from elsewhere");
+            assert!(h.signal || r.pim || r.views || r.work || told_as_settings(kind), "{kind:?} reaches no view when it comes from elsewhere");
         }
         assert!(heard(Kind::Papers).agenda && heard(Kind::Money).agenda && heard(Kind::Persons).agenda, "dates and names in the agenda");
         // The tie index reads these beside what the pages read: made again when they change.
@@ -765,7 +812,7 @@ mod tests {
             assert!(in_window || made_by_their_writers(kind), "{kind:?} said in the window reaches no view");
             let alone: BTreeSet<Kind> = [kind].into_iter().collect();
             let r = remade(&alone);
-            assert!(h.signal || r.pim || r.views || r.work, "{kind:?} from another program or device reaches no view");
+            assert!(h.signal || r.pim || r.views || r.work || told_as_settings(kind), "{kind:?} from another program or device reaches no view");
             // The settle covers exactly the kinds that signal nothing in the window.
             assert_eq!(settled(kind), !h.signal && !h.agenda && !made_by_their_writers(kind), "{kind:?}");
         }
@@ -845,6 +892,37 @@ mod tests {
         let came = came_from_stamps(&dir, &names_changed(&Listed::new(), &sioul_core::changes::listed_in(&dir)), &mut BTreeMap::new());
         assert_eq!(came.get(&Kind::Drafts), Some(&Came { ids: Some(["d-1".to_string()].into_iter().collect()), cards_only: false }));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Live refresh (13 December 2026): settings have kinds (the hours, the
+    /// looks, the language, the devices, any other setting), said by the
+    /// configuration's one writer for the keys that changed
+    /// (`config::write_document`, `changes::config_kinds`). From another
+    /// program (an agent's `hours`, `edit_config`, `devices`) or device they
+    /// reach the views they shape and the pages showing settings
+    /// (`config_changed`); in the window, the Settings page makes them itself.
+    #[test]
+    fn a_setting_changed_elsewhere_reaches_the_views_showing_it() {
+        let settings = [Kind::Hours, Kind::Looks, Kind::Language, Kind::Devices, Kind::Settings];
+        for kind in settings {
+            assert!(kind.of_settings() && made_by_their_writers(kind) && told_as_settings(kind), "{kind:?}");
+            assert_eq!(heard(kind), Heard::default(), "{kind:?}: the Settings page makes its views itself");
+        }
+        // The hours: what the time is for, the plan, the agenda, the Porch's asks.
+        assert_eq!(remade(&[Kind::Hours].into_iter().collect()), Remade { pim: true, views: true, work: true });
+        // The looks and the language: the window's own values, nothing made in Rust again.
+        assert_eq!(remade(&[Kind::Looks, Kind::Language].into_iter().collect()), Remade::default());
+        assert_eq!(remade(&[Kind::Devices].into_iter().collect()), Remade { pim: false, views: true, work: false });
+        // Every kind a setting may say is told to the pages showing settings.
+        for key in ["account", "site", "topic", "agenda", "window", "theme", "language", "device", "mail", "planning", "a-key-of-a-later-version"] {
+            for kind in sioul_core::changes::config_kinds(key) {
+                assert!(told_as_settings(*kind), "{key}: {kind:?} reaches no page of settings");
+            }
+        }
+        assert!(sioul_core::changes::config_kinds("format").is_empty(), "the settings' format mark shows nowhere");
+        // The window's own writers listen to their own words.
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml").join("SettingsPanel.qml")).unwrap();
+        assert!(source.contains("function onConfigChanged("), "Settings' panel reads its rows again when they change elsewhere");
     }
 
     /// Items said in a burst are gathered for one word per kind: past
