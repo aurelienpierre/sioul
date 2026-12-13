@@ -200,7 +200,7 @@ fn links(word: &str) -> String {
 
 /// A folder's path cleared: Sioul's places keep their next folder
 /// (`<data>/notes/…`), the system's are kept whole, a crate's source keeps
-/// its name (`<crates>/zbus-5.1.0/src/lib.rs:12:5`), any other keeps its
+/// its name (`<crates>/tokio-1.48.0/src/lib.rs:12:5`), any other keeps its
 /// first folder. The signs around it stay.
 fn paths(word: &str) -> String {
     let lead = word.char_indices().find(|&(i, c)| !"([{\"'".contains(c) && !(c == '<' && !is_place(&word[i..]))).map_or(word.len(), |(i, _)| i);
@@ -362,7 +362,7 @@ mod tests {
         assert_eq!(s.line("lib at /home/jeanne/.local/lib/x.so"), "lib at ~/.local/…");
         assert_eq!(s.line("Qt at /usr/lib64/qt6/qml/QtQuick/Controls/Button.qml:12"), "Qt at /usr/lib64/qt6/qml/QtQuick/Controls/Button.qml:12");
         assert_eq!(s.line("qrc:/qt/qml/com/aurelienpierre/sioul/qml/MailPage.qml:120: TypeError"), "qrc:/qt/qml/com/aurelienpierre/sioul/qml/MailPage.qml:120: TypeError");
-        assert_eq!(s.line("at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/zbus-5.1.0/src/lib.rs:12:5"), "at <crates>/zbus-5.1.0/src/lib.rs:12:5");
+        assert_eq!(s.line("at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.48.0/src/lib.rs:12:5"), "at <crates>/tokio-1.48.0/src/lib.rs:12:5");
         assert_eq!(s.line("at crates/sioul-app/src/mail.rs:120:5"), "at crates/sioul-app/src/mail.rs:120:5");
         assert_eq!(s.line("at /home/runner/work/sioul/sioul/crates/sioul-app/src/mail.rs:120:5"), "at crates/sioul-app/src/mail.rs:120:5");
         assert_eq!(s.line("at D:\\a\\sioul\\sioul\\crates\\sioul-app\\src\\mail.rs:120:5"), "at crates/sioul-app/src/mail.rs:120:5");

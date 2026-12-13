@@ -14,7 +14,7 @@ When Sioul stops on an error, it leaves a plain text report on the device, and t
 
 No message, address or name. Each line is cleared before it reaches the disk (`crashlog::Scrubber`):
 
-- Sioul's folders become their place and the next folder alone (`<data>/notes/…`), the home `~/…` (a hidden folder of it kept: `~/.local/…`), any other folder its first one (`/media/…`, `C:\Users\…`); the system's folders stay whole (`/usr/…`, `C:\Program Files\…`), and so do Sioul's own sources (`crates/sioul-app/src/mail.rs:120:5`) and a crate's (`<crates>/zbus-5.1.0/src/lib.rs:12:5`).
+- Sioul's folders become their place and the next folder alone (`<data>/notes/…`), the home `~/…` (a hidden folder of it kept: `~/.local/…`), any other folder its first one (`/media/…`, `C:\Users\…`); the system's folders stay whole (`/usr/…`, `C:\Program Files\…`), and so do Sioul's own sources (`crates/sioul-app/src/mail.rs:120:5`) and a crate's (`<crates>/tokio-1.48.0/src/lib.rs:12:5`).
 - Mail addresses become `<address>`, links their scheme alone (`https:…`, `file:…`, `tel:…`), but Sioul's own resources (`qrc:/…`).
 - Whatever lies between quotes of any kind becomes `…` (a subject, a name, a file's name in Rust's `{:?}` or in Qt's messages), but Rust's own words in backquotes (`` `Option::unwrap()` ``, `` `None` ``).
 - Runs of six digits or more, spaces, dots and dashes between them allowed (a phone number, an account number, a date), become `<number>`; a hexadecimal address stays.
