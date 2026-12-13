@@ -8942,7 +8942,7 @@ words-line-subjects-help = A tag a filter on the way writes before a subject (�
 words-line-folders = Mail folders
 words-line-folders-help = A folder with one of these names, when its server does not say what it is for, is your Sent, Drafts, Junk, Trash or Archive. Take a name away, and that folder is a folder like the others.
 words-line-brands = Borrowed names
-words-line-brands-help = A sender who shows one of these names from outside its domains is set aside as borrowing it. A name that is also an everyday word or a place counts only alone or beside the words of a service (“Apple Support”), so that “Orange County Library” is someone's own. Take a name away, and its lookalikes reach you.
+words-line-brands-help = A sender who shows one of these names from outside its domains is set aside as borrowing it. A name that is also an everyday word or a place counts only alone or beside the words of a service (“Apple Support”), so that “Orange County Library” is someone's own. Take a name away, and its lookalikes reach you. The list also holds the brands of your countries and of every country that Sioul gathers from public sources before each release; a message borrowing one it is not sure of is marked and stays where it arrived, never moved.
 words-line-kinds = What a message is
 words-line-kinds-help = Mail with these words in its subject or its first lines is recognised as a refused payment, a sign-in notice, something waiting on a site, a parcel, a delivery report or a renewal: your rules can follow each kind (Rules, the last place of the menu). Take a word away, and such mail is not recognised so.
 words-list-kinds-payment-refused = A payment refused
@@ -8994,6 +8994,7 @@ words-list-folders-archive = Archive
 words-list-brands-brands = Brands and services, and their domains
 words-list-brands-everyday = Names that are also everyday words or places
 words-list-brands-shared = Mail providers millions share
+words-list-brands-marks-only = Brands whose borrowers are marked, never moved
 words-named-brands-brands = One to a chip: the name, a colon, then its domains, separated by commas (“My Bank: mybank.example”).
 words-list-payments-bill = A bill
 words-list-payments-paid = A payment made
@@ -9383,6 +9384,10 @@ agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $
 agent-setting-changed = An AI agent set “{ $key }” to { $value }.
 agent-agenda-changed = An AI agent set “{ $field }” of the agenda “{ $agenda }” to { $value }.
 agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
+agent-brand-set = An AI agent changed the brand “{ $name }” in your words.
+agent-brand-removed = An AI agent took the brand “{ $name }” out of your words.
+agent-brand-reset = An AI agent put the brand “{ $name }” back as Sioul ships it.
+agent-brands-reset = An AI agent put the brands back as Sioul ships them.
 agent-hours-set = An AI agent set your { $kind ->
         [admin] admin hours
        *[work] working hours

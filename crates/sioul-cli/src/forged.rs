@@ -97,7 +97,7 @@ fn planned(s: &Session, account: &Account) -> (Vec<Planned>, usize) {
     let now = sioul_core::zone::now().timestamp().as_second();
     let judged = porch::judge(&files, &sources, store.as_ref(), &known, &senders, now);
     let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
-    let planned = forged::plan(&account.id, &root, &folders, &judged, &remembered);
+    let planned = forged::plan(&account.id, &root, &folders, &judged, &remembered, &sioul_core::words::Words::of(&s.config).brands);
     // The rest of the Forged lane there stays where it is, marked (review of the second build, N11).
     let marked = judged.iter().filter(|t| t.lane == porch::Lane::Forged).count().saturating_sub(planned.len());
     (planned, marked)

@@ -429,6 +429,10 @@ pub struct BrandWords {
     /// "Apple", "La Poste"), by name: borrowed only alone or beside the words
     /// of a service; any other brand counts anywhere in a name.
     pub everyday: Vec<String>,
+    /// The brands whose claims are marked and never moved, by name: those the
+    /// brand data is not sure of (`brands::Confidence` below high), and those
+    /// you add; take one away and its fakes move too (`forged::plan`).
+    pub marks_only: Vec<String>,
 }
 
 /// A site's notification that someone calls (`sites`).
@@ -974,6 +978,49 @@ fn apply_one(into: &mut Node, key: &str, change: &toml::Table) {
     }
 }
 
+/// The child of a table at `key`, made with `empty` when absent; none under a list.
+fn child<'a>(node: &'a mut Node, key: &str, empty: impl FnOnce() -> Node) -> Option<&'a mut Node> {
+    let Node::Table(entries) = node else { return None };
+    if !entries.iter().any(|(k, _)| k == key) {
+        entries.push((key.to_string(), empty()));
+    }
+    entries.iter_mut().find(|(k, _)| k == key).map(|(_, n)| n)
+}
+
+/// The brand data's brands (`brands::Data::in_use`: those of `countries` and
+/// the worldwide ones) after the packs' (docs/words.md, "Brands"). A name a
+/// pack lists keeps the pack's entry, its domains and its everyday choice: the
+/// packs override the sources. Every other name comes with its brand's
+/// domains; an everyday one joins `brands.everyday`, and a brand below high
+/// confidence `brands.marks_only` (it marks, never moves). Your changes come
+/// after, so that you may take any of them away or add your own.
+fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[String]) {
+    let Some(brands) = child(tree, "brands", Node::table) else { return };
+    let (mut everyday, mut marks) = (Vec::new(), Vec::new());
+    {
+        let Some(Node::Table(named)) = child(brands, "brands", Node::table) else { return };
+        let packs: Vec<String> = named.iter().map(|(n, _)| folded(n)).collect();
+        for brand in data.in_use(countries) {
+            let domains: Vec<String> = brand.domains.iter().map(|d| d.domain.clone()).collect();
+            for name in brand.claim_names.iter().filter(|n| !packs.contains(&folded(n))) {
+                named.push((name.clone(), Node::List(domains.clone())));
+                if brand.everyday_names.contains(name) {
+                    everyday.push(name.clone());
+                }
+                if !brand.moves() {
+                    marks.push(name.clone());
+                }
+            }
+        }
+    }
+    if let Some(Node::List(list)) = child(brands, "everyday", || Node::List(Vec::new())) {
+        list.extend(everyday);
+    }
+    if let Some(Node::List(list)) = child(brands, "marks_only", || Node::List(Vec::new())) {
+        list.extend(marks);
+    }
+}
+
 /// Each list's words once, compared folded, the first spelling kept; empty words dropped.
 fn tidy(node: &mut Node) {
     match node {
@@ -1017,15 +1064,17 @@ fn value_of(node: &Node, path: &str) -> toml::Value {
 
 static BUILTIN: LazyLock<Arc<Words>> = LazyLock::new(|| {
     let (languages, countries) = (FIRST_LANGUAGES.map(String::from).to_vec(), FIRST_COUNTRIES.map(String::from).to_vec());
-    Arc::new(typed(&lists(&in_use(shipped(), &languages, &countries), None), languages, countries))
+    Arc::new(typed(&lists(&in_use(shipped(), &languages, &countries), &countries, None), languages, countries))
 });
 
-/// The lists made from these packs, with these changes (none: the packs alone).
-fn lists(packs: &[&Pack], changes: Option<&toml::Table>) -> Node {
+/// The lists made from these packs, then the brand data's brands of these
+/// countries (`with_brand_data`), with these changes (none: the packs alone).
+fn lists(packs: &[&Pack], countries: &[String], changes: Option<&toml::Table>) -> Node {
     let mut tree = Node::table();
     for pack in packs {
         merge(&mut tree, &pack.lists);
     }
+    with_brand_data(&mut tree, crate::brands::shipped(), countries);
     if let Some(changes) = changes {
         apply(&mut tree, changes);
     }
@@ -1071,10 +1120,11 @@ impl Words {
         {
             return words.clone();
         }
-        let tree = lists(&in_use(newest(), &languages, &countries), Some(&config.words));
+        let tree = lists(&in_use(newest(), &languages, &countries), &countries, Some(&config.words));
         let mut words = typed(&tree, languages, countries);
         older_settings(config, &mut words);
         mail_hosts(config, &mut words);
+        own_domains_are_no_brand(config, &mut words);
         let words = Arc::new(words);
         if let Ok(mut cache) = CACHE.lock() {
             cache.retain(|(k, _)| *k != key);
@@ -1121,6 +1171,22 @@ fn mail_hosts(config: &Config, words: &mut Words) {
         }
         words.brands.brands.push((name, vec![domain]));
     }
+}
+
+/// Your own domains are never a brand (docs/words.md, "Brands"): an entry of
+/// the packs or of the brand data that names one of them (the domain of one
+/// of your addresses, outside the providers millions share) is left out, so
+/// that your own domain's stricter rule reads it (`lookalike::claims_own`: a
+/// name made of your domain and service words alone). An identity you added
+/// yourself in `[words.brands.brands]` stays as you wrote it.
+fn own_domains_are_no_brand(config: &Config, words: &mut Words) {
+    let own: Vec<String> = crate::lookalike::own_domains(&words.brands.shared, config.accounts.iter().filter_map(|a| a.address.as_deref())).iter().filter_map(|d| crate::trust::organisational(d)).collect();
+    if own.is_empty() {
+        return;
+    }
+    let yours: Vec<String> = config.words.get("brands").and_then(|b| b.get("brands")).and_then(|b| b.get("add")).and_then(toml::Value::as_table).map(|added| added.keys().map(|k| folded(k)).collect()).unwrap_or_default();
+    let mine = |domain: &String| crate::trust::organisational(domain).is_some_and(|d| own.contains(&d));
+    words.brands.brands.retain(|(name, domains)| yours.contains(&folded(name)) || !domains.iter().any(mine));
 }
 
 /// The settings that held whole lists before `[words]` (`filed_words`,
@@ -1173,7 +1239,7 @@ pub fn set_current(words: Arc<Words>) {
 pub fn folders_everywhere() -> FolderWords {
     static EVERY: LazyLock<FolderWords> = LazyLock::new(|| {
         let languages: Vec<String> = available_languages().into_iter().map(str::to_string).collect();
-        typed(&lists(&in_use(newest(), &languages, &[]), None), languages, Vec::new()).folders
+        typed(&lists(&in_use(newest(), &languages, &[]), &[], None), languages, Vec::new()).folders
     });
     let mine = current().folders.clone();
     let both = |mine: Vec<String>, every: &[String]| deduplicated(mine.into_iter().chain(every.iter().cloned()).collect());
@@ -1198,7 +1264,7 @@ pub(crate) fn with_processor() -> Arc<Words> {
     )
     .unwrap_or_default();
     let (languages, countries) = (FIRST_LANGUAGES.map(String::from).to_vec(), FIRST_COUNTRIES.map(String::from).to_vec());
-    Arc::new(typed(&lists(&in_use(shipped(), &languages, &countries), Some(&config.words)), languages, countries))
+    Arc::new(typed(&lists(&in_use(shipped(), &languages, &countries), &countries, Some(&config.words)), languages, countries))
 }
 
 /// The lists in use, as dotted paths: the packs' alone (`shipped`) and with
@@ -1210,8 +1276,9 @@ pub struct Compared {
 
 /// The lists of a configuration, shipped and changed.
 pub fn compared(config: &Config) -> Compared {
-    let packs = in_use(newest(), &languages(config), &countries(config));
-    Compared { shipped: lists(&packs, None), yours: lists(&packs, Some(&config.words)) }
+    let countries = countries(config);
+    let packs = in_use(newest(), &languages(config), &countries);
+    Compared { shipped: lists(&packs, &countries, None), yours: lists(&packs, &countries, Some(&config.words)) }
 }
 
 // ---------------------------------------------------------------- writing your changes
@@ -1370,6 +1437,112 @@ pub fn write_names(config_path: &Path, path: &str, wanted: &[(String, Vec<String
     })
 }
 
+/// The brands' names the packs in use give, the brand data aside: what tells
+/// a pack's brand from the data's (the MCP's `brands`).
+pub fn pack_brand_names(config: &Config) -> Vec<String> {
+    let mut tree = Node::table();
+    for pack in in_use(newest(), &languages(config), &countries(config)) {
+        merge(&mut tree, &pack.lists);
+    }
+    crate::settings::names_at(&tree, "brands.brands").into_iter().map(|(name, _)| name).collect()
+}
+
+/// Whether a domain may be a brand's: letters, digits, dots and hyphens, no
+/// dot at either end; a top-level domain alone is one ("leclerc").
+pub fn is_brand_domain(domain: &str) -> bool {
+    let domain = domain.trim();
+    !domain.is_empty()
+        && domain.len() <= 253
+        && domain.split('.').all(|label| !label.is_empty() && label.len() <= 63 && label.chars().all(|c| c.is_alphanumeric() || c == '-') && !label.starts_with('-') && !label.ends_with('-'))
+}
+
+/// One brand made as you want it in your words (the MCP's `brands`, docs/words.md,
+/// "Brands"): its domains become `domains` when given (a brand you do not
+/// have yet is added with them), it is an everyday name or not (`everyday`),
+/// its fakes move or are only marked (`moves`: out of `brands.marks_only`,
+/// or in it). Each list is written as its differences from the packs and the
+/// brand data (`write_names`, `write_list`): wanting what they ship takes
+/// your change out. Refused, nothing written: no name, a brand unknown
+/// without domains, an empty list of domains, a domain that does not read,
+/// or one of the providers millions share (every sender there would pass).
+pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, everyday: Option<bool>, moves: Option<bool>) -> Result<(), String> {
+    let config = Config::load(config_path)?;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("A brand needs a name; nothing was changed.".into());
+    }
+    let domains: Option<Vec<String>> = domains.map(|d| deduplicated(d.iter().map(|x| x.trim().trim_end_matches('.').to_ascii_lowercase()).filter(|x| !x.is_empty()).collect()));
+    if let Some(domains) = &domains {
+        if domains.is_empty() {
+            return Err(format!("{name}: a brand needs its domains, or every sender naming it would be set aside; nothing was changed."));
+        }
+        if let Some(wrong) = domains.iter().find(|d| !is_brand_domain(d)) {
+            return Err(format!("{name}: “{wrong}” is no domain; nothing was changed."));
+        }
+        let shared = Words::of(&config).brands.shared.clone();
+        if let Some(common) = domains.iter().find(|d| shared.iter().any(|s| s.trim().eq_ignore_ascii_case(d))) {
+            return Err(format!("{name}: {common} is a provider millions share, and every sender there would pass for {name}; nothing was changed."));
+        }
+    }
+    let compared = compared(&config);
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let mut wanted = crate::settings::names_at(&compared.yours, "brands.brands");
+    match (wanted.iter().position(|(n, _)| folded(n) == folded(name)), domains) {
+        (Some(at), Some(domains)) => wanted[at].1 = domains,
+        (None, Some(domains)) => wanted.push((name.to_string(), domains)),
+        (None, None) => return Err(format!("{name}: no such brand in your words; give its domains to add it. Nothing was changed.")),
+        (Some(_), None) => {}
+    }
+    write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    for (path, member) in [("brands.everyday", everyday), ("brands.marks_only", moves.map(|m| !m))] {
+        let Some(member) = member else { continue };
+        let mut list: Vec<String> = compared.yours.list(path).iter().filter(|w| folded(w) != folded(name)).cloned().collect();
+        if member {
+            list.push(name.to_string());
+        }
+        write_list(config_path, path, &list, compared.shipped.list(path))?;
+    }
+    Ok(())
+}
+
+/// A brand taken out of your words (the MCP's `brands`): its claims count no
+/// more. Refused when there is no such brand.
+pub fn remove_brand(config_path: &Path, name: &str) -> Result<(), String> {
+    let config = Config::load(config_path)?;
+    let compared = compared(&config);
+    let mut wanted = crate::settings::names_at(&compared.yours, "brands.brands");
+    let before = wanted.len();
+    wanted.retain(|(n, _)| folded(n) != folded(name));
+    if wanted.len() == before {
+        return Err(format!("{}: no such brand in your words; nothing was changed.", name.trim()));
+    }
+    write_names(config_path, "brands.brands", &wanted, &crate::settings::names_at(&compared.shipped, "brands.brands"))
+}
+
+/// Your changes to one brand taken out, or to every brand (`name` none): back
+/// to what the packs and the brand data ship (the MCP's `brands`, the Words
+/// tab's line reset).
+pub fn reset_brand(config_path: &Path, name: Option<&str>) -> Result<(), String> {
+    let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else {
+        return reset_lists(config_path, &["brands.brands", "brands.everyday", "brands.marks_only"]);
+    };
+    let config = Config::load(config_path)?;
+    let compared = compared(&config);
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let mut wanted: Vec<(String, Vec<String>)> = crate::settings::names_at(&compared.yours, "brands.brands").into_iter().filter(|(n, _)| folded(n) != folded(name)).collect();
+    if let Some(entry) = shipped.iter().find(|(n, _)| folded(n) == folded(name)) {
+        wanted.push(entry.clone());
+    }
+    write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    for path in ["brands.everyday", "brands.marks_only"] {
+        let shipped_list = compared.shipped.list(path);
+        let mut list: Vec<String> = compared.yours.list(path).iter().filter(|w| folded(w) != folded(name)).cloned().collect();
+        list.extend(shipped_list.iter().filter(|w| folded(w) == folded(name)).cloned());
+        write_list(config_path, path, &list, shipped_list)?;
+    }
+    Ok(())
+}
+
 /// Writes `[words] languages` (codes, "fr") or `countries` ("FR"), the order kept.
 pub fn write_setting(config_path: &Path, key: &str, values: &[String]) -> Result<(), String> {
     // Read, changed and written under the file's lock, which the sharing takes too.
@@ -1470,7 +1643,12 @@ mod tests {
         let golden: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/words-golden.json")).unwrap();
         let golden = golden["lists"].as_object().unwrap();
         let (languages, countries) = (FIRST_LANGUAGES.map(String::from).to_vec(), FIRST_COUNTRIES.map(String::from).to_vec());
-        let tree = lists(&in_use(shipped(), &languages, &countries), None);
+        // The packs alone: the brand data merged after them (`with_brand_data`) came later, with tests of its own.
+        let mut tree = Node::table();
+        for pack in in_use(shipped(), &languages, &countries) {
+            merge(&mut tree, &pack.lists);
+        }
+        tidy(&mut tree);
         let ours: std::collections::BTreeMap<String, Vec<String>> = tree.flatten().into_iter().collect();
         let set = |words: &[String]| words.iter().map(|w| folded(w)).collect::<std::collections::BTreeSet<_>>();
         for (path, words) in golden {
@@ -1484,6 +1662,66 @@ mod tests {
             let before = if path == "ocr.tesseract" { "ocr.languages" } else { path.as_str() };
             assert!(golden.contains_key(before), "{path} is new");
         }
+    }
+
+    /// The brand data comes after the packs and before your changes
+    /// (docs/words.md, "Brands"): a name a pack lists keeps the pack's
+    /// entry; the others come with their brand's domains, after the packs';
+    /// a brand below high confidence only marks; your words take any of them
+    /// away, add domains, or say which only mark; another country's brands
+    /// are not read, the worldwide ones are.
+    #[test]
+    fn the_brand_data_between_the_packs_and_your_changes() {
+        let france = Words::builtin();
+        let brand = |words: &Words, name: &str| words.brands.brands.iter().find(|(n, _)| n == name).map(|(_, d)| d.clone());
+        let at = |words: &Words, name: &str| words.brands.brands.iter().position(|(n, _)| n == name).unwrap_or_else(|| panic!("{name}"));
+        // The pack's own entry stands, whatever the data adds (Amazon's own top-level domain, its other countries).
+        assert_eq!(brand(&france, "Amazon").unwrap(), ["amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es", "primevideo.com"]);
+        // A name only the data has, with its brand's domains, after every pack's name.
+        assert!(brand(&france, "Leclerc").unwrap().contains(&"leclerc".to_string()), "its own top-level domain");
+        assert!(at(&france, "Leclerc") > at(&france, "Ameli") && at(&france, "Leclerc") > at(&france, "FedEx"));
+        assert!(france.brands.everyday.iter().any(|n| n == "Leclerc"), "an everyday word too");
+        // A brand below high confidence only marks; one of high confidence moves.
+        let data = crate::brands::shipped();
+        let countries = vec!["FR".to_string()];
+        let unsure = data.in_use(&countries).find(|b| !b.moves()).unwrap().claim_names[0].clone();
+        let sure = data.in_use(&countries).find(|b| b.moves() && !b.sources.iter().any(|s| s == "sioul")).unwrap().claim_names[0].clone();
+        assert!(france.brands.marks_only.contains(&unsure) && !france.brands.marks_only.contains(&sure), "{unsure} / {sure}");
+        assert!(!france.brands.marks_only.iter().any(|n| n == "Amazon"), "the packs' brands move");
+        // Another country's brand is not read; with that country, it is.
+        assert_eq!(brand(&france, "ZoomInfo"), None);
+        let us = Words::of(&config("[words]\nlanguages = [\"en\"]\ncountries = [\"US\"]\n"));
+        assert!(brand(&us, "ZoomInfo").unwrap().contains(&"zoominfo-notifications.com".to_string()));
+        assert_eq!(brand(&us, "Ameli"), None, "France's names, read in France");
+        // Your changes come last: a domain added, a brand taken away, which only mark.
+        let yours = Words::of(&config(&format!(
+            "[words]\nlanguages = [\"fr\"]\ncountries = [\"FR\"]\n[words.brands.brands]\nadd = {{ Leclerc = [\"leclerc.example\"] }}\nremove = [\"temu\"]\n[words.brands.marks_only]\nadd = [\"Leclerc\"]\nremove = [\"{unsure}\"]\n"
+        )));
+        let leclerc = brand(&yours, "Leclerc").unwrap();
+        assert!(leclerc.contains(&"leclerc".to_string()) && leclerc.contains(&"leclerc.example".to_string()), "{leclerc:?}");
+        assert_eq!(brand(&yours, "Temu"), None);
+        assert!(yours.brands.marks_only.iter().any(|n| n == "Leclerc") && !yours.brands.marks_only.contains(&unsure));
+        // What the Words tab compares with: the packs and the data, without your changes.
+        let compared = compared(&config("[words]\nlanguages = [\"fr\"]\ncountries = [\"FR\"]\n[words.brands.brands]\nremove = [\"Temu\"]\n"));
+        assert!(crate::settings::names_at(&compared.shipped, "brands.brands").iter().any(|(n, _)| n == "Temu"));
+        assert!(!crate::settings::names_at(&compared.yours, "brands.brands").iter().any(|(n, _)| n == "Temu"));
+    }
+
+    /// Your own domains are never a brand: an entry of the packs or of the
+    /// brand data that names one is left out, so that your own domain's
+    /// stricter rule reads it; an identity you added yourself stays, and an
+    /// address at a provider millions share makes no domain yours.
+    #[test]
+    fn your_own_domains_are_never_a_brand() {
+        let mine = config("[[account]]\nid = \"home\"\naddress = \"jo@exemple-perso.example\"\n[[account]]\nid = \"g\"\naddress = \"jo@gmail.com\"\n[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { \"Mon Studio\" = [\"exemple-perso.example\"] }\n");
+        let mut words = (*Words::of(&mine)).clone();
+        words.brands.brands.push(("Exemple Perso".into(), vec!["mail.exemple-perso.example".into()]));
+        own_domains_are_no_brand(&mine, &mut words);
+        let names: Vec<&str> = words.brands.brands.iter().map(|(n, _)| n.as_str()).collect();
+        assert!(!names.contains(&"Exemple Perso"), "a brand on your own domain: {names:?}");
+        assert!(names.contains(&"Mon Studio"), "yours, as you wrote it");
+        assert!(names.contains(&"Gmail") || names.contains(&"Google"), "a shared provider's address makes nothing yours: {names:?}");
+        assert!(names.contains(&"Amazon"));
     }
 
     #[test]
@@ -1630,6 +1868,53 @@ mod tests {
         assert!(!keep_first_once(&new, &new_marker).unwrap());
         assert!(new_marker.exists());
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// One brand as you want it (the MCP's `brands`): a brand of the data
+    /// given another domain, made an everyday name and one that only marks;
+    /// a new brand of yours; one taken away; then each back as shipped. Each
+    /// written as the differences from the packs and the brand data; a wrong
+    /// domain, a shared provider, a brand unknown without domains refused,
+    /// nothing written.
+    #[test]
+    fn a_brand_is_set_removed_and_reset_in_your_words() {
+        let path = scratch("brand-writers");
+        let start = "[words]\nlanguages = [\"fr\", \"en\"]\ncountries = [\"FR\"]\n";
+        std::fs::write(&path, start).unwrap();
+        let words = || Words::of(&Config::load(&path).unwrap());
+        let domains = |list: &[&str]| list.iter().map(|d| d.to_string()).collect::<Vec<_>>();
+        for (name, given, said) in [("Leclerc", Some(domains(&["not a domain"])), "is no domain"), ("Leclerc", Some(domains(&["gmail.com"])), "millions share"), ("Inconnue Exemple", None, "no such brand"), ("Leclerc", Some(Vec::new()), "needs its domains")] {
+            let refused = set_brand(&path, name, given.as_deref(), None, None).unwrap_err();
+            assert!(refused.contains(said), "{refused}");
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), start, "nothing written");
+        // A brand of the data: a domain more, everyday no more, marks only.
+        let mut leclerc = words().brands.brands.iter().find(|(n, _)| n == "Leclerc").unwrap().1.clone();
+        leclerc.push("leclerc-voyages.example".into());
+        set_brand(&path, "Leclerc", Some(&leclerc), Some(false), Some(false)).unwrap();
+        let now = words();
+        assert!(now.brands.brands.iter().any(|(n, d)| n == "Leclerc" && d.contains(&"leclerc-voyages.example".to_string()) && d.contains(&"leclerc".to_string())));
+        assert!(!now.brands.everyday.iter().any(|n| n == "Leclerc") && now.brands.marks_only.iter().any(|n| n == "Leclerc"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("leclerc-voyages.example") && !text.contains("\"leclerc\","), "only the difference is written: {text}");
+        // A brand of yours, everyday; one of the data taken away.
+        set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example", "STUDIO.example."])), Some(true), None).unwrap();
+        remove_brand(&path, "temu").unwrap();
+        assert!(remove_brand(&path, "Inconnue Exemple").unwrap_err().contains("no such brand"));
+        let now = words();
+        assert!(now.brands.brands.iter().any(|(n, d)| n == "Studio Exemple" && d == &["studio.example".to_string()]));
+        assert!(now.brands.everyday.iter().any(|n| n == "Studio Exemple"));
+        assert!(!now.brands.brands.iter().any(|(n, _)| n == "Temu"));
+        // Back as shipped, one brand, then all.
+        reset_brand(&path, Some("Leclerc")).unwrap();
+        let now = words();
+        assert!(now.brands.brands.iter().any(|(n, d)| n == "Leclerc" && !d.contains(&"leclerc-voyages.example".to_string())));
+        assert!(now.brands.everyday.iter().any(|n| n == "Leclerc") && !now.brands.marks_only.iter().any(|n| n == "Leclerc"));
+        assert!(now.brands.brands.iter().any(|(n, _)| n == "Studio Exemple"), "another brand's change kept");
+        reset_brand(&path, None).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("brands"));
+        assert!(words().brands.brands.iter().any(|(n, _)| n == "Temu"));
+        assert!(is_brand_domain("leclerc") && is_brand_domain("mail.exemple.example") && !is_brand_domain("a b.example") && !is_brand_domain(".example") && !is_brand_domain("x@exemple.example"));
     }
 
     /// A named list is written as its differences: a brand of yours, a domain

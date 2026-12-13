@@ -8997,7 +8997,7 @@ words-line-subjects-help = Une marque qu’un filtre en chemin écrit devant un 
 words-line-folders = Dossiers de courriels
 words-line-folders-help = Un dossier qui porte l’un de ces noms, quand son serveur ne dit pas à quoi il sert, est celui des envoyés, des brouillons, des indésirables, la corbeille ou les archives. Retirez un nom, et ce dossier est un dossier comme les autres.
 words-line-brands = Noms empruntés
-words-line-brands-help = Un expéditeur qui affiche l’un de ces noms hors de ses domaines est mis de côté comme l’empruntant. Un nom qui est aussi un mot courant ou un lieu ne compte que seul ou à côté des mots d’un service (« Service client Orange »), si bien que « Café de la Poste » est le nom de quelqu’un. Retirez un nom, et ses imitations vous parviennent.
+words-line-brands-help = Un expéditeur qui affiche l’un de ces noms hors de ses domaines est mis de côté comme l’empruntant. Un nom qui est aussi un mot courant ou un lieu ne compte que seul ou à côté des mots d’un service (« Service client Orange »), si bien que « Café de la Poste » est le nom de quelqu’un. Retirez un nom, et ses imitations vous parviennent. La liste contient aussi les marques de vos pays et de tous les pays, que Sioul rassemble depuis des sources publiques avant chaque version ; un message qui emprunte l’une de celles dont il n’est pas sûr est signalé et reste où il est arrivé, jamais déplacé.
 words-line-kinds = Ce qu’est un courriel
 words-line-kinds-help = Un courriel qui porte ces mots dans son objet ou ses premières lignes est reconnu comme un paiement refusé, une alerte de connexion, quelque chose qui attend sur un site, un colis, un avis de non-remise ou un renouvellement : vos règles peuvent suivre chacun de ces types (Règles, la dernière place du menu). Retirez un mot, et un tel courriel n’est plus reconnu ainsi.
 words-list-kinds-payment-refused = Un paiement refusé
@@ -9049,6 +9049,7 @@ words-list-folders-archive = Archives
 words-list-brands-brands = Marques et services, et leurs domaines
 words-list-brands-everyday = Noms qui sont aussi des mots courants ou des lieux
 words-list-brands-shared = Fournisseurs de courriel partagés par des millions
+words-list-brands-marks-only = Marques dont les emprunteurs sont signalés, jamais déplacés
 words-named-brands-brands = Un par pastille : le nom, deux-points, puis ses domaines séparés par des virgules (« Ma Banque : mabanque.example »).
 words-list-payments-bill = Une facture
 words-list-payments-paid = Un paiement fait
@@ -9447,6 +9448,10 @@ agent-event-to-task = Un agent d’IA a fait de l’événement « { $title }�
 agent-setting-changed = Un agent d’IA a réglé « { $key } » sur { $value }.
 agent-agenda-changed = Un agent d’IA a réglé « { $field } » de l’agenda « { $agenda } » sur { $value }.
 agent-device-changed = Un agent d’IA a réglé « { $field } » de l’appareil « { $device } » sur { $value }.
+agent-brand-set = Un agent d’IA a modifié la marque « { $name } » dans vos mots.
+agent-brand-removed = Un agent d’IA a retiré la marque « { $name } » de vos mots.
+agent-brand-reset = Un agent d’IA a remis la marque « { $name } » telle que Sioul la livre.
+agent-brands-reset = Un agent d’IA a remis les marques telles que Sioul les livre.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches
        *[work] heures de travail

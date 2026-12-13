@@ -602,6 +602,73 @@ mod tests {
         assert_eq!(super::claimed(&words.brands, Some("GitHub"), "[janedoe/project] Run failed: build", Some("notifications.github.example"), &[], false), None);
     }
 
+    /// The brand data's brands (docs/words.md, "Brands"; tools/brands/):
+    /// a fake from elsewhere claims them, their own domains are genuine.
+    #[test]
+    fn the_brand_data_s_brands_are_claimed() {
+        for (name, from) in [("Temu", "deals.example"), ("Doctolib", "rappel.example"), ("Mondial Relay", "colis.example"), ("Bank of America", "secure.example")] {
+            assert!(impersonation(Some(name), Some(from), &[]).is_some(), "{name}");
+        }
+        assert_eq!(impersonation(Some("Temu"), Some("mail.temu.com"), &[]), None);
+        assert_eq!(impersonation(Some("Doctolib"), Some("doctolib.fr"), &[]), None);
+    }
+
+    /// A brand's own top-level domain is the brand's: mail from a name under
+    /// ".leclerc" is Leclerc's own. The first list generated for the brand
+    /// data dropped such domains, and one genuine retailer's message was
+    /// taken for a borrowed name (13 December 2026, measured on real mail).
+    #[test]
+    fn a_brand_top_level_domain_is_the_brand_s() {
+        for from in ["serviceclients.leclerc", "news.e.leclerc", "leclerc.fr"] {
+            assert_eq!(impersonation(Some("E.Leclerc"), Some(from), &[]), None, "{from}");
+        }
+        for from in ["promo-leclerc.example", "leclerc.example", "e-leclerc.shop.example"] {
+            assert!(impersonation(Some("E.Leclerc"), Some(from), &[]).is_some(), "{from}");
+        }
+    }
+
+    /// The common-word guard holds for the brand data's names: an everyday
+    /// word ("Free", "Visa", "Action", "Orange") claims alone or beside the
+    /// words of a service only; and a brand's other names (Wikidata's,
+    /// `brands::Brand::names`) are never matched, only its `claim_names`.
+    #[test]
+    fn the_common_word_guard_holds_for_the_brand_data() {
+        for name in ["Free", "Service client Free", "Visa Support", "Action Service client", "Orange", "Leclerc"] {
+            assert!(impersonation(Some(name), Some("phish.example"), &[]).is_some(), "{name}");
+        }
+        for name in ["Free Software Foundation", "Action contre la Faim", "Visa pour l'Image", "Orange County Library", "Leclerc Drive Bakery", "Jean Leclerc"] {
+            assert_eq!(impersonation(Some(name), Some("their-own.example"), &[]), None, "{name}");
+        }
+        let data = crate::brands::shipped();
+        let poste = data.claiming("La Poste").unwrap();
+        assert!(poste.names.values().flatten().any(|n| n == "Efiposte"), "a name of Wikidata's, kept");
+        assert!(data.claiming("Efiposte").is_none());
+        for name in ["Efiposte", "Caisse nationale d'épargne", "Quiestlemoinscher.com"] {
+            assert_eq!(impersonation(Some(name), Some("phish.example"), &[]), None, "{name}: never every alias");
+        }
+    }
+
+    /// The false positives the review found, with the brand data merged in
+    /// (review of dde0aba0, S3; measured on real mail 13 December 2026):
+    /// none comes back with the larger list. A brand's other domain written
+    /// as its name, a headline's "Brand : topic", a later mention, a name
+    /// that claims no one; and ZoomInfo's notice from its second domain,
+    /// read where its country is.
+    #[test]
+    fn the_review_s_false_positives_stay_away_with_the_brand_data() {
+        for (name, from) in [("Vente-privee.com", "veepee.fr"), ("impots.gouv.fr", "dgfip.finances.gouv.fr"), ("Amazon.fr", "marketplace.amazon.fr"), ("Ma Banque", "phish.example"), ("Doctolib", "doctolib.fr")] {
+            assert_eq!(impersonation(Some(name), Some(from), &[]), None, "{name} from {from}");
+        }
+        let brands = &crate::words::Words::builtin().brands;
+        for (subject, from) in [("Doctolib : rappel", "doctolib.fr"), ("Apple : ce qu'il faut retenir de la keynote", "newsletter.example"), ("EDF : votre facture", "edf-oa.fr"), ("Votre crédit chez AMAZON", "shop.example"), ("Temu : les soldes", "presse.example")] {
+            assert_eq!(super::subject_claim(brands, subject, from), None, "{subject}");
+        }
+        let us: crate::config::Config = toml::from_str("[words]\nlanguages = [\"en\"]\ncountries = [\"US\"]\n").unwrap();
+        let us = crate::words::Words::of(&us);
+        assert_eq!(super::impersonation(&us.brands, Some("ZoomInfo Notification"), Some("zoominfo-notifications.com"), &[]), None);
+        assert!(super::impersonation(&us.brands, Some("ZoomInfo Notification"), Some("phish.example"), &[]).is_some());
+    }
+
     #[test]
     fn genuine_senders_and_other_names_pass() {
         assert_eq!(impersonation(Some("PayPal"), Some("news.paypal.com"), &[]), None);

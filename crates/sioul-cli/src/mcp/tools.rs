@@ -59,9 +59,9 @@ pub struct Tool {
     pub run: fn(&Session, &Args) -> Result<Answer, String>,
 }
 
-/// Every tool: the general ones, the bookmarks', then the spam filter's.
+/// Every tool: the general ones, the brands', the bookmarks', then the spam filter's.
 pub fn all() -> impl Iterator<Item = &'static Tool> {
-    TOOLS.iter().chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter())
+    TOOLS.iter().chain(super::brands::TOOLS.iter()).chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter())
 }
 
 /// Whether a tool is one of the spam filter's, which `[mcp] spam = false` keeps from agents.

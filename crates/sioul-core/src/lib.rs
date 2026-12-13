@@ -216,6 +216,7 @@ pub mod availability;
 pub mod attention;
 pub mod behaviours;
 pub mod bank;
+pub mod brands;
 pub mod barcodes;
 pub mod busy;
 pub mod blocks;

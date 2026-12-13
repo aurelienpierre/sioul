@@ -111,9 +111,11 @@ impl Remembered {
 /// (`Remembered::sent`: `replies_to_yours`), never one moved before, on any
 /// device (`Remembered::moved`), never one without a Message-ID (moved back,
 /// nothing could tell it was moved before: review of the second build, N5).
-/// Those stay where they are, marked, in the Porch's Forged lane: nothing
-/// here writes a word of yours.
-pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<Planned> {
+/// never a claim of a brand that only marks (`moves_claim`: the brand data
+/// is not sure of it, or you said so; `brands`: the person's brands,
+/// `words::Words::of`). Those stay where they are, marked, in the Porch's
+/// Forged lane: nothing here writes a word of yours.
+pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered, brands: &crate::words::BrandWords) -> Vec<Planned> {
     let has_id = |t: &&Triaged| t.card.message_id.as_deref().is_some_and(|id| !crate::mailindex::bare_id(id).is_empty());
     judged
         .iter()
@@ -132,6 +134,9 @@ pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], 
             });
             // A borrowed identity, not the domain's check alone (review of dde0aba0, B3).
             let (claims, domain) = borrowed?;
+            if !moves_claim(brands, &claims) {
+                return None;
+            }
             Some(Planned { account: account.to_string(), file: path.to_path_buf(), from: folder.name.clone(), claims: Some(claims), domain })
         })
         .collect()
@@ -140,11 +145,21 @@ pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], 
 /// `plan`, what it remembers (`remembered`: your Sent folders' ids, every
 /// device's moves) read only when `judged` holds forged mail: a fetch with
 /// none reads neither (review of the second build, N3).
-pub fn plan_lazily(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: impl FnOnce() -> Remembered) -> Vec<Planned> {
+pub fn plan_lazily(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: impl FnOnce() -> Remembered, brands: &crate::words::BrandWords) -> Vec<Planned> {
     if !judged.iter().any(|t| t.lane == Lane::Forged) {
         return Vec::new();
     }
-    plan(account, root, folders, judged, &remembered())
+    plan(account, root, folders, judged, &remembered(), brands)
+}
+
+/// Whether a message claiming `claimed` may move into the folder for forged
+/// mail: not when the name is one of `brands.marks_only` (a brand the brand
+/// data is not sure of, or one you said only marks; docs/words.md, "Brands"),
+/// whose claims are marked and stay where they arrived. Your own domains,
+/// addresses and mail hosts are in no such list: their claims move.
+pub fn moves_claim(brands: &crate::words::BrandWords, claimed: &str) -> bool {
+    let claimed = crate::words::folded(claimed);
+    !brands.marks_only.iter().any(|m| crate::words::folded(m) == claimed)
 }
 
 /// Why `folder` cannot hold forged mail on an account whose folders are
@@ -602,12 +617,48 @@ mod tests {
             item(".Club", "From: Spam <win@lottery.example>", Lane::SetAside, vec![]),
         ];
         let remembered = Remembered { sent: ["ticket-1@me.example".to_string()].into(), ..Remembered::default() };
-        let planned = plan("home", &root, &listed, &judged, &remembered);
+        let planned = plan("home", &root, &listed, &judged, &remembered, &crate::words::Words::builtin().brands);
         let said: Vec<(&str, Option<&str>, &str)> = planned.iter().map(|p| (p.from.as_str(), p.claims.as_deref(), p.domain.as_str())).collect();
         assert_eq!(said, vec![("INBOX", Some("Exemple"), "web.example"), ("INBOX.Club", Some("Exemple"), "web.example")]);
         assert!(planned.iter().all(|p| p.account == "home"));
         // Without the Sent copy, the help desk's reply is a stranger's claim like any other.
-        assert_eq!(plan("home", &root, &listed, &judged, &Default::default()).len(), 3);
+        assert_eq!(plan("home", &root, &listed, &judged, &Default::default(), &crate::words::Words::builtin().brands).len(), 3);
+    }
+
+    /// A brand that only marks (`brands.marks_only`: the brand data is not
+    /// sure of it, or you said so) is set aside in the Forged lane and stays
+    /// where it arrived; a brand of high confidence, your own domain and a
+    /// name you take out of the list move (the decision of 13 December 2026:
+    /// only high-confidence brands move mail).
+    #[test]
+    fn a_brand_that_only_marks_never_moves() {
+        let root = PathBuf::from("/mail/home");
+        let listed = listed();
+        let item = |n: usize, brand: &str| {
+            let mut card = crate::card::Card::from_bytes(format!("From: {brand} <a{n}@web.example>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            card.path = Some(root.join("cur").join(format!("{n}.eml")));
+            Triaged { card, lane: Lane::Forged, trust: crate::trust::Trust::Verified, code: None, reasons: vec![Reason::Impersonation { brand: brand.into(), domain: "web.example".into() }], priority: crate::config::Priority::Average, checks: None, assessment: None }
+        };
+        let judged = vec![item(1, "Exemple"), item(2, "Marque Exemple"), item(3, "janedoe.example")];
+        let config: crate::config::Config = toml::from_str(
+            "[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { Exemple = [\"exemple.example\"], \"Marque Exemple\" = [\"marque.example\"] }\n[words.brands.marks_only]\nadd = [\"MARQUE EXEMPLE\"]\n",
+        )
+        .unwrap();
+        let words = crate::words::Words::of(&config);
+        assert!(!moves_claim(&words.brands, "Marque Exemple") && moves_claim(&words.brands, "Exemple"));
+        let moving = |brands: &crate::words::BrandWords| plan("home", &root, &listed, &judged, &Remembered::default(), brands).into_iter().filter_map(|p| p.claims).collect::<Vec<_>>();
+        assert_eq!(moving(&words.brands), vec!["Exemple".to_string(), "janedoe.example".to_string()]);
+        // Taken out of the list, its fakes move too.
+        let mut all = words.brands.clone();
+        all.marks_only.clear();
+        assert_eq!(moving(&all).len(), 3);
+        // The shipped data: a brand below high confidence marks, one of high confidence moves.
+        let shipped = crate::brands::shipped();
+        let france = crate::words::Words::builtin();
+        let unsure = shipped.in_use(&["FR".to_string()]).find(|b| !b.moves()).expect("a French or worldwide brand below high confidence");
+        let sure = shipped.in_use(&["FR".to_string()]).find(|b| b.moves() && b.confidence == Some(crate::brands::Confidence::High)).unwrap();
+        assert!(!moves_claim(&france.brands, &unsure.claim_names[0]), "{}", unsure.id);
+        assert!(moves_claim(&france.brands, &sure.claim_names[0]), "{}", sure.id);
     }
 
     /// A move is kept whether the server said where the message went or not
@@ -644,7 +695,7 @@ mod tests {
         let judged = vec![forged_item(&root, "", "back@web.example"), forged_item(&root, "", "new@web.example"), forged_item(&root, ".Usurpations", "there@web.example")];
         let moves = [forged_move("home", "back@web.example"), forged_move("home", "there@web.example"), forged_move("work", "new@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
-        assert_eq!(plan("home", &root, &listed, &judged, &remembered).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
+        assert_eq!(plan("home", &root, &listed, &judged, &remembered, &crate::words::Words::builtin().brands).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
     }
 
     /// What a fetch remembers is read only when it fetched forged mail (N3),
@@ -660,12 +711,12 @@ mod tests {
             read.set(read.get() + 1);
             Remembered::default()
         };
-        assert!(plan_lazily("home", &root, &listed, std::slice::from_ref(&plain), remember).is_empty());
+        assert!(plan_lazily("home", &root, &listed, std::slice::from_ref(&plain), remember, &crate::words::Words::builtin().brands).is_empty());
         assert_eq!(read.get(), 0, "nothing forged: nothing read");
         let judged = vec![plain, forged_item(&root, "", "fake@web.example")];
-        let planned = plan_lazily("home", &root, &listed, &judged, remember);
+        let planned = plan_lazily("home", &root, &listed, &judged, remember, &crate::words::Words::builtin().brands);
         assert_eq!((planned.len(), read.get()), (1, 1));
-        assert_eq!(planned, plan("home", &root, &listed, &judged, &Remembered::default()));
+        assert_eq!(planned, plan("home", &root, &listed, &judged, &Remembered::default(), &crate::words::Words::builtin().brands));
     }
 
     /// A message without a Message-ID never moves by itself: moved back, it
@@ -678,7 +729,7 @@ mod tests {
         nameless.card.message_id = None;
         let mut blank = forged_item(&root, "", "y@web.example");
         blank.card.message_id = Some("<>".into());
-        assert!(plan("home", &root, &listed(), &[nameless, blank], &Remembered::default()).is_empty());
+        assert!(plan("home", &root, &listed(), &[nameless, blank], &Remembered::default(), &crate::words::Words::builtin().brands).is_empty());
     }
 
     /// A copy found outside the folder of a message moved before is no word
@@ -695,7 +746,7 @@ mod tests {
         let judged = vec![forged_item(&root, ".Usurpations", "x@web.example"), forged_item(&root, "", "x@web.example"), forged_item(&root, ".Archive", "kept@web.example"), forged_item(&root, "", "undone@web.example")];
         let moves = [forged_move("home", "x@web.example"), forged_move("home", "kept@web.example"), forged_move("home", "undone@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
-        assert!(plan("home", &root, &listed, &judged, &remembered).is_empty(), "never moved again");
+        assert!(plan("home", &root, &listed, &judged, &remembered, &crate::words::Words::builtin().brands).is_empty(), "never moved again");
         assert!(judged.iter().all(|t| t.lane == Lane::Forged), "still forged");
     }
 

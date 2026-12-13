@@ -43,6 +43,7 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+mod brands;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).
 mod fields;
 pub(crate) mod docs;
