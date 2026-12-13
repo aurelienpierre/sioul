@@ -6,8 +6,9 @@
 //! and messages in memory, invented. It offers CONDSTORE or not, keeps
 //! mod-sequences or not (NOMODSEQ), keeps keywords or not, tells the flags
 //! of a message whose conditional store failed or not (RFC 7162 §3.1.3
-//! recommends it), and can hold the first FETCH of several connections
-//! until all asked: the instant two devices race. No real server is asked.
+//! recommends it), and can hold the answers to the first FETCH of several
+//! connections, each read when it was asked, until all asked: the instant
+//! two devices race, the same on every system. No real server is asked.
 
 use super::*;
 use std::sync::{Arc, Mutex};
@@ -105,8 +106,9 @@ impl StandIn {
         StandIn { port, server, hold }
     }
 
-    /// The connections made from now on each wait, at their first FETCH,
-    /// until `n` of them asked: their flags read in the same instant.
+    /// The connections made from now on each have their first FETCH answered
+    /// as the folder stands when they ask, the answer sent once `n` of them
+    /// asked: their flags read in the same instant, before any of them stores.
     pub(crate) fn race(&self, n: usize) {
         *self.hold.lock().unwrap() = Some(Arc::new(Barrier::new(n)));
     }
@@ -160,13 +162,18 @@ async fn serve(stream: TcpStream, server: Arc<Mutex<Server>>, hold: Option<Arc<B
         server.lock().unwrap().heard.push(line.clone());
         let Some((tag, command)) = line.split_once(' ') else { continue };
         let upper = command.to_ascii_uppercase();
-        if upper.starts_with("UID FETCH") && !fetched {
-            fetched = true;
-            if let Some(barrier) = &hold {
-                barrier.wait().await;
-            }
-        }
+        // The first FETCH of a racing connection is answered as the folder
+        // stands when it is asked, and the answer held until every racing
+        // connection asked its own: so each reads the flags before any of
+        // them stores, whatever order the system wakes them in. (Answering
+        // after the wait let one connection store before the other's answer
+        // was read, on Windows, and the race was no race.)
+        let held = upper.starts_with("UID FETCH") && !fetched;
+        fetched |= held;
         let answer = answer(&mut server.lock().unwrap(), tag, command, &upper, &mut selected);
+        if held && let Some(barrier) = &hold {
+            barrier.wait().await;
+        }
         if write.write_all(answer.as_bytes()).await.is_err() || upper.starts_with("LOGOUT") {
             return;
         }
