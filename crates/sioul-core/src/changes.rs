@@ -79,10 +79,50 @@ pub enum Kind {
     Mail,
     /// Drafts and the outbox (`compose::Draft::save`, `discard`).
     Drafts,
+    /// Your hours (`[[window]]`, work's and your own admin's), the offices'
+    /// hours you keep, days off, vacations and quiet times: what the time is
+    /// for now, the plan, what the Porch asks.
+    Hours,
+    /// How Sioul looks: the theme, reading, colours, the places' names and
+    /// the tags' looks.
+    Looks,
+    /// The language and the words Sioul looks for (`[words]`).
+    Language,
+    /// What each device is and does (`[device.<id>]`, `device_kind`).
+    Devices,
+    /// Any other setting of the configuration (`config_kinds`): its pages
+    /// read it again, and the views it may shape are made again.
+    Settings,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 20] = [Kind::Persons, Kind::Agendas, Kind::Calendars, Kind::Contacts, Kind::Papers, Kind::Letters, Kind::Money, Kind::Notes, Kind::Links, Kind::Sites, Kind::Projects, Kind::Accounts, Kind::Topics, Kind::Invoices, Kind::Issued, Kind::Supplies, Kind::Rules, Kind::Clients, Kind::Mail, Kind::Drafts];
+    pub const ALL: [Kind; 25] = [
+        Kind::Persons,
+        Kind::Agendas,
+        Kind::Calendars,
+        Kind::Contacts,
+        Kind::Papers,
+        Kind::Letters,
+        Kind::Money,
+        Kind::Notes,
+        Kind::Links,
+        Kind::Sites,
+        Kind::Projects,
+        Kind::Accounts,
+        Kind::Topics,
+        Kind::Invoices,
+        Kind::Issued,
+        Kind::Supplies,
+        Kind::Rules,
+        Kind::Clients,
+        Kind::Mail,
+        Kind::Drafts,
+        Kind::Hours,
+        Kind::Looks,
+        Kind::Language,
+        Kind::Devices,
+        Kind::Settings,
+    ];
 
     /// Its place among the kinds, for a set of them as bits.
     pub fn bit(self) -> u32 {
@@ -112,7 +152,40 @@ impl Kind {
             Kind::Clients => "clients",
             Kind::Mail => "mail",
             Kind::Drafts => "drafts",
+            Kind::Hours => "hours",
+            Kind::Looks => "looks",
+            Kind::Language => "language",
+            Kind::Devices => "devices",
+            Kind::Settings => "settings",
         }
+    }
+
+    /// Whether it is a kind of the configuration's alone (`config_kinds`),
+    /// whose views a changed setting reaches.
+    pub fn of_settings(self) -> bool {
+        matches!(self, Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings)
+    }
+}
+
+/// The kinds a top-level key of the configuration holds, for its one writer
+/// (`config::write_document`) to say those whose keys changed: the lists
+/// (accounts, sites, topics), what each agenda is and your availabilities
+/// (`[agenda]`), your hours, the looks, the language, the devices, mail's
+/// settings; the settings' format mark shows nowhere; any other key is
+/// `Settings`, never nothing.
+pub fn config_kinds(key: &str) -> &'static [Kind] {
+    match key {
+        "account" => &[Kind::Accounts],
+        "site" | "site_order" => &[Kind::Sites],
+        "topic" | "topics_day_one" => &[Kind::Topics],
+        "agenda" => &[Kind::Agendas],
+        "window" | "office_hours" | "time_off" | "vacations" | "quiet" => &[Kind::Hours],
+        "theme" | "reading" | "places_named" | "screen_colours" | "calmer_colours" | "looks" => &[Kind::Looks],
+        "language" | "words" => &[Kind::Language],
+        "device" | "device_kind" => &[Kind::Devices],
+        "mail" | "spam" | "history_weeks" | "fetch_minutes" | "known_senders" | "blocked_senders" | "filed_words" => &[Kind::Mail],
+        "format" => &[],
+        _ => &[Kind::Settings],
     }
 }
 
@@ -534,7 +607,8 @@ mod tests {
         std::fs::write(&config, "language = \"en\"\n").unwrap();
         let write = |text: &str| crate::config::write_document(&config, &text.parse().unwrap()).unwrap();
         assert_eq!(said(&|| write("language = \"en\"\n\n[[account]]\nid = \"home\"\n")), [Kind::Accounts]);
-        assert_eq!(said(&|| write("language = \"fr\"\n\n[[account]]\nid = \"home\"\n")), [], "the same accounts: nothing said of them");
+        assert_eq!(said(&|| write("language = \"fr\"\n\n[[account]]\nid = \"home\"\n")), [Kind::Language], "the same accounts: nothing said of them; the language that changed, said");
+        assert_eq!(said(&|| write("language = \"fr\"\n\n[[account]]\nid = \"home\"\n")), [], "nothing changed: nothing said");
         for c in crate::vdir::every_collection(crate::vdir::Kind::Calendars).into_iter().chain(crate::vdir::every_collection(crate::vdir::Kind::Contacts)).filter(|c| c.account == "changes-test") {
             let _ = std::fs::remove_dir_all(&c.dir);
             let _ = std::fs::remove_file(c.state_path());
@@ -640,6 +714,26 @@ mod tests {
         ids_start(&dir);
         assert_eq!(ids_since(&dir, Kind::Calendars, 0), (Some(Vec::new()), 0));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Live refresh (13 December 2026): the configuration's one writer says
+    /// the kinds of the top-level keys that changed, each once: the hours,
+    /// the looks, the language, the devices, mail's settings, an agenda's
+    /// settings or availabilities; a key no kind names is `Settings`, never
+    /// nothing; the settings' format mark alone says nothing.
+    #[test]
+    fn a_setting_written_says_the_kind_of_what_changed() {
+        let doc = |text: &str| -> toml_edit::DocumentMut { text.parse().unwrap() };
+        let before = doc("language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n");
+        let changed = |after: &str| crate::config::changed_kinds(Some(&before), &doc(after)).into_iter().collect::<Vec<_>>();
+        assert_eq!(changed("language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"13:00\"\n"), [Kind::Hours]);
+        assert_eq!(changed("language = \"en\"\ntheme = \"dark\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n"), [Kind::Looks]);
+        assert_eq!(changed("language = \"fr\"\ntheme = \"light\"\nformat = 3\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n"), [Kind::Language], "the format mark alone says nothing");
+        let more = "language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n\n[device.desk]\nname = \"Desk\"\n\n[agenda]\nbetween = 5\n\n[mail]\nthreads = true\n\n[planning]\nlighter = true\n";
+        assert_eq!(changed(more), [Kind::Agendas, Kind::Mail, Kind::Devices, Kind::Settings], "each kind once, by its key");
+        assert_eq!(crate::config::changed_kinds(None, &doc("theme = \"dark\"\n")).into_iter().collect::<Vec<_>>(), [Kind::Looks], "no file before: what it holds");
+        assert_eq!(config_kinds("a-key-of-a-later-version"), [Kind::Settings]);
+        assert!(Kind::ALL.iter().filter(|kind| kind.of_settings()).count() == 5);
     }
 
     /// A box of a task's notes ticked (the task card, 12 December 2026): its

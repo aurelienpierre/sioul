@@ -4005,6 +4005,15 @@ pub mod qobject {
         #[qsignal]
         fn items_changed(self: Pin<&mut Sioul>, kind: QString, keys: QString);
 
+        /// Settings changed by another program or device (an agent through
+        /// `sioul mcp`, the command line, the sharing): `kind` the kind of
+        /// what changed ("hours", "looks", "language", "devices", "settings",
+        /// and the lists: "accounts", "sites", "topics", "agendas", "mail").
+        /// The pages showing settings read them again (`changes::arrived_came`);
+        /// the window's own Settings page makes its views again itself.
+        #[qsignal]
+        fn config_changed(self: Pin<&mut Sioul>, kind: QString);
+
         /// Your other devices' changes written here by the sharing: the stores
         /// written, one per line ("data/time/", "state/health-state.toml"…), for
         /// the pages that show them to read again.

@@ -2568,9 +2568,9 @@ pub fn migrate_availability(path: &Path, tr: &crate::i18n::Translator, today: ji
     crate::filelock::with_lock(path, || {
         let mut doc = read_document(path)?;
         let made = migrated_availability(&mut doc, tr, today)?;
+        // Said to every view of the agendas by the writer, `[agenda]` changed.
         if made.is_some() {
             write_document(path, &doc)?;
-            crate::changes::said(crate::changes::Kind::Agendas);
         }
         Ok(made)
     })
@@ -3726,24 +3726,28 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
     if let Some(parent) = path.parent() {
         crate::files::create_dir_all(parent).map_err(fail)?;
     }
-    // Which lists change, said to the window once written (`changes`): the accounts, the sites.
+    // What changed, said to the window once written (`changes::config_kinds`):
+    // the kinds of the top-level keys whose value differs, each once.
     let before: Option<DocumentMut> = crate::files::read_to_string(path).ok().and_then(|old| old.parse().ok());
-    let differs = |key: &str| before.as_ref().and_then(|b| b.get(key)).map(|i| i.to_string()) != doc.get(key).map(|i| i.to_string());
-    let (accounts, sites) = (differs("account"), differs("site"));
-    let topic_list = differs("topic");
+    let changed = changed_kinds(before.as_ref(), doc);
     let temporary = path.with_extension("toml.new");
     crate::files::write(&temporary, text).map_err(fail)?;
     crate::files::rename(&temporary, path).map_err(fail)?;
-    if accounts {
-        crate::changes::said(crate::changes::Kind::Accounts);
-    }
-    if sites {
-        crate::changes::said(crate::changes::Kind::Sites);
-    }
-    if topic_list {
-        crate::changes::said(crate::changes::Kind::Topics);
+    for kind in changed {
+        crate::changes::said(kind);
     }
     Ok(())
+}
+
+/// The kinds whose settings differ between `before` (None: no file yet) and
+/// `after`, by their top-level keys (`changes::config_kinds`), each once.
+pub(crate) fn changed_kinds(before: Option<&DocumentMut>, after: &DocumentMut) -> std::collections::BTreeSet<crate::changes::Kind> {
+    let shown = |doc: Option<&DocumentMut>, key: &str| doc.and_then(|d| d.get(key)).map(|item| item.to_string());
+    let mut keys: std::collections::BTreeSet<String> = after.iter().map(|(key, _)| key.to_string()).collect();
+    if let Some(before) = before {
+        keys.extend(before.iter().map(|(key, _)| key.to_string()));
+    }
+    keys.iter().filter(|key| shown(before, key) != shown(Some(after), key)).flat_map(|key| crate::changes::config_kinds(key).iter().copied()).collect()
 }
 
 /// The name under which Sioul writes its own checks of a message (RFC 8601

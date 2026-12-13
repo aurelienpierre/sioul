@@ -1067,8 +1067,8 @@ pub fn set_availability(path: &Path, availability: Option<&crate::availability::
         if agenda.is_empty() {
             doc.remove("agenda");
         }
+        // `[agenda]` changed: said to every view of the agendas by the writer (`changes::config_kinds`).
         crate::config::write_document(path, &doc)?;
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1233,9 +1233,8 @@ fn edit_availability(path: &Path, id: &str, make: bool, change: impl FnOnce(&mut
             }
         }
         crate::config::mark_format(&mut doc);
+        // Your availabilities, said to every view of them by the writer (Agenda ⚙, the agenda's mirrors left out).
         crate::config::write_document(path, &doc)?;
-        // Your availabilities, said to every view of them (Agenda ⚙, the agenda's mirrors left out).
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1304,8 +1303,8 @@ pub fn set_send_hours(path: &Path, account: &str, on: bool) -> Result<(), String
         if agenda.is_empty() {
             doc.remove("agenda");
         }
+        // `[agenda]` changed: said to every view of the agendas by the writer (`changes::config_kinds`).
         crate::config::write_document(path, &doc)?;
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1444,9 +1443,8 @@ pub(crate) fn edit_agenda_table(path: &Path, name: &str, change: impl FnOnce(&mu
         if table.is_empty() {
             agenda.remove(name);
         }
+        // What an agenda is, said to every view of it by the writer (Agenda ⚙, a person's page, the agenda).
         crate::config::write_document(path, &doc)?;
-        // What an agenda is, said to every view of it (Agenda ⚙, a person's page, the agenda).
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
