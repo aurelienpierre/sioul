@@ -485,8 +485,8 @@ Item {
             mailMock.calls.push({ what: "budgetMail", budget: budget })
             return JSON.stringify(mailMock.card)
         }
-        function setBudgetMail(budget, id, lists) {
-            mailMock.calls.push({ what: "setBudgetMail", budget: budget, id: id, lists: JSON.parse(lists) })
+        function setBudgetMail(budget, id, lists, way) {
+            mailMock.calls.push({ what: "setBudgetMail", budget: budget, id: id, lists: JSON.parse(lists), way: way })
             return JSON.stringify(mailMock.answer)
         }
         function setRuleOn(id, on) {
@@ -526,6 +526,19 @@ Item {
 
         ProjectMail {
             width: root.width
+            sioul: mailMock
+            theme: testTheme
+            window: mailShell
+            budget: "home"
+        }
+    }
+
+    // The same card on a computer's width.
+    Component {
+        id: wideBudgetMailComponent
+
+        ProjectMail {
+            width: 900
             sioul: mailMock
             theme: testTheme
             window: mailShell
@@ -580,7 +593,7 @@ Item {
             waitForRendering(card)
             compare(mailMock.calls[0].what, "budgetMail")
             compare(mailMock.calls[0].budget, "home")
-            compare(named(card, "projectMailWay").text, "budget-mail-in")
+            compare(named(card, "projectMailWay").currentText, "budget-mail-in")
             verify(!named(card, "projectMailReplies").visible)
             verify(named(card, "projectMailOther:read:budget/mail-rule/2") !== null, "a mail rule not folded yet, read-only")
             const field = all(named(card, "projectMailBlock:0"), i => i.objectName === "projectMailField")[0]
@@ -590,8 +603,60 @@ Item {
             compare(written.length, 1)
             compare(written[0].budget, "home")
             compare(written[0].id, "b1")
+            compare(written[0].way, "", "a value typed keeps the way")
             named(card, "projectMailAsRules").activated()
             compare(mailMock.calls.filter(c => c.what === "reminderOpened").map(c => c.kind), ["settings:rules.section:message"])
+        }
+
+        // A budget's block switches its way above the block, on a phone's width and a computer's:
+        // the rule written at once with its lists as they are; choosing the way it has writes
+        // nothing; a new block's way is chosen before its first value and goes with it, money out
+        // when none is chosen; a project's card has no way.
+        function test_a_budget_s_block_switches_its_way() {
+            const plan = { id: "b1", on: true, when: { type: "message", event: "arrives", if: [{ field: "sender-domain", test: "is", value: ["phone.example"] }] }, then: { type: "movement", action: "plan", with: { budget: "home", direction: "debit", amount: { from: "amount" }, propose: true } } }
+            for (const component of [budgetMailComponent, wideBudgetMailComponent]) {
+                mailMock.calls = []
+                mailMock.answer = { id: "b1", error: "" }
+                mailMock.card = { blocks: [{ id: "b1", on: true, lists: { "sender-domain": ["phone.example"] }, sentence: "", rule: plan, route: false }], others: [], routes: 0, readOnly: false }
+                const card = createTemporaryObject(component, root)
+                verify(card !== null)
+                waitForRendering(card)
+                compare(card.narrow, component === budgetMailComponent, "a phone's width, then a computer's")
+                const way = named(named(card, "projectMailBlock:0"), "projectMailWay")
+                verify(way.visible && way.enabled)
+                compare(way.currentText, "budget-mail-out")
+                compare(way.Accessible.name, "budget-mail-way")
+                verify(way.width > 0 && way.x >= 0 && way.x + way.width <= card.width, "within the card")
+                way.activated(0)
+                compare(mailMock.calls.filter(c => c.what === "setBudgetMail").length, 0, "the way it has: nothing written")
+                way.activated(1)
+                let written = mailMock.calls.filter(c => c.what === "setBudgetMail")
+                compare(written.length, 1)
+                compare([written[0].id, written[0].way], ["b1", "credit"])
+                compare(JSON.stringify(written[0].lists), JSON.stringify({ "sender-domain": ["phone.example"] }), "its lists as they are")
+                // A new block: money in chosen first, then its first value.
+                mailMock.answer = { id: "b2", error: "" }
+                named(card, "projectMailAdd").activated()
+                waitForRendering(card)
+                const fresh = named(card, "projectMailBlock:1")
+                verify(fresh !== null)
+                const freshWay = named(fresh, "projectMailWay")
+                compare(freshWay.currentText, "budget-mail-out", "money out unless chosen")
+                freshWay.activated(1)
+                compare(mailMock.calls.filter(c => c.what === "setBudgetMail").length, 1, "nothing written before a value")
+                const field = all(fresh, i => i.objectName === "projectMailField")[0]
+                field.text = "refunds.example"
+                field.accepted()
+                written = mailMock.calls.filter(c => c.what === "setBudgetMail")
+                compare(written.length, 2)
+                compare([written[1].id, written[1].way], ["", "credit"])
+                compare(card.newWay, "debit", "the next new block starts as money out again")
+            }
+            // A project's card: no way.
+            mailMock.calls = []
+            const project = made()
+            const projectWay = named(named(project, "projectMailBlock:0"), "projectMailWay")
+            verify(projectWay === null || !projectWay.visible)
         }
 
         function writes() {

@@ -2977,9 +2977,10 @@ pub mod qobject {
         fn budget_mail(self: &Sioul, budget: &QString) -> QString;
 
         /// A block of a budget's mail card written (its lists, JSON by field), or a new one
-        /// made (`id` empty), with Undo in the status line; {id, error} as JSON.
+        /// made (`id` empty), its way set when `way` is given ("debit" money out, "credit"
+        /// money in, "" as it is), with Undo in the status line; {id, error} as JSON.
         #[qinvokable]
-        fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString) -> QString;
+        fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString;
 
         /// The older settings converted into rules, as one act, said with Undo.
         #[qinvokable]
@@ -11668,8 +11669,8 @@ impl qobject::Sioul {
         QString::from(&crate::wiring::budget_mail(&self.shared(), &budget.to_string()))
     }
 
-    fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString) -> QString {
-        QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string()))
+    fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString {
+        QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string(), &way.to_string()))
     }
 
     fn rules_migrate(self: Pin<&mut Self>) {

@@ -289,3 +289,44 @@ fn a_budget_s_mail_card_keeps_what_its_rules_say() {
     // A project's card never takes a budget's rule, nor the reverse.
     assert!(read(&Face::project("home"), &rules).blocks.is_empty() && read(&Face::project("home"), &rules).others.is_empty());
 }
+
+/// A budget's block switches its way on the card (`write_with`): a new
+/// block made as money in at its first value; a block's rule switched to
+/// money out keeps its id, its origin, its lists, its label and its
+/// proposing, and the money mail reads the new way; a way the card does
+/// not know, or a parameter it does not set, is refused and writes
+/// nothing; a project's card sets no way.
+#[test]
+fn a_budget_s_block_switches_its_way() {
+    let face = Face::budget("home");
+    let mut rules = Rules::default();
+    let way = |rules: &Rules, id: &str| rules.get(id).and_then(|r| r.then.with.get("direction").and_then(Param::text));
+    let id = write_with(&mut rules, &face, "", &lists(&[("text", &["refund"])]), &[("direction", "credit")], 1_000).unwrap().unwrap();
+    assert_eq!(way(&rules, &id).as_deref(), Some("credit"), "made as money in");
+    let made = rules.get(&id).cloned().unwrap();
+    assert!(declare::proposes(&made.then.kind, &made.then.action, &made.then.with), "still proposing");
+    assert_eq!(made.then.with.get("amount"), Some(&Param::From { from: "amount".into() }));
+    assert_eq!(crate::budget::mail_rule_of(&made).map(|m| m.direction), Some(crate::budget::Direction::Credit));
+    // Given an origin and a label elsewhere (a folded mail rule, the Rules page): both kept.
+    let mut folded = made.clone();
+    folded.origin = "budget/mail-rule/r-1".into();
+    folded.then.with.insert("label".into(), Param::Text("Refunds".into()));
+    rules.put(folded, 2_000).unwrap();
+    assert_eq!(write_with(&mut rules, &face, &id, &lists(&[("text", &["refund"])]), &[("direction", "debit")], 3_000).unwrap().as_deref(), Some(id.as_str()));
+    let switched = rules.get(&id).cloned().unwrap();
+    assert_eq!(way(&rules, &id).as_deref(), Some("debit"));
+    assert_eq!((switched.origin.as_str(), switched.then.with.get("label").and_then(Param::text).as_deref()), ("budget/mail-rule/r-1", Some("Refunds")));
+    assert_eq!(read(&face, &rules).blocks[0].lists, lists(&[("text", &["refund"])]), "its lists as they were");
+    assert!(declare::proposes(&switched.then.kind, &switched.then.action, &switched.then.with));
+    assert_eq!(crate::budget::mail_rule_of(&switched).map(|m| m.direction), Some(crate::budget::Direction::Debit), "the money mail reads the new way");
+    // Refused, nothing written.
+    let before = rules.get(&id).cloned();
+    for set in [[("direction", "sideways")], [("budget", "leisure")], [("propose", "false")]] {
+        assert_eq!(write_with(&mut rules, &face, &id, &lists(&[("text", &["refund"])]), &set, 4_000), Err("rules-face-not-settable".to_string()), "{set:?}");
+    }
+    assert_eq!(rules.get(&id).cloned(), before);
+    assert_eq!(write_with(&mut rules, &Face::project("taxes"), "", &lists(&[("subject", &["tax"])]), &[("direction", "credit")], 5_000), Err("rules-face-not-settable".to_string()));
+    // A plain write keeps the way.
+    write(&mut rules, &face, &id, &lists(&[("text", &["refund", "credit note"])]), 6_000).unwrap();
+    assert_eq!(way(&rules, &id).as_deref(), Some("debit"));
+}

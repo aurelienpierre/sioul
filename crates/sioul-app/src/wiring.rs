@@ -1462,18 +1462,21 @@ pub(crate) fn budget_mail(shared: &Shared, budget: &str) -> String {
 }
 
 /// A block of a budget's mail card written (its lists, JSON), or a new one
-/// made (`id` empty: money out, of the message's amount, proposed), said
-/// with one Undo. {id, error} as JSON.
-pub(crate) fn set_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str, id: &str, given: &str) -> String {
+/// made (`id` empty: of the message's amount, proposed, money out unless
+/// `way` says otherwise), its way switched when `way` is given ("debit"
+/// money out, "credit" money in; "" keeps it), said with one Undo.
+/// {id, error} as JSON.
+pub(crate) fn set_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str, id: &str, given: &str, way: &str) -> String {
     let lists: BTreeMap<String, Vec<String>> = match serde_json::from_str(given) {
         Ok(lists) => lists,
         Err(e) => return json(&serde_json::json!({ "id": "", "error": say("rules-not-understood", &[("error", e.to_string())]) })),
     };
+    let set: Vec<(&str, &str)> = if way.is_empty() { Vec::new() } else { vec![("direction", way)] };
     let config = load_config();
     let projects = project_store(&config);
     let done = Rules::change(&store::path(), |list| {
         let before = list.get(id).cloned();
-        sioul_core::wiring::faces::write(list, &sioul_core::wiring::faces::Face::budget(budget), id, &lists, now()).map(|written| (written, before))
+        sioul_core::wiring::faces::write_with(list, &sioul_core::wiring::faces::Face::budget(budget), id, &lists, &set, now()).map(|written| (written, before))
     })
     .and_then(|r| r);
     let (written, before) = match done {
