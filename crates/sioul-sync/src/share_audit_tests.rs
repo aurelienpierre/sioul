@@ -1508,13 +1508,54 @@ fn a_device_joining_after_the_switch_keeps_its_own_topics() {
     }
 }
 
-/// The same device whose settings were off, once the old rounds are gone:
-/// the others restated all they hold in a full round (the topic taken out
-/// before the switch named by no record any more), and the rounds before
-/// were removed. Its memory still holds the list as it last shared it, the
-/// file holds the same, so the topic no record names was taken out
-/// elsewhere: it is taken out there, never sent back (the review of format
-/// 3, second pass, S2).
+/// Exchanges for the tests of a part switched off: devices 0 to 2 of `g`,
+/// the third without its settings while `off`.
+fn exchange_three(g: &mut Group, off: bool) {
+    for i in 0..3 {
+        let c = g.c(i);
+        if i == 2 && off {
+            let mut stores = stores(&Config::default(), &c.roots);
+            stores.retain(|s| s.part != "settings");
+            says_formats(c, &g.folder, &g.key, ANSWERS_SHARED, SETTINGS_FORMAT);
+            exchange(&Sharing { folder: &g.folder, computer: &c.id, key: &g.key, memory: &c.memory, files: true, hurry: None }, &stores, g.now).unwrap();
+        } else {
+            exchange_as(c, &g.folder, &g.key, g.now, true);
+        }
+        g.now += MINUTE;
+    }
+}
+
+/// A full round of devices 0 to 2 (the third with its settings off when
+/// `off`), then every round before each device's latest removed, as the
+/// sharing removes them once read: what no device restates is in no record.
+fn full_rounds_then_prune(g: &mut Group, off: bool) {
+    let before = rounds(&g.folder);
+    for i in 0..3 {
+        let mut memory = Memory::load_all(&g.c(i).memory, &g.c(i).id);
+        memory.owed = true;
+        memory.save(&g.c(i).memory).unwrap();
+    }
+    exchange_three(g, off);
+    let after = rounds(&g.folder);
+    for i in 0..3 {
+        let id = &g.c(i).id;
+        assert!(after[id].iter().max() > before.get(id).and_then(|r| r.iter().max()), "device {i} began a full round");
+    }
+    for (id, list) in &after {
+        let last = list.iter().max().copied();
+        for round in list.iter().filter(|r| Some(**r) != last) {
+            std::fs::remove_file(round_file(&g.folder, id, *round)).unwrap();
+        }
+    }
+}
+
+/// The same device whose settings were off, once the old rounds are gone,
+/// its own too: the others restated all they hold in a full round, and the
+/// topic taken out before the switch is named by the take-out each device
+/// wrote at its switch (`switch_step`), restated with the rest. Switched on
+/// again, the device takes it out from that record, and a topic it added
+/// while its settings were off reaches the others (the review of format 3,
+/// second pass, S2, and third pass, F2 and N6).
 #[test]
 fn a_device_whose_settings_were_off_never_brings_back_a_removed_topic_once_the_old_rounds_are_gone() {
     let mut g = Group::new("format-3-off-pruned", &[true, true, true, false]);
@@ -1523,60 +1564,62 @@ fn a_device_whose_settings_were_off_never_brings_back_a_removed_topic_once_the_o
     g.round();
     g.round();
     assert!((0..4).all(|i| topics(g.c(i)) == ids(&[t.as_str(), u.as_str()])));
-    let without_settings = |c: &Computer, folder: &Path, key: &[u8; 32], now: i64| {
-        let mut stores = stores(&Config::default(), &c.roots);
-        stores.retain(|s| s.part != "settings");
-        says_formats(c, folder, key, ANSWERS_SHARED, SETTINGS_FORMAT);
-        exchange(&Sharing { folder, computer: &c.id, key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap();
-    };
-    let others = |g: &mut Group, off: bool| {
-        for i in 0..3 {
-            if i == 2 && off {
-                without_settings(g.c(2), &g.folder, &g.key, g.now);
-            } else {
-                exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
-            }
-            g.now += MINUTE;
-        }
-    };
-    others(&mut g, true);
+    exchange_three(&mut g, true);
     sioul_core::topics::remove(&g.c(0).path("config/config.toml"), &t).unwrap();
-    others(&mut g, true);
-    others(&mut g, true);
+    exchange_three(&mut g, true);
+    exchange_three(&mut g, true);
     for i in 0..3 {
         forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(3).id).unwrap();
     }
     for _ in 0..8 {
-        others(&mut g, true);
+        exchange_three(&mut g, true);
         if settings_named(g.c(0)) == SETTINGS_FORMAT && settings_named(g.c(1)) == SETTINGS_FORMAT {
             break;
         }
     }
     assert_eq!((settings_named(g.c(0)), settings_named(g.c(1)), topics(g.c(2)).contains(&t)), (SETTINGS_FORMAT, SETTINGS_FORMAT, true));
-    // A full round of the first two, then every round before it removed, the forgotten device's too.
-    let before = rounds(&g.folder);
-    for i in 0..2 {
-        let mut memory = Memory::load_all(&g.c(i).memory, &g.c(i).id);
-        memory.owed = true;
-        memory.save(&g.c(i).memory).unwrap();
-    }
-    others(&mut g, true);
-    let after = rounds(&g.folder);
-    for i in 0..2 {
-        let id = &g.c(i).id;
-        assert!(after[id].iter().max() > before[id].iter().max(), "device {i} began a full round");
-        for round in after[id].iter().filter(|r| Some(*r) != after[id].iter().max()) {
-            std::fs::remove_file(round_file(&g.folder, id, *round)).unwrap();
-        }
-    }
-    for round in after.get(&g.c(3).id).cloned().unwrap_or_default() {
+    // A topic of its own added while its settings are off.
+    let garden = add_topic(g.c(2), "Garden");
+    full_rounds_then_prune(&mut g, true);
+    for round in rounds(&g.folder).get(&g.c(3).id).cloned().unwrap_or_default() {
         std::fs::remove_file(round_file(&g.folder, &g.c(3).id, round)).unwrap();
     }
     // Its settings on again.
     for _ in 0..3 {
-        others(&mut g, false);
+        exchange_three(&mut g, false);
     }
     for i in 0..3 {
-        assert_eq!(topics(g.c(i)), ids(&[u.as_str()]), "device {i}: the topic taken out before the switch stays out: {}", g.c(i).read("config/config.toml"));
+        assert_eq!(topics(g.c(i)), ids(&[u.as_str(), garden.as_str()]), "device {i}: the topic taken out before the switch stays out, the new one reaches all: {}", g.c(i).read("config/config.toml"));
+    }
+}
+
+/// A device whose settings are off for long enough that its own rounds are
+/// gone keeps, once switched on again, what it wrote last there: a topic and
+/// a pinned site of its own, which no record names any more, are its own
+/// and go out again, never taken for something taken out elsewhere (the
+/// review of format 3, third pass, F2).
+#[test]
+fn a_device_switched_on_again_keeps_what_it_wrote_last_once_its_own_rounds_are_gone() {
+    let mut g = Group::new("format-3-own-pruned", &[true, true, true]);
+    g.open();
+    let garden = add_topic(g.c(2), "Garden");
+    let c = g.c(2);
+    c.write("config/config.toml", &format!("{}\n[[site]]\nid = \"s9\"\nname = \"Garden centre\"\nurl = \"https://garden.example.org\"\n", c.read("config/config.toml")));
+    exchange_three(&mut g, false);
+    exchange_three(&mut g, false);
+    for i in 0..3 {
+        assert!(topics(g.c(i)).contains(&garden) && g.c(i).read("config/config.toml").contains("s9"), "device {i}: the topic and the site before");
+    }
+    // Its settings off for long: full rounds, its own too, and the rounds before them gone.
+    exchange_three(&mut g, true);
+    full_rounds_then_prune(&mut g, true);
+    exchange_three(&mut g, true);
+    // Switched on again.
+    for _ in 0..3 {
+        exchange_three(&mut g, false);
+    }
+    for i in 0..3 {
+        assert!(topics(g.c(i)).contains(&garden), "device {i}: the topic stays: {}", g.c(i).read("config/config.toml"));
+        assert!(g.c(i).read("config/config.toml").contains("s9"), "device {i}: the pinned site stays: {}", g.c(i).read("config/config.toml"));
     }
 }
