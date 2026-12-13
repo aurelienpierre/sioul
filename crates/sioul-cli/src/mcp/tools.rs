@@ -988,7 +988,9 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "action": { "type": "string", "enum": ["list", "add", "change", "remove", "day"], "description": "List the hours, or add, change or remove one day's (a time for you by its id); day: one day of a time for you." },
+                    "action": { "type": "string", "enum": ["list", "add", "change", "remove", "day", "busy"], "description": "List the hours, or add, change or remove one day's (a time for you by its id); day: one day of a time for you; busy: whether a shared availability counts the times for you as busy." },
+                    "availability": { "type": "string", "description": "For busy: a shared availability's id, as list gives it (for_you_busy)." },
+                    "counts": { "type": "boolean", "description": "For busy: the times for you count as busy in it (said Busy, never why), or not." },
                     "kind": { "type": "string", "enum": ["work", "admin", "for_you"], "description": "Working hours, the person's own admin hours, or a time for you." },
                     "id": { "type": "string", "description": "A time for you's id, as list gives it: for change, remove and day." },
                     "name": { "type": "string", "description": "A time for you's words, the person's own (\"Music\"); empty for none. Never one they did not say." },

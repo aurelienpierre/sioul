@@ -14278,3 +14278,5 @@ for-you-opens = Ses mots ouvrent
 for-you-opens-none = rien
 for-you-choose = Choisir…
 for-you-opens-clear = N’ouvrir rien
+agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent comme occupés dans une disponibilité partagée.
+agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.

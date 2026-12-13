@@ -5089,6 +5089,19 @@ fn an_agent_reads_and_keeps_times_for_you() {
     assert!(journal.into_iter().find(|s| s.line == line).expect("said in the window").put_back(), "Undo puts it back");
     assert!(sioul_core::config::Config::load(&path).unwrap().for_you.is_empty());
     let _ = std::fs::remove_file(&path);
+    // Whether a shared availability counts them as busy: written as its card's switch writes it.
+    assert!(listed["structuredContent"]["for_you_busy"].is_array(), "{listed}");
+    let path = home.root.join("config/sioul/config-for-you-busy.toml");
+    std::fs::write(&path, "language = \"en\"\nformat = 3\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/personal\"]\n").unwrap();
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert!(config.agenda.availabilities[0].counts_for_you(), "unsaid: they count");
+    let line = format!("An AI agent said times for you are free there ({}).", std::process::id());
+    assert_eq!(super::settings::for_you_busy_written(&path, &config, "sam", false, line.clone()).unwrap().as_deref(), Some(line.as_str()));
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert!(!config.agenda.availabilities[0].counts_for_you() && std::fs::read_to_string(&path).unwrap().contains("for_you = false"));
+    assert_eq!(super::settings::for_you_busy_written(&path, &config, "sam", false, line.clone()).unwrap(), None, "said so already");
+    assert!(super::settings::for_you_busy_written(&path, &config, "nobody", true, line).is_err());
+    let _ = std::fs::remove_file(&path);
     // One day changed, in a quiet.toml of this test's own: moved, then back at its usual time, then taken out.
     let quiet = home.root.join("state/sioul/quiet-for-you.toml");
     let day: jiff::civil::Date = "2099-01-05".parse().unwrap();

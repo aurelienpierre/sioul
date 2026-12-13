@@ -157,7 +157,7 @@ pub(super) fn write_week(path: &Path, kind: &str, week: &[WindowValue], line: St
 /// range of one day at a time, as Settings ▸ Hours shows and writes them.
 pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
     let action = args.needed("action")?;
-    if !matches!(action.as_str(), "list" | "add" | "change" | "remove" | "day") {
+    if !matches!(action.as_str(), "list" | "add" | "change" | "remove" | "day" | "busy") {
         return Err("action is list, add, change or remove (day: one day of a time for you).".into());
     }
     if action == "list" {
@@ -170,10 +170,12 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
             lines.push(format!("{title}: {}.", if said.is_empty() { "none".to_string() } else { said.join(", ") }));
             data.insert(kind.to_string(), week_json(&rows));
         }
-        // The times for you, every field (docs/areas.md, "Time for you"), and the day's changes.
+        // The times for you, every field (docs/areas.md, "Time for you"), and the day's changes;
+        // whether each shared availability counts them as busy.
         let (said, list) = for_you_listed(&s.config);
         lines.push(said);
         data.insert("for_you".to_string(), list);
+        data.insert("for_you_busy".to_string(), Value::Array(s.config.agenda.availabilities.iter().map(|a| json!({ "availability": a.id, "name": a.name, "counts": a.counts_for_you() })).collect()));
         lines.push("Leisure is every other time. An end before its start ends the next day.".to_string());
         lines.push(FOR_YOU_RULE.to_string());
         return Ok(Answer { text: lines.join("\n"), data: Value::Object(data) });
@@ -182,8 +184,8 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
     if kind == "for_you" {
         return times_for_you(s, args, &action);
     }
-    if action == "day" {
-        return Err("action day is for a time for you (kind for_you). Nothing was changed.".into());
+    if action == "day" || action == "busy" {
+        return Err(format!("action {action} is for the times for you (kind for_you). Nothing was changed."));
     }
     if !KINDS.contains(&kind.as_str()) {
         return Err("kind is work, admin or for_you: leisure is every other time.".into());
@@ -392,10 +394,32 @@ pub(super) fn for_you_day(path: &Path, id: &str, date: jiff::civil::Date, change
     Ok(Some(value))
 }
 
+/// Whether one shared availability (`id`) counts the times for you as busy,
+/// written as its card's switch writes it (`agendas::put_availability`: only
+/// `for_you = false` written), said in the window with Undo. Answers the
+/// sentence said, none when it said so already.
+pub(super) fn for_you_busy_written(path: &Path, config: &Config, id: &str, counts: bool, line: String) -> Result<Option<String>, String> {
+    let mut availability = config.agenda.availabilities.iter().find(|a| a.id == id.trim()).cloned().ok_or_else(|| format!("No availability has the id “{}” (hours with action list gives them). Nothing was changed.", one_line(id)))?;
+    if availability.counts_for_you() == counts {
+        return Ok(None);
+    }
+    availability.for_you = (!counts).then_some(false);
+    change_and_say(path, || sioul_core::agendas::put_availability(path, &availability), |_| line)
+}
+
 /// The times for you (`kind` for_you): added, changed or removed by id, as
 /// Settings ▸ Hours ▸ Time for you writes them; or one day changed (`action`
-/// day), as the band's menu does. Each said in the window with Undo.
+/// day), as the band's menu does; or whether a shared availability counts
+/// them as busy (`action` busy). Each said in the window with Undo.
 fn times_for_you(s: &Session, args: &Args, action: &str) -> Result<Answer, String> {
+    if action == "busy" {
+        let id = args.needed("availability")?;
+        let counts = args.flag("counts")?;
+        let path = writable_config(s)?;
+        let line = s.say(if counts { "agent-for-you-busy" } else { "agent-for-you-not-busy" }, &[]);
+        let said = for_you_busy_written(&path, &s.config, &id, counts, line)?;
+        return Ok(Answer { text: told(said.clone()), data: json!({ "availability": id, "counts": counts, "changed": said.is_some() }) });
+    }
     let given = Given::of(args)?;
     if action == "day" {
         let id = given.id.clone().ok_or("“id” is needed: hours with action list gives it.")?;

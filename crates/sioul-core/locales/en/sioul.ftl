@@ -13824,3 +13824,5 @@ for-you-opens = Its words open
 for-you-opens-none = nothing
 for-you-choose = Choose…
 for-you-opens-clear = Open nothing
+agent-for-you-busy = An AI agent said your times for you count as busy in a shared availability.
+agent-for-you-not-busy = An AI agent said your times for you no longer count as busy in a shared availability.
