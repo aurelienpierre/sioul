@@ -31,7 +31,7 @@ Item {
     required property var window
 
     property var shown: ({ inbox: "", letters: [], filed: [], projects: [], missing: "", reader: "", states: [], folders: [] })
-    // The page's data read once: until then the tree keeps the line it was left on.
+    // The page's data asked once.
     property bool loaded: false
     // A phone, or a window too narrow for the tree beside the list: the tree folds above it.
     readonly property bool compact: page.window.compact === true || page.width < 640
@@ -227,7 +227,8 @@ Item {
         folderOf: letter => page.nodeOf(letter)
         fallback: "received"
         keptAs: "letters-node"
-        ready: page.loaded
+        // The list read (`letters::View::read`): a list that does not read this minute never clears the line kept.
+        ready: page.shown.read === true
         folds: page.compact
 
         // A folder of the person's own, made inside the line chosen.

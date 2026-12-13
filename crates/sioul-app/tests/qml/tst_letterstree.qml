@@ -46,6 +46,8 @@ Item {
         signal personsChanged
 
         property var texts: ({})
+        // The letters' list read (`letters::View::read`).
+        property bool read: true
         // Made up: no real sender, no real person.
         function letter(id, sender, state, folder, received) {
             return { id: id, sender: sender, kind_label: "A letter", received: received, lines: [], problem: "", file: "/stand-in/letters/" + id + ".pdf", deadline: "", task: "", appointment: false, project: "", linked: false, gone: false, waiting: false, persons: [], tags: [], state: state, folder: folder, written: false, reference: "" }
@@ -53,6 +55,7 @@ Item {
         function letters() {
             return JSON.stringify({
                 inbox: "/stand-in/letters/inbox",
+                read: mock.read,
                 reader: "",
                 missing: "",
                 projects: [],
@@ -159,6 +162,7 @@ Item {
 
         function init() {
             mock.texts = {}
+            mock.read = true
             narrow.active = false
         }
 
@@ -212,6 +216,20 @@ Item {
             tryCompare(page, "nodeShown", "received")
             compare(mock.texts["letters-node"], undefined, "forgotten")
             compare(shown(page), "w1 w2 f1 f4")
+        }
+
+        // The list unreadable this minute (written by the sync meanwhile): the line kept stays,
+        // and clears only once the list reads without it.
+        function test_a_list_not_read_keeps_the_line() {
+            mock.texts = { "letters-node": "sent/Prefecture" }
+            mock.read = false
+            let page = made(wide)
+            wait(100)
+            compare(page.nodeShown, "sent/Prefecture", "not judged")
+            compare(mock.texts["letters-node"], "sent/Prefecture")
+            mock.read = true
+            page.reload()
+            tryCompare(page, "nodeShown", "received")
         }
 
         // A letter brought into view from elsewhere, under another line: its state chosen.

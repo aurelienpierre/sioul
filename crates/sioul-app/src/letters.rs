@@ -419,6 +419,10 @@ struct View {
     states: Vec<serde_json::Value>,
     /// The person's own folders of every state, each as `a/b`, sorted: the Move dialog's (`Letters::folders`).
     folders: Vec<String>,
+    /// The letters' list read: until then (no letters' folder known yet, or a
+    /// list that does not read this minute), the page's tree keeps the line
+    /// it was left on rather than judge it gone (FolderTree.qml, `ready`).
+    read: bool,
 }
 
 /// A letter's task as its row and its card say it (`task`), by the id this
@@ -511,8 +515,9 @@ pub(crate) fn view() -> String {
         reader: READER.lock().ok().and_then(|r| r.as_ref().map(|(_, said)| said.clone())).unwrap_or_default(),
         ..View::default()
     };
-    if let Some(places) = load_config().places() {
-        fill(&mut view, &places, tasks_trusted(crate::work::plan_shown()));
+    match load_config().places() {
+        Some(places) => fill(&mut view, &places, tasks_trusted(crate::work::plan_shown())),
+        None => view.states = states(None),
     }
     json(&view)
 }
@@ -535,6 +540,7 @@ fn states(letters: Option<&Letters>) -> Vec<serde_json::Value> {
 fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>) {
     view.states = states(None);
     let Ok(letters) = Letters::load_at(places) else { return };
+    view.read = true;
     view.states = states(Some(&letters));
     view.folders = letters.folders();
     let today = sioul_core::zone::now().date();
@@ -912,7 +918,8 @@ mod tests {
     /// order, in the words of the language running, each with the person's
     /// own folders inside it alone, a folder made in a file manager among
     /// them and gone once removed there; a letter filed in a folder counts
-    /// it under its state; with no letters' list yet, the states alone.
+    /// it under its state; a list that does not read gives the states alone,
+    /// said not read.
     #[test]
     fn the_tree_gives_each_state_its_own_folders() {
         use sioul_core::letters::{Letter, Letters, State};
@@ -924,6 +931,7 @@ mod tests {
         let places = Places::under(&root);
         let mut shown = super::View::default();
         super::fill(&mut shown, &places, None);
+        assert!(shown.read, "no list yet reads as none");
         let words = |id: &str| crate::backend::tr().text(&format!("letters-state-{id}"), None);
         let ids: Vec<(String, String, usize)> = shown.states.iter().map(|st| (st["id"].as_str().unwrap().to_string(), st["label"].as_str().unwrap().to_string(), st["folders"].as_array().unwrap().len())).collect();
         assert_eq!(ids, [("received".to_string(), words("received"), 0), ("sent".to_string(), words("sent"), 0), ("draft".to_string(), words("draft"), 0)], "the states alone");
@@ -954,6 +962,15 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &places, None);
         assert_eq!(shown.states[0]["folders"], serde_json::json!(["Bank"]), "removed in a file manager: gone");
+        // A list that does not read this minute: the states alone, said not read, so that
+        // the page keeps the line it was left on.
+        let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
+        std::fs::write(&manifest, "not [ a list").unwrap();
+        let mut shown = super::View::default();
+        super::fill(&mut shown, &places, None);
+        assert!(!shown.read);
+        assert_eq!(shown.states.len(), 3);
+        assert!(shown.states.iter().all(|st| st["folders"].as_array().is_some_and(Vec::is_empty)));
         let _ = std::fs::remove_dir_all(&base);
     }
 
