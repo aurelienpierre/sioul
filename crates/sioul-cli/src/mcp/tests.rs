@@ -145,7 +145,7 @@ fn make(root: &Path) -> PathBuf {
     // field existed, closed: every project is closed until opened.
     std::fs::write(
         store.join("sioul-cases.toml"),
-        "[[case]]\nid = \"housing\"\ntitle = \"Housing aid\"\nstatus = \"open\"\nai = true\n[[case.route]]\nfrom_domains = [\"housing.example\"]\n\n[[case]]\nid = \"taxes\"\ntitle = \"Zeugma taxes\"\nkind = \"project\"\nclient = \"Zeugma Ltd\"\nfiles = [\"taxes/\"]\nbudget = \"zeugma\"\n[[case.route]]\nfrom_domains = [\"finances.example\"]\n[[case.model]]\nid = \"file-return\"\nname = \"File the Zeugma return\"\n",
+        "[[case]]\nid = \"housing\"\ntitle = \"Housing aid\"\nstatus = \"open\"\nai = true\n[[case.route]]\nfrom_domains = [\"housing.example\"]\n\n[[case]]\nid = \"zz-fields\"\ntitle = \"Zz fields\"\nstatus = \"open\"\nai = true\n\n[[case]]\nid = \"taxes\"\ntitle = \"Zeugma taxes\"\nkind = \"project\"\nclient = \"Zeugma Ltd\"\nfiles = [\"taxes/\"]\nbudget = \"zeugma\"\n[[case.route]]\nfrom_domains = [\"finances.example\"]\n[[case.model]]\nid = \"file-return\"\nname = \"File the Zeugma return\"\n",
     )
     .unwrap();
     std::fs::write(store.join("notes/letters.md"), "# Letters to the CAF\n\nRent receipts go in the blue folder.\n\n- [ ] scan the September receipt\n- [ ] pay FR76 3000 6000 0112 3456 7890 189\n").unwrap();
@@ -2255,6 +2255,7 @@ fn health_never_reaches_an_agent() {
         ("delete_movement", json!({ "movement": "sioul:movement/line:none-such" }), Refused),
         ("same_movement", json!({ "movement": "sioul:movement/line:none-such", "other": "sioul:movement/line:none-either" }), Refused),
         ("set_project_state", json!({ "project": "none-such", "state": "closed" }), Refused),
+        ("unlink", json!({ "from": "sioul:task/none-such", "to": "sioul:project/none-such" }), Refused),
         // Bookmarks live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/bookmarks.rs).
         ("bookmarks", json!({}), Refused),
         ("read_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa" }), Refused),

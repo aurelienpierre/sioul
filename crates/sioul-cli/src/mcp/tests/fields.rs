@@ -145,7 +145,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         links: vec![Link { uri: "https://example.org/form".into(), label: "The form".into(), rel: "related".into() }],
         contacts: vec![ContactRef { name: "Alex Fields".into(), uri: "sioul:contact/alex-fields".into() }],
         assigned_to: vec![Assignee { name: String::new(), address: "sam@example.net".into(), contact: String::new() }],
-        projects: vec!["housing".into()],
+        projects: vec!["zz-fields".into()],
         supplies: vec![sioul_core::supplies::Use { id: "paper".into(), quantity: sioul_core::supplies::Qty::whole(2) }],
         ..TaskEdit::default()
     };
@@ -278,7 +278,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         busy: Some(false),
     };
     let text = agenda::new_event(&sample, &zone).unwrap();
-    let text = agenda::with_lists(&text, Some(&["Music".to_string()][..]), Some(&["housing".to_string()][..])).unwrap();
+    let text = agenda::with_lists(&text, Some(&["Music".to_string()][..]), Some(&["zz-fields".to_string()][..])).unwrap();
     let text = agenda::with_status(&text, "tentative").unwrap();
     let file = agenda_calendar.dir.join("zz-fields-event.ics");
     vdir::write_item(&file, &text).unwrap();
@@ -286,11 +286,15 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     let uri = sioul_core::links::event_uri(&uid);
     // Read back whole, each field of the form as the file holds it, and the facts beside them.
     let first = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
-    let expected = serde_json::to_value(agenda::on_zone(agenda::edit_of_text(&text, &zone).unwrap(), &zone)).unwrap();
+    let raw = agenda::edit_of_text(&text, &zone).unwrap();
+    let mut expected = serde_json::to_value(agenda::on_zone(raw.clone(), &zone)).unwrap();
+    // Its own clock as the file says it: "UTC" where the system's zone is UTC (CI's runners), whose
+    // times the file writes in UTC; "" where it is a named zone. Its times are the person's zone's.
+    expected["clock"] = json!(raw.clock);
     for (key, value) in expected.as_object().unwrap() {
         assert_eq!(&first[key.as_str()], value, "the event's {key} reads otherwise");
     }
-    assert_eq!((first["status"].as_str(), first["categories"].clone(), first["projects"].clone()), (Some("tentative"), json!(["Music"]), json!(["housing"])), "{first:?}");
+    assert_eq!((first["status"].as_str(), first["categories"].clone(), first["projects"].clone()), (Some("tentative"), json!(["Music"]), json!(["zz-fields"])), "{first:?}");
     // Every field the table writes, changed at once; its clock one that is not this computer's.
     let later = day.checked_add(1.days()).unwrap();
     let clock = if zone.iana_name() == Some("Asia/Tokyo") { "America/New_York" } else { "Asia/Tokyo" };
