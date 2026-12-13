@@ -77,8 +77,9 @@
 //! and no agent can (`kept_from_agents`, `health_kept_agendas`).
 //!
 //! **You** are always open to agents. Your own health (your medicines,
-//! prescriptions, doses, meals, naps and nights, the pharmacy and renewal
-//! errands Sioul makes, your health papers) is open too, unless you close it
+//! prescriptions, meals, naps and nights, the pharmacy and renewal errands
+//! Sioul makes, your health papers; never your doses, which wait for the
+//! dose sync's redesign) is open too, unless you close it
 //! with the same switch on your own page (`Person::health_to_agents` in
 //! `[me]`, `own_health_open`). No agent can change it either.
 
@@ -199,7 +200,7 @@ pub struct Person {
     pub agents_health: bool,
     /// Yours alone, in `[me]`: your own switch "Health reaches AI agents"
     /// (the owner's decision of 12 December 2026): your medicines,
-    /// prescriptions, doses, meals, naps and nights, the pharmacy and renewal
+    /// prescriptions, meals, naps and nights, the pharmacy and renewal
     /// errands Sioul makes and your health papers reach the agents you
     /// connect unless you closed it (`Persons::own_health_open`). None,
     /// unsaid: open, as every file before it reads; once said, written as
@@ -564,12 +565,19 @@ pub struct Persons {
     pub me: Person,
     /// What a later version writes here, kept as it is.
     pub other: toml::Table,
+    /// The store could not be read here, or this device wrote it and then
+    /// lost it (`read`, `load`, `health_closed`): your own health reads closed
+    /// (`own_health_open`), and nothing is written over it (`change`) but
+    /// your own act on your health's switch (`set_own_health`), which starts
+    /// the list again (review S7 of 13 December 2026). Never written: the
+    /// switch's key stays as you last set it.
+    pub lost: bool,
 }
 
 impl Default for Persons {
     /// Nobody yet, and you with nothing said.
     fn default() -> Persons {
-        Persons { format: 0, names_read: 0, not_persons: Vec::new(), circle_told: 0, persons: Vec::new(), me: Person { id: ME.into(), ..Person::default() }, other: toml::Table::new() }
+        Persons { format: 0, names_read: 0, not_persons: Vec::new(), circle_told: 0, persons: Vec::new(), me: Person { id: ME.into(), ..Person::default() }, other: toml::Table::new(), lost: false }
     }
 }
 
@@ -600,7 +608,7 @@ impl From<File> for Persons {
         let mut persons: Vec<Person> = file.persons.into_iter().map(|(id, person)| tidy(Person { id, ..person })).filter(|p| !p.is_empty_table()).collect();
         let by_hand = persons.iter().position(|p| p.id == ME).map(|at| persons.remove(at));
         let me = tidy(Person { id: ME.into(), ..file.me.or(by_hand).unwrap_or_default() });
-        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, other: file.other }
+        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, other: file.other, lost: false }
     }
 }
 
@@ -738,12 +746,12 @@ impl Persons {
     }
 
     /// Nobody, and your own health closed: what a store that does not read,
-    /// or that was lost, stands for. Never written: a change reads the store
-    /// again (`change`), which refuses one that does not read.
+    /// or that was lost, stands for (`lost`). The closed state is never
+    /// written: it is no word of yours (review S7). A change reads the store
+    /// again (`change`), which refuses one that does not read, and writes
+    /// over a lost one only once you set your health's switch yourself.
     pub fn health_closed() -> Persons {
-        let mut persons = Persons::default();
-        persons.me.health_to_agents = Some(false);
-        persons
+        Persons { lost: true, ..Persons::default() }
     }
 
     /// Written whole, next to its place then moved: never half a file.
@@ -1079,19 +1087,21 @@ impl Persons {
 
     /// Whether your own health reaches AI agents (`Person::health_to_agents`
     /// in `[me]`): open unless you closed it on your own page (the owner's
-    /// decision of 12 December 2026). Your medicines, prescriptions, doses,
-    /// meals, naps and nights, the pharmacy and renewal errands Sioul makes,
-    /// and your health papers (docs/mcp.md, "Your own health").
+    /// decision of 12 December 2026). Your medicines, prescriptions, meals,
+    /// naps and nights, the pharmacy and renewal errands Sioul makes, and your
+    /// health papers (docs/mcp.md, "Your own health"); never your doses.
     pub fn own_health_open(&self) -> bool {
-        self.me.health_to_agents != Some(false)
+        !self.lost && self.me.health_to_agents != Some(false)
     }
 
     /// Your own switch "Health reaches AI agents" set (your own page's),
     /// written as said, `true` too, so that the change travels as a value;
     /// whether anything changed.
     pub fn set_own_health(&mut self, open: bool) -> bool {
-        let changed = self.me.health_to_agents != Some(open);
+        let changed = self.me.health_to_agents != Some(open) || self.lost;
         self.me.health_to_agents = Some(open);
+        // Your own act: a list lost here starts again from it (`change`).
+        self.lost = false;
         changed
     }
 
@@ -1692,12 +1702,21 @@ pub fn change<R>(path: &Path, change: impl FnOnce(&mut Persons) -> R) -> Result<
         let mut persons = Persons::read(path)?;
         let before = persons.clone();
         let out = change(&mut persons);
+        // A store lost here (`Persons::lost`): nothing written over it, neither a
+        // closed health nor a list with nobody, unless your own act on your
+        // health's switch starts it again (review S7 of 13 December 2026).
+        if persons.lost {
+            return Err(LOST.into());
+        }
         if persons != before {
             persons.save(path)?;
         }
         Ok(out)
     })
 }
+
+/// What a change says while the store is lost here (`Persons::lost`).
+pub const LOST: &str = "Your list of people was lost on this device. Sioul writes nothing over it and keeps your own health closed to AI agents until the list comes back from your other devices, or until you set your health's switch on your own page, which starts the list again.";
 
 #[cfg(test)]
 mod tests {
@@ -2075,7 +2094,11 @@ mod tests {
 
     /// A store that does not read, or one this device wrote and then lost,
     /// keeps your own health closed (review S2 and S3 of 13 December 2026),
-    /// your health card with it; never written, it is open, as nothing was said.
+    /// your health card with it; never written, it is open, as nothing was
+    /// said. The closed state is never written (S7): no automatic change
+    /// (the window's first read of old texts, an agent's `update_profile`)
+    /// writes over a lost store; only your own act on your health's switch
+    /// starts the list again, written as you set it.
     #[test]
     fn a_lost_store_keeps_your_health_closed() {
         let dir = scratch("lost");
@@ -2085,7 +2108,23 @@ mod tests {
         assert!(own_health_open_in(&path), "written, nothing said: open");
         std::fs::remove_file(&path).unwrap();
         let lost = Persons::read(&path).unwrap();
-        assert!(!own_health_open_in(&path) && !lost.own_health_open() && lost.persons.is_empty(), "lost: nobody, your health closed");
+        assert!(!own_health_open_in(&path) && !lost.own_health_open() && lost.persons.is_empty() && lost.lost, "lost: nobody, your health closed");
+        assert_eq!(lost.me.health_to_agents, None, "the closed state is no word of yours");
+        // The window's first read of old texts, an agent's change of your details: nothing written.
+        let refused = change(&path, |p| p.read_names(&BTreeMap::new(), &[], &[]));
+        assert_eq!(refused.err().as_deref(), Some(LOST));
+        let refused = change(&path, |p| {
+            let mut me = p.me();
+            me.usual_name = "Camille Demo".into();
+            p.put(me)
+        });
+        assert!(refused.is_err() && !path.exists(), "nothing written over a lost store");
+        // Your own act on the switch starts the list again, written as you set it.
+        change(&path, |p| p.set_own_health(false)).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("health_to_agents = false") && !Persons::read(&path).unwrap().lost, "{written}");
+        change(&path, |p| p.set_own_health(true)).unwrap();
+        assert!(own_health_open_in(&path));
         std::fs::write(&path, "").unwrap();
         assert!(!own_health_open_in(&path) && !Persons::load(&path).own_health_open(), "emptied: closed");
         std::fs::write(&path, "format = [").unwrap();

@@ -72,8 +72,9 @@ pub struct Consent {
     pub health_unread: bool,
     /// Whether the person's own health is open to agents, as the caller read
     /// it (`persons::Persons::own_health_open`; `sioul mcp`'s `access::of`):
-    /// their medicines, doses, meals and nights, their prescriptions' dates
-    /// and their errands reach agents only then. False until read.
+    /// their medicines, meals and nights, their prescriptions' dates and
+    /// their errands reach agents only then (never their doses, which wait
+    /// for the dose sync's redesign). False until read.
     pub own_health: bool,
     /// What another shares for its availability alone, by address: never given to an agent (`keep_private`).
     private: BTreeSet<String>,

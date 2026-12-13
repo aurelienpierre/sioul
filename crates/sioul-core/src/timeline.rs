@@ -300,7 +300,7 @@ pub enum Privacy {
     Admin,
     /// Meals, naps, the night, doses, errands, a prescription's dates: never
     /// named on the timeline; to an agent only while the person's own health
-    /// is open to agents (`ForAgents::of`).
+    /// is open to agents (`ForAgents::of`), and a dose never.
     Health,
     /// Your hours and the time kept for you: never beyond the window.
     Frame,
@@ -645,9 +645,11 @@ pub fn days_off(days_off: &crate::vacations::DaysOff) -> Vec<Item> {
 pub struct ForAgents(Vec<Item>);
 
 impl ForAgents {
-    /// Every frame item left out (your hours, the time kept for you), and
-    /// every health item (meals, naps, the night, doses, errands, a
-    /// prescription's dates) unless the person's own health is open to
+    /// Every frame item left out (your hours, the time kept for you), every
+    /// dose whatever the switch (doses wait for the dose sync's redesign: the
+    /// owner's decision of 13 December 2026), and every other health item
+    /// (meals, naps, the night, errands, a prescription's dates) unless the
+    /// person's own health is open to
     /// agents (`own_health`: `persons::Persons::own_health_open`, open unless
     /// closed on their own page, the owner's decision of 12 December 2026);
     /// then what consent keeps back (`allows`: false for an item an agent may
@@ -660,7 +662,7 @@ impl ForAgents {
         let mut kept_back = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         let health = |item: &Item| item.privacy == Privacy::Health || item.kind.is_health();
-        for mut item in items.into_iter().filter(|item| item.privacy != Privacy::Frame && (own_health || !health(item))) {
+        for mut item in items.into_iter().filter(|item| item.privacy != Privacy::Frame && item.kind != Kind::Dose && (own_health || !health(item))) {
             if !allows(&item) {
                 kept_back.insert(if item.owner.is_empty() { item.address.clone() } else { item.owner.clone() });
                 continue;
@@ -1713,6 +1715,11 @@ mod tests {
         meal.kind = Kind::Meal;
         meal.privacy = Privacy::Health;
         items.push(meal);
+        // A dose: never to an agent, whatever the switch (review S8 of 13 December 2026).
+        let mut dose = block_item("dose", "2026-10-05T08:00", "2026-10-05T08:00");
+        dose.kind = Kind::Dose;
+        dose.privacy = Privacy::Health;
+        items.push(dose);
         let dated = |key: &str| crate::dated::item(&crate::dated::Dated { kind: crate::dated::Kind::Task, key: key.into(), address: format!("sioul:task/{key}"), title: "Form".into(), date: day("2026-10-09"), at: None }, date, &tr);
         items.push(dated("open"));
         items.push(dated("closed"));
@@ -1724,7 +1731,7 @@ mod tests {
         let date_line = &agents.items()[1].line;
         assert!(date_line.contains("four days left"), "{date_line}");
         // The person's own health open to agents (12 December 2026): the meal comes, the
-        // frame (the time kept for you) never, consent counted as before.
+        // frame (the time kept for you) and the dose never, consent counted as before.
         let (agents, kept) = ForAgents::of(items, true, |item| item.owner != "closed");
         let given: Vec<Kind> = agents.items().iter().map(|i| i.kind).collect();
         assert_eq!(given, vec![Kind::Step, Kind::Meal, Kind::Dated], "{given:?}");
