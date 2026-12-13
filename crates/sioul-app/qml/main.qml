@@ -552,8 +552,6 @@ SioulWindow {
         } else if (kind === "time") {
             window.page = 8
             timePage.startNew(fill)
-        } else if (kind === "rule") {
-            window.ruleFromMail(source.key)
         }
     }
 
@@ -769,23 +767,14 @@ SioulWindow {
         paymentForm.item.ask(JSON.parse(sioul.paymentFrom(kind, key, trust || "")))
     }
 
-    // A mail kept as a contract: the Budgets page, the form started from it.
-    function contractFromMail(subject, from) {
-        window.page = 9
-        budgetsPage.startContract(JSON.parse(sioul.contractFrom(subject, from)))
-    }
-
     // A project's route that makes a task of each message: its form
     // (RouteTask.qml; docs/notes-folder.md, "Routes that make tasks"), `route`
-    // as its row in the routes' editor has it.
+    // as its row in the routes' editor has it. Nothing opens it since the
+    // project's mail card became rules (docs/rules.md, part 10) and a message's
+    // "Make a task of mail like this…" became "For future mail like this one…"
+    // (13 December 2026).
     function routeTaskFor(project, route) {
         routeTask.now().forRoute(project, route)
-    }
-
-    // A message's ⋮ ▸ "Make a task of mail like this…": the same form, filled
-    // with its sender and the words between brackets in its subject, in its project.
-    function routeTaskFromMail(key) {
-        routeTask.now().forMail(key)
     }
 
     // A face's rule in the one editor, part of it fixed (RuleEditor.qml's `editScoped`): a
@@ -794,10 +783,13 @@ SioulWindow {
         ruleEditor.now().editScoped(rule, scope)
     }
 
-    // A message's ⋮ ▸ "Make a rule from this…" (the reader's menu, the Porch's
-    // row's): the rule's editor filled from the message (its sender's proven
-    // domain, what Sioul recognises in it, its project; docs/rules.md), over
-    // the page where it was asked; saved, the status line says the rule.
+    // A message's "For future mail like this one…" (the reader's ⋮, the
+    // mailbox's and the Porch's row menus; once each, docs/client.md, "A
+    // message's menus"): the rule's editor filled from the message (its
+    // sender's proven domain, what Sioul recognises in it, its project;
+    // docs/rules.md), over the page where it was asked, where it is told what
+    // to do with such mail, a task of each included; saved, the status line
+    // says the rule.
     function ruleFromMail(key) {
         const draft = JSON.parse(sioul.ruleFromMessage(key) || "null")
         if (draft === null || draft.error) {

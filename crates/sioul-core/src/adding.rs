@@ -17,8 +17,12 @@ use serde::{Deserialize, Serialize};
 
 /// What Add… can make, in the menu's order: every kind of thing Sioul ties
 /// that a person makes (`links::object_kinds`, without drafts, calls, texts
-/// and paper letters, docs/tasks.md says why), time spent and a rule.
-pub const TARGETS: [&str; 18] = ["task", "event", "mail", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "time", "rule"];
+/// and paper letters, docs/tasks.md says why), and time spent. Never a rule:
+/// a rule makes nothing from the thing open and is tied to nothing; it acts
+/// on what comes later, so a message's menu (⋮) offers it, "For future mail
+/// like this one…", beside what else acts on mail (docs/client.md, "A
+/// message's menus").
+pub const TARGETS: [&str; 17] = ["task", "event", "mail", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "time"];
 
 /// The kinds Sioul ties that Add… never makes, and why (docs/tasks.md).
 pub const NEVER: [(Kind, &str); 4] = [
@@ -47,7 +51,7 @@ pub enum Uses {
     Attachment,
     /// What the message says, read by that kind's own reader: a task's
     /// subject, sender and project; a note's quote; a payment's payee,
-    /// amount and day; a contract's subject and party; a rule's sender and words.
+    /// amount and day; a contract's subject and party.
     Message,
     /// A contact: writing to them, billing them, their name, them as the party.
     Contact,
@@ -74,8 +78,6 @@ pub enum When {
     SenderUnknown,
     /// A message with an attachment.
     Attachment,
-    /// A message a rule can start from (`wiring::offered`).
-    Rule,
     /// A contact with a mail address.
     Address,
 }
@@ -117,7 +119,6 @@ pub const TABLE: &[Row] = &[
     row(Kind::Mail, "contract", Uses::Message, When::Always, "add-contract"),
     row(Kind::Mail, "movement", Uses::Message, When::Always, "add-movement-message"),
     row(Kind::Mail, "invoice", Uses::Sender, When::Sender, "add-invoice-sender"),
-    row(Kind::Mail, "rule", Uses::Message, When::Rule, "add-rule-message"),
     // From a contact.
     row(Kind::Contact, "task", Uses::Contact, When::Always, "add-task"),
     row(Kind::Contact, "mail", Uses::Contact, When::Address, "add-mail-contact"),
@@ -167,8 +168,6 @@ pub const TABLE: &[Row] = &[
     default("site", Some(Uses::Tie)),
     // Time spent has no address of its own: it is tied by its task or its project alone.
     default("time", None),
-    // A rule starts from a message only (its existing "Make a rule from this…").
-    default("rule", None),
 ];
 
 /// What the thing open has, as far as the table asks (`When`).
@@ -181,8 +180,6 @@ pub struct Facts {
     pub sender_known: bool,
     /// A message with an attachment.
     pub attachment: bool,
-    /// A rule can start from that message.
-    pub rule: bool,
     /// A contact with a mail address.
     pub address: bool,
 }
@@ -194,7 +191,6 @@ impl When {
             When::Sender => facts.sender,
             When::SenderUnknown => facts.sender && !facts.sender_known,
             When::Attachment => facts.attachment,
-            When::Rule => facts.rule,
             When::Address => facts.address,
         }
     }
@@ -250,9 +246,9 @@ mod tests {
     /// sender as a contact only when unknown, its attachment as a paper when it has one.
     #[test]
     fn a_message_offers_every_kind_but_a_reply() {
-        let facts = Facts { sender: true, sender_known: false, attachment: true, rule: true, address: false };
+        let facts = Facts { sender: true, sender_known: false, attachment: true, address: false };
         let offered = offers(Kind::Mail, &facts);
-        assert_eq!(ids(&offered), vec!["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "rule"]);
+        assert_eq!(ids(&offered), vec!["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]);
         let of = |kind: &str| offered.iter().find(|o| o.kind == kind).cloned().unwrap();
         assert_eq!((of("contact").uses, of("contact").words.as_str()), (Uses::Sender, "add-contact-sender"));
         assert_eq!((of("paper").uses, of("paper").words.as_str()), (Uses::Attachment, "add-paper-attachment"));
@@ -263,7 +259,6 @@ mod tests {
         let of = |kind: &str| plain.iter().find(|o| o.kind == kind).cloned().unwrap();
         assert_eq!((of("contact").uses, of("contact").words.as_str()), (Uses::Tie, "add-contact"));
         assert_eq!((of("paper").uses, of("paper").words.as_str()), (Uses::Title, "add-paper"));
-        assert!(!ids(&plain).contains(&"rule"));
         // No sender: nobody to bill.
         assert!(!ids(&offers(Kind::Mail, &Facts::default())).contains(&"invoice"));
     }
@@ -337,10 +332,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Add… never makes a rule, from anything (13 December 2026): a message's
+    /// ⋮ offered "Make a rule from this…" while Add… offered "A rule for mail
+    /// like this one", the same editor twice in one card. A rule acts on mail
+    /// to come, so it lives in ⋮ alone ("For future mail like this one…").
+    #[test]
+    fn add_never_makes_a_rule() {
+        assert!(!TARGETS.contains(&"rule"));
+        assert!(TABLE.iter().all(|r| r.to != "rule"));
+        let all = Facts { sender: true, sender_known: false, attachment: true, address: true };
+        for from in crate::links::object_kinds() {
+            assert!(recipe(from, "rule", &all).is_none(), "{from:?}");
+        }
+    }
+
     /// Every entry's words are in every language Sioul speaks.
     #[test]
     fn every_entry_has_its_words() {
-        let all = Facts { sender: true, sender_known: false, attachment: true, rule: true, address: true };
+        let all = Facts { sender: true, sender_known: false, attachment: true, address: true };
         for (language, _) in crate::i18n::LANGUAGES {
             let say = Translator::new(language);
             for from in crate::links::object_kinds() {

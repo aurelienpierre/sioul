@@ -3,9 +3,17 @@
 
 // One message, read: what you can do with it on top (reply, forward, file it
 // away), then who wrote to whom apart from the text, its attachments folded,
-// its text with quoted messages and repeated headers set off. Everything else
-// is in the "…" menu. Moving, deleting and junking happen at once, with
-// "Undo" in the status line for ten seconds; nothing asks "are you sure?".
+// its text with quoted messages and repeated headers set off. Moving,
+// deleting and junking happen at once, with "Undo" in the status line for ten
+// seconds; nothing asks "are you sure?".
+//
+// Each action has one place (docs/client.md, "A message's menus"): Add… makes
+// something new from the message (a task, a contract, a payment, its sender
+// as a contact…), ⋮ acts on the message itself (mark, flag, move, its
+// sender's contact and sheet, its source) and holds "For future mail like
+// this one…", the one door to a rule. Each entry is named by its act
+// (`objectName` "act:…", Add…'s "add:<kind>"), which tst_mailopen.qml checks
+// appears once.
 
 pragma ComponentBehavior: Bound
 
@@ -152,6 +160,9 @@ Panel {
     // A message to settle, Spam or Not spam: your filter flagged it where it
     // lies, a mailbox's row says spam, or it lies in a junk folder.
     readonly property bool settles: reader.role === "junk" || (reader.item !== null && !reader.item.server && !reader.item.review && (typeof reader.item.spam === "string" && reader.item.spam !== "" || !!reader.item.flag))
+    // The foot offers Spam: a message to settle, or one in the Porch's review queue. The row's
+    // Junk, the same act (mail.rs, `action_of`), is then not offered.
+    readonly property bool spamBelow: reader.settles || (reader.item !== null && !!reader.item.review)
     // The actions keep their words. On a phone those the row has no room for wait in
     // its ⋮, with their words too (ActionFolds.qml), the least used first: Reply,
     // Archive and Delete stay in the row. On a computer each stays one press away:
@@ -386,6 +397,7 @@ Panel {
                     ActionButton {
                         id: replyButton
 
+                        objectName: "act:reply"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 0
@@ -396,6 +408,7 @@ Panel {
                     ActionButton {
                         id: replyAllButton
 
+                        objectName: "act:reply-all"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 4
@@ -407,6 +420,7 @@ Panel {
                     ActionButton {
                         id: forwardButton
 
+                        objectName: "act:forward"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 3
@@ -415,10 +429,12 @@ Panel {
                         onClicked: reader.window.compose("forward", reader.key)
                     }
                     // Something new tied to it, of any kind a person makes (AddMenu.qml):
-                    // a task for what it asks, its sender as a contact, its attachment as a paper…
+                    // a task for what it asks, its sender as a contact, its attachment as a
+                    // paper, a contract, a payment… Only there: ⋮ makes nothing.
                     ActionButton {
                         id: addButton
 
+                        objectName: "act:add"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 5
@@ -434,7 +450,7 @@ Panel {
                     ActionButton {
                         id: linkButton
 
-                        objectName: "readerLinkTo"
+                        objectName: "act:link"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 6
@@ -451,6 +467,7 @@ Panel {
                     ActionButton {
                         id: archiveButton
 
+                        objectName: "act:archive"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 1
@@ -462,6 +479,7 @@ Panel {
                     ActionButton {
                         id: trashButton
 
+                        objectName: "act:trash"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 2
@@ -469,16 +487,21 @@ Panel {
                         label: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-trash")
                         onClicked: reader.act("trash")
                     }
+                    // Into the Junk folder, for a message nothing flagged. One your filter
+                    // flagged, one in the review queue or one in the Junk is settled by the
+                    // foot's Spam and Not spam, the same acts (mail.rs, `action_of`): not
+                    // offered twice, as the mailbox's row does (13 December 2026).
                     ActionButton {
                         id: junkButton
 
+                        objectName: "act:junk"
                         theme: reader.theme
                         folds: reader.folds
-                        // In the junk, Not spam is what the message is there for.
-                        rank: reader.role === "junk" ? 1 : 8
-                        iconName: reader.role === "junk" ? "mail-mark-notjunk" : "mail-mark-junk"
-                        label: reader.role === "junk" ? reader.sioul.text("ui-not-junk") : reader.sioul.text("ui-junk")
-                        onClicked: reader.act(reader.role === "junk" ? "not-junk" : "junk")
+                        rank: 8
+                        offered: !reader.spamBelow
+                        iconName: "mail-mark-junk"
+                        label: reader.sioul.text("ui-junk")
+                        onClicked: reader.act("junk")
                     }
                     // Leaving the list this message comes from, in one click (docs/client.md,
                     // "Unsubscribing"): only for mail that names a way out. When nothing
@@ -490,6 +513,7 @@ Panel {
 
                         readonly property var offer: reader.reading && reader.reading.unsubscribe ? reader.reading.unsubscribe : null
 
+                        objectName: "act:unsubscribe"
                         theme: reader.theme
                         folds: reader.folds
                         rank: 7
@@ -509,6 +533,7 @@ Panel {
                     ActionButton {
                         id: moreButton
 
+                        objectName: "readerMore"
                         theme: reader.theme
                         compact: true
                         iconName: "overflow-menu"
@@ -545,23 +570,34 @@ Panel {
                     window: reader.window
                     kindIcons: reader.theme.kindIcons
                     source: reader.source
+                    // The sender made a contact here: ⋮ opens it from now on, and Add… offers a blank one.
+                    onMade: kind => {
+                        if (kind === "contact" && reader.senderContact === "" && reader.reading && reader.reading.from_address)
+                            reader.senderContact = reader.sioul.contactFor(reader.reading.from_address)
+                    }
                 }
             }
         }
 
+        // What acts on the message itself, and on mail like it to come: never
+        // something new made of it, which is Add…'s alone (docs/client.md, "A
+        // message's menus"; 13 December 2026: "Keep as a contract…", "A
+        // payment…", "Add to contacts" and "Make a rule from this…" stood here
+        // and in Add… both).
         SioulMenu {
             id: more
 
             // Whether a rule can start from the message: the engine's own judgement, once per opening.
             onAboutToShow: reader.ruleOffered = reader.reading !== null && reader.sioul.ruleOffered(reader.key)
 
-            // First, with their words, the actions the row has no room for.
+            // First, with their words, the actions the row has no room for (each named by its act).
             Instantiator {
                 model: reader.folds.folded
 
                 delegate: MenuItem {
                     required property var modelData
 
+                    objectName: modelData.objectName
                     text: reader.theme.plain(modelData.label)
                     icon.name: modelData.iconName
                     icon.color: reader.theme.text
@@ -576,69 +612,57 @@ Panel {
                 onObjectRemoved: (index, item) => more.removeItem(item)
             }
             MenuItem {
+                objectName: "act:read"
                 text: reader.unread ? reader.sioul.text("ui-mark-read") : reader.sioul.text("ui-mark-unread")
                 onTriggered: reader.act(reader.unread ? "read" : "unread")
             }
             MenuItem {
+                objectName: "act:flag"
                 text: reader.flagged ? reader.sioul.text("ui-unflag") : reader.sioul.text("ui-flag")
                 onTriggered: reader.act(reader.flagged ? "unflag" : "flag")
             }
             MenuItem {
+                objectName: "act:move"
                 text: reader.sioul.text("ui-move-to")
                 onTriggered: moveDialog.now().open()
             }
-            MenuSeparator {}
-            MenuItem {
-                visible: reader.reading !== null
-                height: visible ? implicitHeight : 0
-                text: reader.sioul.text("contracts-keep")
-                onTriggered: reader.window.contractFromMail(reader.reading.subject, reader.reading.from_name || reader.reading.from_address)
-            }
-            MenuItem {
-                visible: reader.reading !== null
-                height: visible ? implicitHeight : 0
-                text: reader.sioul.text("payment-from")
-                onTriggered: reader.window.askPayment("mail", reader.key, reader.item ? reader.item.trust_level : "")
-            }
-            // A project's route made of it, each message like it a task (RouteTask.qml).
-            MenuItem {
-                visible: reader.reading !== null && !!reader.reading.from_address
-                height: visible ? implicitHeight : 0
-                text: reader.sioul.text("routetasks-like-this")
-                onTriggered: reader.window.routeTaskFromMail(reader.key)
-            }
-            // One rule, "when such a message arrives, do that", from this one (docs/rules.md);
-            // never from mail the Porch holds (`wiring::engine::held`), asked as the menu opens.
-            MenuItem {
+            // Mail like this one, from now on: one rule, its editor filled from this message
+            // (its sender's proven domain, what Sioul recognises in it, its project;
+            // docs/rules.md), where it is told what to do: tie it to a project, give it a topic,
+            // keep its attachments in Papers, make a task of each (what "Make a task of mail like
+            // this…" did, RouteTask.qml, until 13 December 2026), tell you. Never from mail the
+            // Porch holds (`wiring::engine::held`), which no rule sees: asked as the menu opens.
+            MenuSeparator {
                 visible: reader.reading !== null && reader.ruleOffered
                 height: visible ? implicitHeight : 0
-                text: reader.sioul.text("rules-from-this")
+            }
+            MenuItem {
+                objectName: "act:rule"
+                visible: reader.reading !== null && reader.ruleOffered
+                height: visible ? implicitHeight : 0
+                text: reader.sioul.text("mail-rule-like-this")
                 onTriggered: reader.window.ruleFromMail(reader.key)
             }
             MenuSeparator {}
+            // The sender's own contact, when they are one (one not yet is Add… ▸ The sender, to your contacts).
             MenuItem {
-                visible: reader.reading !== null && !!reader.reading.from_address
+                objectName: "act:contact"
+                visible: reader.reading !== null && reader.senderContact !== ""
                 height: visible ? implicitHeight : 0
-                text: reader.senderContact ? reader.sioul.text("ui-open-contact") : reader.sioul.text("ui-add-contact")
-                onTriggered: {
-                    if (reader.senderContact) {
-                        reader.window.openContact(reader.senderContact)
-                    } else {
-                        reader.sioul.addSender(reader.reading.from_name, reader.reading.from_address)
-                        reader.senderContact = reader.sioul.contactFor(reader.reading.from_address)
-                    }
-                }
+                text: reader.sioul.text("ui-open-contact")
+                onTriggered: reader.window.openContact(reader.senderContact)
             }
-            MenuSeparator {}
             // How the sender reaches you (PersonSheet.qml): their list and why, the
-            // list chosen for them, Always through, each channel at each time. A
+            // list chosen for them, Always through, Blocked, each channel at each time. A
             // sender nothing proves is theirs is weighed as a stranger: said, not offered.
             MenuItem {
+                objectName: "act:sheet"
                 enabled: reader.reading !== null && !!reader.reading.block_address && reader.reading.sender_judgeable
                 text: reader.reading && !reader.reading.sender_judgeable ? reader.sioul.text("attention-sheet-sender") + " · " + reader.sioul.text("sender-unverified-short") : reader.sioul.text("attention-sheet-sender")
                 onTriggered: reader.window.openPersonSheet(reader.senderContact || "", JSON.stringify([reader.reading.from_address]))
             }
             MenuItem {
+                objectName: "act:source"
                 text: reader.sioul.text("ui-show-source")
                 onTriggered: sourceDialog.now().open()
             }
@@ -1714,6 +1738,7 @@ Panel {
             spacing: reader.theme.gap
 
             Button {
+                objectName: "act:let-in"
                 visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
                 text: reader.sioul.text("ui-let-in")
                 onClicked: reader.sioul.letIn(reader.item.address)
@@ -1727,13 +1752,13 @@ Panel {
             // device's label log, which every device and the next training read.
             // Set aside as spam by your provider on the Porch: Not spam alone.
             Button {
-                objectName: "readerSpam"
-                visible: reader.settles || (reader.item !== null && !!reader.item.review)
+                objectName: "act:spam"
+                visible: reader.spamBelow
                 text: reader.sioul.text("ui-spam")
                 onClicked: reader.act("spam")
             }
             Button {
-                objectName: "readerNotSpam"
+                objectName: "act:not-spam"
                 visible: reader.settles || (reader.item !== null && !!reader.item.spam)
                 text: reader.sioul.text("ui-not-spam")
                 onClicked: reader.act("not-spam")

@@ -8,8 +8,10 @@
 // there; a row's Dismiss and Mark read hand its notices to Rust's words at
 // once, the row gone at once, ten seconds to undo, Undo taking the word back
 // and the row back; a row dismissed on another device (the view read again)
-// is gone. What the words are and how they travel is tested in sioul-core
-// (notices.rs). Fiction only. Run by tools/qml-test.sh.
+// is gone; a message's row menu offering each act once, every act it offered
+// before 13 December 2026 still there. What the words are and how they
+// travel is tested in sioul-core (notices.rs). Fiction only. Run by
+// tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -111,6 +113,12 @@ Item {
         function uriOf(kind, key) {
             return ""
         }
+        // Add…'s entries for a message (`work::add_offers`), as sioul_core::adding gives
+        // them for a sender not in your contacts with an attachment; the words made up.
+        readonly property var mailOffers: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
+        function addOffers(source) {
+            return JSON.parse(source).kind === "mail" ? JSON.stringify(mock.mailOffers.map(k => ({ kind: k, uses: "title", words: "add-" + k }))) : "[]"
+        }
         function shareWithheld() {
             return "[]"
         }
@@ -178,6 +186,11 @@ Item {
         }
         function linkFrom(source) {
         }
+        // What "For future mail like this one…" asked: the message's file.
+        property var rules: []
+        function ruleFromMail(key) {
+            fakeWindow.rules = fakeWindow.rules.concat([key])
+        }
         function openSite(site) {
         }
         function askDose(dose) {
@@ -243,6 +256,68 @@ Item {
             if (filed !== null)
                 filed.turned = false
             wait(50)
+        }
+
+        // A message's row menu (⋮, a right click, a long press) offers each act once (13
+        // December 2026): Mark read, Dismiss, "For future mail like this one…" where a rule
+        // sees the message, Add ▸, which makes something new and no rule any more, and Link
+        // to…; every act it offered before is still there. A message no rule sees (held,
+        // or a row that does not say) offers no rule.
+        function rowMenuActs(who) {
+            const row = all(porch, i => i.visible && i.notice !== undefined && i.notice !== null && i.notice.who === who && typeof i.showMenu === "function")[0]
+            verify(row !== undefined, who + "'s row")
+            row.showMenu(null)
+            let first = null
+            tryVerify(() => (first = all(porch.Overlay.overlay, i => i.objectName === "act:dismiss" && i.visible && i.triggered !== undefined)[0] || null) !== null)
+            const menu = first.menu
+            const out = { acts: [], made: [], menu: menu }
+            for (let i = 0; i < menu.count; ++i) {
+                const item = menu.itemAt(i)
+                if (!item || !item.visible || item.triggered === undefined)
+                    continue
+                if (item.subMenu) {
+                    for (let j = 0; j < item.subMenu.count; ++j)
+                        out.made.push(item.subMenu.itemAt(j).objectName)
+                } else {
+                    out.acts.push(item.objectName)
+                }
+            }
+            return out
+        }
+        function test_a_message_s_row_offers_each_act_once() {
+            const seen = root.message(1, "The plan")
+            seen.held = false
+            mock.porch = root.porchWith([seen, root.message(2, "Lunch")], [root.message(3, "A newsletter")])
+            porch.porchText = mock.porch
+            fakeWindow.rules = []
+            wait(50)
+            const got = rowMenuActs("Ana 1")
+            for (const name of got.acts)
+                verify(["act:read", "act:dismiss", "act:rule", "act:link"].indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(got.acts))
+            for (const name of got.made)
+                verify(/^add:/.test(name), "Add ▸ holds " + name)
+            const every = got.acts.concat(got.made)
+            const once = {}
+            for (const name of every) {
+                verify(once[name] === undefined, name + " twice: " + JSON.stringify(every))
+                once[name] = true
+            }
+            // Every act of the row's menu at 3ffa0737, by its words then, and the act that does it now.
+            for (const was of [["Mark read", "act:read"], ["Dismiss", "act:dismiss"], ["Make a rule from this…", "act:rule"],
+                               ["Add ▸ A rule for mail like this one", "act:rule"], ["Add ▸ A task", "add:task"], ["Add ▸ A payment", "add:movement"], ["Link to…", "act:link"]])
+                verify(every.indexOf(was[1]) >= 0, was[0] + " is still there, as " + was[1])
+            const rule = all(porch.Overlay.overlay, i => i.objectName === "act:rule" && i.visible)[0]
+            compare(rule.text, "mail-rule-like-this")
+            rule.triggered()
+            compare(fakeWindow.rules, [seen.key])
+            if (got.menu.visible)
+                got.menu.close()
+            tryVerify(() => !got.menu.visible)
+            // A message whose row does not say a rule sees it: no rule.
+            const held = rowMenuActs("Ana 2")
+            verify(held.acts.indexOf("act:rule") < 0 && held.made.indexOf("add:rule") < 0, "no rule: " + JSON.stringify(held))
+            held.menu.close()
+            tryVerify(() => !held.menu.visible)
         }
 
         // A section folds and unfolds by its title, and this device keeps it.

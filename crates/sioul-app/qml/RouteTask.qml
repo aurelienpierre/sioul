@@ -9,7 +9,9 @@
 // a message gets, its list, the date asked in business days, required and
 // filled with 3, the first estimate), and the supplies it will use. Opened
 // from a route's switch "Make a task of each message" and its Change…, and
-// from a message's ⋮ ▸ "Make a task of mail like this…" (main.qml). Saved,
+// from a message's ⋮ ▸ "Make a task of mail like this…" (main.qml), until
+// both became rules (docs/rules.md, part 10; 13 December 2026: a message's
+// "For future mail like this one…" opens the rule's editor). Saved,
 // when mail already here is like it: "Also for the 12 messages already
 // here", once, never by itself. The projects', the lists' and the supplies'
 // names and the subject are outside words, drawn plain.

@@ -14,7 +14,8 @@
 // one message, each copy at once; the rows by pages of sixty; on a phone
 // (part 5), two lines a row within their objects, a long press, Select,
 // Back, the other folders asked for, the filter in the folders' sheet within
-// 412 points. Run by tools/qml-test.sh.
+// 412 points; a row's menu offering each act once, every act it offered
+// before 13 December 2026 still there. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -147,6 +148,16 @@ Item {
         property var mailboxAsked: []
         function copyText(words) {
             mock.copied = mock.copied.concat([words])
+            return true
+        }
+        // Add…'s entries for a message (`work::add_offers`), as sioul_core::adding gives
+        // them for a sender not in your contacts with an attachment; the words made up.
+        readonly property var mailOffers: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
+        function addOffers(source) {
+            return JSON.parse(source).kind === "mail" ? JSON.stringify(mock.mailOffers.map(k => ({ kind: k, uses: "title", words: "add-" + k }))) : "[]"
+        }
+        // Whether a rule can start from a message (`wiring::offered`): asked as a row's menu opens.
+        function ruleOffered(key) {
             return true
         }
         // Rows added to the stand-in's, for the pages and the objects.
@@ -317,6 +328,11 @@ Item {
         function linkFrom(source) {
         }
         function openDraft(id) {
+        }
+        // What "For future mail like this one…" asked: the message's file.
+        property var rules: []
+        function ruleFromMail(key) {
+            fakeWindow.rules = fakeWindow.rules.concat([key])
         }
     }
 
@@ -517,7 +533,7 @@ Item {
             page.clickRow(0, page.listItems[0].key, 0)
             tryVerify(() => find(page, "mailReader") !== null && find(page, "mailReader").item !== null)
             const reader = find(page, "mailReader")
-            tryVerify(() => find(reader, "readerSpam") !== null && find(reader, "readerSpam").visible && find(reader, "readerNotSpam").visible)
+            tryVerify(() => find(reader, "act:spam") !== null && find(reader, "act:spam").visible && find(reader, "act:not-spam").visible)
             page.back()
             // A row not flagged: no word to settle, Junk in its menu.
             find(page, "chip:all").clicked()
@@ -735,6 +751,76 @@ Item {
             subject.copy(subject.copied)
             compare(mock.copied[1], "Quote for the cooperative")
             page.back()
+        }
+
+        // A row's menu offers each act once (13 December 2026): what acts on the message, then
+        // "For future mail like this one…" (the rule's editor, filled from it), then Add ▸,
+        // which makes something new (a payment among them, no longer beside it), and Link
+        // to…; every act it offered before is still there; by a right click on a computer, a
+        // long press on a phone.
+        function test_a_row_s_menu_offers_each_act_once_data() {
+            return [{ tag: "computer", compact: false }, { tag: "phone", compact: true }]
+        }
+        function test_a_row_s_menu_offers_each_act_once(data) {
+            fakeWindow.compact = data.compact
+            fakeWindow.rules = []
+            const page = made()
+            if (data.compact) {
+                page.width = 412
+                page.height = 891
+            }
+            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
+            const row = rowItem(page, "Quote for the cooperative")
+            if (data.compact)
+                row.pressAndHold()
+            else
+                mouseClick(row, 120, row.height / 2, Qt.RightButton)
+            let first = null
+            tryVerify(() => (first = all(page.Overlay.overlay, i => i.objectName === "act:read" && i.visible && i.triggered !== undefined)[0] || null) !== null)
+            const menu = first.menu
+            // Its entries by their acts, Add ▸'s apart.
+            const acts = []
+            const added = []
+            for (let i = 0; i < menu.count; ++i) {
+                const item = menu.itemAt(i)
+                if (!item || !item.visible || item.triggered === undefined)
+                    continue
+                if (item.subMenu) {
+                    for (let j = 0; j < item.subMenu.count; ++j)
+                        added.push(item.subMenu.itemAt(j).objectName)
+                } else {
+                    acts.push(item.objectName)
+                }
+            }
+            const may = ["act:select", "act:reply", "act:forward", "act:copy-sender", "act:read", "act:flag", "act:topic", "act:archive", "act:trash", "act:junk",
+                         "act:spam", "act:not-spam", "act:move", "act:rule", "act:link"]
+            for (const name of acts)
+                verify(may.indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(acts))
+            for (const name of added)
+                verify(/^add:/.test(name), "Add ▸ holds " + name)
+            const every = acts.concat(added)
+            const seen = {}
+            for (const name of every) {
+                verify(seen[name] === undefined, name + " twice: " + JSON.stringify(every))
+                seen[name] = true
+            }
+            // Every act of the row's menu at 3ffa0737, by its words then, and the act that does it now.
+            const before = [["Select", "act:select"], ["Reply", "act:reply"], ["Forward", "act:forward"], ["Copy the sender's address", "act:copy-sender"],
+                            ["Mark read", "act:read"], ["Flag", "act:flag"], ["Topic…", "act:topic"], ["Archive", "act:archive"], ["Trash", "act:trash"],
+                            ["Junk", "act:junk"], ["Move to…", "act:move"], ["A payment…", "add:movement"], ["Add ▸ A task", "add:task"],
+                            ["Add ▸ A rule for mail like this one", "act:rule"], ["Link to…", "act:link"]]
+            for (const was of before)
+                verify(every.indexOf(was[1]) >= 0, was[0] + " is still there, as " + was[1])
+            // "For future mail like this one…": the rule's editor, filled from this message.
+            const rule = all(page.Overlay.overlay, i => i.objectName === "act:rule" && i.visible)[0]
+            compare(rule.text, "mail-rule-like-this")
+            rule.triggered()
+            const quote = page.listItems.find(r => r.subject === "Quote for the cooperative")
+            compare(fakeWindow.rules, [quote.key])
+            if (menu.visible)
+                menu.close()
+            tryVerify(() => !menu.visible)
+            fakeWindow.compact = false
         }
 
         // The quick search, typed, asks Rust across every address after a pause.
