@@ -1300,13 +1300,15 @@ pub fn give_back_mail_rules(path: &Path, taken: &[(String, String)]) -> Result<u
             let parsed: DocumentMut = one.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
             let Some(mut table) = parsed.get("mail_rule").and_then(Item::as_array_of_tables).and_then(|t| t.get(0)).cloned() else { continue };
             let id = id_of(&table);
-            if let Some(there) = rules.iter_mut().find(|t| !id.is_empty() && id_of(t) == id) {
-                there["stays"] = value(true);
-            } else {
-                table["stays"] = value(true);
-                // Placed after the file's last mail rule, not where it stood in its own text.
-                table.set_position(None);
-                rules.push(table);
+            let there = rules.iter().position(|t| !id.is_empty() && id_of(t) == id);
+            match there.and_then(|at| rules.get_mut(at)) {
+                Some(there) => there["stays"] = value(true),
+                None => {
+                    table["stays"] = value(true);
+                    // Placed after the file's last mail rule, not where it stood in its own text.
+                    table.set_position(None);
+                    rules.push(table);
+                }
             }
             given += 1;
         }
