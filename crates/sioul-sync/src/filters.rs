@@ -44,6 +44,7 @@ use crate::files::Probe as _;
 use crate::SyncError;
 use crate::imap::{self, COMMAND, Imap, Server};
 use crate::mailbox;
+use crate::replymark::{Mark, Marking, Place};
 use async_imap::types::Flag;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -257,7 +258,8 @@ pub fn after_fetch(config: &Config, account: &Account, password: &str, new: &[Pa
 fn after_acts(account: &Account, password: &str, done: Done, sharing: &Sharing) -> Done {
     let at = jiff::Timestamp::now();
     let send = |outgoing: &sioul_core::compose::Outgoing| crate::send::send_built(&sioul_core::config::default_path(), account, password, outgoing, &mut None);
-    let (done, lines, owed) = replies_and_acts(account, done, at, sharing.defers(), send);
+    let mark = |marking: &Marking| crate::replymark::mark(account, password, marking);
+    let (done, lines, owed) = replies_and_acts(account, done, at, sharing.defers(), send, mark);
     Owed::add(&Owed::path(), owed);
     record(&lines);
     done
@@ -274,29 +276,65 @@ fn record(lines: &[sioul_core::wiring::acts::Act]) {
     }
 }
 
+/// What became of one automatic reply (`send_reply`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Went {
+    Sent,
+    /// Not sent, and said (`Done::replies_failed`).
+    Failed,
+    /// Not sent: its message carried the mark of a reply already (`replymark`).
+    Elsewhere,
+}
+
 /// One automatic reply sent from `account` at `at` (`compose::automatic_reply`),
-/// counted in `done`: whether it went. A reply sent whose copy could not be
-/// filed in Sent was sent.
-fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> bool {
+/// counted in `done`. Its message (`marking`) is marked on the server first
+/// (`mark`, `replymark::mark`): found marked, another device answered it,
+/// and nothing goes; the server not reached, nothing goes either, said as a
+/// failure (a reply lost, never sent twice); not found, it goes on the
+/// logbook's word. A reply that cannot be written is never marked. A reply
+/// sent whose copy could not be filed in Sent was sent.
+fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, marking: &Marking, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>, mark: &mut impl FnMut(&Marking) -> Mark) -> Went {
     let from_name = sioul_core::persons::from_name(account.name.as_deref(), &sioul_core::persons::here());
     let from_address = account.address.clone().unwrap_or_default();
-    let result = if from_address.is_empty() {
+    let written = if from_address.is_empty() {
         Err(SyncError::BadAddress)
     } else {
-        sioul_core::compose::automatic_reply((&from_name, &from_address), &reply.to, &reply.subject, &reply.text, reply.in_reply_to.as_deref(), &reply.references, at.as_second()).map_err(SyncError::Message).and_then(|o| send(&o))
+        sioul_core::compose::automatic_reply((&from_name, &from_address), &reply.to, &reply.subject, &reply.text, reply.in_reply_to.as_deref(), &reply.references, at.as_second()).map_err(SyncError::Message)
     };
-    match result {
+    let outgoing = match written {
+        Ok(outgoing) => outgoing,
+        Err(e) => return reply_failed(account, done, e),
+    };
+    match mark(marking) {
+        Mark::Taken => return Went::Elsewhere,
+        Mark::Failed(e) => return reply_failed(account, done, e),
+        Mark::Won | Mark::Missing | Mark::Unkept => {}
+    }
+    match send(&outgoing) {
         Ok(()) | Err(SyncError::NotFiled(_)) => {
             done.replies += 1;
-            true
+            Went::Sent
         }
-        Err(e) => {
-            eprintln!("sioul: automatic reply: {}: {e:?}", account.id);
-            done.replies_failed += 1;
-            done.reply_error.get_or_insert(e);
-            false
-        }
+        Err(e) => reply_failed(account, done, e),
     }
+}
+
+/// An automatic reply that did not go, counted in `done` with its first reason.
+fn reply_failed(account: &Account, done: &mut Done, e: SyncError) -> Went {
+    eprintln!("sioul: automatic reply: {}: {e:?}", account.id);
+    done.replies_failed += 1;
+    done.reply_error.get_or_insert(e);
+    Went::Failed
+}
+
+/// Where a job's message is on the server once the run acted: where a rule
+/// moved it (`Done::moved`, its place there when the server said), else in
+/// the inbox at the place it was fetched from.
+fn place_of(job: &Job, moved: &[(PathBuf, String, Option<ImapOrigin>)]) -> Option<Place> {
+    if let Some((_, folder, at)) = moved.iter().find(|(file, _, _)| *file == job.file) {
+        return Some(Place { folder: folder.clone(), validity: at.map_or(0, |o| o.validity), uid: at.map_or(0, |o| o.uid) });
+    }
+    maildir::origin_of(&job.file).map(|o| Place { folder: "INBOX".to_string(), validity: o.validity, uid: o.uid })
 }
 
 /// `after_acts` with its sending given (`send`): the replies sent, counted,
@@ -305,8 +343,12 @@ fn send_reply(account: &Account, reply: &sioul_core::rules::Reply, at: jiff::Tim
 /// claim is acknowledged (`owed_replies`); its line is written now, as owed
 /// (`acts::OWED`): every device, an older one too, then knows this message
 /// is answered and this sender owed a reply, and never answers either
-/// itself; how it ended is written when it does.
-fn replies_and_acts(account: &Account, mut done: Done, at: jiff::Timestamp, defer: bool, mut send: impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> (Done, Vec<sioul_core::wiring::acts::Act>, Vec<OwedReply>) {
+/// itself; how it ended is written when it does. Each reply carries where
+/// its message is (`place_of`), for the mark before it goes (`mark`). One
+/// sent at once whose message another device marked already is written as
+/// answered there (`acts::ELSEWHERE`, `wrote` on: this sender was answered,
+/// and the rule's history leaves the line to the device that sent it).
+fn replies_and_acts(account: &Account, mut done: Done, at: jiff::Timestamp, defer: bool, mut send: impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>, mut mark: impl FnMut(&Marking) -> Mark) -> (Done, Vec<sioul_core::wiring::acts::Act>, Vec<OwedReply>) {
     let mut lines = Vec::new();
     let mut owed = Vec::new();
     let acted = std::mem::take(&mut done.acted);
@@ -314,14 +356,17 @@ fn replies_and_acts(account: &Account, mut done: Done, at: jiff::Timestamp, defe
         if job.plan.rules.is_empty() {
             continue;
         }
+        let place = place_of(job, &done.moved);
         match &job.plan.reply {
             Some(reply) if defer => {
-                owed.push(OwedReply::of(&account.id, &job.plan.object, reply, at.as_second()));
+                owed.push(OwedReply::of(&account.id, &job.plan.object, reply, place, at.as_second()));
                 lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), true).into_iter().map(|line| if line.act == fetch::REPLY { sioul_core::wiring::acts::Act { owed: acts::OWED.to_string(), ..line } } else { line }));
             }
             Some(reply) => {
-                let sent = send_reply(account, reply, at, &mut done, &mut send);
-                lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), sent));
+                let marking = Marking { place, message_id: reply.in_reply_to.clone() };
+                let went = send_reply(account, reply, &marking, at, &mut done, &mut send, &mut mark);
+                let elsewhere = |line: sioul_core::wiring::acts::Act| if went == Went::Elsewhere && line.act == fetch::REPLY { sioul_core::wiring::acts::Act { owed: acts::ELSEWHERE.to_string(), ..line } } else { line };
+                lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), went != Went::Failed).into_iter().map(elsewhere));
             }
             None => lines.extend(fetch::acts_of(&job.plan, at.as_millisecond(), false)),
         }
@@ -383,7 +428,8 @@ fn owed_replies(config: &Config, account: &Account, password: &str, mut done: Do
     let acts = acts::Acts::read(&acts::folder());
     let at = jiff::Timestamp::now();
     let mut send = |outgoing: &sioul_core::compose::Outgoing| crate::send::send_built(&sioul_core::config::default_path(), account, password, outgoing, &mut None);
-    let lines = settle_owed(&path, account, &OwedHere { served: &served, rules: &rules, acts: &acts }, sharing, at, &mut done, &mut send);
+    let mut mark = |marking: &Marking| crate::replymark::mark(account, password, marking);
+    let lines = settle_owed(&path, account, &OwedHere { served: &served, rules: &rules, acts: &acts }, sharing, at, &mut done, &mut send, &mut mark);
     record(&lines);
     done
 }
@@ -425,9 +471,12 @@ fn replied(acts: &acts::Acts, sender: &str, since_ms: i64) -> bool {
 ///   given up;
 /// - sharing off, those of `account` all; its key not read, none.
 ///
-/// Then each is sent (`send`), out of the lock, and the lines saying how
-/// each ended returned for the record of acts.
-fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharing, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>) -> Vec<sioul_core::wiring::acts::Act> {
+/// Then each is sent (`send`), out of the lock, its message marked on the
+/// server first (`mark`: found marked, another device answered it, and it
+/// ends as `acts::ELSEWHERE`), and the lines saying how each ended returned
+/// for the record of acts.
+#[allow(clippy::too_many_arguments)]
+fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharing, at: jiff::Timestamp, done: &mut Done, send: &mut impl FnMut(&sioul_core::compose::Outgoing) -> Result<(), SyncError>, mark: &mut impl FnMut(&Marking) -> Mark) -> Vec<sioul_core::wiring::acts::Act> {
     use crate::claims::Standing;
     let now = at.as_second();
     let now_ms = at.as_millisecond();
@@ -522,8 +571,12 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
     done.replies_lost += lost;
     for owed in due {
         let (_, reply) = owed.plan();
-        let sent = send_reply(account, &reply, at, done, &mut *send);
-        lines.extend(owed.ended(now_ms, if sent { acts::SENT } else { acts::FAILED }));
+        let how = match send_reply(account, &reply, &owed.marking(), at, done, &mut *send, &mut *mark) {
+            Went::Sent => acts::SENT,
+            Went::Failed => acts::FAILED,
+            Went::Elsewhere => acts::ELSEWHERE,
+        };
+        lines.extend(owed.ended(now_ms, how));
     }
     lines
 }
@@ -566,10 +619,17 @@ struct OwedReply {
     /// planned; not for one taken over from another device.
     #[serde(default)]
     line: bool,
+    /// Where its message was on the server after the fetch's acts, for the
+    /// mark before it goes (`replymark`). It travels with the work sealed in
+    /// the logbook, so that a device taking it over marks the same message.
+    /// None from a device before 13 December 2026, which an older one
+    /// ignores too: the message is then looked for by its Message-ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    place: Option<Place>,
 }
 
 impl OwedReply {
-    fn of(account: &str, object: &str, reply: &sioul_core::rules::Reply, since: i64) -> OwedReply {
+    fn of(account: &str, object: &str, reply: &sioul_core::rules::Reply, place: Option<Place>, since: i64) -> OwedReply {
         OwedReply {
             account: account.to_string(),
             rule: reply.rule.clone(),
@@ -582,7 +642,13 @@ impl OwedReply {
             references: reply.references.clone(),
             since,
             line: true,
+            place,
         }
+    }
+
+    /// Its message, as its mark looks for it (`replymark`).
+    fn marking(&self) -> Marking {
+        Marking { place: self.place.clone(), message_id: self.in_reply_to.clone() }
     }
 
     /// The lines saying how it ended (`acts::SENT`, `FAILED`, `GIVEN_UP`,
@@ -877,7 +943,10 @@ async fn run_in(session: &mut Imap, account: &Account, placed: Vec<(ImapOrigin, 
 /// marked and left (`Found::Stuck`), their mark taken off first; then
 /// marked, each only if nothing changed it since its flags were read
 /// (CONDSTORE), else all at once.
-async fn claimed(session: &mut Imap, jobs: Vec<(u32, Job)>, marks: bool, condstore: bool, done: &mut Done) -> Result<Vec<(u32, Job)>, SyncError> {
+pub(crate) async fn claimed<T>(session: &mut async_imap::Session<T>, jobs: Vec<(u32, Job)>, marks: bool, condstore: bool, done: &mut Done) -> Result<Vec<(u32, Job)>, SyncError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let uids: BTreeSet<u32> = jobs.iter().map(|(uid, _)| *uid).collect();
     // Each message's flags now: read, marked, and its mod-sequence where the server counts changes.
     let mut now: BTreeMap<u32, (bool, bool, Option<u64>)> = BTreeMap::new();
@@ -912,8 +981,8 @@ async fn claimed(session: &mut Imap, jobs: Vec<(u32, Job)>, marks: bool, condsto
     for (uid, job, modseq) in left {
         let unmark = format!("-FLAGS.SILENT ({})", rules::FILTERED);
         match modseq.filter(|_| condstore) {
-            Some(modseq) => match stored(session, &uid.to_string(), &format!("(UNCHANGEDSINCE {modseq}) {unmark}")).await?.get(&uid) {
-                Some(after) => free.push((uid, job, *after)),
+            Some(modseq) => match mailbox::store_if_unchanged(session, uid, modseq, &unmark).await? {
+                Some(after) => free.push((uid, job, after)),
                 None => done.elsewhere.push(job),
             },
             None => {
@@ -930,10 +999,10 @@ async fn claimed(session: &mut Imap, jobs: Vec<(u32, Job)>, marks: bool, condsto
     for (uid, job, modseq) in free {
         match modseq.filter(|_| condstore) {
             Some(modseq) => {
-                // Only the messages it changed come back, with their new mod-sequence (RFC 7162 §3.1.3).
-                let echoed = stored(session, &uid.to_string(), &format!("(UNCHANGEDSINCE {modseq}) +FLAGS.SILENT ({})", rules::FILTERED)).await?;
-                // Changed meanwhile: another device's mark, most likely; looked at again.
-                if echoed.contains_key(&uid) { mine.push((uid, job)) } else { done.elsewhere.push(job) }
+                // Made, as its tagged answer says (never an untagged FETCH alone, `mailbox::store_if_unchanged`);
+                // changed meanwhile: another device's mark, most likely; looked at again.
+                let made = mailbox::store_if_unchanged(session, uid, modseq, &format!("+FLAGS.SILENT ({})", rules::FILTERED)).await?;
+                if made.is_some() { mine.push((uid, job)) } else { done.elsewhere.push(job) }
             }
             None => plain.push((uid, job)),
         }
@@ -944,20 +1013,6 @@ async fn claimed(session: &mut Imap, jobs: Vec<(u32, Job)>, marks: bool, condsto
         mine.extend(plain);
     }
     Ok(mine)
-}
-
-/// A STORE, and the messages the server says it changed, by UID, each with
-/// its new mod-sequence when the server counts changes (RFC 7162 §3.1.3).
-async fn stored(session: &mut Imap, uid: &str, query: &str) -> Result<BTreeMap<u32, Option<u64>>, SyncError> {
-    let mut answers = imap::within(COMMAND, session.uid_store(uid, query)).await?.map_err(imap::server)?;
-    let mut echoed = BTreeMap::new();
-    while let Some(answer) = answers.next().await {
-        let answer = answer.map_err(imap::server)?;
-        if let Some(uid) = answer.uid {
-            echoed.insert(uid, answer.modseq);
-        }
-    }
-    Ok(echoed)
 }
 
 /// What a device may do with a message it is to filter, by its flags on the server now.
@@ -1484,20 +1539,27 @@ mod tests {
         let at = jiff::Timestamp::from_second(1_800_000_000).unwrap();
         // Sent.
         let mut sent = Vec::new();
-        let (done, lines, _) = replies_and_acts(&account, Done { acted: acted.clone(), ..Done::default() }, at, false, |o| {
-            sent.push(o.recipients.clone());
-            Ok(())
-        });
+        let (done, lines, _) = replies_and_acts(
+            &account,
+            Done { acted: acted.clone(), ..Done::default() },
+            at,
+            false,
+            |o| {
+                sent.push(o.recipients.clone());
+                Ok(())
+            },
+            |_| Mark::Won,
+        );
         assert_eq!(sent, [vec!["friend@friend.example".to_string()]], "one reply, for the job that asked it");
         assert_eq!((done.replies, done.replies_failed), (1, 0));
         assert_eq!(lines.len(), 3, "a job no rule took writes nothing");
         assert!(lines.iter().find(|l| l.act == REPLY).is_some_and(|l| l.wrote && l.refused.is_empty()));
         // Sent, its copy not filed in Sent: sent all the same, never sent again.
-        let (done, lines, _) = replies_and_acts(&account, Done { acted: acted.clone(), ..Done::default() }, at, false, |_| Err(SyncError::NotFiled("x".into())));
+        let (done, lines, _) = replies_and_acts(&account, Done { acted: acted.clone(), ..Done::default() }, at, false, |_| Err(SyncError::NotFiled("x".into())), |_| Mark::Won);
         assert_eq!((done.replies, done.replies_failed), (1, 0));
         assert!(lines.iter().find(|l| l.act == REPLY).is_some_and(|l| l.wrote));
         // Refused by the sending server: counted, its reason kept, written down as failed.
-        let (done, lines, _) = replies_and_acts(&account, Done { acted: acted.clone(), ..Done::default() }, at, false, |_| Err(SyncError::Refused("limit".into())));
+        let (done, lines, _) = replies_and_acts(&account, Done { acted: acted.clone(), ..Done::default() }, at, false, |_| Err(SyncError::Refused("limit".into())), |_| Mark::Won);
         assert_eq!((done.replies, done.replies_failed), (0, 1));
         assert_eq!(done.reply_error, Some(SyncError::Refused("limit".into())));
         let failed = lines.iter().find(|l| l.act == REPLY).unwrap();
@@ -1506,8 +1568,40 @@ mod tests {
         // An account without an address sends nothing, and says so.
         let mut nameless = account.clone();
         nameless.address = None;
-        let (done, _, _) = replies_and_acts(&nameless, Done { acted, ..Done::default() }, at, false, |_| panic!("nothing sent"));
+        let (done, _, _) = replies_and_acts(&nameless, Done { acted: acted.clone(), ..Done::default() }, at, false, |_| panic!("nothing sent"), |_| panic!("a reply that cannot be written leaves no mark"));
         assert_eq!(done.reply_error, Some(SyncError::BadAddress));
+        // Its message marked on the server before it goes (`replymark`), as the server keeps it: its Message-ID looked for.
+        let mut asked = Vec::new();
+        let mut sent = 0;
+        let (done, _, _) = replies_and_acts(
+            &account,
+            Done { acted: acted.clone(), ..Done::default() },
+            at,
+            false,
+            |_| {
+                sent += 1;
+                Ok(())
+            },
+            |marking: &Marking| {
+                asked.push(marking.clone());
+                Mark::Missing
+            },
+        );
+        assert_eq!((sent, done.replies), (1, 1), "not found on the server: it goes on the logbook's word");
+        assert_eq!(asked, [Marking { place: None, message_id: Some("<m1@friend.example>".into()) }], "the message, once");
+        // Marked already: another device answered it. Nothing goes, nothing failed; this sender counts as answered here.
+        let (done, lines, _) = replies_and_acts(&account, Done { acted: acted.clone(), ..Done::default() }, at, false, |_| panic!("never twice"), |_| Mark::Taken);
+        assert_eq!((done.replies, done.replies_failed), (0, 0));
+        let answered = lines.iter().find(|l| l.act == REPLY).unwrap();
+        assert!(answered.wrote && answered.owed == acts::ELSEWHERE, "{answered:?}");
+        let record = acts::Acts::of(lines.clone());
+        assert!(record.lately("away", 5).is_empty(), "the device that sent it says it in the history");
+        assert_eq!(lines.iter().filter(|l| l.wrote).count(), 3, "the flags written down all the same");
+        // The server not reached: nothing goes, said as a failure (lost, never sent twice).
+        let (done, lines, _) = replies_and_acts(&account, Done { acted, ..Done::default() }, at, false, |_| panic!("not without its mark"), |_| Mark::Failed(SyncError::Network("no answer within 60 s".into())));
+        assert_eq!((done.replies, done.replies_failed), (0, 1));
+        assert_eq!(done.reply_error, Some(SyncError::Network("no answer within 60 s".into())));
+        assert!(lines.iter().find(|l| l.act == REPLY).is_some_and(|l| !l.wrote));
     }
 
     /// Two messages of one sender while an away rule is on, fetched two
@@ -1542,7 +1636,7 @@ mod tests {
             walk.carry(SERVER_PHONE, DESK);
             for (id, fetched, every, offset) in [(DESK, 0, desk_every, 0), (PHONE, 2, 15, 2)] {
                 if m == fetched {
-                    let (done, lines, owed) = replies_and_acts(&account, Done { acted: vec![walk.job(fetched as usize)], ..Done::default() }, at, true, |_| panic!("nothing sent at the fetch"));
+                    let (done, lines, owed) = replies_and_acts(&account, Done { acted: vec![walk.job(fetched as usize)], ..Done::default() }, at, true, |_| panic!("nothing sent at the fetch"), |_| Mark::Won);
                     assert_eq!(done.replies, 0);
                     let reply = lines.iter().find(|l| l.act == REPLY).unwrap();
                     assert!(reply.wrote && reply.owed == acts::OWED, "{lines:?}");
@@ -1568,7 +1662,7 @@ mod tests {
                     sent += 1;
                     Ok(())
                 };
-                let lines = settle_owed(&walk.owed(id), &account, &walk.here(&acts), &walk.sharing(id, every), at, &mut done, &mut send);
+                let lines = settle_owed(&walk.owed(id), &account, &walk.here(&acts), &walk.sharing(id, every), at, &mut done, &mut send, &mut |_: &Marking| Mark::Won);
                 record.extend(lines.into_iter().map(|l| sioul_core::wiring::acts::Act { device: id.into(), ..l }));
                 if id == PHONE {
                     walk.carry(PHONE, SERVER_PHONE);
@@ -1600,7 +1694,7 @@ mod tests {
         let t0 = 1_800_000_000;
         let none = acts::Acts::default();
         let at = |m: i64| jiff::Timestamp::from_second(t0 + m * 60).unwrap();
-        let owed = |n: usize, since: i64| OwedReply::of("home", &format!("mid:m{n}@friend.example#arrives-home"), &walk.reply(n), since);
+        let owed = |n: usize, since: i64| OwedReply::of("home", &format!("mid:m{n}@friend.example#arrives-home"), &walk.reply(n), None, since);
         // The phone at its step: owed, claimed; then gone.
         Owed::add(&walk.owed(PHONE), vec![owed(0, t0)]);
         let mut sent = 0;
@@ -1608,7 +1702,7 @@ mod tests {
         {
             let mut done = Done::default();
             let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> { panic!("not before the desk answered") };
-            settle_owed(&walk.owed(PHONE), &account, &walk.here(&none), &walk.sharing(PHONE, 15), at(0), &mut done, &mut send);
+            settle_owed(&walk.owed(PHONE), &account, &walk.here(&none), &walk.sharing(PHONE, 15), at(0), &mut done, &mut send, &mut |_: &Marking| Mark::Won);
         }
         walk.carry(PHONE, SERVER_PHONE);
         for m in 1..120_i64 {
@@ -1622,7 +1716,7 @@ mod tests {
                 sent += 1;
                 Ok(())
             };
-            desk_lines.extend(settle_owed(&walk.owed(DESK), &account, &walk.here(&none), &walk.sharing(DESK, 5), at(m), &mut done, &mut send));
+            desk_lines.extend(settle_owed(&walk.owed(DESK), &account, &walk.here(&none), &walk.sharing(DESK, 5), at(m), &mut done, &mut send, &mut |_: &Marking| Mark::Won));
             if sent > 0 {
                 assert!(m * 60 >= crate::claims::lapse(15 * 60), "never before the phone's claim lapsed (minute {m})");
                 break;
@@ -1638,7 +1732,7 @@ mod tests {
             let served: BTreeSet<String> = served.into_iter().map(String::from).collect();
             let rules: BTreeMap<String, i64> = rules.into_iter().map(|(r, d)| (r.to_string(), d)).collect();
             let mut done = Done::default();
-            let lines = settle_owed(&path, &account, &OwedHere { served: &served, rules: &rules, acts: &none }, &Sharing::Alone, at(0), &mut done, &mut send);
+            let lines = settle_owed(&path, &account, &OwedHere { served: &served, rules: &rules, acts: &none }, &Sharing::Alone, at(0), &mut done, &mut send, &mut |_: &Marking| Mark::Won);
             let how = if case == "off" { acts::ELSEWHERE } else { acts::GIVEN_UP };
             assert_eq!(done.replies_lost, usize::from(case != "off"), "{case}");
             assert!(lines.len() == 1 && lines[0].owed == how && lines[0].act.is_empty(), "{case}: {lines:?}");
@@ -1649,24 +1743,24 @@ mod tests {
         let laptop = base.join("laptop").join("replies.toml");
         Owed::add(&laptop, vec![owed(4, t0 - 60)]);
         let mut done = Done::default();
-        let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send);
+        let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send, &mut |_: &Marking| Mark::Won);
         assert!(lines.len() == 1 && lines[0].owed == acts::ELSEWHERE && done.replies_lost == 0 && !laptop.exists(), "{lines:?}");
         // Asleep past a day, that sender answered meanwhile: nothing was lost, nothing is said.
         Owed::add(&laptop, vec![owed(4, t0 - OWED_FOR - 3600)]);
         let mut done = Done::default();
-        let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send);
+        let lines = settle_owed(&laptop, &account, &walk.here(&answered), &walk.sharing("laptop", 5), at(0), &mut done, &mut send, &mut |_: &Marking| Mark::Won);
         assert!(lines.len() == 1 && lines[0].owed == acts::ELSEWHERE && done.replies_lost == 0, "{lines:?}");
         // The key not read: it waits. Sharing off: it goes at once.
         let waits = base.join("waits").join("replies.toml");
         Owed::add(&waits, vec![owed(5, t0)]);
-        assert!(settle_owed(&waits, &account, &walk.here(&none), &Sharing::Unread, at(0), &mut done, &mut send).is_empty());
+        assert!(settle_owed(&waits, &account, &walk.here(&none), &Sharing::Unread, at(0), &mut done, &mut send, &mut |_: &Marking| Mark::Won).is_empty());
         assert!(waits.exists());
         let mut sent = 0;
         let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
             sent += 1;
             Ok(())
         };
-        let lines = settle_owed(&waits, &account, &walk.here(&none), &Sharing::Alone, at(0), &mut done, &mut send);
+        let lines = settle_owed(&waits, &account, &walk.here(&none), &Sharing::Alone, at(0), &mut done, &mut send, &mut |_: &Marking| Mark::Won);
         assert_eq!(sent, 1);
         assert!(lines.len() == 1 && lines[0].owed == acts::SENT, "{lines:?}");
         let _ = std::fs::remove_dir_all(&base);
@@ -1687,7 +1781,7 @@ mod tests {
         let mut record: Vec<sioul_core::wiring::acts::Act> = Vec::new();
         let mut sent = Vec::new();
         for (n, day) in [(0, t0), (1, t0 + 86_400 + 20 * 60)] {
-            let reply = OwedReply::of("home", &format!("mid:m{n}@friend.example#arrives-home"), &walk.reply(n), day);
+            let reply = OwedReply::of("home", &format!("mid:m{n}@friend.example#arrives-home"), &walk.reply(n), None, day);
             // Its line at the fetch, as owed (`replies_and_acts`).
             record.push(sioul_core::wiring::acts::Act { at: day * 1000, rule: "away".into(), object: reply.object.clone(), act: REPLY.into(), result: reply.sender_key.clone(), wrote: true, depth: 1, owed: acts::OWED.into(), device: DESK.into(), ..Default::default() });
             Owed::add(&walk.owed(DESK), vec![reply]);
@@ -1699,7 +1793,7 @@ mod tests {
                     sent.push((n, m));
                     Ok(())
                 };
-                let lines = settle_owed(&walk.owed(DESK), &account, &OwedHere { served: &walk.served, rules: &rules, acts: &acts }, &walk.sharing(DESK, 5), jiff::Timestamp::from_second(now).unwrap(), &mut done, &mut send);
+                let lines = settle_owed(&walk.owed(DESK), &account, &OwedHere { served: &walk.served, rules: &rules, acts: &acts }, &walk.sharing(DESK, 5), jiff::Timestamp::from_second(now).unwrap(), &mut done, &mut send, &mut |_: &Marking| Mark::Won);
                 assert_eq!(done.replies_lost, 0);
                 assert!(lines.iter().all(|l| l.owed == acts::SENT), "day {n}, minute {m}: {lines:?}");
                 record.extend(lines.into_iter().map(|l| sioul_core::wiring::acts::Act { device: DESK.into(), ..l }));
@@ -1724,8 +1818,153 @@ mod tests {
         assert!(!due_in(&waiting, &owed, &account, false, || panic!("the key is not asked for"), now));
         assert!(!due_in(&waiting, &owed, &account, true, || false, now), "its key not read: it has nothing to say");
         assert!(due_in(&waiting, &owed, &account, true, || true, now), "no mail, nothing owed: its word all the same");
-        Owed::add(&owed, vec![OwedReply::of("home", "mid:m0@friend.example#arrives-home", &walk.reply(0), now)]);
+        Owed::add(&owed, vec![OwedReply::of("home", "mid:m0@friend.example#arrives-home", &walk.reply(0), None, now)]);
         assert!(due_in(&waiting, &owed, &account, false, || false, now), "a reply owed here");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// N5 of the filter claims' review (TODO of 12 December 2026, item 4):
+    /// the phone owes a reply, claims its sender, hears the desk's
+    /// acknowledgement and sends; its page saying "done" never reaches the
+    /// sharing's folder (the folder's server down for it, its mail up), nor
+    /// does its record of acts. The desk, its away rule on, sees the phone
+    /// fall silent, takes the reply over from the phone's last page once its
+    /// claim lapsed, and comes to send it: the message carries the phone's
+    /// mark on the mail server (the stand-in), so the desk sends nothing.
+    /// The same walk without the mark (a server where it is not found,
+    /// `Mark::Missing`) answers twice: the path the mark closes.
+    #[test]
+    fn an_owed_reply_goes_once_when_the_sharing_folder_fails() {
+        assert_eq!(sharing_fails(true), (1, 0, 1), "the phone sends; the desk finds its mark and sends nothing");
+        let unmarked = sharing_fails(false);
+        assert_eq!(unmarked.0 + unmarked.1, 2, "without the mark both send: {unmarked:?}");
+    }
+
+    /// The walk above, the server marking or not: what the phone sent, what
+    /// the desk sent, and how many of the desk's marks found the message marked.
+    fn sharing_fails(server_marks: bool) -> (usize, usize, usize) {
+        use crate::replymark::tests::{Server, StandIn, kept};
+        let base = std::env::temp_dir().join(format!("sioul-filters-n5-{server_marks}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let walk = Walk::new(&base);
+        let account = walk.account();
+        let stand_in = StandIn::start(Server::inbox(true, true, vec![kept(7, "<m0@friend.example>")]));
+        let t0 = 1_800_000_000;
+        let none = acts::Acts::default();
+        let place = Place { folder: "INBOX".into(), validity: 3, uid: 7 };
+        Owed::add(&walk.owed(PHONE), vec![OwedReply::of("home", "mid:m0@friend.example#arrives-home", &walk.reply(0), Some(place), t0)]);
+        let (mut phone_sent, mut desk_sent, mut desk_taken) = (0, 0, 0);
+        for m in 0..240_i64 {
+            let at = jiff::Timestamp::from_second(t0 + m * 60).unwrap();
+            if m % 15 == 0 {
+                walk.carry(SERVER, PHONE);
+                let mut done = Done::default();
+                let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
+                    phone_sent += 1;
+                    Ok(())
+                };
+                let mut mark = |marking: &Marking| if server_marks { stand_in.mark(marking) } else { Mark::Missing };
+                settle_owed(&walk.owed(PHONE), &account, &walk.here(&none), &walk.sharing(PHONE, 15), at, &mut done, &mut send, &mut mark);
+                // Its pages reach the folder until it sent; the one saying "done" never does.
+                if phone_sent == 0 {
+                    walk.carry(PHONE, SERVER_PHONE);
+                }
+            }
+            walk.carry(SERVER_PHONE, DESK);
+            if m % 5 == 0 && walk.due(DESK, &account, t0 + m * 60) {
+                let mut done = Done::default();
+                let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
+                    desk_sent += 1;
+                    Ok(())
+                };
+                let mut mark = |marking: &Marking| {
+                    let mark = if server_marks { stand_in.mark(marking) } else { Mark::Missing };
+                    desk_taken += usize::from(mark == Mark::Taken);
+                    mark
+                };
+                settle_owed(&walk.owed(DESK), &account, &walk.here(&none), &walk.sharing(DESK, 5), at, &mut done, &mut send, &mut mark);
+            }
+            walk.carry(DESK, SERVER);
+        }
+        if server_marks {
+            assert!(stand_in.server.lock().unwrap().flags("INBOX", 7).contains(rules::REPLIED));
+        }
+        let _ = std::fs::remove_dir_all(&base);
+        (phone_sent, desk_sent, desk_taken)
+    }
+
+    /// Two devices that do not share (or whose pages cannot reach each
+    /// other), each acting at once on one message (the second took the
+    /// filters' mark over after `STUCK`, or runs an older Sioul's filters):
+    /// the first marks it on the server and sends; the second finds the
+    /// mark, sends nothing, fails nothing, and counts that sender answered.
+    /// The same for a reply owed on both with sharing off.
+    #[test]
+    fn two_devices_replying_alone_answer_once() {
+        use crate::replymark::tests::{Server, StandIn, kept};
+        let base = std::env::temp_dir().join(format!("sioul-filters-alone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let walk = Walk::new(&base);
+        let account = walk.account();
+        let stand_in = StandIn::start(Server::inbox(true, true, vec![kept(7, "<m0@friend.example>"), kept(8, "<m1@friend.example>")]));
+        let at = jiff::Timestamp::from_second(1_800_000_000).unwrap();
+        let mut sent = 0;
+        let mut ended = Vec::new();
+        for _device in [DESK, PHONE] {
+            let send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
+                sent += 1;
+                Ok(())
+            };
+            let (done, lines, _) = replies_and_acts(&account, Done { acted: vec![walk.job(0)], ..Done::default() }, at, false, send, |marking: &Marking| stand_in.mark(marking));
+            assert_eq!(done.replies_failed, 0, "{done:?}");
+            ended.push(lines.into_iter().find(|l| l.act == sioul_core::wiring::fetch::REPLY).unwrap());
+        }
+        assert_eq!(sent, 1, "one reply");
+        assert!(ended[0].wrote && ended[0].owed.is_empty(), "{ended:?}");
+        assert!(ended[1].wrote && ended[1].owed == acts::ELSEWHERE, "answered on the other device: {ended:?}");
+        assert!(stand_in.server.lock().unwrap().flags("INBOX", 7).contains(rules::REPLIED));
+        let none = acts::Acts::default();
+        let mut sent = 0;
+        let mut how = Vec::new();
+        for device in [DESK, PHONE] {
+            Owed::add(&walk.owed(device), vec![OwedReply::of("home", "mid:m1@friend.example#arrives-home", &walk.reply(1), None, at.as_second())]);
+            let mut done = Done::default();
+            let mut send = |_: &sioul_core::compose::Outgoing| -> Result<(), SyncError> {
+                sent += 1;
+                Ok(())
+            };
+            let lines = settle_owed(&walk.owed(device), &account, &walk.here(&none), &Sharing::Alone, at, &mut done, &mut send, &mut |marking: &Marking| stand_in.mark(marking));
+            how.extend(lines.into_iter().map(|l| l.owed));
+        }
+        assert_eq!(sent, 1, "one reply");
+        assert_eq!(how, [acts::SENT, acts::ELSEWHERE]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// An owed reply carries where its message is, in the list kept here and
+    /// in the work sealed in the logbook, so that a device taking it over
+    /// marks the same message; one written by a device before 13 December
+    /// 2026 has none, and its message is looked for by its Message-ID. Every
+    /// field an older device reads is still there.
+    #[test]
+    fn an_owed_reply_carries_its_message_s_place() {
+        let base = std::env::temp_dir().join(format!("sioul-filters-place-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let walk = Walk::new(&base);
+        let place = Place { folder: "INBOX.Banque".into(), validity: 9, uid: 3 };
+        let reply = OwedReply::of("home", "mid:m0@friend.example#arrives-home", &walk.reply(0), Some(place.clone()), 1_800_000_000);
+        assert_eq!(reply.marking(), Marking { place: Some(place), message_id: Some("<m0@friend.example>".into()) });
+        let work = serde_json::to_value(&reply).unwrap();
+        assert_eq!(serde_json::from_value::<OwedReply>(work.clone()).unwrap(), reply);
+        for field in ["account", "rule", "object", "sender_key", "to", "subject", "text", "in_reply_to", "since", "line"] {
+            assert!(work.get(field).is_some(), "{field}: {work}");
+        }
+        let mut older = work;
+        older.as_object_mut().unwrap().remove("place");
+        assert_eq!(serde_json::from_value::<OwedReply>(older).unwrap().marking().place, None);
+        let path = base.join("replies.toml");
+        Owed::add(&path, vec![reply.clone()]);
+        assert_eq!(Owed::load(&path).replies, [reply]);
         let _ = std::fs::remove_dir_all(&base);
     }
 

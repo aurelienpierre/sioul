@@ -798,12 +798,76 @@ async fn act_set(session: &mut Imap, account: &Account, folder: &Folder, validit
     Ok(Some(Went { folder: target, placed }))
 }
 
-pub(crate) async fn store(session: &mut Imap, uid: &str, query: &str) -> Result<(), SyncError> {
+/// A `UID STORE` of `query` on `uid` (a UID or a set), its answers read to their end.
+pub(crate) async fn store<T>(session: &mut async_imap::Session<T>, uid: &str, query: &str) -> Result<(), SyncError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
     let mut answers = imap::within(COMMAND, session.uid_store(uid, query)).await?.map_err(imap::server)?;
     while let Some(answer) = answers.next().await {
         answer.map_err(imap::server)?;
     }
     Ok(())
+}
+
+/// A `UID STORE` of `change` on `uid`, made only if nothing changed the
+/// message since its mod-sequence was `modseq` (CONDSTORE, RFC 7162 §3.1.3,
+/// `UNCHANGEDSINCE`): its new mod-sequence when the server made it (`None`
+/// inside when it did not say it), nothing when the server answered
+/// `[MODIFIED]` for it. Read from the command's tagged answer, never from
+/// an untagged FETCH: the RFC recommends sending the new flags of a message
+/// that failed too, and such a FETCH carries its UID and a mod-sequence
+/// like a success's (until 13 December 2026 the filters' claim read any
+/// FETCH as a success, so such a server let two devices act on one
+/// message). Sent and read by Sioul itself, as `command` does: async-imap's
+/// `uid_store` keeps no code.
+pub(crate) async fn store_if_unchanged<T>(session: &mut async_imap::Session<T>, uid: u32, modseq: u64, change: &str) -> Result<Option<Option<u64>>, SyncError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
+    use async_imap::imap_proto::AttributeValue;
+    let id = imap::within(COMMAND, session.run_command(format!("UID STORE {uid} (UNCHANGEDSINCE {modseq}) {change}"))).await?.map_err(imap::server)?;
+    let mut after = None;
+    loop {
+        let response = imap::within(COMMAND, session.read_response()).await?.map_err(|e| SyncError::Network(e.to_string()))?.ok_or_else(|| SyncError::Network("the connection was closed".into()))?;
+        match response.parsed() {
+            Response::Fetch(_, attributes) if attributes.iter().any(|a| matches!(a, AttributeValue::Uid(u) if *u == uid)) => {
+                after = attributes.iter().find_map(|a| if let AttributeValue::ModSeq(m) = a { Some(*m) } else { None }).or(after);
+            }
+            Response::Done { tag, status, outcome } if *tag == id => {
+                let words = outcome.information.as_deref().unwrap_or_default().to_string();
+                return match status {
+                    Status::Ok if modified(&words, uid) => Ok(None),
+                    Status::Ok => Ok(Some(after)),
+                    Status::No => Err(imap::server(async_imap::error::Error::No(words))),
+                    _ => Err(imap::server(async_imap::error::Error::Bad(words))),
+                };
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether a tagged answer's words name `uid` in a `[MODIFIED <set>]` code
+/// (RFC 7162 §3.1.3: the UIDs a `UID STORE` left unchanged). A set that
+/// cannot be read counts as naming it: a store wrongly taken as failed is
+/// looked at again; one wrongly taken as made could act twice.
+pub(crate) fn modified(words: &str, uid: u32) -> bool {
+    const CODE: &str = "[MODIFIED";
+    let Some(at) = words.to_ascii_uppercase().find(CODE) else { return false };
+    let set = words[at + CODE.len()..].split(']').next().unwrap_or_default().trim();
+    let member = |part: &str| -> Option<bool> {
+        let number = |n: &str| if n == "*" { Some(u32::MAX) } else { n.parse::<u32>().ok() };
+        match part.split_once(':') {
+            Some((a, b)) => {
+                let (a, b) = (number(a)?, number(b)?);
+                Some((a.min(b)..=a.max(b)).contains(&uid))
+            }
+            None => Some(number(part)? == uid),
+        }
+    };
+    let read: Option<Vec<bool>> = set.split(',').map(member).collect();
+    read.is_none_or(|members| members.into_iter().any(|m| m))
 }
 
 /// Moves the messages of `uid` (a UID or a set) into `target`: `UID MOVE`
