@@ -85,16 +85,19 @@ fn worded(text: &str) -> String {
 /// The rules that tell (`none/tell`), yours in the list's order then the presets of the engine
 /// left on, each by id and sentence: what an exception of What reaches you may name, and the
 /// fold "What Sioul tells you about" (design of 11 December 2026, §7.5).
-pub(crate) fn told_rules() -> Vec<(String, String)> {
+///
+/// In the words of `tr`: the page that asks may speak its own language (the
+/// reaches page's tests speak French in an English process).
+pub(crate) fn told_rules_in(tr: &sioul_core::i18n::Translator) -> Vec<(String, String)> {
     let config = load_config();
     let list = rules().unwrap_or_default();
     let names = words::Names::load(&config, project_store(&config).as_ref(), &list);
     // Read as the Rules page reads them: nothing written (the engine's `presets_on` notes when each began).
     let presets: Vec<Rule> = declare::presets().into_iter().filter(|p| p.runs == "engine" && sioul_core::wiring::call::preset_on(&config, p.id)).map(|p| engine::preset_with_params(&config, &p)).collect();
     let tells = |r: &&Rule| r.then.kind == "none" && r.then.action == "tell";
-    let yours = list.rules.iter().filter(tells).map(|r| (r.id.clone(), words::sentence(r, &names, tr())));
+    let yours = list.rules.iter().filter(tells).map(|r| (r.id.clone(), words::sentence(r, &names, tr)));
     // A preset by its own sentence, as the Rules page says it.
-    let shipped = presets.iter().filter(tells).map(|r| (r.id.clone(), tr().own(&format!("rule-preset-{}", r.preset)).unwrap_or_else(|| words::sentence(r, &names, tr()))));
+    let shipped = presets.iter().filter(tells).map(|r| (r.id.clone(), tr.own(&format!("rule-preset-{}", r.preset)).unwrap_or_else(|| words::sentence(r, &names, tr))));
     yours.chain(shipped).collect()
 }
 

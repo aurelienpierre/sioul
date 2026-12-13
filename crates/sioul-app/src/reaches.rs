@@ -611,7 +611,7 @@ fn name_rules(list: &mut [Exception]) {
     if !list.iter().any(|e| matches!(e.what, What::Rule { .. })) {
         return;
     }
-    let told = crate::wiring::told_rules();
+    let told = crate::wiring::told_rules_in(tr());
     for e in list.iter_mut() {
         if let What::Rule { id, name } = &mut e.what
             && let Some((_, sentence)) = told.iter().find(|(rule, _)| rule == id)
@@ -665,7 +665,7 @@ fn card_choices(reach: Reach, devices: &[Device], apps: Option<&Choices>, attent
         whats.push(choice(what(What::Own { notice }), text(&format!("except-own-{}", notice.id()))));
     }
     // What each of your rules that tells says, by its sentence (design of 11 December 2026, §7.3).
-    for (id, name) in crate::wiring::told_rules() {
+    for (id, name) in crate::wiring::told_rules_in(tr()) {
         let e = Exception { what: What::Rule { id, name }, whom: Whom::Anyone, place: Place::Everywhere, when: When::pattern(exceptions::Pattern::Always), store: None };
         whats.push(choice(what(e.what.clone()), exceptions::subject_words(tr(), &e)));
     }
