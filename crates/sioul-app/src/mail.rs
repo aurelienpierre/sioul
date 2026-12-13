@@ -1099,7 +1099,7 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         return schedule(qt, shared, Work::Act { account, file, action: Action::Forged(folder) }, say("undo-forged", &[("folder", title)]));
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("forged", move || {
         let config = load_config();
         let senders = sioul_core::porch::Senders::load(&config);
         let judged = sioul_core::porch::judge(std::slice::from_ref(&file), &config.mail_sources(), None, &sioul_core::porch::KnownSenders::default(), &senders, jiff::Timestamp::now().as_second());
@@ -1134,7 +1134,7 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
 /// marked at once. Sioul never makes it by itself (docs/porch.md, "Forged mail").
 pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    std::thread::spawn(move || {
+    crate::spawn_named("forged", move || {
         let config = load_config();
         let Some(account) = config.account(&id).filter(|a| a.syncs()).cloned() else { return };
         let listed = mailbox::folders(&account.id);

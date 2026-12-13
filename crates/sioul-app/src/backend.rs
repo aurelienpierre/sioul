@@ -6359,7 +6359,7 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // Pictures of the network (docs/client.md, "Pictures"): as Mail's settings say; without
         // asking only for mail that may be trusted with it, never from the junk or the trash.
         shown.images = world.config.mail.images();
-        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash));
+        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash | sioul_core::folders::Role::Forged));
         shown.images_sender = shown.images_sender && shown.images_trusted && shown.sender_judgeable && !shown.from_address.is_empty();
         // Without a click only over the networks Mail's settings allow pictures on
         // (`[mail] pictures_network`, as the faces); "Load them" still brings them.
