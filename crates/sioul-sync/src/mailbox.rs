@@ -307,6 +307,13 @@ pub enum Action {
     /// says so (`Account::mark_phishing`), for your other mail apps; Sioul's
     /// own moves of what it found forged are plain moves (`Move`).
     Forged(String),
+    /// "It is genuine", on a message Sioul took for forged: out of the
+    /// account's folder for forged mail, back into the inbox; anywhere else,
+    /// it stays where it is. No keyword is set (a provider would learn
+    /// `$NotJunk` as "not spam"). The word goes into the label log
+    /// (`labels::Source::Genuine`), which every device reads before any
+    /// forged verdict.
+    Genuine,
     /// To the trash; from the trash, gone for good.
     Trash,
     /// To the junk folder, marked `$Junk` for the server's filter to learn.
@@ -357,6 +364,11 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
     if *action == Action::BroughtBack && folder.role != Role::Junk {
         return Ok(Vec::new());
     }
+    // Genuine outside the forged-mail folder: nothing to do on the server, the word alone.
+    if *action == Action::Genuine && folder.role != Role::Forged {
+        let entry = labels::Entry::of_file(&account.id, &folder.name, file, labels::Source::Genuine).ok_or_else(|| SyncError::Said(said::NOT_FETCHED, String::new()))?;
+        return labels::append_to(&labels::own_log(&labels::state(), &device()), &entry).map(|()| Vec::new()).map_err(SyncError::Disk);
+    }
     // Read here before the message leaves this folder; written once the server took the act.
     let label = said(action).and_then(|source| labels::Entry::of_file(&account.id, &folder.name, file, source));
     let moved = match action {
@@ -364,6 +376,11 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
         _ => None,
     };
     let back = (*action == Action::BroughtBack).then(|| labels::Back::of_file(&account.id, &folder.name, file, labels::BackKind::Brought)).flatten();
+    // "It is forged": noted once moved, so that no device moves it again after you move it back.
+    let forged = match action {
+        Action::Forged(target) => Some((folder.name.clone(), labels::message_id_of(file), target.clone())),
+        _ => None,
+    };
     // Its address, read before it moves: noted as on its way before the command (`Intent`).
     let address = kept_with(action, "", folder.role).is_none().then(|| mailfind::address_of_file(&account.id, file)).flatten();
     let mut intent = Intent::new(&account.id, address.iter().cloned().collect());
@@ -382,7 +399,11 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
         (_, _, Some(back)) => labels::append_to(&labels::own_moved_log(&root, &device()), back),
         _ => Ok(()),
     }
-    .map_err(SyncError::Disk);
+    .map_err(SyncError::Disk)
+    .and_then(|()| match &forged {
+        Some((from, id, into)) => note_forged_moves(account, &[(from.clone(), id.clone())], into),
+        None => Ok(()),
+    });
     // A sync may have renamed the file meanwhile; gone, there is nothing left
     // to do here (moved, its note waits for the copy).
     let Some(file) = maildir::locate(file) else { return logged.map(|()| Vec::new()) };
@@ -402,6 +423,21 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
         }
     }
     logged.map(|()| followed)
+}
+
+/// Notes in this device's log of moves that forged mail of `account` moved,
+/// out of each `(folder, Message-ID)` of `moved`, into `into`, the account's
+/// folder for forged mail (`labels::ForgedMove`): every device reads it, and
+/// finding such a message back where forged mail moves out of knows that
+/// you moved it back (`forged::brought_back`).
+pub fn note_forged_moves(account: &Account, moved: &[(String, Option<String>)], into: &str) -> Result<(), SyncError> {
+    let path = labels::own_moved_log(&labels::state(), &device());
+    let at = jiff::Timestamp::now().as_second();
+    for (folder, message_id) in moved {
+        let line = labels::ForgedMove { at, account: account.id.clone(), folder: folder.clone(), message_id: message_id.clone(), forged: into.to_string() };
+        labels::append_to(&path, &line).map_err(SyncError::Disk)?;
+    }
+    Ok(())
 }
 
 /// The letters a moved message's file keeps in its new folder, as the act
@@ -460,7 +496,9 @@ fn kept_with(action: &Action, flags: &str, role: Role) -> Option<String> {
         Action::Flag(flag) => Some(if *flag { format!("{flags}F") } else { flags.replace('F', "") }),
         Action::NotSpam => Some(format!("{}{}", flags.replace(maildir::JUNK, ""), maildir::NOT_JUNK)),
         Action::Junk if role == Role::Junk => Some(format!("{}{}", flags.replace(maildir::NOT_JUNK, "").replace(maildir::JUNK, ""), maildir::JUNK)),
-        Action::Move(_) | Action::Forged(_) | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,
+        // Genuine: back into the inbox from the forged-mail folder; anywhere else it stays, its letters as they are.
+        Action::Genuine if role != Role::Forged => Some(flags.to_string()),
+        Action::Move(_) | Action::Forged(_) | Action::Genuine | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
 
@@ -507,6 +545,7 @@ fn said(action: &Action) -> Option<labels::Source> {
         Action::Junk => Some(labels::Source::Junk),
         Action::NotJunk => Some(labels::Source::NotJunk),
         Action::NotSpam => Some(labels::Source::NotSpam),
+        Action::Genuine => Some(labels::Source::Genuine),
         Action::Read(_) | Action::Flag(_) | Action::Move(_) | Action::Forged(_) | Action::Trash | Action::Archive | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
@@ -789,6 +828,8 @@ async fn act_set(session: &mut Imap, account: &Account, folder: &Folder, validit
         Action::Flag(flag) => return store(session, uid, if *flag { "+FLAGS.SILENT (\\Flagged)" } else { "-FLAGS.SILENT (\\Flagged)" }).await.map(|()| None),
         Action::Move(target) => target.clone(),
         // On your word: the keyword is optional, a server without keywords still takes the move.
+        // Genuine out of the forged-mail folder: back into the inbox, no keyword.
+        Action::Genuine => "INBOX".to_string(),
         Action::Forged(target) => {
             if account.mark_phishing {
                 let _ = store(session, uid, "+FLAGS.SILENT ($Phishing)").await;
@@ -1477,6 +1518,11 @@ mod tests {
         // (the folder's role leaves it out of the training).
         let forged = Action::Forged("INBOX.Usurpations".into());
         assert_eq!((kept_with(&forged, "S", Role::Inbox), moved_flags(&forged, "S"), said(&forged)), (None, "S".to_string(), None));
+        // "It is genuine": out of the forged-mail folder, its letters as they were, no keyword set;
+        // anywhere else it stays; either way the word goes into the label log (review of dde0aba0, B2, S4).
+        assert_eq!((kept_with(&Action::Genuine, "S", Role::Forged), moved_flags(&Action::Genuine, "S")), (None, "S".to_string()));
+        assert_eq!(kept_with(&Action::Genuine, "S", Role::Inbox), Some("S".to_string()));
+        assert_eq!(said(&Action::Genuine), Some(labels::Source::Genuine));
     }
 
     /// The code of an answer, as the server writes it, read by imap-proto.

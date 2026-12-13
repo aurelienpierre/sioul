@@ -1053,7 +1053,7 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
         }
         // Your filter's own move, and the row's bringing back, are never asked from the window;
         // "It is forged" goes through `forged_act`.
-        Action::Filtered(_) | Action::BroughtBack | Action::Forged(_) => return,
+        Action::Filtered(_) | Action::BroughtBack | Action::Forged(_) | Action::Genuine => return,
     };
     // Not spam on proven mail: the same sender's other mail in a Junk folder comes back too, under
     // one Undo; looked for off the window's thread (`also_back` reads mail), then scheduled.
@@ -1103,28 +1103,47 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         let config = load_config();
         let senders = sioul_core::porch::Senders::load(&config);
         let judged = sioul_core::porch::judge(std::slice::from_ref(&file), &config.mail_sources(), None, &sioul_core::porch::KnownSenders::default(), &senders, jiff::Timestamp::now().as_second());
+        let trust = judged.first().map_or(sioul_core::trust::Trust::Unverified, |t| t.trust);
         let claimed = judged.iter().flat_map(|t| &t.reasons).find_map(|r| match r {
             sioul_core::porch::Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
             _ => None,
         });
-        if let Some((brand, domain)) = &claimed
-            && let Err(e) = sioul_core::forged::vouch_for(&config_path(), &config, brand, domain)
-        {
-            set_status(&qt, if e.starts_with("forged-") { tr().text(&e, None) } else { e });
-            return;
-        }
-        let line = match &claimed {
+        // The identity it named lets the sender's own domain pass from now on, when that domain
+        // proved the message (`forged::vouches`): added now, taken out again by Undo.
+        let shared_domains = sioul_core::words::Words::of(&config).brands.shared.clone();
+        let vouched = match claimed.as_ref().filter(|(brand, domain)| sioul_core::forged::vouches(brand, domain, trust, &shared_domains)) {
+            Some((brand, domain)) => match sioul_core::forged::vouch_for(&config_path(), &config, brand, domain) {
+                Ok(added) => added.then(|| (brand.clone(), domain.clone())),
+                Err(e) => {
+                    set_status(&qt, if e.starts_with("forged-") { tr().text(&e, None) } else { e });
+                    return;
+                }
+            },
+            None => None,
+        };
+        let line = match &vouched {
             Some((brand, domain)) => say("forged-genuine-done", &[("brand", brand.clone()), ("domain", domain.clone())]),
             None => tr().text("undo-genuine", None),
         };
-        let in_forged = mailbox::folder_of(&account, &file).is_some_and(|f| f.role == Role::Forged);
-        if in_forged {
-            schedule(&qt, &shared, Work::Act { account, file, action: Action::Move("INBOX".into()) }, line);
-        } else {
-            set_status(&qt, line);
-            show(&qt, &shared);
-        }
+        // Your word, when the ten seconds end: into the label log, which every device reads before
+        // any forged verdict, and back into the inbox from the folder for forged mail. Undo takes
+        // the identity's new domain out too (review of dde0aba0, B2, S2).
+        let back = move |_: &QtThread, _: &Arc<Shared>| -> String {
+            match &vouched {
+                Some((brand, domain)) => sioul_core::forged::unvouch(&config_path(), &load_config(), brand, domain).err().unwrap_or_default(),
+                None => String::new(),
+            }
+        };
+        schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Genuine }, Work::Back { back: Box::new(back) }]), line);
     });
+}
+
+/// What a fetch moved into the folder for forged mail of `account`, in a
+/// calm line: how many, and where.
+pub(crate) fn forged_moved_line(account: &Account, moved: &[sioul_core::forged::Moved]) -> String {
+    let folder = account.forged_folder.clone().unwrap_or_default();
+    let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or(folder, |f| f.display);
+    say("forged-moved-by-itself", &[("n", moved.len().to_string()), ("folder", title)])
 }
 
 /// The folder for forged mail of the account `id`, chosen among its folders

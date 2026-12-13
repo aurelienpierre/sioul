@@ -14298,5 +14298,10 @@ forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez u
 forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
 undo-forged = Déplacé dans « { $folder } ».
 undo-genuine = De retour dans la boîte de réception.
+forged-moved-by-itself = { $n ->
+    [one] Une usurpation rangée dans « { $folder } ».
+   *[other] { $n } usurpations rangées dans « { $folder } ».
+}
+forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.

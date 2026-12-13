@@ -13839,5 +13839,10 @@ forged-folder-first = Choose where forged mail goes first: open a forged message
 forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
 undo-forged = Moved into “{ $folder }”.
 undo-genuine = Back in the inbox.
+forged-moved-by-itself = { $n ->
+    [one] One forged message moved into “{ $folder }”.
+   *[other] { $n } forged messages moved into “{ $folder }”.
+}
+forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.

@@ -96,50 +96,79 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
 }
 
 /// Forged mail just fetched into the inbox of `account` (`new`), moved into
-/// the account's folder for it once you chose one (`Account::forged_folder`;
-/// docs/porch.md, "Forged mail"), as your filter's moves go, through the
-/// move journal, and noted in this device's list of moves
-/// (`forged::Moves`). Nothing at an account's first sync, nor without a
-/// folder chosen, nor into a folder with another purpose. Returns how many moved.
-pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool) -> usize {
+/// the account's folder for it when the account says so
+/// (`forged::moves_by_itself`: `Account::forged_move`, off by default;
+/// docs/porch.md, "Forged mail"), as your filter's moves go, through the move
+/// journal; never at an account's first sync. What it moves is planned by
+/// `forged::plan` (a borrowed identity only, never a list's mail, a reply to
+/// yours, nor what you moved back), noted in this device's list of moves
+/// (`forged::Moves`) and in the log every device reads
+/// (`mailbox::note_forged_moves`). What you moved back since, here or
+/// elsewhere, becomes your word, genuine (`forged::brought_back`). Returns
+/// what moved, for the window's line with Undo (`backend::sort_on_server`).
+pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Vec<sioul_core::forged::Moved> {
+    use sioul_core::forged;
     if first || new.is_empty() {
-        return 0;
+        return Vec::new();
     }
     let folders = sioul_sync::mailbox::folders(&account.id);
     // Only marked until the account's switch says to move it (`Account::forged_move`, off by default).
-    let Some(folder) = sioul_core::forged::moves_by_itself(account, &folders) else { return 0 };
+    let Some(folder) = forged::moves_by_itself(account, &folders) else { return Vec::new() };
     let config = crate::backend::load_config();
+    let sources = config.mail_sources();
     let known = porch::KnownSenders::load(&config.known_senders_path());
     let senders = porch::Senders::load(&config);
-    let judged = porch::judge(new, &config.mail_sources(), None, &known, &senders, jiff::Timestamp::now().as_second());
-    let planned = sioul_core::forged::plan(&account.id, &account.maildir_path(), &folders, &judged, &porch::sent_ids(&config.mail_sources()));
-    if planned.is_empty() {
-        return 0;
+    let judged = porch::judge(new, &sources, None, &known, &senders, jiff::Timestamp::now().as_second());
+    let root = account.maildir_path();
+    let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
+    for file in forged::brought_back(&root, &folders, &judged, &remembered) {
+        if let Err(e) = sioul_sync::mailbox::label(account, &file, sioul_core::spam::labels::Source::Genuine) {
+            eprintln!("sioul: forged mail: {}: {e:?}", account.id);
+        }
     }
-    let Ok(password) = sioul_sync::secret::password(account) else { return 0 };
+    let planned = forged::plan(&account.id, &root, &folders, &judged, &remembered);
+    if planned.is_empty() {
+        return Vec::new();
+    }
+    let Ok(password) = sioul_sync::secret::password(account) else { return Vec::new() };
     let files: Vec<PathBuf> = planned.iter().map(|p| p.file.clone()).collect();
-    let ids: Vec<Option<String>> = files.iter().map(|f| sioul_core::maildir::read_one(f).and_then(|c| c.message_id)).collect();
+    let ids: Vec<Option<String>> = files.iter().map(|f| sioul_core::spam::labels::message_id_of(f)).collect();
     match sioul_sync::mailbox::act_many(account, &password, &files, &[], &sioul_sync::mailbox::Action::Move(folder.to_string())) {
         Ok(went) => {
-            let now = jiff::Timestamp::now().as_second();
-            let noted: Vec<sioul_core::forged::Moved> = went
-                .iter()
-                .filter_map(|(before, after)| {
-                    let at = files.iter().position(|f| f == before)?;
-                    Some(sioul_core::forged::Moved { at: now, account: account.id.clone(), from: planned[at].from.clone(), message_id: ids[at].clone(), file: after.clone() })
-                })
-                .collect();
-            let moves = sioul_core::forged::Moves { path: sioul_core::forged::Moves::default_path() };
-            if let Err(e) = moves.note(&noted) {
+            let moved = forged::moved(&planned, &ids, &went, jiff::Timestamp::now().as_second(), false);
+            let moves = forged::Moves { path: forged::Moves::default_path() };
+            if let Err(e) = moves.note(&moved) {
                 eprintln!("sioul: forged mail: {}: {e}", moves.path.display());
             }
-            went.len()
+            let lines: Vec<(String, Option<String>)> = moved.iter().map(|m| (m.from.clone(), m.message_id.clone())).collect();
+            if let Err(e) = sioul_sync::mailbox::note_forged_moves(account, &lines, folder) {
+                eprintln!("sioul: forged mail: {}: {e:?}", account.id);
+            }
+            moved
         }
         Err(e) => {
             eprintln!("sioul: forged mail: {}: {e:?}", account.id);
-            0
+            Vec::new()
         }
     }
+}
+
+/// Undo of what a fetch moved into the folder for forged mail (`moved`, of
+/// `account`): each found again (`forged::locate`) goes back into the
+/// inbox, your word that it is genuine (`mailbox::Action::Genuine`), so that
+/// no device moves it again; its line taken out of this device's list.
+/// What went wrong, else "".
+pub(crate) fn forged_back(account: &Account, moved: &[sioul_core::forged::Moved]) -> String {
+    let folders = sioul_sync::mailbox::folders(&account.id);
+    let root = account.maildir_path();
+    let files: Vec<PathBuf> = moved.iter().filter_map(|m| sioul_core::forged::locate(&root, &folders, m)).collect();
+    if files.len() < moved.len() {
+        return tr().text("forged-undo-not-here", None);
+    }
+    let done = sioul_sync::secret::password(account).and_then(|password| sioul_sync::mailbox::act_many(account, &password, &files, &[], &sioul_sync::mailbox::Action::Genuine));
+    let moves = sioul_core::forged::Moves { path: sioul_core::forged::Moves::default_path() };
+    let _ = moves.forget(&moved.iter().map(|m| m.file.clone()).collect::<Vec<_>>());
+    done.err().map_or_else(String::new, |e| e.sentence(tr(), &account.id))
 }
 
 /// Among messages judged, those whose class you chose `action` for (move

@@ -79,8 +79,10 @@ fn files_in(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// What the Porch finds forged in the folders a scan reads of `account`.
-fn planned(s: &Session, account: &Account) -> Vec<Planned> {
+/// What the Porch finds forged in the folders forged mail moves out of, of
+/// `account`, and would move (`forged::plan`); then what was moved before
+/// and lies there again, moved back by you (`forged::brought_back`).
+fn planned(s: &Session, account: &Account) -> (Vec<Planned>, Vec<PathBuf>) {
     let folders = mailbox::folders(&account.id);
     let root = account.maildir_path();
     let files: Vec<PathBuf> = folders.iter().filter(|f| forged::scanned(f.role)).flat_map(|f| files_in(&root.join(&f.local))).collect();
@@ -90,7 +92,8 @@ fn planned(s: &Session, account: &Account) -> Vec<Planned> {
     let senders = porch::Senders::load(&s.config);
     let now = sioul_core::zone::now().timestamp().as_second();
     let judged = porch::judge(&files, &sources, store.as_ref(), &known, &senders, now);
-    forged::plan(&account.id, &root, &folders, &judged, &porch::sent_ids(&sources))
+    let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
+    (forged::plan(&account.id, &root, &folders, &judged, &remembered), forged::brought_back(&root, &folders, &judged, &remembered))
 }
 
 /// One planned move in a line: its date, sender, subject, why, and its folder.
@@ -113,7 +116,7 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
     let now = sioul_core::zone::now().timestamp().as_second();
     let mut problems = Vec::new();
     for account in accounts {
-        let found = planned(s, account);
+        let (found, back) = planned(s, account);
         let chosen = account.forged_folder.as_deref().filter(|f| !f.trim().is_empty());
         let name = account.address.clone().unwrap_or_else(|| account.id.clone());
         println!("{}", s.say("forged-scan-account", &[("account", name), ("n", found.len().to_string())]));
@@ -122,6 +125,12 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
         }
         if found.len() > SHOWN {
             println!("  {}", s.say("forged-scan-more", &[("n", (found.len() - SHOWN).to_string())]));
+        }
+        // What you moved back since an earlier move, here or elsewhere: your word, genuine; with --move alone.
+        if moving {
+            for file in &back {
+                mailbox::label(account, file, sioul_core::spam::labels::Source::Genuine).map_err(|e| e.sentence(&s.tr, &account.id))?;
+            }
         }
         if found.is_empty() {
             continue;
@@ -141,24 +150,18 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
         let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
         let files: Vec<PathBuf> = found.iter().map(|p| p.file.clone()).collect();
         // Each message's Message-ID, read before it moves, for its line in the list of moves.
-        let ids: Vec<Option<String>> = files.iter().map(|f| sioul_core::maildir::read_one(f).and_then(|c| c.message_id)).collect();
-        let result = mailbox::act_many(account, &password, &files, &[], &Action::Move(chosen.to_string()));
-        let went = match result {
-            Ok(went) => went,
-            Err(e) => {
-                problems.push(e.sentence(&s.tr, &account.id));
-                Vec::new()
+        let ids: Vec<Option<String>> = files.iter().map(|f| sioul_core::spam::labels::message_id_of(f)).collect();
+        match mailbox::act_many(account, &password, &files, &[], &Action::Move(chosen.to_string())) {
+            Ok(went) => {
+                // Kept whether the server said where they went or not (no UIDPLUS): found again by their ids.
+                let noted: Vec<Moved> = forged::moved(&found, &ids, &went, now, true);
+                moves.note(&noted).map_err(|e| format!("{}: {e}", moves.path.display()))?;
+                let lines: Vec<(String, Option<String>)> = noted.iter().map(|m| (m.from.clone(), m.message_id.clone())).collect();
+                mailbox::note_forged_moves(account, &lines, chosen).map_err(|e| e.sentence(&s.tr, &account.id))?;
+                println!("  {}", s.say("forged-scan-moved", &[("n", noted.len().to_string()), ("folder", crate::one_line(chosen))]));
             }
-        };
-        let noted: Vec<Moved> = went
-            .iter()
-            .filter_map(|(before, after)| {
-                let at = files.iter().position(|f| f == before)?;
-                Some(Moved { at: now, account: account.id.clone(), from: found[at].from.clone(), message_id: ids[at].clone(), file: after.clone() })
-            })
-            .collect();
-        moves.note(&noted).map_err(|e| format!("{}: {e}", moves.path.display()))?;
-        println!("  {}", s.say("forged-scan-moved", &[("n", went.len().to_string()), ("folder", crate::one_line(chosen))]));
+            Err(e) => problems.push(e.sentence(&s.tr, &account.id)),
+        }
     }
     if problems.is_empty() { Ok(()) } else { Err(problems.join("\n")) }
 }
@@ -214,9 +217,8 @@ fn folder(s: &Session, id: &str, chosen: Option<&str>, create: Option<&str>) -> 
 
 fn undo(s: &Session, all: bool) -> Result<(), String> {
     let moves = Moves { path: Moves::default_path() };
-    let kept = moves.all();
-    let latest = kept.iter().map(|m| m.at).max();
-    let undone: Vec<&Moved> = kept.iter().filter(|m| all || Some(m.at) == latest).collect();
+    // The latest scan's moves, whatever fetches moved since; --all, every move kept.
+    let undone: Vec<Moved> = if all { moves.all() } else { moves.latest_scan() };
     if undone.is_empty() {
         println!("{}", s.tr.text("forged-undo-none", None));
         return Ok(());
@@ -224,7 +226,7 @@ fn undo(s: &Session, all: bool) -> Result<(), String> {
     let mut problems = Vec::new();
     let mut back = Vec::new();
     let mut groups: std::collections::BTreeMap<(&str, &str), Vec<&Moved>> = std::collections::BTreeMap::new();
-    for one in undone.iter().copied() {
+    for one in &undone {
         groups.entry((one.account.as_str(), one.from.as_str())).or_default().push(one);
     }
     for ((id, from), list) in groups {
@@ -232,15 +234,21 @@ fn undo(s: &Session, all: bool) -> Result<(), String> {
             problems.push(s.say("account-unknown", &[("id", id.to_string())]));
             continue;
         };
-        // Where each file is now: a sync may have renamed it.
-        let located: Vec<(PathBuf, PathBuf)> = list.iter().filter_map(|m| Some((m.file.clone(), sioul_core::maildir::locate(&m.file)?))).collect();
+        // Where each message is now: its file, renamed by a sync too, else by its Message-ID in the folder for forged mail.
+        let folders = mailbox::folders(&account.id);
+        let root = account.maildir_path();
+        let located: Vec<(PathBuf, PathBuf)> = list.iter().filter_map(|m| Some((m.file.clone(), forged::locate(&root, &folders, m)?))).collect();
+        if located.len() < list.len() {
+            problems.push(s.tr.text("forged-undo-not-here", None));
+        }
         if located.is_empty() {
             continue;
         }
         let files: Vec<PathBuf> = located.iter().map(|(_, now)| now.clone()).collect();
         let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
+        // Back where each was; the next look finds them there, moved back, and takes it as your word (`forged::brought_back`).
         match mailbox::act_many(account, &password, &files, &[], &Action::Move(from.to_string())) {
-            Ok(went) => back.extend(located.iter().filter(|(_, now)| went.iter().any(|(before, _)| before == now)).map(|(kept, _)| kept.clone())),
+            Ok(_) => back.extend(located.iter().map(|(kept, _)| kept.clone())),
             Err(e) => problems.push(e.sentence(&s.tr, &account.id)),
         }
     }
@@ -256,22 +264,22 @@ fn genuine(s: &Session, file: &Path) -> Result<(), String> {
     let senders = porch::Senders::load(&s.config);
     let now = sioul_core::zone::now().timestamp().as_second();
     let judged = porch::judge(&[file.to_path_buf()], &sources, None, &KnownSenders::default(), &senders, now);
+    let trust = judged.first().map_or(sioul_core::trust::Trust::Unverified, |t| t.trust);
     let claimed = judged.iter().flat_map(|t| &t.reasons).find_map(|r| match r {
         porch::Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
         _ => None,
     });
-    // The identity it named lets its domain pass from now on, in your words.
-    if let Some((brand, domain)) = &claimed {
+    // The identity it named lets its domain pass from now on, in your words: only a proven
+    // sender's own domain (`forged::vouches`); else the word holds for this message alone.
+    let shared = sioul_core::words::Words::of(&s.config).brands.shared.clone();
+    if let Some((brand, domain)) = claimed.as_ref().filter(|(brand, domain)| forged::vouches(brand, domain, trust, &shared)) {
         forged::vouch_for(&s.config_path, &s.config, brand, domain).map_err(|e| if e.starts_with("forged-") { s.tr.text(&e, None) } else { e })?;
     }
-    // Back into the inbox, from wherever it is but the inbox.
-    let in_inbox = mailbox::folder_of(account, file).is_some_and(|f| f.role == sioul_core::folders::Role::Inbox);
-    if !in_inbox {
-        let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
-        mailbox::act(account, &password, file, &Action::Move("INBOX".into())).map_err(|e| e.sentence(&s.tr, &account.id))?;
-        let moves = Moves { path: Moves::default_path() };
-        moves.forget(&[file.to_path_buf()]).map_err(|e| format!("{}: {e}", moves.path.display()))?;
-    }
+    // Your word, on every device (the label log), and back into the inbox from the folder for forged mail.
+    let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
+    mailbox::act(account, &password, file, &Action::Genuine).map_err(|e| e.sentence(&s.tr, &account.id))?;
+    let moves = Moves { path: Moves::default_path() };
+    moves.forget(&[file.to_path_buf()]).map_err(|e| format!("{}: {e}", moves.path.display()))?;
     let said = match claimed {
         Some((brand, domain)) => s.say("forged-genuine-done", &[("brand", crate::one_line(&brand)), ("domain", crate::one_line(&domain))]),
         None => s.say("forged-genuine-back", &[("subject", crate::one_line(&card.subject))]),

@@ -79,6 +79,12 @@ pub enum Source {
     NotSpam,
     /// Its sender blocked from it.
     Block,
+    /// "It is genuine", on a message Sioul took for forged (docs/porch.md,
+    /// "Forged mail"): wanted, so a ham; brought back from the forged-mail
+    /// folder, by you in Sioul, by Undo, or by you in another mail app. The
+    /// Porch reads it before any forged verdict, on every device. An older
+    /// Sioul leaves the line out (`read_from`).
+    Genuine,
 }
 
 impl Source {
@@ -86,7 +92,7 @@ impl Source {
     pub fn label(self) -> Label {
         match self {
             Source::Junk | Source::Block => Label::Spam,
-            Source::NotJunk | Source::NotSpam => Label::Ham,
+            Source::NotJunk | Source::NotSpam | Source::Genuine => Label::Ham,
         }
     }
 }
@@ -130,7 +136,7 @@ impl Entry {
 
 /// A stored message's Message-ID, bare, read from its headers alone (the
 /// first 256 KB of the file at most), as its card reads it.
-fn message_id_of(file: &Path) -> Option<String> {
+pub fn message_id_of(file: &Path) -> Option<String> {
     let raw = crate::files::read_head(file, 256 * 1024).ok()?;
     let id = crate::mailindex::bare_id(mail_parser::MessageParser::default().parse_headers(&raw[..])?.message_id()?);
     (!id.is_empty()).then_some(id)
@@ -326,6 +332,34 @@ impl Moved {
     }
 }
 
+/// One message Sioul moved into its account's folder for forged mail, by
+/// itself or by `sioul forged scan --move` (docs/porch.md, "Forged mail"):
+/// one line in this device's log of moves (`moved/`), which every device
+/// reads. Found again in a folder forged mail moves out of, it was moved
+/// back by you, in Sioul or in another mail app: no device moves it again
+/// (`forged::plan`). Without a `class` nor a `back`, it is no line for the
+/// other readers of the moves (`Moved`, `Back`): they leave it out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForgedMove {
+    /// When, as Unix seconds.
+    pub at: i64,
+    pub account: String,
+    /// The folder it was moved out of, on the server.
+    pub folder: String,
+    /// Without its angle brackets; none when the message has none.
+    #[serde(default)]
+    pub message_id: Option<String>,
+    /// The folder it was moved into, the account's folder for forged mail.
+    pub forged: String,
+}
+
+/// Every device's lines of forged mail moved (`ForgedMove`) under `root`, oldest first.
+pub fn read_forged_moves_in(root: &Path) -> Vec<ForgedMove> {
+    let mut lines: Vec<ForgedMove> = logs_in(&root.join(MOVED), None).iter().flat_map(|p| read_from::<ForgedMove>(p)).collect();
+    lines.sort_by_key(|m| m.at);
+    lines
+}
+
 /// What the matrix's row "Proven mail your provider called spam" did with
 /// one message lying in a Junk folder where your provider put it
 /// (`spam::vouched`, part 2 of 4 November 2026): one line in this device's
@@ -499,6 +533,26 @@ fn kept<T>(f: impl FnOnce(&[Entry]) -> T) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A forged move's line and "It is genuine" in the logs: each reader reads
+    /// its own kind alone, and "It is genuine" says the message is wanted.
+    #[test]
+    fn forged_moves_and_genuine_are_lines_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("sioul-labels-forged-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let log = own_moved_log(&dir, "device-a");
+        append_to(&log, &ForgedMove { at: 10, account: "home".into(), folder: "INBOX".into(), message_id: Some("fake@web.example".into()), forged: "Usurpations".into() }).unwrap();
+        append_to(&log, &Moved { at: 20, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 2, message_id: Some("ads@lottery.example".into()), class: crate::spam::Class::Spam }).unwrap();
+        let forged = read_forged_moves_in(&dir);
+        assert_eq!(forged.iter().map(|m| m.message_id.as_deref()).collect::<Vec<_>>(), vec![Some("fake@web.example")]);
+        assert_eq!(read_moved_in(&dir).len(), 1, "no move of the filter's");
+        assert!(read_back_in(&dir).is_empty());
+        assert_eq!(Source::Genuine.label(), Label::Ham);
+        let entry = Entry { at: 30, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("fake@web.example".into()), label: Label::Ham, source: Source::Genuine };
+        let line = serde_json::to_string(&entry).unwrap();
+        assert!(line.contains("\"source\":\"genuine\""), "{line}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use crate::card::ImapOrigin;
 
     fn scratch(name: &str) -> PathBuf {

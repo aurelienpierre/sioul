@@ -5847,8 +5847,15 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        // Forged mail first, into its folder once chosen (docs/porch.md, "Forged mail"): never judged as spam.
-        let moved = crate::spam::forged_after_fetch(&account, &new, false) + crate::spam::after_fetch(&account, &new, false);
+        // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
+        // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine.
+        let forged = crate::spam::forged_after_fetch(&account, &new, false);
+        if !forged.is_empty() {
+            let line = crate::mail::forged_moved_line(&account, &forged);
+            let (account, forged) = (account.clone(), forged.clone());
+            crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
+        }
+        let moved = forged.len() + crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);

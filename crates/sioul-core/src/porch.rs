@@ -1765,14 +1765,18 @@ fn set_aside(card: &Card, ctx: &Context, trust: Trust, sender: Sender, protected
     if sender.who == crate::reach::Who::Blocked {
         return Some((Lane::SetAside, Reason::Blocked));
     }
-    if trust == Trust::Forged {
+    // Your word that it is wanted ("It is genuine", Not spam, Not junk, `$NotJunk`
+    // in another mail app), here or on another device: no forged verdict comes
+    // over it (review of dde0aba0, B2; design: your own word > blocked > forged).
+    let wanted = crate::spam::labels::said_ham(card);
+    if trust == Trust::Forged && !wanted {
         return Some((Lane::Forged, Reason::Forged));
     }
     // Your own mail, proven yours: never taken for spam or for a borrowed name.
     if ctx.from_yourself(card, trust) {
         return None;
     }
-    let borrowed = (!sender.knows)
+    let borrowed = (!sender.knows && !wanted)
         .then(|| {
             lookalike::claimed(&ctx.words().brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), ctx.own_domains, card.is_list)
                 // A list echoes your own messages under your address: never taken for a claim there.
@@ -3263,6 +3267,38 @@ mod tests {
         SenderList::remove_category(&path, "CLOSE FRIENDS").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "# Mine.\ncategory:Famille\n");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Your word that a message is wanted ("It is genuine", Not spam), here
+    /// or on another device, comes before any forged verdict: a message its
+    /// domain disowns, or one that borrows a name, keeps its own lane then
+    /// (review of dde0aba0, B2).
+    #[test]
+    fn your_word_comes_before_a_forged_verdict() {
+        let trusted = ["mx.example.net".to_string()];
+        let none = SenderList::default();
+        let senders = Senders::default();
+        let ctx = Context { projects: None, known: &none, senders: &senders, trusted_ids: &trusted, now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+        let mail = |id: &str, from: &str, results: &str| {
+            let mut card = Card::from_bytes(format!("Authentication-Results: mx.example.net; {results}\r\nFrom: {from}\r\nMessage-ID: <{id}>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            card.account = Some("home".into());
+            card
+        };
+        let disowned = || mail("dmarc-1@atelier.example", "Atelier <news@atelier.example>", "dmarc=fail (p=reject) header.from=atelier.example");
+        let borrowed = || mail("name-1@survey.example", "PayPal <survey@survey.example>", "dkim=pass header.d=survey.example; spf=pass smtp.mailfrom=survey.example; dmarc=pass header.from=survey.example");
+        assert_eq!(triage(disowned(), &ctx).lane, Lane::Forged);
+        assert_eq!(triage(borrowed(), &ctx).lane, Lane::Forged);
+        let log = crate::spam::labels::own_log(&crate::spam::labels::state(), "porch-genuine");
+        for (uid, id) in [(1, "dmarc-1@atelier.example"), (2, "name-1@survey.example")] {
+            let said = crate::spam::labels::Entry { at: 100, account: "home".into(), folder: "Usurpations".into(), uidvalidity: 1, uid, message_id: Some(id.into()), label: crate::spam::labels::Label::Ham, source: crate::spam::labels::Source::Genuine };
+            crate::spam::labels::append_to(&log, &said).unwrap();
+        }
+        // The logs' folder is looked at again after two seconds at most (`spam::labels::kept`).
+        std::thread::sleep(std::time::Duration::from_millis(2100));
+        let (disowned, borrowed) = (triage(disowned(), &ctx), triage(borrowed(), &ctx));
+        let _ = std::fs::remove_file(&log);
+        assert_ne!(disowned.lane, Lane::Forged, "{:?}", disowned.reasons);
+        assert_ne!(borrowed.lane, Lane::Forged, "{:?}", borrowed.reasons);
     }
 
     /// The review's cases of dde0aba0 (B4, S3): ordinary mail that names a

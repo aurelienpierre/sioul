@@ -70,19 +70,62 @@ pub struct Planned {
     pub domain: String,
 }
 
+/// What Sioul remembers before it moves forged mail (review of dde0aba0, B2, S3).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Remembered {
+    /// The bare ids of your Sent folders' messages (`porch::sent_ids`): a
+    /// reply to one never moves.
+    pub sent: std::collections::BTreeSet<String>,
+    /// The bare ids of the messages moved into a folder for forged mail
+    /// before, on any device (`spam::labels::ForgedMove`): found again where
+    /// forged mail moves out of, they were moved back, by you.
+    pub moved: std::collections::BTreeSet<String>,
+}
+
+impl Remembered {
+    /// `sent`, and the moves of `account` among every device's (`moves`).
+    pub fn of(sent: std::collections::BTreeSet<String>, moves: &[crate::spam::labels::ForgedMove], account: &str) -> Remembered {
+        let moved = moves.iter().filter(|m| m.account == account).filter_map(|m| m.message_id.clone()).collect();
+        Remembered { sent, moved }
+    }
+
+    fn moved_before(&self, card: &crate::card::Card) -> bool {
+        card.message_id.as_deref().map(crate::mailindex::bare_id).is_some_and(|id| self.moved.contains(&id))
+    }
+}
+
+/// The messages of `judged` in the Forged lane that were moved into the
+/// folder for forged mail before (`Remembered::moved`) and lie again in a
+/// folder forged mail moves out of: you moved them back, in Sioul, in
+/// another mail app or on another device. Your word: they are genuine
+/// (`spam::labels::Source::Genuine`), and nothing moves them again.
+pub fn brought_back(root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<PathBuf> {
+    judged
+        .iter()
+        .filter(|t| t.lane == Lane::Forged && remembered.moved_before(&t.card))
+        .filter_map(|t| {
+            let path = t.card.path.as_deref()?;
+            let dir = path.parent()?.parent()?;
+            let folder = folders.iter().find(|f| root.join(&f.local) == dir)?;
+            scanned(folder.role).then(|| path.to_path_buf())
+        })
+        .collect()
+}
+
 /// What moves into the forged-mail folder of `account`, whose Maildir is
 /// `root` and whose folders, as last listed, are `folders`: each message of
 /// `judged` (as the Porch judges it) in the Forged lane for a borrowed
 /// identity, in a folder forged mail moves out of (`scanned`). Never a
 /// message whose own domain's check alone failed (DMARC: lists, forwards and
 /// senders' own sending services break it, genuine mail most often), never
-/// mailing-list mail, never a reply to one of your messages (`sent`, bare
-/// ids of your Sent folders: `replies_to_yours`). Those stay where they are,
-/// marked, in the Porch's Forged lane.
-pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], sent: &std::collections::BTreeSet<String>) -> Vec<Planned> {
+/// mailing-list mail, never a reply to one of your messages
+/// (`Remembered::sent`: `replies_to_yours`), never one moved before and back
+/// again (`brought_back`). Those stay where they are, marked, in the Porch's
+/// Forged lane.
+pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<Planned> {
     judged
         .iter()
-        .filter(|t| t.lane == Lane::Forged && !t.card.is_list && !replies_to_yours(&t.card, sent))
+        .filter(|t| t.lane == Lane::Forged && !t.card.is_list && !replies_to_yours(&t.card, &remembered.sent) && !remembered.moved_before(&t.card))
         .filter_map(|t| {
             let path = t.card.path.as_deref()?;
             let dir = path.parent()?.parent()?;
@@ -135,20 +178,65 @@ pub fn suggested(tr: &crate::i18n::Translator) -> String {
     tr.text("forged-folder-name", None)
 }
 
+/// Whether "It is genuine" on a message that borrows `claimed` from
+/// `domain`, its sender judged `trust`, may let that domain pass for that
+/// identity from then on (review of dde0aba0, S2): only for a sender its own
+/// domain proved (`Trust::Verified`: anyone may write an address they do
+/// not own), never a domain millions share (`shared`: every sender there
+/// would pass), never one of your own addresses used as a name (no identity
+/// to add to). Otherwise the word holds for that message alone (the label
+/// log's `Source::Genuine`).
+pub fn vouches(claimed: &str, domain: &str, trust: crate::trust::Trust, shared: &[String]) -> bool {
+    let domain = domain.trim().trim_end_matches('.');
+    trust == crate::trust::Trust::Verified && !domain.is_empty() && !claimed.contains('@') && !shared.iter().any(|s| s.trim().eq_ignore_ascii_case(domain))
+}
+
 /// "It is genuine": `domain` joins the domains of the identity `claimed` in
 /// your words (`[words.brands.brands]`'s `add`, written as the Words tab
 /// writes it), so that its mail passes on every device. An identity your
-/// words do not have yet (a domain written in a name, your mail host) is
-/// added, with that domain.
-pub fn vouch_for(config_path: &Path, config: &crate::config::Config, claimed: &str, domain: &str) -> Result<(), String> {
+/// words do not have yet (your mail host) is added, with that domain. A
+/// domain millions share is refused (`vouches`). Returns whether the domain
+/// was added: only then does Undo take it out (`unvouch`).
+pub fn vouch_for(config_path: &Path, config: &crate::config::Config, claimed: &str, domain: &str) -> Result<bool, String> {
     let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
     if domain.is_empty() || claimed.trim().is_empty() {
         return Err("forged-genuine-nothing".into());
     }
+    if crate::words::Words::of(config).brands.shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&domain)) {
+        return Ok(false);
+    }
     let compared = crate::words::compared(config);
     let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let wanted = with_domain(crate::settings::names_at(&compared.yours, "brands.brands"), claimed, &domain);
+    let yours = crate::settings::names_at(&compared.yours, "brands.brands");
+    let wanted = with_domain(yours.clone(), claimed, &domain);
+    if wanted == yours {
+        return Ok(false);
+    }
+    crate::words::write_names(config_path, "brands.brands", &wanted, &shipped).map(|()| true)
+}
+
+/// Undo of `vouch_for`: `domain` leaves the domains of `claimed` in your
+/// words again; an identity left with no domain is taken out.
+pub fn unvouch(config_path: &Path, config: &crate::config::Config, claimed: &str, domain: &str) -> Result<(), String> {
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    let compared = crate::words::compared(config);
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let wanted = without_domain(crate::settings::names_at(&compared.yours, "brands.brands"), claimed, &domain);
     crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)
+}
+
+/// `named` without `domain` among the domains of `claimed`; an identity left with none is taken out.
+fn without_domain(named: Vec<(String, Vec<String>)>, claimed: &str, domain: &str) -> Vec<(String, Vec<String>)> {
+    named
+        .into_iter()
+        .filter_map(|(name, domains)| {
+            if crate::words::folded(&name) != crate::words::folded(claimed) {
+                return Some((name, domains));
+            }
+            let kept: Vec<String> = domains.into_iter().filter(|d| !d.trim().eq_ignore_ascii_case(domain)).collect();
+            (!kept.is_empty()).then_some((name, kept))
+        })
+        .collect()
 }
 
 /// `named` with `domain` among the domains of `claimed`, which is added when absent.
@@ -166,7 +254,9 @@ fn with_domain(mut named: Vec<(String, Vec<String>)>, claimed: &str, domain: &st
 
 /// One message moved into the forged-mail folder by this device, kept so
 /// that the move can be undone: when, its account, the folder it came from,
-/// its Message-ID, and its file once moved.
+/// its Message-ID, its file (once moved, when the server said where; else
+/// where it was: `locate` finds it again by its Message-ID), and whether
+/// `sioul forged scan --move` moved it (`scan`) or a fetch did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Moved {
     pub at: i64,
@@ -175,6 +265,39 @@ pub struct Moved {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message_id: Option<String>,
     pub file: PathBuf,
+    #[serde(default)]
+    pub scan: bool,
+}
+
+/// What a move of `planned` left, as this device keeps it (`Moves`): each
+/// planned message's Message-ID (`ids`, read before it moved) and its file
+/// now when the server said where it went (`went`: before and after), else
+/// its file before, found again by its Message-ID (`locate`). A server
+/// without UIDPLUS says nowhere: its moves are kept all the same (review of
+/// dde0aba0, S1).
+pub fn moved(planned: &[Planned], ids: &[Option<String>], went: &[(PathBuf, PathBuf)], at: i64, scan: bool) -> Vec<Moved> {
+    planned
+        .iter()
+        .zip(ids)
+        .map(|(p, id)| {
+            let file = went.iter().find(|(before, _)| *before == p.file).map_or_else(|| p.file.clone(), |(_, after)| after.clone());
+            Moved { at, account: p.account.clone(), from: p.from.clone(), message_id: id.clone(), file, scan }
+        })
+        .collect()
+}
+
+/// Where the message of `moved` is kept here now, in the account whose
+/// Maildir is `root` and whose folders are `folders`: its file, renamed by
+/// a sync too, else the file of the folder for forged mail carrying its
+/// Message-ID; none when the copy has not come yet.
+pub fn locate(root: &Path, folders: &[Folder], moved: &Moved) -> Option<PathBuf> {
+    if let Some(file) = crate::maildir::locate(&moved.file).filter(|f| folders.iter().any(|folder| folder.role == Role::Forged && f.parent().and_then(Path::parent) == Some(root.join(&folder.local).as_path()))) {
+        return Some(file);
+    }
+    let id = moved.message_id.as_deref()?;
+    let folder = folders.iter().find(|f| f.role == Role::Forged)?;
+    let dir = root.join(&folder.local);
+    ["cur", "new"].iter().flat_map(|sub| crate::files::read_dir(dir.join(sub)).into_iter().flatten().filter_map(Result::ok).map(|e| e.path())).find(|path| crate::spam::labels::message_id_of(path).as_deref() == Some(id))
 }
 
 /// This device's list of the moves into forged-mail folders, one JSON line
@@ -215,6 +338,13 @@ impl Moves {
     /// The moves since `since` (Unix seconds), oldest first.
     pub fn since(&self, since: i64) -> Vec<Moved> {
         self.all().into_iter().filter(|m| m.at >= since).collect()
+    }
+
+    /// The latest `sioul forged scan --move`'s moves, whatever fetches moved since.
+    pub fn latest_scan(&self) -> Vec<Moved> {
+        let all = self.all();
+        let latest = all.iter().filter(|m| m.scan).map(|m| m.at).max();
+        all.into_iter().filter(|m| m.scan && Some(m.at) == latest).collect()
     }
 
     /// Forgets the moves of `files` (undone, or said genuine).
@@ -339,13 +469,58 @@ mod tests {
             item("", "From: Jane <jane@example.org>", Lane::People, vec![]),
             item(".Club", "From: Spam <win@lottery.example>", Lane::SetAside, vec![]),
         ];
-        let sent: std::collections::BTreeSet<String> = ["ticket-1@me.example".to_string()].into();
-        let planned = plan("home", &root, &listed, &judged, &sent);
+        let remembered = Remembered { sent: ["ticket-1@me.example".to_string()].into(), ..Remembered::default() };
+        let planned = plan("home", &root, &listed, &judged, &remembered);
         let said: Vec<(&str, Option<&str>, &str)> = planned.iter().map(|p| (p.from.as_str(), p.claims.as_deref(), p.domain.as_str())).collect();
         assert_eq!(said, vec![("INBOX", Some("Exemple"), "web.example"), ("INBOX.Club", Some("Exemple"), "web.example")]);
         assert!(planned.iter().all(|p| p.account == "home"));
         // Without the Sent copy, the help desk's reply is a stranger's claim like any other.
         assert_eq!(plan("home", &root, &listed, &judged, &Default::default()).len(), 3);
+    }
+
+    /// A move is kept whether the server said where the message went or not
+    /// (no UIDPLUS: its file before, found again by its Message-ID), and the
+    /// message is found again in the folder for forged mail by that id
+    /// (review of dde0aba0, S1).
+    #[test]
+    fn moves_are_kept_without_uidplus_and_found_by_their_id() {
+        let dir = std::env::temp_dir().join(format!("sioul-forged-locate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("home");
+        let listed = listed();
+        let planned = |file: &str| Planned { account: "home".into(), file: root.join("cur").join(file), from: "INBOX".into(), claims: Some("Exemple".into()), domain: "web.example".into() };
+        let (a, b) = (planned("1.eml"), planned("2.eml"));
+        let after = root.join(".Usurpations").join("cur").join("9.eml");
+        let kept = moved(&[a.clone(), b.clone()], &[Some("a@web.example".into()), Some("b@web.example".into())], &[(a.file.clone(), after.clone())], 50, true);
+        assert_eq!(kept.iter().map(|m| (m.file.clone(), m.scan)).collect::<Vec<_>>(), vec![(after, true), (b.file.clone(), true)], "both kept, the second where it was");
+        // The second's copy came into the folder for forged mail under a name of its own: found by its id.
+        std::fs::create_dir_all(root.join(".Usurpations").join("cur")).unwrap();
+        let there = root.join(".Usurpations").join("cur").join("7.eml");
+        std::fs::write(&there, "From: Exemple <b@web.example>\r\nMessage-ID: <b@web.example>\r\nSubject: x\r\n\r\nx\r\n").unwrap();
+        assert_eq!(locate(&root, &listed, &kept[1]), Some(there));
+        assert_eq!(locate(&root, &listed, &kept[0]), None, "not come yet");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A message moved into the forged-mail folder before, on any device, and
+    /// found again in the inbox was moved back by you: it is brought back,
+    /// never planned again; another account's moves say nothing of it
+    /// (review of dde0aba0, B2).
+    #[test]
+    fn what_you_moved_back_never_moves_again() {
+        let root = PathBuf::from("/mail/home");
+        let listed = listed();
+        let item = |dir: &str, id: &str| {
+            let mut card = crate::card::Card::from_bytes(format!("From: Exemple <a@web.example>\r\nMessage-ID: <{id}>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            card.path = Some(root.join(dir).join("cur").join(format!("{id}.eml")));
+            Triaged { card, lane: Lane::Forged, trust: crate::trust::Trust::Verified, code: None, reasons: vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }], priority: crate::config::Priority::Average, checks: None, assessment: None }
+        };
+        let judged = vec![item("", "back@web.example"), item("", "new@web.example"), item(".Usurpations", "there@web.example")];
+        let line = |account: &str, id: &str| crate::spam::labels::ForgedMove { at: 1, account: account.into(), folder: "INBOX".into(), message_id: Some(id.into()), forged: "INBOX.Usurpations".into() };
+        let moves = [line("home", "back@web.example"), line("home", "there@web.example"), line("work", "new@web.example")];
+        let remembered = Remembered::of(Default::default(), &moves, "home");
+        assert_eq!(plan("home", &root, &listed, &judged, &remembered).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
+        assert_eq!(brought_back(&root, &listed, &judged, &remembered), vec![root.join("cur").join("back@web.example.eml")]);
     }
 
     /// "It is genuine": the sender's domain joins the identity's domains, or
@@ -356,8 +531,24 @@ mod tests {
         let once = with_domain(named.clone(), "banque exemple", "survey.example");
         assert_eq!(once[0].1, vec!["banque-exemple.example".to_string(), "survey.example".to_string()]);
         assert_eq!(with_domain(once.clone(), "Banque Exemple", "SURVEY.example"), once, "once only");
-        let added = with_domain(named, "example.org", "partner.example");
+        let added = with_domain(named.clone(), "example.org", "partner.example");
         assert_eq!(added.last(), Some(&("example.org".to_string(), vec!["partner.example".to_string()])));
+        // Undo takes it out again, and an identity left with no domain goes.
+        assert_eq!(without_domain(once, "Banque Exemple", "survey.example"), named);
+        assert_eq!(without_domain(added, "example.org", "partner.example"), named);
+    }
+
+    /// "It is genuine" lets a domain pass for an identity only for a sender
+    /// its domain proved, never a domain millions share, never your own
+    /// address used as a name (review of dde0aba0, S2).
+    #[test]
+    fn genuine_vouches_for_proven_domains_of_their_own() {
+        use crate::trust::Trust;
+        let shared = vec!["gmail.example".to_string()];
+        assert!(vouches("Exemple", "survey.example", Trust::Verified, &shared));
+        assert!(!vouches("Exemple", "survey.example", Trust::Unverified, &shared), "not proven");
+        assert!(!vouches("Exemple", "Gmail.example", Trust::Verified, &shared), "a domain millions share");
+        assert!(!vouches("me@janedoe.example", "web.example", Trust::Verified, &shared), "your own address as a name");
     }
 
     /// Written to a configuration: the next words read it, and the message's
@@ -372,11 +563,18 @@ mod tests {
         let config = crate::config::Config::load(&path).unwrap();
         let before = crate::words::Words::of(&config);
         assert!(crate::lookalike::impersonation(&before.brands, Some("Banque Exemple via Institut"), Some("survey.example"), &[]).is_some());
-        vouch_for(&path, &config, "Banque Exemple", "survey.example").unwrap();
+        assert!(vouch_for(&path, &config, "Banque Exemple", "survey.example").unwrap());
         let config = crate::config::Config::load(&path).unwrap();
         let after = crate::words::Words::of(&config);
         assert_eq!(crate::lookalike::impersonation(&after.brands, Some("Banque Exemple via Institut"), Some("survey.example"), &[]), None);
         assert!(crate::lookalike::impersonation(&after.brands, Some("Banque Exemple"), Some("phish.example"), &[]).is_some());
+        assert!(!vouch_for(&path, &config, "Banque Exemple", "survey.example").unwrap(), "said twice: nothing more to undo");
+        assert!(!vouch_for(&path, &config, "Banque Exemple", "gmail.com").unwrap(), "never a domain millions share");
+        // Undo: the configuration as it was before (review of dde0aba0, S2).
+        unvouch(&path, &config, "Banque Exemple", "survey.example").unwrap();
+        let config = crate::config::Config::load(&path).unwrap();
+        let undone = crate::words::Words::of(&config);
+        assert!(crate::lookalike::impersonation(&undone.brands, Some("Banque Exemple via Institut"), Some("survey.example"), &[]).is_some());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -386,9 +584,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-forged-moves-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let moves = Moves { path: dir.join("moved.jsonl") };
-        let one = |at: i64, file: &str| Moved { at, account: "home".into(), from: "INBOX".into(), message_id: Some(format!("{file}@web.example")), file: PathBuf::from(file) };
+        let one = |at: i64, file: &str| Moved { at, account: "home".into(), from: "INBOX".into(), message_id: Some(format!("{file}@web.example")), file: PathBuf::from(file), scan: true };
         moves.note(&[one(10, "/a"), one(20, "/b")]).unwrap();
         moves.note(&[one(30, "/c")]).unwrap();
+        // A fetch's move after the scan: `undo` still takes the scan's (review of dde0aba0, S1).
+        moves.note(&[Moved { scan: false, ..one(40, "/d") }]).unwrap();
+        assert_eq!(moves.latest_scan().iter().map(|m| m.at).collect::<Vec<_>>(), vec![30]);
+        moves.forget(&[PathBuf::from("/d")]).unwrap();
         assert_eq!(moves.all().len(), 3);
         assert_eq!(moves.since(20).iter().map(|m| m.file.clone()).collect::<Vec<_>>(), vec![PathBuf::from("/b"), PathBuf::from("/c")]);
         moves.forget(&[PathBuf::from("/b")]).unwrap();
