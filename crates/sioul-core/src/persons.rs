@@ -2021,6 +2021,12 @@ mod tests {
         let again = Persons::read(&path).unwrap();
         assert!(!again.own_health_open() && !again.health_open(ME) && again.health_open("p-lea") && again.persons.len() == 1, "{written}");
         assert!(again.kept_from_agents(std::slice::from_ref(&card), &LocalLinks::default(), &[]).contains("sioul:paper/my-card"));
+        // Your details edited on your own page (my-profile's form starts from `me()`): the switch stays as said.
+        let mut edited = again.clone();
+        let mut me = edited.me();
+        me.usual_name = "Camille Demo".into();
+        assert_eq!(edited.put(me), ME);
+        assert!(!edited.own_health_open(), "editing your details never reopens your health");
         // An older Sioul reads and writes the file: what it does not know comes back as written.
         #[derive(Serialize, Deserialize)]
         struct OlderFile {
