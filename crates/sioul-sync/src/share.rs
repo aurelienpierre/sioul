@@ -5721,15 +5721,29 @@ struct WholeList {
     /// the clock its own entry takes at the settings' switch to format 3.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     since: BTreeMap<String, (String, u64)>,
+    /// For each element taken out, the earliest clock of a list seen without
+    /// it after the latest list with it: the list that took it out, not the
+    /// last of those that kept it out since (each look notes the file again).
+    /// Unknown when the lists came out of order: `lacked_at` stands for it,
+    /// later, so never too early (the review of format 3, fourth pass, F5).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    lacked_first: BTreeMap<String, u64>,
 }
 
 impl WholeList {
     /// A whole list seen, at clock `c`, holding `names`: a record read (in one
     /// exchange, a later list may come first), or the file between exchanges.
     fn saw(&mut self, c: u64, names: &BTreeSet<String>) {
-        for name in self.held_at.keys().filter(|name| !names.contains(*name)) {
+        for (name, held) in self.held_at.iter().filter(|(name, _)| !names.contains(*name)) {
             let lacked = self.lacked_at.entry(name.clone()).or_default();
             *lacked = (*lacked).max(c);
+            // The first list without it after the latest with it.
+            if c > *held {
+                let first = self.lacked_first.entry(name.clone()).or_insert(c);
+                if *first <= *held || c < *first {
+                    *first = c;
+                }
+            }
         }
         for name in names {
             // Every list seen before did not hold it.
@@ -5738,15 +5752,22 @@ impl WholeList {
             }
             let held = self.held_at.entry(name.clone()).or_default();
             *held = (*held).max(c);
+            // A list holding it at or after the first one without it: that one no longer took it out.
+            let held = *held;
+            if self.lacked_first.get(name).is_some_and(|first| *first <= held) {
+                self.lacked_first.remove(name);
+            }
         }
         self.top = self.top.max(c);
     }
 
-    /// When an element was taken out: the clock of the latest list without
-    /// it, when that came after the latest list with it.
+    /// When an element was taken out, when a list without it came after the
+    /// latest list with it: the clock of the first such list, or of the
+    /// latest when the first is not known (lists read out of order).
     fn removed_at(&self, name: &str) -> Option<u64> {
         let held = self.held_at.get(name)?;
-        self.lacked_at.get(name).copied().filter(|lacked| lacked > held)
+        let lacked = self.lacked_at.get(name).copied().filter(|lacked| lacked > held)?;
+        Some(self.lacked_first.get(name).copied().filter(|first| first > held && *first <= lacked).unwrap_or(lacked))
     }
 
     fn removed(&self) -> BTreeMap<String, u64> {

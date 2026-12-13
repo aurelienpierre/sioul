@@ -1709,3 +1709,77 @@ fn an_edit_made_while_the_switch_waits_ends_the_same_on_every_device() {
         assert!(text.contains("Singing") && !text.contains("Chorale"), "device {i}: the later name, on every device: {text}");
     }
 }
+
+/// A whole list's element taken out is dated by the first list without it
+/// after the last with it, not by the later lists that kept it out (each
+/// look notes the file again); read out of order, by the latest, never
+/// earlier than it could be (the review of format 3, fourth pass, F5).
+#[test]
+fn a_whole_list_dates_a_take_out_by_the_list_that_made_it() {
+    let names = |list: &[&str]| -> BTreeSet<String> { list.iter().map(|s| s.to_string()).collect() };
+    let mut list = WholeList::default();
+    list.saw(1, &names(&["garden", "bank"]));
+    list.saw(2, &names(&["bank"]));
+    list.saw(3, &names(&["bank"]));
+    list.saw(4, &names(&["bank"]));
+    assert_eq!((list.removed_at("garden"), list.removed_at("bank")), (Some(2), None), "the list that took it out");
+    list.saw(5, &names(&["garden", "bank"]));
+    assert_eq!(list.removed_at("garden"), None, "held again");
+    list.saw(7, &names(&["bank"]));
+    list.saw(6, &names(&["bank"]));
+    assert_eq!(list.removed_at("garden"), Some(6), "the first after the last that held it, whatever the order read");
+    // Read out of order: a list without it before any with it, only the latest is known.
+    let mut late = WholeList::default();
+    late.saw(9, &names(&["bank"]));
+    late.saw(3, &names(&["garden", "bank"]));
+    assert_eq!(late.removed_at("garden"), Some(9));
+}
+
+/// A topic taken out long before, made again by its name (its id is a slug
+/// of the name) during the switch-over to the settings' format 3, while a
+/// device not switched yet changes another topic and switches: the take-out
+/// it writes at its switch is dated by the list that took the topic out,
+/// long before, so the topic made again stays on every device (the review
+/// of format 3, fourth pass, F5).
+#[test]
+fn a_topic_made_again_during_the_switch_over_stays_on_every_device() {
+    let mut g = Group::new("format-3-made-again", &[true, false, true, true]);
+    let (first, older, second, waiting) = (0, 1, 2, 3);
+    let garden = add_topic(g.c(first), "Garden");
+    let bank = add_topic(g.c(first), "Bank");
+    g.round();
+    g.round();
+    sioul_core::topics::remove(&g.c(first).path("config/config.toml"), &garden).unwrap();
+    g.round();
+    g.round();
+    assert!((0..4).all(|i| topics(g.c(i)) == ids(&[bank.as_str()])), "taken out everywhere, in format 2");
+    for i in [first, second] {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(older).id).unwrap();
+    }
+    let run = |g: &mut Group, who: &[usize]| {
+        for &i in who {
+            exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            g.now += MINUTE;
+        }
+    };
+    for _ in 0..8 {
+        run(&mut g, &[first, second]);
+        if settings_named(g.c(first)) == SETTINGS_FORMAT && settings_named(g.c(second)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(first)), settings_named(g.c(second))), (SETTINGS_FORMAT, SETTINGS_FORMAT));
+    // Made again by its name, in format 3.
+    assert_eq!(add_topic(g.c(first), "Garden"), garden, "the same id");
+    run(&mut g, &[first]);
+    // The waiting device reads it, its switch waits; its person changes another topic there.
+    run(&mut g, &[waiting]);
+    assert!(Memory::read_all(&g.c(waiting).memory, &g.c(waiting).id).part_switch.contains("settings"));
+    sioul_core::topics::rename(&g.c(waiting).path("config/config.toml"), &bank, "Banque").unwrap();
+    for _ in 0..3 {
+        run(&mut g, &[first, second, waiting]);
+    }
+    for i in [first, second, waiting] {
+        assert!(topics(g.c(i)).contains(&garden), "device {i}: the topic made again stays: {}", g.c(i).read("config/config.toml"));
+    }
+}
