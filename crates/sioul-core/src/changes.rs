@@ -10,6 +10,13 @@
 //! line, the agents' tools) has nobody listening: it leaves a stamp per
 //! kind instead (`stamp_for_the_window`, `$XDG_STATE_HOME/sioul/changes/`),
 //! which the window watches; what another device brought, the sharing says.
+//!
+//! A change may name the items it touched (`said_of`: a task's or an event's
+//! file and UID, a note's path): the window then has the cards that show
+//! one of them read it again (`listen_items`), and another program leaves
+//! the names as a line beside its stamp (`<kind>.ids`, `note_ids_in`), which
+//! the window reads once the stamp moved (`ids_since`). No new watch and no
+//! polling: the same stamp tells of both.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -66,10 +73,56 @@ pub enum Kind {
     Rules,
     /// Clients and their files (`clients`): a record, a part of a file, a tie.
     Clients,
+    /// Mail as this device keeps it (`maildir`: a message stored, its flags
+    /// changed, moved into another folder) and what the Porch makes of it
+    /// (the senders' lists, the shield, the spam filter's word).
+    Mail,
+    /// Drafts and the outbox (`compose::Draft::save`, `discard`).
+    Drafts,
+    /// Your hours (`[[window]]`, work's and your own admin's), the offices'
+    /// hours you keep, days off, vacations and quiet times: what the time is
+    /// for now, the plan, what the Porch asks.
+    Hours,
+    /// How Sioul looks: the theme, reading, colours, the places' names and
+    /// the tags' looks.
+    Looks,
+    /// The language and the words Sioul looks for (`[words]`).
+    Language,
+    /// What each device is and does (`[device.<id>]`, `device_kind`).
+    Devices,
+    /// Any other setting of the configuration (`config_kinds`): its pages
+    /// read it again, and the views it may shape are made again.
+    Settings,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 18] = [Kind::Persons, Kind::Agendas, Kind::Calendars, Kind::Contacts, Kind::Papers, Kind::Letters, Kind::Money, Kind::Notes, Kind::Links, Kind::Sites, Kind::Projects, Kind::Accounts, Kind::Topics, Kind::Invoices, Kind::Issued, Kind::Supplies, Kind::Rules, Kind::Clients];
+    pub const ALL: [Kind; 25] = [
+        Kind::Persons,
+        Kind::Agendas,
+        Kind::Calendars,
+        Kind::Contacts,
+        Kind::Papers,
+        Kind::Letters,
+        Kind::Money,
+        Kind::Notes,
+        Kind::Links,
+        Kind::Sites,
+        Kind::Projects,
+        Kind::Accounts,
+        Kind::Topics,
+        Kind::Invoices,
+        Kind::Issued,
+        Kind::Supplies,
+        Kind::Rules,
+        Kind::Clients,
+        Kind::Mail,
+        Kind::Drafts,
+        Kind::Hours,
+        Kind::Looks,
+        Kind::Language,
+        Kind::Devices,
+        Kind::Settings,
+    ];
 
     /// Its place among the kinds, for a set of them as bits.
     pub fn bit(self) -> u32 {
@@ -97,7 +150,42 @@ impl Kind {
             Kind::Supplies => "supplies",
             Kind::Rules => "rules",
             Kind::Clients => "clients",
+            Kind::Mail => "mail",
+            Kind::Drafts => "drafts",
+            Kind::Hours => "hours",
+            Kind::Looks => "looks",
+            Kind::Language => "language",
+            Kind::Devices => "devices",
+            Kind::Settings => "settings",
         }
+    }
+
+    /// Whether it is a kind of the configuration's alone (`config_kinds`),
+    /// whose views a changed setting reaches.
+    pub fn of_settings(self) -> bool {
+        matches!(self, Kind::Hours | Kind::Looks | Kind::Language | Kind::Devices | Kind::Settings)
+    }
+}
+
+/// The kinds a top-level key of the configuration holds, for its one writer
+/// (`config::write_document`) to say those whose keys changed: the lists
+/// (accounts, sites, topics), what each agenda is and your availabilities
+/// (`[agenda]`), your hours, the looks, the language, the devices, mail's
+/// settings; the settings' format mark shows nowhere; any other key is
+/// `Settings`, never nothing.
+pub fn config_kinds(key: &str) -> &'static [Kind] {
+    match key {
+        "account" => &[Kind::Accounts],
+        "site" | "site_order" => &[Kind::Sites],
+        "topic" | "topics_day_one" => &[Kind::Topics],
+        "agenda" => &[Kind::Agendas],
+        "window" | "office_hours" | "time_off" | "vacations" | "quiet" => &[Kind::Hours],
+        "theme" | "reading" | "places_named" | "screen_colours" | "calmer_colours" | "looks" => &[Kind::Looks],
+        "language" | "words" => &[Kind::Language],
+        "device" | "device_kind" => &[Kind::Devices],
+        "mail" | "spam" | "history_weeks" | "fetch_minutes" | "known_senders" | "blocked_senders" | "filed_words" => &[Kind::Mail],
+        "format" => &[],
+        _ => &[Kind::Settings],
     }
 }
 
@@ -105,7 +193,7 @@ type Listener = Box<dyn Fn(Kind) + Send + Sync>;
 
 static LISTENER: OnceLock<Listener> = OnceLock::new();
 
-type ItemListener = Box<dyn Fn(Kind, &str) + Send + Sync>;
+type ItemListener = Box<dyn Fn(Kind, &[String]) + Send + Sync>;
 
 static ITEM_LISTENER: OnceLock<ItemListener> = OnceLock::new();
 
@@ -120,6 +208,8 @@ thread_local! {
     static ITEM: RefCell<Option<(Kind, String)>> = const { RefCell::new(None) };
     /// What this thread said of single items, while a test asks (`heard_items`).
     static HEARD_ITEMS: RefCell<Option<Vec<(Kind, String)>>> = const { RefCell::new(None) };
+    /// The items this thread named with their kind (`said_of`), while a test asks (`heard_ids`).
+    static HEARD_IDS: RefCell<Option<Vec<(Kind, Vec<String>)>>> = const { RefCell::new(None) };
 }
 
 /// The window's ear, set once as it starts; whether it was the first.
@@ -127,9 +217,10 @@ pub fn listen(listener: impl Fn(Kind) + Send + Sync + 'static) -> bool {
     LISTENER.set(Box::new(listener)).is_ok()
 }
 
-/// The window's ear for single items (`said_item`), set once as it starts;
-/// whether it was the first.
-pub fn listen_items(listener: impl Fn(Kind, &str) + Send + Sync + 'static) -> bool {
+/// The window's ear for items (`said_of`, `said_item`), set once as it
+/// starts; whether it was the first. It hears the kind and the items'
+/// names, for the cards that show one of them.
+pub fn listen_items(listener: impl Fn(Kind, &[String]) + Send + Sync + 'static) -> bool {
     ITEM_LISTENER.set(Box::new(listener)).is_ok()
 }
 
@@ -138,6 +229,16 @@ pub fn listen_items(listener: impl Fn(Kind, &str) + Send + Sync + 'static) -> bo
 /// that kind, after it wrote. Inside `for_its_cards` for that kind, the
 /// item's word instead (`said_item`).
 pub fn said(kind: Kind) {
+    said_of(kind, &[]);
+}
+
+/// `kind` changed, and among it the items `ids` (a calendar's item: its
+/// file's path and its UID; a note: its path in the notes): the views of the
+/// kind are told as `said` tells them, and the cards that show one of the
+/// items read it again (`listen_items`), whatever the lists show. In a
+/// program that leaves stamps, the names go as a line beside the stamp
+/// (`note_ids_in`), written before it. No names: `said`.
+pub fn said_of(kind: Kind, ids: &[String]) {
     if let Some(uid) = ITEM.with(|item| item.borrow().as_ref().filter(|(of, _)| *of == kind).map(|(_, uid)| uid.clone())) {
         said_item(kind, &uid);
         return;
@@ -152,11 +253,27 @@ pub fn said(kind: Kind) {
             heard.push(kind);
         }
     });
+    if !ids.is_empty() {
+        HEARD_IDS.with(|heard| {
+            if let Some(heard) = heard.borrow_mut().as_mut() {
+                heard.push((kind, ids.to_vec()));
+            }
+        });
+    }
     if let Some(listener) = LISTENER.get() {
         listener(kind);
+        if !ids.is_empty()
+            && let Some(items) = ITEM_LISTENER.get()
+        {
+            items(kind, ids);
+        }
     } else if STAMPS.load(Ordering::Relaxed) {
         // Nothing is lost when it cannot be written: the window reads it all again at its next look.
-        let _ = stamp_in(&stamps_dir(), kind);
+        let dir = stamps_dir();
+        if !ids.is_empty() {
+            let _ = note_ids_in(&dir, kind, ids, false);
+        }
+        let _ = stamp_in(&dir, kind);
     }
 }
 
@@ -164,9 +281,9 @@ pub fn said(kind: Kind) {
 /// (a box of its notes' checklist ticked: no list, plan, board, timeline or
 /// agenda reads a task's notes): the window has the cards that show that
 /// item read it again (`listen_items`), and makes no view of the kind again.
-/// A program without a window stamps the whole kind, as the window cannot
-/// tell one item of another program's from another yet (docs/client.md,
-/// "Every view shows a change at once").
+/// A program without a window stamps the kind with the item's line marked
+/// for its cards alone (`note_ids_in`), so that the window makes no view of
+/// the kind again either (docs/client.md, "Every view shows a change at once").
 pub fn said_item(kind: Kind, uid: &str) {
     for raised in rules_kinds(kind) {
         crate::wiring::signals::raise(raised);
@@ -177,11 +294,13 @@ pub fn said_item(kind: Kind, uid: &str) {
         }
     });
     if let Some(listener) = ITEM_LISTENER.get() {
-        listener(kind, uid);
+        listener(kind, &[uid.to_string()]);
     } else if let Some(listener) = LISTENER.get() {
         listener(kind);
     } else if STAMPS.load(Ordering::Relaxed) {
-        let _ = stamp_in(&stamps_dir(), kind);
+        let dir = stamps_dir();
+        let _ = note_ids_in(&dir, kind, &[uid.to_string()], true);
+        let _ = stamp_in(&dir, kind);
     }
 }
 
@@ -225,16 +344,104 @@ pub fn stamp_in(dir: &Path, kind: Kind) -> std::io::Result<()> {
 /// second while the window shows and the folder is not watched (perf/idle,
 /// 12 December 2026), each an opening of a file on Windows.
 pub fn stamped_in(dir: &Path) -> BTreeMap<Kind, (std::time::SystemTime, u64)> {
+    listed_in(dir).into_iter().filter_map(|(name, stamp)| Some((Kind::ALL.iter().copied().find(|kind| name == kind.id())?, stamp))).collect()
+}
+
+/// Every stamp in `dir`, by its file's name: the kinds' and the agents'
+/// journal's (`JOURNAL`), from the one listing of the folder; the names'
+/// lines (`<kind>.ids`) and hidden names left out.
+pub fn listed_in(dir: &Path) -> BTreeMap<String, (std::time::SystemTime, u64)> {
     let Ok(entries) = crate::files::read_dir(dir) else { return BTreeMap::new() };
     entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
-            let name = entry.file_name();
-            let kind = Kind::ALL.iter().copied().find(|kind| name.to_str() == Some(kind.id()))?;
+            let name = entry.file_name().to_str()?.to_string();
+            if name.starts_with('.') || !(name == JOURNAL || Kind::ALL.iter().any(|kind| name == kind.id())) {
+                return None;
+            }
             let meta = entry.metadata().ok()?;
-            Some((kind, (meta.modified().ok()?, meta.len())))
+            Some((name, (meta.modified().ok()?, meta.len())))
         })
         .collect()
+}
+
+/// The stamp an agent's change said with Undo leaves (`agentwrites::note`),
+/// beside the kinds': the window reads the journal when it moved, never on a clock.
+pub const JOURNAL: &str = "agents";
+
+/// The agents' journal stamped in `dir` (`JOURNAL`): its file written anew.
+pub fn stamp_journal_in(dir: &Path) -> std::io::Result<()> {
+    crate::files::create_dir_all(dir)?;
+    crate::files::write(dir.join(JOURNAL), jiff::Timestamp::now().as_millisecond().to_string())
+}
+
+/// One write's items, as a program without a window names them beside its
+/// stamp: a line of `<kind>.ids` (`note_ids_in`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct IdsLine {
+    /// The items' names: a calendar's item's path and UID, a note's path.
+    pub ids: Vec<String>,
+    /// Only their cards show it (`said_item`): no view of the kind is made again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cards: bool,
+}
+
+/// Where a kind's items' lines are kept, beside its stamp.
+pub fn ids_path(dir: &Path, kind: Kind) -> PathBuf {
+    dir.join(format!("{}.ids", kind.id()))
+}
+
+/// Read, the lines are started again past this (the window, `ids_since`):
+/// a burst of writes leaves little behind.
+pub const IDS_KEPT: usize = 16 * 1024;
+
+/// `ids` of `kind` written in `dir`, one line, under the file's lock: before
+/// the stamp, so that a window that sees the stamp moved finds them.
+/// `cards`: only their cards show the change (`said_item`).
+pub fn note_ids_in(dir: &Path, kind: Kind, ids: &[String], cards: bool) -> Result<(), String> {
+    crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = ids_path(dir, kind);
+    let line = serde_json::to_string(&IdsLine { ids: ids.to_vec(), cards }).map_err(|e| e.to_string())? + "\n";
+    crate::filelock::with_lock(&path, || crate::calls::append_private(&path, &line))
+}
+
+/// The lines of `kind` in `dir` past `offset` (bytes), oldest first, and the
+/// offset to read from next: read under the file's lock, and the file started
+/// again once it holds more than `IDS_KEPT` (all of it was read). None for
+/// the lines when some were lost (the file shorter than `offset`, or it does
+/// not read): every card of the kind then reads again.
+pub fn ids_since(dir: &Path, kind: Kind, offset: u64) -> (Option<Vec<IdsLine>>, u64) {
+    let path = ids_path(dir, kind);
+    // No line ever written: nothing to lock nor read.
+    if offset == 0 && crate::files::metadata(&path).is_err() {
+        return (Some(Vec::new()), 0);
+    }
+    let read: Result<(Option<Vec<IdsLine>>, u64), String> = crate::filelock::with_lock(&path, || {
+        let text = match crate::files::read_to_string(&path) {
+            Ok(text) => text,
+            Err(_) if offset == 0 => return Ok((Some(Vec::new()), 0)),
+            Err(_) => return Ok((None, 0)),
+        };
+        let len = text.len() as u64;
+        let lines = (offset <= len).then(|| text.get(usize::try_from(offset).unwrap_or(usize::MAX)..).unwrap_or_default().lines().filter_map(|line| serde_json::from_str(line).ok()).collect());
+        if text.len() > IDS_KEPT {
+            crate::files::write(&path, "").map_err(|e| format!("{}: {e}", path.display()))?;
+            return Ok((lines, 0));
+        }
+        Ok((lines, len))
+    });
+    read.unwrap_or((None, offset))
+}
+
+/// The lines of every kind in `dir` started again, as the window starts:
+/// what other programs said before it is not news (its views read afresh).
+pub fn ids_start(dir: &Path) {
+    for kind in Kind::ALL {
+        let path = ids_path(dir, kind);
+        if crate::files::metadata(&path).is_ok_and(|m| m.len() > 0) {
+            let _: Result<(), String> = crate::filelock::with_lock(&path, || crate::files::write(&path, "").map_err(|e| e.to_string()));
+        }
+    }
 }
 
 /// Where a watch hears a stamp written in `dir` (`files::change_places`),
@@ -273,6 +480,14 @@ pub fn heard_items<R>(run: impl FnOnce() -> R) -> (R, Vec<Kind>, Vec<(Kind, Stri
     let (out, kinds) = heard(run);
     let items = HEARD_ITEMS.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
     (out, kinds, items)
+}
+
+/// What `run` named on this thread with its kind (`said_of`), in order.
+pub fn heard_ids<R>(run: impl FnOnce() -> R) -> (R, Vec<(Kind, Vec<String>)>) {
+    let before = HEARD_IDS.with(|heard| heard.borrow_mut().replace(Vec::new()));
+    let out = run();
+    let ids = HEARD_IDS.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
+    (out, ids)
 }
 
 /// The rules' types (`wiring::declare`) a kind of file holds, for their signal.
@@ -391,12 +606,133 @@ mod tests {
         std::fs::write(&config, "language = \"en\"\n").unwrap();
         let write = |text: &str| crate::config::write_document(&config, &text.parse().unwrap()).unwrap();
         assert_eq!(said(&|| write("language = \"en\"\n\n[[account]]\nid = \"home\"\n")), [Kind::Accounts]);
-        assert_eq!(said(&|| write("language = \"fr\"\n\n[[account]]\nid = \"home\"\n")), [], "the same accounts: nothing said of them");
+        assert_eq!(said(&|| write("language = \"fr\"\n\n[[account]]\nid = \"home\"\n")), [Kind::Language], "the same accounts: nothing said of them; the language that changed, said");
+        assert_eq!(said(&|| write("language = \"fr\"\n\n[[account]]\nid = \"home\"\n")), [], "nothing changed: nothing said");
         for c in crate::vdir::every_collection(crate::vdir::Kind::Calendars).into_iter().chain(crate::vdir::every_collection(crate::vdir::Kind::Contacts)).filter(|c| c.account == "changes-test") {
             let _ = std::fs::remove_dir_all(&c.dir);
             let _ = std::fs::remove_file(c.state_path());
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Live refresh (13 December 2026): every item's write names it for its
+    /// cards (`said_of`): a calendar's item by its path and its UID, an
+    /// address book's card the same, a note by its path in the notes; the
+    /// kind is said as before, and a write that names nothing (`said`)
+    /// names nothing.
+    #[test]
+    fn a_write_names_its_item_for_its_cards() {
+        crate::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-changes-ids-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let calendar = crate::vdir::create(crate::vdir::Kind::Calendars, "changes-ids-test", "Named", None, &["VTODO"]).unwrap();
+        let item = calendar.dir.join("named.ics");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:named-task\r\nSUMMARY:Named\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let ((kinds, ()), ids) = heard_ids(|| {
+            let ((), kinds) = heard(|| crate::vdir::write_item(&item, text).unwrap());
+            (kinds, ())
+        });
+        assert_eq!(kinds, [Kind::Calendars]);
+        assert_eq!(ids, [(Kind::Calendars, vec![item.display().to_string(), "named-task".to_string()])], "its path, as the agenda keys it, and its UID, as a task's card knows it");
+        let ((), ids) = heard_ids(|| crate::vdir::remove_item(&item).unwrap());
+        assert_eq!(ids, [(Kind::Calendars, vec![item.display().to_string()])], "taken out: its path alone");
+        let ((), ids) = heard_ids(|| {
+            crate::notes::write(&root, "folder/named.md", "# Named\n").unwrap();
+        });
+        assert_eq!(ids, [(Kind::Notes, vec!["folder/named.md".to_string()])]);
+        let ((), ids) = heard_ids(|| said(Kind::Money));
+        assert!(ids.is_empty(), "nothing named: no item word");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_file(calendar.state_path());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Live refresh (13 December 2026): mail and drafts have kinds of their
+    /// own, said at their doors: a message stored and its flags changed
+    /// (`maildir`), a draft saved, named by its id, and discarded
+    /// (`compose::Draft`). Another program's fetch, move or draft then reaches
+    /// the window's mailbox and Porch through its stamp; before, nothing said them.
+    #[test]
+    fn mail_and_drafts_say_their_kinds() {
+        crate::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-changes-mail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let raw = b"Message-ID: <said@example.org>\r\nSubject: Said\r\n\r\nSaid.\r\n";
+        let fetched = crate::maildir::Fetched { origin: crate::card::ImapOrigin { validity: 1, uid: 7 }, flags: String::new(), received: None, raw: &raw[..] };
+        let (stored, kinds) = heard(|| crate::maildir::store(&root, &fetched).unwrap());
+        assert_eq!(kinds, [Kind::Mail], "a message stored");
+        let (_, kinds) = heard(|| crate::maildir::set_flags(&stored, "S").unwrap());
+        assert_eq!(kinds, [Kind::Mail], "its flags changed");
+        let mut draft = crate::compose::Draft::new("");
+        draft.subject = "Said".into();
+        let ((), ids) = heard_ids(|| {
+            draft.save().unwrap();
+        });
+        assert_eq!(ids, [(Kind::Drafts, vec![draft.id.clone()])], "a draft saved, named by its id");
+        let ((), kinds) = heard(|| draft.discard());
+        assert_eq!(kinds, [Kind::Drafts], "a draft discarded");
+        assert_eq!((Kind::Mail.id(), Kind::Drafts.id()), ("mail", "drafts"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Another program names its items beside its stamp (`note_ids_in`), a
+    /// line each write, marked when only their cards show it; the window
+    /// reads the lines past its place (`ids_since`), starts the file again
+    /// once read past `IDS_KEPT`, says lost lines as such (every card), and
+    /// starts every file again as it starts (`ids_start`). The lines' file is
+    /// no stamp: the listing gives the kinds' stamps and the agents' journal's alone.
+    #[test]
+    fn another_program_names_its_items_beside_its_stamp() {
+        let dir = std::env::temp_dir().join(format!("sioul-stamps-ids-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(ids_since(&dir, Kind::Calendars, 0), (Some(Vec::new()), 0), "nothing yet");
+        note_ids_in(&dir, Kind::Calendars, &["/c/a.ics".into(), "a".into()], false).unwrap();
+        stamp_in(&dir, Kind::Calendars).unwrap();
+        note_ids_in(&dir, Kind::Calendars, &["t".into()], true).unwrap();
+        let (lines, offset) = ids_since(&dir, Kind::Calendars, 0);
+        assert_eq!(lines, Some(vec![IdsLine { ids: vec!["/c/a.ics".into(), "a".into()], cards: false }, IdsLine { ids: vec!["t".into()], cards: true }]));
+        assert_eq!(ids_since(&dir, Kind::Calendars, offset), (Some(Vec::new()), offset), "read already: nothing new");
+        note_ids_in(&dir, Kind::Calendars, &["b".into()], false).unwrap();
+        let (lines, _) = ids_since(&dir, Kind::Calendars, offset);
+        assert_eq!(lines, Some(vec![IdsLine { ids: vec!["b".into()], cards: false }]), "only what came after");
+        assert_eq!(ids_since(&dir, Kind::Calendars, u64::MAX).0, None, "lost lines: every card reads again");
+        // A long burst: read whole, then started again.
+        let many: Vec<String> = (0..IDS_KEPT / 8).map(|n| format!("item-{n}")).collect();
+        note_ids_in(&dir, Kind::Notes, &many, false).unwrap();
+        let (lines, offset) = ids_since(&dir, Kind::Notes, 0);
+        assert_eq!(lines.map(|l| l[0].ids.len()), Some(many.len()));
+        assert_eq!(offset, 0, "started again once read");
+        assert_eq!(std::fs::metadata(ids_path(&dir, Kind::Notes)).unwrap().len(), 0);
+        // The listing: the kinds' stamps and the journal's, never the lines' files.
+        stamp_journal_in(&dir).unwrap();
+        let listed: Vec<String> = listed_in(&dir).into_keys().collect();
+        assert_eq!(listed, ["agents", "calendars"]);
+        assert_eq!(stamped_in(&dir).keys().copied().collect::<Vec<_>>(), [Kind::Calendars], "the journal is no kind");
+        // The window starts: what came before is not news.
+        ids_start(&dir);
+        assert_eq!(ids_since(&dir, Kind::Calendars, 0), (Some(Vec::new()), 0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Live refresh (13 December 2026): the configuration's one writer says
+    /// the kinds of the top-level keys that changed, each once: the hours,
+    /// the looks, the language, the devices, mail's settings, an agenda's
+    /// settings or availabilities; a key no kind names is `Settings`, never
+    /// nothing; the settings' format mark alone says nothing.
+    #[test]
+    fn a_setting_written_says_the_kind_of_what_changed() {
+        let doc = |text: &str| -> toml_edit::DocumentMut { text.parse().unwrap() };
+        let before = doc("language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n");
+        let changed = |after: &str| crate::config::changed_kinds(Some(&before), &doc(after)).into_iter().collect::<Vec<_>>();
+        assert_eq!(changed("language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"13:00\"\n"), [Kind::Hours]);
+        assert_eq!(changed("language = \"en\"\ntheme = \"dark\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n"), [Kind::Looks]);
+        assert_eq!(changed("language = \"fr\"\ntheme = \"light\"\nformat = 3\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n"), [Kind::Language], "the format mark alone says nothing");
+        let more = "language = \"en\"\ntheme = \"light\"\n\n[[window]]\nday = \"monday\"\nstart = \"09:00\"\nend = \"12:00\"\n\n[device.desk]\nname = \"Desk\"\n\n[agenda]\nbetween = 5\n\n[mail]\nthreads = true\n\n[planning]\nlighter = true\n";
+        assert_eq!(changed(more), [Kind::Agendas, Kind::Mail, Kind::Devices, Kind::Settings], "each kind once, by its key");
+        assert_eq!(crate::config::changed_kinds(None, &doc("theme = \"dark\"\n")).into_iter().collect::<Vec<_>>(), [Kind::Looks], "no file before: what it holds");
+        assert_eq!(config_kinds("a-key-of-a-later-version"), [Kind::Settings]);
+        assert!(Kind::ALL.iter().filter(|kind| kind.of_settings()).count() == 5);
     }
 
     /// A box of a task's notes ticked (the task card, 12 December 2026): its

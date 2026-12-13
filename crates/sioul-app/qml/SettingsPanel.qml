@@ -134,6 +134,23 @@ SafePopup {
         flick.contentY = Math.max(0, Math.min(top - 8, flick.contentHeight - flick.height))
     }
 
+    // A setting changed by another program or device (an agent, the command line, the
+    // sharing: `config_changed`): the rows read again while the panel shows, never under a
+    // text being typed (what was typed is kept; the panel shows the change when it opens again).
+    Connections {
+        target: panel.sioul
+        ignoreUnknownSignals: true
+
+        function onConfigChanged(kind) {
+            if (!panel.visible)
+                return
+            const focused = panel.contentItem ? panel.contentItem.Window.activeFocusItem : null
+            if (focused && focused.cursorVisible === true)
+                return
+            panel.reload()
+        }
+    }
+
     // `shown`: the value the row showed: a list's change is set over the files as they are now.
     function save(key, value, shown) {
         panel.problem = shown === undefined ? panel.sioul.setSetting(key, JSON.stringify(value)) : panel.sioul.changeSetting(key, JSON.stringify(shown), JSON.stringify(value))

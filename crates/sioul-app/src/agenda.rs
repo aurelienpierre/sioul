@@ -510,6 +510,38 @@ fn read_view() -> View {
     view
 }
 
+/// Your word on the agenda filter as `agendas` leaves it (`Override::drop_vanished`):
+/// a chosen set none of whose agendas is left dropped, a word that then turns
+/// nothing taken out whole. Whether something you would see changed (the set
+/// dropped), for the page to say once.
+pub(crate) fn drop_vanished_view(view: &mut View, agendas: &[sioul_core::agendas::Agenda]) -> bool {
+    let Some(over) = view.filter.as_mut() else { return false };
+    let dropped = over.drop_vanished(agendas);
+    if over.turns_nothing() && over.set.is_empty() {
+        view.filter = None;
+    }
+    dropped
+}
+
+/// The kept view as the agendas now leave it (`drop_vanished_view`), written
+/// back when it changed (over the file as it was read: another writer's word
+/// meanwhile is never written over); whether a set was dropped.
+pub(crate) fn drop_vanished_kept() -> bool {
+    let Ok(text) = crate::files::read_to_string(view_path()) else { return false };
+    let mut view: View = toml::from_str(&text).unwrap_or_default();
+    // No word of yours kept: nothing to drop, the settings not read. An older Show's
+    // names are first made places by `read_view`.
+    if view.filter.is_none() || !view.calendars_hidden.is_empty() {
+        return false;
+    }
+    let before = view.clone();
+    let dropped = drop_vanished_view(&mut view, &sioul_core::agendas::all(&load_config()));
+    if view != before {
+        let _ = write_view_over(&text, &view);
+    }
+    dropped
+}
+
 /// The places of the agendas kept hidden on this device (`View::calendars`).
 pub(crate) fn kept_hidden() -> std::collections::BTreeSet<String> {
     read_view().calendars.into_iter().map(|c| c.id).collect()
@@ -1767,6 +1799,12 @@ fn run(shared: &Shared) -> Run {
 pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
     crate::backend::coalesced(shared, |s| &s.agenda_job, move |shared| {
+        // A kept filter on agendas that are gone (a chosen set none of whose agendas is
+        // left) is dropped first, and said once: the full views showed nothing, while the
+        // filter named none of what it applied (0c, 13 December 2026).
+        if drop_vanished_kept() {
+            crate::backend::tell(&qt, shared, tr().text("agenda-filter-vanished", None));
+        }
         let started = std::time::Instant::now();
         let Run { generation, overlaps, days } = run(shared);
         if crate::timed() {
@@ -1802,6 +1840,31 @@ pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) mod tests {
     use super::*;
     use sioul_core::vdir::{self, Kind};
+
+    /// 0c (13 December 2026): the agenda filter's kept word on agendas that
+    /// are gone. A set chosen by its button none of whose agendas is left is
+    /// dropped and said (the Day, the Week and the Month showed nothing while
+    /// the filter named none of it); a word that then turns nothing is taken
+    /// out whole (as the hours say again); what you hid stays hidden; no word
+    /// kept, nothing said.
+    #[test]
+    fn a_kept_filter_on_agendas_gone_clears_itself() {
+        let collection = |id: &str| vdir::Collection { kind: Kind::Calendars, account: "a".into(), id: id.into(), dir: std::path::PathBuf::from(format!("/nowhere/a/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+        let work = sioul_core::agendas::agenda_of(&collection("work"), &sioul_core::config::Config::default());
+        let agendas = std::slice::from_ref(&work);
+        let set = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<std::collections::BTreeSet<String>>();
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: set(&["a/gone"]), ..Default::default() }), ..View::default() };
+        assert!(drop_vanished_view(&mut view, agendas), "a set all gone: dropped, said");
+        assert_eq!(view.filter, None, "nothing left to turn: as the hours say");
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: set(&["a/gone"]), off: set(&[work.id.as_str()]), ..Default::default() }), ..View::default() };
+        assert!(drop_vanished_view(&mut view, agendas));
+        assert_eq!(view.filter.map(|o| (o.set, o.off)), Some((set(&[]), set(&[work.id.as_str()]))), "what you hid stays hidden");
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: set(&[work.id.as_str()]), ..Default::default() }), ..View::default() };
+        assert!(!drop_vanished_view(&mut view, agendas), "a set with its agenda: kept");
+        assert!(view.filter.is_some());
+        let mut none = View::default();
+        assert!(!drop_vanished_view(&mut none, agendas) && none.filter.is_none());
+    }
 
     /// A calendar already named after its person: whole words alone (review of 3346ff96).
     #[test]

@@ -1615,16 +1615,33 @@ fn organized(path: &Path, text: Option<&str>) -> Result<(), String> {
 
 /// A write of a task's or an event's file counted (`timeline::written`):
 /// the agenda's layouts made before it are older. Every item's write and
-/// removal comes here, and says its kind to the window (`changes`).
+/// removal comes here, and says its kind to the window (`changes`), with the
+/// item named (`item_ids`), so that its open cards read it again.
 fn counted(path: &Path) {
+    counted_as(path, None);
+}
+
+/// `counted`, the item's text at hand (written): its UID named beside its path.
+fn counted_as(path: &Path, text: Option<&str>) {
     // The type's signal for the rules (`wiring::signals`): a local write and the sync's the same.
     crate::wiring::signals::raise_for(path);
     if path.starts_with(Kind::Calendars.root()) {
         crate::timeline::note_written();
-        crate::changes::said(crate::changes::Kind::Calendars);
+        crate::changes::said_of(crate::changes::Kind::Calendars, &item_ids(path, text));
     } else if path.starts_with(Kind::Contacts.root()) {
-        crate::changes::said(crate::changes::Kind::Contacts);
+        crate::changes::said_of(crate::changes::Kind::Contacts, &item_ids(path, text));
     }
+}
+
+/// An item's names for its cards (`changes::said_of`): its file's path, as
+/// the agenda keys an event, and its UID, as a task's card knows it, when
+/// its text says one.
+pub fn item_ids(path: &Path, text: Option<&str>) -> Vec<String> {
+    let mut ids = vec![path.display().to_string()];
+    if let Some(uid) = text.map(crate::meeting_lines::uid_of).filter(|uid| !uid.is_empty()) {
+        ids.push(uid);
+    }
+    ids
 }
 
 /// A collection made, renamed, recoloured, removed or left, said to the
@@ -1805,7 +1822,7 @@ pub fn store_item(path: &Path, text: &str) -> Result<(), String> {
     let temporary = path.with_extension("tmp");
     crate::files::write(&temporary, text).map_err(fail)?;
     crate::files::rename(&temporary, path).map_err(fail)?;
-    counted(path);
+    counted_as(path, Some(text));
     Ok(())
 }
 
