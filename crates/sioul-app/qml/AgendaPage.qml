@@ -703,6 +703,8 @@ Item {
             stepMenu.now().popup()
         } else if (row.kind === "meal" || row.kind === "nap" || row.kind === "night") {
             page.window.cardHost.needMenu(row)
+        } else if (row.kind === "for-you" && (row.owner || "") !== "") {
+            page.forYouMenuOf(row)
         } else if (row.kind !== "gain" && row.kind !== "slack" && row.kind !== "for-you") {
             page.window.openCard(row)
         }
@@ -1694,6 +1696,46 @@ Item {
                         page.readAgain()
                     }
                 }
+            }
+        }
+    }
+
+    // A time for you's band (docs/areas.md, "Time for you"): its menu, for the day it begins
+    // (its id says it: "for-you:<day>/<id>"), and the form that moves it that day.
+    function forYouDayOf(row) {
+        return String(row.itemId || "").replace(/^for-you:/, "").split("/")[0]
+    }
+
+    function forYouMenuOf(row) {
+        const day = page.forYouDayOf(row)
+        if (day < page.window.today)
+            return
+        forYouMenu.now().show(row, day === page.window.today)
+    }
+
+    Later {
+        id: forYouMenu
+
+        sourceComponent: Component {
+            ForYouMenu {
+                id: bandMenu
+
+                sioul: page.sioul
+                theme: page.theme
+                onActed: action => page.said(page.sioul.forYouDay(JSON.stringify({ key: bandMenu.row.owner, date: page.forYouDayOf(bandMenu.row), action: action })))
+                onMoveAsked: forYouMove.now().ask(bandMenu.row.owner, page.forYouDayOf(bandMenu.row))
+                onUsualAsked: page.window.showParameters("for_you")
+            }
+        }
+    }
+
+    Later {
+        id: forYouMove
+
+        sourceComponent: Component {
+            ForYouMove {
+                sioul: page.sioul
+                theme: page.theme
             }
         }
     }

@@ -27,9 +27,31 @@ Item {
     QtObject {
         id: mock
 
+        property var asked: []
+        property string answer: ""
+
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
         function textArgs(key, args) { return key }
+        function forYouDay(json) { mock.asked = mock.asked.concat([JSON.parse(json)]); return mock.answer }
+    }
+
+    Component {
+        id: menuComponent
+
+        ForYouMenu {
+            sioul: mock
+            theme: testTheme
+        }
+    }
+
+    Component {
+        id: moveComponent
+
+        ForYouMove {
+            sioul: mock
+            theme: testTheme
+        }
     }
 
     readonly property var setting: ({ key: "for_you", kind: "foryou", label: "set-for-you", help: "set-for-you-help", group: "Time for you", section: "hours", choices: [], min: 0, max: 0, step: 1, unit: "", value: [
@@ -127,6 +149,64 @@ Item {
             compare(root.saved.value.length, 0)
             const wide = root.all(row, c => c.visible && c.width > 0 && c.mapToItem(row, 0, 0).x + c.width > row.width + 1)
             compare(wide.length, 0, "nothing wider than the row")
+        }
+
+        // The band's menu (docs/areas.md, "Time for you"): moved today or that day, put back
+        // once changed, taken out of the day, its usual time; each says what was chosen.
+        function test_the_band_s_menu() {
+            const menu = createTemporaryObject(menuComponent, root)
+            const band = { kind: "for-you", owner: "for-you:m", itemId: "for-you:2096-10-01/m", certainty: "usual" }
+            let acted = [], moved = 0, usual = 0
+            menu.acted.connect(a => acted.push(a))
+            menu.moveAsked.connect(() => moved++)
+            menu.usualAsked.connect(() => usual++)
+            menu.show(band, true)
+            const item = name => root.all(menu.contentItem, c => c.objectName === name)[0] || menu.itemAt(Array.from({ length: menu.count }, (_, i) => i).find(i => menu.itemAt(i).objectName === name))
+            compare(item("forYouMove").text, "for-you-move")
+            compare(item("forYouOff").text, "need-remove-today")
+            verify(!item("forYouBack").visible, "as usual: nothing to put back")
+            item("forYouOff").triggered()
+            item("forYouMove").triggered()
+            item("forYouUsual").triggered()
+            compare(acted, ["off"])
+            compare([moved, usual], [1, 1])
+            menu.close()
+            menu.show(Object.assign({}, band, { certainty: "that-day" }), false)
+            compare(item("forYouMove").text, "for-you-move-day")
+            compare(item("forYouOff").text, "need-remove-day")
+            verify(item("forYouBack").visible, "changed that day: put back")
+            item("forYouBack").triggered()
+            compare(acted, ["off", "back"])
+            menu.close()
+        }
+
+        // Moved that day: both hours asked; what went wrong said under them, the form left open.
+        function test_the_band_moved_that_day_data() {
+            return [{ tag: "computer", width: 1344 }, { tag: "phone", width: 412 }]
+        }
+
+        function test_the_band_moved_that_day(data) {
+            root.width = data.width
+            mock.asked = []
+            const form = createTemporaryObject(moveComponent, root)
+            form.ask("for-you:m", "2096-10-01")
+            tryVerify(() => form.opened, 2000)
+            const from = root.all(form.contentItem, c => c.objectName === "forYouMoveFrom")[0]
+            const to = root.all(form.contentItem, c => c.objectName === "forYouMoveTo")[0]
+            const go = root.all(form.contentItem, c => c.objectName === "forYouMoveDo")[0]
+            verify(!go.enabled, "both hours asked first")
+            from.text = "20:00"
+            to.text = "21:30"
+            verify(go.enabled)
+            mock.answer = "for-you-times-wrong"
+            mouseClick(go)
+            compare(mock.asked[0], { key: "for-you:m", date: "2096-10-01", action: "move", from: "20:00", to: "21:30" })
+            verify(form.opened, "left open")
+            compare(root.all(form.contentItem, c => c.objectName === "forYouMoveProblem" && c.visible)[0].text, "for-you-times-wrong")
+            mock.answer = ""
+            mouseClick(go)
+            tryVerify(() => !form.opened, 2000, "moved: closed")
+            verify(form.width <= root.width, "within the window")
         }
 
         // None yet: the sentence, the reason and "Keep a time"; Sioul proposes none.

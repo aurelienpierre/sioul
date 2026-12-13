@@ -2054,6 +2054,12 @@ pub mod qobject {
         #[qinvokable]
         fn drag_need(self: Pin<&mut Sioul>, edit: &QString) -> QString;
 
+        /// A time for you's day changed from its band's menu (JSON: key, date,
+        /// action "move" with from and to, "off", "back"; `foryou::change_day`):
+        /// "Undo" offered; returns what went wrong, else "".
+        #[qinvokable]
+        fn for_you_day(self: Pin<&mut Sioul>, edit: &QString) -> QString;
+
         /// A meal or a nap had already, today, before its time (JSON: date, key,
         /// from, "" for ending now): "Undo" offered (`health::had_need`).
         #[qinvokable]
@@ -9499,6 +9505,10 @@ impl qobject::Sioul {
 
     fn map_tiles(&self) -> QString {
         QString::from(&crate::map::tiles())
+    }
+
+    fn for_you_day(self: Pin<&mut Self>, edit: &QString) -> QString {
+        QString::from(&crate::foryou::change_day(&self.qt_thread(), &self.shared(), &edit.to_string()))
     }
 
     fn change_need(self: Pin<&mut Self>, edit: &QString) -> QString {
