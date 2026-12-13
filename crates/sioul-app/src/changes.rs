@@ -78,6 +78,9 @@ pub(crate) fn heard(kind: Kind) -> Heard {
         Kind::Clients => (true, false, false),
         // Made in Rust by their writers as they write.
         Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts => (false, false, false),
+        // The mailbox, its drafts and the Porch: made again by the window's mail writers as they
+        // write (a fetch, a move, a draft saved as it is typed); from elsewhere, by `arrived`.
+        Kind::Mail | Kind::Drafts => (false, false, false),
     };
     // The tie index reads the persons, papers, letters, money, agendas and sites beside `loaded`.
     let ties = loaded || matches!(kind, Kind::Persons | Kind::Papers | Kind::Letters | Kind::Money | Kind::Agendas | Kind::Sites | Kind::Issued | Kind::Clients);
@@ -207,41 +210,106 @@ fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kin
         Kind::Rules => sioul.as_mut().rules_changed(),
         // The clients' view adds its signal here.
         Kind::Clients => {}
-        Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts => {}
+        Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts | Kind::Mail | Kind::Drafts => {}
     }
 }
 
-/// The kinds a store of the sharing holds (`sioul_sync::share`'s names).
+/// The kinds whose views in the window are made again by their writers
+/// there, never by their word: the accounts (their settings page), mail
+/// and drafts (the mail's own jobs, and a draft saved as it is typed must
+/// make nothing again). Said by another program or another device, they
+/// reach their views through `arrived`.
+pub(crate) fn made_by_their_writers(kind: Kind) -> bool {
+    matches!(kind, Kind::Accounts | Kind::Mail | Kind::Drafts)
+}
+
+/// The kinds a store of the sharing holds (`sioul_sync::share`'s names);
+/// one this table does not know is said, and makes every view again: never
+/// nothing (the sharing's own test walks every store, `every_kind_from_every_source_reaches_a_view`).
 pub(crate) fn kinds_of(store: &str) -> Vec<Kind> {
-    match store {
-        sioul_sync::share::PERSONS => vec![Kind::Persons],
+    known_kinds_of(store).unwrap_or_else(|| {
+        eprintln!("sioul: the sharing wrote {store}, which no view is known to show: every view is made again");
+        Kind::ALL.to_vec()
+    })
+}
+
+/// The kinds a store of the sharing holds, every store named: None for a
+/// store this table does not know. An empty list is a store no view made
+/// in Rust or told by a kind shows: its pages read it again on `shared_in`.
+pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
+    use sioul_sync::share;
+    Some(match store {
+        share::PERSONS => vec![Kind::Persons],
         // The settings: what each agenda is, the accounts, the sites.
         "config/config.toml" => vec![Kind::Agendas, Kind::Accounts, Kind::Sites, Kind::Topics],
+        // Who is known, blocked, safe, neutral or restricted: the Porch and the mailbox judge again.
+        "config/known-senders.txt" | "config/blocked-senders.txt" | "config/safe-senders.txt" | "config/neutral-senders.txt" | "config/restricted-senders.txt" => vec![Kind::Mail],
         // Your word on mail's topics, as your other devices said it.
-        sioul_sync::share::TOPICS | sioul_sync::share::TOPICS_TABLE => vec![Kind::Topics],
+        share::TOPICS | share::TOPICS_TABLE => vec![Kind::Topics],
         "data/links.toml" => vec![Kind::Links],
         "notes/sioul-cases.toml" | "notes/sioul-projects.toml" => vec![Kind::Projects],
         // Drafts, invoices, their lives and journals; the client profiles.
         // The invoices' folder holds drafts and records alike: both are said when it arrives.
         "data/invoices/" => vec![Kind::Invoices, Kind::Issued],
-        "notes/sioul-clients.toml" => vec![Kind::Invoices],
+        share::CLIENTS => vec![Kind::Invoices],
+        // Clients' files, each whole.
+        share::CLIENT_FILES_STORE => vec![Kind::Clients],
+        // Mail's drafts, written on another device: the mailbox's drafts and the Porch.
+        "data/drafts/" => vec![Kind::Drafts],
         // The supplies' list and every device's movements.
-        sioul_sync::share::SUPPLIES | sioul_sync::share::SUPPLY_MOVES => vec![Kind::Supplies],
+        share::SUPPLIES | share::SUPPLY_MOVES => vec![Kind::Supplies],
         // Your rules and what they did, as your other devices keep them.
-        sioul_sync::share::RULES | sioul_sync::share::RULES_ACTS => vec![Kind::Rules],
-        "notes/sioul-budgets.toml" | "notes/sioul-bank.toml" | "notes/sioul-contracts.toml" | sioul_sync::share::MOVEMENTS => vec![Kind::Money],
+        share::RULES | share::RULES_ACTS => vec![Kind::Rules],
+        "notes/sioul-budgets.toml" | "notes/sioul-bank.toml" | "notes/sioul-contracts.toml" | share::MOVEMENTS | "state/money.toml" => vec![Kind::Money],
         "notes/sioul-papers.toml" | "files/papers/" => vec![Kind::Papers],
-        // The paper letters' list, shared on its own beside the notes folder: its page and the agenda.
-        sioul_sync::share::LETTERS_LIST => vec![Kind::Letters],
+        // The paper letters' list, shared on its own beside the notes folder, their records and their scans.
+        share::LETTERS_LIST | share::LETTERS_RECORDS | share::LETTERS_FILES => vec![Kind::Letters],
         // The notes folder, paper letters and notes' own links in it.
         "files/notes/" => vec![Kind::Notes, Kind::Letters, Kind::Links],
         // This device's own calendars and address books, as your other devices keep them.
         "data/calendars/local/" | "state/dav/local/" => vec![Kind::Calendars, Kind::Agendas],
         // Who takes a child's meeting and its kind, as your other devices keep them: its card and its stand-ins.
-        sioul_sync::share::MEETING_LINES => vec![Kind::Calendars],
+        share::MEETING_LINES => vec![Kind::Calendars],
         "data/contacts/local/" => vec![Kind::Contacts],
-        _ => Vec::new(),
-    }
+        // Two cards said not to be the same person: the duplicates the contacts offer.
+        share::APART => vec![Kind::Contacts],
+        // What the Porch keeps of your word, the shielded addresses, the spam filter's table and
+        // every device's word on spam: the Porch and the mailbox judge again.
+        "state/porch.toml" | "state/shield/" | share::SPAM_TABLE | share::SPAM_LABELS | share::SPAM_MOVED | share::SPAM_FLAGGED => vec![Kind::Mail],
+        // Read again by their own pages on `shared_in`, or where they are used (no view made in Rust
+        // shows them): health, time and its reviews, the day's state, do-not-disturb, others' keys,
+        // the notices' words, the phones' calls, messages and texts.
+        "config/dnd-people.toml"
+        | "data/health.toml"
+        | "data/health-days.toml"
+        | "state/health-state.toml"
+        | "state/health-doses.toml"
+        | "state/health-reminders.toml"
+        | "state/health-back.toml"
+        | "data/time/running.toml"
+        | share::OWN_TIME
+        | "data/time/"
+        | "data/reviews/"
+        | "state/today.toml"
+        | "state/quiet.toml"
+        | "state/stopped.toml"
+        | "state/do-not-disturb.toml"
+        | "data/pgp/others/"
+        | "data/pgp/cards/"
+        | share::NOTICES
+        | share::CALLS_LOG
+        | share::CALLS_SEEN
+        | share::PHONE_MESSAGES_LOG
+        | share::PHONE_MESSAGES_SEEN
+        | share::PHONE_MESSAGES_LIVE
+        | share::PHONE_MESSAGES_ASK
+        | share::PHONE_MESSAGES_OUTCOME
+        | share::TEXTS_LOG
+        | share::TEXTS_SEND
+        | share::TEXTS_OUTCOME
+        | share::TEXTS_MARKS => Vec::new(),
+        _ => return None,
+    })
 }
 
 /// What the Rust-made views need when these kinds came from elsewhere.
@@ -259,8 +327,8 @@ pub(crate) fn remade(kinds: &BTreeSet<Kind>) -> Remade {
     let any = |of: &[Kind]| of.iter().any(|k| kinds.contains(k));
     Remade {
         pim: any(&[Kind::Calendars, Kind::Contacts, Kind::Agendas]),
-        // The Porch says the declarations and the invoices not paid yet.
-        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued]),
+        // The Porch says the declarations and the invoices not paid yet; it makes the mailbox and its drafts in the same look.
+        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued, Kind::Mail, Kind::Drafts]),
         // Contacts too: an office's card says the hours its tasks follow (`opening`).
         // Supplies: another device's movements may make a supply low, its task to resupply due (`supplies::upkeep`).
         work: any(&[Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Links, Kind::Projects, Kind::Supplies]),
@@ -613,7 +681,7 @@ mod tests {
     fn each_kind_reaches_its_views() {
         for kind in Kind::ALL {
             let h = heard(kind);
-            let rust_made = matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts);
+            let rust_made = matches!(kind, Kind::Calendars | Kind::Contacts | Kind::Notes | Kind::Accounts | Kind::Mail | Kind::Drafts);
             assert_eq!(h.signal, !rust_made, "{kind:?}");
             let alone: BTreeSet<Kind> = [kind].into_iter().collect();
             let r = remade(&alone);
@@ -679,26 +747,47 @@ mod tests {
     /// Every kind, from every source, reaches a view: said in the window
     /// (its signal, the agenda, or the settle), from another program or
     /// device (`arrived`: its signal, and the Rust-made views by `remade`).
-    /// A new kind that reaches nothing fails here. Accounts alone reach no
-    /// view when said in the window: their settings page makes the views again
-    /// itself (the next step of docs/client.md, "Every view shows a change at once").
+    /// A new kind that reaches nothing fails here. The kinds whose window
+    /// writers make their views themselves (`made_by_their_writers`: the
+    /// accounts, mail, drafts) reach no view when said in the window, and
+    /// every other source reaches theirs.
+    ///
+    /// Every store the sharing keeps, in both layouts of the lists and with
+    /// every part on, is named in its table (`known_kinds_of`): a new store
+    /// fails here until it says which kinds it holds, or that its pages read
+    /// it again themselves (the table had a silent default before 13
+    /// December 2026: the drafts and the senders' lists told no view).
     #[test]
     fn every_kind_from_every_source_reaches_a_view() {
         for kind in Kind::ALL {
             let h = heard(kind);
             let in_window = h.signal || h.agenda || settled(kind);
-            assert!(in_window || kind == Kind::Accounts, "{kind:?} said in the window reaches no view");
+            assert!(in_window || made_by_their_writers(kind), "{kind:?} said in the window reaches no view");
             let alone: BTreeSet<Kind> = [kind].into_iter().collect();
             let r = remade(&alone);
             assert!(h.signal || r.pim || r.views || r.work, "{kind:?} from another program or device reaches no view");
             // The settle covers exactly the kinds that signal nothing in the window.
-            assert_eq!(settled(kind), !h.signal && !h.agenda && kind != Kind::Accounts, "{kind:?}");
+            assert_eq!(settled(kind), !h.signal && !h.agenda && !made_by_their_writers(kind), "{kind:?}");
         }
         // Every list the sharing keeps says a kind when another device wrote it: none falls to nothing.
         for store in sioul_sync::share::LISTS {
             assert!(!kinds_of(store).is_empty(), "{store}: the sharing wrote it and no view hears");
         }
         assert_eq!(kinds_of(sioul_sync::share::LETTERS_LIST), [Kind::Letters], "letters from another device reach their page");
+        // Every store of both layouts, every part on: named.
+        let roots = sioul_sync::share::Roots { config: "config".into(), data: "data".into(), state: "state".into() };
+        let config = sioul_core::config::Config { notes_root: Some("notes".into()), ..Default::default() };
+        let moved = sioul_core::config::Config { storage: sioul_core::storage::Storage { moved: 1, from: "notes".into(), ..Default::default() }, papers: sioul_core::config::PaperSettings { folder: Some("/papers".into()) }, letters: sioul_core::config::LetterSettings { folder: Some("/letters".into()), inbox: None, ..Default::default() }, ..config.clone() };
+        let mut names: BTreeSet<String> = BTreeSet::new();
+        for layout in [&config, &moved] {
+            names.extend(sioul_sync::share::stores_of(layout, &roots, &|_| true).into_iter().map(|store| store.name));
+        }
+        assert!(names.len() > 40, "the sharing's stores, listed: {names:?}");
+        let unknown: Vec<&String> = names.iter().filter(|name| known_kinds_of(name).is_none()).collect();
+        assert!(unknown.is_empty(), "stores the sharing writes that no view is known to show (name their kinds in `known_kinds_of`): {unknown:?}");
+        assert_eq!(kinds_of("data/drafts/"), [Kind::Drafts], "drafts from another device reach the mailbox");
+        assert_eq!(kinds_of("config/blocked-senders.txt"), [Kind::Mail], "the senders' lists: the Porch judges again");
+        assert_eq!(kinds_of("state/a-store-from-a-later-version/"), Kind::ALL.to_vec(), "a store no table knows: every view, never nothing");
     }
 
     /// Live refresh (13 December 2026): what another program said of a kind
@@ -733,6 +822,28 @@ mod tests {
         assert!(!came[&Kind::Calendars].cards_only);
         assert!(offsets[&Kind::Calendars] > 0, "its place moved on");
         assert!(remade(&came.keys().copied().collect()).work, "the tasks made again for an edit the lists show");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Live refresh (13 December 2026): an agent's draft (`draft_message`,
+    /// `draft_reply` save it through `Draft::save`, which says `Drafts`) or
+    /// another program's mail moved (`Mail`) reaches the mailbox, its
+    /// drafts and the Porch (`backend::show` makes them in one look); in the
+    /// window, the mail's own writers make them, and a draft saved as it is
+    /// typed makes nothing again.
+    #[test]
+    fn an_agent_s_draft_reaches_the_mailbox_and_the_porch() {
+        for kind in [Kind::Mail, Kind::Drafts] {
+            assert_eq!(heard(kind), Heard::default(), "{kind:?} in the window: its writers make its views");
+            assert!(made_by_their_writers(kind) && !settled(kind));
+            assert_eq!(remade(&[kind].into_iter().collect()), Remade { pim: false, views: true, work: false }, "{kind:?} from elsewhere: the mailbox and the Porch");
+        }
+        let dir = std::env::temp_dir().join(format!("sioul-draft-stamp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        sioul_core::changes::note_ids_in(&dir, Kind::Drafts, &["d-1".into()], false).unwrap();
+        sioul_core::changes::stamp_in(&dir, Kind::Drafts).unwrap();
+        let came = came_from_stamps(&dir, &names_changed(&Listed::new(), &sioul_core::changes::listed_in(&dir)), &mut BTreeMap::new());
+        assert_eq!(came.get(&Kind::Drafts), Some(&Came { ids: Some(["d-1".to_string()].into_iter().collect()), cards_only: false }));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

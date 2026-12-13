@@ -253,6 +253,8 @@ pub fn store(root: &Path, message: &Fetched) -> std::io::Result<PathBuf> {
     let target = if message.flags.is_empty() { root.join("new").join(unique) } else { root.join("cur").join(format!("{unique}{INFO}2,{}", sorted(&message.flags))) };
     name_keywords(root, &message.flags);
     crate::files::rename(&temporary, &target)?;
+    // The mailbox and the Porch are told (`changes`): another program's fetch shows in the window.
+    crate::changes::said(crate::changes::Kind::Mail);
     Ok(target)
 }
 
@@ -274,6 +276,7 @@ pub fn set_flags(path: &Path, flags: &str) -> std::io::Result<PathBuf> {
         crate::files::create_dir_all(folder.join("cur"))?;
         name_keywords(folder, flags);
         crate::files::rename(path, &target)?;
+        crate::changes::said(crate::changes::Kind::Mail);
     }
     Ok(target)
 }
@@ -408,6 +411,8 @@ pub fn move_into(file: &Path, dir: &Path, to: ImapOrigin, flags: &str) -> std::i
         }
         done => done?,
     }
+    // Moved by another program (the command line, a phone's background step): the window's mailbox is told.
+    crate::changes::said(crate::changes::Kind::Mail);
     Ok(target)
 }
 
