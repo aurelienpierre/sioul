@@ -1623,3 +1623,38 @@ fn a_device_switched_on_again_keeps_what_it_wrote_last_once_its_own_rounds_are_g
         assert!(g.c(i).read("config/config.toml").contains("s9"), "device {i}: the pinned site stays: {}", g.c(i).read("config/config.toml"));
     }
 }
+
+/// A device put back to 0.5.1 over a memory of the settings' format 3 (its
+/// memory written back without what 0.5.1 does not know): its first look
+/// sends a take-out of each topic and availability under the names only
+/// format 3 gives, and its whole list. The others pass the take-outs over
+/// and keep every topic and availability (the review of format 3, third
+/// pass, F4).
+#[test]
+fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
+    // The topics and the availability made before the switch: both devices hold them in their floors.
+    let mut g = Group::new("format-3-downgrade", &[true, false]);
+    add_topic(g.c(0), "Bank");
+    add_topic(g.c(0), "Health");
+    let c = g.c(0);
+    c.write("config/config.toml", &format!("{}\n[[agenda.availabilities]]\nid = \"a1\"\nname = \"Work\"\n", c.read("config/config.toml")));
+    g.round();
+    g.round();
+    g.devices[1].1 = true;
+    g.open();
+    g.round();
+    for i in 0..2 {
+        assert_eq!((topics(g.c(i)), availabilities(g.c(i))), (ids(&["bank", "health"]), ids(&["a1"])), "device {i} before");
+    }
+    // The second device put back to 0.5.1.
+    let mut memory = Memory::load_all(&g.c(1).memory, &g.c(1).id);
+    assert!(memory.entries.keys().any(|key| key.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}"))));
+    memory.part_formats.clear();
+    memory.part_switch.clear();
+    memory.save(&g.c(1).memory).unwrap();
+    g.devices[1].1 = false;
+    g.round();
+    g.round();
+    assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.1 does");
+    assert_eq!((topics(g.c(0)), availabilities(g.c(0))), (ids(&["bank", "health"]), ids(&["a1"])), "nothing taken out on the other device: {}", g.c(0).read("config/config.toml"));
+}

@@ -6530,6 +6530,17 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
             out.push((key.clone(), value.clone(), *c, w.clone()));
             continue;
         }
+        // An element of a list that the record's own format sends whole: only a
+        // later format's memory read by an older Sioul names it so (0.5.1 put back
+        // over the settings' format 3 takes out each topic it no longer names).
+        // Passed over, never a take-out of every topic everywhere (the review of
+        // format 3, third pass, F4).
+        if matches!(renaming, Renamed::Element(_)) {
+            let list: Vec<&str> = entry.split(SEP).take_while(|part| !part.starts_with(MARK)).collect();
+            if keyed_named(rules, &list).is_none() {
+                continue;
+            }
+        }
         let floor = floor_key(key);
         let previous = memory.floors.get(&floor).cloned();
         if previous.as_ref().is_some_and(|f| (*c, w.as_str()) <= (f.c, f.w.as_str())) {
