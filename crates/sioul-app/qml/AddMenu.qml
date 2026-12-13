@@ -7,7 +7,10 @@
 // made from what the thing open gives for it (a message's sender as a
 // contact, its attachment as a paper, a contact to write to), its words
 // naming that when the table says so; any other pair starts from the
-// title and the tie. A message makes no message here: Reply does that.
+// title and the tie. A message makes no message here: Reply does that; nor
+// a rule, which acts on mail to come: a message's ⋮ holds it ("For future
+// mail like this one…"). Each entry is named "add:<kind>", so that a card's
+// test can check nothing in its other menus makes the same.
 
 pragma ComponentBehavior: Bound
 
@@ -33,7 +36,11 @@ SioulMenu {
     // The kinds offered, in that order.
     readonly property var offered: addMenu.entries.map(e => e.kind)
     // Icons of what is no kind of thing Sioul ties (NewMenu.qml's).
-    readonly property var ownIcons: ({ time: "chronometer-start", rule: "run-build" })
+    readonly property var ownIcons: ({ time: "chronometer-start" })
+
+    // A kind's form was asked for (`window.addLinked`): a card follows what changed by it
+    // (the reader, a sender made a contact).
+    signal made(string kind)
 
     title: addMenu.sioul.text("ui-add-new")
 
@@ -46,7 +53,10 @@ SioulMenu {
             objectName: "add:" + modelData.kind
             text: modelData.words
             icon.name: addMenu.kindIcons[modelData.kind] || addMenu.ownIcons[modelData.kind] || "list-add"
-            onTriggered: addMenu.window.addLinked(modelData.kind, addMenu.source)
+            onTriggered: {
+                addMenu.window.addLinked(modelData.kind, addMenu.source)
+                addMenu.made(modelData.kind)
+            }
         }
 
         onObjectAdded: (index, object) => addMenu.insertItem(index, object)

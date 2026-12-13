@@ -2172,6 +2172,10 @@ Item {
         }
     }
 
+    // A row's menu: what acts on the message itself first, then "For future mail like this
+    // one…", then Add ▸ and Link to…, each act once (docs/client.md, "A message's menus";
+    // 13 December 2026: "A payment…" stood here and in Add ▸ both). Each entry is named
+    // by its act ("act:…", Add's "add:<kind>"), which tst_mailbox.qml checks appears once.
     Later {
         id: rowMenu
 
@@ -2182,6 +2186,9 @@ Item {
                 property var target: null
                 property var source: null
                 property int index: -1
+                // A rule can start from it: the engine's own judgement, asked as the menu opens
+                // (never for mail the Porch holds, nor for a row seen on its server only).
+                property bool ruleOffered: false
                 // Seen on its server only: what needs it here waits until it is opened.
                 readonly property bool remote: rowMenuForm.target !== null && rowMenuForm.target.server === true
                 // Its folder's purpose: the folder's, or, for a search's row, its own.
@@ -2198,23 +2205,27 @@ Item {
                     rowMenuForm.target = item
                     rowMenuForm.index = index
                     rowMenuForm.source = item.server ? null : { uri: page.sioul.uriOf("mail", item.key), kind: "mail", key: item.key, title: item.subject, name: item.who, address: item.address, known: false, trust: item.trust_level || "" }
+                    rowMenuForm.ruleOffered = !item.server && page.sioul.ruleOffered(item.key)
                     rowMenuForm.popup()
                 }
 
                 // A selection begins here: then a tap chooses (on a touch screen, after a long press).
                 MenuItem {
+                    objectName: "act:select"
                     visible: rowMenuForm.target !== null && page.selected[rowMenuForm.target.key] !== true
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-select")
                     onTriggered: page.beginChoosing(rowMenuForm.target.key)
                 }
                 MenuItem {
+                    objectName: "act:reply"
                     visible: !rowMenuForm.remote
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-reply")
                     onTriggered: page.window.compose("reply", rowMenuForm.target.key)
                 }
                 MenuItem {
+                    objectName: "act:forward"
                     visible: !rowMenuForm.remote
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-forward")
@@ -2222,7 +2233,7 @@ Item {
                 }
                 // Who wrote it, copied without opening it (the reader copies the name too).
                 MenuItem {
-                    objectName: "menuCopySender"
+                    objectName: "act:copy-sender"
                     visible: rowMenuForm.target !== null && (rowMenuForm.target.address || "") !== ""
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("copy-sender")
@@ -2233,15 +2244,17 @@ Item {
                 }
                 MenuSeparator {}
                 MenuItem {
+                    objectName: "act:read"
                     text: rowMenuForm.unread ? page.sioul.text("ui-mark-read") : page.sioul.text("ui-mark-unread")
                     onTriggered: page.actOnRow(rowMenuForm.target, rowMenuForm.unread ? "read" : "unread")
                 }
                 MenuItem {
+                    objectName: "act:flag"
                     text: rowMenuForm.target && rowMenuForm.target.flagged ? page.sioul.text("ui-unflag") : page.sioul.text("ui-flag")
                     onTriggered: page.actOnRow(rowMenuForm.target, rowMenuForm.target.flagged ? "unflag" : "flag")
                 }
                 MenuItem {
-                    objectName: "menuTopic"
+                    objectName: "act:topic"
                     visible: !rowMenuForm.remote
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("topic-menu")
@@ -2249,16 +2262,19 @@ Item {
                 }
                 MenuSeparator {}
                 MenuItem {
+                    objectName: "act:archive"
                     visible: rowMenuForm.role !== "archive"
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-archive")
                     onTriggered: page.actOnRow(rowMenuForm.target, "archive")
                 }
                 MenuItem {
+                    objectName: "act:trash"
                     text: rowMenuForm.role === "trash" ? page.sioul.text("ui-delete-for-good") : page.sioul.text("ui-trash")
                     onTriggered: page.actOnRow(rowMenuForm.target, "trash")
                 }
                 MenuItem {
+                    objectName: "act:junk"
                     visible: !rowMenuForm.remote && !rowMenuForm.settles
                     height: visible ? implicitHeight : 0
                     text: rowMenuForm.role === "junk" ? page.sioul.text("ui-not-junk") : page.sioul.text("ui-junk")
@@ -2266,30 +2282,34 @@ Item {
                 }
                 // Flagged by your filter, or in the junk: your word on it.
                 MenuItem {
-                    objectName: "menuSpam"
+                    objectName: "act:spam"
                     visible: rowMenuForm.settles
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-spam")
                     onTriggered: page.actOnRow(rowMenuForm.target, "spam")
                 }
                 MenuItem {
-                    objectName: "menuNotSpam"
+                    objectName: "act:not-spam"
                     visible: rowMenuForm.settles
                     height: visible ? implicitHeight : 0
                     text: page.sioul.text("ui-not-spam")
                     onTriggered: page.actOnRow(rowMenuForm.target, "not-spam")
                 }
                 MenuItem {
+                    objectName: "act:move"
                     text: page.sioul.text("ui-move-to")
                     onTriggered: page.askMove(page.selected[rowMenuForm.target.key] ? page.selectedKeys : [rowMenuForm.target.key])
                 }
+                // Mail like this one, from now on: the rule's editor filled from it (main.qml's `ruleFromMail`).
                 MenuItem {
-                    visible: !rowMenuForm.remote
+                    objectName: "act:rule"
+                    visible: rowMenuForm.ruleOffered
                     height: visible ? implicitHeight : 0
-                    text: page.sioul.text("payment-from")
-                    onTriggered: page.window.askPayment("mail", rowMenuForm.target.key, rowMenuForm.target.trust_level)
+                    text: page.sioul.text("mail-rule-like-this")
+                    onTriggered: page.window.ruleFromMail(rowMenuForm.target.key)
                 }
                 MenuSeparator {}
+                // Something new made from it: a task, a contract, a payment, its sender as a contact…
                 AddMenu {
                     enabled: !rowMenuForm.remote
                     sioul: page.sioul
@@ -2297,6 +2317,7 @@ Item {
                     source: rowMenuForm.source
                 }
                 MenuItem {
+                    objectName: "act:link"
                     enabled: rowMenuForm.source !== null && rowMenuForm.source.uri !== ""
                     text: page.sioul.text("ui-link-existing")
                     onTriggered: page.window.linkFrom(rowMenuForm.source)

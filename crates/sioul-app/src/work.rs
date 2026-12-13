@@ -3418,8 +3418,7 @@ fn add_source(source: &str) -> (AddSource, LinkKind) {
 }
 
 /// What the table asks of the thing open (`adding::Facts`): a message's
-/// sender, known or not, its attachments, whether a rule can start from it;
-/// a contact's mail address.
+/// sender, known or not, its attachments; a contact's mail address.
 fn add_facts(shared: &Shared, source: &AddSource, kind: LinkKind) -> sioul_core::adding::Facts {
     let mut facts = sioul_core::adding::Facts::default();
     match kind {
@@ -3430,7 +3429,6 @@ fn add_facts(shared: &Shared, source: &AddSource, kind: LinkKind) -> sioul_core:
                 facts.sender = !sender.is_empty();
                 facts.sender_known = facts.sender && contacts::by_address(&loaded.contacts, sender).is_some();
                 facts.attachment = !card.attachments.is_empty();
-                facts.rule = crate::wiring::offered(&source.key);
             }
         }
         LinkKind::Contact => facts.address = add_contact(shared, &source.uri).is_some_and(|(_, address)| !address.is_empty()),
@@ -4486,8 +4484,8 @@ mod tests {
         let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Example//EN\r\nBEGIN:VEVENT\r\nUID:{event}\r\nDTSTAMP:20991104T090000Z\r\nDTSTART:20991105T090000Z\r\nDTEND:20991105T100000Z\r\nSUMMARY:Fit the shelves\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
         vdir::write_item(&agenda.dir.join(format!("{event}.ics")), &text).unwrap();
         let named = |kind: &str| format!("every-kind-{kind}-{pid}");
-        // Everything the menu offers on a message: a sender not in your contacts, an attachment, a rule.
-        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, rule: true, address: false };
+        // Everything the menu offers on a message: a sender not in your contacts, an attachment.
+        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, address: false };
         let mut tied: Vec<(&str, String)> = Vec::new();
         for offer in sioul_core::adding::offers(LinkKind::Mail, &facts) {
             let made = match offer.kind {
@@ -4508,8 +4506,8 @@ mod tests {
                 // sioul-core's `ties::tests::every_source_reads_from_both_ends`).
                 "movement" => continue,
                 // No address to tie to: a billing profile, found by its address; an invoice
-                // draft, tied by its client once issued; a rule, which no card lists.
-                "client" | "invoice" | "rule" => continue,
+                // draft, tied by its client once issued.
+                "client" | "invoice" => continue,
                 "event" => links::event_uri(&event),
                 "contact" => links::contact_uri(&named("contact")),
                 "person" => links::person_uri(&named("person")),

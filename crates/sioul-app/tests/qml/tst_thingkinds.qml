@@ -57,9 +57,9 @@ Item {
         }
         // The table's entries (`work::add_offers`), as sioul_core::adding gives them for a
         // message from an unknown sender with an attachment, and for a task; the words made up.
-        readonly property var fromMail: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site", "rule"]
+        readonly property var fromMail: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
         readonly property var fromTask: ["event", "mail", "note", "contact", "person", "project", "paper", "contract", "movement", "budget", "supply", "bookmark", "site", "time"]
-        readonly property var named_uses: ({ contact: "sender", paper: "attachment", client: "sender", invoice: "sender", movement: "message", rule: "message", task: "message", note: "message", contract: "message" })
+        readonly property var named_uses: ({ contact: "sender", paper: "attachment", client: "sender", invoice: "sender", movement: "message", task: "message", note: "message", contract: "message" })
         property var asked: []
         function addOffers(source) {
             const from = JSON.parse(source)
@@ -224,16 +224,22 @@ Item {
             verify(fromMail.offered.indexOf("mail") < 0, "no message: Reply does that")
             for (const never of ["draft", "call", "text", "letter"])
                 verify(fromMail.offered.indexOf(never) < 0, "never made by Add: " + never)
+            // No rule: it acts on mail to come, a message's ⋮ holds it (13 December 2026).
+            verify(fromMail.offered.indexOf("rule") < 0, "a rule is ⋮'s")
             tryVerify(() => fromMail.count === mock.fromMail.length)
             for (let i = 0; i < fromMail.count; ++i) {
                 const item = fromMail.itemAt(i)
                 compare(item.objectName, "add:" + mock.fromMail[i])
                 compare(item.text, "words of " + mock.fromMail[i], "the table's words")
             }
-            // Each asks the window for its kind, made from the message.
+            // Each asks the window for its kind, made from the message, and says so to its card
+            // (`made`: the reader follows its sender made a contact).
+            const said = []
+            fromMail.made.connect(kind => said.push(kind))
             for (let i = 0; i < fromMail.count; ++i)
                 fromMail.itemAt(i).triggered()
             compare(mock.made, mock.fromMail.map(k => k + ":mail"))
+            compare(said, mock.fromMail)
             // Asked of the table once per source, not once per item.
             compare(mock.asked, ["mail"])
         }

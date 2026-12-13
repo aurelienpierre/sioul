@@ -517,7 +517,7 @@ Item {
             page.clickRow(0, page.listItems[0].key, 0)
             tryVerify(() => find(page, "mailReader") !== null && find(page, "mailReader").item !== null)
             const reader = find(page, "mailReader")
-            tryVerify(() => find(reader, "readerSpam") !== null && find(reader, "readerSpam").visible && find(reader, "readerNotSpam").visible)
+            tryVerify(() => find(reader, "act:spam") !== null && find(reader, "act:spam").visible && find(reader, "act:not-spam").visible)
             page.back()
             // A row not flagged: no word to settle, Junk in its menu.
             find(page, "chip:all").clicked()

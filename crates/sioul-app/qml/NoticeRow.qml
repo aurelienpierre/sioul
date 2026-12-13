@@ -12,7 +12,10 @@
 // menu (⋮, a right click, the Menu key or Shift+F10) holds the kind's other
 // actions. On a phone Mark read and Dismiss are in that menu, in words,
 // behind a ⋮ every row shows (a long press opens it too). What a kind shows
-// under its row (a voicemail, a reply's box) is the row's own content.
+// under its row (a voicemail, a reply's box) is the row's own content. Each
+// entry of the menu is named by its act ("act:read", "act:dismiss",
+// "act:<id>" for the kind's own, Add…'s "add:<kind>", "act:link"), which
+// the Porch's tests check appears once.
 
 pragma ComponentBehavior: Bound
 
@@ -348,6 +351,7 @@ ItemDelegate {
             }
 
             MenuItem {
+                objectName: "act:read"
                 visible: row.readable
                 height: visible ? implicitHeight : 0
                 text: row.sioul.text("notice-read")
@@ -356,6 +360,7 @@ ItemDelegate {
                 onTriggered: row.readPressed()
             }
             MenuItem {
+                objectName: "act:dismiss"
                 text: row.sioul.text("notice-dismiss")
                 icon.name: "window-close"
                 icon.color: row.theme.text
@@ -367,6 +372,7 @@ ItemDelegate {
                 delegate: MenuItem {
                     required property var modelData
 
+                    objectName: "act:" + modelData.id
                     text: row.theme.plain(modelData.text)
                     icon.name: modelData.icon || ""
                     icon.color: row.theme.text
@@ -390,6 +396,7 @@ ItemDelegate {
         id: linking
 
         MenuItem {
+            objectName: "act:link"
             enabled: row.source !== null && row.source.uri !== ""
             text: row.sioul.text("ui-link-existing")
             onTriggered: row.window.linkFrom(row.source)
