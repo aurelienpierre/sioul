@@ -654,6 +654,17 @@ Panel {
                     font.pixelSize: 12
                     color: page.theme.muted
                 }
+                // Your list of people lost or unreadable on this device: why your health reads closed (review S7).
+                Label {
+                    objectName: "personAgentsHealthLost"
+                    visible: page.shown !== null && page.shown.me === true && page.shown.health_lost === true
+                    Layout.fillWidth: true
+                    text: page.sioul.text("person-agents-health-lost")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 12
+                    color: page.theme.muted
+                }
             }
         }
         // Its own action under it: Edit, on your own page too.

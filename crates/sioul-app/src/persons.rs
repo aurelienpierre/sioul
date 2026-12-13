@@ -316,6 +316,8 @@ pub(crate) fn page(id: &str) -> String {
         // Their health, by its own switch, shown while they are open: it reaches agents only then
         // (docs/persons.md). Yours by your own, open unless you closed it (12 December 2026).
         "agents_health": if me { store.own_health_open() } else { person.agents_health },
+        // Your list of people lost or unreadable here: your health kept closed, said under the switch (review S7).
+        "health_lost": me && store.lost,
         "holds_papers": person.relation().holds_papers(),
         "of": of,
         "papers": papers,

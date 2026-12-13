@@ -55,6 +55,8 @@ Item {
         property bool leaOpen: false
         // Your own health's switch: open until you turn it off (12 December 2026).
         property bool myHealth: true
+        // Your list of people lost on this device (review S7).
+        property bool myLost: false
         property var opened: []
         // A person made elsewhere (an agenda's role, another device), when a test says so.
         property bool noe: false
@@ -78,7 +80,7 @@ Item {
         function personPage(id) {
             mock.pageReads++
             if (id === "me")
-                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, agents_health: mock.myHealth, holds_papers: true, of: [], papers: [], cards: [] })
+                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, agents_health: mock.myHealth, health_lost: mock.myLost, holds_papers: true, of: [], papers: [], cards: [] })
             return JSON.stringify({
                 id: "p-lea", me: false, name: "Léa", full_name: "Léa Martin", relation: "child",
                 line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: false, holds_papers: true, of: [],
@@ -333,6 +335,16 @@ Item {
             person.personId = "me"
             waitForRendering(person)
             verify(find(person, "personAgentsHealth").visible && !find(person, "personAgentsHealth").checked, "closed, as said")
+            verify(!find(person, "personAgentsHealthLost").visible, "said by you: no word of a lost list")
+            // Your list of people lost here: closed, and why, under the switch.
+            mock.myLost = true
+            person.personId = ""
+            person.personId = "me"
+            waitForRendering(person)
+            const lost = find(person, "personAgentsHealthLost")
+            verify(lost.visible && lost.text === "person-agents-health-lost", lost.text)
+            compare(past(person, []).join("; "), "", "nothing past 412 points")
+            mock.myLost = false
             mock.myHealth = true
         }
 
