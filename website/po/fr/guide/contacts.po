@@ -169,8 +169,8 @@ msgstr "**La santé parvient aux agents d’IA**, dessous une fois la personne o
 
 #. item
 #: docs/guide/contacts.md:55
-msgid "On your own page, **Health reaches AI agents** alone, on until you turn it off: your medicines, prescriptions, doses, meals, naps and nights, the pharmacy and renewal errands Health makes, and your health papers reach the agents you connect ([Using an AI agent](ai-agent.md#choosing-what-an-agent-sees)). Off, all of it is kept from them."
-msgstr "Sur votre propre page, **La santé parvient aux agents d’IA** seul, allumé tant que vous ne l’éteignez pas : vos médicaments, ordonnances, prises, repas, siestes et nuits, les démarches de pharmacie et de renouvellement que la page Santé crée, et vos papiers de santé parviennent aux agents que vous connectez ([Utiliser un agent d’IA](ai-agent.md#choosing-what-an-agent-sees)). Éteint, tout cela leur est caché."
+msgid "On your own page, **Health reaches AI agents** alone, on until you turn it off: your medicines, prescriptions, meals, naps and nights, the pharmacy and renewal errands Health makes, and your health papers reach the agents you connect ([Using an AI agent](ai-agent.md#choosing-what-an-agent-sees)). Off, they are kept from them. Either way an agent is still told when now is a meal, a nap or sleep, and your appointments follow their projects. The switch travels between your devices with your settings."
+msgstr "Sur votre propre page, **La santé parvient aux agents d’IA** seul, allumé tant que vous ne l’éteignez pas : vos médicaments, ordonnances, repas, siestes et nuits, les démarches de pharmacie et de renouvellement que la page Santé crée, et vos papiers de santé parviennent aux agents que vous connectez ([Utiliser un agent d’IA](ai-agent.md#choosing-what-an-agent-sees)). Éteint, ils leur sont cachés. Dans les deux cas, un agent sait toujours quand le moment présent est un repas, une sieste ou le sommeil, et vos rendez-vous suivent leurs projets. L’interrupteur voyage entre vos appareils avec vos réglages."
 
 #. paragraph
 #: docs/guide/contacts.md:57
