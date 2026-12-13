@@ -1660,3 +1660,52 @@ fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
     assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.1 does");
     assert_eq!((topics(g.c(0)), availabilities(g.c(0))), (ids(&["bank", "health"]), ids(&["a1"])), "nothing taken out on the other device: {}", g.c(0).read("config/config.toml"));
 }
+
+/// A device waiting to take the settings' format 3 (another device's
+/// change in it read, its switch at its next exchange) while its person
+/// changes the same topic there: its switch sends the change, dated as
+/// every other device dates it, so the later word wins everywhere and the
+/// devices end the same (the review of format 3, third pass, F1).
+#[test]
+fn an_edit_made_while_the_switch_waits_ends_the_same_on_every_device() {
+    // The 0.5.1 device second: the last device, of this Sioul, counts it and waits.
+    let mut g = Group::new("format-3-edit-waiting", &[true, false, true, true]);
+    let (first, older, second, waiting) = (0, 1, 2, 3);
+    let y = add_topic(g.c(first), "Choir");
+    add_topic(g.c(first), "Bank");
+    g.round();
+    g.round();
+    assert!((0..4).all(|i| topics(g.c(i)).contains(&y)));
+    for i in [first, second] {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(older).id).unwrap();
+    }
+    let run = |g: &mut Group, who: &[usize]| {
+        for &i in who {
+            exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+            g.now += MINUTE;
+        }
+    };
+    for _ in 0..8 {
+        run(&mut g, &[first, second]);
+        if settings_named(g.c(first)) == SETTINGS_FORMAT && settings_named(g.c(second)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(first)), settings_named(g.c(second))), (SETTINGS_FORMAT, SETTINGS_FORMAT));
+    // The first device renames the topic, in format 3.
+    sioul_core::topics::rename(&g.c(first).path("config/config.toml"), &y, "Chorale").unwrap();
+    run(&mut g, &[first, second]);
+    // The waiting device reads it: its switch waits for its next exchange.
+    run(&mut g, &[waiting]);
+    assert_eq!(settings_named(g.c(waiting)), 2, "it has not switched yet");
+    assert!(Memory::read_all(&g.c(waiting).memory, &g.c(waiting).id).part_switch.contains("settings"), "its switch asked for");
+    // Meanwhile its person renames the same topic there, later.
+    sioul_core::topics::rename(&g.c(waiting).path("config/config.toml"), &y, "Singing").unwrap();
+    for _ in 0..3 {
+        run(&mut g, &[first, second, waiting]);
+    }
+    for i in [first, second, waiting] {
+        let text = g.c(i).read("config/config.toml");
+        assert!(text.contains("Singing") && !text.contains("Chorale"), "device {i}: the later name, on every device: {text}");
+    }
+}

@@ -6754,6 +6754,9 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
     // The clock of each entry of these files before the flush: an element of a
     // whole list is never dated later than its list stood then (`rename_memory`).
     let before_flush: BTreeMap<String, u64> = memory.entries.iter().filter(|(key, _)| locate(stores, file_of(key)).is_some_and(|(store, _)| stepping.contains(&store.name))).map(|(key, known)| (key.clone(), known.c)).collect();
+    // The whole lists whose values this device noted before (it ran this Sioul on the
+    // format before): their elements are dated by those notes alone (`rename_memory`).
+    let noted: BTreeSet<String> = memory.lists.iter().filter(|(key, list)| !list.since.is_empty() && locate(stores, file_of(key)).is_some_and(|(store, _)| stepping.contains(&store.name))).map(|(key, _)| key.clone()).collect();
     if memory.joined {
         flush(sharing, memory, stores, &stepping, now_ms)?;
         // What each whole list holds after that, and what one took out: kept with
@@ -6795,7 +6798,7 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
         }
     }
     for (name, before, after, placed) in done {
-        rename_memory(memory, before, after, name, &placed, if part.is_some() { Some(&before_flush) } else { None });
+        rename_memory(memory, before, after, name, &placed, if part.is_some() { Some((&before_flush, &noted)) } else { None });
     }
     let belongs = |file: &str| locate(stores, file).is_some_and(|(store, _)| stepping.contains(&store.name));
     memory.files.retain(|file, _| !belongs(file));
@@ -7108,8 +7111,8 @@ fn each_id_list(table: &mut toml_edit::Table, path: Vec<String>, next: &Rules, f
 /// longer here (taken out) is named as `stateless` names it. Several of
 /// format 1's entries for one element (its versions) make one: the latest
 /// clock, the version held. Each renamed entry keeps its clock as its floor.
-fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed], before_flush: Option<&BTreeMap<String, u64>>) {
-    let dated = before_flush.is_some();
+fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, placed: &[Placed], dating: Option<(&BTreeMap<String, u64>, &BTreeSet<String>)>) {
+    let dated = dating.is_some();
     let mut grouped: BTreeMap<String, Vec<Known>> = BTreeMap::new();
     let mut wholes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for element in placed {
@@ -7126,12 +7129,17 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
             // From the settings' step on, an element of a whole list takes the clock of the list
             // that first held it as it is (`WholeList::since`), not the list's last: a take-out
             // another device made since in the next format wins over it (the review of format 3, S1).
-            // Nor later than the list stood before the switch's flush: a device that held
-            // the part (0.5.1) knows no `since`, and its flush dates every element anew
-            // (second pass, S1).
             let since = memory.lists.get(&before).and_then(|list| list.since.get(element_name(&element.after))).filter(|(value, _)| dated && *value == hash(&element.text)).map(|(_, at)| *at);
-            let stood = before_flush.and_then(|clocks| clocks.get(&before).copied());
-            let c = [Some(known.c), since, stood].into_iter().flatten().min().unwrap_or(known.c);
+            let c = match dating {
+                // Its values noted before: each element at the clock of the list that first
+                // held it so, an element the flush changed at the flush's own clock, as every
+                // other device dates it when it reads the flush (the third review, F1).
+                Some((_, noted)) if noted.contains(&before) => since.map_or(known.c, |at| at.min(known.c)),
+                // None noted (a 0.5.1 that held the part, updated): no later than the list
+                // stood before the flush (the second review, S1).
+                Some((clocks, _)) => [Some(known.c), since, clocks.get(&before).copied()].into_iter().flatten().min().unwrap_or(known.c),
+                None => known.c,
+            };
             grouped.entry(format!("{file}#{}", element.after)).or_default().push(Known { c, w: known.w.clone(), h, b: String::new() });
         }
     }
