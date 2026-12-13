@@ -504,7 +504,8 @@ fn failures(done: &Done) -> Option<String> {
 /// could not be done, said ("" when all was), and the messages to tell as
 /// new mail all the same (`mailnote::unfiltered`); what the rules did there,
 /// said (the filters folded into them, mail put in the trash, automatic
-/// replies sent), and what they put in the trash, for its Undo.
+/// replies sent), and what they put in the trash, for its Undo; the fold of
+/// the budgets' mail rules that this fetch made, for its Undo.
 #[derive(Debug, Default)]
 pub(crate) struct Filtered {
     pub(crate) acted: usize,
@@ -514,6 +515,7 @@ pub(crate) struct Filtered {
     pub(crate) trashed: Vec<(String, sioul_core::card::ImapOrigin)>,
     /// This device's page of the logbook of claims was written: a phone sends it at once.
     pub(crate) claims_written: bool,
+    pub(crate) budget_fold: Option<sioul_core::wiring::migrate::FoldedMail>,
 }
 
 /// Mail's filters folded into the rules' list, once every device that
@@ -547,16 +549,17 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     }
     // The budgets' mail rules, folded the same way once every device runs phase 10.
     let budgets = crate::ledger::fold_mail_rules_when_ready(&config);
-    let said = [folded, budgets].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    let said = [folded, budgets.said].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    let budget_fold = budgets.folded;
     // An automatic reply still owed is looked at once no rule acts on this account any more: given up, said.
     if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(&config, account, keyed)) {
-        return Filtered { said, ..Filtered::default() };
+        return Filtered { said, budget_fold, ..Filtered::default() };
     }
     let Ok(password) = sioul_sync::secret::password(account) else {
         // Nothing could be done: what a filter would have taken quietly is told.
         let unread: Vec<PathBuf> = new.iter().filter(|f| !sioul_core::maildir::flags_of(f).contains('S')).cloned().collect();
         let tell = sioul_sync::filters::jobs_at_fetch(&config, account, &unread).into_iter().filter(|job| job.plan.quiet()).map(|job| job.file).collect();
-        return Filtered { tell, said, ..Filtered::default() };
+        return Filtered { tell, said, budget_fold, ..Filtered::default() };
     };
     let done = sioul_sync::filters::after_fetch(&config, account, &password, new, first, &sharing(&config, account));
     if !done.failed.is_empty() {
@@ -586,7 +589,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         args.set("account", address);
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, budget_fold }
 }
 
 /// Whether `account`'s filters are due for another pass at its watcher's

@@ -48,6 +48,10 @@ pub struct Source {
     /// which nothing reads today: said as it is written).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub automatic: bool,
+    /// A budget's mail rule kept in its file by your choice: its move into
+    /// the rules taken back (`budget::MailRule::stays`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub stays: bool,
 }
 
 /// A rule read from what exists.
@@ -152,7 +156,7 @@ pub fn of_mail_rule(at: usize, rule: &crate::budget::MailRule) -> Option<ReadRul
         pairs.push(("preset", Param::Text(preset.clone())));
     }
     let then = Then { kind: "movement".into(), action: "plan".into(), with: with(&pairs) };
-    Some(ReadRule { rule: read(format!("read:{}", crate::budget::mail_rule_origin(at, rule)), when, then, true), source: Source { kind: "budget-mail-rule", edited: "budgets", budget: rule.budget.clone(), automatic: rule.automatic, ..Source::default() }, runs: "rules-runs-mail-rule" })
+    Some(ReadRule { rule: read(format!("read:{}", crate::budget::mail_rule_origin(at, rule)), when, then, true), source: Source { kind: "budget-mail-rule", edited: "budgets", budget: rule.budget.clone(), automatic: rule.automatic, stays: rule.stays, ..Source::default() }, runs: "rules-runs-mail-rule" })
 }
 
 /// A filter's field as a rule's.

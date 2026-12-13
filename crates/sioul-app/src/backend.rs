@@ -2982,6 +2982,12 @@ pub mod qobject {
         #[qinvokable]
         fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString;
 
+        /// A budget's mail rules kept in the budgets' file by your choice (the fold's Undo)
+        /// made rules again, said with Undo: at once when every device runs phase 10,
+        /// else once they do. "" when done, else what went wrong.
+        #[qinvokable]
+        fn fold_budget_mail(self: Pin<&mut Sioul>, budget: &QString) -> QString;
+
         /// The older settings converted into rules, as one act, said with Undo.
         #[qinvokable]
         fn rules_migrate(self: Pin<&mut Sioul>);
@@ -5829,12 +5835,18 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
             crate::mail::show_mail(&qt, &shared);
         }
         let filtered = crate::filters::after_fetch(&account, &new, false);
-        if !filtered.problem.is_empty() {
+        if !filtered.problem.is_empty() && filtered.budget_fold.is_none() {
             set_status(&qt, filtered.problem.clone());
-        } else if !filtered.trashed.is_empty() {
+        } else if !filtered.trashed.is_empty() || filtered.budget_fold.is_some() {
             // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
-            let (trashed, account) = (filtered.trashed.clone(), account.clone());
-            crate::mail::offer_back(&qt, &shared, filtered.said.clone(), move |_, _| crate::filters::untrash(&account, &trashed));
+            // The budgets' mail rules made rules: Undo puts them back in the budgets' file, kept there.
+            let (trashed, account, fold) = (filtered.trashed.clone(), account.clone(), filtered.budget_fold.clone());
+            let line = [filtered.problem.as_str(), filtered.said.as_str()].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
+            crate::mail::offer_back(&qt, &shared, line, move |_, _| {
+                let untrashed = if trashed.is_empty() { String::new() } else { crate::filters::untrash(&account, &trashed) };
+                let unfolded = fold.as_ref().map(crate::ledger::unfold_mail_rules).unwrap_or_default();
+                [untrashed, unfolded].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ")
+            });
         } else if !filtered.said.is_empty() {
             set_status(&qt, filtered.said.clone());
         }
@@ -11671,6 +11683,10 @@ impl qobject::Sioul {
 
     fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString {
         QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string(), &way.to_string()))
+    }
+
+    fn fold_budget_mail(self: Pin<&mut Self>, budget: &QString) -> QString {
+        QString::from(&crate::wiring::fold_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string()))
     }
 
     fn rules_migrate(self: Pin<&mut Self>) {

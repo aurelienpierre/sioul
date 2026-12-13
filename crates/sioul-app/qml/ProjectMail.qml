@@ -28,8 +28,10 @@
 // once with Undo; a new block proposes money out unless its way is
 // chosen before its first value, of the message's amount. Its budget's
 // mail rules not folded into the rules yet are listed as their sentences,
-// read-only. No task to make, no foot about replies; "These as rules"
-// opens Mail's section of the Rules page.
+// read-only; those kept in the budgets' file by your choice (the fold's
+// Undo) are said so once, with "Make them rules" (`foldBudgetMail`, with
+// Undo). No task to make, no foot about replies; "These as rules" opens
+// Mail's section of the Rules page.
 
 pragma ComponentBehavior: Bound
 
@@ -55,8 +57,8 @@ ColumnLayout {
     property bool narrow: width < 520
 
     // What `projectMail` gives: {blocks: [{id, on, lists, sentence, rule, route}], others: [{id, on,
-    // sentence}], routes, readOnly}.
-    property var shown: ({ blocks: [], others: [], routes: 0, readOnly: false })
+    // sentence}], routes, readOnly}; a budget's also `stays`, its mail rules kept in the file by choice.
+    property var shown: ({ blocks: [], others: [], routes: 0, readOnly: false, stays: 0 })
     // A block being made, before its first value: shown, written at that value.
     property bool adding: false
     // What the last write refused, in words ("" none).
@@ -80,7 +82,7 @@ ColumnLayout {
         if (card.project === "" && card.budget === "")
             return
         const read = card.forBudget ? card.sioul.budgetMail(card.budget) : card.sioul.projectMail(card.project)
-        card.shown = JSON.parse(read || "null") || { blocks: [], others: [], routes: 0, readOnly: false }
+        card.shown = JSON.parse(read || "null") || { blocks: [], others: [], routes: 0, readOnly: false, stays: 0 }
     }
 
     // A block's lists with one of them changed, written at once; a new block's rule made at its
@@ -464,6 +466,28 @@ ColumnLayout {
                 text: card.sioul.text("project-mail-edit-in-rules")
                 onActivated: card.editInRules(other.modelData.id)
             }
+        }
+    }
+
+    // A budget's mail rules kept in the budgets' file since their move into rules was undone:
+    // said once, and made rules again in one press, with Undo in the status line.
+    Label {
+        objectName: "budgetMailStays"
+        visible: card.forBudget && (card.shown.stays || 0) > 0
+        Layout.fillWidth: true
+        text: card.sioul.text("budget-mail-stays")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: card.theme.muted
+    }
+    Link {
+        objectName: "budgetMailMakeRules"
+        visible: card.forBudget && (card.shown.stays || 0) > 0 && !card.shown.readOnly
+        theme: card.theme
+        text: card.sioul.text("budget-mail-make-rules")
+        onActivated: {
+            card.refused = card.sioul.foldBudgetMail(card.budget) || ""
+            card.reload()
         }
     }
 

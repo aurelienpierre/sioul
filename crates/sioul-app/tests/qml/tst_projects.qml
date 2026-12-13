@@ -470,6 +470,7 @@ Item {
         property var calls: []
         property var card: ({ blocks: [], others: [], routes: 0, readOnly: false })
         property var answer: ({ id: "m1", error: "" })
+        property string foldAnswer: ""
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ": " + value }
@@ -491,6 +492,10 @@ Item {
         }
         function setRuleOn(id, on) {
             mailMock.calls.push({ what: "setRuleOn", id: id, on: on })
+        }
+        function foldBudgetMail(budget) {
+            mailMock.calls.push({ what: "foldBudgetMail", budget: budget })
+            return mailMock.foldAnswer
         }
         function removeRule(id) {
             mailMock.calls.push({ what: "removeRule", id: id })
@@ -657,6 +662,43 @@ Item {
             const project = made()
             const projectWay = named(named(project, "projectMailBlock:0"), "projectMailWay")
             verify(projectWay === null || !projectWay.visible)
+        }
+
+        // A budget's mail rules kept in the budgets' file since their move into rules was undone:
+        // said once under their sentences, "Make them rules" asks for them and reads the card again;
+        // what went wrong is said; nothing of it when none is kept, nor on a project's card; on a
+        // list of a newer format said, not offered. On a phone's width and a computer's.
+        function test_a_budget_s_kept_mail_rules_become_rules_again() {
+            for (const component of [budgetMailComponent, wideBudgetMailComponent]) {
+                mailMock.calls = []
+                mailMock.foldAnswer = ""
+                mailMock.card = { blocks: [], others: [{ id: "read:budget/mail-rule/r-1", on: true, sentence: "When a message arrives from anyone at phone.example: propose a payment in the budget Home." }], routes: 0, readOnly: false, stays: 1 }
+                const card = createTemporaryObject(component, root)
+                verify(card !== null)
+                waitForRendering(card)
+                const said = named(card, "budgetMailStays")
+                verify(said.visible)
+                compare(said.text, "budget-mail-stays")
+                verify(said.width <= card.width, "within the card")
+                const make = named(card, "budgetMailMakeRules")
+                verify(make.visible)
+                make.activated()
+                compare(mailMock.calls.filter(c => c.what === "foldBudgetMail").map(c => c.budget), ["home"])
+                compare(mailMock.calls.filter(c => c.what === "budgetMail").length, 2, "read again")
+                verify(!named(card, "projectMailRefused").visible)
+                mailMock.foldAnswer = "The budgets' file cannot be written."
+                make.activated()
+                compare(named(card, "projectMailRefused").text, "The budgets' file cannot be written.")
+                mailMock.card = { blocks: [], others: [], routes: 0, readOnly: false, stays: 0 }
+                card.reload()
+                verify(!named(card, "budgetMailStays").visible && !named(card, "budgetMailMakeRules").visible, "none kept")
+                mailMock.card = { blocks: [], others: [], routes: 0, readOnly: true, stays: 1 }
+                card.reload()
+                verify(named(card, "budgetMailStays").visible && !named(card, "budgetMailMakeRules").visible, "a newer list: said, not offered")
+            }
+            mailMock.card = { blocks: [], others: [], routes: 0, readOnly: false, stays: 1 }
+            const project = made()
+            verify(!named(project, "budgetMailStays").visible && !named(project, "budgetMailMakeRules").visible, "a project's card has none")
         }
 
         function writes() {

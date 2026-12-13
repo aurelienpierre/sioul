@@ -535,7 +535,8 @@ fn place_of(source: &readers::Source, names: &words::Names) -> (String, String, 
         "budgets" => (
             format!("budget:{}", source.budget),
             say("rules-place-budget", &[("budget", named(&names.budgets, &source.budget))]),
-            say("rules-kept-budget", &[("budget", named(&names.budgets, &source.budget))]),
+            // Kept in the file by your choice (the fold's Undo): its card makes it a rule again.
+            say(if source.stays { "rules-kept-budget-stays" } else { "rules-kept-budget" }, &[("budget", named(&names.budgets, &source.budget))]),
             // The budget's details list them, read-only, under Mail that counts here, until they are folded.
             Some(Open { kind: "budget".into(), uri: format!("sioul:budget/{}", source.budget), key: source.budget.clone() }),
             tr().text("rules-open-budget", None),
@@ -1418,6 +1419,10 @@ struct MailCard {
     /// The list is of a newer format: shown, never changed here.
     #[serde(rename = "readOnly")]
     read_only: bool,
+    /// A budget's mail rules kept in its file by your choice (the fold's
+    /// Undo, `budget::MailRule::stays`), among `others`: the card offers to
+    /// make them rules again.
+    stays: usize,
 }
 
 /// What a face's card shows of the list (`faces::read`): its blocks, and
@@ -1438,18 +1443,27 @@ fn face_card(list: &Rules, face: &sioul_core::wiring::faces::Face, names: &words
 
 /// What a budget's mail card shows (`faces::Face::budget`): its rules; and
 /// while the budgets' mail rules are not folded into the list yet (every
-/// device runs phase 10, `migrate::fold_mail_rules`), this budget's as
-/// their sentences, read-only: they still run from the budgets' file.
+/// device runs phase 10, `migrate::fold_mail_rules`), or are kept in the
+/// file by your choice (the fold's Undo, `stays`, counted), this budget's
+/// as their sentences, read-only: they still run from the budgets' file.
 fn budget_card(list: &Rules, read: &[readers::ReadRule], budget: &str, names: &words::Names) -> MailCard {
     let mut card = face_card(list, &sioul_core::wiring::faces::Face::budget(budget), names);
     let converted: BTreeSet<&str> = list.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
     for read in read.iter().filter(|r| r.source.kind == "budget-mail-rule" && r.source.budget == budget) {
         let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id);
         if !converted.contains(origin) {
+            card.stays += usize::from(read.source.stays);
             card.others.push(CardOther { id: read.rule.id.clone(), on: read.rule.on, sentence: words::sentence(&read.rule, names, tr()) });
         }
     }
     card
+}
+
+/// A budget's mail rules kept in its file by your choice made rules again,
+/// from its card (`ledger::fold_budget_mail`): said with Undo. "" when
+/// done or nothing was kept; else what went wrong, in words.
+pub(crate) fn fold_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str) -> String {
+    crate::ledger::fold_budget_mail(qt, shared, budget)
 }
 
 /// A budget's mail card, as JSON (`MailCard`).
@@ -2178,6 +2192,45 @@ mod tests {
         // Another project's card: its own route alone.
         let shop = mail_card(&list, &read, "shop", &names);
         assert_eq!((shop.blocks.len(), shop.routes, shop.others.len()), (1, 1, 0));
+    }
+
+    /// A budget's mail card (phase 10): its rules as blocks, each with its
+    /// rule (its way read from it); its mail rules still in the budgets'
+    /// file as sentences, those kept there by your choice (the fold's Undo)
+    /// counted for "Make them rules", said so on the Rules page; one a rule
+    /// stands for is not listed twice; another budget's not at all.
+    #[test]
+    fn a_budget_s_mail_card_counts_the_rules_kept_in_the_file() {
+        let ledger: sioul_core::budget::Ledger = toml::from_str(
+            "[[mail_rule]]\nid = 'kept'\nbudget = 'home'\ndirection = 'debit'\nfrom_domains = ['phone.example']\nstays = true\n\n\
+             [[mail_rule]]\nid = 'waiting'\nbudget = 'home'\ndirection = 'credit'\ntext_contains = ['refund']\n\n\
+             [[mail_rule]]\nid = 'other'\nbudget = 'leisure'\ndirection = 'debit'\nfrom_domains = ['cinema.example']\nstays = true\n",
+        )
+        .unwrap();
+        let read = readers::of_mail_rules(&ledger);
+        assert_eq!(read.iter().map(|r| r.source.stays).collect::<Vec<_>>(), [true, false, true]);
+        let mut list = Rules::default();
+        let face = sioul_core::wiring::faces::Face::budget("home");
+        let lists = BTreeMap::from([("sender-domain".to_string(), vec!["shop.example".to_string()])]);
+        let made = sioul_core::wiring::faces::write_with(&mut list, &face, "", &lists, &[("direction", "credit")], 1_796_000_000).unwrap().unwrap();
+        let names = words::Names::default();
+        let card = budget_card(&list, &read, "home", &names);
+        assert_eq!(card.blocks.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), [made.as_str()]);
+        assert_eq!(card.blocks[0].rule.then.with.get("direction").and_then(store::Param::text).as_deref(), Some("credit"), "the card reads its way from its rule");
+        assert_eq!(card.others.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["read:budget/mail-rule/kept", "read:budget/mail-rule/waiting"]);
+        assert_eq!(card.stays, 1);
+        // A rule that stands for the kept one (another device folded it): not listed twice, not counted.
+        let mut folded = list.clone();
+        folded.rules.push(Rule { id: "f".into(), origin: "budget/mail-rule/kept".into(), ..list.get(&made).cloned().unwrap() });
+        let card = budget_card(&folded, &read, "home", &names);
+        assert_eq!((card.others.len(), card.stays), (1, 0));
+        assert_eq!(budget_card(&list, &read, "leisure", &names).stays, 1, "each budget its own");
+        // The Rules page says why it stays.
+        let kept = read.iter().find(|r| r.source.stays).unwrap();
+        let (_, _, why, _, _) = place_of(&kept.source, &names);
+        assert_eq!(why, say("rules-kept-budget-stays", &[("budget", "home".to_string())]));
+        let (_, _, why, _, _) = place_of(&read[1].source, &names);
+        assert_eq!(why, say("rules-kept-budget", &[("budget", "home".to_string())]));
     }
 
     /// A save says where the rule went (part 6): a change that took it to

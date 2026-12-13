@@ -11580,6 +11580,7 @@ rules-not-this-one-said = This rule leaves that one alone from now on.
 mail-rule-like-this = For future mail like this one…
 rules-kept-project = Kept with the project { $project }, among its routes; changed on its page.
 rules-kept-budget = Kept with the budget { $budget }, among the mail that becomes its lines; no page changes it yet.
+rules-kept-budget-stays = Kept with the budget { $budget }, as you chose when you undid its move into rules; it still proposes its line, and its budget's card makes it a rule again.
 rules-kept-filters = Kept among Mail's filters; changed in Mail ⚙ ▸ Filters, where their order is kept too.
 rules-kept-filters-stop = The filters after it are not asked once it acts.
 rules-kept-topics = Kept with the topic { $topic }; changed in Mail ⚙ ▸ Topics.
@@ -12393,6 +12394,7 @@ rules-voicemail-none = this device's call history has never held a voicemail: yo
 rules-stays-never-topic = It stays in Mail ⚙ ▸ Topics: a rule cannot keep a topic away yet.
 rules-stays-filter = It stays in Mail ⚙ ▸ Filters, run at each fetch in its order, until every device that shares your rules runs this version of Sioul: then it becomes a rule, in the same place.
 rules-stays-mail-rule = It stays with its budget until each of your devices runs this version of Sioul; then it becomes a rule by itself, proposing its line as now.
+rules-stays-mail-rule-kept = It stays with its budget, as you chose when you undid its move into rules; its budget's card makes it a rule again.
 rules-stays-unknown = It stays where it is: this Sioul cannot say it as a rule.
 rules-migrate-offer = { $count ->
         [one] One older setting can become a rule.
@@ -13547,6 +13549,10 @@ rules-reply-default-undated =
     This reply is automatic.
 mail-filters-folded = Your mail filters are rules now, in the same order, still run on the server at each fetch: Settings ▸ Rules.
 budget-mail-rules-folded = Your budgets' mail rules are rules now: each still proposes its line among the money mail, and is changed on its budget or in Settings ▸ Rules.
+budget-mail-stays = Kept in the budgets' file since their move into rules was undone: they still propose their lines, and no page changes them.
+budget-mail-make-rules = Make them rules
+budget-mail-made-rules = This budget's mail rules are rules now: each still proposes its line, and is changed here or in Settings ▸ Rules.
+budget-mail-rules-wait = This budget's mail rules become rules once each of your devices runs Sioul 0.5.1 or later; until then they propose their lines as now.
 budget-mail-rules-unread = Sioul cannot read your rules' list: the rules that propose a budget's line from mail propose nothing until it reads again.
 mail-filters-fold-waiting = Your filters become rules once every device that shares your rules runs this version of Sioul. Until then they stay here.
 mail-filters-open-rules = Open your mail's rules
