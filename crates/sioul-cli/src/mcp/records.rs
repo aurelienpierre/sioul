@@ -264,7 +264,8 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
             return Err(access::closed_project(id));
         }
     }
-    let entries = timereport::entries(&timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
+    let stretches = timelog::sessions();
+    let entries = timereport::entries(&stretches, &loaded.tasks, &loaded.projects, &sioul_core::zone::current());
     let in_range: Vec<&timereport::Entry> = entries.iter().filter(|e| e.day >= from && e.day <= to && project.as_ref().is_none_or(|p| &e.project == p)).collect();
     // Time of a project kept from agents, or of a task kept from them; in none, as things outside projects are.
     // The errands' record not read here: a session of a task not known here may be a gone
@@ -300,15 +301,22 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("  {}: {}{address}", title_of(id), said.join(" · ")));
         projects.push(json!({ "project": id, "title": title_of(id), "minutes": all, "billable_minutes": billable, "unbilled_minutes": unbilled }));
     }
+    // Each entry is its stretch's (`timereport::entries` keeps their order): every field of it,
+    // as update_time takes them (the standing rule of 12 December 2026).
+    let stretch_of = |e: &timereport::Entry| entries.iter().position(|x| std::ptr::eq(x, e)).and_then(|at| stretches.get(at));
     let sessions: Vec<Value> = shown
         .iter()
         .map(|e| {
+            let fields = stretch_of(e).map_or(Value::Null, |stretch| Value::Object(super::timenoted::time_record(&loaded, stretch)));
             json!({
                 "start": instant(e.start), "day": e.day.to_string(), "minutes": e.minutes, "project": e.project, "title": e.title,
                 "task": if e.task.is_empty() { String::new() } else { links::task_uri(&e.task) }, "note": e.note, "billable": e.billable, "invoice": e.invoice,
+                "fields": fields,
             })
         })
         .collect();
+    // The timer running now, every field of it, when its task reaches the agent (`timer` sets it).
+    let running = super::timenoted::timer_shown(&consent, &loaded).map_or(Value::Null, Value::Object);
     if shown.is_empty() {
         lines.push("  Nothing noted then.".into());
     } else {
@@ -323,7 +331,7 @@ pub fn time(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     lines.extend(access::left_out(closed));
     lines.extend(access::health_doubt(&consent));
-    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "kept_from_agents": closed }) })
+    Ok(Answer { text: rows(&lines), data: json!({ "from": from.to_string(), "to": to.to_string(), "projects": projects, "sessions": sessions, "running": running, "kept_from_agents": closed }) })
 }
 
 pub fn invoices(s: &Session, _args: &Args) -> Result<Answer, String> {
@@ -493,36 +501,46 @@ pub fn books(s: &Session, args: &Args) -> Result<Answer, String> {
 
 // Reminders.
 
+/// The reminders of `all` an agent may see, each with what it is about by
+/// its address: a task, an event (by its file), a budget, a paper, a
+/// contract; never one kept from agents, nor one whose words name besides
+/// a thing kept from them (the task a wait came after; review of 36002ea, low 27).
+pub(super) fn reminders_shown<'a>(s: &Session, all: &'a [reminders::Reminder]) -> Vec<(&'a reminders::Reminder, String)> {
+    let (consent, loaded) = consent(s);
+    all.iter()
+        .filter_map(|r| {
+            let event = loaded.events.iter().find(|e| e.key == r.target);
+            let open = match event {
+                Some(event) => consent.allows(&links::event_uri(&event.uid)),
+                None if r.target.starts_with("sioul:") => consent.allows(&r.target),
+                None => consent.outside,
+            };
+            let about = event.map_or_else(|| r.target.clone(), |e| links::event_uri(&e.uid));
+            (open && r.names.as_deref().is_none_or(|other| consent.allows(other))).then_some((r, about))
+        })
+        .collect()
+}
+
 pub fn reminders(s: &Session, args: &Args) -> Result<Answer, String> {
     let days = args.number("days", 14, 1, 92)?;
     let now = sioul_core::zone::now();
     let stamp = now.timestamp().as_second();
     let (all, _) = reminders::gather(&s.config, &s.tr, &now);
-    let (consent, loaded) = consent(s);
-    // What each is about: a task, an event (by its file), a budget, a paper, a
-    // contract; and what its words name besides (the task a wait came after),
-    // never one kept from agents (review of 36002ea, low 27).
-    let allowed = |r: &reminders::Reminder| {
-        let event = loaded.events.iter().find(|e| e.key == r.target);
-        let about = match event {
-            Some(event) => consent.allows(&links::event_uri(&event.uid)),
-            None if r.target.starts_with("sioul:") => consent.allows(&r.target),
-            None => consent.outside,
-        };
-        about && r.names.as_deref().is_none_or(|other| consent.allows(other))
-    };
-    let coming: Vec<&reminders::Reminder> = all.iter().filter(|r| r.until > stamp && r.at < stamp + days * 86_400).collect();
-    let shown: Vec<&&reminders::Reminder> = coming.iter().filter(|r| allowed(r)).collect();
+    let (consent, _) = consent(s);
+    let coming: Vec<reminders::Reminder> = all.into_iter().filter(|r| r.until > stamp && r.at < stamp + days * 86_400).collect();
+    let shown = reminders_shown(s, &coming);
     let closed = coming.len() - shown.len();
     let told = reminders::told_dir();
     let mut lines = Vec::new();
     let mut out = Vec::new();
-    for r in shown {
+    for (r, about) in shown {
         let when = crate::date(s, Some(r.at));
         let body = if r.body.is_empty() { String::new() } else { format!(" — {}", r.body) };
         lines.push(format!("{when} · {}{body}", r.title));
-        let about = loaded.events.iter().find(|e| e.key == r.target).map_or_else(|| r.target.clone(), |e| links::event_uri(&e.uid));
-        out.push(json!({ "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": reminders::told(&told, &r.key) }));
+        let was_told = reminders::told(&told, &r.key);
+        // Every field (the standing rule of 12 December 2026): update_reminder writes its mark of told.
+        let fields = super::kept::reminder_record(r, &about, was_told);
+        out.push(json!({ "key": r.key, "at": instant(r.at), "until": instant(r.until), "kind": r.kind, "title": r.title, "body": r.body, "about": about, "work": r.work, "told": was_told, "fields": fields }));
     }
     if out.is_empty() {
         lines.push(s.tr.text("remind-nothing", None));

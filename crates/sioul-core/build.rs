@@ -316,12 +316,29 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
 const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
 
+/// The records Sioul keeps in its own files and folders (step 4 of the
+/// plan of 12 December 2026), as `RECORDS`: time noted and the timer
+/// running (`time/`), routines (`[[routine]]`), reminders (computed, their
+/// mark of told kept apart), projects (the projects' file), calendars and
+/// task lists (their folder, and what the person said of each in
+/// `[agenda.calendars]`), and a tie (a task's or an event's LINK, or an edge
+/// of Sioul's own file). A struct the window writes whole is its own form.
+const KEPT_RECORDS: &[(&str, &str, &str)] = &[
+    ("time", "timelog::Session", "timelog::Session"),
+    ("timer", "timelog::Running", "timelog::Running"),
+    ("routine", "routines::Routine", "routines::Routine"),
+    ("reminder", "reminders::Reminder", "reminders::Reminder"),
+    ("project", "projects::ProjectEdit", "projects::Project"),
+    ("calendar", "agendas::Said", "vdir::Collection"),
+    ("link", "tasks::Link", "links::Edge"),
+];
+
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde
 /// writes it, its type and its documentation.
 fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let mut types = serde_json::Map::new();
-    for (kind, form, read) in RECORDS {
+    for (kind, form, read) in RECORDS.iter().chain(KEPT_RECORDS) {
         let part = |key: &str| {
             let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
             let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();

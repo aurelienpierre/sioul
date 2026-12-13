@@ -1841,7 +1841,12 @@ pub fn links(s: &Session, args: &Args) -> Result<Answer, String> {
             line.push_str(&format!("  ({})", t.more_words));
         }
         lines.push(line);
-        things.push(json!({ "uri": t.uri, "kind": t.kind, "title": title, "detail": detail, "how": t.how, "how_words": t.how_words, "step": t.column, "under": t.parent, "date": t.date, "found": t.found, "more": t.more, "more_words": t.more_words }));
+        let mut thing = json!({ "uri": t.uri, "kind": t.kind, "title": title, "detail": detail, "how": t.how, "how_words": t.how_words, "step": t.column, "under": t.parent, "date": t.date, "found": t.found, "more": t.more, "more_words": t.more_words });
+        // A thing tied to it directly: every field of the tie, its label and relation among them (`link` writes them).
+        if t.column > 0 && t.parent == Some(0) {
+            thing["fields"] = Value::Object(super::kept::tie_record(&loaded, &me.uri, &t.uri, &t.how));
+        }
+        things.push(thing);
     }
     if !me.found {
         lines.insert(1, "(Sioul knows nothing at this address.)".into());

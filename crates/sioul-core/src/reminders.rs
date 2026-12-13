@@ -1069,7 +1069,13 @@ pub fn claim(dir: &Path, key: &str) -> bool {
 
 /// Whether a reminder was told already.
 pub fn told(dir: &Path, key: &str) -> bool {
-    dir.join(format!("{:016x}", fnv(key))).present()
+    told_path(dir, key).present()
+}
+
+/// The file that marks a reminder told, in `dir` (`claim` makes it): an
+/// agent's mark is taken back, or made, there (`sioul mcp`'s update_reminder).
+pub fn told_path(dir: &Path, key: &str) -> PathBuf {
+    dir.join(format!("{:016x}", fnv(key)))
 }
 
 /// Marks older than two months forgotten: their dates are past. The mark of
