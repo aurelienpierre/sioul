@@ -244,6 +244,23 @@ On Ubuntu 24.04 and later, the AppImage runs sites without Chromium's sandbox: p
 
 While Sioul runs, in its window or in the notification area, Windows refuses to rename or move the sharing folder, or a folder that holds it, and says that a file in it is open: Sioul watches its folders to see their changes at once, and Windows allows no rename above a folder being watched. Quit Sioul first (its icon in the notification area ▸ Quit Sioul), move the folder, then start Sioul again.
 
+### When Sioul stops: its report {#crash-report}
+
+When Sioul stops on an error, on any system, it leaves a short report, and the next time you open it the Porch says so once: "Sioul stopped last time. The report is here: …", with **Copy the report**, which puts it whole on the clipboard for a bug report, **Open**, and a ✕. You do not need the system's event viewer or logcat.
+
+The report holds Sioul's version, the page you were on and the step it was at, Qt's last messages and the error. It holds no message, address or name: every line is cleared of folders, addresses, links, quoted words and long numbers before it is written. Sioul keeps the five newest, 64 KB each at most, in its state folder's `log`:
+
+| System | Folder |
+| --- | --- |
+| Linux | `~/.local/state/sioul/log/`; the Flatpak's, `~/.var/app/com.aurelienpierre.Sioul/.local/state/sioul/log/` |
+| Windows | `%LOCALAPPDATA%\state\sioul\log` (paste it into the File Explorer's address bar) |
+| macOS | `~/Library/Application Support/state/sioul/log/` |
+| Android | inside the app's own storage: use **Copy the report** or **Open** on the Porch |
+
+A window that stops answering and that you end yourself is not a stop on an error: it leaves no report. On Windows, the log file below says more.
+
+**Why it works this way.** The field reports of 0.2.0 (7–8 December 2026) came from a Windows computer where Sioul stopped and nothing said why without the Event Viewer. A report named in Sioul itself, with the words to copy into a bug report, asks nothing more of you. Its lines are cleared before they reach the disk, rather than after, so that a report is safe to send as it is.
+
 ### When Sioul hangs or stops on Windows {#windows-log}
 
 Sioul writes what it says about its own working to a plain text file: `%LOCALAPPDATA%\state\sioul\log\sioul.log` (paste that line into the File Explorer's address bar). It holds what Sioul could not do, the locks it waited for, the graphics it draws with, and when it started; never a message's text, a password or a key. Past a megabyte, the older lines move to `sioul.old.log` at the next start. It is written in UTF-8, marked as such: Notepad shows its accents as written; in PowerShell, read it with `Get-Content -Encoding UTF8`, or a folder named "Messages envoyés" shows as "Messages envoyÃ©s". When you report a problem, attach that file.
