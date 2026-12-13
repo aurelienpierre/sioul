@@ -349,7 +349,7 @@ pub fn stamped_in(dir: &Path) -> BTreeMap<Kind, (std::time::SystemTime, u64)> {
 
 /// Every stamp in `dir`, by its file's name: the kinds' and the agents'
 /// journal's (`JOURNAL`), from the one listing of the folder; the names'
-/// lines (`<kind>.ids`), hidden names and folders left out.
+/// lines (`<kind>.ids`) and hidden names left out.
 pub fn listed_in(dir: &Path) -> BTreeMap<String, (std::time::SystemTime, u64)> {
     let Ok(entries) = crate::files::read_dir(dir) else { return BTreeMap::new() };
     entries
@@ -360,7 +360,6 @@ pub fn listed_in(dir: &Path) -> BTreeMap<String, (std::time::SystemTime, u64)> {
                 return None;
             }
             let meta = entry.metadata().ok()?;
-            meta.is_file().then_some(())?;
             Some((name, (meta.modified().ok()?, meta.len())))
         })
         .collect()

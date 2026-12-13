@@ -899,6 +899,9 @@ pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *m
 #[unsafe(no_mangle)]
 pub extern "C" fn sioul_steps_in_service() {
     IN_SERVICE.store(true, Ordering::Relaxed);
+    // No window here: what its steps write (mail fetched, a sync's items) is stamped for
+    // the window's process, which watches the stamps while Sioul shows (`changes::watch`).
+    sioul_core::changes::stamp_for_the_window();
     // It exchanges every few minutes for days: the sharing's memory and its
     // logs of lines kept between exchanges, not read again at each (`share::set_keeping`).
     sioul_sync::share::set_keeping(true);
