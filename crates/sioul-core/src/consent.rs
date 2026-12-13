@@ -913,7 +913,7 @@ mod tests {
         time("now, checked, verdicts remembered", &mut || in_projects(&Consent::of(&loaded, true, Some(gate.clone()))));
         // One project's page, as `list_projects` reads it: its 150 routed messages.
         let tr = crate::i18n::Translator::new("en");
-        let page = |gate: &crate::porch::Gate| crate::projectview::view(&loaded, &projects[0], &[], &[], 40.0, 1_791_000_000, &tr, gate).moments.len();
+        let page = |gate: &crate::porch::Gate| crate::projectview::view(&loaded, &projects[0], &[], &[], 40.0, 1_791_000_000, &tr, gate, None).moments.len();
         crate::porch::Gate::forget_verdicts();
         time("a project's page, checked, files read", &mut || page(&gate));
         time("a project's page, checked, verdicts remembered", &mut || page(&gate));

@@ -1663,7 +1663,7 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let Some(id) = id else {
         // Only the projects open to agents; the others counted, never named.
-        let mut rows = projectview::rows(&loaded, &entries, &loaded.projects);
+        let mut rows = projectview::rows(&loaded, &entries, &loaded.projects, None);
         let before = rows.len();
         rows.retain(|r| consent.is_open(&r.id));
         let closed = before - rows.len();
@@ -1723,7 +1723,7 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its mail as the Porch takes it: never what it sets aside (`porch::Gate`).
     let now = Timestamp::now().as_second();
     let gate = porch::Gate::load(&s.config, now);
-    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate);
+    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate, None);
     // On its line of time, what is also in a closed project (a task in two, a
     // conversation in two): left out, counted.
     let world = loaded.world();

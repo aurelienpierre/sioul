@@ -46,7 +46,7 @@ pub(crate) fn entries(shared: &Shared) -> Vec<Entry> {
 /// The projects, for the list.
 pub(crate) fn rows(shared: &Shared) -> String {
     let loaded = loaded(shared);
-    json(&projectview::rows(&loaded, &entries(shared), &loaded.projects))
+    json(&projectview::rows(&loaded, &entries(shared), &loaded.projects, None))
 }
 
 /// The Projects and Time pages' filter as this device keeps it (docs/areas.md,
@@ -129,7 +129,7 @@ pub(crate) fn page_rows(shared: &Shared) -> String {
     let now = sioul_core::zone::now();
     let (ticked, filter) = filter(&crate::hours::mode_at(&now), now.timestamp().as_second());
     let loaded = loaded(shared);
-    let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects), ticked);
+    let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects, None), ticked);
     json(&serde_json::json!({ "rows": rows, "filter": filter }))
 }
 
@@ -158,7 +158,7 @@ pub(crate) fn page(shared: &Shared, id: &str) -> String {
     let now = sioul_core::zone::now().timestamp().as_second();
     // Its mail as the Porch takes it: never what it sets aside.
     let gate = sioul_core::porch::Gate::load(&config, now);
-    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, now, tr(), &gate);
+    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, now, tr(), &gate, None);
     json(&view)
 }
 
@@ -1009,7 +1009,7 @@ mod tests {
         write_view(&path, &view);
         assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE);
         // The rows: each with whether it shows, in their order.
-        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false };
+        let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false, waiting: false, look_now: false };
         let rows = || vec![row("lumen", "work"), row("garden", "admin+leisure"), row("choir", "leisure"), row("old", "")];
         let shown = |ticked: Area| listed(rows(), ticked).into_iter().map(|l| (l.row.id, l.shown)).collect::<Vec<_>>();
         let at = |ids: &[(&str, bool)]| ids.iter().map(|(id, on)| (id.to_string(), *on)).collect::<Vec<_>>();
