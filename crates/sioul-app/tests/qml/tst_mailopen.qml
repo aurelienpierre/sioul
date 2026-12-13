@@ -397,6 +397,31 @@ Item {
             verify(!find(shown, "readerForged").offered, "no folder chosen: not offered")
         }
 
+        // A forged message's link (review of dde0aba0, S8): the first press shows where it goes,
+        // the second says it is a forged message's link, and only a third would open it;
+        // another message's opens at its second press, nothing said.
+        function test_a_forged_message_s_link_asks_first() {
+            const banner = { title: "This message borrows the name Exemple.", text: "", claims: "Exemple", block: "", account: "alice", folder: "", choices: [], suggested: "Forged" }
+            mock.reading = JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:link@web.example", flagged: false, forged: banner })
+            const shown = createTemporaryObject(readerComponent, root)
+            shown.key = "/stand-in/mail/alice/cur/6"
+            tryCompare(shown, "opening", false)
+            const link = "https://login.web.example/renew"
+            shown.follow(link)
+            compare(shown.hoveredLink, link, "its address shown first")
+            compare(shown.linkWarned, "", "nothing opened yet")
+            shown.follow(link)
+            compare(shown.linkWarned, link, "said where it really goes before it opens")
+            verify(find(shown, "readerLinkForged").visible, "the warning under the message")
+            compare(find(shown, "readerLinkForged").text, "forged-link:login.web.example")
+            // Another message: no warning, the second press is the one that opens.
+            mock.reading = JSON.stringify({ subject: "Lunch", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:plain@example.org", flagged: false })
+            shown.key = "/stand-in/mail/alice/cur/7"
+            tryCompare(shown, "opening", false)
+            compare(shown.linkWarned, "", "forgotten with the message")
+            verify(!find(shown, "readerLinkForged").visible)
+        }
+
         function test_the_reader_closes_by_its_cross() {
             mock.reading = JSON.stringify({ subject: "Back", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:b@example.org", flagged: false })
             const shown = createTemporaryObject(readerComponent, root)
