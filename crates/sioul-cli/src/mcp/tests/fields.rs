@@ -108,6 +108,7 @@ fn task_file(uid: &str) -> std::path::PathBuf {
 /// below with its reason. Then when it was done, and Sioul's errand mark.
 #[test]
 fn every_field_of_a_task_is_read_and_written_through_mcp() {
+    let _tasks = super::tasks_lock();
     let (mut server, _, blocks) = with_own_blocks("Zz fields blocks");
     let zone = sioul_core::zone::current();
     let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
@@ -251,6 +252,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
 /// puts it back; a whole day last, its clock gone.
 #[test]
 fn every_field_of_an_event_is_read_and_written_through_mcp() {
+    let _tasks = super::tasks_lock();
     home();
     let mut server = server();
     let zone = sioul_core::zone::current();
@@ -358,6 +360,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
 /// new event take in `fields`, said in the window with Undo.
 #[test]
 fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
+    let _tasks = super::tasks_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_task", json!({ "title": "Zz fields, call the school", "fields": { "area": "admin", "energy": "light", "busy": true, "billable": false, "office_hours": true, "demands": { "emotional": 6 }, "repeat": "monthly" } }));
@@ -414,6 +417,7 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
 /// audit, 12 December 2026).
 #[test]
 fn a_tie_is_made_and_undone_with_undo() {
+    let _tasks = super::tasks_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_task", json!({ "title": "Zz fields, answer the letter" }));

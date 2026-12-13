@@ -582,6 +582,17 @@ fn persons_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The fixture's tasks, events and ties, which the field tests
+/// (`tests/fields.rs`) fill with things of their own, move between lists and
+/// put back with Undo while the round trips read every task and tie: one of
+/// them at a time. On 13 December 2026 a task `writing_round_trip` had just
+/// written was missing from `list_tasks`' list once on Linux and once on
+/// Windows while the field tests ran beside it.
+pub(super) fn tasks_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The spam filter's state, written or watched by one test at a time.
 fn spam_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -1353,6 +1364,7 @@ fn an_agent_reads_subjects_without_a_filter_s_tags() {
 #[test]
 fn reading_round_trip() {
     let home = home();
+    let _tasks = tasks_lock();
     let mut server = server();
     // A note found, then read with what it holds.
     let found = call(&mut server, "search_notes", json!({ "query": "letters" }));
@@ -3109,6 +3121,7 @@ fn only_the_mail_is_read() {
 #[test]
 fn writing_round_trip() {
     let home = home();
+    let _tasks = tasks_lock();
     let mut server = server();
     ask(&mut server, "initialize", json!({ "clientInfo": { "name": "tests" } }));
     // A task made from the letter, in its project: a new file in the task list.
