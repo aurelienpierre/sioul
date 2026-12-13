@@ -218,6 +218,26 @@ ColumnLayout {
             wrapMode: Text.WordWrap
             color: store.theme.text
         }
+        // A sealing under way stops for now, between two turns of its move; one stopped goes on
+        // where it stopped, as the next start does by itself (phonestore.rs).
+        Button {
+            objectName: "storeStop"
+            visible: store.page.stoppable === true
+            text: store.sioul.text("store-phone-note-stop")
+            onClicked: {
+                store.sioul.sealStop()
+                store.look()
+            }
+        }
+        Button {
+            objectName: "storeGoOn"
+            visible: store.page.go_on === true && !store.busy
+            text: store.sioul.text("store-phone-go-on")
+            onClicked: {
+                store.sioul.sealGoOn()
+                store.look()
+            }
+        }
         // A phone: why the sealing is not offered, or its key gone and starting again.
         Label {
             objectName: "storeWhy"

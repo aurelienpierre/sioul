@@ -385,6 +385,14 @@ sioul-core/src/calls.rs	rewrite_lines	2	crate::files::remove_file(&fresh)
 sioul-core/src/calls.rs	rewrite_lines	1	crate::files::rename(&fresh, path)
 sioul-core/src/calls.rs	adopt_older_seen	1	crate::files::remove_file(&older)
 
+# sioul-core/src/crashlog/mod.rs: the crash log's journal and its reports (state/log, in clear by rule; docs/crash-log.md): no item.
+sioul-core/src/crashlog/mod.rs	begin	1	crate::files::OpenOptions::new()
+sioul-core/src/crashlog/mod.rs	finish	1	crate::files::write(free_name(&self.folder, &now), inner.journal.report(&said(&now), true))
+sioul-core/src/crashlog/mod.rs	finish	1	crate::files::remove_file(self.folder.join(LIVE))
+sioul-core/src/crashlog/mod.rs	take_last	1	crate::files::write(&path, journal.report(&said(&ended), false))
+sioul-core/src/crashlog/mod.rs	take_last	1	crate::files::remove_file(&live)
+sioul-core/src/crashlog/mod.rs	prune	1	crate::files::remove_file(old)
+
 # sioul-core/src/compose.rs: drafts of mail, and their own copies: no item.
 sioul-core/src/compose.rs	save	1	crate::files::write(&temporary, text)
 sioul-core/src/compose.rs	save	1	crate::files::rename(&temporary, &path)

@@ -307,6 +307,7 @@ fn main() {
         "qml/ZonePicker.qml",
         "qml/ShowMedicines.qml",
         "qml/StoppedCard.qml",
+        "qml/CrashCard.qml",
         "qml/AccessCard.qml",
         "qml/Interruption.qml",
         "qml/BankSection.qml",
@@ -377,8 +378,9 @@ fn main() {
     // icon; text and images made ready at the start; whether the palette is dark, for the icons;
     // the clipboard, for Copy buttons; the sounds made as they play, through Qt's audio output;
     // Sioul's overrides of the Basic style (a flat button's outline, a field's fill).
+    // Qt's messages heard for the crash log (src/crash.rs).
     // Barcodes and QR codes read for supplies, from an image or the camera (ZXing-C++, `zxing` below).
-    let mut cpp = vec!["cpp/textspacing.h", "cpp/textspacing.cpp", "cpp/pdfwriter.h", "cpp/pdfwriter.cpp", "cpp/appicon.cpp", "cpp/warmup.cpp", "cpp/palette.cpp", "cpp/clipboard.cpp", "cpp/livesound.cpp", "cpp/style.cpp", "cpp/codereader.h", "cpp/codereader.cpp", "cpp/sourcetext.cpp"];
+    let mut cpp = vec!["cpp/textspacing.h", "cpp/textspacing.cpp", "cpp/pdfwriter.h", "cpp/pdfwriter.cpp", "cpp/appicon.cpp", "cpp/warmup.cpp", "cpp/palette.cpp", "cpp/clipboard.cpp", "cpp/livesound.cpp", "cpp/style.cpp", "cpp/codereader.h", "cpp/codereader.cpp", "cpp/sourcetext.cpp", "cpp/crashlog.cpp"];
     if !android {
         cpp.push("cpp/webengine.cpp");
         // SIGTERM and its kin end Sioul as its window's close does.

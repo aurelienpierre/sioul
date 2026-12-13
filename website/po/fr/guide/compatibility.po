@@ -2866,21 +2866,106 @@ msgstr "Tant que Sioul tourne, dans sa fenêtre ou dans la zone de notification,
 
 #. heading
 #: docs/guide/compatibility.md:247
+msgid "When Sioul stops: its report"
+msgstr "Quand Sioul s’arrête : son compte rendu"
+
+#. paragraph
+#: docs/guide/compatibility.md:249
+msgid "When Sioul stops on an error, on any system, it leaves a short report, and the next time you open it the Porch says so once: \"Sioul stopped last time. The report is here: …\", with **Copy the report**, which puts it whole on the clipboard for a bug report, **Open**, and a ✕. You do not need the system's event viewer or logcat."
+msgstr "Quand Sioul s’arrête sur une erreur, sur n’importe quel système, il laisse un court compte rendu, et la prochaine fois que vous l’ouvrez, le Porche le dit une fois : « Sioul s’est arrêté la dernière fois. Le compte rendu est ici : … », avec **Copier le compte rendu**, qui le met en entier dans le presse-papiers pour un signalement de bogue, **Ouvrir**, et une ✕. Vous n’avez besoin ni de l’observateur d’événements du système ni de logcat."
+
+#. paragraph
+#: docs/guide/compatibility.md:251
+msgid "The report holds Sioul's version, the page you were on and the step it was at, Qt's last messages and the error. It holds no message, address or name: every line is cleared of folders, addresses, links, quoted words and long numbers before it is written. Sioul keeps the five newest, 64 KB each at most, in its state folder's `log`:"
+msgstr "Le compte rendu contient la version de Sioul, la page où vous étiez et l’étape où il en était, les derniers messages de Qt et l’erreur. Il ne contient aucun message, aucune adresse, aucun nom : chaque ligne est débarrassée des dossiers, des adresses, des liens, des mots entre guillemets et des longs nombres avant d’être écrite. Sioul garde les cinq plus récents, de 64 Ko chacun au plus, dans le dossier `log` de son dossier d’état :"
+
+#. cell
+#: docs/guide/compatibility.md:253
+msgctxt "table: System"
+msgid "System"
+msgstr "Système"
+
+#. cell
+#: docs/guide/compatibility.md:253
+msgctxt "table: System"
+msgid "Folder"
+msgstr "Dossier"
+
+#. cell
+#: docs/guide/compatibility.md:255
+msgctxt "column: System"
+msgid "Linux"
+msgstr "Linux"
+
+#. cell
+#: docs/guide/compatibility.md:255
+msgctxt "column: Folder"
+msgid "`~/.local/state/sioul/log/`; the Flatpak's, `~/.var/app/com.aurelienpierre.Sioul/.local/state/sioul/log/`"
+msgstr "`~/.local/state/sioul/log/` ; celui du Flatpak, `~/.var/app/com.aurelienpierre.Sioul/.local/state/sioul/log/`"
+
+#. cell
+#: docs/guide/compatibility.md:256
+msgctxt "column: System"
+msgid "Windows"
+msgstr "Windows"
+
+#. cell
+#: docs/guide/compatibility.md:256
+msgctxt "column: Folder"
+msgid "`%LOCALAPPDATA%\\state\\sioul\\log` (paste it into the File Explorer's address bar)"
+msgstr "`%LOCALAPPDATA%\\state\\sioul\\log` (collez-le dans la barre d’adresse de l’Explorateur de fichiers)"
+
+#. cell
+#: docs/guide/compatibility.md:257
+msgctxt "column: System"
+msgid "macOS"
+msgstr "macOS"
+
+#. cell
+#: docs/guide/compatibility.md:257
+msgctxt "column: Folder"
+msgid "`~/Library/Application Support/state/sioul/log/`"
+msgstr "`~/Library/Application Support/state/sioul/log/`"
+
+#. cell
+#: docs/guide/compatibility.md:258
+msgctxt "column: System"
+msgid "Android"
+msgstr "Android"
+
+#. cell
+#: docs/guide/compatibility.md:258
+msgctxt "column: Folder"
+msgid "inside the app's own storage: use **Copy the report** or **Open** on the Porch"
+msgstr "dans le stockage propre à l’application : utilisez **Copier le compte rendu** ou **Ouvrir** sur le Porche"
+
+#. paragraph
+#: docs/guide/compatibility.md:260
+msgid "A window that stops answering and that you end yourself is not a stop on an error: it leaves no report. On Windows, the log file below says more."
+msgstr "Une fenêtre qui ne répond plus et que vous fermez vous-même n’est pas un arrêt sur une erreur : elle ne laisse aucun compte rendu. Sous Windows, le fichier journal ci-dessous en dit plus."
+
+#. paragraph
+#: docs/guide/compatibility.md:262
+msgid "**Why it works this way.** The field reports of 0.2.0 (7–8 December 2026) came from a Windows computer where Sioul stopped and nothing said why without the Event Viewer. A report named in Sioul itself, with the words to copy into a bug report, asks nothing more of you. Its lines are cleared before they reach the disk, rather than after, so that a report is safe to send as it is."
+msgstr "**Pourquoi cela fonctionne ainsi.** Les retours d’usage de la 0.2.0 (7–8 décembre 2026) venaient d’un ordinateur sous Windows où Sioul s’arrêtait sans que rien ne dise pourquoi, hors de l’observateur d’événements. Un compte rendu nommé dans Sioul même, avec les mots à copier dans un signalement de bogue, ne vous demande rien de plus. Ses lignes sont nettoyées avant d’atteindre le disque, et non après, pour qu’un compte rendu puisse être envoyé tel quel."
+
+#. heading
+#: docs/guide/compatibility.md:264
 msgid "When Sioul hangs or stops on Windows"
 msgstr "Quand Sioul se fige ou s’arrête sous Windows"
 
 #. paragraph
-#: docs/guide/compatibility.md:249
+#: docs/guide/compatibility.md:266
 msgid "Sioul writes what it says about its own working to a plain text file: `%LOCALAPPDATA%\\state\\sioul\\log\\sioul.log` (paste that line into the File Explorer's address bar). It holds what Sioul could not do, the locks it waited for, the graphics it draws with, and when it started; never a message's text, a password or a key. Past a megabyte, the older lines move to `sioul.old.log` at the next start. It is written in UTF-8, marked as such: Notepad shows its accents as written; in PowerShell, read it with `Get-Content -Encoding UTF8`, or a folder named \"Messages envoyés\" shows as \"Messages envoyÃ©s\". When you report a problem, attach that file."
 msgstr "Sioul écrit ce qu’il dit de son propre fonctionnement dans un fichier texte simple : `%LOCALAPPDATA%\\state\\sioul\\log\\sioul.log` (collez cette ligne dans la barre d’adresse de l’Explorateur de fichiers). On y trouve ce que Sioul n’a pas pu faire, les verrous qu’il a attendus, l’affichage graphique qu’il utilise et l’heure de son démarrage ; jamais le texte d’un message, un mot de passe ou une clé. Au-delà d’un mégaoctet, les lignes les plus anciennes passent dans `sioul.old.log` au démarrage suivant. Il est écrit en UTF-8, et marqué comme tel : le Bloc-notes montre ses accents comme ils sont écrits ; dans PowerShell, lisez-le avec `Get-Content -Encoding UTF8`, sinon un dossier nommé « Messages envoyés » s’affiche « Messages envoyÃ©s ». Quand vous signalez un problème, joignez ce fichier."
 
 #. paragraph
-#: docs/guide/compatibility.md:251
+#: docs/guide/compatibility.md:268
 msgid "To say more in that file for a report, close Sioul (its icon in the notification area ▸ Quit Sioul), then start it from PowerShell with what to say:"
 msgstr "Pour qu’il en dise plus dans ce fichier pour un signalement, fermez Sioul (son icône dans la zone de notification ▸ Quitter Sioul), puis lancez-le depuis PowerShell avec ce qu’il doit dire :"
 
 #. code
-#: docs/guide/compatibility.md:254
+#: docs/guide/compatibility.md:271
 msgid ""
 "$env:SIOUL_STORE_COUNTS = \"1\"                           # each second, what reading its files took, and where\n"
 "$env:QT_LOGGING_RULES = \"qml.info=true;js=false;qt.scenegraph.general=true;qt.rhi.general=true\"    # the window's own lines (qml:), never web pages' (js:)\n"
@@ -2891,86 +2976,86 @@ msgstr ""
 "& \"$env:LOCALAPPDATA\\Programs\\Sioul\\sioul-app.exe\""
 
 #. paragraph
-#: docs/guide/compatibility.md:259
+#: docs/guide/compatibility.md:276
 msgid "Every line goes to `sioul.log`, the window's `qml:` lines too; web pages' console lines (`js:`: sign-in pages, captured sites) stay out, as they do without these settings. Started with its error output sent to a file of your own (`2> sioul-err.txt`, or `Start-Process … -RedirectStandardError`), Sioul writes there instead of `sioul.log`, the window's lines included. A new or empty file gets the UTF-8 mark too, so Notepad and `Get-Content` show its accents as written; a file that already holds lines (`2>>`) does not: read it with `Get-Content -Encoding UTF8`."
 msgstr "Chaque ligne va dans `sioul.log`, celles de la fenêtre (`qml:`) aussi ; les lignes de console des pages web (`js:` : pages de connexion, sites capturés) restent dehors, comme sans ces réglages. Lancé avec sa sortie d’erreur envoyée dans un fichier à vous (`2> sioul-err.txt`, ou `Start-Process … -RedirectStandardError`), Sioul écrit là plutôt que dans `sioul.log`, les lignes de la fenêtre comprises. Un fichier nouveau ou vide reçoit lui aussi la marque UTF-8 : le Bloc-notes et `Get-Content` montrent ses accents tels qu’ils sont écrits ; un fichier qui contient déjà des lignes (`2>>`) ne la reçoit pas : lisez-le avec `Get-Content -Encoding UTF8`."
 
 #. paragraph
-#: docs/guide/compatibility.md:261
+#: docs/guide/compatibility.md:278
 msgid "Windows' own error reports stay on for Sioul (they hold no copy of its memory's heap). For a window that no longer answers: Task Manager ▸ Details ▸ right-click `sioul-app.exe` ▸ Create dump file, before you end it. A dump holds what Sioul held, your messages included: keep it on your computer. Each release has the programs' debug symbols beside its installer (`sioul-…-windows-symbols.zip`), which make a dump readable."
 msgstr "Les rapports d’erreur de Windows restent actifs pour Sioul (ils ne gardent aucune copie du tas de sa mémoire). Pour une fenêtre qui ne répond plus : Gestionnaire des tâches ▸ Détails ▸ clic droit sur `sioul-app.exe` ▸ Créer un fichier de vidage, avant de l’arrêter. Un vidage contient ce que Sioul avait en mémoire, vos messages compris : gardez-le sur votre ordinateur. Chaque version publie les symboles de débogage des programmes à côté de son installateur (`sioul-…-windows-symbols.zip`), qui rendent un vidage lisible."
 
 #. paragraph
-#: docs/guide/compatibility.md:263
+#: docs/guide/compatibility.md:280
 msgid "A second start of Sioul brings the open window forward and leaves, as on Linux and macOS."
 msgstr "Un second démarrage de Sioul ramène la fenêtre ouverte au premier plan et s’arrête, comme sous Linux et macOS."
 
 #. heading
-#: docs/guide/compatibility.md:265
+#: docs/guide/compatibility.md:282
 msgid "Not checked yet"
 msgstr "Pas encore vérifié"
 
 #. paragraph
-#: docs/guide/compatibility.md:267
+#: docs/guide/compatibility.md:284
 msgid "Worth trying, and welcome in [GitHub issues](https://github.com/aurelienpierre/sioul/issues) once tried:"
 msgstr "À essayer, et bienvenu dans les [tickets GitHub](https://github.com/aurelienpierre/sioul/issues) une fois essayé :"
 
 #. item
-#: docs/guide/compatibility.md:269
+#: docs/guide/compatibility.md:286
 msgid "A full sync of tasks with steps, waits and links on Fastmail, iCloud, or Baïkal set to Basic (Murena's Nextcloud is in daily use); contact categories and lists made or renamed, on any server."
 msgstr "Une synchronisation complète de tâches avec étapes, attentes et liens sur Fastmail, iCloud, ou Baïkal réglé sur Basic (le Nextcloud de Murena est utilisé chaque jour) ; les catégories de contacts et les listes créées ou renommées, sur tout serveur."
 
 #. item
-#: docs/guide/compatibility.md:270
+#: docs/guide/compatibility.md:287
 msgid "Waits changed on Android through DAVx⁵, to confirm what its code says; what Thunderbird and Apple's apps keep."
 msgstr "Des attentes changées sur Android par DAVx⁵, pour confirmer ce que dit son code ; ce que gardent Thunderbird et les applications d’Apple."
 
 #. item
-#: docs/guide/compatibility.md:271
+#: docs/guide/compatibility.md:288
 msgid "An invitation accepted on a server that sends invitations itself (Nextcloud, Google, iCloud)."
 msgstr "Une invitation acceptée sur un serveur qui envoie lui-même les invitations (Nextcloud, Google, iCloud)."
 
 #. item
-#: docs/guide/compatibility.md:272
+#: docs/guide/compatibility.md:289
 msgid "Inviting people from a calendar on Nextcloud, and on Google: who sent the invitation, and that it came once."
 msgstr "Inviter des personnes depuis un agenda sur Nextcloud, et sur Google : qui a envoyé l’invitation, et qu’elle est arrivée une fois."
 
 #. item
-#: docs/guide/compatibility.md:273
+#: docs/guide/compatibility.md:290
 msgid "Sharing an agenda and your availability on a real Nextcloud (two users, and a second Nextcloud) and at Google, Google's public free/busy link included."
 msgstr "Partager un agenda et vos disponibilités sur un vrai Nextcloud (deux utilisateurs, et un second Nextcloud) et chez Google, le lien public des heures prises de Google compris."
 
 #. item
-#: docs/guide/compatibility.md:274
+#: docs/guide/compatibility.md:291
 msgid "A child's event taken: its copy at Google and on Nextcloud, and the invitation answered from Google Calendar, Outlook and Nextcloud."
 msgstr "L’événement d’un enfant dont on se charge : sa copie chez Google et sur Nextcloud, et l’invitation à laquelle on répond depuis Google Agenda, Outlook et Nextcloud."
 
 #. item
-#: docs/guide/compatibility.md:275
+#: docs/guide/compatibility.md:292
 msgid "Google itself, and GitHub itself (through its extension)."
 msgstr "Google lui-même, et GitHub lui-même (par son extension)."
 
 #. item
-#: docs/guide/compatibility.md:276
+#: docs/guide/compatibility.md:293
 msgid "A security key on GitHub, Google and Proton in Sites; a call with the microphone and the camera, and changing them during a real call on Jitsi, Google Meet or Teams; a PDF a site shows."
 msgstr "Une clé de sécurité sur GitHub, Google et Proton dans les sites ; un appel avec le micro et la caméra, et leur changement pendant un vrai appel sur Jitsi, Google Meet ou Teams ; un PDF montré par un site."
 
 #. item
-#: docs/guide/compatibility.md:277
+#: docs/guide/compatibility.md:294
 msgid "A site that keeps its login inside its page, such as Discord, staying logged in after Sioul quits."
 msgstr "Un site qui garde sa connexion dans sa page, comme Discord, qui reste connecté après la fermeture de Sioul."
 
 #. item
-#: docs/guide/compatibility.md:278
+#: docs/guide/compatibility.md:295
 msgid "Bitwarden on your own server or Vaultwarden."
 msgstr "Bitwarden sur votre propre serveur ou Vaultwarden."
 
 #. item
-#: docs/guide/compatibility.md:279
+#: docs/guide/compatibility.md:296
 msgid "macOS, run by a person; Windows beyond the extensions."
 msgstr "macOS, lancé par une personne ; Windows au-delà des extensions."
 
 #. item
-#: docs/guide/compatibility.md:280
+#: docs/guide/compatibility.md:297
 msgid "Scanned letters in the Flatpak; Proton Mail Bridge; Claude Code and Claude Desktop."
 msgstr "Le courrier scanné dans le Flatpak ; Proton Mail Bridge ; Claude Code et Claude Desktop."

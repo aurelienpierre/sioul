@@ -227,6 +227,10 @@ public final class StepService extends Service
             case "kept":
                 // Java's own sealed files (Kept.java; crates/sioul-app/src/kept.rs).
                 return Kept.call(Kept.folder(context), asked);
+            case "seal-note":
+                // The phone's sealing in the foreground (SealService.java; phonestore.rs): its note, "" once it ended.
+                SealService.show(context, asked.length() == 0 ? "" : json);
+                return "true";
             case "end-others":
                 // Back in clear (phonestore.rs): Sioul's other processes keep the store they
                 // opened for their life, so they end first; Android starts them again as needed.

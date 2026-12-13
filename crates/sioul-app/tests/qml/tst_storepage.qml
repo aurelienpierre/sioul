@@ -44,6 +44,8 @@ Item {
         property var calls: []
         property bool prepared: false
         property bool kept: false
+        // A sealing the person stopped for now (phonestore.rs).
+        property bool stopped: false
 
         function text(key) {
             return key
@@ -75,6 +77,8 @@ Item {
                 closing: false,
                 lost: false,
                 why: "",
+                stoppable: mock.busy === "sealing",
+                go_on: mock.stopped && mock.busy === "",
                 result: mock.result
             })
         }
@@ -114,6 +118,17 @@ Item {
         }
         function startAgainHere() {
             return false
+        }
+        function sealStop() {
+            mock.note("stop")
+            mock.busy = ""
+            mock.stopped = true
+        }
+        function sealGoOn() {
+            mock.note("go-on")
+            mock.busy = "sealing"
+            mock.stopped = false
+            return true
         }
         function unsealStoreHere() {
             mock.note("unseal")
@@ -226,6 +241,28 @@ Item {
             mock.calls = []
             mock.prepared = false
             mock.kept = false
+            mock.stopped = false
+        }
+
+        // A phone's sealing under way: Stop for now while it runs; stopped, Go on, which
+        // offers Stop for now again (TODO §1 item 8).
+        function test_a_sealing_stops_for_now_and_goes_on() {
+            mock.sealed = true
+            mock.phone = true
+            mock.busy = "sealing"
+            const page = createTemporaryObject(phonePage, root)
+            verify(showing(named(page, "storeStop")), "Stop for now while it seals")
+            verify(!showing(named(page, "storeGoOn")))
+            named(page, "storeStop").clicked()
+            compare(mock.calls, ["stop"])
+            page.look()
+            verify(!showing(named(page, "storeStop")))
+            verify(showing(named(page, "storeGoOn")), "stopped: Go on")
+            named(page, "storeGoOn").clicked()
+            compare(mock.calls, ["stop", "go-on"])
+            page.look()
+            verify(showing(named(page, "storeStop")), "going on: Stop for now again")
+            verify(!showing(named(page, "storeGoOn")))
         }
 
         // In clear: said, what stays in clear named with its folders, the sealing offered,

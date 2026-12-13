@@ -170,15 +170,28 @@ impl Store {
     /// written through the store (`files`' routing), and a folder is marked
     /// moved only by a turn that found nothing left in it, under the lock.
     pub fn move_plain_files_in_turns(&self, person: &[PathBuf], progress: &dyn Fn(usize, usize), turn: std::time::Duration) -> Result<Moved, Error> {
+        self.move_plain_files_in_turns_until(person, progress, turn, &|| false).map(|(moved, _)| moved)
+    }
+
+    /// `move_plain_files_in_turns`, asked between two turns whether to stop
+    /// (`stop`: the person's "Stop for now" on a phone). Stopped there, the
+    /// profile is as a turn's end leaves it, never in the midst of a file:
+    /// each file sealed, or still in clear where it was, none lost and none in
+    /// both places; what was left is noted, and the move goes on where it
+    /// stopped at the next call or the next start. Whether it reached the end.
+    pub fn move_plain_files_in_turns_until(&self, person: &[PathBuf], progress: &dyn Fn(usize, usize), turn: std::time::Duration, stop: &dyn Fn() -> bool) -> Result<(Moved, bool), Error> {
         let total = self.plain_files_left();
         let done = std::cell::Cell::new(0usize);
         progress(0, total);
         let mut out = Moved::default();
         while !self.move_pass(person, progress, total, &done, Some(std::time::Instant::now() + turn), &mut out)? {
+            if stop() {
+                return Ok((out, false));
+            }
             // The lock let go: a writer waiting for it takes it now.
             std::thread::sleep(std::time::Duration::from_millis(30));
         }
-        Ok(out)
+        Ok((out, true))
     }
 
     /// One pass of the move under the profile's lock held exclusive, until

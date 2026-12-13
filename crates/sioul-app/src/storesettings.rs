@@ -112,6 +112,9 @@ pub(crate) fn page_json(held: &Held) -> String {
         "closing": here["closing"],
         "lost": here["lost"],
         "why": here["why"],
+        // A sealing under way may stop for now; one stopped may go on (phonestore.rs).
+        "stoppable": here["stoppable"],
+        "go_on": here["go_on"],
         "result": crate::phonestore::result(),
     })
     .to_string()
@@ -166,8 +169,10 @@ pub(crate) fn seal_now(held: &Held) -> bool {
         return false;
     }
     crate::spawn_named("storesettings", move || {
-        let said = match storekey::seal_prepared(ready, "window", &crate::phonestore::progress) {
-            Ok(moved) => {
+        let said = match storekey::seal_prepared(ready, "window", &crate::phonestore::progress, &crate::phonestore::stopping) {
+            // Stopped by the person ("Stop for now"): said with where it is; it goes on when asked, or at the next start.
+            Ok((_, false)) => return crate::phonestore::end_stopped(),
+            Ok((moved, true)) => {
                 let mut said = tr().text("store-sealed-done", None);
                 if !moved.left.is_empty() {
                     said.push(' ');

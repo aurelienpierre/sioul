@@ -1145,6 +1145,13 @@ Item {
                     theme: page.theme
                 }
 
+                // Sioul stopped last time: where its report is, once (docs/crash-log.md).
+                CrashCard {
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                }
+
                 // Where you stopped, when something interrupted you: first, until it is done.
                 StoppedCard {
                     Layout.fillWidth: true

@@ -2644,6 +2644,12 @@ pub mod qobject {
         /// Back in clear, begun on a thread of its own: whether it began.
         #[qinvokable]
         fn unseal_store_here(self: &Sioul) -> bool;
+        /// "Stop for now" on a sealing under way: it stops between two turns of its move (phonestore.rs).
+        #[qinvokable]
+        fn seal_stop(self: &Sioul);
+        /// A sealing stopped for now, gone on with where it stopped: whether it began.
+        #[qinvokable]
+        fn seal_go_on(self: &Sioul) -> bool;
         /// The passphrase way changed or added, the current one (or, "", the keyring's answer)
         /// first: begun on a thread, what it said on the page.
         #[qinvokable]
@@ -3826,6 +3832,19 @@ pub mod qobject {
         /// the button to say "Copied.".
         #[qinvokable]
         fn copy_text(self: &Sioul, text: &QString) -> bool;
+
+        /// The report of the last time Sioul stopped, named once on the Porch
+        /// (CrashCard.qml; docs/crash-log.md): `{"path", "url", "text"}`, or "null".
+        #[qinvokable]
+        fn crash_report(self: &Sioul) -> QString;
+
+        /// The report seen (its card's ✕): not named again.
+        #[qinvokable]
+        fn crash_report_seen(self: &Sioul);
+
+        /// The page in view, by its id (main.qml's `pageNames`), for the crash log; never what it shows.
+        #[qinvokable]
+        fn crash_place(self: &Sioul, page: &QString);
 
         /// Real time on or off: every folder of every address fetched each minute, and the Porch open.
         #[qinvokable]
@@ -10918,6 +10937,18 @@ impl qobject::Sioul {
         unsafe { crate::sioul_copy_text(text.as_ptr().cast(), text.len()) }
     }
 
+    fn crash_report(&self) -> QString {
+        QString::from(&crate::crash::report_json())
+    }
+
+    fn crash_report_seen(&self) {
+        crate::crash::seen();
+    }
+
+    fn crash_place(&self, page: &QString) {
+        crate::crash::page(&page.to_string());
+    }
+
     fn set_realtime_mode(mut self: Pin<&mut Self>, on: bool) {
         let shared = self.shared();
         // Ticked: until the hours it is ticked in end, as Reachable (`follow_realtime`).
@@ -11228,6 +11259,14 @@ impl qobject::Sioul {
 
     fn unseal_store_here(&self) -> bool {
         crate::phonestore::unseal()
+    }
+
+    fn seal_stop(&self) {
+        crate::phonestore::stop_now();
+    }
+
+    fn seal_go_on(&self) -> bool {
+        crate::phonestore::go_on()
     }
 
     fn change_store_passphrase(&self, current: &QString, passphrase: &QString, sharing: bool) -> bool {

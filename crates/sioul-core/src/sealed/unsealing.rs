@@ -550,6 +550,55 @@ mod tests {
     }
 
 
+    /// A phone's "Stop for now" between two turns of the move: every file in
+    /// one place alone, sealed or still in clear, with its words; the rest
+    /// waits, counted; a second move takes it all (TODO §1 item 8).
+    #[test]
+    fn a_move_stopped_between_two_turns_loses_nothing_and_goes_on() {
+        let base = std::env::temp_dir().join(format!("sioul-turns-stopped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let folders = Folders::under(&base);
+        for (path, text) in FILES {
+            let root = Root::ALL.into_iter().find(|r| path.starts_with(r.name())).unwrap();
+            let place = folders.of(root).join(path.strip_prefix(root.name()).unwrap().trim_start_matches('/'));
+            std::fs::create_dir_all(place.parent().unwrap()).unwrap();
+            std::fs::write(place, text).unwrap();
+        }
+        let store = Store::create(&folders, &RootKey::test(), Options::default()).unwrap();
+        let asked = std::cell::Cell::new(0);
+        // A turn of no time takes one file; the stop is asked after the first.
+        let (moved, finished) = store
+            .move_plain_files_in_turns_until(&[], &|_, _| {}, std::time::Duration::ZERO, &|| {
+                asked.set(asked.get() + 1);
+                true
+            })
+            .unwrap();
+        assert!(!finished, "stopped");
+        assert_eq!(asked.get(), 1, "asked between two turns, once");
+        // A turn of no time takes a folder's first file (and finishes a folder of one): some, never all.
+        assert!(moved.files >= 1 && moved.files < FILES.len(), "{} files in the first turn", moved.files);
+        let mut sealed = 0;
+        for (path, text) in FILES {
+            let inside = store.read(&LogicalPath::new(path).unwrap()).unwrap().map(|o| String::from_utf8(o.bytes).unwrap());
+            let outside = plain(&folders, path);
+            assert!(inside.is_some() != outside.is_some(), "{path}: in one place alone ({inside:?}, {outside:?})");
+            assert_eq!(inside.as_deref().or(outside.as_deref()), Some(*text), "{path}: its words kept");
+            sealed += usize::from(inside.is_some());
+        }
+        assert_eq!(sealed, moved.files, "what the turn took, sealed; nothing else");
+        assert_eq!(store.plain_files_left(), FILES.len() - moved.files, "the rest counted, waiting");
+        // Gone on with: everything sealed, nothing left in clear.
+        let (_, finished) = store.move_plain_files_in_turns_until(&[], &|_, _| {}, std::time::Duration::ZERO, &|| false).unwrap();
+        assert!(finished);
+        let store = Store::open(&folders, &RootKey::test(), Options::default()).unwrap();
+        for (path, text) in FILES {
+            assert_eq!(store.read(&LogicalPath::new(path).unwrap()).unwrap().map(|o| o.bytes).as_deref(), Some(text.as_bytes()), "{path}");
+            assert!(plain(&folders, path).is_none(), "{path}: nothing left in clear");
+        }
+        assert_eq!(store.plain_files_left(), 0);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
     #[test]
     fn a_file_written_while_it_goes_back_in_clear_is_its_newest() {
         let (base, folders) = made("written-meanwhile");

@@ -58,6 +58,10 @@
          asked to be let run in the background; your contacts read to say who
          on your list of people is starred here. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- The phone's sealing (SealService.java): Sioul's own process kept in the
+         foreground while it seals what it keeps here, or puts it back in clear,
+         so that the work goes on with the screen locked; files of the app processed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Starred people both ways (DndContacts.java; the owner's decision of 18
@@ -342,6 +346,15 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- The phone's sealing in the foreground (SealService.java;
+             docs/store.md, "On a phone"): in Sioul's own process, where the
+             work runs, so that it goes on with the screen locked or another
+             app in front; its notification shows the progress and "Stop for
+             now". Started by Sioul alone. -->
+        <service
+            android:name="com.aurelienpierre.sioul.SealService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- The ring itself, in the foreground while it rings (WakeRinger.java). -->
         <service
             android:name="com.aurelienpierre.sioul.WakeRinger"

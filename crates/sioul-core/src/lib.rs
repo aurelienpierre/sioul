@@ -242,6 +242,8 @@ pub mod composed;
 pub mod config;
 pub mod contracts;
 pub mod coredump;
+// crashlog: a crash log on every system, named at the next start (docs/crash-log.md).
+pub mod crashlog;
 pub mod dated;
 pub mod due;
 pub mod ahead;

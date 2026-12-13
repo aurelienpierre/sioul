@@ -23,6 +23,14 @@
 //!
 //! On a computer the same runs with `SIOUL_SEAL_WHEN_ASKED` set (the demo
 //! and the tests): the window then never seals by itself either.
+//!
+//! On a phone, while a sealing or a way back runs, Android's foreground
+//! service SealService.java keeps Sioul's process running with the screen
+//! locked or another app in front, its notification showing the progress
+//! (`note_json`, told at most once a second) and, for a sealing, "Stop for
+//! now" (`stop_now`): the move stops between two of its turns, every file
+//! sealed or still in clear, nothing lost, and the card offers to go on, as
+//! the next start does by itself.
 
 use std::sync::Mutex;
 
@@ -40,9 +48,18 @@ struct State {
     /// What the last act of the store's page said (a passphrase changed, a way back taken out,
     /// a copy in clear, the check): whether it was done, and its words; read by the page.
     result: Option<(bool, String)>,
+    /// "Stop for now" pressed during a sealing: the move stops between two turns.
+    stop: bool,
+    /// When the phone's notification of the work was last told.
+    told: Option<std::time::Instant>,
+    /// A sealing the person stopped, at (done, of): "Go on" offered.
+    stopped: Option<(usize, usize)>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { busy: "", done: 0, of: 0, said: String::new(), closing: false, result: None });
+static STATE: Mutex<State> = Mutex::new(State { busy: "", done: 0, of: 0, said: String::new(), closing: false, result: None, stop: false, told: None, stopped: None });
+
+/// The phone's notification told at most this often while the work runs.
+const TOLD_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -90,7 +107,7 @@ fn key_lost() -> bool {
     asked_here() && !sealed() && has_store() && matches!(sioul_sync::storekey::root_key(&sioul_core::sealed::Folders::of_profile()), Err(sioul_sync::storekey::KeyError::Missing))
 }
 
-/// What the card needs: {line, offer, why, lost, unseal, busy, done, of, said, closing}.
+/// What the card needs: {line, offer, why, lost, unseal, busy, done, of, said, closing, stoppable, go_on}.
 /// `why` says why the sealing is not offered when nothing else on the card
 /// says it (the person's word of 6 December 2026: never an empty card): a store
 /// already here that did not open in this window, or a start again under way.
@@ -118,6 +135,9 @@ pub(crate) fn state_json() -> serde_json::Value {
         "of": state.of,
         "said": state.said,
         "closing": state.closing,
+        // A sealing under way may stop for now; one stopped may go on.
+        "stoppable": state.busy == "sealing" && !state.stop,
+        "go_on": state.busy.is_empty() && !state.closing && state.stopped.is_some(),
     })
 }
 
@@ -139,11 +159,17 @@ fn why_not_offered(asked: bool, busy: &str, closing: bool, sealed: bool, lost: b
 /// One act of the store's at a time (`busy`: "sealing", "unsealing", "starting", and the
 /// store's page's "passphrase", "way", "exporting", "checking"): whether this one began.
 pub(crate) fn begin(busy: &'static str) -> bool {
-    let mut state = state();
-    if !state.busy.is_empty() || state.closing {
-        return false;
+    let note = {
+        let mut state = state();
+        if !state.busy.is_empty() || state.closing {
+            return false;
+        }
+        *state = State { busy, ..State::default() };
+        due(&mut state, std::time::Instant::now()).then(|| note_json(&state))
+    };
+    if let Some(note) = note {
+        tell_phone(&note);
     }
-    *state = State { busy, ..State::default() };
     true
 }
 
@@ -154,15 +180,104 @@ pub(crate) fn busy() -> bool {
 }
 
 pub(crate) fn progress(done: usize, of: usize) {
-    let mut state = state();
-    state.done = done;
-    state.of = of;
+    let note = {
+        let mut state = state();
+        state.done = done;
+        state.of = of;
+        due(&mut state, std::time::Instant::now()).then(|| note_json(&state))
+    };
+    if let Some(note) = note {
+        tell_phone(&note);
+    }
 }
 
 pub(crate) fn end(said: String) {
-    let mut state = state();
-    state.busy = "";
-    state.said = said;
+    {
+        let mut state = state();
+        state.busy = "";
+        state.said = said;
+        state.stop = false;
+    }
+    // The phone's notification and its service go with the work.
+    tell_phone("{}");
+}
+
+/// Whether the phone's notification is told now (`now`): a sealing or a way
+/// back under way, its first word, then at most once a second
+/// (`TOLD_EVERY`), and its last count (done of all). Marks it told.
+fn due(state: &mut State, now: std::time::Instant) -> bool {
+    if state.busy != "sealing" && state.busy != "unsealing" {
+        return false;
+    }
+    let due = state.told.is_none_or(|at| now.saturating_duration_since(at) >= TOLD_EVERY) || (state.of > 0 && state.done == state.of);
+    if due {
+        state.told = Some(now);
+    }
+    due
+}
+
+/// The phone's notification of the work, as SealService.java reads it:
+/// {title, text, done, of, stop, channel}; "Stop for now" only for a sealing
+/// not asked to stop yet. Counts alone: no file is named.
+fn note_json(state: &State) -> String {
+    let tr = crate::backend::tr();
+    let title = if state.busy == "sealing" { "store-phone-note-sealing" } else { "store-phone-note-unsealing" };
+    let stop = if state.busy == "sealing" && !state.stop { tr.text("store-phone-note-stop", None) } else { String::new() };
+    serde_json::json!({
+        "title": tr.text(title, None),
+        "text": crate::backend::say("store-phone-note-files", &[("done", state.done.to_string()), ("of", state.of.to_string())]),
+        "done": state.done,
+        "of": state.of,
+        "stop": stop,
+        "channel": tr.text("store-phone-note-channel", None),
+    })
+    .to_string()
+}
+
+/// The note handed to Android's side (SealService.java, through
+/// StepService.call); "{}" ends it. Nothing on a computer.
+fn tell_phone(note: &str) {
+    if cfg!(target_os = "android") {
+        let _ = crate::steps::java("seal-note", note);
+    }
+}
+
+/// Whether the person asked the sealing to stop for now (asked between two turns of the move).
+pub(crate) fn stopping() -> bool {
+    state().stop
+}
+
+/// "Stop for now", on the phone's notification or the store's page: the
+/// sealing stops between two turns of its move; a way back is never cut.
+pub(crate) fn stop_now() {
+    let note = {
+        let mut state = state();
+        if state.busy != "sealing" || state.stop {
+            return;
+        }
+        state.stop = true;
+        // Its button goes at once: the notification says the stop is under way.
+        state.told = Some(std::time::Instant::now());
+        note_json(&state)
+    };
+    tell_phone(&note);
+}
+
+/// The sealing ended where the person stopped it: said with where it is,
+/// "Go on" offered (`resume`), as the next start goes on by itself.
+pub(crate) fn end_stopped() {
+    let (done, of) = {
+        let state = state();
+        (state.done, state.of)
+    };
+    end(crate::backend::say("store-phone-stopped", &[("done", done.to_string()), ("of", of.to_string())]));
+    state().stopped = Some((done, of));
+}
+
+/// "Stop for now" pressed on the phone's notification (SealService.java, through android/main.cpp).
+#[unsafe(no_mangle)]
+pub extern "C" fn sioul_seal_stop() {
+    stop_now();
 }
 
 /// What the store's page's last act said: `{ok, said}`, or null.
@@ -174,6 +289,18 @@ pub(crate) fn set_result(ok: bool, said: String) {
     state().result = Some((ok, said));
 }
 
+/// "Go on": a sealing the person stopped, gone on with where it stopped
+/// (`resume`); whether it began.
+pub(crate) fn go_on() -> bool {
+    // Read alone first: `busy` takes the same lock.
+    let stopped = state().stopped.is_some();
+    if !stopped || busy() {
+        return false;
+    }
+    resume();
+    busy()
+}
+
 /// A sealing stopped half way (killed, the battery out), gone on with at
 /// the window's start, on a thread of its own, where it stopped.
 pub(crate) fn resume() {
@@ -182,12 +309,14 @@ pub(crate) fn resume() {
     }
     crate::spawn_named("phonestore", || {
         let said = match sioul_core::sealed::opened() {
-            Ok(store) => match sioul_sync::storekey::move_in_turns(&store, &progress) {
-                Ok(_) => {
+            Ok(store) => match sioul_sync::storekey::move_in_turns_until(&store, &progress, &stopping) {
+                Ok((_, true)) => {
                     // A computer sealed again from the store's page: its choice to stay in clear goes once it is sealed.
                     let _ = sioul_sync::storekey::keep_in_clear(store.profile(), false);
                     crate::backend::tr().text("store-phone-sealed", None)
                 }
+                // Stopped by the person: said with where it is, "Go on" offered.
+                Ok((_, false)) => return end_stopped(),
                 Err(e) => e.to_string(),
             },
             Err(e) => e.to_string(),
@@ -292,8 +421,78 @@ pub(crate) fn unseal() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{resumes, why_not_offered};
+    use super::{State, due, note_json, resumes, why_not_offered};
     use crate::backend::tr;
+
+    /// The phone's notification of a sealing: told at its start, then at
+    /// most once a second, and at its last file; never for another act of
+    /// the page. Its words say the counts and offer "Stop for now" until it
+    /// is asked; a way back offers none.
+    #[test]
+    fn the_phone_is_told_the_sealing_s_progress_at_most_once_a_second() {
+        let start = std::time::Instant::now();
+        let mut state = State { busy: "sealing", of: 8000, ..State::default() };
+        assert!(due(&mut state, start), "its first word");
+        state.done = 120;
+        assert!(!due(&mut state, start + std::time::Duration::from_millis(400)), "not twice within a second");
+        assert!(due(&mut state, start + std::time::Duration::from_millis(1000)), "a second later");
+        state.done = 8000;
+        assert!(due(&mut state, start + std::time::Duration::from_millis(1100)), "its last file, at once");
+        for busy in ["", "passphrase", "exporting", "checking", "starting"] {
+            assert!(!due(&mut State { busy, ..State::default() }, start), "{busy}: no notification");
+        }
+        let said: serde_json::Value = serde_json::from_str(&note_json(&State { busy: "sealing", done: 120, of: 8000, ..State::default() })).unwrap();
+        assert_eq!(said["done"], 120);
+        assert_eq!(said["of"], 8000);
+        assert_eq!(said["title"], tr().text("store-phone-note-sealing", None));
+        assert_eq!(said["text"], crate::backend::say("store-phone-note-files", &[("done", "120".to_string()), ("of", "8000".to_string())]));
+        assert_eq!(said["stop"], tr().text("store-phone-note-stop", None));
+        assert_eq!(said["channel"], tr().text("store-phone-note-channel", None));
+        let stopping: serde_json::Value = serde_json::from_str(&note_json(&State { busy: "sealing", stop: true, ..State::default() })).unwrap();
+        assert_eq!(stopping["stop"], "", "asked once: its button goes");
+        let back: serde_json::Value = serde_json::from_str(&note_json(&State { busy: "unsealing", ..State::default() })).unwrap();
+        assert_eq!(back["title"], tr().text("store-phone-note-unsealing", None));
+        assert_eq!(back["stop"], "", "a way back is never cut");
+    }
+
+    /// The service's place in Android's manifest: in Sioul's own process,
+    /// where the work runs, of the type dataSync with its permission, started
+    /// by Sioul alone; the bridge's verb and Rust's stop both ways.
+    #[test]
+    fn the_sealing_s_service_runs_in_sioul_s_own_process() {
+        let manifest = include_str!("../../../android/package/AndroidManifest.xml");
+        assert!(manifest.contains("<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_DATA_SYNC\" />"));
+        let at = manifest.find("android:name=\"com.aurelienpierre.sioul.SealService\"").expect("the service declared");
+        let declared = &manifest[at..at + manifest[at..].find("/>").expect("its end")];
+        assert!(declared.contains("android:foregroundServiceType=\"dataSync\""), "{declared}");
+        assert!(declared.contains("android:exported=\"false\""), "{declared}");
+        assert!(!declared.contains("android:process"), "in the window's process, where the sealing runs: {declared}");
+        let java = include_str!("../../../android/package/src/com/aurelienpierre/sioul/SealService.java");
+        assert!(java.contains("FOREGROUND_SERVICE_TYPE_DATA_SYNC") && java.contains("static native void nativeStop();"));
+        // Its life, read in the source (android.jar's Service is a stub on a computer): every
+        // start in the foreground before anything else, a press of Stop as the work ends never
+        // leaving a service behind, Android 15's limit ending it, the note's words Rust's alone.
+        let body = |head: &str| {
+            let at = java.find(head).unwrap_or_else(|| panic!("{head}"));
+            &java[at..at + java[at..].find("\n    }\n").expect("its end")]
+        };
+        let started = body("public int onStartCommand(");
+        let stop = started.find("nativeStop();").expect("Stop reaches Rust");
+        assert!(started[stop..].find("stopSelf(startId)").is_some_and(|s| s < started[stop..].find("return START_NOT_STICKY").unwrap()), "{started}");
+        let foreground = started.find("if (!foreground())").expect("in the foreground");
+        assert!(foreground > stop && foreground < started.find("else if (shown == null)").unwrap(), "in the foreground first, then ended if the work ended: {started}");
+        assert!(body("public void onTimeout(").contains("end();"));
+        let shown = body("static synchronized void show(");
+        assert!(shown.find("running.end();").is_some_and(|e| e < shown.find("new JSONObject(json)").unwrap()), "\"\" ends it: {shown}");
+        let note = body("static Notification note(");
+        assert!(note.contains("setVisibility(Notification.VISIBILITY_PUBLIC)") && note.contains("setProgress(of, done, of == 0)") && note.contains("if (!stop.isEmpty())"), "{note}");
+        let notices = include_str!("../../../android/package/src/com/aurelienpierre/sioul/Notices.java");
+        assert!(notices.contains("SealService.GROUP, "), "its group's summary on Android 16");
+        let steps = include_str!("../../../android/package/src/com/aurelienpierre/sioul/StepService.java");
+        assert!(steps.contains("case \"seal-note\":") && steps.contains("SealService.show(context"));
+        let main = include_str!("../../../android/main.cpp");
+        assert!(main.contains("Java_com_aurelienpierre_sioul_SealService_nativeStop") && main.contains("extern \"C\" void sioul_seal_stop();"));
+    }
 
     /// A computer whose person put it back in clear (the in-clear mark) never seals at a start
     /// without the gate's first screen unless a recovery code is kept; a move begun goes on; a
