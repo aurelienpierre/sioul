@@ -73,10 +73,16 @@ pub enum Kind {
     Rules,
     /// Clients and their files (`clients`): a record, a part of a file, a tie.
     Clients,
+    /// Mail as this device keeps it (`maildir`: a message stored, its flags
+    /// changed, moved into another folder) and what the Porch makes of it
+    /// (the senders' lists, the shield, the spam filter's word).
+    Mail,
+    /// Drafts and the outbox (`compose::Draft::save`, `discard`).
+    Drafts,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 18] = [Kind::Persons, Kind::Agendas, Kind::Calendars, Kind::Contacts, Kind::Papers, Kind::Letters, Kind::Money, Kind::Notes, Kind::Links, Kind::Sites, Kind::Projects, Kind::Accounts, Kind::Topics, Kind::Invoices, Kind::Issued, Kind::Supplies, Kind::Rules, Kind::Clients];
+    pub const ALL: [Kind; 20] = [Kind::Persons, Kind::Agendas, Kind::Calendars, Kind::Contacts, Kind::Papers, Kind::Letters, Kind::Money, Kind::Notes, Kind::Links, Kind::Sites, Kind::Projects, Kind::Accounts, Kind::Topics, Kind::Invoices, Kind::Issued, Kind::Supplies, Kind::Rules, Kind::Clients, Kind::Mail, Kind::Drafts];
 
     /// Its place among the kinds, for a set of them as bits.
     pub fn bit(self) -> u32 {
@@ -104,6 +110,8 @@ impl Kind {
             Kind::Supplies => "supplies",
             Kind::Rules => "rules",
             Kind::Clients => "clients",
+            Kind::Mail => "mail",
+            Kind::Drafts => "drafts",
         }
     }
 }
@@ -564,6 +572,34 @@ mod tests {
         assert!(ids.is_empty(), "nothing named: no item word");
         let _ = std::fs::remove_dir_all(&calendar.dir);
         let _ = std::fs::remove_file(calendar.state_path());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Live refresh (13 December 2026): mail and drafts have kinds of their
+    /// own, said at their doors: a message stored and its flags changed
+    /// (`maildir`), a draft saved, named by its id, and discarded
+    /// (`compose::Draft`). Another program's fetch, move or draft then reaches
+    /// the window's mailbox and Porch through its stamp; before, nothing said them.
+    #[test]
+    fn mail_and_drafts_say_their_kinds() {
+        crate::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-changes-mail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let raw = b"Message-ID: <said@example.org>\r\nSubject: Said\r\n\r\nSaid.\r\n";
+        let fetched = crate::maildir::Fetched { origin: crate::card::ImapOrigin { validity: 1, uid: 7 }, flags: String::new(), received: None, raw: &raw[..] };
+        let (stored, kinds) = heard(|| crate::maildir::store(&root, &fetched).unwrap());
+        assert_eq!(kinds, [Kind::Mail], "a message stored");
+        let (_, kinds) = heard(|| crate::maildir::set_flags(&stored, "S").unwrap());
+        assert_eq!(kinds, [Kind::Mail], "its flags changed");
+        let mut draft = crate::compose::Draft::new("");
+        draft.subject = "Said".into();
+        let ((), ids) = heard_ids(|| {
+            draft.save().unwrap();
+        });
+        assert_eq!(ids, [(Kind::Drafts, vec![draft.id.clone()])], "a draft saved, named by its id");
+        let ((), kinds) = heard(|| draft.discard());
+        assert_eq!(kinds, [Kind::Drafts], "a draft discarded");
+        assert_eq!((Kind::Mail.id(), Kind::Drafts.id()), ("mail", "drafts"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
