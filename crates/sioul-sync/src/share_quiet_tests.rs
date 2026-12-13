@@ -1461,7 +1461,9 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
 /// while the phone, which never had the key, adds a phone of yours in the
 /// same exchanges, both end closed with both changes; opened on the phone,
 /// both end open; a file rewritten by an older Sioul (0.5.1 keeps `[me]`
-/// whole as a table it does not know) keeps the key as written. The
+/// whole as a table it does not know) keeps the key as written while its
+/// own change of a person travels; flipped on both devices before they
+/// exchange, both end with one word (review N14). The
 /// limits (a device that does not share its settings keeps its own switch)
 /// are in docs/persons.md.
 #[test]
@@ -1509,7 +1511,8 @@ fn your_own_health_s_switch_travels_with_the_settings() {
     rounds(&mut now);
     assert!(read(&desk).own_health_open() && read(&phone).own_health_open(), "{}", desk.read(PERSONS));
     assert!(desk.read(PERSONS).contains("health_to_agents = true"), "written as said: {}", desk.read(PERSONS));
-    // An older Sioul writes the phone's file again: `[me]` a table it does not know, kept whole.
+    // An older Sioul writes the phone's file again, changing a person it knows: `[me]` a table it
+    // does not know, kept whole, while its change travels (review N14: this step can fail).
     #[derive(serde::Serialize, serde::Deserialize)]
     struct Older {
         format: u32,
@@ -1518,12 +1521,29 @@ fn your_own_health_s_switch_travels_with_the_settings() {
         #[serde(flatten)]
         other: toml::Table,
     }
-    let older: Older = toml::from_str(&phone.read(PERSONS)).unwrap();
+    let mut older: Older = toml::from_str(&phone.read(PERSONS)).unwrap();
+    older.person.get_mut("p-lea").unwrap().insert("full_name".into(), toml::Value::String("Léa Martin".into()));
     phone.write(PERSONS, &toml::to_string(&older).unwrap());
     rounds(&mut now);
     for c in [&desk, &phone] {
-        assert_eq!(read(c).me.health_to_agents, Some(true), "kept through an older Sioul: {}", c.read(PERSONS));
+        let store = read(c);
+        assert_eq!((store.me.health_to_agents, store.get("p-lea").map(|p| p.full_name.as_str())), (Some(true), Some("Léa Martin")), "kept through an older Sioul, its change arrived: {}", c.read(PERSONS));
     }
+    // Flipped on both before they exchange: the desk closes; the phone closes, then opens again,
+    // and changes your usual name; both end with one word, and the name.
+    let mut on_desk = read(&desk);
+    assert!(on_desk.set_own_health(false));
+    on_desk.save(&desk.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    assert!(on_phone.set_own_health(false));
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    assert!(on_phone.set_own_health(true));
+    on_phone.me.usual_name = "Camille Demo".into();
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    assert_eq!(read(&desk).own_health_open(), read(&phone).own_health_open(), "one word on both: {}\n{}", desk.read(PERSONS), phone.read(PERSONS));
+    assert_eq!(read(&desk).me().usual_name, "Camille Demo", "{}", desk.read(PERSONS));
     let _ = std::fs::remove_dir_all(&base);
 }
 
