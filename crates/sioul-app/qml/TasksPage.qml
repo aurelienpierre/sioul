@@ -578,7 +578,7 @@ Item {
                                         objectName: "tasksWorkNow"
                                         visible: (page.window.moment.work_now_until || "") !== ""
                                         Layout.topMargin: 6
-                                        text: page.sioul.text("mode-work-now")
+                                        text: page.sioul.text(page.window.moment.reason === "for-you" ? "mode-work-now-for-you" : "mode-work-now")
                                         icon.name: "chronometer-start"
                                         icon.color: page.theme.text
                                         ToolTip.visible: hovered

@@ -5213,6 +5213,8 @@ pub(crate) fn mode_json() -> String {
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
         "meal": crate::health::meal_moment(&now),
+        // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
+        "for_you_next": crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) })),
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
         "dnd": crate::everywhere::moment(),
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").

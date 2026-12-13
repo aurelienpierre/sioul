@@ -13804,3 +13804,7 @@ for-you-said-off = Time for you taken out of that day: the time goes back to the
 for-you-said-back = Time for you at its usual time that day.
 for-you-gone = This time for you is no longer in Settings ▸ Hours.
 for-you-times-wrong = Two different times, as 20:00 and 21:30.
+for-you-notice-before = Time for you from { $time }.
+for-you-notice-opening = Time for you.
+mode-work-then-for-you = Work until { $time }, then time for you
+mode-work-now-for-you = Work now, over this time for you

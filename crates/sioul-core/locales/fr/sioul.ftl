@@ -14258,3 +14258,7 @@ for-you-said-off = Du temps pour vous retiré de ce jour-là : le temps revien
 for-you-said-back = Du temps pour vous à son heure habituelle ce jour-là.
 for-you-gone = Ce moment n’est plus dans Réglages ▸ Heures.
 for-you-times-wrong = Deux heures différentes, comme 20:00 et 21:30.
+for-you-notice-before = Du temps pour vous à partir de { $time }.
+for-you-notice-opening = Du temps pour vous.
+mode-work-then-for-you = Travailler jusqu’à { $time }, puis du temps pour vous
+mode-work-now-for-you = Travailler maintenant, sur ce temps pour vous
