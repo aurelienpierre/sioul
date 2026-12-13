@@ -2826,6 +2826,47 @@ fn stale_whole(stores: &[Store], key: &str) -> bool {
     path.last().is_some_and(|last| !last.starts_with(MARK)) && keyed_named(rules, &path).is_some()
 }
 
+/// Of the stores joining (`joining`, by their names; `shaped` as this device's
+/// format divides them, `originals` in format 1), the elements of their keyed
+/// lists whose value in the file is what this device last shared or read,
+/// with that entry's clock and writer: an element entry of the same hash, or
+/// every element of a whole list of an earlier format (the settings' topics
+/// in format 2) whose entry holds the hash of that list as the file holds it
+/// now. Read from the memory before a joining store's entries are dropped: it
+/// lasts as long as the memory, whatever rounds the folder still keeps.
+fn as_shared(originals: &[Store], shaped: &[Store], joining: &BTreeSet<String>, memory: &Memory) -> BTreeMap<String, (u64, String)> {
+    let mut out = BTreeMap::new();
+    for store in shaped.iter().filter(|s| joining.contains(&s.name) && !s.folder) {
+        let (Shape::Toml(rules), Some((original, _))) = (store.shape, locate(originals, &store.name)) else { continue };
+        let Shape::Toml(root) = original.shape else { continue };
+        let Ok(text) = crate::files::read_to_string(&store.path) else { continue };
+        let Ok(now) = toml_entries(&text, rules) else { continue };
+        let entry_key = |entry: &str| format!("{}#{entry}", store.name);
+        for (entry, value) in &now {
+            if !entry.contains(MARK) {
+                continue;
+            }
+            if let Some(known) = memory.entries.get(&entry_key(entry)).filter(|known| !known.h.is_empty() && known.h == hash(value)) {
+                out.insert(entry_key(entry), (known.c, known.w.clone()));
+            }
+        }
+        // A whole list of an earlier format, its entry holding the list as the file holds it now.
+        let named = named_at(memory, store.part);
+        for (key, known) in memory.entries.iter().filter(|(key, known)| file_of(key) == store.name && !known.h.is_empty() && stale_whole(shaped, key)) {
+            let whole = entry_of(key);
+            let as_then = (1..named).any(|f| toml_entries(&text, root.at(f)).is_ok_and(|then| then.iter().any(|(entry, value)| entry == whole && hash(value) == known.h)));
+            if !as_then {
+                continue;
+            }
+            let prefix = format!("{whole}{SEP}{MARK}");
+            for (entry, _) in now.iter().filter(|(entry, _)| entry.starts_with(&prefix)) {
+                out.entry(entry_key(entry)).or_insert((known.c, known.w.clone()));
+            }
+        }
+    }
+    out
+}
+
 /// The memory without the entries of settings that are this device's own
 /// (`local_now`): neither as sent nor as read, so that a setting that became
 /// a device's own leaves unsaid, never taken out on the others.
@@ -7640,6 +7681,11 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // every store it moved was read at its new place (`Store::was`).
     let relocated = stores.iter().filter_map(|s| s.was.as_ref().map(|(_, _, since)| (*since, reads(s)))).filter(|(since, _)| *since > memory.relocated).collect::<Vec<_>>();
     let joins_store = |key: &str| locate(stores, file_of(key)).is_some_and(|(store, _)| joining.contains(&store.name));
+    // Of a store joining, the elements of its keyed lists that still hold what
+    // this device last shared or read (`as_shared`): one no record names any
+    // more was taken out elsewhere while the store was off here, and is taken
+    // out here too, never sent back (the review of format 3, S2).
+    let as_shared: BTreeMap<String, (u64, String)> = if joining.is_empty() { BTreeMap::new() } else { as_shared(originals, stores, &joining, &memory) };
     if !joining.is_empty() {
         memory.entries.retain(|key, _| !joins_store(key));
         memory.read.clear();
@@ -8431,6 +8477,15 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 bases.remove(&key);
                 winners.insert(key, (value, c, w));
             }
+        }
+    }
+
+    // An element of a store joining that held what was last shared here and
+    // that no record names any more: taken out here, at the clock it was last
+    // known by, so that any later word on it still wins (`as_shared`).
+    for (key, (c, w)) in as_shared {
+        if !winners.contains_key(&key) && !memory.entries.contains_key(&key) && !memory.waiting.contains_key(&key) {
+            winners.insert(key, (None, c, w));
         }
     }
 
