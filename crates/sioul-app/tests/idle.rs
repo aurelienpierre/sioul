@@ -76,12 +76,37 @@ fn busiest(log: &str) -> Vec<(String, u64)> {
     let mut sum: BTreeMap<String, u64> = BTreeMap::new();
     for line in log[begin..end].lines() {
         let Some((_, threads)) = line.split_once("; busiest threads: ") else { continue };
+        // The second's writes follow its threads (`; writes: …`).
+        let threads = threads.split("; writes: ").next().unwrap_or(threads);
         for thread in threads.trim().split(", ") {
             // "pool minute 600": the name may hold spaces, the count is last.
             if let Some((name, count)) = thread.rsplit_once(' ')
                 && let Ok(count) = count.parse::<u64>()
             {
                 *sum.entry(name.to_string()).or_default() += count;
+            }
+        }
+    }
+    let mut all: Vec<(String, u64)> = sum.into_iter().collect();
+    all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    all
+}
+
+/// The writes of the minute between the two marks, by folder and writer
+/// (each second's `writes:`), the most first: who writes at rest.
+fn writers(log: &str) -> Vec<(String, u64)> {
+    let Some(begin) = log.find("sioul-idle: begin") else { return Vec::new() };
+    let end = log[begin..].find("sioul-idle: end").map_or(log.len(), |end| begin + end);
+    let mut sum: BTreeMap<String, u64> = BTreeMap::new();
+    for line in log[begin..end].lines() {
+        let Some((_, writes)) = line.split_once("; writes: ") else { continue };
+        for write in writes.trim().split(", ") {
+            // "data/notes 2 by work-show": the folder, its count, then its writer.
+            if let Some((folder, rest)) = write.split_once(' ')
+                && let Some((count, thread)) = rest.split_once(" by ")
+                && let Ok(count) = count.parse::<u64>()
+            {
+                *sum.entry(format!("{folder} by {thread}")).or_default() += count;
             }
         }
     }
@@ -166,11 +191,11 @@ fn an_idle_minute_costs_few_calls_of_what_sioul_keeps() {
         panic!("the window never said both marks of its idle minute (ended: {ended:?}, after {} s); its log's end:\n{tail}", began.elapsed().as_secs());
     };
     // Written past the test harness's capture, so that a passing run's log says them too.
-    let _ = writeln!(std::io::stderr(), "sioul-idle-test: an idle minute's calls of what Sioul keeps, by kind: {sum:?}; the threads that called most: {:?} (window ended: {ended:?})", busiest(&text).into_iter().take(10).collect::<Vec<_>>());
+    let _ = writeln!(std::io::stderr(), "sioul-idle-test: an idle minute's calls of what Sioul keeps, by kind: {sum:?}; the threads that called most: {:?}; its writes: {:?} (window ended: {ended:?})", busiest(&text).into_iter().take(10).collect::<Vec<_>>(), writers(&text));
     let config = profile.join("config").join("sioul");
     assert!(config.join("store.toml").exists(), "the demo profile was not sealed at the start (a window built without sioul-sync/test-store-key?); its log's end:\n{tail}");
     let over: Vec<String> = MOST.iter().filter(|(kind, most)| sum.get(*kind).copied().unwrap_or(0) > *most).map(|(kind, most)| format!("{kind} {} (at most {most})", sum.get(*kind).copied().unwrap_or(0))).collect();
-    assert!(over.is_empty(), "an idle minute called what Sioul keeps more than its bounds: {}; all: {sum:?}", over.join(", "));
+    assert!(over.is_empty(), "an idle minute called what Sioul keeps more than its bounds: {}; all: {sum:?}; its writes: {:?}", over.join(", "), writers(&text));
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -188,4 +213,8 @@ fn a_minute_s_counts_are_read_between_its_marks() {
     assert_eq!(minute("qml: sioul-idle: begin\n"), None, "no end: nothing measured");
     let threads = format!("{line}; busiest threads: minute 1200, pool minute 600\nqml: sioul-idle: begin\n{line}; busiest threads: pool minute 30, minute 20, share-watcher 211\nqml: sioul-idle: end\n");
     assert_eq!(busiest(&threads), [("share-watcher".to_string(), 211), ("pool minute".to_string(), 30), ("minute".to_string(), 20)], "between the marks alone, a name with a space kept whole");
+    // The writes follow the threads: each named by its folder and writer, summed over the minute.
+    let written = format!("qml: sioul-idle: begin\n{line}; busiest threads: backend 40, notify 12; writes: data/notices 2 by notify, state/sioul 1 by backend\n{line}; busiest threads: notify 3; writes: data/notices 1 by notify\nqml: sioul-idle: end\n");
+    assert_eq!(busiest(&written), [("backend".to_string(), 40), ("notify".to_string(), 15)], "the writes are no thread");
+    assert_eq!(writers(&written), [("data/notices by notify".to_string(), 3), ("state/sioul by backend".to_string(), 1)]);
 }

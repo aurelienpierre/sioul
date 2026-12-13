@@ -67,6 +67,10 @@ static PART_NANOS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 static FOLDERS: Mutex<Option<HashMap<(String, String), (u64, u64)>>> = Mutex::new(None);
 /// By thread: its calls of every kind.
 static THREADS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+/// By folder and the thread that wrote: the writes, so that a write at rest
+/// names its writer (the idle minute's test, 13 December 2026: 42 writes in
+/// a minute on CI, which the line could not attribute).
+static WRITES: Mutex<Option<HashMap<(String, String), u64>>> = Mutex::new(None);
 
 static ON: LazyLock<bool> = LazyLock::new(|| {
     let on = std::env::var_os("SIOUL_STORE_COUNTS").is_some();
@@ -86,7 +90,8 @@ pub(crate) fn began() -> Option<Instant> {
     on().then(Instant::now)
 }
 
-/// One call of `kind` that began at `began`; a read that opened a copy names its folder.
+/// One call of `kind` that began at `began`; a read that opened a copy, and
+/// a write, name their folder.
 pub(crate) fn add(kind: Kind, began: Option<Instant>, folder: Option<&str>) {
     let Some(began) = began else { return };
     let nanos = began.elapsed().as_nanos() as u64;
@@ -95,6 +100,10 @@ pub(crate) fn add(kind: Kind, began: Option<Instant>, folder: Option<&str>) {
     // The thread that called: who calls at rest, named (`thread_names`); the window's own is "main".
     let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
     *THREADS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).entry(thread.clone()).or_default() += 1;
+    if let (Kind::Write, Some(folder)) = (kind, folder) {
+        *WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_with(HashMap::new).entry((folder.to_string(), thread)).or_default() += 1;
+        return;
+    }
     if let Some(folder) = folder {
         let mut folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let seen = folders.get_or_insert_with(HashMap::new).entry((folder.to_string(), thread)).or_default();
@@ -118,10 +127,22 @@ fn say_each_second() {
         let parts = take(&PART_COUNTS, &PART_NANOS);
         let folders = FOLDERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
         let threads = THREADS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
+        let writes = WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().unwrap_or_default();
         if let Some(line) = said(&kinds, &parts, folders, threads) {
-            eprintln!("{line}");
+            eprintln!("{line}{}", writers(writes));
         }
     }
+}
+
+/// The second's writes by folder and writer, the most first: "; writes:
+/// data/notes 2 by work-show, …"; "" when nothing was written.
+fn writers(writes: HashMap<(String, String), u64>) -> String {
+    if writes.is_empty() {
+        return String::new();
+    }
+    let mut writes: Vec<((String, String), u64)> = writes.into_iter().collect();
+    writes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    format!("; writes: {}", writes.iter().map(|((folder, thread), n)| format!("{folder} {n} by {thread}")).collect::<Vec<_>>().join(", "))
 }
 
 /// A second's line: the calls by kind, their parts, the four folders whose
@@ -179,5 +200,14 @@ mod tests {
         let threads: HashMap<String, u64> = [("minute", 1200), ("pool minute", 600), ("share-watcher", 211), ("health-tick", 40), ("main", 3)].into_iter().map(|(t, n)| (t.to_string(), n)).collect();
         let line = said(&kinds, &vec![(0, 0); PARTS.len()], HashMap::new(), threads).unwrap();
         assert!(line.ends_with("; busiest threads: minute 1200, pool minute 600, share-watcher 211, health-tick 40"), "{line}");
+    }
+
+    /// A second's writes name their folder and their writer, the most first;
+    /// a second without writes adds nothing to its line.
+    #[test]
+    fn a_second_s_writes_name_their_writer() {
+        let writes: HashMap<(String, String), u64> = [(("state/sioul".to_string(), "backend".to_string()), 1), (("data/notices".to_string(), "notify".to_string()), 3)].into_iter().collect();
+        assert_eq!(writers(writes), "; writes: data/notices 3 by notify, state/sioul 1 by backend");
+        assert_eq!(writers(HashMap::new()), "");
     }
 }

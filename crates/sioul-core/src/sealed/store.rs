@@ -740,7 +740,7 @@ impl Store {
         let (_profile, _held, mut state) = self.change_folder(&folder)?;
         Store::expect(state.entries.get(path.file_name()), how.expect)?;
         let written = self.write_locked(path, &mut state, &mut &bytes[..], bytes.len() as u64, how, None);
-        counts::add(Counted::Write, began, None);
+        counts::add(Counted::Write, began, Some(folder.as_str()));
         written
     }
 
