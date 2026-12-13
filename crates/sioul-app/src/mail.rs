@@ -1165,6 +1165,10 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
         let chosen = match sioul_core::forged::named(&listed, &typed) {
             Some(there) => there.name.clone(),
             None if create => {
+                if let Some(why) = sioul_core::forged::refused_name(&typed) {
+                    set_status(&qt, say(why, &[("folder", typed.clone())]));
+                    return;
+                }
                 let on_server = sioul_core::forged::server_name(&listed, &typed);
                 let made = secret::password(&account).and_then(|password| mailbox::create_folder(&account, &password, &on_server));
                 if let Err(e) = made {

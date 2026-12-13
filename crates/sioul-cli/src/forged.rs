@@ -189,6 +189,9 @@ fn folder(s: &Session, id: &str, chosen: Option<&str>, create: Option<&str>) -> 
                 }
                 there.name.clone()
             } else {
+                if let Some(why) = forged::refused_name(typed) {
+                    return Err(s.say(why, &[("folder", crate::one_line(typed))]));
+                }
                 let on_server = forged::server_name(&listed, typed);
                 let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
                 mailbox::create_folder(account, &password, &on_server).map_err(|e| e.sentence(&s.tr, &account.id))?;

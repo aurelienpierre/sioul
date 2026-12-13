@@ -1528,8 +1528,9 @@ pub fn forged_view(triaged: &Triaged, words: &crate::words::Words, in_folder: bo
     let from = triaged.card.sender_domain().unwrap_or_default().to_ascii_lowercase();
     // Block only a sender its own domain proved: a forged address belongs to
     // someone else, whom blocking it would block. At a provider millions
-    // share, its address alone, never the whole domain.
-    let shared = words.brands.shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&from));
+    // share, or a mailing list's host (every list there), its address alone,
+    // never the whole domain (review of dde0aba0, S7).
+    let shared = words.brands.shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&from)) || triaged.card.is_list;
     let block = match (triaged.trust == Trust::Verified && !from.is_empty(), shared) {
         (true, false) => format!("@{from}"),
         (true, true) => triaged.card.from_address.clone().unwrap_or_default(),
@@ -2423,7 +2424,7 @@ mod tests {
         };
         let borrowed = vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }];
         let by_subject = forged_view(&judged("service client <a@web.example>", "[EXEMPLE] Votre domaine", Trust::Verified, borrowed.clone()), &words, false, &tr).unwrap();
-        assert_eq!(by_subject.title, "This message is not from Exemple.");
+        assert_eq!(by_subject.title, "This message borrows the name Exemple.");
         assert!(by_subject.text.contains("subject") && by_subject.text.contains("web.example") && by_subject.text.contains("exemple.example"), "{}", by_subject.text);
         assert_eq!((by_subject.claims.as_str(), by_subject.block.as_str()), ("Exemple", "@web.example"));
         let by_name = forged_view(&judged("Exemple <a@web.example>", "Votre compte", Trust::Unverified, borrowed.clone()), &words, false, &tr).unwrap();
@@ -2432,8 +2433,13 @@ mod tests {
         let shared = forged_view(&judged("Exemple <someone@gmail.com>", "Votre compte", Trust::Verified, vec![Reason::Impersonation { brand: "Exemple".into(), domain: "gmail.com".into() }]), &words, false, &tr).unwrap();
         assert_eq!(shared.block, "someone@gmail.com", "never a whole shared provider");
         let disowned = forged_view(&judged("Banque <alerts@bank.example>", "Votre compte", Trust::Forged, vec![Reason::Forged]), &words, false, &tr).unwrap();
-        assert_eq!(disowned.title, "bank.example says it did not send this message.");
+        assert_eq!(disowned.title, "The check of bank.example failed for this message.");
+        assert!(disowned.text.contains("may still be genuine"), "a doubt said as one (review of dde0aba0, S6): {}", disowned.text);
         assert_eq!((disowned.claims.as_str(), disowned.block.as_str()), ("", ""));
+        // A mailing list's host: its poster's address alone, never every list there (S7).
+        let card = Card::from_bytes(b"List-Id: <club.groups.example>\r\nFrom: Exemple <club@groups.example>\r\nSubject: Votre compte\r\n\r\nx\r\n").unwrap();
+        let listed = Triaged { card, lane: Lane::Forged, trust: Trust::Verified, code: None, reasons: borrowed.clone(), priority: Priority::Average, checks: None, assessment: None };
+        assert_eq!(forged_view(&listed, &words, false, &tr).unwrap().block, "club@groups.example");
         assert!(forged_view(&judged("Jane <jane@example.org>", "Lunch", Trust::Verified, vec![]), &words, false, &tr).is_none());
         assert!(forged_view(&judged("Jane <jane@example.org>", "Lunch", Trust::Verified, vec![]), &words, true, &tr).is_some(), "put in the folder by hand");
     }

@@ -157,6 +157,18 @@ pub fn refused(listed: &[Folder], folder: &str) -> Option<&'static str> {
     }
 }
 
+/// Why a folder typed as `typed` may not be made for forged mail, before it
+/// is made: a name that would give it another purpose ("Spam", "Corbeille",
+/// "Archive": `folders::role_of`), so that no folder is made on the server
+/// only to be refused (review of dde0aba0, N1).
+pub fn refused_name(typed: &str) -> Option<&'static str> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Some("forged-folder-typed-empty");
+    }
+    (crate::folders::role_of(typed, None) != Role::Other).then_some("forged-folder-purpose")
+}
+
 /// The folder of `listed` named `typed`, by its server name or as you read it.
 pub fn named<'a>(listed: &'a [Folder], typed: &str) -> Option<&'a Folder> {
     let typed = typed.trim();
@@ -407,6 +419,11 @@ mod tests {
         assert_eq!(server_name(&listed, " INBOX.Usurpations "), "INBOX.Usurpations");
         assert_eq!(server_name(&[folder("INBOX", Some("/"), None), folder("Archive", Some("/"), Some(Role::Archive))], "Usurpations"), "Usurpations");
         assert_eq!(named(&listed, "Usurpations").map(|f| f.name.as_str()), Some("INBOX.Usurpations"));
+        // A name typed is refused before anything is made when it would give the folder another purpose.
+        assert_eq!(refused_name("Usurpations"), None);
+        for name in ["Spam", "Junk", "Trash", "Sent", "  "] {
+            assert!(refused_name(name).is_some(), "{name}");
+        }
         assert_eq!(suggested(&crate::i18n::Translator::new("fr")), "Usurpations");
         assert_eq!(suggested(&crate::i18n::Translator::new("en")), "Forged");
     }

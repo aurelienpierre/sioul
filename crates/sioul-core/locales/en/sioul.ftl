@@ -13816,13 +13816,13 @@ forged-undo-done = { $n ->
     [one] One message is back where it was.
    *[other] { $n } messages are back where they were.
 }
-forged-banner-title = This message is not from { $brand }.
+forged-banner-title = This message borrows the name { $brand }.
 forged-banner-name = Its name says it is { $brand }, but it comes from { $domain }.
 forged-banner-subject = Its subject says it comes from { $brand }, but it comes from { $domain }.
 forged-banner-name-domain = Its name shows { $brand }, but it comes from { $domain }.
 forged-banner-theirs = { $brand } writes from { $domains }.
-forged-banner-disowned-title = { $domain } says it did not send this message.
-forged-banner-disowned = Someone else wrote it under that address.
+forged-banner-disowned-title = The check of { $domain } failed for this message.
+forged-banner-disowned = Its domain says it did not send it. Mailing lists, forwards and some sending services cause this too, so it may still be genuine: it stays where it is.
 forged-banner-aside = Sioul set it aside; nothing was deleted.
 forged-banner-in-folder = This message is in your folder for forged mail.
 forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
@@ -13831,7 +13831,7 @@ forged-block = Block { $who }
 forged-mark = It is forged
 forged-move = Move it with forged mail
 forged-folder-choose = Choose where forged mail goes…
-forged-folder-ask = Forged mail of this account stays where it arrived until you choose a folder for it, apart from Junk. Use one of your folders, or make one under the name you type.
+forged-folder-ask = Choosing a folder for this address's forged mail, apart from Junk, lets you move a message there when you say it is forged. It moves nothing by itself: that is a switch of its own on this address's card. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
 forged-folder-use = Use this folder
 forged-folder-create = Make this folder
 forged-folder-made = Forged mail of { $account } goes into “{ $folder }” from now on.

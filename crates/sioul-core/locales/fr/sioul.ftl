@@ -14275,13 +14275,13 @@ forged-undo-done = { $n ->
     [one] Un courriel est revenu là où il était.
    *[other] { $n } courriels sont revenus là où ils étaient.
 }
-forged-banner-title = Ce courriel ne vient pas de { $brand }.
+forged-banner-title = Ce courriel emprunte le nom { $brand }.
 forged-banner-name = Son nom dit { $brand }, mais il vient de { $domain }.
 forged-banner-subject = Son objet dit qu’il vient de { $brand }, mais il vient de { $domain }.
 forged-banner-name-domain = Son nom affiche { $brand }, mais il vient de { $domain }.
 forged-banner-theirs = { $brand } écrit depuis { $domains }.
-forged-banner-disowned-title = { $domain } dit ne pas avoir envoyé ce courriel.
-forged-banner-disowned = Quelqu’un d’autre l’a écrit sous cette adresse.
+forged-banner-disowned-title = La vérification de { $domain } a échoué pour ce courriel.
+forged-banner-disowned = Son domaine dit ne pas l’avoir envoyé. Les listes de diffusion, les transferts et certains services d’envoi le provoquent aussi, il peut donc être authentique : il reste là où il est.
 forged-banner-aside = Sioul l’a mis de côté ; rien n’a été supprimé.
 forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
 forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
@@ -14290,7 +14290,7 @@ forged-block = Bloquer { $who }
 forged-mark = C’est une usurpation
 forged-move = Le ranger avec les usurpations
 forged-folder-choose = Choisir où vont les usurpations…
-forged-folder-ask = Les usurpations de ce compte restent là où elles arrivent tant que vous ne leur avez pas choisi un dossier, à l’écart des indésirables. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
+forged-folder-ask = Choisir un dossier pour les usurpations de cette adresse, à l’écart des indésirables, vous permet d’y ranger un courriel quand vous dites que c’en est une. Rien n’y va de soi-même : c’est un réglage à part, sur la fiche de cette adresse. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
 forged-folder-use = Prendre ce dossier
 forged-folder-create = Créer ce dossier
 forged-folder-made = Les usurpations de { $account } vont désormais dans « { $folder } ».
