@@ -1465,7 +1465,10 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
             "unknown": rule.unknown,
         }));
     }
-    if wanted.is_some() && shown.is_empty() {
+    // The budgets' mail rules still in the budgets' file, each kept from agents as its budget is.
+    let (in_file, file_left_out) = budget_file_rules(s, &rules, &names, &consent, wanted.as_deref());
+    left_out += file_left_out;
+    if wanted.is_some() && shown.is_empty() && in_file.is_empty() {
         // A rule kept from agents answers as one that does not exist (B5): no oracle.
         return Err(format!("Sioul has no rule “{}”.", crate::one_line(wanted.as_deref().unwrap_or(""))));
     }
@@ -1474,12 +1477,16 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     if rules.read_only() {
         lines.push(format!("The rule format is newer than this Sioul reads ({}). The list is read-only.", rules.version));
     }
-    if shown.is_empty() {
+    if shown.is_empty() && in_file.is_empty() {
         lines.push("No rules are listed.".to_string());
     } else {
         for (rule, row) in rules.rules.iter().filter(|r| shown.iter().any(|s| s["id"] == r.id)).zip(shown.iter()) {
             let state = if rule.on { "on" } else { "off" };
             lines.push(format!("{} {}: {}", state, row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
+        }
+        for row in &in_file {
+            let place = if row["stays"].as_bool() == Some(true) { "kept in the budgets' file by the person's choice (edit_rule set_stays)" } else { "in the budgets' file until every device runs phase 10" };
+            lines.push(format!("on {}: {} ({place})", row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
         }
     }
     if let Some(line) = access::left_out(left_out) {
@@ -1503,8 +1510,43 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         "version": rules.version,
         "read_only": rules.read_only(),
         "rules": shown,
+        "in_budgets_file": in_file,
         "models": models,
     }) })
+}
+
+/// The budgets' mail rules still in the budgets' file, as the Rules page
+/// reads them (`readers::of_mail_rules`): not folded into the rules yet, or
+/// kept there by the person's choice (`stays`, the fold's Undo). One a rule
+/// of the list stands for is left out (the list's rule is listed); one whose
+/// budget is kept from agents is counted, never shown. Each: its id
+/// (`read:budget/mail-rule/<id>`), sentence, when, then, origin, budget and
+/// `stays`; how many were left out.
+fn budget_file_rules(s: &Session, rules: &store::Rules, names: &words::Names, consent: &Consent, wanted: Option<&str>) -> (Vec<Value>, usize) {
+    let Some(ledger) = s.config.records_root().and_then(|root| budget::Ledger::load(&root).ok()) else { return (Vec::new(), 0) };
+    let converted: std::collections::BTreeSet<&str> = rules.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
+    let (mut shown, mut left_out) = (Vec::new(), 0);
+    for read in sioul_core::wiring::readers::of_mail_rules(&ledger) {
+        let origin = read.rule.id.strip_prefix("read:").unwrap_or(&read.rule.id).to_string();
+        if converted.contains(origin.as_str()) || wanted.is_some_and(|id| id != read.rule.id) {
+            continue;
+        }
+        if !access::rule_open(&read.rule, consent) {
+            left_out += 1;
+            continue;
+        }
+        shown.push(json!({
+            "id": read.rule.id,
+            "on": read.rule.on,
+            "sentence": words::sentence(&read.rule, names, &s.tr),
+            "when": read.rule.when,
+            "then": read.rule.then,
+            "origin": origin,
+            "budget": read.source.budget,
+            "stays": read.source.stays,
+        }));
+    }
+    (shown, left_out)
 }
 
 /// What an agent reads of an object a previewed rule meets, as the tool of
