@@ -206,6 +206,9 @@ fn closed_project(root: &Path, store: &Path, mail: &Path) {
     sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &open).unwrap();
     let care = sioul_core::invoice::Invoice { number: "2026-097".into(), client: sioul_core::invoice::Client { name: "Ilsa Fernwood".into(), ..Default::default() }, health: true, ..open.clone() };
     sioul_core::invoice::keep_issued(&sioul_core::invoice::folder(), &care).unwrap();
+    // A payment of it, so that the books have its row (`a_health_marked_invoice_follows_agents_files`).
+    let paid = sioul_core::invoice::Payment { date: Zoned::now().date().to_string(), amount: 1000, means: "transfer".into(), ..Default::default() };
+    sioul_core::invoice::life::add_payment(&sioul_core::invoice::folder(), "desk-1", "2026-097", paid, &sioul_core::i18n::Translator::new("en")).unwrap();
     let letter = sioul_core::letters::Letter {
         id: "zeugma-letter".into(),
         file: "letters/2026/zeugma-letter.pdf".into(),
@@ -1147,14 +1150,14 @@ fn closing_one_s_own_health_still_says_what_now_is_for() {
     let mut server = server();
     let now = call(&mut server, "now", json!({}));
     assert!(now["isError"] != true, "`now` answers while the person's health is closed: {now}");
-    for (language, meal, appointments) in [("en", "when now is a meal", "appointments follow their projects"), ("fr", "est un repas", "rendez-vous suivent leurs projets")] {
+    for (language, meal, wind_down, appointments) in [("en", "when now is a meal", "winding down", "appointments follow their projects"), ("fr", "est un repas", "se préparer à dormir", "rendez-vous suivent leurs projets")] {
         let help = sioul_core::i18n::Translator::new(language).text("person-agents-health-me-help", None);
-        assert!(help.contains(meal) && help.contains(appointments), "{language}: {help}");
+        assert!(help.contains(meal) && help.contains(wind_down) && help.contains(appointments), "{language}: {help}");
     }
     let guide = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../website/docs/guide");
     for page in ["contacts.md", "ai-agent.md", "health.md"] {
         let text = std::fs::read_to_string(guide.join(page)).unwrap();
-        assert!(text.contains("when now is a meal, a nap or sleep") && text.contains("appointments follow their projects"), "{page} says what closing keeps");
+        assert!(text.contains("when now is a meal, a nap, sleep or winding down") && text.contains("appointments follow their projects"), "{page} says what closing keeps");
     }
 }
 
@@ -1185,6 +1188,9 @@ fn a_health_marked_invoice_follows_agents_files() {
     let links = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-097" }));
     assert!(links["isError"] != true, "{links}");
     let books_given = call(&mut server, "books", json!({ "year": year }));
+    // Its payment's row, naming its client, once agents may read clients' files (review N13).
+    let rows = books_given["structuredContent"]["rows"].as_array().cloned().unwrap_or_default();
+    assert!(rows.iter().any(|r| r["invoice"] == "2026-097" && r["client"].as_str().is_some_and(|c| c.contains("Ilsa Fernwood"))), "{books_given}");
     let counted = |answer: &Value| answer["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0);
     assert_eq!(counted(&books_kept), counted(&books_given) + 1, "the health-marked invoice counted while kept, not once given: {books_kept} {books_given}");
 }

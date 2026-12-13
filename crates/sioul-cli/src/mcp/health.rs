@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! The person's own health, read by an agent (docs/mcp.md, "Health"): their
-//! prescriptions, medicines and when each is taken, the pause to move, the
+//! prescriptions, medicines and when each is to be taken, the pause to move, the
 //! chats' limit, meals, naps and the night, and each day's changes to them
 //! (`health`). Open to agents unless the person closed it on their own page
 //! (`access::own_health_open`, the owner's decision of 12 December 2026);
@@ -11,24 +11,24 @@
 //! Read-only: nothing here writes the health file or a day's change, and
 //! nothing is copied aside when a file does not read (the window does that,
 //! and says it). The doses taken are not given: they wait for the dose
-//! sync's redesign (the owner's decision of 13 December 2026).
+//! sync's redesign (the owner's decision of 13 December 2026). Neither is an
+//! every-few-hours medicine's next dose (`Schedule::Hours`'s `from`): each
+//! dose marked off time moves it (`Health::taken_at`), and a move made on
+//! another device reaches this file only once a window here mends it, so it
+//! is dose data that could say a dose comes too early (review B2).
 
 use super::access;
 use super::tools::{Answer, Args};
 use crate::{Session, one_line};
-use jiff::Timestamp;
 use serde_json::{Value, json};
 use sioul_core::health::{Health, Schedule};
 use sioul_core::needs::{Block, Days};
 
-/// The person's own health is open to agents, or the tool refuses, saying where it opens.
+/// The person's own health is open to agents, or the tool refuses, saying
+/// why: closed on their own page, or kept closed because their list of people
+/// could not be read here (`access::own_health_refusal`).
 fn open() -> Result<(), String> {
-    if access::own_health_open() { Ok(()) } else { Err(access::OWN_HEALTH_CLOSED.to_string()) }
-}
-
-/// Unix seconds as a local moment ("2026-12-12T08:00"), for lines and data.
-fn moment(seconds: i64) -> String {
-    Timestamp::from_second(seconds).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default()
+    if access::own_health_open() { Ok(()) } else { Err(access::own_health_refusal()) }
 }
 
 /// When a medicine is taken, in words.
@@ -42,7 +42,8 @@ fn schedule_words(schedule: &Schedule) -> String {
             format!("every day at {}", takes.join(", "))
         }
         Schedule::Days { days, time, from } => format!("every {days} days at {time}, from {from}"),
-        Schedule::Hours { hours, from } => format!("every {hours} hours, from {}", moment(*from)),
+        // Its next dose (`from`) is dose data, moved by each dose marked off time: never given (review B2).
+        Schedule::Hours { hours, .. } => format!("every {hours} hours, counted from the last dose taken (the next dose is not given to agents until the dose sync's redesign)"),
     }
 }
 
@@ -59,6 +60,12 @@ pub fn health(_s: &Session, _args: &Args) -> Result<Answer, String> {
     open()?;
     let health = Health::read(&Health::default_path()).map_err(|_| "The person's health file could not be read on this computer: their Health page says why. Nothing was read or changed.".to_string())?;
     let days = crate::files::read_to_string(Days::default_path()).ok().and_then(|text| toml::from_str::<Days>(&text).ok()).unwrap_or_default();
+    Ok(answer_of(&health, &days))
+}
+
+/// The `health` answer of a health file and its days' changes: every field
+/// as data but an every-few-hours medicine's next dose (`from`, review B2).
+fn answer_of(health: &Health, days: &Days) -> Answer {
     let mut lines = Vec::new();
     for p in &health.prescriptions {
         let mut said = vec![one_line(&p.title)];
@@ -109,17 +116,44 @@ pub fn health(_s: &Session, _args: &Args) -> Result<Answer, String> {
     if lines.is_empty() {
         lines.push("No prescription, medicine, meal, nap or night is kept yet.".into());
     }
-    let mut data = serde_json::to_value(&health).unwrap_or_else(|_| json!({}));
+    let mut data = serde_json::to_value(health).unwrap_or_else(|_| json!({}));
+    // An every-few-hours medicine's next dose: dose data, never given (review B2).
+    for (at, medicine) in health.medicines.iter().enumerate() {
+        if matches!(medicine.schedule, Schedule::Hours { .. })
+            && let Some(schedule) = data.get_mut("medicine").and_then(|m| m.get_mut(at)).and_then(|m| m.get_mut("schedule")).and_then(Value::as_object_mut)
+        {
+            schedule.remove("from");
+        }
+    }
     let changed: serde_json::Map<String, Value> = days.0.iter().map(|(day, blocks)| (day.to_string(), serde_json::to_value(blocks).unwrap_or(Value::Null))).collect();
     if let Some(object) = data.as_object_mut() {
         object.insert("days".into(), Value::Object(changed));
     }
-    Ok(Answer { text: lines.join("\n"), data })
+    Answer { text: lines.join("\n"), data }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An every-few-hours medicine's next dose is dose data (review B2): a dose
+    /// marked off time moves it (`Health::taken_at`); neither the words nor the
+    /// data give it, whatever it was moved to, and the rest of the medicine is there.
+    #[test]
+    fn an_every_few_hours_medicine_s_next_dose_is_never_given() {
+        let start = 1_790_000_000;
+        let mut health: Health = toml::from_str(&format!("[[medicine]]\nid = \"paracetamol\"\nname = \"Paracetamol\"\ndose = \"1 tablet\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = {start}\n\n[[medicine]]\nid = \"morning\"\nname = \"Morning\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n")).unwrap();
+        let moved = health.taken_at(&format!("paracetamol@{start}"), start + 5_400).expect("a dose taken late moves the next ones");
+        let answer = answer_of(&health, &Days::default());
+        let schedule = &answer.data["medicine"][0]["schedule"];
+        assert!(schedule.get("from").is_none() && schedule["hours"] == 6 && schedule["every"] == "hours", "{schedule}");
+        assert_eq!(answer.data["medicine"][1]["schedule"]["times"][0], "08:00", "other schedules whole");
+        let said = format!("{} {}", answer.text, answer.data);
+        for at in [start, moved.0, moved.1] {
+            assert!(!said.contains(&at.to_string()), "{at} given: {said}");
+        }
+        assert!(answer.text.contains("every 6 hours, counted from the last dose taken"), "{}", answer.text);
+    }
 
     #[test]
     fn schedules_in_words() {

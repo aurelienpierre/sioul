@@ -69,6 +69,19 @@ pub fn own_health_open() -> bool {
 /// What a health tool says while the person keeps their own health from agents.
 pub const OWN_HEALTH_CLOSED: &str = "The person's own health is kept from agents: they closed it on their own page (Contacts ▸ Your people ▸ You, “Health reaches AI agents”). Sioul neither reads nor writes it for an agent; ask the person if it matters.";
 
+/// What a health tool says while the person's list of people cannot be read
+/// on this computer (lost, or unreadable): their health kept closed, never
+/// said to be their own act (review S7 of 13 December 2026).
+pub const OWN_HEALTH_UNREAD: &str = "The person's own health is kept from agents: Sioul could not read their list of people on this computer (it was lost or cannot be read), so it keeps their health closed until the list comes back or they set “Health reaches AI agents” on their own page (Contacts ▸ Your people ▸ You). The person did not close it themselves. Sioul neither reads nor writes it for an agent; ask the person if it matters.";
+
+/// Why the person's own health is kept from agents, as a tool says it:
+/// closed on their own page, or kept closed because their list of people
+/// does not read here (`Persons::lost`).
+pub fn own_health_refusal() -> String {
+    let unread = sioul_core::persons::Persons::read(&sioul_core::persons::Persons::default_path()).map_or(true, |p| p.lost);
+    if unread { OWN_HEALTH_UNREAD.to_string() } else { OWN_HEALTH_CLOSED.to_string() }
+}
+
 /// The agendas kept for the persons' sake, by place, and the agendas, by
 /// place, whose health and dentist events are kept from agents until their
 /// person's switch for health opens them (`persons::Persons::closed_agendas`,

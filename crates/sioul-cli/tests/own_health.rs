@@ -35,7 +35,8 @@ const FOLDERS: [(&str, &str); 5] = [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HO
 /// The home: a configuration opening things in no project, a task list
 /// with a pharmacy errand Sioul made (its mark) and an ordinary task, an
 /// agenda with the errand's time block tomorrow, a prescription ending in
-/// five days and its medicine, and the person's own health card in the
+/// five days and its medicine, a medicine taken every six hours, and the
+/// person's own health card in the
 /// papers' wallet. No persons' store: nothing said.
 fn home() -> PathBuf {
     let root = std::env::temp_dir().join(format!("sioul-own-health-{}", std::process::id()));
@@ -71,7 +72,7 @@ fn home() -> PathBuf {
     let block: String = block.lines().map(|l| if l.starts_with("UID:") { "UID:errand-velloxine-block".to_string() } else { l.to_string() }).map(|l| l + "\r\n").collect();
     vdir::write_item(&agenda.dir.join("errand-velloxine-block.ics"), &block).unwrap();
     let ends = now.date().checked_add(jiff::Span::new().days(5)).unwrap();
-    let health = format!("[[prescription]]\nid = \"rx-velloxine\"\ntitle = \"Velloxine 20\"\nprescriber = \"Dr Marrowfield\"\nuntil = {ends}\n\n[[medicine]]\nid = \"velloxine\"\nname = \"Velloxine\"\ndose = \"1 tablet\"\nprescription = \"rx-velloxine\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n");
+    let health = format!("[[prescription]]\nid = \"rx-velloxine\"\ntitle = \"Velloxine 20\"\nprescriber = \"Dr Marrowfield\"\nuntil = {ends}\n\n[[medicine]]\nid = \"velloxine\"\nname = \"Velloxine\"\ndose = \"1 tablet\"\nprescription = \"rx-velloxine\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n\n[[medicine]]\nid = \"paracetamol\"\nname = \"Paracetamol\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = 1790000000\n");
     std::fs::create_dir_all(root.join("data/sioul")).unwrap();
     std::fs::write(root.join("data/sioul/health.toml"), health).unwrap();
     root
@@ -149,6 +150,9 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     let data = &health["structuredContent"];
     assert_eq!((data["medicine"][0]["name"].as_str(), data["medicine"][0]["schedule"]["times"][0].as_str()), (Some("Velloxine"), Some("08:00")), "{data}");
     assert_eq!(data["prescription"][0]["prescriber"].as_str(), Some("Dr Marrowfield"), "{data}");
+    // An every-few-hours medicine: how many hours, never its next dose (review B2).
+    assert_eq!(data["medicine"][1]["schedule"]["hours"], 6, "{data}");
+    assert!(data["medicine"][1]["schedule"].get("from").is_none() && !health.to_string().contains("1790000000"), "{health}");
     let papers = server.call("papers", json!({}));
     assert!(text(&papers).contains("Thornbury health card"), "the person's health card, open: {papers}");
     drop(server);
@@ -165,6 +169,7 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     assert!(!agenda.to_string().contains("Velloxine"), "{agenda}");
     let refused = server.call("health", json!({}));
     assert!(refused["isError"] == true && text(&refused).contains("own page") && !refused.to_string().contains("Velloxine"), "{refused}");
+    assert!(text(&refused).contains("they closed it") && !text(&refused).contains("could not read"), "closed by the person, said so: {refused}");
     let papers = server.call("papers", json!({}));
     assert!(!papers.to_string().contains("Thornbury") && papers["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "the health card kept, counted: {papers}");
     // The switch is the person's: written by no tool, the store as it was.
@@ -179,6 +184,8 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     let mut server = Served::start(&root);
     let refused = server.call("health", json!({}));
     assert!(refused["isError"] == true && text(&refused).contains("own page"), "{refused}");
+    // Never said to be the person's act (review S7).
+    assert!(text(&refused).contains("could not read") && text(&refused).contains("did not close it themselves"), "{refused}");
     let papers = server.call("papers", json!({}));
     assert!(!papers.to_string().contains("Thornbury"), "an unreadable store never opens the health card: {papers}");
     let list = server.call("list_tasks", json!({ "view": "list" }));
