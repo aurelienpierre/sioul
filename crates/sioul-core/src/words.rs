@@ -1089,12 +1089,18 @@ impl Words {
 /// "Brands"): a fake "your mail host" asks for the password that receives
 /// every reset link. Each account's server gives its registered domain
 /// ("imap.host.example" → "host.example"), named by its first label, unless
-/// it is a mail provider millions share (`shared`), a brand already lists it,
-/// or its name is shorter than three letters. A name under six letters is an
+/// it is one of your own domains (a server of yours is you, whose own rule is
+/// `lookalike::claims_own`), a mail provider millions share (`shared`), a
+/// brand already lists it, or its name is shorter than three letters. A name under six letters is an
 /// everyday one: borrowed alone or beside the words of a service only.
 fn mail_hosts(config: &Config, words: &mut Words) {
+    // Your own domains: a host there is you, never another's brand (review of dde0aba0, B4).
+    let own: Vec<String> = crate::lookalike::own_domains(&words.brands.shared, config.accounts.iter().filter_map(|a| a.address.as_deref())).iter().filter_map(|d| crate::trust::organisational(d)).collect();
     for host in config.accounts.iter().filter_map(|a| a.host.as_deref()) {
         let Some(domain) = crate::trust::organisational(host) else { continue };
+        if own.contains(&domain) {
+            continue;
+        }
         let shared = words.brands.shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&domain));
         let name = domain.split('.').next().unwrap_or_default().to_string();
         if shared || name.chars().count() < 3 {

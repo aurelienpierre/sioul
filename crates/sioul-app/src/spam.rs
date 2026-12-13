@@ -112,7 +112,7 @@ pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool
     let known = porch::KnownSenders::load(&config.known_senders_path());
     let senders = porch::Senders::load(&config);
     let judged = porch::judge(new, &config.mail_sources(), None, &known, &senders, jiff::Timestamp::now().as_second());
-    let planned = sioul_core::forged::plan(&account.id, &account.maildir_path(), &folders, &judged);
+    let planned = sioul_core::forged::plan(&account.id, &account.maildir_path(), &folders, &judged, &porch::sent_ids(&config.mail_sources()));
     if planned.is_empty() {
         return 0;
     }

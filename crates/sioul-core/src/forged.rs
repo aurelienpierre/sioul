@@ -27,12 +27,24 @@ use crate::porch::{Lane, Reason, Triaged};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Whether a scan reads a folder of this role: the inbox, Junk, the archive
-/// and your own folders. Never Sent, the drafts or the trash (nothing there
-/// reaches you), Gmail's All Mail (the same messages again), nor the
-/// forged-mail folder itself.
+/// Whether forged mail moves out of a folder of this role: the inbox, the
+/// archive and your own folders. Never Junk: a move out of a provider's spam
+/// folder teaches its filter that the message was wanted (Gmail reads a move
+/// out of Spam as "not spam"; servers that learn from moves do the same), and
+/// what lies there is spam to it already. Never Sent, the drafts or the
+/// trash (nothing there reaches you), Gmail's All Mail (the same messages
+/// again), nor the forged-mail folder itself.
 pub fn scanned(role: Role) -> bool {
-    matches!(role, Role::Inbox | Role::Junk | Role::Archive | Role::Other)
+    matches!(role, Role::Inbox | Role::Archive | Role::Other)
+}
+
+/// Whether `card` answers one of your messages: one of the ids it answers or
+/// cites (In-Reply-To, References) is in your Sent folders (`sent`, bare
+/// ids). A reply to a ticket you wrote, through a brand's help desk, is
+/// mail you asked for; a fake can hardly guess your own message's id.
+pub fn replies_to_yours(card: &crate::card::Card, sent: &std::collections::BTreeSet<String>) -> bool {
+    let own = card.message_id.as_deref().map(crate::mailindex::bare_id);
+    crate::threads::ids_of(card).iter().filter(|id| Some(*id) != own.as_ref()).any(|id| sent.contains(id))
 }
 
 /// The folder forged mail of `account` moves into by itself as it arrives,
@@ -60,12 +72,17 @@ pub struct Planned {
 
 /// What moves into the forged-mail folder of `account`, whose Maildir is
 /// `root` and whose folders, as last listed, are `folders`: each message of
-/// `judged` (as the Porch judges it) in the Forged lane, in a folder a scan
-/// reads (`scanned`).
-pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged]) -> Vec<Planned> {
+/// `judged` (as the Porch judges it) in the Forged lane for a borrowed
+/// identity, in a folder forged mail moves out of (`scanned`). Never a
+/// message whose own domain's check alone failed (DMARC: lists, forwards and
+/// senders' own sending services break it, genuine mail most often), never
+/// mailing-list mail, never a reply to one of your messages (`sent`, bare
+/// ids of your Sent folders: `replies_to_yours`). Those stay where they are,
+/// marked, in the Porch's Forged lane.
+pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], sent: &std::collections::BTreeSet<String>) -> Vec<Planned> {
     judged
         .iter()
-        .filter(|t| t.lane == Lane::Forged)
+        .filter(|t| t.lane == Lane::Forged && !t.card.is_list && !replies_to_yours(&t.card, sent))
         .filter_map(|t| {
             let path = t.card.path.as_deref()?;
             let dir = path.parent()?.parent()?;
@@ -77,11 +94,9 @@ pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged]) 
                 Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
                 _ => None,
             });
-            let (claims, domain) = match borrowed {
-                Some((brand, domain)) => (Some(brand), domain),
-                None => (None, t.card.sender_domain().unwrap_or_default().to_ascii_lowercase()),
-            };
-            Some(Planned { account: account.to_string(), file: path.to_path_buf(), from: folder.name.clone(), claims, domain })
+            // A borrowed identity, not the domain's check alone (review of dde0aba0, B3).
+            let (claims, domain) = borrowed?;
+            Some(Planned { account: account.to_string(), file: path.to_path_buf(), from: folder.name.clone(), claims: Some(claims), domain })
         })
         .collect()
 }
@@ -284,44 +299,53 @@ mod tests {
         assert!(!config.accounts[0].forged_move, "off unless written");
     }
 
-    /// The scan reads the inbox, Junk, the archive and your own folders;
-    /// never Sent, the drafts, the trash, All Mail or the forged-mail folder.
+    /// Forged mail moves out of the inbox, the archive and your own folders;
+    /// never out of Junk (a provider learns a move out of it as "not spam"),
+    /// Sent, the drafts, the trash, All Mail or the forged-mail folder.
     #[test]
     fn what_a_scan_reads() {
-        for role in [Role::Inbox, Role::Junk, Role::Archive, Role::Other] {
+        for role in [Role::Inbox, Role::Archive, Role::Other] {
             assert!(scanned(role), "{role:?}");
         }
-        for role in [Role::Sent, Role::Drafts, Role::Trash, Role::All, Role::Forged] {
+        for role in [Role::Junk, Role::Sent, Role::Drafts, Role::Trash, Role::All, Role::Forged] {
             assert!(!scanned(role), "{role:?}");
         }
     }
 
-    /// What moves: the Forged lane's messages in the folders a scan reads,
-    /// with the identity each borrows, or none for a DMARC failure; a
-    /// message already in the forged-mail folder, in the trash, or in
-    /// another lane stays.
+    /// What moves: a borrowed identity in the inbox, the archive or a folder
+    /// of yours, with the identity it borrows. What stays, marked: a message
+    /// whose domain's check alone failed (DMARC), mailing-list mail, a reply
+    /// to one of your messages, what lies in Junk, the trash or the
+    /// forged-mail folder, and every other lane (review of dde0aba0, B3, S3, S4).
     #[test]
     fn a_scan_plans_the_forged_lane_only() {
         let root = PathBuf::from("/mail/home");
         let listed = listed();
-        let item = |dir: &str, from: &str, lane: Lane, reasons: Vec<Reason>| {
-            let mut card = crate::card::Card::from_bytes(format!("From: {from}\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
-            card.path = Some(root.join(dir).join("cur").join(format!("{}.eml", from.len())));
+        let item = |dir: &str, head: &str, lane: Lane, reasons: Vec<Reason>| {
+            let mut card = crate::card::Card::from_bytes(format!("{head}\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            card.path = Some(root.join(dir).join("cur").join(format!("{}.eml", head.len())));
             Triaged { card, lane, trust: crate::trust::Trust::Verified, code: None, reasons, priority: crate::config::Priority::Average, checks: None, assessment: None }
         };
         let borrowed = || vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }];
         let judged = vec![
-            item("", "Exemple <a@web.example>", Lane::Forged, borrowed()),
-            item(".Junk", "Banque <bank@bank.example>", Lane::Forged, vec![Reason::Forged]),
-            item(".Trash", "Exemple <bb@web.example>", Lane::Forged, borrowed()),
-            item(".Usurpations", "Exemple <ccc@web.example>", Lane::Forged, borrowed()),
-            item("", "Jane <jane@example.org>", Lane::People, vec![]),
-            item(".Club", "Spam <win@lottery.example>", Lane::SetAside, vec![]),
+            item("", "From: Exemple <a@web.example>", Lane::Forged, borrowed()),
+            item(".Club", "From: Exemple <bb@web.example>", Lane::Forged, borrowed()),
+            item("", "From: Banque <bank@bank.example>", Lane::Forged, vec![Reason::Forged]),
+            item("", "From: Exemple <news@list.example>\r\nList-Id: <news.list.example>", Lane::Forged, borrowed()),
+            item("", "From: Exemple Support <help@desk.example>\r\nIn-Reply-To: <ticket-1@me.example>", Lane::Forged, borrowed()),
+            item(".Junk", "From: Exemple <ccc@web.example>", Lane::Forged, borrowed()),
+            item(".Trash", "From: Exemple <dddd@web.example>", Lane::Forged, borrowed()),
+            item(".Usurpations", "From: Exemple <eeeee@web.example>", Lane::Forged, borrowed()),
+            item("", "From: Jane <jane@example.org>", Lane::People, vec![]),
+            item(".Club", "From: Spam <win@lottery.example>", Lane::SetAside, vec![]),
         ];
-        let planned = plan("home", &root, &listed, &judged);
+        let sent: std::collections::BTreeSet<String> = ["ticket-1@me.example".to_string()].into();
+        let planned = plan("home", &root, &listed, &judged, &sent);
         let said: Vec<(&str, Option<&str>, &str)> = planned.iter().map(|p| (p.from.as_str(), p.claims.as_deref(), p.domain.as_str())).collect();
-        assert_eq!(said, vec![("INBOX", Some("Exemple"), "web.example"), ("INBOX.Junk", None, "bank.example")]);
+        assert_eq!(said, vec![("INBOX", Some("Exemple"), "web.example"), ("INBOX.Club", Some("Exemple"), "web.example")]);
         assert!(planned.iter().all(|p| p.account == "home"));
+        // Without the Sent copy, the help desk's reply is a stranger's claim like any other.
+        assert_eq!(plan("home", &root, &listed, &judged, &Default::default()).len(), 3);
     }
 
     /// "It is genuine": the sender's domain joins the identity's domains, or

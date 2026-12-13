@@ -1539,7 +1539,7 @@ pub fn forged_view(triaged: &Triaged, words: &crate::words::Words, in_folder: bo
     let reason = triaged.reasons.iter().find(|r| matches!(r, Reason::Forged | Reason::Impersonation { .. }));
     match reason {
         Some(Reason::Impersonation { brand, domain }) => {
-            let claim = crate::lookalike::claimed(&words.brands, triaged.card.from_name.as_deref(), &triaged.card.subject, triaged.card.sender_domain(), &[]).filter(|c| c.brand == *brand).map(|c| c.claim);
+            let claim = crate::lookalike::claimed(&words.brands, triaged.card.from_name.as_deref(), &triaged.card.subject, triaged.card.sender_domain(), &[], triaged.card.is_list).filter(|c| c.brand == *brand).map(|c| c.claim);
             let read_in = match claim {
                 Some(crate::lookalike::Claim::Subject) => "forged-banner-subject",
                 Some(crate::lookalike::Claim::NameDomain) => "forged-banner-name-domain",

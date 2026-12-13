@@ -1774,7 +1774,7 @@ fn set_aside(card: &Card, ctx: &Context, trust: Trust, sender: Sender, protected
     }
     let borrowed = (!sender.knows)
         .then(|| {
-            lookalike::claimed(&ctx.words().brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), ctx.own_domains)
+            lookalike::claimed(&ctx.words().brands, card.from_name.as_deref(), &card.subject, card.sender_domain(), ctx.own_domains, card.is_list)
                 // A list echoes your own messages under your address: never taken for a claim there.
                 .or_else(|| (!card.is_list).then(|| lookalike::own_address_claimed(card.from_name.as_deref(), card.from_address.as_deref(), ctx.own_addresses)).flatten())
         })
@@ -2178,6 +2178,7 @@ pub fn gather(sources: &[Source], projects: Option<&ProjectStore>, known: &Sende
     }
     cards_made(making);
     yours_by_sent_copy(&mut items, &own_addresses, || sent_ids(sources));
+    replies_are_not_borrowed(&mut items, || sent_ids(sources));
     follow_conversations(&mut items);
     items.sort_by_key(|t| t.card.date.unwrap_or(0));
     items
@@ -2313,6 +2314,7 @@ pub fn judge(paths: &[PathBuf], sources: &[Source], projects: Option<&ProjectSto
         })
         .collect::<Vec<_>>();
     yours_by_sent_copy(&mut judged, &own_addresses, || sent_ids(sources));
+    replies_are_not_borrowed(&mut judged, || sent_ids(sources));
     follow_conversations(&mut judged);
     judged
 }
@@ -2337,6 +2339,28 @@ pub fn yours_by_sent_copy(judged: &mut [Triaged], own: &[String], sent: impl FnO
         let ids = ids.get_or_insert_with(|| sent.take().map(|f| f()).unwrap_or_default());
         if ids.contains(&id) {
             t.reasons.push(Reason::OwnAddress);
+        }
+    }
+}
+
+/// A reply to one of your messages is no borrowed identity (review of
+/// dde0aba0, S3): a brand's help desk answering a ticket you wrote sends from
+/// its platform under the brand's name, and a fake can hardly guess your own
+/// message's id (`forged::replies_to_yours`). Such a message leaves the Forged
+/// lane for the screener, a stranger's as before; a domain that disowns its
+/// message (DMARC) stays forged. `sent` is asked only when a message needs it.
+pub fn replies_are_not_borrowed(judged: &mut [Triaged], sent: impl FnOnce() -> std::collections::BTreeSet<String>) {
+    let mut sent = Some(sent);
+    let mut ids: Option<std::collections::BTreeSet<String>> = None;
+    for t in judged.iter_mut() {
+        let borrowed = t.lane == Lane::Forged && t.trust != Trust::Forged && t.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. }));
+        if !borrowed {
+            continue;
+        }
+        let ids = ids.get_or_insert_with(|| sent.take().map(|f| f()).unwrap_or_default());
+        if crate::forged::replies_to_yours(&t.card, ids) {
+            t.lane = Lane::Screener;
+            t.reasons.retain(|r| !matches!(r, Reason::Impersonation { .. }));
         }
     }
 }
@@ -3239,6 +3263,67 @@ mod tests {
         SenderList::remove_category(&path, "CLOSE FRIENDS").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "# Mine.\ncategory:Famille\n");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The review's cases of dde0aba0 (B4, S3): ordinary mail that names a
+    /// brand or a public body, or your own domain, is not forged. French
+    /// headlines and notes ("Marque : titre"), a mailing list's tag and its
+    /// posters' addresses, a domain no identity lists written as a name, and
+    /// your own domain as your mail host: GitHub's subject naming your
+    /// repository, your host's cPanel notice, your post echoed by a list.
+    #[test]
+    fn the_review_s_ordinary_mail_is_not_forged() {
+        let none = SenderList::default();
+        let senders = Senders::default();
+        let ctx = Context { projects: None, known: &none, senders: &senders, trusted_ids: &[], now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+        let mail = |head: &str, subject: &str| Card::from_bytes(format!("{head}\r\nSubject: {subject}\r\n\r\nBonjour.\r\n").as_bytes()).unwrap();
+        let list = "List-Id: <news.tech.example>\r\nList-Unsubscribe: <mailto:leave@tech.example>\r\n";
+        for (head, subject) in [
+            (format!("{list}From: Tech Hebdo <news@tech.example>"), "Apple : ce qu'il faut retenir de la keynote"),
+            ("From: Le Journal <redaction@journal.example>".to_string(), "Orange : la panne expliquée"),
+            ("From: Le Journal <redaction@journal.example>".to_string(), "Netflix : les nouveautés"),
+            ("From: Le Journal <redaction@journal.example>".to_string(), "Free Mobile : le forfait baisse"),
+            ("From: Cabinet Exemple <compta@cabinet.example>".to_string(), "URSSAF : échéance du 5"),
+            ("From: Cabinet Exemple <compta@cabinet.example>".to_string(), "Impôts : votre acompte"),
+            ("From: Cabinet Exemple <compta@cabinet.example>".to_string(), "CAF : prime de Noël"),
+            ("From: Obligation d'achat <contact@oa-energie.example>".to_string(), "EDF : votre facture"),
+            ("From: Boutique-exemple.com <news@nouveaunom.example>".to_string(), "Les soldes"),
+            ("List-Id: <groupe.groups.example>\r\nFrom: 'jeanne@corp.example' via Groupe <groupe@groups.example>".to_string(), "Réunion de jeudi"),
+        ] {
+            let t = triage(mail(&head, subject), &ctx);
+            assert_ne!(t.lane, Lane::Forged, "{subject} ({head}): {:?}", t.reasons);
+        }
+        // Your own domain as your mail host (B4).
+        let config: crate::config::Config = toml::from_str("[words]\nlanguages = [\"en\"]\ncountries = []\n[[account]]\nid = \"home\"\naddress = \"me@janedoe.example\"\nhost = \"mail.janedoe.example\"\n").unwrap();
+        let words = crate::words::Words::of(&config);
+        let own_domains = vec!["janedoe.example".to_string()];
+        let own_addresses = vec!["me@janedoe.example".to_string()];
+        let mine = Context { words: Some(&*words), own_domains: &own_domains, own_addresses: &own_addresses, ..ctx };
+        let signed = |domain: &str| format!("Authentication-Results: mx.example.net; dkim=pass header.d={domain}; spf=pass smtp.mailfrom={domain}; dmarc=pass header.from={domain}\r\n");
+        for (head, subject) in [
+            (format!("{}From: GitHub <notifications@github.example>", signed("github.example")), "[janedoe/project] Run failed: build"),
+            (format!("{}From: cPanel on janedoe.example <cpanel@server.host.example>", signed("server.host.example")), "[Let's Encrypt SSL] renewed"),
+            ("List-Id: <club.lists.example>\r\nFrom: 'me@janedoe.example' via Club <club@lists.example>".to_string(), "Re: la sortie"),
+        ] {
+            let t = triage(mail(&head, subject), &mine);
+            assert_ne!(t.lane, Lane::Forged, "{subject} ({head}): {:?}", t.reasons);
+        }
+    }
+
+    /// A reply to one of your messages leaves the Forged lane for the
+    /// screener (a help desk answering your ticket under the brand's name);
+    /// without your Sent copy, or forged by its own domain, it stays.
+    #[test]
+    fn a_reply_to_yours_is_no_borrowed_identity() {
+        let borrowed = |id: &str, trust: Trust, reasons: Vec<Reason>| {
+            let card = Card::from_bytes(format!("From: Exemple Support <help@desk.example>\r\nIn-Reply-To: <{id}>\r\nSubject: Re: ma commande\r\n\r\nx\r\n").as_bytes()).unwrap();
+            Triaged { card, lane: Lane::Forged, trust, code: None, reasons, priority: Priority::Average, checks: None, assessment: None }
+        };
+        let claim = || vec![Reason::Impersonation { brand: "Exemple".into(), domain: "desk.example".into() }];
+        let mut items = vec![borrowed("ticket@me.example", Trust::Verified, claim()), borrowed("other@me.example", Trust::Verified, claim()), borrowed("ticket@me.example", Trust::Forged, vec![Reason::Forged])];
+        replies_are_not_borrowed(&mut items, || ["ticket@me.example".to_string()].into());
+        assert_eq!(items.iter().map(|t| t.lane.clone()).collect::<Vec<_>>(), vec![Lane::Screener, Lane::Forged, Lane::Forged]);
+        assert!(!items[0].reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. })));
     }
 
     /// A borrowed identity read in the subject's tag, or one of your own

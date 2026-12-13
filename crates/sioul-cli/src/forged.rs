@@ -90,7 +90,7 @@ fn planned(s: &Session, account: &Account) -> Vec<Planned> {
     let senders = porch::Senders::load(&s.config);
     let now = sioul_core::zone::now().timestamp().as_second();
     let judged = porch::judge(&files, &sources, store.as_ref(), &known, &senders, now);
-    forged::plan(&account.id, &root, &folders, &judged)
+    forged::plan(&account.id, &root, &folders, &judged, &porch::sent_ids(&sources))
 }
 
 /// One planned move in a line: its date, sender, subject, why, and its folder.
