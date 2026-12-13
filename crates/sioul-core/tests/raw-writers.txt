@@ -559,7 +559,6 @@ sioul-core/src/languages.rs	mark_offered	1	crate::filelock::replace(path, text.a
 
 # sioul-core/src/letters.rs: letters' texts and their filing: no item.
 sioul-core/src/letters.rs	save_text	1	crate::files::write(folder.join(format!("{id}.txt")), text)
-sioul-core/src/letters.rs	file_away	1	crate::files::rename(&from, &target)
 sioul-core/src/letters.rs	write	1	crate::files::write_whole(&path, &temporary, doc.to_string())
 # sioul-core/src/letters.rs: a letter's scan moved to its state's and its folder's place, with its source and signature beside it (the letters' folder): no item.
 sioul-core/src/letters.rs	move_file	1	crate::files::rename(from, to)
