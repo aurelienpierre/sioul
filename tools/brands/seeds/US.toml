@@ -6,5 +6,5 @@
 # ZoomInfo writes its notices about the data it holds on a person from a second
 # domain of its own: zoominfo-notifications.com's DMARC record reports to the
 # same reporting account as zoominfo.com's (public DNS, read 13 December 2026).
-# Without it, ZoomInfo's genuine notice was taken for a borrowed name.
+# Without it, ZoomInfo's genuine notices would be taken for a borrowed name.
 "ZoomInfo" = ["zoominfo.com", "zoominfo-notifications.com"]

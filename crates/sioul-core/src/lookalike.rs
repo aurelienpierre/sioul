@@ -615,8 +615,8 @@ mod tests {
 
     /// A brand's own top-level domain is the brand's: mail from a name under
     /// ".leclerc" is Leclerc's own. The first list generated for the brand
-    /// data dropped such domains, and one genuine retailer's message was
-    /// taken for a borrowed name (13 December 2026, measured on real mail).
+    /// data dropped such domains, and a retailer's genuine mail from its own
+    /// top-level domain was taken for a borrowed name (13 December 2026).
     #[test]
     fn a_brand_top_level_domain_is_the_brand_s() {
         for from in ["serviceclients.leclerc", "news.e.leclerc", "leclerc.fr"] {
@@ -649,7 +649,7 @@ mod tests {
     }
 
     /// The false positives the review found, with the brand data merged in
-    /// (review of dde0aba0, S3; measured on real mail 13 December 2026):
+    /// (review of dde0aba0, S3; brand data of 13 December 2026):
     /// none comes back with the larger list. A brand's other domain written
     /// as its name, a headline's "Brand : topic", a later mention, a name
     /// that claims no one; and ZoomInfo's notice from its second domain,
