@@ -272,7 +272,6 @@ pub fn falls_in(list: &[ForYou], changes: &BTreeMap<String, String>, start: i64,
 /// time for you stays kept (KT9). "" when they fall in none. `start` and
 /// `end` are a form's ("2026-12-12T18:30"), on `own`'s clock; the time for
 /// you is said on `zone`'s, the one shown.
-#[allow(clippy::too_many_arguments)]
 pub fn falls_line(list: &[ForYou], changes: &BTreeMap<String, String>, start: &str, end: &str, own: &TimeZone, zone: &TimeZone, tr: &crate::i18n::Translator) -> String {
     let read = |wall: &str| wall.trim().parse::<jiff::civil::DateTime>().ok().filter(|_| wall.trim().len() > 10).and_then(|w| w.to_zoned(own.clone()).ok()).map(|z| z.timestamp().as_second());
     let (Some(from), Some(until)) = (read(start), read(end)) else { return String::new() };

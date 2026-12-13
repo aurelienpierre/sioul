@@ -5059,8 +5059,7 @@ fn an_agent_reads_and_keeps_times_for_you() {
         assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
     }
     // The list after each act, pure.
-    let given = |pairs: Given| pairs;
-    let added = for_you_after(&[], "add", &given(Given { start: Some("18:00".into()), end: Some("19:30".into()), name: Some("Music".into()), days: Some(vec!["monday".into(), "friday".into()]), opening: Some(true), open: Some("sioul:note/music.md".into()), ..Given::default() })).unwrap();
+    let added = for_you_after(&[], "add", &Given { start: Some("18:00".into()), end: Some("19:30".into()), name: Some("Music".into()), days: Some(vec!["monday".into(), "friday".into()]), opening: Some(true), open: Some("sioul:note/music.md".into()), ..Given::default() }).unwrap();
     assert_eq!(added.len(), 1);
     assert_eq!((added[0].name.as_str(), added[0].days, added[0].before, added[0].opening, added[0].open.as_str()), ("Music", [true, false, false, false, true, false, false], true, true, "sioul:note/music.md"));
     let list = vec![ForYou { id: "m".into(), ..added[0].clone() }];

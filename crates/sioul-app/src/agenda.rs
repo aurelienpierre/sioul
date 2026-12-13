@@ -346,6 +346,8 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     } else {
         String::new()
     };
+    // An invitation whose hours fall in a time for you (said before its answer goes into the card).
+    let for_you_said = for_you_line(&o, &own_answer, &zone);
     let mut card = serde_json::json!({
         "id": item.as_ref().map(|i| i.id.clone()).unwrap_or_default(),
         "key": o.key,
@@ -406,7 +408,7 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
     // whose hours fall in one, said once on its card (nothing answered by itself).
     card["for_you"] = serde_json::json!(o.for_you);
-    card["for_you_line"] = serde_json::json!(for_you_line(&o, &own_answer, &zone));
+    card["for_you_line"] = serde_json::json!(for_you_said);
     json(&card)
 }
 

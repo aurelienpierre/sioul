@@ -335,6 +335,7 @@ impl Single {
             closing: false,
             mirrors,
             shares: vec![share],
+            for_you: None,
         }
     }
 
