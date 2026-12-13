@@ -129,7 +129,9 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
         let budgets: Vec<String> = ledger.iter().flat_map(|l| l.budgets.iter()).filter(|b| sioul_core::budget::person_of(b).as_deref() == Some(person.id.as_str()) && consent.allows_projects(consent.budget_projects(&b.id).iter().map(String::as_str))).map(|b| b.id.clone()).collect();
         let sites: Vec<String> = persons::sites_for(&loaded.local, &person.id).iter().map(|id| links::site_uri(id)).collect();
         lines.push(format!("{} ({relation})  <{}>", person.name, persons::uri(&person.id)));
-        out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites }));
+        // Every field of theirs (`profile`'s `fields`): their date of birth, household, cards…, a card kept from agents left out.
+        let fields = super::profile::person_record(&consent, &store, person).0;
+        out.push(json!({ "uri": persons::uri(&person.id), "name": person.name, "relation": relation, "papers": papers, "letters": letters_for, "agendas": places, "budgets": budgets, "sites": sites, "fields": fields }));
     }
     if out.is_empty() && closed == 0 {
         lines.push("No one of the person's household is kept in Sioul yet.".into());

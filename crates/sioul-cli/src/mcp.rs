@@ -43,6 +43,8 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+// contacts: every field of a contact card, read and written, as the window writes a card.
+mod contacts;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).
 mod fields;
 pub(crate) mod docs;
