@@ -467,7 +467,7 @@ fn a_child_s_task_says_who_takes_it() {
     let path = home.root.join(format!("config/sioul/{}.toml", list.id));
     let config = format!("{}\n[agenda.calendars.\"local/{}\"]\nwhose = \"child\"\nname = \"Tilda\"\nperson = \"p-tilda\"\nparent = \"Sam\"\nparent_address = \"sam.parent@example.net\"\n", std::fs::read_to_string(&home.config).unwrap(), list.id);
     std::fs::write(&path, config).unwrap();
-    sioul_core::agenda::own_addresses_here(Some(&["jane@example.org"]));
+    sioul_core::agenda::own_addresses_here(Some(&["jane@example.org"][..]));
     let mut server = super::super::protocol::Server::new(&path, "en");
     let added = call(&mut server, "add_task", json!({ "title": "Zz fields, the school trip form", "list": format!("local/{}", list.id) }));
     assert_eq!(added["isError"], false, "{added}");
