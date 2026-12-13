@@ -237,6 +237,8 @@ Fetching changes nothing on the server: no message is marked read by being fetch
 | Each site you pin | a request for its own icon | about once a week |
 | The address of each calendar you subscribe to; for France's ready-made holidays, Etalab's files (on GitHub Pages) and the Ministry of Education's open data (on Opendatasoft); for the United Kingdom's, GOV.UK | a request for the calendar's file, with nothing of yours | once you subscribe to it (Agenda ⚙): then when Sioul opens and every three hours on a computer, a few times a day on a phone; a calendar of holidays once a day |
 | The server a contact's card names for its photo | a request for the picture, with nothing of yours | only when you press **Load the photo** on that card, once |
+| Gravatar | the SHA-256 hash of a sender's address | once a week at most for each sender, while a list of mail shows it; never for spam, forged or hostile mail, nor Junk or Trash ([Mail](mail.md)) |
+| A sender's company's site; when it gives none, the site its home leads to, then for a verified sender the site its message's links point to most | a request for its icon, with nothing of your mail | once a week at most for each site, on the same terms |
 | Anthropic | the subject and the first 4,000 characters of the text of each message in an address you protect, codes and account numbers masked | only with **Let the AI read it first**, and your own key |
 | The AI agent you connect, and its provider | what it reads | only if you connect one ([Using an AI agent](ai-agent.md)) |
 | GitHub, through its extension | your token; searches for your issues and pull requests | only if you enable the GitHub extension |
@@ -244,7 +246,7 @@ Fetching changes nothing on the server: no message is marked read by being fetch
 | Your Nextcloud (Murena's included) | the sharing folder's sealed files; to join through its sign-in, the questions of its login flow, then the app password it gave, given back when you cancel or stop sharing | only if Sioul keeps that folder in step itself, or fetches it from there as a backup; when you choose **Sign in to Murena** or **Sign in to another Nextcloud** |
 | ClamAV's update servers | a request for virus signatures | once a day, only when your system keeps none of its own |
 
-Sioul has no analytics, no advertising, no crash reports and no update checks.
+Sioul has no analytics, no advertising and no update checks, and sends no crash reports: the report it leaves on your device when it stops on an error goes nowhere unless you copy it yourself.
 
 ## What Sioul cannot protect {#what-sioul-cannot-protect}
 
@@ -457,6 +459,6 @@ Each column is a whole set of tools: Thunderbird with Firefox and its password m
 - **Files**: Sioul's folders 0700, made or narrowed so as Sioul starts, and its sensitive files 0600, on Linux and macOS.
 - **AI agents**: MCP over standard input and output only, so no network port is opened. Codes, sign-in links, IBANs (mod 97), card numbers (Luhn) and French social security numbers are masked; mail and notes come framed as data; each call is logged by its addresses and length, never its words. More: [Using an AI agent](ai-agent.md#for-technical-readers).
 - **The shield's AI**: Claude Haiku 4.5 through Anthropic's API, with your key from the keyring; the subject and the first 4,000 characters of each message to that address, with the agents' masks; no redirect followed, so that the key goes to Anthropic alone.
-- **No telemetry**: no analytics, crash-report or update-check code exists. The only network destinations in the code are those of the table above.
+- **No telemetry**: no analytics or update-check code exists, and no code sends a crash report (the crash log stays on the device: [Technical details](../dev/crash-log.md)). The only network destinations in the code are those of the table above.
 - **As tested**: the antivirus on Windows (AMSI, the attachment service, the Security Center) follows Microsoft's documentation, its decisions tested on every system, and is built by the project's automatic builds, but has not yet run on Windows; the OpenPGP security key is tested against a software card, and was tried with a real key, a YubiKey 5, on Linux on 8 October 2026 (set up, renewed through GnuPG, signing and encrypting at Send, opening encrypted mail); on Android, by NFC and USB-C, it is tested against an emulated card only; security keys in sites are not yet tried with a real key; Google's sign-in is tried against stand-ins of Google only.
 - **The code** is free software, under the GPL-3.0-or-later licence, so that all of this can be checked: [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). The Android package is signed with Sioul's own key; the Windows installer is not signed yet, and the macOS image is not notarised yet.

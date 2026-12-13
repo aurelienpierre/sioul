@@ -5,7 +5,7 @@ description: Sioul's privacy policy - Sioul runs on your device and has no serve
 
 # Privacy policy
 
-*Last updated on 27 November 2026 (2026-11-27).*
+*Last updated on 14 December 2026 (2026-12-14).*
 
 Sioul is a free and open-source application for phones, tablets and computers, published by Aurélien Pierre under the GPL-3.0-or-later licence. This policy says what Sioul does with your data, and in particular with the data it receives from Google when you sign in with a Google account, and from Microsoft when you sign in with a Microsoft account for your mail.
 
@@ -138,6 +138,7 @@ Sioul reads and keeps your mail, calendars, contacts, tasks, notes, budgets, pap
 - **An event's place**: when you press **Map** on an event whose place has no point of its own and was never looked up, the same geocoders receive that place, once; while **Suggest addresses as you type** is on (the Agenda's ⚙), the Base Adresse Nationale (France) or Photon (komoot) receives what you type in an event's place, three characters at least, never its title; **Directions** gives the place to the maps app or page it opens.
 - **Calendars you subscribe to by their address**, such as a school's timetable: each calendar's address receives a request for its file, with nothing of yours, when Sioul opens and every few hours; France's ready-made holidays come from Etalab's files (on GitHub Pages) and the Ministry of Education's open data (on Opendatasoft), the United Kingdom's from GOV.UK, once a day.
 - **A contact's photo** that their card names on the web: the server that holds it receives one request, only when you press **Load the photo** on that card.
+- **Pictures beside your mail's senders**: Gravatar receives the SHA-256 hash of a sender's address, which it matches against the addresses its own users registered; the sender's company's site receives a request for its icon (for an address at a provider millions share, such as Gmail, only the provider's own mail); when that site gives none, the site its home leads to, then, for a verified sender, the site the message's links point to most, never a link shortener, a tracker or a social network. Once a week for each site at most, and nothing of your mail goes with the request. Never for spam, forged or hostile mail, nor anything in Junk or Trash; over a metered network, only if you allow it.
 - **Your guests, and those you share with**: an invitation to a meeting you organise (its title, times, place, notes and who else is invited), then its changes, goes to its guests from your drafts, which you send, or from your calendar's server when it schedules meetings itself; an agenda or an availability you share goes, through your calendar server or Google, to those you share it with (of an availability, your busy times alone), and your working hours to a Nextcloud while **Send my working hours** is on.
 - **Finding someone's encryption key**, when you ask: their domain's Web Key Directory, then keys.openpgp.org, receive the address you write to.
 - **Your security key's public key**, when you ask: **Look for it** and **Look for a newer version** ask the address written on the key, the key directory of your addresses' domain (which receives your address), then keys.openpgp.org (your key's fingerprint); **Send it to keys.openpgp.org** gives keys.openpgp.org your public key, and it then mails each address the key names a link to confirm.
@@ -157,7 +158,7 @@ On a phone, if you make Sioul Android's caller ID & spam app, Android shows it e
 
 The complete list, with when each happens: [Privacy and security](guide/privacy-security.md#what-leaves-your-computer-and-when).
 
-Sioul has no analytics, no advertising, no tracking, and no crash reports.
+Sioul has no analytics, no advertising and no tracking, and sends no crash reports: when it stops on an error, it leaves a report on your device, cleared of messages, addresses and names, which goes nowhere unless you copy it yourself.
 
 ## Security
 
