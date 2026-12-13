@@ -70,8 +70,8 @@ msgstr "**Signets** est parmi les lieux, après Sites."
 
 #. item
 #: docs/guide/bookmarks.md:25
-msgid "On the left, your **folders**; **Every bookmark** shows them all. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty)."
-msgstr "À gauche, vos **dossiers** ; **Tous les signets** les montre tous. **Nouveau dossier…**, **Renommer le dossier…**, **Retirer le dossier** (seulement quand il est vide)."
+msgid "On the left, your **folders**, as the Letters page shows its own; **Every bookmark** shows them all. Each line says how many bookmarks it holds, its folders' included. The folder chosen is the one Sioul opens on next time, or **Every bookmark** if it is gone. **New folder…**, **Rename the folder…**, **Remove the folder** (only when it is empty)."
+msgstr "À gauche, vos **dossiers**, comme la page Courrier montre les siens ; **Tous les signets** les montre tous. Chaque ligne dit combien de signets elle contient, ceux de ses dossiers compris. Le dossier choisi est celui sur lequel Sioul rouvre la fois suivante, ou **Tous les signets** s’il n’existe plus. **Nouveau dossier…**, **Renommer le dossier…**, **Retirer le dossier** (seulement quand il est vide)."
 
 #. item
 #: docs/guide/bookmarks.md:26

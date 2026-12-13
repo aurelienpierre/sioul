@@ -129,6 +129,9 @@ fn main() {
         "qml/FocusWindow.qml",
         "qml/NotesPage.qml",
         "qml/NoteOutline.qml",
+        // The folder tree: its lines (Notes, Bookmarks, Letters) and the sidebar (Bookmarks, Letters).
+        "qml/FolderNodes.qml",
+        "qml/FolderTree.qml",
         "qml/Theme.qml",
         "qml/FieldMenu.qml",
         "qml/EditingShortcut.qml",

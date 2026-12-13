@@ -334,6 +334,21 @@ Item {
             verify(!rows().some(r => r.startsWith("folder:Admin/")), "folded")
         }
 
+        // A folder unfolded (FolderNodes.qml, the tree the Bookmarks and Letters sidebars
+        // share): its own folders first, then its notes, by title, under it; folded again, they go.
+        function test_a_folder_unfolds_its_folders_then_its_notes() {
+            page.unfold("Admin")
+            tryVerify(() => rows().indexOf("folder:Admin/scans") >= 0, 1000, rows().join())
+            const at = rows().indexOf("folder:Admin")
+            compare(rows().slice(at, at + 4), ["folder:Admin", "folder:Admin/scans", "note:Admin/Budget.ods", "note:Admin/Income tax 2026.md"])
+            compare(rows()[at + 4], "folder:Empty folder")
+            page.unfold("Admin/scans")
+            tryVerify(() => rows().indexOf("note:Admin/scans/Boiler.png") === at + 2, 1000, rows().join())
+            const folder = named(page, "noteList").model.find(r => r.type === "folder" && r.path === "Admin")
+            page.toggleFolder(folder)
+            tryVerify(() => !rows().some(r => r.startsWith("folder:Admin/") || r.startsWith("note:Admin/")), 1000, rows().join())
+        }
+
         // Last changed: one list, newest first, under quiet headings; Created: what is not known last.
         function test_the_dated_lists_under_their_headings() {
             choose("noteShow", 1)

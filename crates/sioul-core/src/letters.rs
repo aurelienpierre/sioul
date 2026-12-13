@@ -682,7 +682,7 @@ impl Letters {
     }
 
     /// Its state set, and its scan moved to `<state>/<folder>/<year>/` in the
-    /// letters' folder (`folder` "" for none, "CPAM" or "Health/CPAM": the
+    /// letters' folder (`folder` "" for none, "Bank" or "Health/Insurer": the
     /// person's own folders): moved, never copied, so that no copy stays
     /// behind (a copy across disks is removed once whole). A scan filed
     /// already keeps its name; one from the inbox is named by its day,
@@ -760,6 +760,19 @@ impl Letters {
     /// any state's folder (made in the window or by hand), and those the
     /// letters are in; years are not folders of theirs.
     pub fn folders(&self) -> Vec<String> {
+        let mut out = std::collections::BTreeSet::new();
+        for state in State::ALL {
+            out.extend(self.folders_in(state));
+        }
+        out.into_iter().collect()
+    }
+
+    /// The person's own folders inside one state's folder, each as `a/b`,
+    /// sorted: those on disk under `<state>/` (made in the window, or in a
+    /// file manager), four levels deep at most, and those its letters are
+    /// in; years and hidden folders are not folders of theirs. The Letters
+    /// page's tree shows them under the state (FolderTree.qml).
+    pub fn folders_in(&self, state: State) -> Vec<String> {
         fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut std::collections::BTreeSet<String>) {
             if depth == 0 {
                 return;
@@ -776,10 +789,8 @@ impl Letters {
             }
         }
         let mut out = std::collections::BTreeSet::new();
-        for state in State::ALL {
-            walk(&self.docs.folder.join(state.id()), "", 4, &mut out);
-        }
-        out.extend(self.list.iter().map(|l| self.folder_of(l)).filter(|f| !f.is_empty()));
+        walk(&self.docs.folder.join(state.id()), "", 4, &mut out);
+        out.extend(self.list.iter().filter(|l| l.state == state).map(|l| self.folder_of(l)).filter(|f| !f.is_empty()));
         out.into_iter().collect()
     }
 
@@ -920,7 +931,7 @@ fn state_in_file(file: &str) -> Option<State> {
     file.split('/').filter(|p| !p.is_empty()).take(2).find_map(State::of)
 }
 
-/// A folder of the person's own, as given ("CPAM", "Health / CPAM"):
+/// A folder of the person's own, as given ("Bank", "Health / Insurer"):
 /// its parts trimmed, joined by `/`; refused when a part climbs out (".."),
 /// is hidden, is a year, or holds what a file name cannot.
 pub fn folder_path(text: &str) -> Result<String, String> {
@@ -1182,6 +1193,39 @@ mod tests {
         let mut linked = Letter { id: "l".into(), file: "/elsewhere/x.pdf".into(), linked: true, ..Letter::default() };
         letters.file_into(&mut linked, State::Sent, "Bank").unwrap();
         assert_eq!((linked.file.as_str(), linked.state), ("/elsewhere/x.pdf", State::Sent));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The folders of each state, as the Letters page's tree shows them under
+    /// it: those made on disk under that state's folder alone (in the window
+    /// or in a file manager, nested too), and those its letters are in; a
+    /// folder of another state, a year, a hidden folder or a file are not
+    /// among them; `folders` is every state's, together.
+    #[test]
+    fn each_state_has_its_own_folders() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("letters/inbox")).unwrap();
+        std::fs::write(root.join("letters/inbox/scan.pdf"), b"%PDF-1").unwrap();
+        let letters = Letters::load(&root).unwrap();
+        assert_eq!(letters.make_folder(State::Received, "Bank").unwrap(), "Bank");
+        // Made in a file manager: nested, with a year, a hidden folder and a file beside.
+        std::fs::create_dir_all(root.join("letters/received/Health/Insurer/2026")).unwrap();
+        std::fs::create_dir_all(root.join("letters/received/.sync")).unwrap();
+        std::fs::write(root.join("letters/received/notes.txt"), "not a folder").unwrap();
+        std::fs::create_dir_all(root.join("letters/sent/2025")).unwrap();
+        let mut letter = Letter { id: "s1".into(), file: "letters/inbox/scan.pdf".into(), received: Some(day("2026-05-06")), status: "done".into(), ..Letter::default() };
+        letter.reading.sender = "Town Hall".into();
+        letters.file_into(&mut letter, State::Sent, "Civic/Town Hall").unwrap();
+        let mut with = letters.clone();
+        with.list.push(letter);
+        assert_eq!(with.folders_in(State::Received), ["Bank", "Health", "Health/Insurer"]);
+        assert_eq!(with.folders_in(State::Sent), ["Civic", "Civic/Town Hall"]);
+        assert!(with.folders_in(State::Draft).is_empty());
+        assert_eq!(with.folders(), ["Bank", "Civic", "Civic/Town Hall", "Health", "Health/Insurer"]);
+        // Removed in a file manager: gone from its state's folders.
+        std::fs::remove_dir_all(root.join("letters/received/Health")).unwrap();
+        assert_eq!(with.folders_in(State::Received), ["Bank"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

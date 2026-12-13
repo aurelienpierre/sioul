@@ -3,7 +3,9 @@
 
 // Bookmarks (« Signets », docs/bookmarks.md), on a computer: knowledge about
 // the world the person keeps, web pages and files. Calm first: the folders
-// on the left, the bookmarks of the folder chosen on the right, newest
+// on the left (FolderTree.qml, as Letters has them: each with how many it
+// holds, the one chosen kept on this device), the bookmarks of the folder
+// chosen on the right, newest
 // change first, each row its title, its host or file name, its categories
 // and one line of its last capture. Nothing stale, no count in red. Add
 // (＋): a web address or a file, two lines saying what goes here and what
@@ -26,8 +28,8 @@ Item {
     required property var window
 
     property var shown: ({ store: "wait", problem: "", folders: [], bookmarks: [], categories: [], unread: 0 })
-    // The folder chosen ("" for every bookmark), the words and category filtering.
-    property string folder: ""
+    // The folder chosen in the tree ("" for every bookmark), the words and category filtering.
+    readonly property string folder: folderTree.selected
     property string words: ""
     property string category: ""
     // The bookmark whose page is open in Sioul's view; null for the list.
@@ -126,37 +128,25 @@ Item {
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
 
-        // The folders.
-        ColumnLayout {
+        // The folders (FolderTree.qml, as Letters has them): every bookmark first, then
+        // each folder with how many it holds; the folder chosen is kept on this device.
+        FolderTree {
+            id: folderTree
+
+            objectName: "bookmarkFolders"
             Layout.preferredWidth: 220
             Layout.fillHeight: true
-            spacing: 4
+            sioul: page.sioul
+            theme: page.theme
+            title: page.sioul.text("bookmarks-folders")
+            all: page.sioul.text("bookmarks-all")
+            allIcon: "bookmarks-organize"
+            folders: page.shown.folders
+            items: page.shown.bookmarks
+            folderOf: b => b.folder
+            keptAs: "bookmarks-folder"
+            ready: page.shown.store === "open"
 
-            Label {
-                text: page.sioul.text("bookmarks-folders")
-                font.weight: Font.DemiBold
-                color: page.theme.muted
-            }
-            ListView {
-                id: folderList
-
-                objectName: "bookmarkFolders"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: [""].concat(page.shown.folders)
-                delegate: ItemDelegate {
-                    id: folderRow
-
-                    required property string modelData
-
-                    width: folderList.width
-                    leftPadding: 8 + 14 * (folderRow.modelData === "" ? 0 : folderRow.modelData.split("/").length - 1)
-                    highlighted: page.folder === folderRow.modelData
-                    text: folderRow.modelData === "" ? page.sioul.text("bookmarks-all") : page.theme.plain(folderRow.modelData.substring(folderRow.modelData.lastIndexOf("/") + 1))
-                    onClicked: page.folder = folderRow.modelData
-                }
-            }
             Button {
                 enabled: page.shown.store === "open"
                 text: page.sioul.text("bookmarks-folder-new")
@@ -177,7 +167,7 @@ Item {
                     page.call("folder", { action: "remove", path: page.folder, to: "", with: false }, problem => {
                         page.line = problem
                         if (problem === "")
-                            page.folder = ""
+                            folderTree.choose("")
                         page.reload()
                     })
                 }
@@ -559,7 +549,7 @@ Item {
             page.call("folder", { action: action, path: action === "rename" ? folderAsk.from : to, to: to, with: false }, problem => {
                 page.line = problem
                 if (problem === "" && action === "rename")
-                    page.folder = to
+                    folderTree.choose(to)
                 page.reload()
             })
             folderAsk.close()
