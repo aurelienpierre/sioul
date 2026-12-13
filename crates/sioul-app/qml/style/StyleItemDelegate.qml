@@ -12,10 +12,19 @@
 // the keyboard, and a screen reader never heard a row (accessibility pass 1,
 // December 2026). Here Tab reaches each row (Qt.TabFocus: a click still
 // leaves the focus where it was, as Qt's rows do, so that a combo box's list
-// keeps its own); in a ListView, Up and Down go to the row above or below,
-// the view following it (its `currentIndex`, which Qt moves on those keys);
-// Space activates the row (`clicked`), as every button. Enter and the menu
-// key stay the page's (`Keys.onReturnPressed` on its rows).
+// keeps its own). Up and Down go to the row above or below, Home and End to
+// the first and the last, Page Up and Page Down a screen up or down, never
+// round from the last to the first, never to a row hidden (a message folded
+// in its conversation) or disabled, and the focus follows: in a ListView by
+// its `currentIndex`, the view keeping the row in view; elsewhere (the
+// Porch's sections, what is coming, rows laid by a Repeater inside a list's
+// days) among the rows shown in the nearest Flickable around, the row's own
+// buttons skipped (the recheck of 11 December 2026: on the Porch, Down
+// stopped on a row's first button and went nowhere; on the Agenda the list
+// took the key and lost the focus). At either end the focus stays where it
+// is, so that the page never takes the key and loses it. Space activates the
+// row (`clicked`), as every button. Enter and the menu key stay the page's
+// (`Keys.onReturnPressed` on its rows).
 
 import QtQuick
 import QtQuick.Controls.impl
@@ -24,8 +33,11 @@ import QtQuick.Templates as T
 T.ItemDelegate {
     id: control
 
-    // The ListView the row is a row of; null in a Repeater, a Column or a popup's list.
-    readonly property var listedIn: control.ListView.view
+    // Sioul's row: what Up and Down move among (`rowsIn`).
+    readonly property bool keyedRow: true
+    // The ListView the row is a row of: its delegate's own root only; null in a
+    // Repeater, a column, or a row laid inside a delegate (the Agenda's days).
+    readonly property var listedIn: control.ListView.view && control.parent === control.ListView.view.contentItem ? control.ListView.view : null
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
@@ -52,28 +64,129 @@ T.ItemDelegate {
         if (at >= 0)
             view.currentIndex = at
     }
-    // Up and Down moved the list's current row while a row held the focus: the focus follows it.
-    // Rows outside a ListView (a column of rows: what is coming, the Porch) move
-    // by Up and Down too: to the row before or after in the focus chain, never
-    // to a control that is not a row, never round from the last to the first;
-    // at either end the focus stays where it is, so the page cannot take the
-    // key and lose it. In a ListView, the view moves them.
-    Keys.onUpPressed: event => control.stepRow(event, false)
-    Keys.onDownPressed: event => control.stepRow(event, true)
+    // The keys that move between rows, with no modifier (the keypad's arrows included).
+    Keys.onUpPressed: event => control.moveTo(event, "previous")
+    Keys.onDownPressed: event => control.moveTo(event, "next")
+    Keys.onPressed: event => {
+        const to = ({ [Qt.Key_Home]: "first", [Qt.Key_End]: "last", [Qt.Key_PageUp]: "pageUp", [Qt.Key_PageDown]: "pageDown" })[event.key]
+        if (to !== undefined)
+            control.moveTo(event, to)
+    }
 
-    function stepRow(event, forward) {
-        if (control.listedIn) {
+    // The focus to the row `to` names ("previous", "next", "first", "last",
+    // "pageUp", "pageDown"); none there, it stays. A key with a modifier, a key
+    // a field or a button inside the row left (a reply's box under a Porch row),
+    // and a list laid sideways are not the row's.
+    function moveTo(event, to) {
+        const sideways = control.listedIn !== null && control.listedIn.orientation !== ListView.Vertical
+        if ((event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier || control.Window.activeFocusItem !== control || sideways) {
             event.accepted = false
             return
         }
-        const next = control.nextItemInFocusChain(forward)
-        if (next && next !== control && next.listedIn !== undefined && next.visible) {
-            const at = next.mapToItem(null, 0, 0).y
-            const here = control.mapToItem(null, 0, 0).y
-            if (forward ? at > here : at < here)
-                next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
-        }
         event.accepted = true
+        const next = control.listedIn ? control.inList(control.listedIn, to) : control.inColumn(to)
+        if (next !== null && next !== control)
+            next.forceActiveFocus(to === "previous" || to === "first" || to === "pageUp" ? Qt.BacktabFocusReason : Qt.TabFocusReason)
+    }
+
+    // A row one can go to: shown, enabled, taking the focus.
+    function reachable(row) {
+        return row !== null && row.visible && row.enabled && row.height > 0
+    }
+
+    // In a ListView: by index, from this row's, the view making a row not made yet.
+    function inList(view, to) {
+        let here = view.indexAt(control.x + control.width / 2, control.y + control.height / 2)
+        if (here < 0)
+            here = view.currentIndex
+        const count = view.count
+        if (here < 0 || count === 0)
+            return null
+        const back = to === "previous" || to === "first" || to === "pageUp"
+        const step = back ? -1 : 1
+        const from = to === "first" ? 0 : to === "last" ? count - 1 : here + step
+        const along = to === "first" || to === "last" ? -step : step
+        // The room a page covers: the view's height, less this row's.
+        let room = view.height - control.height
+        let found = -1
+        for (let i = from; i >= 0 && i < count && i !== here; i += along) {
+            let row = view.itemAtIndex(i)
+            if (row === null) {
+                view.currentIndex = i
+                row = view.currentItem
+            }
+            if (!control.reachable(row))
+                continue
+            found = i
+            if (to !== "pageUp" && to !== "pageDown")
+                break
+            room -= row.height + view.spacing
+            if (room <= 0)
+                break
+        }
+        if (found < 0) {
+            view.currentIndex = here
+            return null
+        }
+        view.currentIndex = found
+        return view.itemAtIndex(found)
+    }
+
+    // Whether an item is a Flickable (a ScrollView's, a ListView): a list of its own.
+    function scrolls(item) {
+        return typeof item.contentY === "number" && typeof item.flick === "function" && !!item.contentItem
+    }
+
+    // Elsewhere: the rows shown in the nearest Flickable around this one (a
+    // ScrollView's, a list of days), else in the window, beside it (each
+    // overlapping its width: a column of rows, not the one beside), by where
+    // they are.
+    function inColumn(to) {
+        let found = control.parent
+        while (found !== null && !control.scrolls(found))
+            found = found.parent
+        const scope = found as Flickable
+        let root = scope !== null ? scope.contentItem : control.parent
+        while (scope === null && root.parent !== null)
+            root = root.parent
+        const here = control.mapToItem(root, 0, 0)
+        const beside = control.rowsIn(root, []).filter(row => row !== control).map(row => ({ row: row, at: row.mapToItem(root, 0, 0) }))
+            .filter(r => r.at.x < here.x + control.width && r.at.x + r.row.width > here.x)
+        const below = beside.filter(r => r.at.y > here.y + 0.5).sort((a, b) => a.at.y - b.at.y)
+        const above = beside.filter(r => r.at.y < here.y - 0.5).sort((a, b) => b.at.y - a.at.y)
+        const page = Math.max(control.height, (scope !== null ? scope.height : root.height) - control.height)
+        let target = null
+        if (to === "next")
+            target = below[0]
+        else if (to === "previous")
+            target = above[0]
+        else if (to === "last")
+            target = below[below.length - 1]
+        else if (to === "first")
+            target = above[above.length - 1]
+        else if (to === "pageDown")
+            target = below.filter(r => r.at.y - here.y <= page).pop() || below[0]
+        else if (to === "pageUp")
+            target = above.filter(r => here.y - r.at.y <= page).pop() || above[0]
+        return target ? target.row : null
+    }
+
+    // Sioul's rows that can take the focus under `item`, a row's own content and
+    // the lists inside it (another Flickable's rows) left out.
+    function rowsIn(item, into) {
+        const kids = item.children
+        for (let i = 0; i < kids.length; i++) {
+            const kid = kids[i]
+            if (!kid.visible || control.scrolls(kid))
+                continue
+            if (kid.keyedRow === true) {
+                if (control.reachable(kid) && (kid.focusPolicy & Qt.TabFocus))
+                    into.push(kid)
+                continue
+            }
+            control.rowsIn(kid, into)
+        }
+        return into
     }
 
     ListView.onIsCurrentItemChanged: {

@@ -13,6 +13,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "style"
 
 ColumnLayout {
     id: section
@@ -60,8 +61,10 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 2
 
-        // The title folds and unfolds it; the chevron says which.
-        ItemDelegate {
+        // The title folds and unfolds it (a click, Space); the chevron says which.
+        // A row of Sioul's (StyleItemDelegate.qml): Up and Down reach it from
+        // the rows around, as the window's own rows.
+        StyleItemDelegate {
             id: header
 
             objectName: "sectionHeader"

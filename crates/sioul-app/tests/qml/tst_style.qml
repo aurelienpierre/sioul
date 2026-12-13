@@ -310,9 +310,151 @@ Item {
         }
     }
 
+    // A Porch's column in a scrolled page: a section's header and its "?", then
+    // rows each holding two buttons of their own; one row hidden, one disabled.
+    // Every row and the header 40 points high, so that a page of the view (200
+    // points) holds four rows below the one with the focus.
+    Flickable {
+        id: porchLike
+
+        x: 700
+        width: 300
+        height: 200
+        contentHeight: porchColumn.height
+        clip: true
+
+        Column {
+            id: porchColumn
+
+            width: 300
+
+            Row {
+                StyleItemDelegate {
+                    objectName: "porchHeader"
+                    width: 260
+                    height: 40
+                    text: "From people you know"
+                }
+                Basic.Button {
+                    objectName: "porchHelp"
+                    width: 40
+                    height: 40
+                    text: "?"
+                }
+            }
+            Repeater {
+                model: 8
+
+                StyleItemDelegate {
+                    id: porchRow
+
+                    required property int index
+
+                    objectName: "porchRow" + porchRow.index
+                    visible: porchRow.index !== 3
+                    enabled: porchRow.index !== 5
+                    width: 300
+                    height: 40
+                    text: "Message " + porchRow.index
+
+                    contentItem: Row {
+                        spacing: 4
+
+                        Basic.Label {
+                            width: 100
+                            text: porchRow.text
+                        }
+                        Basic.Button {
+                            objectName: "porchOpen" + porchRow.index
+                            text: "Open"
+                        }
+                        Basic.Button {
+                            text: "Dismiss"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // A mailbox's list: rows 2 and 3 folded in a conversation (hidden, no room
+    // taken), row 6 disabled.
+    ListView {
+        id: foldedList
+
+        x: 700
+        y: 300
+        width: 300
+        height: 200
+        model: 8
+
+        delegate: StyleItemDelegate {
+            id: foldedRow
+
+            required property int index
+
+            objectName: "foldedRow" + foldedRow.index
+            visible: foldedRow.index !== 2 && foldedRow.index !== 3
+            enabled: foldedRow.index !== 6
+            width: 280
+            height: visible ? 40 : 0
+            text: "Message " + foldedRow.index
+        }
+    }
+
+    // What is coming: a list of days, each its title and its rows laid by a Repeater.
+    ListView {
+        id: daysLike
+
+        x: 700
+        y: 600
+        width: 300
+        height: 300
+        spacing: 12
+        model: 4
+
+        delegate: Column {
+            id: dayLike
+
+            required property int index
+
+            width: 280
+
+            Basic.Label {
+                text: "Day " + dayLike.index
+            }
+            Repeater {
+                model: 3
+
+                StyleItemDelegate {
+                    required property int index
+
+                    objectName: "dayRow" + dayLike.index + "." + index
+                    width: 280
+                    text: "Appointment " + index
+                }
+            }
+        }
+    }
+
     TestCase {
         name: "Style"
         when: windowShown
+
+        // The test's window active, the focus on `item` as Tab gives it.
+        function focusOn(item) {
+            item.Window.window.requestActivate()
+            tryVerify(() => item.Window.window.active, 2000, "the test's window active")
+            item.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => item.activeFocus, 2000, "the focus on " + item.objectName)
+        }
+
+        // After each key, the item with the focus by its name.
+        function focusedAfter(key) {
+            keyClick(key)
+            const item = porchLike.Window.activeFocusItem
+            return item ? item.objectName : "(nothing)"
+        }
 
         function lin(c) {
             return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
@@ -513,6 +655,84 @@ Item {
             verify(first.activeFocus, "Up moves back")
             keyClick(Qt.Key_Up)
             verify(first.activeFocus, "Up on the first row keeps the focus where it is")
+        }
+
+        // The recheck of 11 December 2026: on the Porch, Down stopped on a row's
+        // first button and the focus went nowhere. Up and Down go from row to row
+        // past the rows' own buttons, a hidden or disabled row skipped, the
+        // header included; at either end the focus stays.
+        function test_up_and_down_go_past_a_row_s_own_buttons() {
+            porchLike.contentY = 0
+            focusOn(findChild(porchLike, "porchRow0"))
+            compare(focusedAfter(Qt.Key_Down), "porchRow1", "the next row, not its button")
+            compare(focusedAfter(Qt.Key_Down), "porchRow2")
+            compare(focusedAfter(Qt.Key_Down), "porchRow4", "a hidden row skipped")
+            compare(focusedAfter(Qt.Key_Down), "porchRow6", "a disabled row skipped")
+            compare(focusedAfter(Qt.Key_Down), "porchRow7")
+            compare(focusedAfter(Qt.Key_Down), "porchRow7", "the last row keeps the focus")
+            compare(focusedAfter(Qt.Key_Up), "porchRow6")
+            focusOn(findChild(porchLike, "porchRow0"))
+            compare(focusedAfter(Qt.Key_Up), "porchHeader", "the section's header above its first row")
+            compare(focusedAfter(Qt.Key_Up), "porchHeader", "the first keeps the focus")
+            compare(focusedAfter(Qt.Key_Down), "porchRow0", "past the header's ?")
+        }
+
+        // A key a button inside a row leaves is not the row's: the focus stays on it.
+        function test_a_key_inside_a_row_stays_there() {
+            const open = findChild(porchLike, "porchOpen1")
+            focusOn(open)
+            compare(focusedAfter(Qt.Key_Down), "porchOpen1")
+            compare(focusedAfter(Qt.Key_Up), "porchOpen1")
+        }
+
+        // Home and End: the first and the last row; Page Down and Page Up: the
+        // farthest row within a page of the view (200 points less the row's 40).
+        function test_home_end_and_the_pages() {
+            focusOn(findChild(porchLike, "porchRow4"))
+            compare(focusedAfter(Qt.Key_Home), "porchHeader")
+            compare(focusedAfter(Qt.Key_End), "porchRow7")
+            compare(focusedAfter(Qt.Key_Home), "porchHeader")
+            compare(focusedAfter(Qt.Key_PageDown), "porchRow4", "160 points down at most")
+            compare(focusedAfter(Qt.Key_PageDown), "porchRow7")
+            compare(focusedAfter(Qt.Key_PageUp), "porchRow2", "160 points up at most")
+            // With a modifier, a key is not the row's.
+            keyClick(Qt.Key_Down, Qt.ShiftModifier)
+            compare(porchLike.Window.activeFocusItem.objectName, "porchRow2")
+        }
+
+        // A list whose rows fold (a mailbox's conversations): Down skips the hidden
+        // ones and a disabled one; Home, End; the list's current row follows.
+        function test_a_list_s_hidden_rows_are_skipped() {
+            foldedList.positionViewAtBeginning()
+            focusOn(foldedList.itemAtIndex(0))
+            compare(focusedAfter(Qt.Key_Down), "foldedRow1")
+            compare(focusedAfter(Qt.Key_Down), "foldedRow4", "two rows folded, skipped")
+            compare(foldedList.currentIndex, 4, "the list's current row follows")
+            compare(focusedAfter(Qt.Key_Down), "foldedRow5")
+            compare(focusedAfter(Qt.Key_Down), "foldedRow7", "a disabled row skipped")
+            compare(focusedAfter(Qt.Key_Down), "foldedRow7", "the last keeps the focus")
+            compare(focusedAfter(Qt.Key_Up), "foldedRow5")
+            compare(focusedAfter(Qt.Key_Home), "foldedRow0")
+            compare(focusedAfter(Qt.Key_Up), "foldedRow0", "the first keeps the focus")
+            compare(focusedAfter(Qt.Key_End), "foldedRow7")
+            compare(foldedList.currentIndex, 7)
+        }
+
+        // Rows laid inside a list's own rows (the Agenda's days): Up and Down
+        // cross from one day to the next and back, and the list never takes the
+        // key (the recheck of 11 December 2026: on the Agenda, Up did nothing and
+        // Down lost the focus).
+        function test_rows_inside_a_list_s_days() {
+            daysLike.positionViewAtBeginning()
+            focusOn(findChild(daysLike, "dayRow0.0"))
+            compare(focusedAfter(Qt.Key_Down), "dayRow0.1")
+            compare(focusedAfter(Qt.Key_Down), "dayRow0.2")
+            compare(focusedAfter(Qt.Key_Down), "dayRow1.0", "the next day's first")
+            compare(focusedAfter(Qt.Key_Up), "dayRow0.2", "back to the day before")
+            compare(focusedAfter(Qt.Key_Up), "dayRow0.1")
+            compare(focusedAfter(Qt.Key_Up), "dayRow0.0")
+            compare(focusedAfter(Qt.Key_Up), "dayRow0.0", "the first keeps the focus")
+            compare(daysLike.currentIndex, 0, "the list's own row did not move")
         }
     }
 }

@@ -13,6 +13,13 @@
 // actions. On a phone Mark read and Dismiss are in that menu, in words,
 // behind a ⋮ every row shows (a long press opens it too). What a kind shows
 // under its row (a voicemail, a reply's box) is the row's own content.
+//
+// The keyboard: Tab reaches the row, then its buttons; Up and Down go to the
+// row above or below, its section's header included, past the row's own
+// buttons; Space or Enter opens it; the Menu key or Shift+F10 its menu. The
+// row is Sioul's own (StyleItemDelegate.qml, which the window gives every
+// ItemDelegate), named here so that the QML tests, which have no such
+// interceptor, drive it as the window does.
 
 pragma ComponentBehavior: Bound
 
@@ -20,8 +27,9 @@ import QtQml.Models
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "style"
 
-ItemDelegate {
+StyleItemDelegate {
     id: row
 
     required property var sioul

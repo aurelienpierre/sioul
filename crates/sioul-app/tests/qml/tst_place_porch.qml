@@ -246,6 +246,9 @@ Item {
         }
 
         function init() {
+            fakeWindow.compact = false
+            root.width = 1100
+            porch.openKey = ""
             mock.asked = []
             mock.flags = {}
             porch.gone = {}
@@ -289,6 +292,63 @@ Item {
             frame()
             compare(rows()[0].who, top.who, "two come above")
             compare(rows()[0].y, top.y)
+        }
+
+        // The item with the keyboard's focus.
+        function focused() {
+            return root.Window.activeFocusItem
+        }
+
+        // What a screen reader says of a notice's row (NoticeRow.qml).
+        function words(row) {
+            return [row.notice.who, row.notice.what, row.notice.when].join(", ")
+        }
+
+        // The keys on the Porch (the AT-SPI recheck of 11 December 2026: Up and
+        // Down scrolled the page and left the focus on the same row). Up and Down
+        // go from row to row past each row's own buttons (Open, Mark read,
+        // Dismiss, ⋮), the section's header above its first row, the first
+        // keeping the focus; the row reached is the one a screen reader hears,
+        // by its words; Space opens it. On a computer, and on a phone, where
+        // every row shows its ⋮.
+        function test_up_and_down_move_between_rows_data() {
+            return [{ tag: "computer", compact: false, width: 1100 }, { tag: "phone", compact: true, width: 400 }]
+        }
+
+        function test_up_and_down_move_between_rows(data) {
+            fakeWindow.compact = data.compact
+            root.width = data.width
+            wait(0)
+            frame()
+            flick.contentY = 0
+            frame()
+            const shown = rows()
+            verify(shown.length > 3, "rows shown")
+            verify(all(shown[0].row, i => i !== shown[0].row && i.visible && i.activeFocusOnTab).length > 0, "a row holds buttons of its own")
+            root.Window.window.requestActivate()
+            tryVerify(() => root.Window.window.active, 2000, "the test's window active")
+            shown[0].row.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => shown[0].row.activeFocus, 2000, "the first row has the focus")
+            keyClick(Qt.Key_Down)
+            compare(focused(), shown[1].row, "Down: the next row, past the first one's buttons")
+            compare(focused().Accessible.name, words(shown[1].row), "said by its words")
+            keyClick(Qt.Key_Down)
+            compare(focused(), shown[2].row)
+            compare(focused().Accessible.name, words(shown[2].row))
+            keyClick(Qt.Key_Up)
+            compare(focused(), shown[1].row, "Up: back")
+            keyClick(Qt.Key_Up)
+            compare(focused(), shown[0].row)
+            keyClick(Qt.Key_Up)
+            compare(focused().objectName, "sectionHeader", "Up: the section's header above its first row")
+            compare(focused().Accessible.name, "From people you know")
+            keyClick(Qt.Key_Up)
+            compare(focused().objectName, "sectionHeader", "the first keeps the focus")
+            keyClick(Qt.Key_Down)
+            compare(focused(), shown[0].row, "Down: past the header's ? to the first row")
+            keyClick(Qt.Key_Space)
+            compare(porch.openKey, shown[0].row.modelData.key, "Space opens it")
+            porch.openKey = ""
         }
 
         // Every control the Porch shows says what it is to a screen reader (NameCheck.qml;
