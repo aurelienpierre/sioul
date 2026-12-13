@@ -925,6 +925,25 @@ mod tests {
         assert!(source.contains("function onConfigChanged("), "Settings' panel reads its rows again when they change elsewhere");
     }
 
+    /// Live refresh (13 December 2026): a phone's window listens to the
+    /// stamps as a computer's does (it returned at once before: "a phone has
+    /// no other program writing Sioul's files"), so that an agent reaching
+    /// the phone's files over USB, or the background service's steps (a
+    /// process of their own, which now stamp what they write), show while
+    /// Sioul is on the screen. Put away, the watcher waits to be shown again
+    /// (`share::wait_shown`): no look on a clock, and every watch let go.
+    #[test]
+    fn a_phone_listens_to_the_stamps() {
+        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
+        let body = |text: &str, head: &str| text.split(head).nth(1).and_then(|rest| rest.split("\n}\n").next()).map(str::to_string).unwrap_or_default();
+        let watch = body(&source("changes.rs"), "pub(crate) fn watch(");
+        assert!(!watch.is_empty() && !watch.contains("android"), "a phone's window watches the stamps: {watch}");
+        let hidden = watch.split("if !crate::share::window_shown() {").nth(1).and_then(|rest| rest.split("continue;").next()).unwrap_or_default();
+        assert!(hidden.contains("told.let_go()") && hidden.contains("crate::share::wait_shown("), "put away: every watch let go, and no clock but being shown again");
+        let service = body(&source("steps.rs"), "pub extern \"C\" fn sioul_steps_in_service()");
+        assert!(service.contains("sioul_core::changes::stamp_for_the_window()"), "the background service stamps what it writes");
+    }
+
     /// Items said in a burst are gathered for one word per kind: past
     /// `ITEMS_NAMED`, every card of the kind (`[]`), and that stays so.
     #[test]
