@@ -242,6 +242,7 @@ R: G6 (median of the last five after-ratings), CB6 (after-task ratings for learn
   - Off in Tasks ⚙.
   - R: G11 (de Bloom 2017), G15 (Fredrickson 2000), G18–18b (Howe 2022; Killingsworth & Gilbert 2010), G19 (van Roekel 2017), G21.
   - G: 30 and 15 minutes, two hours, 18:00, what stays audible, 6 and 3, the rotation.
+- **The times for you you set** (Settings ▸ Hours ▸ Time for you, [areas.md](areas.md#time-for-you)) are kept free of steps as meals are: the room is your hours less them, set first, the work planned around them, never shortened on a heavy day. A time left empty is not counted: whether it was used is not known.
 - **The free time kept** (section 6) shows after the last step: "Kept free, in case steps take longer". Never a countdown nor a target (TE24).
 - **Why**: at most two lines above the day, only when a rule changed it:
   - "Today holds a little less: yesterday was too much after a full day."
