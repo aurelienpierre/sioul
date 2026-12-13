@@ -1456,6 +1456,77 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Your own health's switch, `[me] health_to_agents` (review S5 of 13
+/// December 2026), travels as a value, entry by entry: closed on the desk
+/// while the phone, which never had the key, adds a phone of yours in the
+/// same exchanges, both end closed with both changes; opened on the phone,
+/// both end open; a file rewritten by an older Sioul (0.5.1 keeps `[me]`
+/// whole as a table it does not know) keeps the key as written. The
+/// limits (a device that does not share its settings keeps its own switch)
+/// are in docs/persons.md.
+#[test]
+fn your_own_health_s_switch_travels_with_the_settings() {
+    use sioul_core::persons::Persons;
+    let base = scratch("persons-own-health");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    for c in [&desk, &phone] {
+        entry(c, &folder, &key, |e| {
+            e.start(now / 1000);
+            e.persons = PERSONS_SHARED;
+        });
+    }
+    desk.write(PERSONS, "format = 3\n\n[me]\nname = \"Camille\"\nagents = true\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n");
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    let read = |c: &Computer| Persons::read(&c.path(PERSONS)).unwrap();
+    assert!(read(&phone).own_health_open() && read(&phone).me().name == "Camille", "nothing said: open: {}", phone.read(PERSONS));
+    // Closed on the desk; a phone of yours added on the phone, in the same exchanges.
+    let mut on_desk = read(&desk);
+    assert!(on_desk.set_own_health(false));
+    on_desk.save(&desk.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    on_phone.me.phones.insert("ph-phone".into(), sioul_core::persons::Reach { label: "mobile".into(), value: "+33 6 00 00 00 01".into(), ..Default::default() });
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let store = read(c);
+        assert!(!store.own_health_open() && store.me.phones.contains_key("ph-phone"), "closed, the phone kept: {}", c.read(PERSONS));
+    }
+    // Opened on the phone: open on both.
+    let mut on_phone = read(&phone);
+    assert!(on_phone.set_own_health(true));
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    assert!(read(&desk).own_health_open() && read(&phone).own_health_open(), "{}", desk.read(PERSONS));
+    assert!(desk.read(PERSONS).contains("health_to_agents = true"), "written as said: {}", desk.read(PERSONS));
+    // An older Sioul writes the phone's file again: `[me]` a table it does not know, kept whole.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Older {
+        format: u32,
+        #[serde(default)]
+        person: std::collections::BTreeMap<String, toml::Table>,
+        #[serde(flatten)]
+        other: toml::Table,
+    }
+    let older: Older = toml::from_str(&phone.read(PERSONS)).unwrap();
+    phone.write(PERSONS, &toml::to_string(&older).unwrap());
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(read(c).me.health_to_agents, Some(true), "kept through an older Sioul: {}", c.read(PERSONS));
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Your word on topics (`state/topics/labels/<device>.jsonl`) beside a phone
 /// whose entry does not say it has the store, as an older Sioul's never
 /// does: kept on the desk; once the phone says so, the next exchanges bring
