@@ -2156,6 +2156,8 @@ ColumnLayout {
                     required property real until
                     required property real end
                     required property string owner
+                    // A line of its own under its title: a time for you's words.
+                    required property string line
 
                     readonly property var row: ({ kind: card.kind, day: card.day, from: card.from, to: card.to, lead: card.lead, tail: card.tail, column: card.column, columns: card.columns, edge: card.edge })
                     readonly property var box: planning.boxOf(card.row)
@@ -2293,6 +2295,18 @@ ColumnLayout {
                             font.strikeout: card.cancelled
                             font.weight: card.underWay ? Font.DemiBold : Font.Normal
                             color: card.isQuiet || card.done || card.isLeg || card.busy ? planning.theme.muted : card.isNight ? planning.theme.muted : planning.theme.text
+                        }
+                        // A time for you's own words, under its title (docs/areas.md, "Time for you"); never its hours.
+                        Label {
+                            objectName: "forYouWords"
+                            visible: card.kind === "for-you" && card.line !== "" && card.edge === "" && words.room >= planning.cardPadding + planning.titleLine + planning.timeLine
+                            Layout.fillWidth: true
+                            text: card.line
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 11
+                            font.italic: true
+                            color: planning.theme.muted
                         }
                         // Its place, or its task's list, when it fits whole; never its times.
                         Label {

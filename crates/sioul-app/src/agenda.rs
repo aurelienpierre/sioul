@@ -2993,6 +2993,31 @@ pub(crate) mod tests {
     /// adapter); the agenda's Rust says what may move it: a meal over moves
     /// no more (`Move::None`), and its writer refuses a day gone by (review of
     /// 21436bf, later 7 and later 9).
+    /// The day's band of each time for you (docs/areas.md, "Time for you"):
+    /// one per day it comes, titled "Time for you", the person's words on the
+    /// line under it, no box and nothing to press; one taken out of a day is
+    /// not there that day, one moved is where it was moved and said changed
+    /// that day; one from the evening before reaches into the first day.
+    #[test]
+    fn the_band_of_a_time_for_you_on_each_day() {
+        use sioul_core::for_you::{Change, ForYou, stamp};
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let now = "2026-10-05T08:00[Europe/Paris]".parse::<Zoned>().unwrap();
+        let (monday, tuesday) = (now.date(), now.date().tomorrow().unwrap());
+        let list = vec![ForYou { id: "m".into(), name: "Music".into(), from: "18:00".into(), to: "19:30".into(), ..ForYou::default() }, ForYou { id: "late".into(), from: "23:30".into(), to: "00:30".into(), ..ForYou::default() }];
+        let changes = std::collections::BTreeMap::from([("m".to_string(), stamp(tuesday, Change::Off)), ("late".to_string(), stamp(monday, Change::Moved(jiff::civil::Time::constant(22, 0, 0, 0), jiff::civil::Time::constant(23, 0, 0, 0))))]);
+        let items = for_you_items(&list, &changes, monday, 2, &now);
+        let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert!(ids.contains(&"for-you:2026-10-05/m") && !ids.contains(&"for-you:2026-10-06/m"), "taken out on Tuesday: {ids:?}");
+        assert!(ids.contains(&"for-you:2026-10-04/late"), "Sunday's, into Monday's first half hour: {ids:?}");
+        let music = items.iter().find(|i| i.id == "for-you:2026-10-05/m").unwrap();
+        assert_eq!((music.kind, music.title.as_str(), music.line.as_str(), music.owner.as_str()), (timeline::Kind::ForYou, tr().text("capacity-gain-slot", None).as_str(), "Music", "for-you:m"));
+        assert!(!music.can.tick && music.can.drag == timeline::Move::None && music.address.is_empty(), "no box, nothing to press");
+        let late = items.iter().find(|i| i.id == "for-you:2026-10-05/late").unwrap();
+        assert_eq!((late.time.whole(&zone).0, late.certainty.clone()), ("2026-10-05T22:00[Europe/Paris]".parse::<Zoned>().unwrap().timestamp().as_second(), timeline::Certainty::ThatDay));
+        assert_eq!(serde_json::to_value(timeline::Kind::ForYou).unwrap(), "for-you", "the window's word for its kind");
+    }
+
     #[test]
     fn health_s_list_and_the_agenda_give_lunch_one_time() {
         let _health_tests = crate::health::health_files_held();
