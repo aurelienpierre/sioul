@@ -1336,38 +1336,43 @@ fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
 /// of format 3, S1).
 #[test]
 fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_out_in_format_3() {
-    let mut g = Group::new("format-3-not-yet", &[true, true, false]);
-    let t = add_topic(g.c(0), "Taxes");
-    let u = add_topic(g.c(0), "Bank");
+    // The 0.5.1 device second, so that the third, of this Sioul, counts it from its first
+    // exchange and stays on format 2 (a device that knows only devices reading format 3
+    // takes it at once).
+    let mut g = Group::new("format-3-not-yet", &[true, false, true]);
+    let (first, older, second) = (0, 1, 2);
+    let t = add_topic(g.c(first), "Taxes");
+    let u = add_topic(g.c(first), "Bank");
     g.round();
     g.round();
     assert!((0..3).all(|i| topics(g.c(i)) == ids(&[t.as_str(), u.as_str()])));
-    // The older device forgotten on both: the gate may open without it.
-    for i in 0..2 {
-        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(2).id).unwrap();
+    assert_eq!((settings_named(g.c(first)), settings_named(g.c(second))), (2, 2), "the older device keeps the gate closed");
+    // The older device forgotten on both others: the gate may open without it.
+    for i in [first, second] {
+        forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(older).id).unwrap();
     }
     // The first device alone takes format 3, then takes a topic out in it.
     for _ in 0..6 {
-        exchange_as(g.c(0), &g.folder, &g.key, g.now, true);
+        exchange_as(g.c(first), &g.folder, &g.key, g.now, true);
         g.now += MINUTE;
-        if settings_named(g.c(0)) == SETTINGS_FORMAT {
+        if settings_named(g.c(first)) == SETTINGS_FORMAT {
             break;
         }
     }
-    assert_eq!(settings_named(g.c(0)), SETTINGS_FORMAT, "the first device took format 3");
-    sioul_core::topics::remove(&g.c(0).path("config/config.toml"), &t).unwrap();
-    exchange_as(g.c(0), &g.folder, &g.key, g.now, true);
+    assert_eq!(settings_named(g.c(first)), SETTINGS_FORMAT, "the first device took format 3");
+    sioul_core::topics::remove(&g.c(first).path("config/config.toml"), &t).unwrap();
+    exchange_as(g.c(first), &g.folder, &g.key, g.now, true);
     g.now += MINUTE;
     // The second, not switched yet, renames the other topic later, then exchanges.
-    assert_eq!(settings_named(g.c(1)), 2, "the second device has not switched yet");
-    sioul_core::topics::rename(&g.c(1).path("config/config.toml"), &u, "Banque").unwrap();
+    assert_eq!(settings_named(g.c(second)), 2, "the second device has not switched yet");
+    sioul_core::topics::rename(&g.c(second).path("config/config.toml"), &u, "Banque").unwrap();
     for _ in 0..3 {
-        for i in 0..2 {
+        for i in [first, second] {
             exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
             g.now += MINUTE;
         }
     }
-    for i in 0..2 {
+    for i in [first, second] {
         assert_eq!(topics(g.c(i)), ids(&[u.as_str()]), "device {i}: the topic taken out stays out: {}", g.c(i).read("config/config.toml"));
         assert!(g.c(i).read("config/config.toml").contains("Banque"), "device {i}: the rename made on the other device");
     }
