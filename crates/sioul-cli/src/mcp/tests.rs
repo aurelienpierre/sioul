@@ -5540,3 +5540,6 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
     let kept = call(&mut server, "add_task", json!({ "title": "Call them", "assigned_to": ["sioul:contact/zeugma-ltd"] }));
     assert_eq!(kept["isError"], true, "{kept}");
 }
+
+// Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
+mod fields;
