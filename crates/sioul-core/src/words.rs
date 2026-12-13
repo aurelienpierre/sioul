@@ -1456,6 +1456,21 @@ pub fn is_brand_domain(domain: &str) -> bool {
         && domain.split('.').all(|label| !label.is_empty() && label.len() <= 63 && label.chars().all(|c| c.is_alphanumeric() || c == '-') && !label.starts_with('-') && !label.ends_with('-'))
 }
 
+/// Whether two named lists hold the same names with the same words, compared
+/// folded, whatever their order: a writer that would change neither leaves
+/// the file as it is (rewriting a list moves its table in the file, and the
+/// window would say a change that is none).
+fn same_names(a: &[(String, Vec<String>)], b: &[(String, Vec<String>)]) -> bool {
+    let keyed = |list: &[(String, Vec<String>)]| -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> { list.iter().map(|(n, words)| (folded(n), words.iter().map(|w| folded(w)).collect())).collect() };
+    keyed(a) == keyed(b)
+}
+
+/// Whether two lists hold the same words, compared folded, whatever their order.
+fn same_words(a: &[String], b: &[String]) -> bool {
+    let set = |list: &[String]| -> std::collections::BTreeSet<String> { list.iter().map(|w| folded(w)).collect() };
+    set(a) == set(b)
+}
+
 /// One brand made as you want it in your words (the MCP's `brands`, docs/words.md,
 /// "Brands"): its domains become `domains` when given (a brand you do not
 /// have yet is added with them), it is an everyday name or not (`everyday`),
@@ -1465,6 +1480,7 @@ pub fn is_brand_domain(domain: &str) -> bool {
 /// your change out. Refused, nothing written: no name, a brand unknown
 /// without domains, an empty list of domains, a domain that does not read,
 /// or one of the providers millions share (every sender there would pass).
+/// A list it would not change is not written (`same_names`, `same_words`).
 pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, everyday: Option<bool>, moves: Option<bool>) -> Result<(), String> {
     let config = Config::load(config_path)?;
     let name = name.trim();
@@ -1486,21 +1502,27 @@ pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, eve
     }
     let compared = compared(&config);
     let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let mut wanted = crate::settings::names_at(&compared.yours, "brands.brands");
+    let yours = crate::settings::names_at(&compared.yours, "brands.brands");
+    let mut wanted = yours.clone();
     match (wanted.iter().position(|(n, _)| folded(n) == folded(name)), domains) {
         (Some(at), Some(domains)) => wanted[at].1 = domains,
         (None, Some(domains)) => wanted.push((name.to_string(), domains)),
         (None, None) => return Err(format!("{name}: no such brand in your words; give its domains to add it. Nothing was changed.")),
         (Some(_), None) => {}
     }
-    write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    if !same_names(&wanted, &yours) {
+        write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    }
     for (path, member) in [("brands.everyday", everyday), ("brands.marks_only", moves.map(|m| !m))] {
         let Some(member) = member else { continue };
-        let mut list: Vec<String> = compared.yours.list(path).iter().filter(|w| folded(w) != folded(name)).cloned().collect();
+        let now = compared.yours.list(path);
+        let mut list: Vec<String> = now.iter().filter(|w| folded(w) != folded(name)).cloned().collect();
         if member {
             list.push(name.to_string());
         }
-        write_list(config_path, path, &list, compared.shipped.list(path))?;
+        if !same_words(&list, now) {
+            write_list(config_path, path, &list, compared.shipped.list(path))?;
+        }
     }
     Ok(())
 }
@@ -1521,7 +1543,7 @@ pub fn remove_brand(config_path: &Path, name: &str) -> Result<(), String> {
 
 /// Your changes to one brand taken out, or to every brand (`name` none): back
 /// to what the packs and the brand data ship (the MCP's `brands`, the Words
-/// tab's line reset).
+/// tab's line reset). A list it would not change is not written.
 pub fn reset_brand(config_path: &Path, name: Option<&str>) -> Result<(), String> {
     let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else {
         return reset_lists(config_path, &["brands.brands", "brands.everyday", "brands.marks_only"]);
@@ -1529,16 +1551,22 @@ pub fn reset_brand(config_path: &Path, name: Option<&str>) -> Result<(), String>
     let config = Config::load(config_path)?;
     let compared = compared(&config);
     let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
-    let mut wanted: Vec<(String, Vec<String>)> = crate::settings::names_at(&compared.yours, "brands.brands").into_iter().filter(|(n, _)| folded(n) != folded(name)).collect();
+    let yours = crate::settings::names_at(&compared.yours, "brands.brands");
+    let mut wanted: Vec<(String, Vec<String>)> = yours.iter().filter(|(n, _)| folded(n) != folded(name)).cloned().collect();
     if let Some(entry) = shipped.iter().find(|(n, _)| folded(n) == folded(name)) {
         wanted.push(entry.clone());
     }
-    write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    if !same_names(&wanted, &yours) {
+        write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    }
     for path in ["brands.everyday", "brands.marks_only"] {
         let shipped_list = compared.shipped.list(path);
-        let mut list: Vec<String> = compared.yours.list(path).iter().filter(|w| folded(w) != folded(name)).cloned().collect();
+        let now = compared.yours.list(path);
+        let mut list: Vec<String> = now.iter().filter(|w| folded(w) != folded(name)).cloned().collect();
         list.extend(shipped_list.iter().filter(|w| folded(w) == folded(name)).cloned());
-        write_list(config_path, path, &list, shipped_list)?;
+        if !same_words(&list, now) {
+            write_list(config_path, path, &list, shipped_list)?;
+        }
     }
     Ok(())
 }
@@ -1901,6 +1929,12 @@ mod tests {
         set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example", "STUDIO.example."])), Some(true), None).unwrap();
         remove_brand(&path, "temu").unwrap();
         assert!(remove_brand(&path, "Inconnue Exemple").unwrap_err().contains("no such brand"));
+        // The same again changes nothing, and leaves the file as it is (CI run 49101676903: the
+        // lists were written again, their tables moved, and the window said a change that was none).
+        let before = std::fs::read_to_string(&path).unwrap();
+        set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example"])), Some(true), None).unwrap();
+        reset_brand(&path, Some("Inconnue Exemple")).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
         let now = words();
         assert!(now.brands.brands.iter().any(|(n, d)| n == "Studio Exemple" && d == &["studio.example".to_string()]));
         assert!(now.brands.everyday.iter().any(|n| n == "Studio Exemple"));
