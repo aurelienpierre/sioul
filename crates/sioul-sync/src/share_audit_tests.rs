@@ -1529,18 +1529,21 @@ fn exchange_three(g: &mut Group, off: bool) {
 /// `off`), then every round before each device's latest removed, as the
 /// sharing removes them once read: what no device restates is in no record.
 fn full_rounds_then_prune(g: &mut Group, off: bool) {
-    let before = rounds(&g.folder);
+    let mut before = Vec::new();
     for i in 0..3 {
         let mut memory = Memory::load_all(&g.c(i).memory, &g.c(i).id);
+        before.push(memory.round);
         memory.owed = true;
         memory.save(&g.c(i).memory).unwrap();
     }
     exchange_three(g, off);
-    let after = rounds(&g.folder);
-    for i in 0..3 {
-        let id = &g.c(i).id;
-        assert!(after[id].iter().max() > before.get(id).and_then(|r| r.iter().max()), "device {i} began a full round");
+    // A full round that restates nothing (the device whose settings are off,
+    // nothing else of its own) writes no file, and its rounds before it go.
+    for (i, round) in before.into_iter().enumerate() {
+        let memory = Memory::read_all(&g.c(i).memory, &g.c(i).id);
+        assert!(memory.round > round && memory.full_round == memory.round, "device {i} began a full round");
     }
+    let after = rounds(&g.folder);
     for (id, list) in &after {
         let last = list.iter().max().copied();
         for round in list.iter().filter(|r| Some(**r) != last) {
