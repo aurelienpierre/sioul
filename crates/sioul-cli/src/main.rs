@@ -79,7 +79,7 @@ use sioul_core::budget::{self, Ledger};
 use sioul_core::projects::ProjectStore;
 use sioul_core::config::{self, Config, Source};
 use sioul_core::i18n::{self, Translator};
-use sioul_core::porch::{self, Context, KnownSenders, Lane, SenderList, Triaged};
+use sioul_core::porch::{self, KnownSenders, Lane, SenderList, Triaged};
 use sioul_core::state::{MoneyState, PorchState};
 use sioul_core::{maildir, trust, view, window};
 use std::path::{Path, PathBuf};
@@ -704,22 +704,52 @@ fn print_lane(s: &Session, title: &str, triaged: &[Triaged], lane: &Lane, with_r
     println!();
 }
 
-fn card_command(s: &Session, file: &Path) -> Result<(), String> {
-    let card = maildir::read_one(file).ok_or_else(|| format!("{}: ?", file.display()))?;
+/// One message as the window judges it (the Porch's `porch::gather` and
+/// `porch::judge`, the mailbox's `view::mail_item`, an agent's
+/// `read_message`): with its account's trusted checks, this installation's
+/// own first (`Config::mail_sources`), so that `sioul card` says the verdict
+/// the window says (TODO of 12 December 2026, item 2: it read the providers'
+/// checks alone, and said "not verified" where the Porch said verified). A
+/// file in no account's folder is read with every account's checks, Sioul's
+/// own first (`sources`). The ids it was read with come back with it, and
+/// the projects it was read with.
+pub(crate) fn judged_file(s: &Session, file: &Path) -> Result<(Triaged, Vec<String>, Option<ProjectStore>), String> {
+    let gone = || format!("{}: ?", file.display());
+    let card = maildir::read_one(file).ok_or_else(gone)?;
+    let senders = porch::Senders::load(&s.config);
+    if senders.who_of(&card) == sioul_core::reach::Who::Blocked {
+        return Err(s.say("ui-blocked", &[("entry", card.from_address.clone().unwrap_or_default())]));
+    }
+    // The file and the folders resolved alike: one reached through a link
+    // (macOS's /var, Windows' \\?\ form) would otherwise be in none of them.
+    let resolved = crate::files::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    let mut read: Vec<Source> = s
+        .config
+        .mail_sources()
+        .into_iter()
+        .map(|mut src| {
+            src.folder = crate::files::canonicalize(&src.folder).unwrap_or(src.folder);
+            src
+        })
+        .collect();
+    if !read.iter().any(|src| resolved.starts_with(&src.folder)) {
+        read = sources(&s.config, &[resolved.parent().map_or_else(PathBuf::new, Path::to_path_buf)]);
+    }
+    let trusted = read.iter().find(|src| resolved.starts_with(&src.folder)).map(|src| src.trusted_ids.clone()).unwrap_or_default();
     let store = load_store(&s.config);
     let known = KnownSenders::load(&s.config.known_senders_path());
-    let senders = porch::Senders::load(&s.config);
-    let ids = s.config.all_trusted_ids();
-    let own = sioul_core::lookalike::own_domains(&sioul_core::words::Words::of(&s.config).brands.shared, s.config.accounts.iter().filter_map(|a| a.address.as_deref()));
-    let auth = trust::read_auth_results(&card.headers, &ids);
-    let spam = trust::read_spam_verdict(&card.headers);
-    let route: Vec<String> = trust::route_ips(&card.headers).iter().map(ToString::to_string).collect();
-    let own_addresses = porch::own_addresses(&s.config.mail_sources());
-    // Sioul's own spam filter, as the Porch asks it.
-    let filter = sioul_core::spam::Filter::of(&s.config);
+    let judged = porch::judge(std::slice::from_ref(&resolved), &read, store.as_ref(), &known, &senders, Timestamp::now().as_second());
+    let t = judged.into_iter().next().ok_or_else(gone)?;
+    Ok((t, trusted, store))
+}
+
+fn card_command(s: &Session, file: &Path) -> Result<(), String> {
+    let (t, ids, store) = judged_file(s, file)?;
     let words = sioul_core::words::Words::of(&s.config);
-    let ctx = Context { projects: store.as_ref(), known: &known, senders: &senders, trusted_ids: &ids, now: Some(Timestamp::now().as_second()), priority: Default::default(), own_domains: &own, shielded: false, assessments: None, words: Some(&words), own_addresses: &own_addresses, spam: Some(&filter) };
-    let t = porch::triage(card, &ctx);
+    // The checks the verdict rests on: Sioul's own when it made them, else the provider's.
+    let auth = trust::read_auth_results(&t.card.headers, &ids);
+    let spam = trust::read_spam_verdict(&t.card.headers);
+    let route: Vec<String> = trust::route_ips(&t.card.headers).iter().map(ToString::to_string).collect();
     println!("From      {} <{}>", one_line(t.card.sender()), one_line(t.card.from_address.as_deref().unwrap_or("?")));
     // The subject shown, and the tags a filter on the way wrote before it (`subject::split`).
     let (tags, subject) = sioul_core::subject::split(&words, &t.card.subject);
@@ -733,7 +763,7 @@ fn card_command(s: &Session, file: &Path) -> Result<(), String> {
     for reason in &t.reasons {
         println!("          · {}", one_line(&s.tr.reason(reason, store.as_ref())));
     }
-    println!("Provider  {auth:?}");
+    println!("Checks    {auth:?}");
     println!("Spam      {spam:?}");
     println!("Route     {}", route.join(" ← "));
     if let Some(code) = &t.code {
@@ -975,6 +1005,70 @@ pub(crate) fn date(s: &Session, seconds: Option<i64>) -> String {
     seconds
         .and_then(|sec| Timestamp::from_second(sec).ok())
         .map_or_else(|| s.tr.text("no-date", None), |t| s.tr.date(&t.to_zoned(sioul_core::zone::current()), true))
+}
+
+/// `sioul card` and the window say one verdict for one message (TODO of 12
+/// December 2026, item 2): the CLI read the providers' checks alone, never
+/// this installation's own stamp, and said "not verified" where the Porch
+/// said verified. Invented messages, in folders of their own.
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+    use sioul_core::trust::Trust;
+
+    /// A message whose only checks are this installation's own (a host that
+    /// writes none of its own), written into `folder`'s `cur`.
+    fn stamped(folder: &Path, name: &str, from: &str, results: &str) -> PathBuf {
+        let own = config::sioul_authserv_id();
+        let date = jiff::Timestamp::now().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
+        let raw = format!("Authentication-Results: {own};\r\n\t{results}\r\nMessage-ID: <{name}@example.org>\r\nFrom: Example Bank <{from}>\r\nTo: Sam <sam@home.example.org>\r\nSubject: Your statement is ready\r\nDate: {date}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nYour monthly statement is ready.\r\n");
+        for sub in ["tmp", "new", "cur"] {
+            std::fs::create_dir_all(folder.join(sub)).unwrap();
+        }
+        let file = folder.join("cur").join(format!("1777000000.U1-{name}.stand{}2,", maildir::INFO));
+        std::fs::write(&file, raw).unwrap();
+        file
+    }
+
+    /// The window's verdicts on `file`: the Porch's (`porch::gather`) and the mailbox's (`view::mail_item`).
+    fn window(config: &Config, file: &Path) -> (Trust, String) {
+        let sources = config.mail_sources();
+        let senders = porch::Senders::load(config);
+        let all = porch::gather(&sources, None, &KnownSenders::default(), &senders, &PorchState::default(), Timestamp::now().as_second());
+        let wanted = crate::files::canonicalize(file).unwrap();
+        let porch = all.iter().find(|t| t.card.path.as_deref().and_then(|p| crate::files::canonicalize(p).ok()).as_deref() == Some(wanted.as_path())).map(|t| t.trust).expect("on the Porch");
+        let account = config.account_of(file).expect("in its account");
+        let trusted = sources.iter().find(|s| s.account.as_deref() == Some(account.id.as_str())).map(|s| s.trusted_ids.clone()).unwrap();
+        let card = maildir::read_one(file).unwrap();
+        let item = view::mail_item(&card, sioul_core::folders::Role::Inbox, false, "", &trusted, &config.own_domains(), &sioul_core::words::Words::of(config), &Translator::new("en"));
+        (porch, item.trust_level.to_string())
+    }
+
+    #[test]
+    fn the_command_line_and_the_window_say_one_verdict() {
+        let id = format!("card-{}", std::process::id());
+        let root = std::env::temp_dir().join(format!("sioul-{id}"));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("mail");
+        let text = format!("language = \"en\"\n[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"sam@home.example.org\"\nhost = \"imap.home.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.provider.example\"]\n", folder.display());
+        let config: Config = toml::from_str(&text).unwrap();
+        let s = Session { config: config.clone(), config_path: PathBuf::new(), tr: Translator::new("en") };
+        let verified = stamped(&folder, "good", "alerts@bank.example", "dkim=pass header.d=bank.example header.s=s1;\r\n\tspf=pass smtp.mailfrom=bank.example;\r\n\tdmarc=pass header.from=bank.example");
+        let forged = stamped(&folder, "fake", "alerts@bank.example", "dkim=none;\r\n\tspf=fail smtp.mailfrom=sender.example;\r\n\tdmarc=fail header.from=bank.example policy.dmarc=reject");
+        for (file, trust, level) in [(&verified, Trust::Verified, "verified"), (&forged, Trust::Forged, "forged")] {
+            let (cli, ids, _) = judged_file(&s, file).unwrap();
+            assert_eq!(ids.first(), Some(&config::sioul_authserv_id()), "this installation's own checks first");
+            assert_eq!(cli.trust, trust, "the command line: {:?}", cli.reasons);
+            assert_eq!(window(&config, file), (trust, level.to_string()), "the window");
+        }
+        // A copy in no account's folder: every account's checks, Sioul's own first, as the money history reads them.
+        let outside = root.join("given");
+        let copy = stamped(&outside, "copy", "alerts@bank.example", "dkim=pass header.d=bank.example header.s=s1;\r\n\tdmarc=pass header.from=bank.example");
+        let (cli, ids, _) = judged_file(&s, &copy).unwrap();
+        assert_eq!((cli.trust, ids), (Trust::Verified, config.all_trusted_ids()));
+        assert_eq!(config.all_trusted_ids(), [config::sioul_authserv_id(), "mx.provider.example".to_string()]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
 #[cfg(test)]
