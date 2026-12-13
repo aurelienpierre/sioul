@@ -9,10 +9,13 @@
 // opens that folder; its ⚙ holds where scans arrive, and what installs the
 // reading programs when this computer lacks them. A phone reads none: it
 // shows the cards a computer read, without adding or linking.
-// Three tabs show one state at a time (received first, then sent, then
-// drafts); a folder of the person's own narrows them, chosen in a tree
-// below the tabs. "Move…" sends a letter to another state or folder: its
-// scan moves there (docs/porch.md, "States and folders").
+// The tree at the left (FolderTree.qml, as Bookmarks has it) shows the
+// states (received first, then sent, then drafts), each with the folders
+// of the person's own inside it and how many letters each holds; the line
+// chosen narrows the list to its letters, its folders' included, and is
+// kept on this device. On a phone the tree folds above the list, behind
+// one button saying where you are. "Move…" sends a letter to another state
+// or folder: its scan moves there (docs/porch.md, "States and folders").
 
 pragma ComponentBehavior: Bound
 
@@ -28,20 +31,32 @@ Item {
     required property var window
 
     property var shown: ({ inbox: "", letters: [], filed: [], projects: [], missing: "", reader: "", states: [], folders: [] })
-    // The state shown (its tab), and the folder of the person's own that narrows it ("" for all).
-    property string stateShown: "received"
-    property string folderShown: ""
-    // What the tabs and the tree let through: the letters of that state, in that folder or below it.
-    function keeps(letter) {
+    // The page's data read once: until then the tree keeps the line it was left on.
+    property bool loaded: false
+    // A phone, or a window too narrow for the tree beside the list: the tree folds above it.
+    readonly property bool compact: page.window.compact === true || page.width < 640
+    // The line chosen in the tree: a state ("received"), or a folder of the person's
+    // own inside it ("sent/Town hall"); the state and the folder it names.
+    readonly property string nodeShown: letterTree.selected
+    readonly property string stateShown: page.nodeShown.split("/")[0]
+    readonly property string folderShown: page.nodeShown.indexOf("/") < 0 ? "" : page.nodeShown.substring(page.nodeShown.indexOf("/") + 1)
+    // A letter's line in the tree: its state, then its folder.
+    function nodeOf(letter) {
         const folder = letter.folder || ""
-        return (letter.state || "received") === page.stateShown
-            && (page.folderShown === "" || folder === page.folderShown || folder.startsWith(page.folderShown + "/"))
+        return (letter.state || "received") + (folder === "" ? "" : "/" + folder)
     }
+    // What the tree lets through: the letters of the line chosen, its folders' included.
+    function keeps(letter) {
+        const node = page.nodeOf(letter)
+        return node === page.nodeShown || node.startsWith(page.nodeShown + "/")
+    }
+    // Every letter, waiting and filed: what the tree counts.
+    readonly property var everyLetter: (page.shown.letters || []).concat(...(page.shown.filed || []).map(y => y.letters))
     readonly property var filtered: Object.assign({}, page.shown, {
         letters: (page.shown.letters || []).filter(l => page.keeps(l)),
         filed: (page.shown.filed || []).map(y => ({ year: y.year, letters: y.letters.filter(l => page.keeps(l)) })).filter(y => y.letters.length > 0)
     })
-    // The tree's lines: "All folders", then each folder indented by its depth.
+    // The Move dialog's folders, of every state: "All folders", then each folder indented by its depth.
     readonly property var folderLines: [{ path: "", label: page.sioul.text("letters-folders-all") }].concat((page.shown.folders || []).map(f => ({ path: f, label: "\u2003".repeat(f.split("/").length - 1) + f.split("/").pop() })))
 
     // Where a letter goes: its state and a folder of the person's own; its scan moves there.
@@ -64,6 +79,7 @@ Item {
         lettersPlace.keep(() => {
             page.shown = JSON.parse(page.sioul.letters())
         })
+        page.loaded = true
         if (page.wanted !== "")
             Qt.callLater(page.reveal)
     }
@@ -142,13 +158,10 @@ Item {
 
     function reveal() {
         const id = page.wanted
-        // In another state's tab or another folder: that tab shown, every folder.
-        const all = (page.shown.letters || []).concat(...(page.shown.filed || []).map(y => y.letters))
-        const letter = all.find(l => l.id === id)
-        if (letter && !page.keeps(letter)) {
-            page.stateShown = letter.state || "received"
-            page.folderShown = ""
-        }
+        // Under another line of the tree: its state chosen, every folder of it shown.
+        const letter = page.everyLetter.find(l => l.id === id)
+        if (letter && !page.keeps(letter))
+            letterTree.choose(letter.state || "received")
         const found = page.find(column, id)
         if (found === null)
             return
@@ -195,299 +208,315 @@ Item {
         }
     }
 
-    ScrollView {
-        id: scroll
+    // The states and folders (FolderTree.qml, as Bookmarks has them): the line chosen
+    // narrows the list and is kept on this device. Beside the list on a computer
+    // (`sideSlot`); on a phone, folded above it (`foldSlot`).
+    FolderTree {
+        id: letterTree
 
+        objectName: "letterTree"
+        parent: page.compact ? foldSlot : sideSlot
+        Layout.fillWidth: true
+        Layout.fillHeight: !page.compact
+        sioul: page.sioul
+        theme: page.theme
+        title: page.sioul.text("letters-tree")
+        tops: (page.shown.states || []).map(st => ({ path: st.id, label: st.label, icon: ({ received: "mail-folder-inbox", sent: "mail-folder-sent", draft: "document-edit" })[st.id] || "" }))
+        folders: [].concat(...(page.shown.states || []).map(st => (st.folders || []).map(f => st.id + "/" + f)))
+        items: page.everyLetter
+        folderOf: letter => page.nodeOf(letter)
+        fallback: "received"
+        keptAs: "letters-node"
+        ready: page.loaded
+        folds: page.compact
+
+        // A folder of the person's own, made inside the line chosen.
+        Button {
+            objectName: "letterFolderNew"
+            visible: page.place
+            flat: true
+            text: page.sioul.text("letters-folder-new")
+            icon.name: "folder-new"
+            onClicked: {
+                folderDialog.problem = ""
+                folderName.text = page.folderShown === "" ? "" : page.folderShown + "/"
+                folderDialog.open()
+            }
+        }
+    }
+
+    RowLayout {
         anchors.fill: parent
         anchors.margins: page.theme.gap
-        contentWidth: availableWidth
-        clip: true
+        spacing: page.theme.gap
 
-        // A legible column, centred in the page (PageColumn.qml).
-        PageColumn {
-            id: column
+        ColumnLayout {
+            id: sideSlot
 
-            theme: page.theme
-            room: scroll.availableWidth
-            spacing: 8
+            visible: !page.compact
+            Layout.preferredWidth: 220
+            Layout.maximumWidth: 220
+            Layout.fillHeight: true
+        }
 
-            RowLayout {
-                Layout.fillWidth: true
+        ScrollView {
+            id: scroll
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: availableWidth
+            clip: true
+
+            // A legible column, centred in the page (PageColumn.qml).
+            PageColumn {
+                id: column
+
+                theme: page.theme
+                room: scroll.availableWidth
                 spacing: 8
 
-                Label {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: page.sioul.text("ui-letters")
-                    font.pixelSize: 22
-                    color: page.theme.text
-                }
-                SettingsButton {
-                    id: settingsButton
-
-                    visible: page.place
-                    sioul: page.sioul
-                    theme: page.theme
-                    view: "letters"
-                }
-            }
-            // Where scans go: one quiet line; no count, nothing that nags.
-            Label {
-                visible: page.place
-                Layout.fillWidth: true
-                text: page.shown.inbox !== "" ? page.sioul.textWith("letters-place", "folder", page.shown.inbox) : page.sioul.text("letters-place-unset")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: 13
-                color: page.theme.muted
-            }
-            // A letter to write (LetterEditor.qml), on every device; it goes to the drafts.
-            Button {
-                objectName: "lettersWrite"
-                text: page.sioul.text("letters-write")
-                icon.name: "document-new"
-                onClicked: page.writeLetter("")
-            }
-            // The bar: a scan added, scans linked, the folder opened; without a folder, where to choose one.
-            Flow {
-                visible: page.place
-                Layout.fillWidth: true
-                spacing: 6
-
-                Button {
-                    objectName: "lettersAdd"
-                    text: page.sioul.text("letters-add-scan")
-                    icon.name: "list-add"
-                    onClicked: page.addScan()
-                }
-                Button {
-                    objectName: "lettersLink"
-                    text: page.sioul.text("letters-link")
-                    icon.name: "insert-link"
-                    onClicked: page.linkScans()
-                }
-                Button {
-                    visible: page.shown.inbox !== ""
-                    flat: true
-                    text: page.sioul.text("letters-open-folder")
-                    icon.name: "document-open"
-                    onClicked: {
-                        const folder = page.sioul.lettersFolder()
-                        if (folder !== "")
-                            Qt.openUrlExternally(page.theme.fileUrl(folder))
-                    }
-                }
-                Button {
-                    visible: page.shown.inbox === ""
-                    flat: true
-                    text: page.sioul.text("letters-choose-folder")
-                    onClicked: page.openSettings()
-                }
-            }
-            // Scans waiting, unread: what installs the reader, its command to copy.
-            CommandText {
-                visible: page.place && page.shown.missing !== ""
-                Layout.fillWidth: true
-                sioul: page.sioul
-                theme: page.theme
-                text: page.sioul.textWith("letters-no-ocr", "hint", page.shown.missing)
-                color: page.theme.warm
-            }
-            // One state at a time: received, sent, drafts.
-            TabBar {
-                id: stateTabs
-
-                objectName: "letterStates"
-                Layout.fillWidth: true
-                currentIndex: Math.max(0, (page.shown.states || []).findIndex(st => st.id === page.stateShown))
-
-                Repeater {
-                    model: page.shown.states || []
-
-                    delegate: TabButton {
-                        required property var modelData
-
-                        text: page.theme.plain(modelData.label)
-                        onClicked: page.stateShown = modelData.id
-                    }
-                }
-            }
-            // The person's own folders, as a tree: one narrows the state shown; a new one is made in it.
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
-                PlainComboBox {
-                    objectName: "letterFolders"
-                    Layout.fillWidth: true
-                    model: page.folderLines.map(l => page.theme.plain(l.label))
-                    currentIndex: Math.max(0, page.folderLines.findIndex(l => l.path === page.folderShown))
-                    onActivated: index => page.folderShown = page.folderLines[index].path
-                }
-                Button {
-                    objectName: "letterFolderNew"
-                    visible: page.place
-                    flat: true
-                    text: page.sioul.text("letters-folder-new")
-                    onClicked: {
-                        folderDialog.problem = ""
-                        folderName.text = page.folderShown === "" ? "" : page.folderShown + "/"
-                        folderDialog.open()
-                    }
-                }
-            }
-            Label {
-                visible: page.filtered.letters.length === 0 && (page.filtered.filed || []).length === 0 && (page.shown.letters.length > 0 || (page.shown.filed || []).length > 0)
-                Layout.fillWidth: true
-                text: page.sioul.text("letters-none-here")
-                wrapMode: Text.Wrap
-                color: page.theme.muted
-            }
-            Label {
-                visible: page.shown.letters.length === 0 && (page.shown.filed || []).length === 0
-                Layout.fillWidth: true
-                Layout.topMargin: 12
-                text: page.sioul.text("letters-none")
-                wrapMode: Text.Wrap
-                color: page.theme.muted
-            }
-
-            // The letters waiting: their cards.
-            LettersSection {
-                id: section
-
-                Layout.fillWidth: true
-                sioul: page.sioul
-                theme: page.theme
-                window: page.window
-                shown: page.filtered
-                onChanged: page.reload()
-                onSettingsWanted: page.openSettings()
-                onMoveWanted: letter => page.moveLetter(letter)
-                onWriteWanted: id => page.writeLetter(id)
-                onReplyWanted: letter => page.replyLetter(letter)
-            }
-
-            // Then those filed, by year, the newest first: who, what, when, the scan one click away.
-            Label {
-                visible: (page.filtered.filed || []).length > 0
-                Layout.fillWidth: true
-                Layout.topMargin: 12
-                text: page.sioul.text("letters-filed")
-                font.pixelSize: 17
-                font.weight: Font.DemiBold
-                color: page.theme.text
-            }
-            Repeater {
-                model: page.filtered.filed || []
-
-                delegate: ColumnLayout {
-                    id: year
-
-                    required property var modelData
-                    readonly property string placeKey: "year:" + year.modelData.year
-
-                    Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 8
 
                     Label {
-                        Layout.topMargin: 6
-                        text: year.modelData.year
-                        textFormat: Text.PlainText
-                        font.weight: Font.DemiBold
-                        color: page.theme.muted
+                        Layout.fillWidth: true
+                        text: page.sioul.text("ui-letters")
+                        font.pixelSize: 22
+                        color: page.theme.text
                     }
-                    Repeater {
-                        model: year.modelData.letters
+                    SettingsButton {
+                        id: settingsButton
 
-                        delegate: ColumnLayout {
-                            id: filed
+                        visible: page.place
+                        sioul: page.sioul
+                        theme: page.theme
+                        view: "letters"
+                    }
+                }
+                // Where scans go: one quiet line; no count, nothing that nags.
+                Label {
+                    visible: page.place
+                    Layout.fillWidth: true
+                    text: page.shown.inbox !== "" ? page.sioul.textWith("letters-place", "folder", page.shown.inbox) : page.sioul.text("letters-place-unset")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: page.theme.muted
+                }
+                // A letter to write (LetterEditor.qml), on every device; it goes to the drafts.
+                Button {
+                    objectName: "lettersWrite"
+                    text: page.sioul.text("letters-write")
+                    icon.name: "document-new"
+                    onClicked: page.writeLetter("")
+                }
+                // The bar: a scan added, scans linked, the folder opened; without a folder, where to choose one.
+                Flow {
+                    visible: page.place
+                    Layout.fillWidth: true
+                    spacing: 6
 
-                            required property var modelData
-                            readonly property string letterId: filed.modelData.id
-                            readonly property string placeKey: filed.letterId
+                    Button {
+                        objectName: "lettersAdd"
+                        text: page.sioul.text("letters-add-scan")
+                        icon.name: "list-add"
+                        onClicked: page.addScan()
+                    }
+                    Button {
+                        objectName: "lettersLink"
+                        text: page.sioul.text("letters-link")
+                        icon.name: "insert-link"
+                        onClicked: page.linkScans()
+                    }
+                    Button {
+                        visible: page.shown.inbox !== ""
+                        flat: true
+                        text: page.sioul.text("letters-open-folder")
+                        icon.name: "document-open"
+                        onClicked: {
+                            const folder = page.sioul.lettersFolder()
+                            if (folder !== "")
+                                Qt.openUrlExternally(page.theme.fileUrl(folder))
+                        }
+                    }
+                    Button {
+                        visible: page.shown.inbox === ""
+                        flat: true
+                        text: page.sioul.text("letters-choose-folder")
+                        onClicked: page.openSettings()
+                    }
+                }
+                // Scans waiting, unread: what installs the reader, its command to copy.
+                CommandText {
+                    visible: page.place && page.shown.missing !== ""
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                    text: page.sioul.textWith("letters-no-ocr", "hint", page.shown.missing)
+                    color: page.theme.warm
+                }
+                // On a phone: the tree, folded behind one button saying where you are.
+                ColumnLayout {
+                    id: foldSlot
 
-                            Layout.fillWidth: true
-                            spacing: 2
+                    visible: page.compact
+                    Layout.fillWidth: true
+                }
+                Label {
+                    visible: page.filtered.letters.length === 0 && (page.filtered.filed || []).length === 0 && (page.shown.letters.length > 0 || (page.shown.filed || []).length > 0)
+                    Layout.fillWidth: true
+                    text: page.sioul.text("letters-none-here")
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
+                Label {
+                    visible: page.shown.letters.length === 0 && (page.shown.filed || []).length === 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    text: page.sioul.text("letters-none")
+                    wrapMode: Text.Wrap
+                    color: page.theme.muted
+                }
 
-                            RowLayout {
+                // The letters waiting: their cards.
+                LettersSection {
+                    id: section
+
+                    Layout.fillWidth: true
+                    sioul: page.sioul
+                    theme: page.theme
+                    window: page.window
+                    shown: page.filtered
+                    onChanged: page.reload()
+                    onSettingsWanted: page.openSettings()
+                    onMoveWanted: letter => page.moveLetter(letter)
+                    onWriteWanted: id => page.writeLetter(id)
+                    onReplyWanted: letter => page.replyLetter(letter)
+                }
+
+                // Then those filed, by year, the newest first: who, what, when, the scan one click away.
+                Label {
+                    visible: (page.filtered.filed || []).length > 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    text: page.sioul.text("letters-filed")
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    color: page.theme.text
+                }
+                Repeater {
+                    model: page.filtered.filed || []
+
+                    delegate: ColumnLayout {
+                        id: year
+
+                        required property var modelData
+                        readonly property string placeKey: "year:" + year.modelData.year
+
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Label {
+                            Layout.topMargin: 6
+                            text: year.modelData.year
+                            textFormat: Text.PlainText
+                            font.weight: Font.DemiBold
+                            color: page.theme.muted
+                        }
+                        Repeater {
+                            model: year.modelData.letters
+
+                            delegate: ColumnLayout {
+                                id: filed
+
+                                required property var modelData
+                                readonly property string letterId: filed.modelData.id
+                                readonly property string placeKey: filed.letterId
+
                                 Layout.fillWidth: true
-                                spacing: 8
+                                spacing: 2
 
-                                Icon {
-                                    iconName: "mail-read"
-                                }
-                                // What the scan says (its letterhead) is plain text, as wide as the row lets it.
-                                Label {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    Layout.preferredWidth: 0
-                                    text: filed.modelData.sender + " · " + filed.modelData.kind_label
+                                    spacing: 8
+
+                                    Icon {
+                                        iconName: "mail-read"
+                                    }
+                                    // What the scan says (its letterhead) is plain text, as wide as the row lets it.
+                                    Label {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 0
+                                        text: filed.modelData.sender + " · " + filed.modelData.kind_label
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        color: page.theme.text
+                                    }
+                                    Label {
+                                        text: filed.modelData.received
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 12
+                                        color: page.theme.muted
+                                    }
+                                    Button {
+                                        objectName: "letterEdit"
+                                        visible: filed.modelData.written === true
+                                        flat: true
+                                        text: page.sioul.text("letters-edit")
+                                        onClicked: page.writeLetter(filed.modelData.id)
+                                    }
+                                    Button {
+                                        visible: filed.modelData.gone !== true
+                                        flat: true
+                                        text: page.sioul.text("letters-scan")
+                                        onClicked: Qt.openUrlExternally(typeof page.sioul.openableUrl === "function" ? page.sioul.openableUrl(filed.modelData.file) : page.theme.fileUrl(filed.modelData.file))
+                                    }
+                                }
+                                // Its tags, each with its icon and colour if given (TagChip.qml, docs/looks.md),
+                                // then "Tags…": on a line of their own, which wraps on a phone.
+                                Flow {
+                                    objectName: "letterTags"
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: filed.modelData.tags || []
+
+                                        delegate: TagChip {
+                                            required property string modelData
+
+                                            theme: page.theme
+                                            kind: "letter"
+                                            name: modelData
+                                            prefix: "#"
+                                            framed: false
+                                            quiet: true
+                                            pixelSize: 12
+                                        }
+                                    }
+                                    Button {
+                                        objectName: "letterTagsEdit"
+                                        flat: true
+                                        text: page.sioul.text("letters-tags")
+                                        onClicked: section.editTags(filed.modelData)
+                                    }
+                                    Button {
+                                        objectName: "letterMove"
+                                        flat: true
+                                        text: page.sioul.text("letters-move")
+                                        onClicked: page.moveLetter(filed.modelData)
+                                    }
+                                }
+                                Label {
+                                    visible: filed.modelData.gone === true || filed.modelData.linked === true
+                                    Layout.fillWidth: true
+                                    text: filed.modelData.gone === true ? page.sioul.textWith("letters-gone", "file", filed.modelData.file) : page.sioul.textWith("letters-linked-here", "file", filed.modelData.file)
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
-                                    color: page.theme.text
-                                }
-                                Label {
-                                    text: filed.modelData.received
-                                    textFormat: Text.PlainText
                                     font.pixelSize: 12
                                     color: page.theme.muted
                                 }
-                                Button {
-                                    objectName: "letterEdit"
-                                    visible: filed.modelData.written === true
-                                    flat: true
-                                    text: page.sioul.text("letters-edit")
-                                    onClicked: page.writeLetter(filed.modelData.id)
-                                }
-                                Button {
-                                    visible: filed.modelData.gone !== true
-                                    flat: true
-                                    text: page.sioul.text("letters-scan")
-                                    onClicked: Qt.openUrlExternally(typeof page.sioul.openableUrl === "function" ? page.sioul.openableUrl(filed.modelData.file) : page.theme.fileUrl(filed.modelData.file))
-                                }
-                            }
-                            // Its tags, each with its icon and colour if given (TagChip.qml, docs/looks.md),
-                            // then "Tags…": on a line of their own, which wraps on a phone.
-                            Flow {
-                                objectName: "letterTags"
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                Repeater {
-                                    model: filed.modelData.tags || []
-
-                                    delegate: TagChip {
-                                        required property string modelData
-
-                                        theme: page.theme
-                                        kind: "letter"
-                                        name: modelData
-                                        prefix: "#"
-                                        framed: false
-                                        quiet: true
-                                        pixelSize: 12
-                                    }
-                                }
-                                Button {
-                                    objectName: "letterTagsEdit"
-                                    flat: true
-                                    text: page.sioul.text("letters-tags")
-                                    onClicked: section.editTags(filed.modelData)
-                                }
-                                Button {
-                                    objectName: "letterMove"
-                                    flat: true
-                                    text: page.sioul.text("letters-move")
-                                    onClicked: page.moveLetter(filed.modelData)
-                                }
-                            }
-                            Label {
-                                visible: filed.modelData.gone === true || filed.modelData.linked === true
-                                Layout.fillWidth: true
-                                text: filed.modelData.gone === true ? page.sioul.textWith("letters-gone", "file", filed.modelData.file) : page.sioul.textWith("letters-linked-here", "file", filed.modelData.file)
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                font.pixelSize: 12
-                                color: page.theme.muted
                             }
                         }
                     }

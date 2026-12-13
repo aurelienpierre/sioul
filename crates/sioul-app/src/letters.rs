@@ -413,9 +413,11 @@ struct View {
     reader: String,
     /// Whom a letter may be for, {id, name}, you first (its card's "For").
     choices: Vec<serde_json::Value>,
-    /// The states, {id, label}, in their order: the page's tabs.
+    /// The states, {id, label, folders}, in their order: the tree's first
+    /// lines, each with the person's own folders inside it, as `a/b`
+    /// (`Letters::folders_in`), under it (FolderTree.qml).
     states: Vec<serde_json::Value>,
-    /// The person's own folders, each as `a/b`, sorted: the page's tree (`Letters::folders`).
+    /// The person's own folders of every state, each as `a/b`, sorted: the Move dialog's (`Letters::folders`).
     folders: Vec<String>,
 }
 
@@ -515,11 +517,25 @@ pub(crate) fn view() -> String {
     json(&view)
 }
 
+/// The states in their order, each {id, label, folders}: its words in your
+/// language, and the person's own folders inside it (none before the list
+/// is read): the tree of the Letters page.
+fn states(letters: Option<&Letters>) -> Vec<serde_json::Value> {
+    sioul_core::letters::State::ALL
+        .iter()
+        .map(|st| {
+            let folders = letters.map(|l| l.folders_in(*st)).unwrap_or_default();
+            serde_json::json!({ "id": st.id(), "label": tr().text(&format!("letters-state-{}", st.id()), None), "folders": folders })
+        })
+        .collect()
+}
+
 /// The letters of the notes folder `root` into `view`: waiting, then filed by
 /// year; each one's task as `known` says it (`task_shown`).
 fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>) {
-    view.states = sioul_core::letters::State::ALL.iter().map(|st| serde_json::json!({ "id": st.id(), "label": tr().text(&format!("letters-state-{}", st.id()), None) })).collect();
+    view.states = states(None);
     let Ok(letters) = Letters::load_at(places) else { return };
+    view.states = states(Some(&letters));
     view.folders = letters.folders();
     let today = sioul_core::zone::now().date();
     // Whom each is for (docs/persons.md): its ties, else its address block's name.
@@ -889,6 +905,55 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &Places::under(&root), None);
         assert!(shown.filed[0].letters[0].gone);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The Letters page's tree (FolderTree.qml): the three states in their
+    /// order, in the words of the language running, each with the person's
+    /// own folders inside it alone, a folder made in a file manager among
+    /// them and gone once removed there; a letter filed in a folder counts
+    /// it under its state; with no letters' list yet, the states alone.
+    #[test]
+    fn the_tree_gives_each_state_its_own_folders() {
+        use sioul_core::letters::{Letter, Letters, State};
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("letters-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("Notes");
+        std::fs::create_dir_all(&root).unwrap();
+        let places = Places::under(&root);
+        let mut shown = super::View::default();
+        super::fill(&mut shown, &places, None);
+        let words = |id: &str| crate::backend::tr().text(&format!("letters-state-{id}"), None);
+        let ids: Vec<(String, String, usize)> = shown.states.iter().map(|st| (st["id"].as_str().unwrap().to_string(), st["label"].as_str().unwrap().to_string(), st["folders"].as_array().unwrap().len())).collect();
+        assert_eq!(ids, [("received".to_string(), words("received"), 0), ("sent".to_string(), words("sent"), 0), ("draft".to_string(), words("draft"), 0)], "the states alone");
+        let letters = Letters::load_at(&places).unwrap();
+        letters.make_folder(State::Received, "Bank").unwrap();
+        // Made in a file manager.
+        std::fs::create_dir_all(letters.docs.folder.join("received").join("Health").join("Insurer")).unwrap();
+        std::fs::create_dir_all(&letters.docs.folder).unwrap();
+        let scan = letters.docs.folder.join("scan.pdf");
+        std::fs::write(&scan, b"%PDF stand-in").unwrap();
+        Letters::change_at(&places, |letters| {
+            let mut letter = Letter { id: "t1".into(), file: letters.docs.named(&scan), received: Some(jiff::civil::date(2026, 5, 6)), status: "done".into(), ..Letter::default() };
+            letter.reading.sender = "Town Hall".into();
+            letters.file_into(&mut letter, State::Sent, "Civic").unwrap();
+            letters.put(letter);
+        })
+        .unwrap();
+        let mut shown = super::View::default();
+        super::fill(&mut shown, &places, None);
+        let folders = |i: usize| shown.states[i]["folders"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(folders(0), ["Bank", "Health", "Health/Insurer"]);
+        assert_eq!(folders(1), ["Civic"]);
+        assert!(folders(2).is_empty());
+        assert_eq!(shown.folders, ["Bank", "Civic", "Health", "Health/Insurer"], "every state's, for the Move dialog");
+        let filed = &shown.filed[0].letters[0];
+        assert_eq!((filed.state, filed.folder.as_str()), ("sent", "Civic"), "the tree counts it under Sent, in Civic");
+        std::fs::remove_dir_all(letters.docs.folder.join("received").join("Health")).unwrap();
+        let mut shown = super::View::default();
+        super::fill(&mut shown, &places, None);
+        assert_eq!(shown.states[0]["folders"], serde_json::json!(["Bank"]), "removed in a file manager: gone");
         let _ = std::fs::remove_dir_all(&base);
     }
 

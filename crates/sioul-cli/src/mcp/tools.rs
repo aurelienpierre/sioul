@@ -1563,7 +1563,7 @@ pub const TOOLS: &[Tool] = &[
                     "file": { "type": "string", "description": "The scan or PDF: a whole path on this computer (~/ for the home folder)." },
                     "move": { "type": "boolean", "description": "Move it rather than copy it: no copy stays where it was." },
                     "state": { "type": "string", "enum": ["received", "sent", "draft"] },
-                    "folder": { "type": "string", "description": "A folder of the person's own inside the state's, as \"CPAM\" or \"Health/CPAM\"; none by default." },
+                    "folder": { "type": "string", "description": "A folder of the person's own inside the state's, as \"Bank\" or \"Health/Insurer\"; none by default." },
                     "sender": { "type": "string", "description": "Who sent it; for one sent by the person, to whom." },
                     "kind": { "type": "string", "enum": ["formal-notice", "decision", "tax-notice", "reminder", "bill", "appointment", "acknowledgment", "attestation", "contract", "other"] },
                     "date": { "type": "string", "description": "The letter's own date, as 2026-11-16." },
