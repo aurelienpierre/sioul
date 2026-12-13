@@ -14303,5 +14303,6 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } usurpations rangées dans « { $folder } ».
 }
 forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
+mailbox-forged = usurpé
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.

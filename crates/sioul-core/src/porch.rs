@@ -2167,6 +2167,7 @@ pub fn gather(sources: &[Source], projects: Option<&ProjectStore>, known: &Sende
                 .into_iter()
                 .chain(flagged_since(src, &ctx, state, senders, now))
                 .chain(account.filter(|_| !moved.is_empty()).map_or_else(Vec::new, |a| moved_items(src, &ctx, &crate::folders::saved(a), &moved, &said)))
+                .chain(account.map_or_else(Vec::new, |a| forged_folder_items(src, &ctx, &crate::folders::saved(a), now)))
                 .collect::<Vec<_>>()
         })
         .collect();
@@ -2252,6 +2253,29 @@ fn moved_items(src: &Source, ctx: &Context, folders: &[crate::folders::Folder], 
             }
             card.account = src.account.clone();
             Some(moved_item(card, ctx, moved.class))
+        })
+        .collect()
+}
+
+/// Forged mail moved into the folder for it of `src`'s account (among
+/// `folders`, as its server last listed them; `folders::Role::Forged`), by
+/// Sioul or on your word, stored here in the last two weeks: still in the
+/// Forged lane, where "It is genuine" brings it back, never told nor
+/// counted (review of dde0aba0, B1). A message put there by hand has no
+/// forged verdict of its own: the folder says it.
+fn forged_folder_items(src: &Source, ctx: &Context, folders: &[crate::folders::Folder], now: i64) -> Vec<Triaged> {
+    let since = now - REVIEW_DAYS * 86_400;
+    folders
+        .iter()
+        .filter(|f| f.role == crate::folders::Role::Forged && !f.local.is_empty())
+        .flat_map(|f| files_in(&src.folder.join(&f.local)))
+        .filter(|path| stored_at(path).is_some_and(|at| at >= since))
+        .filter_map(|path| maildir::read_one(&path))
+        .map(|mut card| {
+            card.account = src.account.clone();
+            let mut judged = triage(card, ctx);
+            judged.lane = Lane::Forged;
+            judged
         })
         .collect()
 }
@@ -3600,6 +3624,37 @@ mod tests {
         flagged.card.origin = Some(crate::card::ImapOrigin { validity: 7, uid: 99 });
         assert!(PorchState::newest_shown(&[flagged]).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Forged mail moved into its folder, by Sioul or on your word, stays in
+    /// the Porch's Forged lane for two weeks, never told; older, it is left
+    /// to Mail's folder (review of dde0aba0, B1).
+    #[test]
+    fn moved_forged_mail_stays_in_its_lane() {
+        let root = std::env::temp_dir().join(format!("sioul-porch-forged-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let forged = crate::folders::with_forged(vec![crate::folders::folder("Usurpations", Some("."), None)], Some("Usurpations")).remove(0);
+        let at = 1_791_360_000;
+        let store = |uid: u32, id: &str, from: &str, stored: i64| {
+            let folder = root.join(&forged.local).join("new");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(format!("{stored}.U3-{uid}.sioul")), format!("From: {from}\r\nMessage-ID: <{id}>\r\nSubject: Votre compte\r\n\r\nRenouvelez.\r\n")).unwrap();
+        };
+        store(1, "fake@web.example", "PayPal <service@web.example>", at - 60);
+        store(2, "yours@example.org", "Jane <jane@example.org>", at - 60);
+        store(3, "old@web.example", "PayPal <service@web.example>", at - 30 * 86_400);
+        let src = Source { account: Some("home".into()), address: None, folder: root.clone(), trusted_ids: Vec::new(), priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
+        let none = SenderList::default();
+        let senders = Senders::default();
+        let ctx = Context { projects: None, known: &none, senders: &senders, trusted_ids: &[], now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+        let mut found = forged_folder_items(&src, &ctx, std::slice::from_ref(&forged), at);
+        found.sort_by_key(|t| t.card.message_id.clone());
+        assert_eq!(found.iter().map(|t| t.card.message_id.clone().unwrap_or_default()).collect::<Vec<_>>(), ["fake@web.example", "yours@example.org"]);
+        assert!(found.iter().all(|t| t.lane == Lane::Forged && crate::mailnote::never(t, true)), "in its lane, never told");
+        assert!(found[0].reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. })), "its reason kept");
+        assert_eq!(summarise(&found).total, 0, "never counted");
+        assert!(forged_folder_items(&src, &ctx, &[crate::folders::folder("Club", Some("."), None)], at).is_empty(), "no folder for forged mail, nothing");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// What your filter moved into a Junk folder, on any device, waits in the

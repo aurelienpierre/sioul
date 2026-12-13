@@ -13844,5 +13844,6 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } forged messages moved into “{ $folder }”.
 }
 forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
+mailbox-forged = forged
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
