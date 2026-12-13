@@ -1013,11 +1013,15 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
 /// What the task form gives back, and what a task is as the form shows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskEdit {
+    /// What to do, as a short action (SUMMARY).
     pub title: String,
+    /// More words below the title, its checklist with them (DESCRIPTION).
     #[serde(default)]
     pub notes: String,
+    /// Where it is done (LOCATION).
     #[serde(default)]
     pub location: String,
+    /// "needs-action", "in-process", "completed" or "cancelled" (STATUS).
     #[serde(default)]
     pub status: Status,
     /// "", "2026-10-05" or "2026-10-05T09:00", in your time zone.
@@ -1032,13 +1036,16 @@ pub struct TaskEdit {
     /// Minutes; 0 when unsaid.
     #[serde(default)]
     pub estimate: u32,
+    /// 1 (first) to 9 (last); 0 when unsaid (PRIORITY).
     #[serde(default)]
     pub priority: u8,
+    /// Its categories, the tags shown (CATEGORIES); "joy" and "someday" make it optional.
     #[serde(default)]
     pub categories: Vec<String>,
     /// One of `KINDS`, or "".
     #[serde(default)]
     pub kind: String,
+    /// Only while offices are open: proposed then, planned on their days.
     #[serde(default)]
     pub office_hours: bool,
     /// Its office's opening hours: "mo-fr 09:00-17:00"; "" for the usual.
@@ -1072,8 +1079,10 @@ pub struct TaskEdit {
     /// The tasks it waits for, by UID (DEPENDS-ON).
     #[serde(default)]
     pub waits_for: Vec<String>,
+    /// What it points at (LINK): {uri, label, rel}, a note, a message, a task or an event (`uid:<UID>`), a web page.
     #[serde(default)]
     pub links: Vec<Link>,
+    /// The people and offices it involves (CONTACT): {name, uri}, the card as `sioul:contact/<UID>`.
     #[serde(default)]
     pub contacts: Vec<ContactRef>,
     /// Whom it is assigned to (`Assignee`, ATTENDEE lines without an organizer).
@@ -1352,6 +1361,48 @@ pub fn set_gap(text: &str, successor: &str, wait: Gap, now: &Zoned) -> Result<St
     let other = |l: &str| lines::name(l) == "RELATED-TO" && matches!(relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && relation_of(l).uid == successor && l != line;
     let without = remove_lines(text, other, now)?;
     add_lines(&without, std::slice::from_ref(&line), now)
+}
+
+/// The waits of the task `uid` as its form gives them (`TaskEdit::waits_for`,
+/// `wait_gaps`, `wait_months`), read from every task (`all`): its own
+/// DEPENDS-ON lines, and each task that says it comes first (FINISHTOSTART
+/// or NEXT naming `uid`, as `set_gap` writes it), with its gap in minutes,
+/// or in calendar months, when it says one. Each task waited for once, its
+/// own lines first.
+pub fn waits_of(all: &[Task], uid: &str) -> (Vec<String>, BTreeMap<String, i64>, BTreeMap<String, u32>) {
+    let mut waits: Vec<String> = Vec::new();
+    let (mut gaps, mut months) = (BTreeMap::new(), BTreeMap::new());
+    if let Some(task) = all.iter().find(|t| t.uid == uid) {
+        for relation in task.depends_on() {
+            if !waits.contains(&relation.uid) {
+                waits.push(relation.uid.clone());
+            }
+        }
+    }
+    for other in all.iter().filter(|t| t.uid != uid) {
+        for relation in other.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == uid) {
+            if !waits.contains(&other.uid) {
+                waits.push(other.uid.clone());
+            }
+            if relation.months > 0 {
+                months.insert(other.uid.clone(), relation.months);
+            } else if relation.gap > 0 {
+                gaps.insert(other.uid.clone(), relation.gap);
+            }
+        }
+    }
+    (waits, gaps, months)
+}
+
+/// The task that comes first (`text`) without its FINISHTOSTART or NEXT to
+/// `successor`: a wait with a gap taken away there, as the window's “Waits
+/// for… no longer” takes it away; the text as it was when it has none.
+pub fn without_gap(text: &str, successor: &str, now: &Zoned) -> Result<String, String> {
+    let theirs = |l: &str| lines::name(l) == "RELATED-TO" && matches!(relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && relation_of(l).uid == successor;
+    if !lines::unfold(text).iter().any(|l| theirs(l)) {
+        return Ok(text.to_string());
+    }
+    remove_lines(text, theirs, now)
 }
 
 /// `X-SIOUL-LINK;LINKREL=…;LABEL=…;VALUE=URI:<uri>`, or `VALUE=UID` for

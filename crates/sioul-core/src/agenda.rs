@@ -1859,15 +1859,19 @@ pub fn mark_tasks(occurrences: &mut [Occurrence], tasks: &[crate::tasks::Task]) 
 /// What the event form gives back. Times are local, in your time zone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventEdit {
+    /// What it is (SUMMARY).
     pub title: String,
+    /// Where it is (LOCATION).
     #[serde(default)]
     pub location: String,
+    /// More words, its checklist with them (DESCRIPTION).
     #[serde(default)]
     pub notes: String,
     /// "2026-10-05T09:00", or "2026-10-05" for a whole day.
     pub start: String,
     /// The same; for whole days, the last day it covers.
     pub end: String,
+    /// A whole-day event: its start and end are days.
     #[serde(default)]
     pub all_day: bool,
     /// "", "daily", "weekly", "monthly", "yearly".
@@ -2167,6 +2171,74 @@ pub fn with_status(text: &str, status: &str) -> Option<String> {
     let now = utc(&crate::zone::now());
     let stripped = remove_lines(text, |line| matches!(lines::name(line).as_str(), "STATUS" | "DTSTAMP" | "LAST-MODIFIED"))?;
     add_lines(&stripped, &[format!("STATUS:{}", status.to_ascii_uppercase()), format!("DTSTAMP:{now}"), format!("LAST-MODIFIED:{now}")])
+}
+
+/// Its main event's categories (`CATEGORIES`), as the agenda reads them
+/// (`categories_of`): each once, without case; none when it holds no event.
+pub fn categories_in(text: &str) -> Vec<String> {
+    let Some(ical) = parse(&for_expansion(text)) else { return Vec::new() };
+    ical.components.iter().find(|c| c.component_type == ICalendarComponentType::VEvent && c.property(&ICalendarProperty::RecurrenceId).is_none()).map(categories_of).unwrap_or_default()
+}
+
+/// Its main event's projects, by id (`REFID`, or Sioul's own name for it), each once.
+pub fn projects_in(text: &str) -> Vec<String> {
+    let source = lines::unfold(text);
+    let Some(master) = master_range(&source) else { return Vec::new() };
+    let mut out: Vec<String> = Vec::new();
+    let mut nested = 0usize;
+    for line in &source[master.start + 1..master.end - 1] {
+        match lines::name(line).as_str() {
+            "BEGIN" => nested += 1,
+            "END" => nested = nested.saturating_sub(1),
+            "REFID" if nested == 0 => {
+                let id = lines::unescape(lines::value(line).trim());
+                if !id.is_empty() && !out.contains(&id) {
+                    out.push(id);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The event with its main VEVENT's categories (`CATEGORIES`, one line) and
+/// projects (`REFID`, a line each, under Sioul's own name) set to those
+/// given, each when given (None keeps the file's), its stamps renewed; the
+/// same text when it says so already; None when it holds no event. The
+/// SEQUENCE stays: neither is a revision its organizer would make. Never for
+/// a meeting with others: every writer refuses it (`may_change`).
+pub fn with_lists(text: &str, categories: Option<&[String]>, projects: Option<&[String]>) -> Option<String> {
+    master_range(&lines::unfold(text))?;
+    let once = |list: &[String], key: &dyn Fn(&str) -> String| {
+        let mut out: Vec<String> = Vec::new();
+        for item in list.iter().map(|c| c.trim()).filter(|c| !c.is_empty()) {
+            if !out.iter().any(|o| key(o) == key(item)) {
+                out.push(item.to_string());
+            }
+        }
+        out
+    };
+    let categories = categories.map(|c| once(c, &|n: &str| n.to_lowercase())).filter(|c| *c != categories_in(text));
+    let projects = projects.map(|p| once(p, &|n: &str| n.to_string())).filter(|p| *p != projects_in(text));
+    if categories.is_none() && projects.is_none() {
+        return Some(text.to_string());
+    }
+    let now = utc(&crate::zone::now());
+    let stripped = remove_lines(text, |line| {
+        let name = lines::name(line);
+        (categories.is_some() && name == "CATEGORIES") || (projects.is_some() && name == "REFID") || name == "DTSTAMP" || name == "LAST-MODIFIED"
+    })?;
+    let mut added: Vec<String> = Vec::new();
+    if let Some(list) = categories.as_ref().filter(|l| !l.is_empty()) {
+        added.push(crate::contacts::categories_line(list));
+    }
+    if let Some(list) = &projects {
+        added.extend(list.iter().map(|p| crate::tasks::project_line(p)));
+    }
+    added.push(format!("DTSTAMP:{now}"));
+    added.push(format!("LAST-MODIFIED:{now}"));
+    add_lines(&stripped, &added)
 }
 
 /// One person of an event, as its card lists them (the event card's
