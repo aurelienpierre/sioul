@@ -86,14 +86,15 @@ pub(crate) fn heard(kind: Kind) -> Heard {
 
 /// The window listens, from its start: each kind said becomes what its views need.
 pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
-    // One item that only its own cards show (a box of a task's notes ticked,
-    // `changes::said_item`): those cards read it again (`item_changed`), and
-    // no list, plan or agenda is made again.
-    let cards = Mutex::new(qt.clone());
-    sioul_core::changes::listen_items(move |kind, uid| {
-        let Ok(qt) = cards.lock() else { return };
-        let (kind, uid) = (kind.id().to_string(), uid.to_string());
-        let _ = qt.queue(move |mut sioul| sioul.as_mut().item_changed(cxx_qt_lib::QString::from(&kind), cxx_qt_lib::QString::from(&uid)));
+    // Items named by their writer (`changes::said_of`), or one that only its
+    // own cards show (a box of a task's notes ticked, `changes::said_item`):
+    // the cards that show one of them read it again (`items_changed`),
+    // whatever the lists show; the views of the kind hear its own word.
+    let (cards, told) = (Mutex::new(qt.clone()), Arc::clone(shared));
+    sioul_core::changes::listen_items(move |kind, ids| {
+        if let Ok(qt) = cards.lock() {
+            items_heard(&qt, &told, kind, Some(ids));
+        }
     });
     let (qt, shared) = (Mutex::new(qt.clone()), Arc::clone(shared));
     sioul_core::changes::listen(move |kind| {
@@ -135,6 +136,55 @@ pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
             }
         });
     });
+}
+
+/// Items said changed and not told to their cards yet: by kind, those named
+/// (None: every card of the kind reads again), gathered until the window's
+/// thread tells them (`items_heard`).
+pub(crate) type ItemsSaid = BTreeMap<Kind, Option<BTreeSet<String>>>;
+
+/// Named items beyond this, for one kind in one turn of the window's
+/// thread, make every card of the kind read again: a long sync's items are
+/// not carried one by one to every card.
+pub(crate) const ITEMS_NAMED: usize = 64;
+
+/// `ids` of `kind` (None: every item) gathered for their cards, and told on
+/// the window's thread at its next turn, one word per kind, however many
+/// writes said them meanwhile.
+pub(crate) fn items_heard(qt: &QtThread, shared: &Arc<Shared>, kind: Kind, ids: Option<&[String]>) {
+    let Ok(mut said) = shared.items_said.lock() else { return };
+    let first = said.is_empty();
+    gather(said.entry(kind).or_insert_with(|| Some(BTreeSet::new())), ids);
+    drop(said);
+    if first {
+        let shared = Arc::clone(shared);
+        let _ = qt.queue(move |mut sioul| {
+            let said = shared.items_said.lock().map(|mut said| std::mem::take(&mut *said)).unwrap_or_default();
+            for (kind, ids) in said {
+                sioul.as_mut().items_changed(cxx_qt_lib::QString::from(kind.id()), cxx_qt_lib::QString::from(&items_word(ids.as_ref())));
+            }
+        });
+    }
+}
+
+/// `ids` (None: every item) added to what waits for a kind's cards; past
+/// `ITEMS_NAMED`, every card of the kind.
+pub(crate) fn gather(waiting: &mut Option<BTreeSet<String>>, ids: Option<&[String]>) {
+    match (waiting.as_mut(), ids) {
+        (Some(named), Some(ids)) => {
+            named.extend(ids.iter().cloned());
+            if named.len() > ITEMS_NAMED {
+                *waiting = None;
+            }
+        }
+        _ => *waiting = None,
+    }
+}
+
+/// The word the cards read (`items_changed`): the items' names as a JSON
+/// list; `[]` for every card of the kind.
+pub(crate) fn items_word(ids: Option<&BTreeSet<String>>) -> String {
+    serde_json::to_string(&ids.map(|named| named.iter().collect::<Vec<_>>()).unwrap_or_default()).unwrap_or_else(|_| "[]".to_string())
 }
 
 fn emit(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, kind: Kind) {
@@ -319,16 +369,79 @@ fn settle(qt: &QtThread, shared: &Arc<Shared>, kind: Kind) {
     });
 }
 
+/// What came of one kind from elsewhere: the items named (`Some(empty)`:
+/// none named; None: not known, so every card of the kind reads again), and
+/// whether only their cards show it (a box of a task's notes ticked by an
+/// agent, `changes::said_item`): then no view of the kind is made again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Came {
+    pub ids: Option<BTreeSet<String>>,
+    pub cards_only: bool,
+}
+
+impl Came {
+    /// The kind alone, no item named (another program's word without names).
+    pub(crate) fn kind() -> Came {
+        Came { ids: Some(BTreeSet::new()), cards_only: false }
+    }
+
+    /// The kind, its items not known (the sharing, an earlier version put back): every card of the kind reads again.
+    pub(crate) fn unknown() -> Came {
+        Came { ids: None, cards_only: false }
+    }
+}
+
+/// What another program said of `kind` since the window last read it, from
+/// its lines beside the stamp (`changes::ids_since`): the items named, and
+/// whether only their cards show it (every line said so). No line: the kind
+/// alone; lines lost: every card.
+pub(crate) fn came_of(lines: Option<Vec<sioul_core::changes::IdsLine>>) -> Came {
+    match lines {
+        None => Came::unknown(),
+        Some(lines) if lines.is_empty() => Came::kind(),
+        Some(lines) => Came { cards_only: lines.iter().all(|line| line.cards), ids: Some(lines.into_iter().flat_map(|line| line.ids).collect()) },
+    }
+}
+
 /// These kinds came from elsewhere (the sharing, another program): each
 /// said, as its own writer would, and the Rust-made views made again.
 pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>) {
+    arrived_came(qt, shared, &kinds.iter().map(|kind| (*kind, Came::kind())).collect());
+}
+
+/// What came from elsewhere, by kind: each kind said, as its own writer
+/// would, with the items it named (their cards read them again), and the
+/// Rust-made views made again for the kinds whose views show it; a change
+/// for its items' cards alone makes no view again.
+pub(crate) fn arrived_came(qt: &QtThread, shared: &Arc<Shared>, came: &BTreeMap<Kind, Came>) {
+    if came.is_empty() {
+        return;
+    }
+    for (kind, what) in came {
+        let ids: Vec<String> = what.ids.iter().flatten().cloned().collect();
+        if what.cards_only {
+            // A box of a task's notes ticked elsewhere: what shows its notes from the plan's read reads them from its file (`work::fresher_notes`).
+            if *kind == Kind::Calendars {
+                sioul_core::timeline::note_written();
+                if let Ok(mut ticked) = shared.ticked.lock() {
+                    for id in &ids {
+                        ticked.insert(id.clone(), sioul_core::timeline::written());
+                    }
+                }
+            }
+            items_heard(qt, shared, *kind, Some(ids.as_slice()));
+            continue;
+        }
+        sioul_core::changes::said_of(*kind, &ids);
+        if what.ids.is_none() {
+            items_heard(qt, shared, *kind, None);
+        }
+    }
+    let kinds: BTreeSet<Kind> = came.iter().filter(|(_, what)| !what.cards_only).map(|(kind, _)| *kind).collect();
     if kinds.is_empty() {
         return;
     }
-    for kind in kinds {
-        sioul_core::changes::said(*kind);
-    }
-    let remade = remade(kinds);
+    let remade = remade(&kinds);
     if remade.work {
         if let Ok(mut cache) = shared.loaded.lock() {
             *cache = None;
@@ -351,10 +464,11 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind
     }
 }
 
-/// What the sharing wrote here, said by kind, each once.
+/// What the sharing wrote here, said by kind, each once; which items it
+/// wrote is not known, so every open card of those kinds reads again.
 pub(crate) fn arrived_stores(qt: &QtThread, shared: &Arc<Shared>, written: &BTreeSet<String>) {
     let kinds: BTreeSet<Kind> = written.iter().flat_map(|store| kinds_of(store)).collect();
-    arrived(qt, shared, &kinds);
+    arrived_came(qt, shared, &kinds.into_iter().map(|kind| (kind, Came::unknown())).collect());
 }
 
 /// A kind's stamp: its file's time and size (`changes::stamped_in`).
@@ -366,23 +480,53 @@ pub(crate) fn stamps_changed(before: &Stamps, now: &Stamps) -> BTreeSet<Kind> {
     now.iter().filter(|(kind, stamp)| before.get(kind) != Some(stamp)).map(|(kind, _)| *kind).collect()
 }
 
+/// Every stamp of the folder by its name (`changes::listed_in`): the kinds' and the agents' journal's.
+type Listed = BTreeMap<String, (std::time::SystemTime, u64)>;
+
+/// The names whose stamp changed between two looks.
+pub(crate) fn names_changed(before: &Listed, now: &Listed) -> BTreeSet<String> {
+    now.iter().filter(|(name, stamp)| before.get(*name) != Some(stamp)).map(|(name, _)| name.clone()).collect()
+}
+
+/// What another program said since the last look, from the stamps that
+/// moved (`changed`): each kind with the items its lines name
+/// (`changes::ids_since`, read from `offsets`, which move on).
+pub(crate) fn came_from_stamps(dir: &std::path::Path, changed: &BTreeSet<String>, offsets: &mut BTreeMap<Kind, u64>) -> BTreeMap<Kind, Came> {
+    Kind::ALL
+        .into_iter()
+        .filter(|kind| changed.contains(kind.id()))
+        .map(|kind| {
+            let offset = offsets.get(&kind).copied().unwrap_or(0);
+            let (lines, next) = sioul_core::changes::ids_since(dir, kind, offset);
+            offsets.insert(kind, next);
+            (kind, came_of(lines))
+        })
+        .collect()
+}
+
 /// While the window shows, the stamps another program leaves (the command
-/// line, `sioul mcp`) looked at: a kind stamped again arrived. Those of
-/// before the window started are not news. Where the system tells of
-/// changes in their folder (`share::Told`: inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where
-/// its changes are written, `files::change_places`; a folder not made yet,
-/// from the nearest one above it, `changes::watch_places`), looked at when
-/// told, and once a minute whatever; elsewhere, every second as before. Hidden, every watch let go, a second's wait and nothing read, so
-/// that the window shown again looks within a second. A phone has no other
-/// program writing Sioul's files.
+/// line, `sioul mcp`) looked at: a kind stamped again arrived, with the
+/// items its lines name, and the agents' journal moved is read for Undo
+/// (`agents::Journal`). Those of before the window started are not news.
+/// Where the system tells of changes in their folder (`share::Told`:
+/// inotify, `ReadDirectoryChangesW` on Windows; a sealed folder where its
+/// changes are written, `files::change_places`; a folder not made yet, from
+/// the nearest one above it, `changes::watch_places`), looked at when told,
+/// and once a minute whatever; elsewhere, every second as before. Hidden,
+/// every watch let go and nothing read until the window shows again (a
+/// phone's Sioul put away: `share::wait_shown`), so that the window shown
+/// again looks at once. On a phone too: a program reaching its files (an
+/// agent over USB, the background service's steps) leaves the same stamps.
 pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
-    if cfg!(target_os = "android") {
-        return;
-    }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("changes-watch", move || {
         let dir = sioul_core::changes::stamps_dir();
-        let mut before = sioul_core::changes::stamped_in(&dir);
+        let mut before = sioul_core::changes::listed_in(&dir);
+        // What other programs named before this window started is not news: its views read afresh.
+        sioul_core::changes::ids_start(&dir);
+        let mut offsets: BTreeMap<Kind, u64> = BTreeMap::new();
+        // What an AI agent changed: said with Undo, what it changed while the window was closed first.
+        let mut journal = crate::agents::Journal::open(&qt, &shared);
         let mut told = crate::share::Told::new();
         let mut watched = false;
         let mut looked = std::time::Instant::now();
@@ -399,6 +543,8 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                     told.let_go();
                 }
                 watched = false;
+                // Nothing read until shown again: no look on a clock while away.
+                crate::share::wait_shown(std::time::Duration::from_secs(3600));
                 continue;
             }
             // Watched before the look: a stamp written after it is told. A
@@ -407,10 +553,16 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 let places = sioul_core::changes::watch_places(&dir);
                 watched = !places.is_empty() && told.watch(&places);
             }
-            let now = sioul_core::changes::stamped_in(&dir);
-            let kinds = stamps_changed(&before, &now);
+            let now = sioul_core::changes::listed_in(&dir);
+            let changed = names_changed(&before, &now);
             before = now;
-            arrived(&qt, &shared, &kinds);
+            if changed.is_empty() {
+                continue;
+            }
+            arrived_came(&qt, &shared, &came_from_stamps(&dir, &changed, &mut offsets));
+            if changed.contains(sioul_core::changes::JOURNAL) {
+                journal.heard(&qt, &shared);
+            }
         }
     });
 }
@@ -547,6 +699,81 @@ mod tests {
             assert!(!kinds_of(store).is_empty(), "{store}: the sharing wrote it and no view hears");
         }
         assert_eq!(kinds_of(sioul_sync::share::LETTERS_LIST), [Kind::Letters], "letters from another device reach their page");
+    }
+
+    /// Live refresh (13 December 2026): what another program said of a kind
+    /// comes with the items its lines name (`came_of`): a write the lists
+    /// show makes the views again and names its items for their cards; a
+    /// tick for its cards alone makes no view again; no line is the kind
+    /// alone; lines lost are every card. Read through the stamps' folder as
+    /// the watcher reads it, a kind whose stamp did not move yet waits for
+    /// it, and its place in the lines moves on.
+    #[test]
+    fn what_another_program_named_reaches_its_cards() {
+        use sioul_core::changes::IdsLine;
+        assert_eq!(came_of(None), Came::unknown());
+        assert_eq!(came_of(Some(Vec::new())), Came::kind());
+        let edit = IdsLine { ids: vec!["/c/t.ics".into(), "t".into()], cards: false };
+        let tick = IdsLine { ids: vec!["u".into()], cards: true };
+        assert_eq!(came_of(Some(vec![tick.clone()])), Came { ids: Some(["u".to_string()].into_iter().collect()), cards_only: true });
+        let both = came_of(Some(vec![edit, tick]));
+        assert!(!both.cards_only, "one write the lists show: the views too");
+        assert_eq!(both.ids.map(|ids| ids.len()), Some(3));
+        let dir = std::env::temp_dir().join(format!("sioul-came-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        sioul_core::changes::note_ids_in(&dir, Kind::Calendars, &["/c/t.ics".into(), "t".into()], false).unwrap();
+        sioul_core::changes::stamp_in(&dir, Kind::Calendars).unwrap();
+        // Named, its stamp not written yet: it waits for it.
+        sioul_core::changes::note_ids_in(&dir, Kind::Contacts, &["/b/c.vcf".into()], false).unwrap();
+        let changed = names_changed(&Listed::new(), &sioul_core::changes::listed_in(&dir));
+        let mut offsets = BTreeMap::new();
+        let came = came_from_stamps(&dir, &changed, &mut offsets);
+        assert_eq!(came.keys().copied().collect::<Vec<_>>(), [Kind::Calendars]);
+        assert!(came[&Kind::Calendars].ids.as_ref().is_some_and(|ids| ids.contains("t") && ids.contains("/c/t.ics")), "{came:?}");
+        assert!(!came[&Kind::Calendars].cards_only);
+        assert!(offsets[&Kind::Calendars] > 0, "its place moved on");
+        assert!(remade(&came.keys().copied().collect()).work, "the tasks made again for an edit the lists show");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Items said in a burst are gathered for one word per kind: past
+    /// `ITEMS_NAMED`, every card of the kind (`[]`), and that stays so.
+    #[test]
+    fn many_items_make_every_card_read_again() {
+        let mut waiting = Some(BTreeSet::new());
+        gather(&mut waiting, Some(&["a".to_string()][..]));
+        assert_eq!(items_word(waiting.as_ref()), "[\"a\"]");
+        let many: Vec<String> = (0..=ITEMS_NAMED).map(|n| n.to_string()).collect();
+        gather(&mut waiting, Some(many.as_slice()));
+        assert_eq!(waiting, None, "past ITEMS_NAMED: every card");
+        gather(&mut waiting, Some(&["b".to_string()][..]));
+        assert_eq!(waiting, None, "every card stays every card");
+        assert_eq!(items_word(None), "[]");
+        let mut one = Some(BTreeSet::new());
+        gather(&mut one, None);
+        assert_eq!(one, None, "not known: every card");
+    }
+
+    /// Regression (live refresh, 13 December 2026): the agents' journal was
+    /// looked at every two seconds (agents.rs) and each change remade the
+    /// agenda, the contacts and the tasks whatever it was. Now its stamp sits
+    /// beside the kinds' (`changes::JOURNAL`), the watcher reads it from the
+    /// same listing when told, and the journal serves Undo alone: agents.rs
+    /// sleeps nowhere, and an agent's change is offered quietly.
+    #[test]
+    fn the_agents_journal_is_told_never_polled() {
+        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
+        let agents = source("agents.rs");
+        assert!(!agents.contains("sleep("), "the journal read on a clock again");
+        let quietly = agents.split("pub(crate) fn heard_from_agent(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_default();
+        assert!(quietly.contains("offer_back_quietly") && !quietly.contains("refresh("), "an agent's change remakes nothing itself: {quietly}");
+        assert!(source("changes.rs").contains("journal.heard(&qt, &shared)"));
+        let dir = std::env::temp_dir().join(format!("sioul-journal-stamp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let before = sioul_core::changes::listed_in(&dir);
+        sioul_core::changes::stamp_journal_in(&dir).unwrap();
+        assert!(names_changed(&before, &sioul_core::changes::listed_in(&dir)).contains(sioul_core::changes::JOURNAL));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Regression (live refresh, 12 December 2026): an agent's task edit, in

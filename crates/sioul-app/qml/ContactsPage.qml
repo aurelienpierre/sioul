@@ -426,6 +426,23 @@ Item {
         }
     }
 
+    // The open contact written, here or by another program (an agent, a sync):
+    // read again whatever the list shows (`items_changed`; `[]` for every item), never while edited.
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onItemsChanged(kind, keys) {
+            if (kind !== "contacts" || !page.openKey || page.editing)
+                return
+            const named = JSON.parse(keys || "[]")
+            if (named.length > 0 && named.indexOf(page.openKey) < 0)
+                return
+            page.person = JSON.parse(page.sioul.contact(page.openKey) || "null")
+            page.readMail()
+        }
+    }
+
     Shortcut {
         sequence: "Escape"
         // A card open over the page takes Escape first (main.qml).

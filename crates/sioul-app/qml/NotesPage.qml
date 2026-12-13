@@ -616,6 +616,30 @@ Item {
         }
     }
 
+    // The note open written by another program or another of Sioul's writers
+    // (an agent, an editor, a rule): read again, whatever the list shows
+    // (`items_changed`; `[]` for every note); never over what you are typing:
+    // a line says a newer version came.
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onItemsChanged(kind, keys) {
+            if (kind !== "notes" || page.path === "" || page.note === null)
+                return
+            const named = JSON.parse(keys || "[]")
+            if (named.length > 0 && named.indexOf(page.path) < 0)
+                return
+            if (!page.dirty) {
+                page.reload()
+                return
+            }
+            const stamp = page.sioul.noteStamp(page.path)
+            if (stamp === "" || stamp !== page.note.stamp)
+                page.newer = true
+        }
+    }
+
     // An audio memo: recorded while this is loaded, the microphone closed otherwise.
     Loader {
         id: memo
