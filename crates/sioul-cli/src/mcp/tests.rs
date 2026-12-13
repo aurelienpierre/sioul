@@ -306,7 +306,7 @@ const PERSON_WORDS: &[&str] = &["Quorvelle", "Fenwright", "Saltmarrow", "Tinderh
 /// it is by default, in tests/own_health.rs, a program of its own.
 fn persons_fixture(store: &Path) {
     use sioul_core::papers::{Kind as PaperKind, Paper, Wallet};
-    let persons = "format = 1\nnames_read = 1\n\n[me]\nagents_health = false\n\n[person.p-quorvelle]\nname = \"Quorvelle\"\nfull_name = \"Quorvelle Fenwright\"\nrelation = \"child\"\nborn = 2014-05-12\nagents = false\n\n[person.p-odile]\nname = \"Odile\"\nrelation = \"parent\"\nborn = 1941-02-03\nlives_with = true\ncards = [\"c-mossgrave\"]\nagents = true\n\n[person.p-tilda]\nname = \"Tilda\"\nrelation = \"child\"\nagents = true\n\n[person.p-wren]\nname = \"Wren\"\nrelation = \"child\"\nagents = true\nagents_health = true\n\n[person.p-bryn]\nname = \"Bryn\"\nrelation = \"child\"\nagents = false\nagents_health = true\n";
+    let persons = "format = 1\nnames_read = 1\n\n[me]\nhealth_to_agents = false\n\n[person.p-quorvelle]\nname = \"Quorvelle\"\nfull_name = \"Quorvelle Fenwright\"\nrelation = \"child\"\nborn = 2014-05-12\nagents = false\n\n[person.p-odile]\nname = \"Odile\"\nrelation = \"parent\"\nborn = 1941-02-03\nlives_with = true\ncards = [\"c-mossgrave\"]\nagents = true\n\n[person.p-tilda]\nname = \"Tilda\"\nrelation = \"child\"\nagents = true\n\n[person.p-wren]\nname = \"Wren\"\nrelation = \"child\"\nagents = true\nagents_health = true\n\n[person.p-bryn]\nname = \"Bryn\"\nrelation = \"child\"\nagents = false\nagents_health = true\n";
     let path = sioul_core::persons::Persons::default_path();
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, persons).unwrap();
@@ -1876,7 +1876,7 @@ fn a_persons_health_reaches_agents_by_their_own_switch() {
     // Neither switch is an agent's: no setting holds them, no tool writes the persons' store.
     let store = sioul_core::persons::Persons::default_path();
     let before = std::fs::read(&store).unwrap();
-    for (key, file) in [("persons.p-tilda.agents_health", "config.toml"), ("agents_health", "persons.toml"), ("person.p-bryn.agents", "persons.toml"), ("me.agents_health", "persons.toml"), ("me.agents_health", "config.toml")] {
+    for (key, file) in [("persons.p-tilda.agents_health", "config.toml"), ("agents_health", "persons.toml"), ("person.p-bryn.agents", "persons.toml"), ("me.health_to_agents", "persons.toml"), ("me.agents_health", "persons.toml"), ("me.health_to_agents", "config.toml")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": file, "key": key, "body": "true" }));
         assert!(refused["isError"] == true, "{key} in {file}: {refused}");
     }

@@ -1386,7 +1386,7 @@ mod tests {
         assert!(!store.own_health_open() && !store.health_open(ME) && store.get(ME).is_none(), "the switch is yours, no person made");
         assert_eq!(set_agents_health(ME, true), "");
         assert_eq!(page_of(ME)["agents_health"], true);
-        assert_eq!(Persons::load(&Persons::default_path()).me.agents_health, Some(true), "written as said");
+        assert_eq!(Persons::load(&Persons::default_path()).me.health_to_agents, Some(true), "written as said");
     }
 
     /// Phase 2's paths, on a test's own folders: a letter for whom its block

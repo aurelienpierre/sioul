@@ -8,7 +8,7 @@
 //! and read by its address, its time block comes in the agenda with a
 //! prescription's end, and the `health` and `doses` tools answer, a dose
 //! with no answer on this computer saying the doubt, never "not taken".
-//! Closed on the person's own page (`[me] agents_health = false` in
+//! Closed on the person's own page (`[me] health_to_agents = false` in
 //! persons.toml): the errand is counted among what was left out and refused
 //! by its address, its block and the prescription's date stay out of the
 //! agenda, and the health tools refuse, saying where it opens.
@@ -163,7 +163,7 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     drop(server);
 
     // Closed on the person's own page.
-    std::fs::write(root.join("data/sioul/persons.toml"), "format = 3\n\n[me]\nagents_health = false\n").unwrap();
+    std::fs::write(root.join("data/sioul/persons.toml"), "format = 3\n\n[me]\nhealth_to_agents = false\n").unwrap();
     let mut server = Served::start(&root);
     let list = server.call("list_tasks", json!({ "view": "list" }));
     assert!(!text(&list).contains("Velloxine") && text(&list).contains("Write to the insurer"), "{list}");
@@ -178,7 +178,7 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     }
     // The switch is the person's: written by no tool, the store as it was.
     let before = std::fs::read(root.join("data/sioul/persons.toml")).unwrap();
-    let opened = server.call("edit_config", json!({ "action": "set", "file": "persons.toml", "key": "me.agents_health", "body": "true" }));
+    let opened = server.call("edit_config", json!({ "action": "set", "file": "persons.toml", "key": "me.health_to_agents", "body": "true" }));
     assert_eq!(opened["isError"], true, "{opened}");
     assert_eq!(std::fs::read(root.join("data/sioul/persons.toml")).unwrap(), before);
     drop(server);
