@@ -315,7 +315,7 @@ Item {
             tryVerify(() => !got.menu.visible)
             // A message whose row does not say a rule sees it: no rule.
             const held = rowMenuActs("Ana 2")
-            verify(held.acts.indexOf("act:rule") < 0 && held.made.indexOf("add:rule") < 0, "no rule: " + JSON.stringify(held))
+            verify(held.acts.indexOf("act:rule") < 0 && held.made.indexOf("add:rule") < 0, "no rule: " + JSON.stringify({ acts: held.acts, made: held.made }))
             held.menu.close()
             tryVerify(() => !held.menu.visible)
         }
