@@ -1,0 +1,10 @@
+# Seeds of the brand data for the United States (tools/brands/generate.py):
+# Sioul's own list (GPL-3.0-or-later). As seeds/FR.toml: names as written,
+# domains as hints that public DNS must show sending mail.
+
+[tech]
+# ZoomInfo writes its notices about the data it holds on a person from a second
+# domain of its own: zoominfo-notifications.com's DMARC record reports to the
+# same reporting account as zoominfo.com's (public DNS, read 13 December 2026).
+# Without it, ZoomInfo's genuine notice was taken for a borrowed name.
+"ZoomInfo" = ["zoominfo.com", "zoominfo-notifications.com"]
