@@ -6,7 +6,10 @@
 // when its addresses arrive, at a computer's size and a phone's (MailPage.qml);
 // a message that does not read here says so in the reader's place (Reader.qml);
 // a note's `mid:` link however spelled asks Rust what it leads to
-// (NotesPage.qml, `linkTarget`); a money row opening its message is tested in tst_moneymail.qml.
+// (NotesPage.qml, `linkTarget`); a money row opening its message is tested in tst_moneymail.qml;
+// the reader's acts each in one place, on a computer and a phone, and every
+// act it offered before 13 December 2026 still there (Reader.qml, docs/client.md,
+// "A message's menus").
 // Run by tools/qml-test.sh.
 
 import QtQuick
@@ -102,6 +105,17 @@ Item {
             const bare = decodeURIComponent(href.trim().replace(/^mid:/, "")).replace(/^</, "").replace(/>$/, "")
             return bare === "abc@example.org" ? JSON.stringify({ uri: "mid:abc@example.org", kind: "mail", key: root.messageKey, title: "The plan" }) : "null"
         }
+        // Add…'s entries for a message (`work::add_offers`), as sioul_core::adding gives
+        // them for a sender not in your contacts with an attachment; the words made up.
+        readonly property var mailOffers: ["task", "event", "note", "contact", "person", "client", "project", "paper", "contract", "movement", "budget", "invoice", "supply", "bookmark", "site"]
+        function addOffers(source) {
+            return JSON.parse(source).kind === "mail" ? JSON.stringify(mock.mailOffers.map(k => ({ kind: k, uses: "title", words: "add-" + k }))) : "[]"
+        }
+        // Whether a rule can start from the message (`wiring::offered`).
+        property bool ruleWanted: true
+        function ruleOffered(key) {
+            return mock.ruleWanted
+        }
     }
 
     QtObject {
@@ -124,6 +138,17 @@ Item {
         function openDraft(id) {
         }
         function openTask(key) {
+        }
+        // What "For future mail like this one…" asked: the message's file.
+        property var rules: []
+        function ruleFromMail(key) {
+            fakeWindow.rules = fakeWindow.rules.concat([key])
+        }
+        function addLinked(kind, source) {
+        }
+        function openContact(key) {
+        }
+        function openPersonSheet(key, addresses) {
         }
     }
 
@@ -191,6 +216,75 @@ Item {
             return null
         }
 
+        function all(item, test, found) {
+            found = found || []
+            if (!item)
+                return found
+            if (test(item) && found.indexOf(item) < 0)
+                found.push(item)
+            const kids = item.children || []
+            for (let i = 0; i < kids.length; ++i)
+                all(kids[i], test, found)
+            if (item.contentItem && item.contentItem !== item && kids.indexOf(item.contentItem) < 0)
+                all(item.contentItem, test, found)
+            return found
+        }
+
+        // Every entry of the open menu holding `name`, by its act, in its order; the menu closed after.
+        function menuActs(name) {
+            let first = null
+            tryVerify(() => {
+                first = all(root.Overlay.overlay, i => i.objectName === name && i.visible && i.triggered !== undefined)[0] || null
+                return first !== null
+            }, 3000, name + ", in a menu open")
+            const menu = first.menu
+            const acts = []
+            for (let i = 0; i < menu.count; ++i) {
+                const item = menu.itemAt(i)
+                if (item && item.visible && item.triggered !== undefined)
+                    acts.push(item.objectName)
+            }
+            menu.close()
+            tryVerify(() => !menu.visible)
+            return acts
+        }
+
+        // A reader's acts, by their names, in each of its places: the row's buttons shown,
+        // its ⋮ opened, its Add… opened (from the row, or from ⋮ where it folded), its foot.
+        function readerActs(shown) {
+            const row = find(shown, "readerActions")
+            const out = { row: all(row, i => i.visible && /^act:/.test(i.objectName)).map(i => i.objectName) }
+            find(shown, "readerMore").clicked()
+            out.more = menuActs("act:source")
+            find(row, "act:add").clicked()
+            out.add = menuActs("add:task")
+            out.foot = all(find(shown, "readerFoot"), i => i.visible && /^act:/.test(i.objectName)).map(i => i.objectName)
+            return out
+        }
+
+        // What ⋮ may hold: what acts on the message itself, the row's own acts folded into it
+        // on a phone, mail like it to come; never something new made of it, Add…'s alone.
+        readonly property var moreMay: ["act:reply", "act:reply-all", "act:forward", "act:add", "act:link", "act:archive", "act:trash", "act:junk", "act:unsubscribe",
+            "act:read", "act:flag", "act:move", "act:rule", "act:contact", "act:sheet", "act:source"]
+
+        // Each act in one place: ⋮ acts on the message, Add… makes something new, nothing
+        // named twice across the row, ⋮, Add… and the foot; every entry named by its act.
+        function checkOnce(acts, said) {
+            const every = acts.row.concat(acts.more, acts.add, acts.foot)
+            for (const name of every)
+                verify(/^(act|add):/.test(name), said + ": an entry not named by its act: '" + name + "'")
+            for (const name of acts.more)
+                verify(moreMay.indexOf(name) >= 0, said + ": ⋮ holds " + name)
+            for (const name of acts.add)
+                verify(/^add:/.test(name), said + ": Add… holds " + name)
+            const seen = {}
+            for (const name of every) {
+                verify(seen[name] === undefined, said + ": " + name + " in two places: " + JSON.stringify(acts))
+                seen[name] = true
+            }
+            return every
+        }
+
         // The Reader shown in a page: the item with the reader's own `showing`.
         function reader(item) {
             if (!item)
@@ -214,6 +308,8 @@ Item {
             mock.reading = JSON.stringify({ subject: "The plan", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hello", attachments: [], uri: "mid:plan@example.org", flagged: false })
             fakeWindow.opened = []
             fakeWindow.compact = false
+            fakeWindow.rules = []
+            mock.ruleWanted = true
         }
 
         // Mail made by the link that opens a message: its addresses arrive a
@@ -337,6 +433,95 @@ Item {
             compare(shown.sureTopic, "")
             shown.item = null
             compare(shown.sureTopic, "")
+        }
+
+        // Every act the reader offered before 13 December 2026 (Reader.qml at 3ffa0737: its row,
+        // its ⋮, its Add…), by its words then, and the act that does it now.
+        readonly property var readerBefore: [
+            ["Reply", "act:reply"], ["Reply all", "act:reply-all"], ["Forward", "act:forward"], ["Add…", "act:add"], ["Link to…", "act:link"],
+            ["Archive", "act:archive"], ["Trash", "act:trash"], ["Junk", "act:junk"], ["Unsubscribe", "act:unsubscribe"],
+            ["Mark read", "act:read"], ["Flag", "act:flag"], ["Move to…", "act:move"],
+            ["Keep as a contract…", "add:contract"], ["A payment…", "add:movement"], ["Add to contacts", "add:contact"],
+            ["Make a task of mail like this…", "act:rule"], ["Make a rule from this…", "act:rule"], ["Add ▸ A rule for mail like this one", "act:rule"],
+            ["How they reach you…", "act:sheet"], ["Show the source", "act:source"],
+            ["Add ▸ A task", "add:task"], ["Add ▸ An event", "add:event"], ["Add ▸ A note", "add:note"], ["Add ▸ The attachment, as a paper", "add:paper"]
+        ]
+
+        function readerShown(width, reading) {
+            mock.reading = JSON.stringify(Object.assign({ subject: "The plan", from_name: "Ana", from_address: "ana@example.org", to: ["noa@example.org", "lou@example.org"], others: true,
+                text: "Hello", attachments: [], uri: "mid:plan@example.org", flagged: false, role: "inbox", block_address: "ana@example.org", sender_judgeable: true,
+                unsubscribe: { offered: true, label: "Unsubscribe", tip: "Leaves the list." } }, reading || {}))
+            const shown = createTemporaryObject(readerComponent, root, { width: width })
+            shown.key = root.messageKey
+            tryCompare(shown, "opening", false)
+            tryVerify(() => shown.reading !== null)
+            return shown
+        }
+
+        // The reader's acts each in one place (13 December 2026, "the three dots menu has
+        // redundant options with the 'Add...' menu"): ⋮ acts on the message (mark, flag, move,
+        // its sender's contact and sheet, its source) and holds "For future mail like this
+        // one…", the one door to a rule; Add… makes something new; every act it offered
+        // before is still there; on a computer, and on a phone whose row folds into ⋮.
+        function test_the_reader_s_acts_are_each_in_one_place_data() {
+            return [{ tag: "computer", touch: false, width: 900 }, { tag: "phone", touch: true, width: 360 }]
+        }
+        function test_the_reader_s_acts_are_each_in_one_place(data) {
+            testTheme.touch = data.touch
+            try {
+                mock.ruleWanted = true
+                const shown = readerShown(data.width)
+                const acts = readerActs(shown)
+                const every = checkOnce(acts, data.tag)
+                if (data.touch)
+                    verify(acts.more.indexOf("act:add") >= 0 && acts.row.length < 9, "a phone folds part of the row into ⋮: " + JSON.stringify(acts))
+                for (const was of readerBefore)
+                    verify(every.indexOf(was[1]) >= 0, data.tag + ": " + was[0] + " is still there, as " + was[1])
+                // None of what Add… makes waits in ⋮ any more.
+                for (const gone of ["act:contract", "act:payment", "act:add-contact", "act:task-like-this"])
+                    verify(every.indexOf(gone) < 0, gone)
+                // "For future mail like this one…": the rule's editor, filled from this message.
+                fakeWindow.rules = []
+                find(shown, "readerMore").clicked()
+                let rule = null
+                tryVerify(() => (rule = all(root.Overlay.overlay, i => i.objectName === "act:rule" && i.visible)[0] || null) !== null)
+                compare(rule.text, "mail-rule-like-this")
+                const menu = rule.menu
+                rule.triggered()
+                compare(fakeWindow.rules, [root.messageKey])
+                if (menu.visible)
+                    menu.close()
+                tryVerify(() => !menu.visible)
+            } finally {
+                testTheme.touch = false
+            }
+        }
+
+        // A sender who is a contact: ⋮ opens their card, Add… still offers a new contact
+        // (a different act); a message no rule sees (held on the Porch): no door to a rule.
+        function test_the_reader_s_known_sender_and_held_mail() {
+            mock.ruleWanted = false
+            const shown = readerShown(900, { sender_contact: "ana-card" })
+            compare(shown.senderContact, "ana-card")
+            const acts = readerActs(shown)
+            const every = checkOnce(acts, "known sender")
+            verify(acts.more.indexOf("act:contact") >= 0, "Open the contact, in ⋮")
+            verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
+        }
+
+        // A message your filter flagged, then one in the Junk: the foot's Spam and Not spam
+        // settle it, and the row's Junk (the same act, mail.rs `action_of`) is not offered.
+        function test_the_reader_s_spam_is_settled_once() {
+            const flagged = readerShown(900)
+            flagged.item = { spam: "maybe spam", review: false, server: false }
+            let acts = readerActs(flagged)
+            checkOnce(acts, "flagged")
+            compare(acts.foot, ["act:spam", "act:not-spam"])
+            verify(acts.row.indexOf("act:junk") < 0 && acts.more.indexOf("act:junk") < 0, "no Junk beside Spam")
+            const junk = readerShown(900, { role: "junk" })
+            acts = readerActs(junk)
+            checkOnce(acts, "in the Junk")
+            compare(acts.foot, ["act:spam", "act:not-spam"], "Not spam takes it back to the inbox, as Not junk did")
         }
 
         // A note's link to a message, however spelled, opens the message's file.
