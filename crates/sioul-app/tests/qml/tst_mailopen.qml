@@ -509,8 +509,9 @@ Item {
             verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
         }
 
-        // A message your filter flagged, then one in the Junk: the foot's Spam and Not spam
-        // settle it, and the row's Junk (the same act, mail.rs `action_of`) is not offered.
+        // A message your filter flagged, one in the Junk, one in the Porch's review queue: the
+        // foot's Spam and Not spam settle it, and the row's Junk (the same act, mail.rs
+        // `action_of`) is not offered.
         function test_the_reader_s_spam_is_settled_once() {
             const flagged = readerShown(900)
             flagged.item = { spam: "maybe spam", review: false, server: false }
@@ -522,6 +523,13 @@ Item {
             acts = readerActs(junk)
             checkOnce(acts, "in the Junk")
             compare(acts.foot, ["act:spam", "act:not-spam"], "Not spam takes it back to the inbox, as Not junk did")
+            // In the Porch's review queue: the same.
+            const review = readerShown(900)
+            review.item = { spam: "probably", review: true, server: false }
+            acts = readerActs(review)
+            checkOnce(acts, "in the review queue")
+            compare(acts.foot, ["act:spam", "act:not-spam"])
+            verify(acts.row.indexOf("act:junk") < 0 && acts.more.indexOf("act:junk") < 0, "no Junk beside Spam")
         }
 
         // A note's link to a message, however spelled, opens the message's file.

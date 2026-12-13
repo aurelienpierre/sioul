@@ -160,6 +160,9 @@ Panel {
     // A message to settle, Spam or Not spam: your filter flagged it where it
     // lies, a mailbox's row says spam, or it lies in a junk folder.
     readonly property bool settles: reader.role === "junk" || (reader.item !== null && !reader.item.server && !reader.item.review && (typeof reader.item.spam === "string" && reader.item.spam !== "" || !!reader.item.flag))
+    // The foot offers Spam: a message to settle, or one in the Porch's review queue. The row's
+    // Junk, the same act (mail.rs, `action_of`), is then not offered.
+    readonly property bool spamBelow: reader.settles || (reader.item !== null && !!reader.item.review)
     // The actions keep their words. On a phone those the row has no room for wait in
     // its ⋮, with their words too (ActionFolds.qml), the least used first: Reply,
     // Archive and Delete stay in the row. On a computer each stays one press away:
@@ -485,9 +488,9 @@ Panel {
                         onClicked: reader.act("trash")
                     }
                     // Into the Junk folder, for a message nothing flagged. One your filter
-                    // flagged, or one in the Junk, is settled by the foot's Spam and Not
-                    // spam, the same acts (mail.rs, `action_of`): not offered twice, as the
-                    // mailbox's row does (13 December 2026).
+                    // flagged, one in the review queue or one in the Junk is settled by the
+                    // foot's Spam and Not spam, the same acts (mail.rs, `action_of`): not
+                    // offered twice, as the mailbox's row does (13 December 2026).
                     ActionButton {
                         id: junkButton
 
@@ -495,7 +498,7 @@ Panel {
                         theme: reader.theme
                         folds: reader.folds
                         rank: 8
-                        offered: !reader.settles
+                        offered: !reader.spamBelow
                         iconName: "mail-mark-junk"
                         label: reader.sioul.text("ui-junk")
                         onClicked: reader.act("junk")
@@ -1750,7 +1753,7 @@ Panel {
             // Set aside as spam by your provider on the Porch: Not spam alone.
             Button {
                 objectName: "act:spam"
-                visible: reader.settles || (reader.item !== null && !!reader.item.review)
+                visible: reader.spamBelow
                 text: reader.sioul.text("ui-spam")
                 onClicked: reader.act("spam")
             }
