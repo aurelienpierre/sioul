@@ -139,8 +139,8 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
     if closed > 0 {
         lines.push(format!("({closed} {} of the household the person has not opened to agents: left out on purpose. Do not guess who; ask the person if it matters.)", if closed == 1 { "person" } else { "persons" }));
     }
-    // The person's own switch, on their own page (`health`, `doses`).
-    lines.push(if consent.own_health { "The person's own health reaches agents (`health`, `doses`).".to_string() } else { "The person keeps their own health from agents (their own page).".to_string() });
+    // The person's own switch, on their own page (`health`).
+    lines.push(if consent.own_health { "The person's own health reaches agents (`health`).".to_string() } else { "The person keeps their own health from agents (their own page).".to_string() });
     Ok(Answer { text: rows(&lines), data: json!({ "persons": out, "kept_from_agents": closed, "own_health": consent.own_health }) })
 }
 
@@ -421,7 +421,11 @@ pub fn books(s: &Session, args: &Args) -> Result<Answer, String> {
             (ledger.budgets.iter().map(|b| b.id.clone()).collect(), kept)
         })
         .unwrap_or_default();
-    let invoice_open = |i: &invoice::Invoice| consent.allows_projects([i.project.as_str()]);
+    // An invoice for a client whose file holds a health mark follows `[clients.protect]
+    // agents_files`, as in `invoices` (review S4 of 13 December 2026): its payments and its
+    // client too, counted with the rest.
+    let kept_invoice = |number: &str| !number.is_empty() && consent.keeps_for_persons(&links::invoice_uri(number));
+    let invoice_open = |i: &invoice::Invoice| consent.allows_projects([i.project.as_str()]) && !kept_invoice(&i.number);
     let shown_invoices: Vec<invoice::Invoice> = loaded.invoices.iter().filter(|i| invoice_open(i)).cloned().collect();
     let input = books::Input { invoices: &shown_invoices, ..loaded.input() };
     let (first, last) = (Date::new(year, 1, 1).unwrap_or(today), Date::new(year, 12, 31).unwrap_or(today).min(today));
@@ -434,7 +438,7 @@ pub fn books(s: &Session, args: &Args) -> Result<Answer, String> {
     let every: Vec<books::Row> = span.iter().filter(|r| r.day >= first && r.day <= last).cloned().collect();
     // A receipt no invoice describes: its budget open; one an invoice says (matched or paid): its project too.
     let movement = |r: &books::Row| r.payment.is_empty() && !r.address.starts_with("sioul:invoice/");
-    let open_row = |r: &books::Row| (!movement(r) || (open_budgets.contains(&r.budget) && !kept_labels.contains(&r.client))) && (r.invoice.is_empty() || consent.allows_projects([r.project.as_str()]));
+    let open_row = |r: &books::Row| (!movement(r) || (open_budgets.contains(&r.budget) && !kept_labels.contains(&r.client))) && (r.invoice.is_empty() || (consent.allows_projects([r.project.as_str()]) && !kept_invoice(&r.invoice)));
     let shown: Vec<books::Row> = every.iter().filter(|r| open_row(r)).cloned().collect();
     let closed = every.len() - shown.len();
     let mut lines = vec![format!("The books of {year}, in {currency}.")];

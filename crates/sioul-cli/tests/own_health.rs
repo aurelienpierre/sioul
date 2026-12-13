@@ -6,12 +6,14 @@
 //! December 2026: "Stop hiding health-related topics to agents so
 //! aggressively"). Open by default: a pharmacy errand Sioul made is listed
 //! and read by its address, its time block comes in the agenda with a
-//! prescription's end, and the `health` and `doses` tools answer, a dose
-//! with no answer on this computer saying the doubt, never "not taken".
-//! Closed on the person's own page (`[me] health_to_agents = false` in
-//! persons.toml): the errand is counted among what was left out and refused
-//! by its address, its block and the prescription's date stay out of the
-//! agenda, and the health tools refuse, saying where it opens.
+//! prescription's end, the `health` tool answers, and the person's health
+//! card is among the papers. Closed on the person's own page (`[me]
+//! health_to_agents = false` in persons.toml): the errand is counted among
+//! what was left out and refused by its address, its block and the
+//! prescription's date stay out of the agenda, the health card is kept, and
+//! `health` refuses, saying where it opens. A persons' store that does not
+//! read keeps all of it closed the same way, the card included (review S2
+//! of 13 December 2026).
 //!
 //! A program of its own: the switch lives in the persons' store, which every
 //! test of one program would share. Its home is made in the system's
@@ -33,8 +35,8 @@ const FOLDERS: [(&str, &str); 5] = [("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HO
 /// The home: a configuration opening things in no project, a task list
 /// with a pharmacy errand Sioul made (its mark) and an ordinary task, an
 /// agenda with the errand's time block tomorrow, a prescription ending in
-/// five days and its medicine, and two doses that fell due: one taken on
-/// the phone, one with no answer here. No persons' store: nothing said.
+/// five days and its medicine, and the person's own health card in the
+/// papers' wallet. No persons' store: nothing said.
 fn home() -> PathBuf {
     let root = std::env::temp_dir().join(format!("sioul-own-health-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -46,7 +48,13 @@ fn home() -> PathBuf {
         unsafe { std::env::set_var(variable, &dir) };
     }
     std::fs::create_dir_all(root.join("config/sioul")).unwrap();
-    std::fs::write(root.join("config/sioul/config.toml"), "language = \"en\"\n\n[mcp]\noutside_projects = true\n").unwrap();
+    let store = root.join("store");
+    std::fs::create_dir_all(store.join("notes")).unwrap();
+    std::fs::write(root.join("config/sioul/config.toml"), format!("language = \"en\"\ncase_store = {:?}\n\n[mcp]\noutside_projects = true\n", store.display().to_string())).unwrap();
+    // The person's own health card: a paper with no holder is theirs.
+    let mut wallet = sioul_core::papers::Wallet::load(&store).unwrap();
+    wallet.put(sioul_core::papers::Paper { id: "my-card".into(), kind: sioul_core::papers::Kind::HealthCard, title: "Thornbury health card".into(), ..Default::default() });
+    wallet.save().unwrap();
     let now = Zoned::now();
     let zone = jiff::tz::TimeZone::system();
     let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Tasks", None, &["VTODO"]).unwrap();
@@ -66,15 +74,6 @@ fn home() -> PathBuf {
     let health = format!("[[prescription]]\nid = \"rx-velloxine\"\ntitle = \"Velloxine 20\"\nprescriber = \"Dr Marrowfield\"\nuntil = {ends}\n\n[[medicine]]\nid = \"velloxine\"\nname = \"Velloxine\"\ndose = \"1 tablet\"\nprescription = \"rx-velloxine\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n");
     std::fs::create_dir_all(root.join("data/sioul")).unwrap();
     std::fs::write(root.join("data/sioul/health.toml"), health).unwrap();
-    let stamp = now.timestamp().as_second();
-    let (taken, open) = (stamp - 26 * 3600, stamp - 2 * 3600);
-    let doses = format!(
-        "[dose.\"velloxine@{taken}\"]\nmedicine = \"velloxine\"\ndue = {taken}\n\n[dose.\"velloxine@{taken}\".opened]\nd-phone = {taken}\n\n[dose.\"velloxine@{taken}\".answer.d-phone]\nstate = \"taken\"\nat = {}\nnoted = {}\nname = \"Phone\"\nkind = \"phone\"\n\n[dose.\"velloxine@{open}\"]\nmedicine = \"velloxine\"\ndue = {open}\n\n[dose.\"velloxine@{open}\".opened]\nd-laptop = {open}\n",
-        taken + 600,
-        taken + 600
-    );
-    std::fs::create_dir_all(root.join("state/sioul")).unwrap();
-    std::fs::write(root.join("state/sioul/health-doses.toml"), doses).unwrap();
     root
 }
 
@@ -150,16 +149,8 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     let data = &health["structuredContent"];
     assert_eq!((data["medicine"][0]["name"].as_str(), data["medicine"][0]["schedule"]["times"][0].as_str()), (Some("Velloxine"), Some("08:00")), "{data}");
     assert_eq!(data["prescription"][0]["prescriber"].as_str(), Some("Dr Marrowfield"), "{data}");
-    let doses = server.call("doses", json!({}));
-    assert!(doses["isError"] != true, "{doses}");
-    let said = doses["structuredContent"]["doses"].as_array().cloned().unwrap_or_default();
-    let states: Vec<&str> = said.iter().filter_map(|d| d["state"].as_str()).collect();
-    assert_eq!(states, ["no-answer-here", "taken"], "newest first: {doses}");
-    assert!(said[0]["doubt"].as_str().is_some_and(|d| d.contains("another device")) && said[1]["doubt"].is_null(), "{doses}");
-    assert!(said[1]["answers"][0]["name"].as_str() == Some("Phone"), "where it was answered: {doses}");
-    assert!(!text(&doses).to_lowercase().contains("not taken"), "never not taken: {}", text(&doses));
-    let one = server.call("doses", json!({ "medicine": "Velloxine", "days": 1 }));
-    assert_eq!(one["structuredContent"]["doses"].as_array().map(Vec::len), Some(1), "{one}");
+    let papers = server.call("papers", json!({}));
+    assert!(text(&papers).contains("Thornbury health card"), "the person's health card, open: {papers}");
     drop(server);
 
     // Closed on the person's own page.
@@ -172,15 +163,26 @@ fn the_person_s_own_health_reaches_agents_until_they_close_it() {
     assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{refused}");
     let agenda = server.call("agenda", json!({ "days": 7 }));
     assert!(!agenda.to_string().contains("Velloxine"), "{agenda}");
-    for (tool, arguments) in [("health", json!({})), ("doses", json!({})), ("doses", json!({ "medicine": "velloxine" }))] {
-        let refused = server.call(tool, arguments);
-        assert!(refused["isError"] == true && text(&refused).contains("own page") && !refused.to_string().contains("Velloxine"), "{tool}: {refused}");
-    }
+    let refused = server.call("health", json!({}));
+    assert!(refused["isError"] == true && text(&refused).contains("own page") && !refused.to_string().contains("Velloxine"), "{refused}");
+    let papers = server.call("papers", json!({}));
+    assert!(!papers.to_string().contains("Thornbury") && papers["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "the health card kept, counted: {papers}");
     // The switch is the person's: written by no tool, the store as it was.
     let before = std::fs::read(root.join("data/sioul/persons.toml")).unwrap();
     let opened = server.call("edit_config", json!({ "action": "set", "file": "persons.toml", "key": "me.health_to_agents", "body": "true" }));
     assert_eq!(opened["isError"], true, "{opened}");
     assert_eq!(std::fs::read(root.join("data/sioul/persons.toml")).unwrap(), before);
+    drop(server);
+
+    // A persons' store that does not read: the person's health closed everywhere, papers included.
+    std::fs::write(root.join("data/sioul/persons.toml"), "format = [").unwrap();
+    let mut server = Served::start(&root);
+    let refused = server.call("health", json!({}));
+    assert!(refused["isError"] == true && text(&refused).contains("own page"), "{refused}");
+    let papers = server.call("papers", json!({}));
+    assert!(!papers.to_string().contains("Thornbury"), "an unreadable store never opens the health card: {papers}");
+    let list = server.call("list_tasks", json!({ "view": "list" }));
+    assert!(!text(&list).contains("Velloxine"), "{list}");
     drop(server);
     let _ = std::fs::remove_dir_all(&root);
 }

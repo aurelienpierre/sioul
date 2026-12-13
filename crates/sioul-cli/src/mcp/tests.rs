@@ -839,7 +839,7 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "health", "doses", "profile", "contracts",
+    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "health", "profile", "contracts",
     "letters", "time", "invoices", "books", "reminders", "now", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
@@ -1136,6 +1136,28 @@ fn rules_about_money_reach_an_agent_as_their_tools_do() {
     assert!(!preview.to_string().contains("Zeugma"), "{preview}");
 }
 
+/// Closing one's own health keeps what the switch's words say it keeps
+/// (review S1 and S6 of 13 December 2026): `now` still says what now is
+/// for (a meal, a nap, sleep) while it is closed, as in this home, and the
+/// switch's help says so in each language, with one's appointments
+/// following their projects; the guide's pages say the same.
+#[test]
+fn closing_one_s_own_health_still_says_what_now_is_for() {
+    let _home = home();
+    let mut server = server();
+    let now = call(&mut server, "now", json!({}));
+    assert!(now["isError"] != true, "`now` answers while the person's health is closed: {now}");
+    for (language, meal, appointments) in [("en", "when now is a meal", "appointments follow their projects"), ("fr", "est un repas", "rendez-vous suivent leurs projets")] {
+        let help = sioul_core::i18n::Translator::new(language).text("person-agents-health-me-help", None);
+        assert!(help.contains(meal) && help.contains(appointments), "{language}: {help}");
+    }
+    let guide = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../website/docs/guide");
+    for page in ["contacts.md", "ai-agent.md", "health.md"] {
+        let text = std::fs::read_to_string(guide.join(page)).unwrap();
+        assert!(text.contains("when now is a meal, a nap or sleep") && text.contains("appointments follow their projects"), "{page} says what closing keeps");
+    }
+}
+
 /// A health-marked invoice follows `[clients.protect] agents_files` alone
 /// (12 December 2026): kept while agents may not read clients' files, as
 /// `rules_about_money_reach_an_agent_as_their_tools_do` reads it in this
@@ -1149,6 +1171,10 @@ fn a_health_marked_invoice_follows_agents_files() {
     assert!(!kept.to_string().contains("2026-097") && kept["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "{kept}");
     let refused = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-097" }));
     assert!(!refused.to_string().contains("Fernwood"), "{refused}");
+    // The books too (review S4 of 13 December 2026): never its client nor its number, counted.
+    let year = Zoned::now().date().year();
+    let books_kept = call(&mut server, "books", json!({ "year": year }));
+    assert!(!books_kept.to_string().contains("Fernwood") && !books_kept.to_string().contains("2026-097"), "{books_kept}");
     let path = home.root.join("config/sioul/agents-files.toml");
     write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "clients.protect.agents_files", "true");
     let mut server = Server::new(&path, "en");
@@ -1158,6 +1184,9 @@ fn a_health_marked_invoice_follows_agents_files() {
     assert!(!given.to_string().contains("Zeugma") && !given.to_string().contains("2026-099"), "a closed project's invoice still kept: {given}");
     let links = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-097" }));
     assert!(links["isError"] != true, "{links}");
+    let books_given = call(&mut server, "books", json!({ "year": year }));
+    let counted = |answer: &Value| answer["structuredContent"]["kept_from_agents"].as_u64().unwrap_or(0);
+    assert_eq!(counted(&books_kept), counted(&books_given) + 1, "the health-marked invoice counted while kept, not once given: {books_kept} {books_given}");
 }
 
 /// A rule about texts reaches an agent only while the person allows texts
@@ -2304,8 +2333,6 @@ fn health_never_reaches_an_agent() {
         ("profile", json!({}), Answers),
         ("update_profile", json!({ "person": "sioul:person/none-such", "usual_name": "Nobody" }), Refused),
         ("health", json!({}), Kept),
-        ("doses", json!({}), Kept),
-        ("doses", json!({ "days": 9 }), Kept),
         ("contracts", json!({}), Answers),
         ("letters", json!({}), Answers),
         ("add_paper", json!({ "title": "Nothing", "file": "relative.pdf" }), Refused),
