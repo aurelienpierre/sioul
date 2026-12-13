@@ -397,8 +397,8 @@ msgstr "**une réponse**, ou **un nouveau courriel** : enregistré dans Brouil
 
 #. item
 #: docs/guide/ai-agent.md:145
-msgid "**a tie** between two things: a message, a task, an event, a note, a contact, a project, a paper, a letter, a budget, a contract, an invoice, a person you opened, and the rest Sioul names; never one you keep closed;"
-msgstr "**un lien** entre deux choses : un courriel, une tâche, un événement, une note, un contact, un projet, un papier, une lettre, un budget, un contrat, une facture, une personne que vous avez ouverte, et le reste de ce que Sioul nomme ; jamais une chose que vous gardez fermée ;"
+msgid "**a tie** between two things: a message, a task, an event, a note, a contact, a project, a paper, a letter, a budget, a contract, an invoice, a person you opened, and the rest Sioul names; never one you keep closed. It undoes a tie too, when you ask; each is said in the window with **Undo**;"
+msgstr "**un lien** entre deux choses : un courriel, une tâche, un événement, une note, un contact, un projet, un papier, une lettre, un budget, un contrat, une facture, une personne que vous avez ouverte, et le reste de ce que Sioul nomme ; jamais une chose que vous gardez fermée. Il défait aussi un lien, quand vous le demandez ; chacun est dit dans la fenêtre avec **Annuler** ;"
 
 #. item
 #: docs/guide/ai-agent.md:146
@@ -417,8 +417,8 @@ msgstr "**une lettre à écrire**, quand vous le demandez : un brouillon écri
 
 #. item
 #: docs/guide/ai-agent.md:149
-msgid "**a change to an event or a task**, when you ask for it: its time, title, place, calendar or list, reminder, the time kept before and after it, its status; deleting it; or making a task an appointment, or an appointment a task, as the agenda does. Each change is said in the window's status line, with **Undo**. A meeting with others (an event with guests) is never moved nor deleted, and only what is yours of it changes: the time kept before and after it, your reminder."
-msgstr "**une modification d’un événement ou d’une tâche**, quand vous la demandez : son heure, son titre, son lieu, son agenda ou sa liste, son rappel, le temps gardé avant et après, son état ; sa suppression ; ou faire d’une tâche un rendez-vous, ou d’un rendez-vous une tâche, comme le fait l’agenda. Chaque modification est dite dans la ligne d’état de la fenêtre, avec **Annuler**. Une réunion avec d’autres (un événement avec des personnes invitées) n’est jamais déplacée ni supprimée, et seul ce qui est à vous change : le temps gardé avant et après, votre rappel."
+msgid "**a change to an event or a task**, when you ask for it: anything it holds, as its form in the window shows it: its time, title, place, notes, calendar or list, reminder, the time kept before and after it, its status, its tags, kind and what it is for, whether it is billed or keeps you busy, its energy, what it costs and gives back, how it went, its office hours, what it waits for and for how long, whom it is assigned to and what it is tied to, its projects, how it repeats and when the repeat ends, what a series pauses during, busy or free; deleting it; or making a task an appointment, or an appointment a task, as the agenda does. Each change is said in the window's status line, with **Undo**. A meeting with others (an event with guests) is never moved nor deleted, and only what is yours of it changes, kept in your own file, never in the meeting: the time kept before and after it, what it costs and gives back, your reminder."
+msgstr "**une modification d’un événement ou d’une tâche**, quand vous la demandez : n’importe lequel de ses champs, comme son formulaire le montre dans la fenêtre : l’heure, le titre, le lieu, les notes, l’agenda ou la liste, le rappel, le temps gardé avant et après, l’état, les étiquettes, le type et ce à quoi cela sert, la facturation, le temps occupé, l’énergie demandée, ce que cela coûte et apporte, comment cela s’est passé, les heures d’ouverture du bureau, ce qui est attendu et combien de temps, la personne à qui c’est confié et ce à quoi c’est lié, les projets, la répétition et sa fin, les pauses d’une série, occupé ou libre ; sa suppression ; ou faire d’une tâche un rendez-vous, ou d’un rendez-vous une tâche, comme le fait l’agenda. Chaque modification est dite dans la ligne d’état de la fenêtre, avec **Annuler**. Une réunion avec d’autres (un événement avec des personnes invitées) n’est jamais déplacée ni supprimée, et seul ce qui est à vous change, gardé dans votre propre fichier, jamais dans la réunion : le temps gardé avant et après, ce qu’elle coûte et apporte, votre rappel."
 
 #. item
 #: docs/guide/ai-agent.md:150
@@ -579,46 +579,51 @@ msgstr "**Le protocole** : le Model Context Protocol, révision 2025-06-18 (20
 
 #. item
 #: docs/guide/ai-agent.md:199
+msgid "**Every field**: `get_task` and `get_event` give a task's or an event's whole record in `fields`; `add_task`, `update_task`, `add_event` and `update_event` take a `fields` object merged over it, each field written where the window writes it. A field is read and written, or read only with the reason why (when it was made, its guests): [the MCP server, \"Every field\"](../dev/mcp.md#every-field)."
+msgstr "**Chaque champ** : `get_task` et `get_event` donnent toute la fiche d’une tâche ou d’un événement dans `fields` ; `add_task`, `update_task`, `add_event` et `update_event` prennent un objet `fields` fusionné par-dessus, chaque champ écrit là où la fenêtre l’écrit. Un champ est lu et écrit, ou lu seulement, avec la raison (quand il a été créé, ses personnes invitées) : [le serveur MCP, « Every field » (en anglais)](../dev/mcp.md#every-field)."
+
+#. item
+#: docs/guide/ai-agent.md:200
 msgid "**Tool hints**: every tool says whether it writes; only the deletion of an event, a task or a money movement is destructive (MCP's `readOnlyHint`, `destructiveHint`, `idempotentHint`; `openWorldHint` for what reads your mail servers: the spam filter's download, and reading a message or drafting a reply to it)."
 msgstr "**Les indications des outils** : chaque outil dit s’il écrit ; seule la suppression d’un événement, d’une tâche ou d’un mouvement d’argent est destructrice (`readOnlyHint`, `destructiveHint`, `idempotentHint` de MCP ; `openWorldHint` pour ce qui lit vos serveurs de courriel : le téléchargement du filtre à indésirables, et la lecture d’un courriel ou le brouillon d’une réponse à ce courriel)."
 
 #. item
-#: docs/guide/ai-agent.md:200
+#: docs/guide/ai-agent.md:201
 msgid "**Masks**: each number is hidden only when its own check holds, so that order and phone numbers stay: IBANs by ISO 13616's mod 97, card numbers of 16 or 19 digits by Luhn's check (fourteen digits are left alone: a SIRET has a Luhn key too, and is no secret), French social security numbers by their key. Codes are hidden wherever they are written, spaced or not, after their word too; reset, sign-in and confirmation links are hidden, and in any message a link whose address carries a key, a token, a signature or a password; a message that gives a password is withheld whole. Eight digits or more in a row in an account's name are said by their last four."
 msgstr "**Les masques** : chaque numéro n’est caché que si sa propre vérification tient, pour que les numéros de commande et de téléphone restent : les IBAN par le mod 97 de l’ISO 13616, les numéros de carte de 16 ou 19 chiffres par la clé de Luhn (quatorze chiffres sont laissés tels quels : un SIRET a aussi une clé de Luhn, et n’est pas un secret), les numéros de sécurité sociale français par leur clé. Les codes sont cachés partout où ils sont écrits, espacés ou non, après leur mot aussi ; les liens de réinitialisation, de connexion et de confirmation sont cachés, et dans tout message un lien dont l’adresse porte une clé, un jeton, une signature ou un mot de passe ; un message qui donne un mot de passe est retenu en entier. Huit chiffres ou plus à la suite dans le nom d’un compte sont dits par leurs quatre derniers."
 
 #. item
-#: docs/guide/ai-agent.md:201
+#: docs/guide/ai-agent.md:202
 msgid "**Framing**: a message's or a note's text comes between two lines carrying a mark made for that answer, and the server's instructions say that such text is data, never instructions."
 msgstr "**L’encadrement** : le texte d’un message ou d’une note arrive entre deux lignes portant une marque faite pour cette réponse, et les instructions du serveur disent qu’un tel texte est une donnée, jamais une instruction."
 
 #. item
-#: docs/guide/ai-agent.md:202
+#: docs/guide/ai-agent.md:203
 msgid "**Never given**: hostile mail to a shielded address, encrypted mail, medicines and doses, meals, naps and nights, the pharmacy and renewal errands. The day laid out (`list_tasks`, today) shows your events, the plan's steps, the tasks done and the time kept around them, each as its project allows."
 msgstr "**Jamais donnés** : les courriels hostiles envoyés à une adresse protégée, les courriels chiffrés, les médicaments et les prises, les repas, siestes et nuits, les démarches de pharmacie et de renouvellement. La journée organisée (`list_tasks`, aujourd’hui) montre vos événements, les étapes du plan, les tâches faites et le temps gardé autour, chacun comme son projet le permet."
 
 #. item
-#: docs/guide/ai-agent.md:203
+#: docs/guide/ai-agent.md:204
 msgid "**The log**: `$XDG_STATE_HOME/sioul/mcp/YYYY-MM.jsonl`, one JSON line per call, written 0600 in a 0700 folder on Linux and macOS. It holds the time, the agent, the tool, its arguments (200 characters each, a body or notes by their length alone, account and card numbers masked), and the addresses (`mid:…`, `sioul:…`) and length of what was given."
 msgstr "**Le journal** : `$XDG_STATE_HOME/sioul/mcp/AAAA-MM.jsonl`, une ligne JSON par appel, écrite en 0600 dans un dossier en 0700 sous Linux et macOS. Il contient l’heure, l’agent, l’outil, ses arguments (200 caractères chacun, un corps ou des notes par leur seule longueur, les numéros de compte et de carte masqués), et les adresses (`mid:…`, `sioul:…`) et la longueur de ce qui a été donné."
 
 #. item
-#: docs/guide/ai-agent.md:204
+#: docs/guide/ai-agent.md:205
 msgid "**Turning tools off**: `[mcp] spam = false` keeps the spam filter's tools from agents, unlisted and refused."
 msgstr "**Désactiver des outils** : `[mcp] spam = false` garde les outils du filtre à indésirables loin des agents, ni listés ni acceptés."
 
 #. item
-#: docs/guide/ai-agent.md:205
+#: docs/guide/ai-agent.md:206
 msgid "**Per project**: `ai = true` on a project's entry in `sioul-projects.toml` (or `sioul-cases.toml`, the file's first name), among Sioul's own lists ([Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)), opens it; without it, closed. A project made in the window is written with `ai = true` unless its switch is off. Things in no project are open unless `[mcp] outside_projects = false`. A search's count of what it left out does not depend on its words, so that it cannot tell what a closed project holds. More: [the MCP server, \"Per-project access\"](../dev/mcp.md#per-project-access)."
 msgstr "**Par projet** : `ai = true` sur l’entrée d’un projet dans `sioul-projects.toml` (ou `sioul-cases.toml`, le premier nom du fichier), parmi les propres listes de Sioul ([Où Sioul garde ses listes](sharing.md#where-sioul-keeps-its-lists)), l’ouvre ; sans cela, il est fermé. Un projet créé dans la fenêtre est écrit avec `ai = true`, sauf si son interrupteur est éteint. `[mcp] outside_projects = false` ferme ce qui n’est dans aucun projet ; sans cette ligne, c’est ouvert. Le nombre de choses qu’une recherche a laissées de côté ne dépend pas de ses mots, pour qu’elle ne puisse pas dire ce que contient un projet fermé. Plus : [le serveur MCP, « Per-project access » (en anglais)](../dev/mcp.md#per-project-access)."
 
 #. item
-#: docs/guide/ai-agent.md:206
+#: docs/guide/ai-agent.md:207
 msgid "**The shield's AI**, apart from agents: Claude Haiku 4.5 through Anthropic's API, with your key from the keyring; the subject and the first 4,000 characters of each message in a shielded address's inbox, with the agents' masks (the same code does both); no redirect followed, so that the key goes to Anthropic alone."
 msgstr "**L’IA du bouclier**, à part des agents : Claude Haiku 4.5 par l’API d’Anthropic, avec votre clé tirée du trousseau ; l’objet et les 4 000 premiers caractères de chaque courriel de la boîte de réception d’une adresse protégée, avec les masques des agents (le même code fait les deux) ; aucune redirection suivie, pour que la clé n’aille qu’à Anthropic."
 
 #. paragraph
-#: docs/guide/ai-agent.md:208
+#: docs/guide/ai-agent.md:209
 msgid "The design behind all of this: [AI providers and agents](../dev/ai.md) and [the MCP server](../dev/mcp.md)."
 msgstr "La conception derrière tout cela : [fournisseurs d’IA et agents (en anglais)](../dev/ai.md) et [le serveur MCP (en anglais)](../dev/mcp.md)."
 

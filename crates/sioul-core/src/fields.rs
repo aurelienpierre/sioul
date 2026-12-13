@@ -406,6 +406,26 @@ mod tests {
         assert_eq!(tasks::without_gap(&without, "waiting", &now).unwrap(), without, "none: as it was");
     }
 
+    /// The developers' note (docs/mcp.md, "Every field") lists each field
+    /// of each table with its access, in a table of its type's: the note in
+    /// step with the code.
+    #[test]
+    fn the_developers_note_lists_every_field() {
+        let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
+        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields")] {
+            let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
+            for field in table(kind).unwrap() {
+                let access = match field.access {
+                    ReadWrite => "read and written",
+                    ReadOnly => "read only",
+                    Internal => "internal",
+                };
+                let row = format!("| `{}` | {access} |", field.name);
+                assert!(section.contains(&row), "docs/mcp.md, “{heading}”: no row “{row}”");
+            }
+        }
+    }
+
     #[test]
     fn a_patch_merges_as_json_merge_patch() {
         let base = serde_json::json!({ "title": "A", "margins": { "before": 5, "after": 10 }, "billable": true, "tags": ["x"] });
