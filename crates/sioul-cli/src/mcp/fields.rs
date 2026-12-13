@@ -336,6 +336,10 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
     for (key, value) in &changed {
         given_once(key, named, args)?;
         if TASK_ARGUMENTS.contains(&key.as_str()) {
+            // A new task's: one empty, null or 0 (a record read given back) says nothing.
+            if record.is_none() && (value.is_null() || value.as_str().is_some_and(|v| v.trim().is_empty()) || value.as_i64() == Some(0)) {
+                continue;
+            }
             let value = match (key.as_str(), value) {
                 ("parent", Value::Null) => json!("none"),
                 ("parent", Value::String(p)) if p.trim().is_empty() => json!("none"),

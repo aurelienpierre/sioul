@@ -362,6 +362,17 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     let got = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
     assert_eq!((got["area"].as_str(), got["busy"].as_bool(), got["billable"].as_bool(), got["office_hours"].as_bool(), got["demands"]["emotional"].as_u64(), got["repeat"].as_str()), (Some("admin"), Some(true), Some(false), Some(true), Some(6), Some("monthly")), "{got:?}");
     assert!(said_about("Zz fields, call the school").line.contains("added the task"), "said in the window");
+    // A record read given to add_task, less what is read only: a task like it, its empty parent and time saying nothing.
+    let mut copy = got.clone();
+    for name in fields::table("task").unwrap().into_iter().filter(|f| f.access != fields::Access::ReadWrite).map(|f| f.name) {
+        copy.remove(&name);
+    }
+    copy.remove("title");
+    let like = call(&mut server, "add_task", json!({ "title": "Zz fields, call the school again", "fields": copy }));
+    assert_eq!(like["isError"], false, "{like}");
+    let like = record(&call(&mut server, "get_task", json!({ "task": like["structuredContent"]["uri"] })), "task");
+    assert_eq!((like["area"].as_str(), like["repeat"].as_str(), like["parent"].as_str(), like["at"].as_str()), (Some("admin"), Some("monthly"), Some(""), Some("")), "{like:?}");
+    let _ = std::fs::remove_file(task_file(like["uid"].as_str().unwrap()));
     let file = task_file(&uid);
     let kept = std::fs::read_to_string(&file).unwrap();
     for (arguments, said) in [
