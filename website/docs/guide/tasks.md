@@ -347,17 +347,18 @@ The plan also learns, from your own days, how much a day holds for you: in think
 
 How each rule is set, which numbers come from research and which are guesses still to check: [What a day holds](../dev/capacity.md).
 
-### Routines {#routines}
+### Step by step {#routines}
 
-A **routine** is a sequence you go through often, in the same order: getting ready to go out, starting the work day, your admin hours. You write its steps once, each with its minutes; Sioul then plays them one at a time on a timer and says the next step before it comes, so the order and the clock are not yours to keep in mind. Autistic adults who find starting and switching hard name routines among what helps, "so that I don't have to think about it quite so hard" (Buckle et al. 2021). A routine is not a task: nothing is planned, counted or late, and you can stop at any step.
+**Step by step** (once called Routines) is for when starting is the hard part, or keeping the order in mind: Sioul shows one step at a time and says the next. You press Play, and nothing starts by itself. Nothing is counted, nothing is planned or late, and you can stop at any step. Autistic adults who find starting and switching hard name such sequences among what helps, "so that I don't have to think about it quite so hard" (Buckle et al. 2021).
 
-**Routines**, at the top of the Tasks page, lists them; a new one is written one step a line, with its minutes: "10 min Open the Porch", "Make tea 5".
+- **A task with steps** has **Go through it step by step** on its card: its open steps play in their order, each with **Open** to its step, nothing to write again and no timer. Done in the player moves on; it does not tick the step.
+- **A sequence of your own** (getting ready to go out, starting the work day): **Step by step**, at the top of the Tasks page, lists them; a new one is written one step a line. Give a step minutes only if you want a timer for it: "10 min Open the Porch", "Make tea".
 
-A routine plays in a small window on top (on a phone, over the page, at its bottom right corner, stepping aside while you write a message): the step, its time draining in a neutral colour, "Then: …", and the routine as dots. **Done**, **Open** (what the step opens), **+5 min**, **Skip**, **Pause**, **Stop**. None of it is counted.
+It plays in a small window on top (on a phone, over the page, at its bottom right corner, stepping aside while you write a message): the step, "Then: …", and the sequence as dots; **Done**, **Open** (what the step opens), **Skip**, **Stop**. A step with minutes has its time draining in a neutral colour, with **+5 min** and **Pause**; when its time is up, the next one starts by itself only if the sequence says so, otherwise it waits and asks without a sound: "Its time is up: done, or a few more minutes?" A step without minutes has no timer at all: **Done** moves on.
 
-When a step's time is up, the next one starts by itself only if the routine says so. Otherwise it waits, and asks without a sound: "Its time is up: done, or a few more minutes?"
+**The admin window** is a sequence made from what is there now: the Porch, the plan's next step, and a line to come back to.
 
-**The admin window** is a routine made from what is there now: the Porch, the plan's next step, and a line to come back to.
+Step by step is not [Time for you](time-for-you.md): a sequence says how to get through something; a time for you says when nothing else may take the time.
 
 ### Sounds {#sounds}
 

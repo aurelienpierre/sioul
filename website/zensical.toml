@@ -72,6 +72,7 @@ nav = [
       { "Hours: work, your admin, leisure, meals, sleep" = "guide/hours.md" },
       { "What reaches you, and when" = "guide/notifications.md" },
       { "Pauses: Free time and Pause" = "guide/pauses.md" },
+      { "Time for you: hours kept for what you enjoy" = "guide/time-for-you.md" },
       { "Calls: who may ring, and when" = "guide/calls.md" },
       # texts: SMS phase (b).
       { "Texts: read and sent from your computer" = "guide/texts.md" },
@@ -131,6 +132,7 @@ nav = [
       { "Meals, naps and sleep prompts" = "dev/research/meal-prompts.md" },
       { "The pause for overwhelming moments" = "dev/research/emergency-pause.md" },
       { "Free time, the good moment" = "dev/research/global-pause.md" },
+      { "Time for you, kept from work" = "dev/research/protected-time.md" },
       { "Screening phone calls" = "dev/research/call-screening.md" },
       { "Chats on Android" = "dev/research/android-chats.md" },
       { "Texts and notifications on the computer" = "dev/research/sms.md" },
