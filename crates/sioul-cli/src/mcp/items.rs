@@ -130,10 +130,23 @@ fn event_json(found: &Found, edit: &EventEdit, s: &Session) -> Value {
     })
 }
 
-pub fn get_event(s: &Session, args: &Args) -> Result<Answer, String> {
-    let loaded = Loaded::read(&s.config);
-    let consent = access::of(s, &loaded);
-    let found = find_event(&consent, &args.needed("event")?)?;
+/// An event as get_event shows it (`event_shown`).
+pub(super) struct Shown<'a> {
+    /// Its form in the person's time zone: a meeting's own time from the
+    /// person's own file, its time kept around it from the legs the agent
+    /// may see, its notes masked.
+    pub(super) edit: EventEdit,
+    /// Its own clock ("" the person's time zone), and its times there.
+    pub(super) clock: String,
+    clock_start: String,
+    clock_end: String,
+    shown_legs: Vec<&'a sioul_core::agenda::EventRef>,
+    kept_legs: Vec<&'a sioul_core::agenda::EventRef>,
+}
+
+/// An event as an agent reads it, `get_event` and `update_event` alike: a
+/// field given back as it reads then changes nothing.
+pub(super) fn event_shown<'a>(s: &Session, loaded: &'a Loaded, consent: &Consent, found: &Found) -> Result<Shown<'a>, String> {
     let zone = sioul_core::zone::current();
     // Its times in the person's time zone; its own clock, and its times there, beside.
     let read = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
@@ -160,7 +173,19 @@ pub fn get_event(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     // Its notes as an agent reads any text: a code or a password in them masked, as `agenda` masks them.
     edit.notes = masked_notes(s, &edit.notes);
+    Ok(Shown { edit, clock, clock_start, clock_end, shown_legs, kept_legs })
+}
+
+pub fn get_event(s: &Session, args: &Args) -> Result<Answer, String> {
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let found = find_event(&consent, &args.needed("event")?)?;
+    let zone = sioul_core::zone::current();
+    let Shown { edit, clock, clock_start, clock_end, shown_legs, kept_legs } = event_shown(s, &loaded, &consent, &found)?;
+    let reference = loaded.events.iter().find(|e| e.uid == found.uid);
     let mut data = event_json(&found, &edit, s);
+    // Every field of the event, as update_event and add_event take them (the standing rule of 12 December 2026).
+    data["fields"] = Value::Object(super::fields::event_record(s, &consent, &loaded.world(), &found, &edit, &clock));
     // Whose agenda it is, as `agenda` says it (24 November 2026): another person's reminds the
     // person of nothing, whatever `remind` says (review of 3346ff96).
     let agenda = sioul_core::agendas::agenda_of(&found.calendar, &s.config);
@@ -236,19 +261,34 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let found = find_event(&consent, &args.needed("event")?)?;
     may_change(&consent, &links::event_uri(&found.uid))?;
+    // What the agent reads of it (`get_event`'s `fields`): a field given back as it reads changes nothing.
+    let given = super::fields::given(args)?;
+    let shown = event_shown(s, &loaded, &consent, &found)?;
+    let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
+    // A meeting with others is never written nor moved here: only the person's own time around
+    // it, kept in their own file (`own_time`), whatever its calendar; anything else refused
+    // before anything is written.
+    if agenda::with_others(&found.text) {
+        return own_time_of_meeting(s, args, &found, &record, given.as_ref());
+    }
     if found.calendar.read_only {
         return Err(s.tr.text("agenda-read-only", None));
     }
-    // A meeting with others is never written, moved nor its own time set here: refused before
-    // anything is read of what is given (review of part 4, later 3).
-    if agenda::with_others(&found.text) {
-        return Err(s.tr.text("agent-meeting-never-written", None));
-    }
     let zone = sioul_core::zone::current();
     let before = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
-    // Its own clock kept, or the one given; its times read and given in the person's time zone.
-    let clock = args.clock("clock")?.unwrap_or_else(|| before.clock.clone());
+    // Its times read and given in the person's time zone, its own clock beside: as `fields` reads it.
+    let own_clock = before.clock.clone();
     let mut edit = agenda::on_zone(before, &zone);
+    edit.clock = own_clock;
+    // Every field (`fields`), merged over it; `calendar` given as its argument.
+    let (more, asked) = match &given {
+        Some(given) => super::fields::event_fields(s, &consent, Some(&record), given, args, &mut edit)?,
+        None => (serde_json::Map::new(), super::fields::EventAsked::default()),
+    };
+    let joined = args.joined(more);
+    let args = &Args::of(&joined);
+    // Its own clock kept, or the one given.
+    let clock = args.clock("clock")?.unwrap_or_else(|| edit.clock.clone());
     if let Some(title) = args.line("title")? {
         edit.title = title;
     }
@@ -308,6 +348,8 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
         Some(other) => return Err(format!("“legs” is follow or stay; not “{}”.", one_line(other))),
     };
     let text = agenda::apply(&found.text, &edit, &zone)?;
+    // Its status, categories and projects, as `fields` asked, on its main event.
+    let text = if asked.is_empty() { text } else { asked.written(&text)? };
     let mut legs_moved: Vec<String> = Vec::new();
     let mut kept_back = 0usize;
     let mut written: Vec<(PathBuf, String)> = Vec::new();
@@ -366,6 +408,69 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     say_in_window(line.clone(), files);
     let calendar = pim_collection(&at).unwrap_or(found.calendar.clone());
     Ok(Answer { text: format!("{line}{kept_line}"), data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "calendar": format!("{}/{}", calendar.account, calendar.id), "legs_moved": legs_moved, "legs_kept_back": kept_back, "sent": false }) })
+}
+
+/// A meeting with others asked to change: only the person's own time
+/// around it (`fields::OWN_TIME`: its margins, costs and gain, reminder; or
+/// the arguments before, after, remind), written in the person's own file,
+/// never in the meeting (`own_time`, as the window's "Your time around it");
+/// anything else asked refused before anything is written, the meeting's
+/// file never touched (its server would tell every guest).
+fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_json::Map<String, Value>, given: Option<&serde_json::Map<String, Value>>) -> Result<Answer, String> {
+    let refused = || s.tr.text("agent-meeting-never-written", None);
+    if args.given().iter().any(|name| !matches!(*name, "event" | "before" | "after" | "remind" | "fields")) {
+        return Err(refused());
+    }
+    let zone = sioul_core::zone::current();
+    let file = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
+    // As the person's own file holds it, else as an older Sioul wrote it into the meeting.
+    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone() });
+    let remind_of = |remind: &str| -> Result<String, String> {
+        let remind = remind.trim();
+        if remind.is_empty() || remind == "usual" {
+            Ok(String::new())
+        } else if remind == "none" || remind.parse::<u32>().is_ok_and(|m| m <= 10_080) {
+            Ok(remind.to_string())
+        } else {
+            Err("“remind” is usual, none, or minutes before it (\"15\").".into())
+        }
+    };
+    for (key, value) in given.into_iter().flatten() {
+        if record.get(key) == Some(value) {
+            continue;
+        }
+        match key.as_str() {
+            "margins" => {
+                let merged = sioul_core::fields::merged(&json!(own.margins()), value);
+                let margins: sioul_core::demands::Margins = serde_json::from_value(merged).map_err(|e| format!("“margins”: {e}"))?;
+                (own.before, own.after) = (margins.before.min(1440), margins.after.min(1440));
+            }
+            "demands" => {
+                let merged = sioul_core::fields::merged(&json!(own.demands), value);
+                let demands: sioul_core::demands::Demands = serde_json::from_value(merged).map_err(|e| format!("“demands”: {e}"))?;
+                own.demands = demands.bounded();
+            }
+            "remind" => own.remind = remind_of(value.as_str().ok_or("“remind” is a text: usual, none, or minutes before it.")?)?,
+            _ => return Err(refused()),
+        }
+    }
+    if let Some(m) = minutes(args, "before")? {
+        own.before = m;
+    }
+    if let Some(m) = minutes(args, "after")? {
+        own.after = m;
+    }
+    if let Some(remind) = args.text("remind")? {
+        own.remind = remind_of(&remind)?;
+    }
+    let path = sioul_core::own_time::default_path();
+    let was = crate::files::read_to_string(&path).ok();
+    if !sioul_core::own_time::set(&path, &found.uid, Some(own))? {
+        return Ok(Answer { text: "Nothing changed: the person's own time around this meeting says so already.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": false }) });
+    }
+    let line = s.say("agent-own-time-changed", &[("title", one_line(&file.title))]);
+    say_in_window(line.clone(), vec![FileChange::of(&path, was)]);
+    Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "sent": false }) })
 }
 
 /// The collection a file is in.
@@ -431,7 +536,7 @@ pub fn delete_event(s: &Session, args: &Args) -> Result<Answer, String> {
 /// A checklist as data: each item's place, group, words, state, detail.
 /// Notes as an agent is given them: masked as a message is (`mask::message`):
 /// a code, a code or a password after its word, a sign-in link hidden.
-fn masked_notes(s: &Session, notes: &str) -> String {
+pub(super) fn masked_notes(s: &Session, notes: &str) -> String {
     if notes.trim().is_empty() {
         return notes.to_string();
     }
@@ -735,7 +840,7 @@ pub(super) fn assignees_json(people: &[tasks::Assignee]) -> Value {
 }
 
 /// A card's address in Sioul's form, `sioul:contact/<UID>`, from either form.
-fn contact_address(uri: &str) -> String {
+pub(super) fn contact_address(uri: &str) -> String {
     let uri = uri.trim();
     match uri.get(..9).filter(|p| p.eq_ignore_ascii_case("urn:uuid:")) {
         Some(_) => links::contact_uri(&uri[9..]),
@@ -834,10 +939,17 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let task = find_open_task(s, &desk, &args.needed("task")?)?;
     // Its steps in their order, those kept from agents left out.
     let (lines, steps) = steps_shown(&desk, &task.uid);
+    // Every field of the task, as update_task and add_task take them (the standing rule of 12 December 2026).
+    let (record, _) = super::fields::task_record(s, &desk.loaded, &desk.consent, &task);
     // Its notes as an agent reads any text: a code or a password in them masked.
     let task = Task { notes: masked_notes(s, &task.notes), ..task };
     let mut data = task_json(&task);
     data["steps"] = steps;
+    // Its time planned (its block), and when it was done, as add_task, update_task and complete_task take them.
+    for name in ["at", "block_minutes", "done_on"] {
+        data[name] = record.get(name).cloned().unwrap_or(Value::Null);
+    }
+    data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
     let (supplies, used, supply_lines) = supplies_shown(s, &task);
     data["supplies"] = supplies;
@@ -1018,6 +1130,20 @@ pub(super) fn time_asked(at: &str, zone: &TimeZone) -> Result<i64, String> {
         .ok_or_else(|| format!("“at” is a day and a time, as 2026-10-05T09:00; not “{}”.", one_line(at)))
 }
 
+/// The time a task is planned at, as agents read it: its block to come or
+/// under way ("2026-12-12T15:05", the person's time zone) and its minutes;
+/// else a time given in the day view before blocks (`Task::at`), with no
+/// length; ("", 0) for none.
+pub(super) fn planned_of(s: &Session, task: &Task) -> (String, u32) {
+    let zone = sioul_core::zone::current();
+    let stamp = sioul_core::zone::now().timestamp().as_second();
+    let found = blocks_of(s, &task.uid, stamp, &zone);
+    match sioul_core::blocks::Blocks::of(&found, std::slice::from_ref(task), stamp, &zone).pins.remove(&task.uid) {
+        Some(pin) => (jiff::Timestamp::from_second(pin.start).map(|t| t.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default(), pin.minutes()),
+        None => (task.at.clone(), 0),
+    }
+}
+
 /// The length asked of a task's time block (`block_minutes`), 0 when not given.
 pub(super) fn block_minutes(args: &Args) -> Result<u32, String> {
     Ok(args.number("block_minutes", 0, i64::from(sioul_core::blocks::SHORTEST), 1440)? as u32)
@@ -1188,6 +1314,20 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
     }
+    // Every field (`fields`), merged over the task as the agent reads it (`get_task`'s `fields`);
+    // those with an argument of their own (at, status, parent, list…) given as that argument.
+    let mut edit = TaskEdit::of(&task);
+    let (more, asked) = match super::fields::given(args)? {
+        Some(given) => {
+            let (record, hidden) = super::fields::task_record(s, &desk.loaded, &desk.consent, &task);
+            super::fields::task_fields(s, &desk.loaded, &desk.consent, Some((&record, &hidden)), &given, args, &mut edit)?
+        }
+        None => (serde_json::Map::new(), super::fields::TaskAsked::default()),
+    };
+    // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.
+    let others: Vec<(Task, Option<tasks::Gap>)> = asked.others.iter().map(|(uid, gap)| others_task(s, &desk, uid).map(|t| (t, *gap))).collect::<Result<_, _>>()?;
+    let joined = args.joined(more);
+    let args = &Args::of(&joined);
     // Moved to another list, its steps go with it: never one kept from agents
     // (an errand made a step of it), refused before anything is written, as
     // `move_step` refuses it (review of 36002ea, low 27).
@@ -1215,7 +1355,6 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
-    let mut edit = TaskEdit::of(&task);
     if let Some(title) = args.line("title")? {
         edit.title = title;
     }
@@ -1276,6 +1415,17 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
             finished = status == Status::Completed;
             text = tasks::set_status(&text, status, &zone, &now)?;
         }
+    }
+    // How it went today (`fields.felt`), as the window's "How was it?" writes it.
+    if let Some(felt) = &asked.felt {
+        text = tasks::set_felt(&text, felt, now.date(), &now)?;
+    }
+    // When it was done (`fields.done_on`, or `done_on`), for a task done once this change is made.
+    if let Some(at) = super::write::done_on(args, &now)? {
+        if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
+            return Err("“done_on” is when a task done was done: give it with its status completed, or use complete_task.".into());
+        }
+        text = super::write::completed_on(&text, &at, &now)?;
     }
     // A time asked (`at`, `block_minutes`): planned before anything is written, from the task as
     // this change leaves it, written last (`PinPlan`, `unpin`). Cleared: left to the plan again.
@@ -1382,11 +1532,34 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
             None => merge_files(&mut files, unpin(s, &fresh)?),
         }
     }
+    // Its waits with a gap, written in the tasks that come first, as the window writes them (`work::set_waits`).
+    for (other, gap) in &others {
+        let was = crate::files::read_to_string(&other.key).map_err(|e| format!("{}: {e}", other.key))?;
+        let written = match gap {
+            Some(gap) => tasks::set_gap(&was, &task.uid, *gap, &now)?,
+            None => tasks::without_gap(&was, &task.uid, &now)?,
+        };
+        if written != was {
+            vdir::write_item(Path::new(&other.key), &written)?;
+            merge_files(&mut files, vec![FileChange::of(Path::new(&other.key), Some(was))]);
+        }
+    }
     if files.is_empty() {
         return Ok(Answer { text: "Nothing changed: the task already says so.".into(), data: json!({ "uri": links::task_uri(&task.uid), "changed": false }) });
     }
     say_in_window(line.clone(), files);
     Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
+}
+
+/// A task that comes first, where a wait's gap is written (`fields.wait_gaps`):
+/// one the agent may change, in a list that can be written.
+pub(super) fn others_task(s: &Session, desk: &Desk, uid: &str) -> Result<Task, String> {
+    let task = desk.loaded.tasks.iter().find(|t| t.uid == uid).cloned().ok_or_else(|| format!("No task “{}”: list_tasks gives their UIDs.", one_line(uid)))?;
+    may_change(&desk.consent, &links::task_uri(uid))?;
+    if task.read_only {
+        return Err(s.tr.text("task-read-only", None));
+    }
+    Ok(task)
 }
 
 pub fn delete_task(s: &Session, args: &Args) -> Result<Answer, String> {
