@@ -3132,10 +3132,17 @@ fn writing_round_trip() {
     assert!(file.starts_with(&home.root), "{}", file.display());
     let ics = std::fs::read_to_string(&file).unwrap();
     assert!(ics.contains("SUMMARY:Send the September receipt") && ics.contains("REFID:housing") && ics.contains("mid:letter-1@housing.example"), "{ics}");
-    assert!(text(&call(&mut server, "list_tasks", json!({ "view": "list" }))).contains(&uid));
-    // The letter knows the task made from it.
+    let list = call(&mut server, "list_tasks", json!({ "view": "list" }));
+    assert!(text(&list).contains(&uid), "{uid} not listed:\n{}", text(&list));
+    // The letter knows the task made from it. When it does not (once on CI's
+    // Linux, once on Windows, 13 December 2026; never in twenty runs here), the
+    // task's own ties and its file are said too, to tell a tie not read from a
+    // chain that hid it.
     let tied = call(&mut server, "links", json!({ "uri": "mid:letter-1@housing.example" }));
-    assert!(text(&tied).contains("Send the September receipt"), "{}", text(&tied));
+    if !text(&tied).contains("Send the September receipt") {
+        let own = call(&mut server, "links", json!({ "uri": format!("sioul:task/{uid}"), "depth": 1 }));
+        panic!("the letter's ties:\n{}\nthe task's own:\n{}\nits file:\n{}", text(&tied), text(&own), std::fs::read_to_string(&file).unwrap_or_default());
+    }
     // Done, in its file.
     let done = call(&mut server, "complete_task", json!({ "task": uid }));
     assert_eq!(done["isError"], false, "{done}");
