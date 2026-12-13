@@ -38,6 +38,10 @@
 //! nothing changed the message meanwhile (CONDSTORE), marks it again as its
 //! own and acts, so that no message stays marked and unfiltered for good. An
 //! act that fails then is told and tried again, as any.
+//!
+//! An automatic reply is marked once more, on its own message, just before
+//! it goes (`$SioulReplied`, `replymark`): the device that marks it first
+//! sends, whatever the logbook of claims could carry between devices.
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
