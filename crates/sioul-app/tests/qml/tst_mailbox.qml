@@ -744,14 +744,14 @@ Item {
             const menu = first.menu
             // Its entries by their acts, Add ▸'s apart.
             const acts = []
-            const made = []
+            const added = []
             for (let i = 0; i < menu.count; ++i) {
                 const item = menu.itemAt(i)
                 if (!item || !item.visible || item.triggered === undefined)
                     continue
                 if (item.subMenu) {
                     for (let j = 0; j < item.subMenu.count; ++j)
-                        made.push(item.subMenu.itemAt(j).objectName)
+                        added.push(item.subMenu.itemAt(j).objectName)
                 } else {
                     acts.push(item.objectName)
                 }
@@ -760,9 +760,9 @@ Item {
                          "act:spam", "act:not-spam", "act:move", "act:rule", "act:link"]
             for (const name of acts)
                 verify(may.indexOf(name) >= 0, "the menu holds " + name + ": " + JSON.stringify(acts))
-            for (const name of made)
+            for (const name of added)
                 verify(/^add:/.test(name), "Add ▸ holds " + name)
-            const every = acts.concat(made)
+            const every = acts.concat(added)
             const seen = {}
             for (const name of every) {
                 verify(seen[name] === undefined, name + " twice: " + JSON.stringify(every))
