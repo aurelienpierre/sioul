@@ -10,14 +10,21 @@
 // its card where you are; a right click or a long press its menu. A
 // cancelled appointment is struck through, a tentative one in grey. An
 // event's categories follow its line, each with its look (TagChip.qml).
+//
+// The keyboard: Tab reaches it; Up and Down go to the row above or below,
+// across the list's days; Space or Enter opens its card. The row is Sioul's
+// own (StyleItemDelegate.qml, which the window gives every ItemDelegate),
+// named here so that the QML tests, which have no such interceptor, drive it
+// as the window does.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "style"
 
-ItemDelegate {
+StyleItemDelegate {
     id: row
 
     required property var theme
@@ -53,6 +60,7 @@ ItemDelegate {
     highlighted: row.selected
     onClicked: row.open()
     Keys.onReturnPressed: row.open()
+    Keys.onEnterPressed: row.open()
     Accessible.name: [row.title, row.when, row.line].concat(row.tags.map(t => "#" + t)).filter(t => t !== "").join(", ")
 
     background: Rectangle {

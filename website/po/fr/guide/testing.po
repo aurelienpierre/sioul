@@ -235,55 +235,60 @@ msgstr "**Un premier passage automatique, du point de vue d’un lecteur d’éc
 
 #. item
 #: docs/guide/testing.md:73
+msgid "**A recheck of that pass on the installed program** (11 December 2026, the same way: a demo profile, a display of its own, read through AT-SPI, no screen reader speaking): Tab reached the rows of the Porch, Mail, Tasks, the Agenda, Contacts and Notes; Space opened a row on the Porch, Tasks, the Agenda, Contacts and Notes; a list scrolled to the row Tab reached; Escape gave the focus back to the row that had opened a card or a pane; fields, a message's sender, a mail row's marks, contact rows and cards were said in words. It found three gaps: Space did not open a message in Mail (only Enter did); Up and Down scrolled the Porch instead of moving between its rows; on the Agenda's list, Up did nothing and Down lost the focus. They were fixed (December 2026): the arrows go from row to row in the lists of the Porch, Mail, Tasks, the Agenda, Contacts and Notes, past a row's own buttons and across the Agenda's days, Home, End, Page Up and Page Down with them, and Space and Enter open a message, on a computer's row and on a phone's ([Keys](first-steps.md#keys)). The QML tests now drive the Porch, the Agenda's list and Mail by these keys, at a computer's width and at a phone's, and check that the row the focus lands on is named in words. Still open from the recheck: while a message read in Mail is open, the focus sits where a screen reader cannot say it; after a page is changed with its key, the focus stays on the page left; Tab from a row goes on down the list before it reaches an open card's buttons."
+msgstr "**Une revérification de ce passage sur le programme installé** (11 décembre 2026, de la même façon : un profil de démonstration, un affichage à part, la fenêtre lue par AT-SPI, sans qu’aucun lecteur d’écran ne parle) : Tab atteignait les lignes du Porche, des Courriels, des Tâches, de l’Agenda, des Contacts et des Notes ; Espace ouvrait une ligne sur le Porche, les Tâches, l’Agenda, les Contacts et les Notes ; une liste défilait jusqu’à la ligne atteinte par Tab ; Échap rendait le focus à la ligne qui avait ouvert une fiche ou un volet ; les champs, l’expéditeur d’un courriel, les marques d’une ligne de courriel, les lignes des contacts et les fiches étaient dits en mots. Elle a trouvé trois manques : Espace n’ouvrait pas un courriel dans les Courriels (seule Entrée le faisait) ; Haut et Bas faisaient défiler le Porche au lieu d’aller d’une ligne à l’autre ; dans la liste de l’Agenda, Haut ne faisait rien et Bas perdait le focus. Ils ont été corrigés (décembre 2026) : les flèches vont de ligne en ligne dans les listes du Porche, des Courriels, des Tâches, de l’Agenda, des Contacts et des Notes, au-delà des boutons propres à une ligne et d’un jour à l’autre de l’Agenda, Début, Fin, Page précédente et Page suivante avec elles, et Espace comme Entrée ouvrent un courriel, sur la ligne d’un ordinateur comme sur celle d’un téléphone ([Touches](first-steps.md#keys)). Les tests QML mènent désormais le Porche, la liste de l’Agenda et les Courriels par ces touches, à la largeur d’un ordinateur et à celle d’un téléphone, et vérifient que la ligne où se pose le focus est nommée en mots. Encore ouvert depuis la revérification : tant qu’un courriel lu est ouvert dans les Courriels, le focus est là où un lecteur d’écran ne peut pas le dire ; après un changement de page par sa touche, le focus reste sur la page quittée ; Tab depuis une ligne continue le long de la liste avant d’atteindre les boutons d’une fiche ouverte."
+
+#. item
+#: docs/guide/testing.md:74
 msgid "**What is not on record yet**: no trial with assistive technologies (screen readers, switch or voice control, magnification), nor with disabled users. Until there is one, nothing is claimed of how Sioul works with them."
 msgstr "**Ce qui n’est pas encore consigné** : aucun essai avec des technologies d’assistance (lecteurs d’écran, contrôle par contacteur ou par la voix, agrandissement de l’écran), ni avec des personnes handicapées. Tant qu’il n’y en a pas, rien n’est affirmé de la façon dont Sioul fonctionne avec elles."
 
 #. heading
-#: docs/guide/testing.md:75
+#: docs/guide/testing.md:76
 msgid "Help test Sioul's accessibility"
 msgstr "Aider à essayer l’accessibilité de Sioul"
 
 #. paragraph
-#: docs/guide/testing.md:77
+#: docs/guide/testing.md:78
 msgid "Sioul is made for people whom admin costs most, and it has not yet been tried by anyone who relies on assistive technology. If you use a screen reader (Orca on Linux, NVDA on Windows, TalkBack on Android), screen magnification or large text, switch or voice control, or a keyboard layout other than QWERTY (AZERTY, BÉPO, Dvorak…), your trial is the one this page lacks."
 msgstr "Sioul est fait pour les personnes à qui l’administratif coûte le plus, et personne qui dépend d’une technologie d’assistance ne l’a encore essayé. Si vous utilisez un lecteur d’écran (Orca sous Linux, NVDA sous Windows, TalkBack sous Android), l’agrandissement de l’écran ou un grand texte, le contrôle par contacteur ou par la voix, ou une disposition de clavier autre que QWERTY (AZERTY, BÉPO, Dvorak…), votre essai est celui qui manque à cette page."
 
 #. item
-#: docs/guide/testing.md:79
+#: docs/guide/testing.md:80
 msgid "**How**: [install Sioul](install.md) on a device you use, try what you would do anyway (read the Porch, your inbox for everything that needs your attention; add a task; make a rule), and say what worked and what did not in [an issue on GitHub](https://github.com/aurelienpierre/sioul/issues/new): your system and its version, the assistive technology and its version, what you tried, what you expected, and what happened. Issues are public: leave out anything personal, and any picture that shows someone's message."
 msgstr "**Comment** : [installez Sioul](install.md) sur un appareil dont vous vous servez, essayez ce que vous feriez de toute façon (lire le Porche, votre boîte de réception pour tout ce qui demande votre attention ; ajouter une tâche ; faire une règle), et dites ce qui a marché et ce qui n’a pas marché dans [un ticket sur GitHub](https://github.com/aurelienpierre/sioul/issues/new) : votre système et sa version, la technologie d’assistance et sa version, ce que vous avez essayé, ce que vous attendiez, et ce qui s’est passé. Les tickets sont publics : laissez de côté tout ce qui est personnel, et toute image qui montre le message de quelqu’un."
 
 #. item
-#: docs/guide/testing.md:80
+#: docs/guide/testing.md:81
 msgid "**What happens next**: each trial is recorded on this page and on [What is built](status.md), what works and what does not, with the date and the setup, and what is fixed is said in the release notes. Nothing more is claimed than what the trials show."
 msgstr "**Ce qui suit** : chaque essai est consigné sur cette page et sur [Ce qui est construit](status.md), ce qui marche et ce qui ne marche pas, avec la date et l’installation, et ce qui est corrigé est dit dans les notes de version. Rien n’est affirmé au-delà de ce que montrent les essais."
 
 #. heading
-#: docs/guide/testing.md:82
+#: docs/guide/testing.md:83
 msgid "Where the checks stop"
 msgstr "Où s’arrêtent les vérifications"
 
 #. item
-#: docs/guide/testing.md:84
+#: docs/guide/testing.md:85
 msgid "Real services change without notice: a server that answers differently from its stand-in is found only in use, and said on the [status page](status.md)."
 msgstr "Les vrais services changent sans prévenir : un serveur qui répond autrement que sa doublure ne se découvre qu’à l’usage, et c’est dit sur la [page d’état](status.md)."
 
 #. item
-#: docs/guide/testing.md:85
+#: docs/guide/testing.md:86
 msgid "iPhones and iPads are not supported, so not tested."
 msgstr "Les iPhone et les iPad ne sont pas pris en charge, donc pas testés."
 
 #. item
-#: docs/guide/testing.md:86
+#: docs/guide/testing.md:87
 msgid "No trial with assistive technologies or with disabled users is on record yet; one automated pass read the window as a screen reader would be told it ([Accessibility](#accessibility))."
 msgstr "Aucun essai avec des technologies d’assistance ni avec des personnes handicapées n’est encore consigné ; un passage automatique a lu la fenêtre comme un lecteur d’écran l’entendrait ([Accessibilité](#accessibility))."
 
 #. item
-#: docs/guide/testing.md:87
+#: docs/guide/testing.md:88
 msgid "macOS is built and tested by GitHub at each change, but no person has run Sioul on it yet."
 msgstr "macOS est construit et testé par GitHub à chaque modification, mais personne n’y a encore fait tourner Sioul."
 
 #. item
-#: docs/guide/testing.md:88
+#: docs/guide/testing.md:89
 msgid "The tests are written by the people and agents who write the code: an independent review of each larger change looks for what they missed, and its findings are fixed or listed."
 msgstr "Les tests sont écrits par les personnes et les agents qui écrivent le code : une relecture indépendante de chaque modification importante cherche ce qui leur a échappé, et ses constats sont corrigés ou listés."

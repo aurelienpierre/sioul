@@ -2775,8 +2775,9 @@ Item {
 
     // A phone's row (§4.4): two lines, the marks, the dot, who and the time on
     // the first, the subject and its quiet marks on the second; a tap opens
-    // it over the page, a long press its menu, Select a selection. Twelve
-    // items at most (§6): no layout, no handler of its own.
+    // it over the page, a long press its menu, Select a selection; Space and
+    // Enter open it from a keyboard. Twelve items at most (§6): no layout, no
+    // pointer handler of its own (its keys are no items).
     Component {
         id: twoLines
 
@@ -2806,6 +2807,18 @@ Item {
                     page.openUndelivered(phoneRow.item)
                 else
                     page.clickRow(phoneRow.index, phoneRow.item.key, 0)
+            }
+            // The keyboard (a tablet's, or a window as narrow): Space, Enter open it, as a
+            // computer's row; the Menu key or Shift+F10 its menu.
+            Keys.onSpacePressed: page.clickRow(phoneRow.index, phoneRow.item.key, 0)
+            Keys.onReturnPressed: page.clickRow(phoneRow.index, phoneRow.item.key, 0)
+            Keys.onEnterPressed: page.clickRow(phoneRow.index, phoneRow.item.key, 0)
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                    phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, 24, phoneRow.height / 2)
+                    rowMenu.now().show(page.rowOf(phoneRow.item), phoneRow.index)
+                    event.accepted = true
+                }
             }
             onPressAndHold: {
                 phoneRow.Window.window.menuAt = phoneRow.mapToItem(null, phoneRow.pressX, phoneRow.pressY)

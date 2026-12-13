@@ -287,6 +287,52 @@ Item {
             compare(rows()[0].title, "Morning 0", "today at the top, still")
         }
 
+        // The keys on What comes (the AT-SPI recheck of 11 December 2026: on a
+        // focused row, Up did nothing and Down lost the focus to the list). Up and
+        // Down go from appointment to appointment, across the days and back, the
+        // first keeping the focus, which is never lost; the row reached is the one
+        // a screen reader hears, by its title first; Space and Enter open its card.
+        // At a computer's width and at a phone's.
+        function test_the_arrows_move_between_appointments_data() {
+            return [{ tag: "computer", width: 1000 }, { tag: "phone", width: 400 }]
+        }
+
+        function test_the_arrows_move_between_appointments(data) {
+            page.width = data.width
+            wait(0)
+            list.positionViewAtBeginning()
+            frame()
+            const shown = rows()
+            compare(shown.slice(0, 4).map(r => r.title), ["Morning 0", "Noon 0", "Evening 0", "Morning 1"])
+            const focused = () => root.Window.activeFocusItem
+            const title = () => focused() !== null && focused().title !== undefined ? focused().title : "(not a row)"
+            root.Window.window.requestActivate()
+            tryVerify(() => root.Window.window.active, 2000, "the test's window active")
+            shown[0].row.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => shown[0].row.activeFocus, 2000, "the first appointment has the focus")
+            keyClick(Qt.Key_Down)
+            compare(title(), "Noon 0", "Down: the next appointment")
+            verify(focused().Accessible.name.indexOf("Noon 0") === 0, "said by its title first: " + focused().Accessible.name)
+            keyClick(Qt.Key_Down)
+            compare(title(), "Evening 0")
+            keyClick(Qt.Key_Down)
+            compare(title(), "Morning 1", "Down: the next day's first")
+            verify(focused().Accessible.name.indexOf("Morning 1") === 0, focused().Accessible.name)
+            keyClick(Qt.Key_Up)
+            compare(title(), "Evening 0", "Up: back to the day before")
+            keyClick(Qt.Key_Up)
+            compare(title(), "Noon 0")
+            keyClick(Qt.Key_Up)
+            compare(title(), "Morning 0")
+            keyClick(Qt.Key_Up)
+            compare(title(), "Morning 0", "the first keeps the focus")
+            const before = shell.opened.length
+            keyClick(Qt.Key_Space)
+            compare(shell.opened.length, before + 1, "Space opens its card")
+            keyClick(Qt.Key_Return)
+            compare(shell.opened.length, before + 2, "Enter too")
+        }
+
         // Every control the Agenda shows says what it is to a screen reader (NameCheck.qml;
         // accessibility pass 1, December 2026).
         function test_every_control_named() {

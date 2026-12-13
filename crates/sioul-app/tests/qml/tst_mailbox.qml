@@ -598,6 +598,42 @@ Item {
             verify(page.boxShown && boxList(page).visible)
         }
 
+        // The keyboard opens a message as a tap does (the AT-SPI recheck of 11
+        // December 2026: Space did nothing on a message's row, only Enter opened
+        // it): Space, then Enter, on the row with the focus, which a screen reader
+        // hears by its words. On a computer's row and on a phone's.
+        function test_space_and_enter_open_a_message_data() {
+            return [{ tag: "computer", compact: false, width: 1100 }, { tag: "phone", compact: true, width: 412 }]
+        }
+
+        function test_space_and_enter_open_a_message(data) {
+            fakeWindow.compact = data.compact
+            const page = made()
+            page.width = data.width
+            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
+            const row = rowItem(page, "Quote for the cooperative")
+            root.Window.window.requestActivate()
+            tryVerify(() => root.Window.window.active, 2000, "the test's window active")
+            row.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => row.activeFocus, 2000, "the row has the focus")
+            compare(root.Window.activeFocusItem.Accessible.name, page.boxRowWords(row.item), "said by its words")
+            keyClick(Qt.Key_Space)
+            compare(fakeWindow.asked.length, 1, "Space opens it")
+            compare([fakeWindow.asked[0].address, fakeWindow.asked[0].account], ["mid:m2@example.org", "work"])
+            tryCompare(page, "openKey", row.item.key)
+            page.back()
+            compare(page.openKey, "")
+            tryVerify(() => rowItem(page, "Quote for the cooperative") !== null)
+            const again = rowItem(page, "Quote for the cooperative")
+            again.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => again.activeFocus, 2000, "the row has the focus again")
+            keyClick(Qt.Key_Return)
+            compare(fakeWindow.asked.length, 2, "Enter opens it")
+            tryCompare(page, "openKey", again.item.key)
+            page.back()
+            fakeWindow.compact = false
+        }
+
         // A selection across two addresses, with Ctrl, acted on in one go; then
         // dragged onto a folder, as from a search.
         function test_a_selection_across_addresses_acted_on_and_dragged() {
