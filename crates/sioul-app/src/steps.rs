@@ -497,11 +497,12 @@ impl Exchanged {
     }
 }
 
-/// Whether an exchange (`share::exchange_here`'s answer) read the shared
-/// folder, and with it the other devices' words: sharing off, there are none
-/// to read.
+/// Whether an exchange (`share::exchange_here`'s answer) read every other
+/// device's words, as the window judges its own (`share::words_read`: an
+/// exchange that went through but left a device unread did not; third
+/// review, 3); sharing off, there are none to read.
 fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>) -> bool {
-    !matches!(exchanged, Some(Err(_)))
+    crate::share::words_read(exchanged.as_ref())
 }
 
 /// The inbox of each account fetched, every account at once (each in a
