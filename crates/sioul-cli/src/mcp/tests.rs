@@ -5657,5 +5657,37 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
     assert_eq!(kept["isError"], true, "{kept}");
 }
 
+/// Regression (14 December 2026): a task assigned to others alone was
+/// planned into the person's day. Through MCP: `list` lists it, marked
+/// `for_others` and said so on its line; the plan `now` and `today` read
+/// never takes it; a task naming the person (an account's address) beside
+/// someone else stays theirs, in the plan.
+#[test]
+fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let theirs = call(&mut server, "add_task", json!({ "title": "Publish the winter offer", "assigned_to": ["alex.winter@example.net"] }));
+    let shared = call(&mut server, "add_task", json!({ "title": "Answer the winter mail", "assigned_to": ["jane@example.org", "alex.winter@example.net"] }));
+    assert!(theirs["isError"] == false && shared["isError"] == false, "{theirs} {shared}");
+    let uid = |added: &Value| added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let (theirs, shared) = (uid(&theirs), uid(&shared));
+    let listed = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    let row = |uid: &str| listed["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap()).find(|r| r["uid"] == uid).cloned().unwrap_or_else(|| panic!("{uid} not listed: {listed}"));
+    assert_eq!((row(&theirs)["for_others"].clone(), row(&shared)["for_others"].clone()), (json!(true), json!(false)));
+    assert_eq!(text(&listed).matches("Assigned to others alone: not in the person's plan").count(), 1, "{}", text(&listed));
+    let s = session();
+    let desk = super::read::Desk::read(&s);
+    assert!(desk.plan.items[&theirs].others && !desk.plan.order.contains(&theirs) && !desk.plan.ready.contains(&theirs), "{:?}", desk.plan.items[&theirs]);
+    assert!(!desk.plan.items[&shared].others && desk.plan.order.contains(&shared), "{:?}", desk.plan.items[&shared]);
+    for view in ["now", "today"] {
+        let answer = call(&mut server, "list_tasks", json!({ "view": view }));
+        assert!(!text(&answer).contains("Publish the winter offer") && !answer["structuredContent"].to_string().contains(theirs.as_str()), "{view}: {answer}");
+    }
+    for uid in [theirs, shared] {
+        let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+    }
+}
+
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
