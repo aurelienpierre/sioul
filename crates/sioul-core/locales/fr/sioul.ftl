@@ -14257,11 +14257,15 @@ forged-genuine-nothing = Rien dans ce courriel ne nomme une identité à retenir
 forged-says-it-is = se dit { $brand } ; vient de { $domain }
 forged-disowned = { $domain } dit ne pas l’avoir envoyé
 forged-scan-account = { $account } : { $n ->
-    [0] aucune usurpation
-    [one] une usurpation
-   *[other] { $n } usurpations
+    [0] aucune usurpation à ranger
+    [one] une usurpation à ranger
+   *[other] { $n } usurpations à ranger
 }
 forged-scan-more = …et { $n } de plus.
+forged-scan-marked = { $n ->
+    [one] Une autre est une usurpation mais reste là où elle est, marquée : seule la vérification de son domaine a échoué, elle vient d’une liste de diffusion, elle répond à l’un de vos courriels, elle n’a pas de Message-ID, ou elle a déjà été rangée.
+   *[other] { $n } autres sont des usurpations mais restent là où elles sont, marquées : seule la vérification de leur domaine a échoué, elles viennent d’une liste de diffusion, elles répondent à l’un de vos courriels, elles n’ont pas de Message-ID, ou elles ont déjà été rangées.
+}
 forged-scan-no-folder = Aucun dossier n’est choisi pour les usurpations de ce compte, donc rien ne bouge. Choisissez-en ou créez-en un avec : sioul forged folder { $id }
 forged-scan-would-move = Avec --move, ils iraient dans « { $folder } ».
 forged-scan-moved = { $n ->
@@ -14293,7 +14297,7 @@ forged-folder-choose = Choisir où vont les usurpations…
 forged-folder-ask = Choisir un dossier pour les usurpations de cette adresse, à l’écart des indésirables, vous permet d’y ranger un courriel quand vous dites que c’en est une. Rien n’y va de soi-même : c’est un réglage à part, sur la fiche de cette adresse. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
 forged-folder-use = Prendre ce dossier
 forged-folder-create = Créer ce dossier
-forged-folder-made = Les usurpations de { $account } vont désormais dans « { $folder } ».
+forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous dites que c’en est une.
 forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez un courriel usurpé et appuyez sur « Choisir où vont les usurpations… ».
 forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
 undo-forged = Déplacé dans « { $folder } ».
@@ -14306,3 +14310,6 @@ forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet 
 mailbox-forged = usurpé
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.
+forged-genuine-said = Dit authentique, sur tous vos appareils.
+forged-genuine-said-subject = « { $subject } » est dit authentique, sur tous vos appareils.
+forged-genuine-vouched = Dit authentique. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.

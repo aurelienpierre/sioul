@@ -3,9 +3,11 @@
 
 //! `sioul forged`: forged mail (docs/porch.md, "Forged mail";
 //! `sioul_core::forged`). `scan` says, account by account, what the Porch
-//! finds forged in the inbox, Junk, the archive and your own folders, and
-//! with `--move` moves it into the account's folder for forged mail, through
-//! the move journal, as Junk's moves go; without `--move` nothing changes.
+//! finds forged in the inbox, the archive and your own folders (never in
+//! Junk) that would move, and how many more stay marked where they are; with
+//! `--move` it moves the first into the account's folder for forged mail,
+//! through the move journal, as Junk's moves go; without `--move` nothing
+//! changes.
 //! `folder` says that folder, chooses one the server has (`--use`), or makes
 //! one under the name you type (`--create`): Sioul never makes it by itself.
 //! `undo` moves back what the latest scan moved; `genuine` moves one message
@@ -27,9 +29,10 @@ const SHOWN: usize = 20;
 
 #[derive(Subcommand)]
 pub(crate) enum ForgedCommand {
-    /// What the Porch finds forged in each account's inbox, Junk, archive and own folders,
-    /// with its first lines; with --move, moved into the account's folder for forged mail
-    /// (`sioul forged folder`), apart from Junk. Nothing moves without --move.
+    /// What the Porch finds forged in each account's inbox, archive and own folders (never
+    /// Junk) that would move, with its first lines, and how many more stay marked; with --move,
+    /// moved into the account's folder for forged mail (`sioul forged folder`), apart from Junk.
+    /// Nothing moves without --move.
     Scan {
         // One account only, by its id.
         account: Option<String>,
@@ -82,8 +85,8 @@ fn files_in(folder: &Path) -> Vec<PathBuf> {
 /// What the Porch finds forged in the folders forged mail moves out of, of
 /// `account`, and would move (`forged::plan`): never what was moved before,
 /// whose copies found there again say nothing of it (review of the second
-/// build, SF1).
-fn planned(s: &Session, account: &Account) -> Vec<Planned> {
+/// build, SF1); and how many more there are forged but stay marked.
+fn planned(s: &Session, account: &Account) -> (Vec<Planned>, usize) {
     let folders = mailbox::folders(&account.id);
     let root = account.maildir_path();
     let files: Vec<PathBuf> = folders.iter().filter(|f| forged::scanned(f.role)).flat_map(|f| files_in(&root.join(&f.local))).collect();
@@ -94,7 +97,10 @@ fn planned(s: &Session, account: &Account) -> Vec<Planned> {
     let now = sioul_core::zone::now().timestamp().as_second();
     let judged = porch::judge(&files, &sources, store.as_ref(), &known, &senders, now);
     let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
-    forged::plan(&account.id, &root, &folders, &judged, &remembered)
+    let planned = forged::plan(&account.id, &root, &folders, &judged, &remembered);
+    // The rest of the Forged lane there stays where it is, marked (review of the second build, N11).
+    let marked = judged.iter().filter(|t| t.lane == porch::Lane::Forged).count().saturating_sub(planned.len());
+    (planned, marked)
 }
 
 /// One planned move in a line: its date, sender, subject, why, and its folder.
@@ -117,7 +123,7 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
     let now = sioul_core::zone::now().timestamp().as_second();
     let mut problems = Vec::new();
     for account in accounts {
-        let found = planned(s, account);
+        let (found, marked) = planned(s, account);
         let chosen = account.forged_folder.as_deref().filter(|f| !f.trim().is_empty());
         let name = account.address.clone().unwrap_or_else(|| account.id.clone());
         println!("{}", s.say("forged-scan-account", &[("account", name), ("n", found.len().to_string())]));
@@ -126,6 +132,9 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
         }
         if found.len() > SHOWN {
             println!("  {}", s.say("forged-scan-more", &[("n", (found.len() - SHOWN).to_string())]));
+        }
+        if marked > 0 {
+            println!("  {}", s.say("forged-scan-marked", &[("n", marked.to_string())]));
         }
         if found.is_empty() {
             continue;
@@ -254,8 +263,11 @@ fn genuine(s: &Session, file: &Path) -> Result<(), String> {
     // The identity it named lets its domain pass from now on, in your words: only a proven
     // sender's own domain (`forged::vouches`); else the word holds for this message alone.
     let shared = sioul_core::words::Words::of(&s.config).brands.shared.clone();
-    if let Some((brand, domain)) = claimed.as_ref().filter(|(brand, domain)| forged::vouches(brand, domain, trust, &shared)) {
-        forged::vouch_for(&s.config_path, &s.config, brand, domain).map_err(|e| if e.starts_with("forged-") { s.tr.text(&e, None) } else { e })?;
+    let mut vouched = None;
+    if let Some((brand, domain)) = claimed.as_ref().filter(|(brand, domain)| forged::vouches(brand, domain, trust, &shared))
+        && forged::vouch_for(&s.config_path, &s.config, brand, domain).map_err(|e| if e.starts_with("forged-") { s.tr.text(&e, None) } else { e })?
+    {
+        vouched = Some((brand.clone(), domain.clone()));
     }
     // Your word, on every device (the label log), and back into the inbox from the folder for forged mail;
     // anywhere else nothing moves, and no server nor keyring is asked (`mailbox::label`).
@@ -268,9 +280,12 @@ fn genuine(s: &Session, file: &Path) -> Result<(), String> {
     }
     let moves = Moves { path: Moves::default_path() };
     moves.forget(&[file.to_path_buf()]).map_err(|e| format!("{}: {e}", moves.path.display()))?;
-    let said = match claimed {
-        Some((brand, domain)) => s.say("forged-genuine-done", &[("brand", crate::one_line(&brand)), ("domain", crate::one_line(&domain))]),
-        None => s.say("forged-genuine-back", &[("subject", crate::one_line(&card.subject))]),
+    // Back in the inbox only from the folder for forged mail; the identity named only when its domain was let in (review of the second build, N2).
+    let said = match (in_folder, vouched) {
+        (true, Some((brand, domain))) => s.say("forged-genuine-done", &[("brand", crate::one_line(&brand)), ("domain", crate::one_line(&domain))]),
+        (false, Some((brand, domain))) => s.say("forged-genuine-vouched", &[("brand", crate::one_line(&brand)), ("domain", crate::one_line(&domain))]),
+        (true, None) => s.say("forged-genuine-back", &[("subject", crate::one_line(&card.subject))]),
+        (false, None) => s.say("forged-genuine-said-subject", &[("subject", crate::one_line(&card.subject))]),
     };
     println!("{said}");
     Ok(())

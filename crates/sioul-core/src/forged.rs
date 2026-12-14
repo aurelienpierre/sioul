@@ -109,11 +109,15 @@ impl Remembered {
 /// senders' own sending services break it, genuine mail most often), never
 /// mailing-list mail, never a reply to one of your messages
 /// (`Remembered::sent`: `replies_to_yours`), never one moved before, on any
-/// device (`Remembered::moved`). Those stay where they are, marked, in the
-/// Porch's Forged lane: nothing here writes a word of yours.
+/// device (`Remembered::moved`), never one without a Message-ID (moved back,
+/// nothing could tell it was moved before: review of the second build, N5).
+/// Those stay where they are, marked, in the Porch's Forged lane: nothing
+/// here writes a word of yours.
 pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<Planned> {
+    let has_id = |t: &&Triaged| t.card.message_id.as_deref().is_some_and(|id| !crate::mailindex::bare_id(id).is_empty());
     judged
         .iter()
+        .filter(has_id)
         .filter(|t| t.lane == Lane::Forged && !t.card.is_list && !replies_to_yours(&t.card, &remembered.sent) && !remembered.moved_before(&t.card))
         .filter_map(|t| {
             let path = t.card.path.as_deref()?;
@@ -580,7 +584,7 @@ mod tests {
         let root = PathBuf::from("/mail/home");
         let listed = listed();
         let item = |dir: &str, head: &str, lane: Lane, reasons: Vec<Reason>| {
-            let mut card = crate::card::Card::from_bytes(format!("{head}\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            let mut card = crate::card::Card::from_bytes(format!("{head}\r\nMessage-ID: <{}@scan.example>\r\nSubject: Votre compte\r\n\r\nx\r\n", head.len()).as_bytes()).unwrap();
             card.path = Some(root.join(dir).join("cur").join(format!("{}.eml", head.len())));
             Triaged { card, lane, trust: crate::trust::Trust::Verified, code: None, reasons, priority: crate::config::Priority::Average, checks: None, assessment: None }
         };
@@ -662,6 +666,19 @@ mod tests {
         let planned = plan_lazily("home", &root, &listed, &judged, remember);
         assert_eq!((planned.len(), read.get()), (1, 1));
         assert_eq!(planned, plan("home", &root, &listed, &judged, &Remembered::default()));
+    }
+
+    /// A message without a Message-ID never moves by itself: moved back, it
+    /// could not be told from a new one, and would move again at each fetch
+    /// (review of the second build, N5). It stays marked in its lane.
+    #[test]
+    fn a_message_without_an_id_stays_marked() {
+        let root = PathBuf::from("/mail/home");
+        let mut nameless = forged_item(&root, "", "x@web.example");
+        nameless.card.message_id = None;
+        let mut blank = forged_item(&root, "", "y@web.example");
+        blank.card.message_id = Some("<>".into());
+        assert!(plan("home", &root, &listed(), &[nameless, blank], &Remembered::default()).is_empty());
     }
 
     /// A copy found outside the folder of a message moved before is no word

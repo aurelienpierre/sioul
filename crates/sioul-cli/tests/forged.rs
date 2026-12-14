@@ -125,7 +125,7 @@ fn a_copy_found_again_is_never_your_word() {
     moved_before(root, &["x@web.example", "kept@web.example", "undone@web.example"]);
     let scan = sioul(root, &["forged", "scan", "--move"]);
     assert!(scan.status.success(), "{}", said(&scan));
-    assert!(said(&scan).contains("no forged message"), "{}", said(&scan));
+    assert!(said(&scan).contains("no forged message to move"), "{}", said(&scan));
     assert_eq!(labels(root), "", "no word written");
 }
 
@@ -155,7 +155,8 @@ fn a_dry_run_says_what_would_move_and_changes_nothing() {
     let scan = sioul(root, &["forged", "scan"]);
     let out = said(&scan);
     assert!(scan.status.success(), "{out}");
-    assert!(out.contains("one forged message"), "the borrowed identity alone: {out}");
+    assert!(out.contains("one forged message to move"), "the borrowed identity alone: {out}");
+    assert!(out.contains("One more is forged but stays where it is, marked"), "the domain's check alone: {out}");
     assert!(out.contains("says it is Exemple; comes from web.example") && out.contains("INBOX"), "{out}");
     assert!(out.contains("With --move, these would go into “INBOX.Usurpations”."), "{out}");
     assert!(!out.contains("atelier.example") && !out.contains("friend.example"), "{out}");
@@ -173,7 +174,7 @@ fn with_no_folder_chosen_nothing_moves() {
     let scan = sioul(root, &["forged", "scan", "--move"]);
     let out = said(&scan);
     assert!(scan.status.success(), "{out}");
-    assert!(out.contains("one forged message") && out.contains("No folder is chosen for forged mail on this account") && out.contains("sioul forged folder home"), "{out}");
+    assert!(out.contains("one forged message to move") && out.contains("No folder is chosen for forged mail on this account") && out.contains("sioul forged folder home"), "{out}");
     assert!(!moves_kept(root).exists(), "nothing noted");
     assert_eq!(labels(root), "");
 }
@@ -248,14 +249,15 @@ fn genuine_outside_the_folder_is_the_word_alone() {
     let root = &home.0;
     let file = store_forged(root, "", 1, 1, "fake@web.example");
     let first = sioul(root, &["forged", "scan"]);
-    assert!(said(&first).contains("one forged message"), "{}", said(&first));
+    assert!(said(&first).contains("one forged message to move"), "{}", said(&first));
     let before = config(root);
     let genuine = sioul(root, &["forged", "genuine", file.to_str().unwrap()]);
     assert!(genuine.status.success(), "{}", said(&genuine));
+    assert!(said(&genuine).contains("is said genuine, on all your devices") && !said(&genuine).contains("back in the inbox"), "it never left: {}", said(&genuine));
     let words = labels(root);
     assert!(words.contains("\"message_id\":\"fake@web.example\"") && words.contains("\"source\":\"genuine\""), "{words}");
     assert_eq!(config(root), before, "nothing vouched for an unproven sender");
     // Said, the next scan finds nothing to move.
     let scan = sioul(root, &["forged", "scan"]);
-    assert!(said(&scan).contains("no forged message"), "{}", said(&scan));
+    assert!(said(&scan).contains("no forged message to move"), "{}", said(&scan));
 }

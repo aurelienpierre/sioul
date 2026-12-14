@@ -1139,10 +1139,9 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             },
             None => None,
         };
-        let line = match &vouched {
-            Some((brand, domain)) => say("forged-genuine-done", &[("brand", brand.clone()), ("domain", domain.clone())]),
-            None => tr().text("undo-genuine", None),
-        };
+        // Back in the inbox only from the folder for forged mail; anywhere else it stays, said genuine (review of the second build, N2).
+        let in_folder = mailbox::folder_of(&account, &file).is_some_and(|f| f.role == Role::Forged);
+        let line = genuine_line(in_folder, vouched.as_ref());
         // Your word, when the ten seconds end: into the label log, which every device reads before
         // any forged verdict, and back into the inbox from the folder for forged mail. Undo takes
         // the identity's new domain out too (review of dde0aba0, B2, S2).
@@ -1154,6 +1153,18 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         };
         schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Genuine }, Work::Back { back: Box::new(back) }]), line);
     });
+}
+
+/// What "It is genuine" says, its ten seconds running: back in the inbox
+/// when it was in the folder for forged mail, else said genuine where it
+/// is; and the identity its sender's domain now passes for, when it was let in.
+fn genuine_line(in_folder: bool, vouched: Option<&(String, String)>) -> String {
+    match (in_folder, vouched) {
+        (true, Some((brand, domain))) => say("forged-genuine-done", &[("brand", brand.clone()), ("domain", domain.clone())]),
+        (false, Some((brand, domain))) => say("forged-genuine-vouched", &[("brand", brand.clone()), ("domain", domain.clone())]),
+        (true, None) => tr().text("undo-genuine", None),
+        (false, None) => tr().text("forged-genuine-said", None),
+    }
 }
 
 /// The sender of the message stored at `file`, as the Porch judges it: how
@@ -2843,6 +2854,18 @@ mod tests {
         forget_topic_in(&path, "tax");
         assert_eq!(kept_view(&path).topic, "", "gone: forgotten");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "It is genuine" says where the message is: back in the inbox only
+    /// from the folder for forged mail (review of the second build, N2).
+    #[test]
+    fn it_is_genuine_says_where_the_message_is() {
+        let vouched = ("Exemple".to_string(), "survey.example".to_string());
+        assert_eq!(genuine_line(true, None), tr().text("undo-genuine", None));
+        assert_eq!(genuine_line(false, None), tr().text("forged-genuine-said", None));
+        assert_eq!(genuine_line(true, Some(&vouched)), say("forged-genuine-done", &[("brand", "Exemple".into()), ("domain", "survey.example".into())]));
+        assert_eq!(genuine_line(false, Some(&vouched)), say("forged-genuine-vouched", &[("brand", "Exemple".into()), ("domain", "survey.example".into())]));
+        assert_ne!(genuine_line(false, None), genuine_line(true, None));
     }
 
     /// What "It is forged" and "It is genuine" read of a message before they

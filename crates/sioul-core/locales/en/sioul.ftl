@@ -13798,11 +13798,15 @@ forged-genuine-nothing = Nothing in this message names an identity to remember.
 forged-says-it-is = says it is { $brand }; comes from { $domain }
 forged-disowned = { $domain } says it did not send it
 forged-scan-account = { $account }: { $n ->
-    [0] no forged message
-    [one] one forged message
-   *[other] { $n } forged messages
+    [0] no forged message to move
+    [one] one forged message to move
+   *[other] { $n } forged messages to move
 }
 forged-scan-more = …and { $n } more.
+forged-scan-marked = { $n ->
+    [one] One more is forged but stays where it is, marked: its domain's check alone failed, it came from a mailing list, it replies to one of your messages, it has no Message-ID, or it moved before.
+   *[other] { $n } more are forged but stay where they are, marked: their domain's check alone failed, they came from a mailing list, they reply to one of your messages, they have no Message-ID, or they moved before.
+}
 forged-scan-no-folder = No folder is chosen for forged mail on this account, so nothing moves. Choose or make one with: sioul forged folder { $id }
 forged-scan-would-move = With --move, these would go into “{ $folder }”.
 forged-scan-moved = { $n ->
@@ -13834,7 +13838,7 @@ forged-folder-choose = Choose where forged mail goes…
 forged-folder-ask = Choosing a folder for this address's forged mail, apart from Junk, lets you move a message there when you say it is forged. It moves nothing by itself: that is a switch of its own on this address's card. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
 forged-folder-use = Use this folder
 forged-folder-create = Make this folder
-forged-folder-made = Forged mail of { $account } goes into “{ $folder }” from now on.
+forged-folder-made = “{ $folder }” is the folder for forged mail of { $account }: a message goes there when you say it is forged.
 forged-folder-first = Choose where forged mail goes first: open a forged message and press “Choose where forged mail goes…”.
 forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
 undo-forged = Moved into “{ $folder }”.
@@ -13847,3 +13851,6 @@ forged-undo-not-here = Some moved messages are not on this device yet: sync, the
 mailbox-forged = forged
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
+forged-genuine-said = Said genuine, on all your devices.
+forged-genuine-said-subject = “{ $subject }” is said genuine, on all your devices.
+forged-genuine-vouched = Said genuine. Mail from { $domain } now passes for { $brand }, on every device.
