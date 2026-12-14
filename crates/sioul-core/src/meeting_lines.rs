@@ -246,7 +246,10 @@ fn write(path: &Path, all: &MeetingLines) -> Result<(), String> {
         crate::files::create_dir_all(folder).map_err(|e| e.to_string())?;
     }
     let bytes = format!("# Sioul's own lines of meetings with others, by their UID and time (docs/client.md): kept here, never in the meeting.\n{text}");
-    crate::filelock::replace(path, bytes.as_bytes()).map_err(|e| e.to_string())
+    crate::filelock::replace(path, bytes.as_bytes()).map_err(|e| e.to_string())?;
+    // A meeting's card and its stand-ins read them: said as calendars' items.
+    crate::changes::said(crate::changes::Kind::Calendars);
+    Ok(())
 }
 
 /// An entry for `uid`, empty when none is there: this device knows the

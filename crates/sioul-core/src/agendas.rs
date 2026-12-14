@@ -1067,8 +1067,8 @@ pub fn set_availability(path: &Path, availability: Option<&crate::availability::
         if agenda.is_empty() {
             doc.remove("agenda");
         }
+        // `[agenda]` changed: said to every view of the agendas by the writer (`changes::config_kinds`).
         crate::config::write_document(path, &doc)?;
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1233,9 +1233,8 @@ fn edit_availability(path: &Path, id: &str, make: bool, change: impl FnOnce(&mut
             }
         }
         crate::config::mark_format(&mut doc);
+        // Your availabilities, said to every view of them by the writer (Agenda ⚙, the agenda's mirrors left out).
         crate::config::write_document(path, &doc)?;
-        // Your availabilities, said to every view of them (Agenda ⚙, the agenda's mirrors left out).
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1304,8 +1303,8 @@ pub fn set_send_hours(path: &Path, account: &str, on: bool) -> Result<(), String
         if agenda.is_empty() {
             doc.remove("agenda");
         }
+        // `[agenda]` changed: said to every view of the agendas by the writer (`changes::config_kinds`).
         crate::config::write_document(path, &doc)?;
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1444,9 +1443,8 @@ pub(crate) fn edit_agenda_table(path: &Path, name: &str, change: impl FnOnce(&mu
         if table.is_empty() {
             agenda.remove(name);
         }
+        // What an agenda is, said to every view of it by the writer (Agenda ⚙, a person's page, the agenda).
         crate::config::write_document(path, &doc)?;
-        // What an agenda is, said to every view of it (Agenda ⚙, a person's page, the agenda).
-        crate::changes::said(crate::changes::Kind::Agendas);
         Ok(())
     })
 }
@@ -1558,6 +1556,29 @@ impl Override {
     /// No agenda turned on or off against the hours (a set chosen may be kept).
     pub fn turns_nothing(&self) -> bool {
         self.on.is_empty() && self.off.is_empty()
+    }
+
+    /// Your word on agendas that are no longer among `places` (every
+    /// calendar kept here by its place, those of an account switched off
+    /// included: a calendar removed here, on its server or on another device)
+    /// taken out of what it shows: a set chosen by its button none of whose
+    /// agendas is left is dropped (the full views showed that set alone, so
+    /// nothing at all, while the filter's list named none of it), and an
+    /// agenda turned on that is gone. What it hides stays (an agenda that
+    /// comes back stays hidden as you said). Whether the set was dropped,
+    /// for the page to say once. With no calendar known, nothing is dropped:
+    /// an empty read says nothing about what exists.
+    pub fn drop_vanished(&mut self, places: &BTreeSet<String>) -> bool {
+        if places.is_empty() {
+            return false;
+        }
+        let there = |id: &String| places.contains(id);
+        self.on.retain(|id| there(id));
+        let set_gone = !self.set.is_empty() && !self.set.iter().any(|id| there(id));
+        if set_gone {
+            self.set.clear();
+        }
+        set_gone
     }
 }
 
@@ -1844,6 +1865,28 @@ mod tests {
         a.area = area;
         a.reaches = reaches;
         a
+    }
+
+    /// 0c (13 December 2026): your word on agendas that are gone. A set
+    /// chosen by its button none of whose agendas is left is dropped (the
+    /// full views showed nothing while the filter's list named none of it),
+    /// and said; one with an agenda left stays; an agenda turned on that is
+    /// gone goes silently; what you hid stays hidden; with no agenda known,
+    /// nothing is dropped.
+    #[test]
+    fn a_kept_word_on_agendas_gone_drops_what_shows_nothing() {
+        let (work, home) = (agenda("work", Area::WORK, Reaches::AllDay), agenda("home", Area::PERSONAL, Reaches::AllDay));
+        let set = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<BTreeSet<String>>();
+        let there = set(&[work.id.as_str(), home.id.as_str()]);
+        let mut gone = Override { set: set(&["a/old-1", "a/old-2"]), on: set(&["a/old-1", home.id.as_str()]), off: set(&["a/old-3"]), ..Override::default() };
+        assert!(!gone.clone().drop_vanished(&BTreeSet::new()), "no calendar known: nothing dropped");
+        assert!(gone.drop_vanished(&there), "a set of agendas all gone: dropped, said");
+        assert!(gone.set.is_empty());
+        assert_eq!(gone.on, set(&[home.id.as_str()]), "an agenda turned on and gone: taken out");
+        assert_eq!(gone.off, set(&["a/old-3"]), "what you hid stays hidden");
+        let mut kept = Override { set: set(&["a/old-1", work.id.as_str()]), ..Override::default() };
+        assert!(!kept.drop_vanished(&there), "a set with an agenda left stays");
+        assert_eq!(kept.set, set(&["a/old-1", work.id.as_str()]));
     }
 
     /// A named set chosen by its button (the review of the branch `views`,

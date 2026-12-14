@@ -176,11 +176,6 @@ CardFrame {
             pairing.read()
             part.read()
         }
-        // A box of a task's notes ticked: its Bring read again, nothing else.
-        function onItemChanged(kind, key) {
-            if (part.holds(key))
-                part.read()
-        }
         function onTaskSavesChanged() {
             if (card.visible)
                 part.tickFailed()
@@ -189,6 +184,25 @@ CardFrame {
         function onPlacesChanged() {
             if (card.mapState === "asking")
                 card.readPoint(false)
+        }
+    }
+
+    // Items written, here or by another program (`items_changed`; `[]` for every item):
+    // this event or task read again when it is one of them; a task its appointment's Bring
+    // holds (a box of its notes ticked), its Bring alone.
+    Connections {
+        target: card.sioul
+        ignoreUnknownSignals: true
+
+        function onItemsChanged(kind, keys) {
+            if (kind !== "calendars")
+                return
+            const named = JSON.parse(keys || "[]")
+            const every = named.length === 0
+            if (card.visible && card.event !== null && (every || named.indexOf(card.key) >= 0 || named.indexOf(card.event.uid) >= 0))
+                card.read()
+            else if (every || named.some(key => part.holds(key)))
+                part.read()
         }
     }
 

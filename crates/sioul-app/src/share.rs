@@ -2522,8 +2522,23 @@ pub(crate) fn window_shown() -> bool {
 }
 
 /// Sioul on the phone's screen, or put away: the sync app is asked to look only while it is shown.
+/// Shown again, what waits for it (`wait_shown`) goes on at once.
 pub(crate) fn set_shown(shown: bool) {
     SHOWN.store(shown, std::sync::atomic::Ordering::Relaxed);
+    if shown {
+        let _held = SHOWN_AGAIN.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        SHOWN_AGAIN.1.notify_all();
+    }
+}
+
+/// What a watcher put away waits on (`wait_shown`), told by `set_shown`.
+static SHOWN_AGAIN: (std::sync::Mutex<()>, std::sync::Condvar) = (std::sync::Mutex::new(()), std::sync::Condvar::new());
+
+/// Waits until the window is shown, `most` at most: a watcher put away
+/// looks at nothing, and wakes on no clock meanwhile but this one.
+pub(crate) fn wait_shown(most: std::time::Duration) {
+    let held = SHOWN_AGAIN.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _ = SHOWN_AGAIN.1.wait_timeout_while(held, most, |_| !window_shown());
 }
 
 /// On a phone: the sync app asked to look now rather than at its own pace

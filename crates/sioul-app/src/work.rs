@@ -3893,7 +3893,7 @@ mod tests {
 
     /// Regression (the task card, 12 December 2026): a tick remakes only
     /// what shows that task's notes. Its write says that one item
-    /// (`changes::said_item`: the window's `item_changed`, which its cards
+    /// (`changes::said_item`: the window's `items_changed`, which its cards
     /// hear), never its kind, which made the tasks, the plan and the agenda
     /// again; nothing is read again; the plan shown stays current when
     /// nothing else was written (`restamp_in`); and an appointment's Bring,

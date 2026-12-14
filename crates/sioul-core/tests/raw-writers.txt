@@ -334,7 +334,7 @@ sioul-core/src/supplies.rs	write_whole	1	crate::files::write_whole(file, &tempor
 sioul-core/src/supplies.rs	record	1	write_whole(&file, &doc.to_string())
 
 # sioul-core/src/own_time.rs: your own time around meetings with others (data), by their UID: no calendar's item.
-sioul-core/src/own_time.rs	set	1	crate::filelock::replace(path, bytes.as_bytes())
+sioul-core/src/own_time.rs	set_locked	1	crate::filelock::replace(path, bytes.as_bytes())
 # sioul-core/src/meeting_lines.rs: Sioul's own lines of meetings with others (data), by their UID: no calendar's item. Its one writer, under its lock (`change`, `put_back`: Undo of a take or a kind, entry by entry).
 sioul-core/src/meeting_lines.rs	write	1	crate::filelock::replace(path, bytes.as_bytes())
 # sioul-core/src/organizer.rs: this device's notes of the cancellations it drafted (state), by their UID and time, under their lock: no calendar's item.
@@ -1178,6 +1178,11 @@ sioul-sync/src/verify.rs	write_in_place	1	crate::files::remove_file(&temporary)
 
 # sioul-core/src/changes.rs: the time another program changed a kind of thing, for the window to read (state): no item.
 sioul-core/src/changes.rs	stamp_in	1	crate::files::write(dir.join(kind.id()), jiff::Timestamp::now().as_millisecond().to_string())
+# sioul-core/src/changes.rs: the time an agent's change was said with Undo, beside the kinds' stamps, for the window to read its journal (state): no item.
+sioul-core/src/changes.rs	stamp_journal_in	1	crate::files::write(dir.join(JOURNAL), jiff::Timestamp::now().as_millisecond().to_string())
+# sioul-core/src/changes.rs: the items another program named beside its stamp, started again once the window read them, or as it starts (state): no item.
+sioul-core/src/changes.rs	ids_since	1	crate::files::write(&path, "")
+sioul-core/src/changes.rs	ids_start	1	crate::files::write(&path, "")
 
 # sioul-app/src/stars.rs: starred people both ways turned off, the memories of this device's places forgotten (state, its own): no item.
 sioul-app/src/stars.rs	turn	1	crate::files::remove_dir_all(stars::folder())

@@ -510,6 +510,55 @@ fn read_view() -> View {
     view
 }
 
+/// Your word on the agenda filter as `agendas` leaves it (`Override::drop_vanished`):
+/// a chosen set none of whose agendas is left dropped, a word that then turns
+/// nothing taken out whole. Whether something you would see changed (the set
+/// dropped), for the page to say once.
+pub(crate) fn drop_vanished_view(view: &mut View, places: &std::collections::BTreeSet<String>) -> bool {
+    let Some(over) = view.filter.as_mut() else { return false };
+    let dropped = over.drop_vanished(places);
+    if over.turns_nothing() && over.set.is_empty() {
+        view.filter = None;
+    }
+    dropped
+}
+
+/// The kept view as the agendas now leave it (`drop_vanished_view`), written
+/// back when it changed (over the file as it was read: another writer's word
+/// meanwhile is never written over); whether a set was dropped.
+pub(crate) fn drop_vanished_kept() -> bool {
+    let Ok(text) = crate::files::read_to_string(view_path()) else { return false };
+    let mut view: View = toml::from_str(&text).unwrap_or_default();
+    // No word of yours kept: nothing to drop, the settings not read. An older Show's
+    // names are first made places by `read_view`.
+    if view.filter.is_none() || !view.calendars_hidden.is_empty() {
+        return false;
+    }
+    let before = view.clone();
+    let dropped = drop_vanished_view(&mut view, &calendars_kept());
+    if view != before {
+        let _ = write_view_over(&text, &view);
+    }
+    dropped
+}
+
+/// The place of every calendar kept on this device, those of an account
+/// switched off included (`vdir::switched_off_dirs`): an account switched
+/// off for a while takes no word of yours on its agendas with it (the review
+/// of live-refresh-2, 14 December 2026: `agendas::all` leaves them out).
+pub(crate) fn calendars_kept() -> std::collections::BTreeSet<String> {
+    let mut places: std::collections::BTreeSet<String> = sioul_core::vdir::every_collection(sioul_core::vdir::Kind::Calendars).iter().map(sioul_core::agendas::place).collect();
+    places.extend(sioul_core::vdir::switched_off_dirs(sioul_core::vdir::Kind::Calendars).iter().filter_map(|dir| place_of_dir(dir)));
+    places
+}
+
+/// A calendar's place ("account/id") from its folder, `<root>/<account>/<id>`.
+fn place_of_dir(dir: &std::path::Path) -> Option<String> {
+    let id = dir.file_name()?.to_str()?;
+    let account = dir.parent()?.file_name()?.to_str()?;
+    Some(format!("{account}/{id}"))
+}
+
 /// The places of the agendas kept hidden on this device (`View::calendars`).
 pub(crate) fn kept_hidden() -> std::collections::BTreeSet<String> {
     read_view().calendars.into_iter().map(|c| c.id).collect()
@@ -1767,6 +1816,12 @@ fn run(shared: &Shared) -> Run {
 pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
     crate::backend::coalesced(shared, |s| &s.agenda_job, move |shared| {
+        // A kept filter on agendas that are gone (a chosen set none of whose agendas is
+        // left) is dropped first, and said once: the full views showed nothing, while the
+        // filter named none of what it applied (0c, 13 December 2026).
+        if drop_vanished_kept() {
+            crate::backend::tell(&qt, shared, tr().text("agenda-filter-vanished", None));
+        }
         let started = std::time::Instant::now();
         let Run { generation, overlaps, days } = run(shared);
         if crate::timed() {
@@ -1802,6 +1857,56 @@ pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) mod tests {
     use super::*;
     use sioul_core::vdir::{self, Kind};
+
+    /// 0c (13 December 2026): the agenda filter's kept word on agendas that
+    /// are gone. A set chosen by its button none of whose agendas is left is
+    /// dropped and said (the Day, the Week and the Month showed nothing while
+    /// the filter named none of it); a word that then turns nothing is taken
+    /// out whole (as the hours say again); what you hid stays hidden; no word
+    /// kept, nothing said.
+    #[test]
+    fn a_kept_filter_on_agendas_gone_clears_itself() {
+        let collection = |id: &str| vdir::Collection { kind: Kind::Calendars, account: "a".into(), id: id.into(), dir: std::path::PathBuf::from(format!("/nowhere/a/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+        let work = sioul_core::agendas::agenda_of(&collection("work"), &sioul_core::config::Config::default());
+        let set = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<std::collections::BTreeSet<String>>();
+        let places = set(&[work.id.as_str()]);
+        let agendas = &places;
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: set(&["a/gone"]), ..Default::default() }), ..View::default() };
+        assert!(drop_vanished_view(&mut view, agendas), "a set all gone: dropped, said");
+        assert_eq!(view.filter, None, "nothing left to turn: as the hours say");
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: set(&["a/gone"]), off: set(&[work.id.as_str()]), ..Default::default() }), ..View::default() };
+        assert!(drop_vanished_view(&mut view, agendas));
+        assert_eq!(view.filter.map(|o| (o.set, o.off)), Some((set(&[]), set(&[work.id.as_str()]))), "what you hid stays hidden");
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: set(&[work.id.as_str()]), ..Default::default() }), ..View::default() };
+        assert!(!drop_vanished_view(&mut view, agendas), "a set with its agenda: kept");
+        assert!(view.filter.is_some());
+        let mut none = View::default();
+        assert!(!drop_vanished_view(&mut none, agendas) && none.filter.is_none());
+        // Regression (the review of live-refresh-2, 14 December 2026): an account switched
+        // off for a while keeps its calendars' places, so its set is never dropped.
+        assert_eq!(place_of_dir(std::path::Path::new("/data/calendars/cloud/team")).as_deref(), Some("cloud/team"));
+    }
+
+    /// Regression (the review of live-refresh-2, 14 December 2026): the
+    /// calendars the agenda filter is compared with include an account
+    /// switched off for a while (`agendas::all` leaves it out): a chosen set
+    /// of that account's agendas stays kept, never dropped and written back.
+    #[test]
+    fn an_account_switched_off_keeps_its_agendas_in_the_filter() {
+        sioul_core::config::stand_ins_only();
+        let off = vdir::create(Kind::Calendars, "lr2-off", "Team", None, &["VEVENT"]).unwrap();
+        let place = sioul_core::agendas::place(&off);
+        assert!(calendars_kept().contains(&place));
+        vdir::set_account_off("lr2-off", true);
+        assert!(!sioul_core::agendas::all(&sioul_core::config::Config::default()).iter().any(|a| a.id == place), "out of the pages");
+        assert!(calendars_kept().contains(&place), "still a calendar kept here");
+        let mut view = View { filter: Some(sioul_core::agendas::Override { set: [place.clone()].into_iter().collect(), ..Default::default() }), ..View::default() };
+        assert!(!drop_vanished_view(&mut view, &calendars_kept()), "the set kept while its account is off");
+        assert!(view.filter.is_some_and(|o| o.set.contains(&place)));
+        vdir::set_account_off("lr2-off", false);
+        let _ = std::fs::remove_dir_all(&off.dir);
+        let _ = std::fs::remove_file(off.state_path());
+    }
 
     /// A calendar already named after its person: whole words alone (review of 3346ff96).
     #[test]

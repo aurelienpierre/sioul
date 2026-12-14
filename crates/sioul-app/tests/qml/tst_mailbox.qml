@@ -124,7 +124,7 @@ Item {
         const marks = [root.marks.work, root.marks.home].map(m => Object.assign({ on: mock.off.indexOf(m.account) < 0 }, m))
         // What is not shown, as `mail::hidden_parts` says it: an address switched off.
         const hidden = mock.off.map(id => ({ text: "off:" + id, act: "on:" + id, button: "mailbox-hidden-switch-on" }))
-        const head = { resting: [], hidden: hidden, addresses: marks, filter: root.shownFilter(), sentence: rows.length === 0 ? "mail-empty" : "", chip: ask.chip, account: "", prefix: root.prefix }
+        const head = { resting: [], hidden: hidden, addresses: marks, filter: root.shownFilter(), sentence: rows.length === 0 ? "mail-empty" : "", chip: ask.chip, account: "", prefix: root.prefix, topic_dropped: ask.topic && ask.topic === mock.topicGone ? ask.topic : "" }
         const pages = []
         for (let start = 0; start === 0 || start < shown.length; start += 60) {
             const part = shown.slice(start, start + 60)
@@ -137,6 +137,8 @@ Item {
         id: mock
 
         property string status: ""
+        // A topic removed meanwhile (here, on another device, by an agent): Rust drops it from the asks.
+        property string topicGone: ""
         // What was put on the clipboard.
         property var copied: []
         property string mailAccounts: ""
@@ -476,6 +478,26 @@ Item {
         // 2026): a box ticked asks Rust and the list anew; an address switched
         // off leaves only what another address shows holds, its mark hollow,
         // then on again; what shows is both: areas ticked and addresses on.
+        // 0c (13 December 2026): a topic the filter keeps that is no longer one of yours
+        // (removed here, on another device, by an agent) is dropped by Rust, which shows
+        // every topic and says so; the page's filter drops it too, so that the control
+        // shows what the list applies. Another topic's drop leaves the chosen one.
+        function test_a_kept_topic_gone_clears_itself() {
+            const page = made()
+            page.chooseTopic("choir")
+            compare(page.boxTopic, "choir")
+            compare(lastAsk().topic, "choir")
+            mock.topicGone = "other"
+            mock.publish(lastAsk())
+            compare(page.boxTopic, "choir", "another topic gone: the chosen one stays")
+            mock.topicGone = "choir"
+            mock.publish(lastAsk())
+            compare(page.boxTopic, "", "gone: every topic, as the list shows")
+            page.askBoxAgain()
+            compare(lastAsk().topic, "", "asked without it from now on")
+            mock.topicGone = ""
+        }
+
         function test_the_filter_s_boxes_and_switches() {
             const page = made()
             const areas = find(page, "mailboxAreas")

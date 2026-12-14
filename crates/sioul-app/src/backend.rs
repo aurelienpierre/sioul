@@ -712,7 +712,7 @@ pub mod qobject {
         /// An item of a task's checklist given `state` ("done", "open",
         /// "skipped", "toggle"), its words as the card showed them (`words`):
         /// queued on the task's line and written off the window's thread,
-        /// with Undo (`work::check_item`); `item_changed` then has its cards
+        /// with Undo (`work::check_item`); `items_changed` then has its cards
         /// read it again, and no list, plan or agenda is made again. An
         /// event's ("event", its file) as `check_item`. Returns what went wrong now, else "".
         #[qinvokable]
@@ -4024,12 +4024,24 @@ pub mod qobject {
         #[qsignal]
         fn task_done(self: Pin<&mut Sioul>, uid: QString);
 
-        /// One item changed that only its own cards show (a box of a
-        /// task's notes ticked, `changes::said_item`): `kind` its kind's id
-        /// ("calendars"), `key` its UID. The cards showing it read it again;
-        /// no list, plan or agenda is made again.
+        /// Items changed (`changes::said_of`, here or in another program,
+        /// `changes::arrived_came`), or one that only its own cards show (a
+        /// box of a task's notes ticked, `changes::said_item`): `kind` their
+        /// kind's id ("calendars", "contacts", "notes"), `keys` their names
+        /// as a JSON list (a calendar's item's path and UID, a note's path);
+        /// `[]` for every item of the kind (too many to name, or not known).
+        /// The cards showing one of them read it again, whatever the lists show.
         #[qsignal]
-        fn item_changed(self: Pin<&mut Sioul>, kind: QString, key: QString);
+        fn items_changed(self: Pin<&mut Sioul>, kind: QString, keys: QString);
+
+        /// Settings changed by another program or device (an agent through
+        /// `sioul mcp`, the command line, the sharing): `kind` the kind of
+        /// what changed ("hours", "looks", "language", "devices", "settings",
+        /// and the lists: "accounts", "sites", "topics", "agendas", "mail").
+        /// The pages showing settings read them again (`changes::arrived_came`);
+        /// the window's own Settings page makes its views again itself.
+        #[qsignal]
+        fn config_changed(self: Pin<&mut Sioul>, kind: QString);
 
         /// Your other devices' changes written here by the sharing: the stores
         /// written, one per line ("data/time/", "state/health-state.toml"…), for
@@ -4421,6 +4433,11 @@ pub(crate) struct Shared {
     /// The tasks, events, contacts and notes written by a writer that made no
     /// view again (a rule, an upkeep, the sync), gathered for one remake (`changes::settle`).
     pub(crate) settle: Mutex<crate::changes::Settle>,
+    /// Items said changed, waiting for the window's thread to tell their cards (`changes::items_heard`).
+    pub(crate) items_said: Mutex<crate::changes::ItemsSaid>,
+    /// The items' names told lately, with when (ms): another program's change on the disk
+    /// is never one of Sioul's own writes said again (`changes::disk_arrived`).
+    pub(crate) said_here: Mutex<crate::changes::SaidHere>,
     /// The running syncs of contacts and calendars, by account.
     pub(crate) dav_watchers: Mutex<BTreeMap<String, Arc<Control>>>,
     /// The task and notes pages' choices.
@@ -6376,7 +6393,8 @@ impl qobject::Sioul {
     fn start(mut self: Pin<&mut Self>) {
         // Each kind of object said changed by the one place that writes it: the views hear it (changes.rs).
         crate::changes::listen(&self.qt_thread(), &self.shared());
-        // What another program changes (the command line, the agents' tools), by its stamps.
+        // What another program changes (the command line, the agents' tools), by its stamps; what an
+        // AI agent changes through `sioul mcp`, said with Undo when its journal's stamp moves (agents.rs).
         crate::changes::watch(&self.qt_thread(), &self.shared());
         // Each agenda's role given its person, those typed before Sioul did (docs/persons.md).
         crate::spawn_named("backend", crate::persons::tie_roles);
@@ -6453,8 +6471,6 @@ impl qobject::Sioul {
         // The tasks' changes the last run closed or was stopped before writing: sent now.
         crate::taskwrites::resume(&qt, &shared);
         start_watchers(&qt, &shared);
-        // What an AI agent changes through `sioul mcp`, said with Undo (agents.rs).
-        crate::agents::watch(&qt, &shared);
         // The notices' presses heard, the previous run's taken away (tell.rs, docs/notifications.md).
         crate::tell::start(&qt);
         // Your people's line, said once (review M2): read from the persons' file, never the window's
