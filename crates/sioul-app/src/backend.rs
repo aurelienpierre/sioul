@@ -3018,6 +3018,19 @@ pub mod qobject {
         #[qinvokable]
         fn call_card(self: &Sioul, address: &QString) -> QString;
 
+        /// A text's card (texts.rs, `card`; docs/texts.md, "A text is an
+        /// object"): whom it is with, their number, when it was written and
+        /// when it arrived, on which phone, its words and its media said;
+        /// JSON, {gone} once this device no longer shows it.
+        #[qinvokable]
+        fn text_card(self: &Sioul, address: &QString) -> QString;
+
+        /// What texts are tied to (a JSON list of their addresses), for the
+        /// Texts page's thread: JSON {address: [{uri, kind, title, detail,
+        /// how}]}, the texts tied to nothing left out.
+        #[qinvokable]
+        fn text_ties(self: &Sioul, addresses: &QString) -> QString;
+
         /// What "Add a rule…" offers to start from, found off the window's
         /// thread; `rules_starts_found` brings {messages, presets} as JSON.
         #[qinvokable]
@@ -11718,6 +11731,14 @@ impl qobject::Sioul {
 
     fn call_card(&self, address: &QString) -> QString {
         QString::from(&crate::calls::card(&address.to_string()))
+    }
+
+    fn text_card(&self, address: &QString) -> QString {
+        QString::from(&crate::texts::card(&address.to_string()).to_string())
+    }
+
+    fn text_ties(&self, addresses: &QString) -> QString {
+        QString::from(&work::text_ties(&self.shared(), &addresses.to_string()))
     }
 
     fn rules_starts_ask(self: Pin<&mut Self>) {

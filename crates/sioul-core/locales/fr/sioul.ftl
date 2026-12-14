@@ -2180,6 +2180,34 @@ call-card-rang = Il a sonné
 call-card-phone = Sur le téléphone
 call-card-screened = Le filtrage
 call-card-hidden = Un numéro masqué
+# texts: a text as an object (docs/texts.md, "A text is an object"): its card, its ties, Add… from it.
+text-card-title-in = Un SMS de { $who }
+text-card-title-out = Un SMS à { $who }
+text-card-gone-title = Un SMS qui n’est plus ici
+text-card-gone = Ce SMS n’est plus parmi vos SMS ici : sa conversation a été supprimée dans Sioul, ou la partie SMS est coupée sur cet appareil.
+text-card-why = Un SMS est ce que son téléphone dit de lui : rien à changer ici.
+text-card-section-text = Le SMS
+text-card-section-ties = Ce qui y est lié
+text-card-no-ties = Rien n’y est encore lié. Ajouter en fait quelque chose ; Lier à… le lie à ce qui existe.
+text-card-from = De
+text-card-to = À
+text-card-writer = Écrit par
+text-card-number = Numéro
+text-card-written = Écrit
+text-card-arrived = Arrivé
+text-card-arrived-late = { $time }, { $late } plus tard
+text-card-phone = Sur le téléphone
+text-card-open = Ouvrir la conversation
+texts-details = Détails…
+texts-tied = Lié à : { $things }
+note-from-text = Un SMS de { $who }, { $when } :
+note-to-text = Un SMS à { $who }, { $when } :
+note-text-title-in = SMS de { $who }, { $day }
+note-text-title-out = SMS à { $who }, { $day }
+payment-origin-text = D’un SMS de { $title }, ajouté par Sioul le { $date }.
+texts-reply-in-app = Répondre dans votre application de messages
+texts-phone-writes-there = On écrit les SMS dans l’application de messages de votre téléphone : Sioul les montre ici et en fait des choses.
+texts-use-in-app = L’utiliser dans votre application de messages
 chain-count-web = { $n } { $n ->
         [one] page web
        *[other] pages web

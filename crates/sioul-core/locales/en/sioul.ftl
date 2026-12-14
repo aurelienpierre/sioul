@@ -2158,6 +2158,34 @@ call-card-rang = It rang
 call-card-phone = On the phone
 call-card-screened = The screening
 call-card-hidden = A hidden number
+# texts: a text as an object (docs/texts.md, "A text is an object"): its card, its ties, Add… from it.
+text-card-title-in = A text from { $who }
+text-card-title-out = A text to { $who }
+text-card-gone-title = A text no longer here
+text-card-gone = This text is no longer among your texts here: its conversation was deleted in Sioul, or the part Texts is off on this device.
+text-card-why = A text is what its phone says it was: nothing to change here.
+text-card-section-text = The text
+text-card-section-ties = Tied to it
+text-card-no-ties = Nothing is tied to it yet. Add makes something from it; Link to… ties it to what exists.
+text-card-from = From
+text-card-to = To
+text-card-writer = Written by
+text-card-number = Number
+text-card-written = Written
+text-card-arrived = Arrived
+text-card-arrived-late = { $time }, { $late } later
+text-card-phone = On the phone
+text-card-open = Open the conversation
+texts-details = Details…
+texts-tied = Tied to: { $things }
+note-from-text = A text from { $who }, { $when }:
+note-to-text = A text to { $who }, { $when }:
+note-text-title-in = Text from { $who }, { $day }
+note-text-title-out = Text to { $who }, { $day }
+payment-origin-text = From a text of { $title }, added by Sioul on { $date }.
+texts-reply-in-app = Reply in your messages app
+texts-phone-writes-there = Texts are written in your phone's messages app: Sioul shows them here and makes things from them.
+texts-use-in-app = Use it in your messages app
 chain-count-web = { $n } { $n ->
         [one] web page
        *[other] web pages

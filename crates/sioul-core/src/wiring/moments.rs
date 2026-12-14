@@ -155,9 +155,17 @@ pub fn of_text(text: &crate::texts::Text, who: &str, card: Option<(&str, &str)>,
 /// circle), each phone by the name you gave it (`phones`: id → name). A
 /// text deleted on the phone is left alone.
 pub fn of_texts(texts: Vec<crate::texts::Text>, senders: &crate::porch::Senders, phones: &BTreeMap<String, String>, now_ms: i64, zone: &jiff::tz::TimeZone) -> Vec<Item> {
-    let region = senders.region();
     let recent: Vec<crate::texts::Text> = texts.into_iter().filter(|t| t.deleted == 0 && now_ms - t.at <= TEXT_DAYS * 86_400_000 && t.at <= now_ms + 3_600_000).collect();
-    crate::texts::one_each(recent, region)
+    of_these_texts(recent, senders, phones, zone)
+}
+
+/// `of_texts` without the last days' bound: these texts, each once, named
+/// as rules read them, a text deleted on the phone too. For the tie index,
+/// which names every text something is tied to, whatever its age
+/// (docs/texts.md, "A text is an object").
+pub fn of_these_texts(texts: Vec<crate::texts::Text>, senders: &crate::porch::Senders, phones: &BTreeMap<String, String>, zone: &jiff::tz::TimeZone) -> Vec<Item> {
+    let region = senders.region();
+    crate::texts::one_each(texts, region)
         .iter()
         .map(|t| {
             let who = if t.direction != "out" && !t.from.trim().is_empty() { t.from.clone() } else { t.with.first().cloned().unwrap_or_default() };

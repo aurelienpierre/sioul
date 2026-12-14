@@ -1228,10 +1228,12 @@ pub fn one_each(texts: Vec<Text>, region: Option<&Region>) -> Vec<Text> {
 /// `one_each` with each text's fingerprint as `print` gives it (`Print::key`
 /// with the region of the numbers, kept by phone and row between two reads:
 /// `Logs`). Each text kept carries its fingerprint (`Text::print`), one
-/// phone or several: its address is made of it.
+/// phone or several: its address is made of it. A text that carries one
+/// already keeps it: made from its whole line, its raw columns included,
+/// which a text read without them (the window's) no longer has.
 pub fn one_each_by(texts: Vec<Text>, print: &mut dyn FnMut(&Text) -> String) -> Vec<Text> {
     let mut texts = texts;
-    for t in &mut texts {
+    for t in texts.iter_mut().filter(|t| t.print.is_empty()) {
         t.print = print(t);
     }
     let phones: BTreeSet<&str> = texts.iter().map(|t| t.device.as_str()).collect();
