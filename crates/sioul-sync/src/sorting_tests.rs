@@ -200,7 +200,7 @@ fn what_was_left_is_kept_for_a_takeover() {
 
 /// One device's copy of the sharing folder, with what its sync app brings of
 /// the other's claim: the other's file as it was `delay` minutes ago.
-struct Copy {
+struct Side {
     dir: PathBuf,
     /// The other's claim file, as written at each minute.
     history: Vec<(i64, Option<Vec<u8>>)>,
@@ -221,7 +221,7 @@ fn a_day(delay: i64, every: i64, name: &str) -> (BTreeMap<usize, Vec<(&'static s
     let base = folder(name);
     let t0 = 1_800_000_000;
     let (off, back) = (600, 720);
-    let mut copies = [Copy { dir: base.join("phone"), history: Vec::new() }, Copy { dir: base.join("desk"), history: Vec::new() }];
+    let mut copies = [Side { dir: base.join("phone"), history: Vec::new() }, Side { dir: base.join("desk"), history: Vec::new() }];
     let ids = [PHONE, DESK];
     let claim_file = |dir: &Path, id: &str| dir.join("leases").join(PART).join(format!("{id}.lease"));
     // The server: each message's arrival minute, and who marked it.

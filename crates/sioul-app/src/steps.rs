@@ -1754,6 +1754,20 @@ mod tests {
         assert!(mail_due(&config, 10_000, 10_000 - MAIL_ASLEEP, mail_every(true, false, false), false), "yet the round comes");
     }
 
+    /// The step renews this phone's claim on the sorting before its exchange,
+    /// so that the step's send carries it; the steps turned off give it back
+    /// before the service stops; the window's switch turned off too (read from
+    /// the source).
+    #[test]
+    fn the_step_renews_the_sorting_before_its_exchange() {
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
+        let body = source.split("\nfn step(reason: &str)").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(fetch_first)").unwrap());
+        assert!(off < closed && closed < renewed && renewed < exchange, "given back when off; renewed before the exchange");
+        let switch = source.split("pub(crate) fn set_background(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(switch.contains("if !on {") && switch.contains("crate::sorting::close();"));
+    }
+
     /// A file the sync app wrote that the pull brought already, the same
     /// here as fetched, brings no step; anything else does.
     #[test]
