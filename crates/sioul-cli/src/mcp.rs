@@ -43,6 +43,8 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+// external: the invoices an extension brought from a service, read whole, the person's own fields written.
+mod external;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).
 mod fields;
 pub(crate) mod docs;

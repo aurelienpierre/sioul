@@ -57,7 +57,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 - **Ties**: `link` is said in the window with Undo; `unlink` undoes a tie wherever it is written (a task's or an event's line, a note's front matter, `links.toml`), as the window's Unlink does, said with Undo. A tie written in a meeting with others stays there, said; a step, a wait or a guest is changed where it is.
 - **Adding** a task or an event is said in the window with Undo too.
 
-**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task and a sample event with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: contacts and persons; time, routines, reminders, projects and calendars; papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
+**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task and a sample event with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo; an external invoice likewise, the service's fields refused in words (`every_field_of_an_external_invoice_is_read_and_its_own_written_through_mcp`). A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: contacts and persons; time, routines, reminders, projects and calendars; papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
 
 #### A task's fields
 
@@ -164,6 +164,55 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `recurring` | read only | Computed. |
 | `created` | read only | Stamped by Sioul. |
 
+#### An external invoice's fields
+
+An invoice an extension brought from a service (`invoice::external`, [projects.md](projects.md#external-invoices)): its record is the service's, every field read only (`update_external_invoice` refuses one, saying it is changed at the service); the person's own fields beside it are never in the record. Its table has no form: every field is a fact (`fields::table("external-invoice")`).
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `address` | read only | Made from the extension and the service's id, the same on every device. |
+| `source` | read only | The extension's id, capitalised ("Pennylane"). |
+| `extension` | read only | The service's own (its extension brings it). |
+| `id` | read only | The service's own id. |
+| `number` | read only | The service's own; "" for a draft. |
+| `kind` | read only | The service's own: `invoice` or `credit-note`. |
+| `draft` | read only | The service's own. |
+| `state` | read only | The service's own word (`paid`, `late`, `upcoming`…). |
+| `status` | read only | Sioul's calm words, computed from the service's state: `unpaid` ("not paid yet"), never late. |
+| `date` | read only | The service's own. |
+| `due` | read only | The service's own. |
+| `service_from` | read only | The service's own. |
+| `service_to` | read only | The service's own. |
+| `currency` | read only | The service's own. |
+| `total` | read only | The service's own, a decimal string. |
+| `before_tax` | read only | The service's own. |
+| `tax` | read only | The service's own. |
+| `left` | read only | The service's own. |
+| `paid` | read only | The service's own. |
+| `paid_on` | read only | The service's own: the days of the payments it matched. |
+| `label` | read only | The service's own. |
+| `customer` | read only | The mark of the customer's card, made by Sioul; never the service's id. |
+| `customer_name` | read only | The service's own. |
+| `credits` | read only | The service's own: the invoice a credit note answers, by its key. |
+| `external_reference` | read only | The service's own. |
+| `purchase_order` | read only | The service's own. |
+| `e_invoicing` | read only | The service's own. |
+| `factur_x` | read only | The service's own. |
+| `updated` | read only | The service's own. |
+| `file_name` | read only | The service's own. |
+| `file_sha256` | read only | Sioul's hash of the PDF it keeps. |
+| `has_file` | read only | Computed from the file kept. |
+| `gone` | read only | Written by Sioul when a whole read no longer finds a numbered invoice. |
+| `lines` | read only | The service's own. |
+| `client` | read and written | In the client's tie files; `""` unties the one tied by hand. |
+| `contact` | read only | Computed from its client and the customer's card. |
+| `project` | read and written | A tie in Sioul's links (`link`); `unlink` undoes it. |
+| `event` | read and written | A tie in Sioul's links (`link`); `unlink` undoes it. |
+| `not_this` | read and written | In the invoices' life files (`[[refused]]`), the latest said winning. |
+| `others` | read only | `link` and `unlink` make and undo ties. |
+| `conflicts` | read only | Computed each time it is read. |
+| `note` | read and written | In the invoices' life files (`[[note]]`), the latest said winning. |
+
 ### Reading and changing settings
 
 The explicit `edit_config` tool works on an allow-list kept in code (`mcp::write::AGENT_EDITABLE`, review of 8 December 2026, B1–B3): a few leaves of how Sioul looks and counts a day (language, theme, reading, the task estimate, the planning window, the agenda's hours and gaps), each with the reason it is safe; and each mail account's three fields for forged mail, by the account's id (`mcp::write::AGENT_EDITABLE_ACCOUNT`: `account.<id>.forged_folder`, `account.<id>.forged_move`, `account.<id>.mark_phishing`; the standing rule of 12 December 2026 that every field ships with MCP, review of the second build, SF8). A folder for forged mail is checked as the window checks it (`forged::choose`: one the server has, with no other purpose, by either name, written by its server name; `""` for none), and never made: the person makes one in Sioul; the folders kept here take its role at once (`mcp::write::set_account_and_say`). Nothing else of an account is read or written. `list` gives those keys, what each takes and why it is safe, in its text as in its data (a client may pass on the text alone, issue #3); `read` gives their parsed values, never the file's text, which holds accounts, sites (health portals among them), invoices' bank details and the person's own words; `set` changes one of them with a TOML literal. Every other key is refused, a key added to Sioul later included until it joins the list with its reason: servers, secrets, paths, the sharing, formats, what reaches the person, pauses and doses, health and every `[mcp]` consent setting stay the person's, in Sioul's Settings. A change is said in the window with Undo (`agentwrites`), as other MCP writes are. It parses the edited TOML as a Sioul `Config` before writing, preserving unrelated keys and comments. The tool only works with the default profile and only when `config.toml` is currently routed through its sealed store. Both reads and writes go through `sioul_core::sealed::files`: Sioul opens the file through the store and seals each successful write again, with the previous version recoverable. MCP never receives or handles the store key or raw encrypted blobs. A custom `--config` path, a link, or a config file not yet sealed is refused, so the endpoint never silently edits a clear file.
@@ -210,6 +259,8 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `letters` | Paper letters as Sioul read their scans: sender, kind, received, amount, the date asked and why, an appointment, its project, its task. Never its text. |
 | `time` | Time noted from a day to another (30 days by default), one project or all: by project, the time, its billable part, what is not billed yet; each stretch with its task and the invoice that billed it. |
 | `invoices` | Your invoice drafts first (a draft has no number, only its draft id; a sync app's copy of a draft says "a copy the sync made of draft …"), then the invoices, credit notes and deposit invoices you issued, newest first: number, kind, date, client, amount in its own currency, when payment is due, and where it stands in words ("draft, not numbered", "not paid yet", "partly paid, €120 left", "paid", "credited"; a credit note, never paid nor unpaid, "credits 2026-005", or, with money to pay back, "credits 2026-005, €120.00 to pay back"); as data, the same with the status's id (`credit-note` for a credit note, `to-pay-back` for one with money to pay back), what is left to pay (on a credit note, to pay back), the currency, the project, the client's kind (`client_kind`: business, consumer or public; a business when no client profile says otherwise) and the invoice a credit note corrects. Each kept by its project's consent: an invoice of a closed project is left out and counted, and one for a client whose file holds a health mark is health, always left out. Nothing is issued, sent or marked paid. |
+| `external_invoices` | The invoices an extension brought from a service (`invoice::external`, [projects.md](projects.md#external-invoices)), kept read only, never numbered nor counted in the books by Sioul: every field of each ("An external invoice's fields" above), newest first, or one by its `address`; a line each ("Pennylane F-2026-0042 · 2026-11-20 · Marie Exemple · €120.00 · not paid yet", never "late"). Each kept from agents as an invoice is: its project's consent (the one it is tied to by hand or found, or none while things outside projects are open), its address kept, or its client's file holding a health mark; the rest counted. Nothing is written. |
+| `update_external_invoice` | The person's own fields of one external invoice, in `fields`: `client` (a client's id, in the client's tie files; `""` unties it), `project` and `event` (an address, tied in Sioul's links), `not_this` (the addresses it is not tied to, the list given replacing the one said, in the life files), `note` (in the life files). Said in the window with Undo. The service's own fields are refused ("Pennylane keeps this: … is changed in Pennylane, never in Sioul."); a client is refused while the clients are not open on this computer. Only when the person asked for it. |
 | `books` | The books of a year (`year`, this one by default; `sioul_core::books`, [projects.md](projects.md#the-books)), read only: the receipts book's rows (each payment received, on its day: client, nature, invoice, means, cash, what was received, the amount excluding VAT, a payment in another currency in its own; refunds negative), the declarations of turnover of the year until today's period, a first declaration begun the year before whole (each with its days, its day to declare by, what to declare (`to_declare`, `at_least`), each activity's turnover, the contributions estimated), the VAT summary for an issuer liable to VAT, the DES, and the thresholds watched (each with its amount, the turnover counted, the days it was neared and crossed). Kept to what the person opened to agents: an invoice's payments only when its project is open; a receipt no invoice describes only when its budget is open, as `budgets` keeps them, and not when it bears a label kept from agents; the rest left out and counted (`kept_from_agents`), the year's total then counting only what is shown, which the answer says ("only what is shown"); the VAT summary and the DES from the open projects' invoices; the declarations' amounts and the thresholds, which add up everything, only when nothing is kept from agents (the review of phase 4, P4-11): else each declaration gives its period and its day alone (`"withheld": true`), "The amounts to declare are not given while things are kept from agents: each adds up everything.", and, for the current year, "The thresholds are not given while things are kept from agents: they add up everything.". Nothing is declared, filed or written. |
 | `reminders` | What Sioul will remind you of in the coming days (14 by default): events, dates asked, waits, payments, papers, contracts, the money watch; each with when, and whether it was told. |
 | `now` | What now is for and until when (work, admin, leisure, a meal, sleep, the pause, Free time), do-not-disturb (why, until when), and what reaches you now, row by row of the matrix (docs/attention.md). Cheap; an agent uses it to respect your hours. |

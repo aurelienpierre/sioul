@@ -242,3 +242,32 @@ fn a_newer_record_is_left_as_it_is() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     let _ = std::fs::remove_dir_all(d);
 }
+
+/// The person's client, tied in the client's tie files: the index finds the
+/// invoice from the client's side; another client tied before is untied
+/// (one client an invoice); untied again, nothing is left.
+#[test]
+fn a_client_is_tied_in_the_client_s_tie_files() {
+    use crate::clients::door::Memory;
+    use crate::clients::record::{self, Billing};
+    use crate::clients::ties::{Index, Sources};
+    let door = Memory::new();
+    let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+    let jean = record::make(&door, "Jean Exemple", &[], Billing::default()).unwrap();
+    let one = set(vec![item("1001", json!({}))], json!({}));
+    let r = Record::of("ledger", &one, &one.items[0]);
+    let index = |door: &Memory| Index::build(door, &record::list(door).unwrap().items, &Sources::default());
+    tie_client(&door, &r, &jean.id, &[]).unwrap();
+    assert_eq!(index(&door).clients_of(&r.address()).into_iter().map(|(c, _)| c).collect::<Vec<_>>(), vec![jean.id.clone()]);
+    tie_client(&door, &r, &marie.id, std::slice::from_ref(&jean.id)).unwrap();
+    assert_eq!(index(&door).clients_of(&r.address()).into_iter().map(|(c, _)| c).collect::<Vec<_>>(), vec![marie.id.clone()], "one client an invoice");
+    assert!(untie_client(&door, &r, &marie.id).unwrap());
+    assert!(index(&door).clients_of(&r.address()).is_empty());
+    assert!(client_tie_file(&marie.id, &r.address()).ends_with(format!("{}.toml", crate::clients::ties::tie_name(&crate::clients::address::client_uri(&marie.id), &r.address()))));
+}
+
+/// An external invoice's address reads as an invoice in Sioul's links.
+#[test]
+fn an_external_invoice_s_address_is_an_invoice_s() {
+    assert_eq!(crate::links::kind_of(&address("ledger", &key("ledger", "1001"))), crate::links::Kind::Invoice);
+}

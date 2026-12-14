@@ -250,6 +250,12 @@ fn device_file(dir: &Path, device: &str) -> PathBuf {
     dir.join(FOLDER).join(format!("{name}.toml"))
 }
 
+/// This device's own life file in the invoices' folder `dir`: what an
+/// agent's change of it is said with, for Undo.
+pub fn own_path(dir: &Path, device: &str) -> PathBuf {
+    device_file(dir, device)
+}
+
 /// A file's `format`, as written (1 when it says none).
 pub(crate) fn format_of(text: &str) -> u32 {
     text.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(toml::Value::as_integer)).map_or(1, |f| u32::try_from(f).unwrap_or(u32::MAX))

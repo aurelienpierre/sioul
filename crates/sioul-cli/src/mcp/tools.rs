@@ -887,6 +887,16 @@ pub const TOOLS: &[Tool] = &[
         run: records::invoices,
     },
     Tool {
+        name: "external_invoices",
+        title: "External invoices",
+        description: "The invoices an extension brought from a service (an accounting service's customer invoices, for instance), kept read only beside the person's own, never numbered nor counted in the books by Sioul: every field of each (the service's number, kind, draft, its own state and Sioul's calm status, never \"late\", days, currency, amounts as decimal strings, lines, customer, file), what it is tied to (its client, project and appointment: by the person's hand, found by proof, or offered by a name), the person's note, \"not this one\" and what is at odds. Newest first; or one, by its address. Each kept from agents as an invoice is (its project's consent, health). Nothing is written.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "address": { "type": "string", "description": "One external invoice's address, sioul:external-invoice/<extension>/<key>; absent: every one." } }), &[]),
+        run: super::external::external_invoices,
+    },
+    Tool {
         name: "books",
         title: "The books",
         description: "The person's books for a year (this one by default): the receipts book (each payment received, by its day: client, nature, invoice, means, amount, excluding VAT; refunds negative), the declarations of turnover (each period's turnover excluding VAT, the contributions estimated, the day to declare by), the VAT summary when liable to VAT, the DES (services to businesses in other EU countries), and the thresholds watched. Read-only: nothing is declared or filed. What is kept from agents is left out, and the totals then count only what is shown.",
@@ -1830,6 +1840,34 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: money::same_movement,
+    },
+    Tool {
+        name: "update_external_invoice",
+        title: "Change your own fields of an external invoice",
+        description: "Writes the person's own fields of one external invoice, given in fields: client (a client's id; \"\" unties the one tied by hand), project (sioul:project/…), event (sioul:event/…: its appointment), not_this (the addresses it is not tied to: clients', projects', appointments'; the list given replaces the one said), note (\"\" takes it away). The service's own fields are refused, saying they change at the service. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "address": { "type": "string", "description": "Its address, sioul:external-invoice/<extension>/<key>." },
+                    "fields": {
+                        "type": "object",
+                        "properties": {
+                            "client": { "type": "string", "description": "Its client, by its id: tied by hand, over what Sioul found; \"\" unties it." },
+                            "project": { "type": "string", "description": "Its project, sioul:project/<id>: tied by hand." },
+                            "event": { "type": "string", "description": "Its appointment, sioul:event/<uid>: tied by hand." },
+                            "not_this": { "type": "array", "items": { "type": "string" }, "description": "The clients', projects' and appointments' addresses it is not tied to (\"not this one\"), in place of those said." },
+                            "note": { "type": "string", "description": "The person's note on it; \"\" takes it away." },
+                        },
+                        "additionalProperties": true,
+                    },
+                }),
+                &["address"],
+            )
+        },
+        run: super::external::update_external_invoice,
     },
     Tool {
         name: "set_project_state",
