@@ -240,7 +240,7 @@ Added in version 1 (the interface stays version **1**: an extension built before
 
 ## What it hands back: invoices
 
-Added 14 December 2026 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings invoices as one it cannot run). An extension whose manifest says `brings = ["invoices"]` (with `contacts` for its customers, as a rule) may hand back the invoices issued at a service, such as an accounting service's customer invoices. Sioul keeps them as **external invoices**, read only, beside its own in Money ▸ Invoices, never numbered nor counted by it ([projects.md](projects.md#external-invoices)).
+Added 14 December 2026 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings invoices as one it cannot run). An extension whose manifest says `brings = ["invoices"]` (with `contacts` for its customers, as a rule) may hand back the invoices issued at a service, such as an accounting service's customer invoices. Sioul keeps them as **external invoices**, read only, beside its own in Budgets ▸ Invoices, never numbered nor counted by it ([projects.md](projects.md#external-invoices)).
 
 ```json
 "invoices": {

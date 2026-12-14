@@ -166,6 +166,14 @@ pub fn item_mark(extension: &str, item: &str) -> String {
     format!("{extension}.{}.{}@{UID_DOMAIN}", tasks_key(extension), &digest(&["item", extension, item])[..32])
 }
 
+/// The key Sioul keeps an invoice an extension brought by
+/// (`invoice::external`): 32 hexadecimal characters, a hash of the
+/// extension's id and the item's own (the service's), the same on every
+/// device, never a task's, a person's nor an event's.
+pub fn invoice_key(extension: &str, item: &str) -> String {
+    digest(&["invoice", extension, item])[..32].to_string()
+}
+
 /// The category an extension's events carry, and the name the event card
 /// says they come from: its id with a capital ("skolengo" → "Skolengo"),
 /// the same in every language and on every device, readable without its manifest.

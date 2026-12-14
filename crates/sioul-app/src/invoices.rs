@@ -1324,7 +1324,10 @@ pub(crate) fn settings_view() -> String {
     asks.dedup();
     let pattern = life::pattern_of(s, Kind::Invoice);
     let folder = invoice::folder();
-    let next = pattern.as_ref().ok().map(|p| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &invoice::records_in(&folder), &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
+    // The numbers external invoices hold are never given (`invoice::numbers_taken`).
+    let next = pattern.as_ref().ok().map(|p| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &invoice::numbers_taken(&folder), &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
+    // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
+    let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
     let penalty = preset.penalty_on(today).map(|bp| {
         let note = preset.penalty.as_ref().map(|p| p.default_note.get(&language).to_string()).unwrap_or_default();
         if note.is_empty() { tr.percent_bp(bp) } else { format!("{} ({note})", tr.percent_bp(bp)) }
@@ -1410,6 +1413,7 @@ pub(crate) fn settings_view() -> String {
         "contributions": s.contributions.iter().map(|c| json!({ "kind": c.kind, "activity": c.activity, "rate": c.rate, "from": c.from, "until": c.until })).collect::<Vec<_>>(),
         "platform": s.platform,
         "unread": unread,
+        "external_overlap": overlap,
     });
     for part in [more, rest] {
         if let (Some(into), Value::Object(from)) = (view.as_object_mut(), part) {

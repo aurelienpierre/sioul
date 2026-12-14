@@ -400,7 +400,7 @@ pub struct InvoiceItem {
 }
 
 /// The invoices a refresh hands back (one set): written by Sioul alone as
-/// external invoices (`invoice::external`), in Money ▸ Invoices. Interface
+/// external invoices (`invoice::external`), in Budgets ▸ Invoices. Interface
 /// stays version 1 (additive).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct InvoiceSet {
