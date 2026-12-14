@@ -5475,8 +5475,10 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     let undone_stem = undone_source.file_stem().unwrap().to_string_lossy().to_string();
     let copy = undone_source.with_file_name(format!("{undone_stem}.attached.form.pdf"));
     assert!(copy.is_file());
+    let undone_pdf = store.join(undone["structuredContent"]["pdf"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    assert!(undone_pdf.is_file());
     assert!(said_about("Bureau des Retours").put_back(), "Undo");
-    assert!(!copy.exists() && !undone_source.exists(), "the copy and the source gone");
+    assert!(!copy.exists() && !undone_source.exists() && !undone_pdf.exists(), "the copy, the source and the PDF gone");
 }
 
 /// Things outside projects reach agents while `[mcp] outside_projects` is
