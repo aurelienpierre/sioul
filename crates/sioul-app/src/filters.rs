@@ -514,6 +514,9 @@ pub(crate) struct Filtered {
     pub(crate) trashed: Vec<(String, sioul_core::card::ImapOrigin)>,
     /// This device's page of the logbook of claims was written: a phone sends it at once.
     pub(crate) claims_written: bool,
+    /// Automatic replies that could not be sent from here: this device lists
+    /// the account no more for the sorting a while (`sorting::SEND_FAILED_FOR`).
+    pub(crate) replies_failed: usize,
 }
 
 /// Mail's filters folded into the rules' list, once every device that
@@ -586,7 +589,7 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
         args.set("account", address);
         lines.push(tr().text("rules-replies-no-keywords", Some(&args)));
     }
-    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written }
+    Filtered { acted: done.acted.len(), problem: failures(&done).unwrap_or_default(), tell: done.to_tell(), said: lines.join(" "), trashed, claims_written: done.claims_written, replies_failed: done.replies_failed }
 }
 
 /// Whether `account`'s filters are due for another pass at its watcher's

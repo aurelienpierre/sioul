@@ -46,6 +46,11 @@ pub const ALIVE: i64 = 30 * 60;
 /// minutes seen, docs/rules.md "Claims on objects"), and a sync app may
 /// bring the claim half an hour late (the review of 5 October 2026, F7).
 pub const PHONE_ALIVE: i64 = 60 * 60;
+/// How often a phone's claim on the sorting is written when it says nothing
+/// new: every twenty minutes, so every other step of the night's quarter
+/// hours, a third of the hour it lives (the review of phone-sorts, N1:
+/// half the night's uploads of the ten minutes a half-hour claim wants).
+pub const PHONE_RENEWED_EVERY: i64 = 20 * 60;
 /// How long a computer keeps a part before acting on it.
 pub const SETTLING: i64 = 90;
 /// How often a running window renews its claims when they say nothing new
@@ -118,6 +123,12 @@ pub struct Claim {
     /// "sorting"): those whose last fetch there went through. None for another part.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub accounts: BTreeSet<String>,
+    /// How far its device sorted each mail account's inbox (the part
+    /// "sorting"): the inbox's UIDVALIDITY and the highest UID sorted
+    /// (`sorting::Marks`), so that a device taking the sorting over sorts
+    /// only what lies above. Kept when it closes. None for another part.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sorted: BTreeMap<String, (u32, u32)>,
     /// The file's size changed at each writing, so that every sync app brings
     /// it (`share::pad_for`): read by nobody.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -296,6 +307,8 @@ pub struct Renewal {
     pub phone: bool,
     /// For the sorting: the mail accounts this device fetches and sorts; None keeps what the claim said.
     pub accounts: Option<BTreeSet<String>>,
+    /// For the sorting: how far this device sorted each account; None keeps what the claim said.
+    pub sorted: Option<BTreeMap<String, (u32, u32)>>,
 }
 
 /// `renew`, with each series' last number for invoices: the claim carries
@@ -320,7 +333,7 @@ pub fn renew_and_read(folder: &Path, key: &[u8; 32], part: &str, computer: &str,
 }
 
 fn renewed(folder: &Path, key: &[u8; 32], part: &str, computer: &str, renewal: Renewal) -> Result<(Keeper, Vec<Claim>), String> {
-    let Renewal { now, active, take, rule, wrote, series, phone, accounts } = renewal;
+    let Renewal { now, active, take, rule, wrote, series, phone, accounts, sorted } = renewal;
     let mut claims = read(folder, key, part);
     let old = claims.iter().find(|c| c.computer == computer).cloned();
     // A claim that lapsed, or closed, starts again: its age counts from now.
@@ -332,8 +345,9 @@ fn renewed(folder: &Path, key: &[u8; 32], part: &str, computer: &str, renewal: R
         *at = (*at).max(last);
     }
     let accounts = accounts.unwrap_or_else(|| old.as_ref().map(|c| c.accounts.clone()).unwrap_or_default());
+    let sorted = sorted.unwrap_or_else(|| old.as_ref().map(|c| c.sorted.clone()).unwrap_or_default());
     let life = if rule == Rule::PhoneFirst && phone { PHONE_ALIVE } else { ALIVE };
-    let claim = Claim { computer: computer.to_string(), name: host_name(), since, renewed: now, until: now + life, active: active.max(old.as_ref().map_or(0, |c| c.active)), taken, wrote, series: kept, closed: false, phone, accounts, pad: String::new() };
+    let claim = Claim { computer: computer.to_string(), name: host_name(), since, renewed: now, until: now + life, active: active.max(old.as_ref().map_or(0, |c| c.active)), taken, wrote, series: kept, closed: false, phone, accounts, sorted, pad: String::new() };
     // Nothing the others must hear: the claim as they read it.
     if old.as_ref().is_some_and(|old| !must_write(old, &claim, &claims, take, rule, now)) {
         return Ok((keeper(&claims, part, computer, rule, now), claims));
@@ -358,7 +372,9 @@ fn renewed(folder: &Path, key: &[u8; 32], part: &str, computer: &str, renewal: R
 /// claim as the folder holds it, among `claims` (`renew_with`).
 fn must_write(old: &Claim, new: &Claim, claims: &[Claim], take: bool, rule: Rule, now: i64) -> bool {
     let lapsed = old.closed || old.until <= now;
-    let due = now - old.renewed >= RENEWED_EVERY || now < old.renewed;
+    // A phone's claim on the sorting lives an hour: written every twenty minutes, not ten (N1).
+    let every = if rule == Rule::PhoneFirst && new.phone { PHONE_RENEWED_EVERY } else { RENEWED_EVERY };
+    let due = now - old.renewed >= every || now < old.renewed;
     let raised = new.series.iter().any(|(sequence, last)| old.series.get(sequence).is_none_or(|was| last > was));
     let news = new.wrote != old.wrote && now - old.renewed >= NEWS_RENEWED;
     // Who keeps the part, with this claim as the folder holds it and as it would be.
@@ -489,7 +505,7 @@ pub fn close_with(folder: &Path, key: &[u8; 32], part: &str, computer: &str, now
         let at = series.entry(sequence).or_insert(0);
         *at = (*at).max(last);
     }
-    let claim = Claim { computer: computer.to_string(), name: host_name(), since: now, renewed: now, until: now, active: old.as_ref().map_or(0, |c| c.active), taken: old.as_ref().map_or(0, |c| c.taken), wrote, series, closed: true, phone: old.as_ref().is_some_and(|c| c.phone), accounts: BTreeSet::new(), pad: String::new() };
+    let claim = Claim { computer: computer.to_string(), name: host_name(), since: now, renewed: now, until: now, active: old.as_ref().map_or(0, |c| c.active), taken: old.as_ref().map_or(0, |c| c.taken), wrote, series, closed: true, phone: old.as_ref().is_some_and(|c| c.phone), accounts: BTreeSet::new(), sorted: old.as_ref().map(|c| c.sorted.clone()).unwrap_or_default(), pad: String::new() };
     write(folder, key, part, computer, &claim)?;
     if let Ok(mut kept) = KEPT.lock() {
         kept.remove(&kept_key(part, computer));

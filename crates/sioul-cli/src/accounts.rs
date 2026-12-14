@@ -569,32 +569,26 @@ fn triage_files(config: &Config, files: &[PathBuf]) -> Vec<Triaged> {
     porch::judge(files, &config.mail_sources(), store.as_ref(), &known, &senders, sioul_core::zone::now().timestamp().as_second())
 }
 
-/// Whether this computer's `sioul watch` sorts `account`'s new mail now:
-/// unless another device keeps its sorting (`sioul_sync::sorting`: a phone
-/// whose background steps fetch it, first; docs/client.md, "Filters"). The
-/// command line reads the claims and never claims by itself, as for
-/// invoices: the window's claim is this computer's. Sharing off, or its key
-/// not read: it sorts, as before.
-fn sorts_here(account: &str) -> bool {
-    let here = sioul_sync::share::Here::load(&config::state_dir());
-    let Some(folder) = here.folder_path() else { return true };
-    let Some(key) = secret::named(sioul_sync::share::KEY_NAME).ok().flatten().and_then(|k| crate::invoices::unhex(&k)) else { return true };
-    let claims = sioul_sync::lease::claims(&folder, &key, sioul_sync::sorting::PART);
-    sioul_sync::sorting::sorts_here(&claims, account, &here.id, jiff::Timestamp::now().as_second())
-}
-
-/// What `sioul watch` gives your filters after a fetch of `account` (`new`):
-/// when it sorts that account now, what it left before (another device
-/// sorted then) still there, then `new`; else nothing new, `new` kept in
-/// `left` for a takeover.
-fn to_sort(account: &str, new: &[PathBuf], sorts: bool, left: &mut sioul_sync::sorting::Left, now: i64) -> Vec<PathBuf> {
-    if !sorts {
-        left.keep(account, new, now);
-        return Vec::new();
-    }
-    let mut files: Vec<PathBuf> = left.take(account, now).into_iter().filter(|f| !new.contains(f) && crate::files::metadata(f).is_ok()).collect();
-    files.extend_from_slice(new);
-    files
+/// What `sioul watch` sorts of `account` after a fetch (`new`), as
+/// `sioul_sync::sorting::decide` says (docs/client.md, "Filters": one device
+/// sorts each account, a phone first): from every device's claim on the
+/// sorting, read and never claimed (the command line claims nothing, as for
+/// invoices: the window's claim is this computer's), this computer's mark,
+/// and the inbox as kept here. Sharing off, or its key not read: what this
+/// fetch brought and what lies above its mark, as the window.
+fn watch_decision(account: &Account, new: &[PathBuf]) -> sioul_sync::sorting::Decision {
+    use sioul_sync::sorting::{Kept, Looked, Marks, PART, decide};
+    let state = config::state_dir();
+    let here = sioul_sync::share::Here::load(&state);
+    let key = secret::named(sioul_sync::share::KEY_NAME).ok().flatten().and_then(|k| crate::invoices::unhex(&k));
+    let claims = match (here.folder_path(), key) {
+        (Some(folder), Some(key)) => sioul_sync::lease::claims(&folder, &key, PART),
+        _ => Vec::new(),
+    };
+    let own = Marks::load(&Marks::path(&state)).marks.get(&account.id).copied();
+    let inbox: Vec<Kept> = sioul_sync::filters::inbox_files(account).iter().filter_map(|f| Kept::of(f)).collect();
+    let looked = Looked { claims: &claims, account: &account.id, device: &here.id, now: jiff::Timestamp::now().as_second(), own, inbox: &inbox, new };
+    decide(&looked, sioul_core::mailnote::arrived_at)
 }
 
 /// Your mail filters on `account`'s server after a fetch (`new`: its inbox's
@@ -604,9 +598,10 @@ fn to_sort(account: &str, new: &[PathBuf], sorts: bool, left: &mut sioul_sync::s
 /// computer owes or retries: what they did, and what they could not do,
 /// each in a line. Nothing `sioul watch` tells waits for them: it tells codes
 /// alone, which no filter touches.
-fn filter_on_server(s: &Session, config: &Config, account: &Account, new: &[PathBuf], left: &mut sioul_sync::sorting::Left) {
-    let new = to_sort(&account.id, new, sorts_here(&account.id), left, jiff::Timestamp::now().as_second());
-    let new = new.as_slice();
+fn filter_on_server(s: &Session, config: &Config, account: &Account, new: &[PathBuf]) {
+    let decided = watch_decision(account, new);
+    // Sorted here: what lies above the last sorter's mark; else nothing new, what this computer owes or retries only.
+    let new: &[PathBuf] = if decided.sorts { &decided.files } else { &[] };
     let Ok(password) = secret::password(account) else { return };
     // What must be done once across your devices claims it in the sharing's logbook (`sioul_sync::claims`).
     let key = sioul_sync::secret::named(sioul_sync::share::KEY_NAME).ok().flatten().and_then(|k| crate::invoices::unhex(&k));
@@ -615,6 +610,12 @@ fn filter_on_server(s: &Session, config: &Config, account: &Account, new: &[Path
     let every = (i64::from(minutes) * 60).max(sioul_sync::claims::COMPUTER_EVERY);
     let sharing = sioul_sync::filters::Sharing::of(&sioul_core::config::state_dir(), key, &sioul_sync::lease::host_name(), every);
     let done = sioul_sync::filters::after_fetch(config, account, &password, new, false, &sharing);
+    // This computer's mark raised once sorted (or to the sorter's): stopped before, it sorts it again.
+    if let Some(mark) = decided.mark
+        && let Err(e) = sioul_sync::sorting::Marks::raise(&sioul_sync::sorting::Marks::path(&config::state_dir()), &account.id, mark)
+    {
+        eprintln!("{}", crate::plain_lines(&e));
+    }
     let time = sioul_core::zone::now().strftime("%H:%M").to_string();
     if !done.acted.is_empty() {
         let mut args = s.tr.counted(done.acted.len());
@@ -660,8 +661,6 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
         });
     }
     drop(sender);
-    // What this watch fetched while another device sorted it (a phone first), for a takeover.
-    let mut left = sioul_sync::sorting::Left::new();
     for (id, result) in receiver {
         let time = sioul_core::zone::now().strftime("%H:%M").to_string();
         match result {
@@ -670,10 +669,13 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
                 // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
                 let config = Config::load(&s.config_path).unwrap_or_default();
                 let keyed = || secret::named(sioul_sync::share::KEY_NAME).ok().flatten().is_some();
-                // Or what came while another device sorted this account, which stopped (`sorts_here`).
-                let takes_over = |a: &Account| left.holds(&a.id) && sorts_here(&a.id);
+                // Or what lies above the last sorter's mark while this computer sorts (it took over).
+                let takes_over = |a: &Account| {
+                    let decided = watch_decision(a, &[]);
+                    decided.sorts && !decided.files.is_empty()
+                };
                 if let Some(account) = config.account(&id).filter(|a| !report.first && (sioul_sync::filters::due(&config, a, keyed) || takes_over(a))) {
-                    filter_on_server(s, &config, account, &[], &mut left);
+                    filter_on_server(s, &config, account, &[]);
                 }
             }
             Ok(report) => {
@@ -721,7 +723,7 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
                 }
                 let config = Config::load(&s.config_path).unwrap_or_default();
                 if let Some(account) = config.account(&id) {
-                    filter_on_server(s, &config, account, &report.new, &mut left);
+                    filter_on_server(s, &config, account, &report.new);
                 }
                 let arrived = triage_files(&config, &report.new);
                 print_right_now(s, &arrived);
@@ -757,28 +759,6 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
 mod tests {
     use super::*;
     use sioul_core::i18n::Translator;
-
-    /// `sioul watch` while another device sorts an account (a phone first):
-    /// its filters get nothing new, what it fetched kept; taking the sorting
-    /// over, they get what is still there of it, then what just came, each once.
-    #[test]
-    fn a_watch_leaves_the_sorting_to_the_device_that_keeps_it() {
-        let dir = std::env::temp_dir().join(format!("sioul-watch-left-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = |n: &str| {
-            let path = dir.join(n);
-            std::fs::write(&path, "x").unwrap();
-            path
-        };
-        let (a, b, c) = (file("a"), file("b"), file("c"));
-        let mut left = sioul_sync::sorting::Left::new();
-        let now = 1_800_000_000;
-        assert!(to_sort("home", &[a.clone(), b.clone()], false, &mut left, now).is_empty(), "the phone sorts them");
-        std::fs::remove_file(&b).unwrap();
-        assert_eq!(to_sort("home", &[c.clone()], true, &mut left, now + 600), vec![a.clone(), c.clone()], "taken over: what is still there, then what came");
-        assert_eq!(to_sort("home", &[], true, &mut left, now + 700), Vec::<PathBuf>::new(), "each once");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 
     /// `accounts list` says how each account signs in: a password, or Google's sign-in.
     #[test]

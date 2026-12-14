@@ -1997,6 +1997,15 @@ pub(crate) fn sorting_claims(renewing: &sioul_sync::sorting::Renewing) -> Option
     sioul_sync::sorting::renew(&folder, &key, &here.id, renewing).ok().map(|claims| (here.id, claims))
 }
 
+/// Every device's claim on the sorting as the folder holds it, without
+/// renewing this device's, with this device's id: Sioul's window on a phone,
+/// which never claims (`sorting::claims_here`). None as for `sorting_claims`.
+pub(crate) fn sorting_claims_read() -> Option<(String, Vec<sioul_sync::lease::Claim>)> {
+    let here = share::Here::load(&state_dir());
+    let (folder, key) = sealed(attached(&here))?;
+    Some((here.id.clone(), sioul_sync::lease::claims(&folder, &key, sioul_sync::sorting::PART)))
+}
+
 /// This device's claim on the sorting given back (`sioul_sync::sorting::close`):
 /// the others sort at once. Sharing off: nothing to give back.
 pub(crate) fn sorting_closed() {
@@ -2052,10 +2061,10 @@ fn renews(phone: bool, away: bool) -> bool {
 }
 
 /// Whether Sioul closing here gives the sorting of new mail back: on a
-/// computer, always; on a phone, only when its background steps are off
-/// (`background`), since they keep sorting with the window put away.
-fn gives_sorting_back(phone: bool, background: bool) -> bool {
-    !phone || !background
+/// computer, always; on a phone, never: its window never claims it, and its
+/// background service keeps it while its steps run (`sorting::claims_here`).
+fn gives_sorting_back(phone: bool) -> bool {
+    !phone
 }
 
 /// Who keeps a part, as the claims read now, without claiming it. Sharing off: this computer alone.
@@ -2230,9 +2239,9 @@ pub(crate) fn closing() {
                 let known = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
                 let _ = sioul_sync::lease::close_with(&folder, &key, part, &here.id, jiff::Timestamp::now().as_second(), wrote, known);
             }
-            // The sorting of new mail: given back by a computer quitting, and by a phone put away
-            // whose background steps are off; a phone's steps that run keep it (`sorting`).
-            if gives_sorting_back(cfg!(target_os = "android"), load_config().dnd.background) {
+            // The sorting of new mail: given back by a computer quitting. A phone's window never
+            // claims it; its background service does, and gives it back when turned off (`sorting`).
+            if gives_sorting_back(cfg!(target_os = "android")) {
                 let _ = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second());
             }
         }
@@ -4586,14 +4595,13 @@ mod tests {
         assert!(renews(true, false) && renews(false, true) && renews(false, false));
     }
 
-    /// Sioul closing gives the sorting of new mail back on a computer, and on
-    /// a phone only when its background steps are off: they keep sorting
-    /// with the window put away.
+    /// Sioul closing gives the sorting of new mail back on a computer; a
+    /// phone's window never claims it (its service does, and gives it back
+    /// when its steps are turned off).
     #[test]
-    fn closing_gives_the_sorting_back_unless_a_phones_steps_run() {
-        assert!(gives_sorting_back(false, true) && gives_sorting_back(false, false), "a computer quitting");
-        assert!(!gives_sorting_back(true, true), "a phone put away, its steps running");
-        assert!(gives_sorting_back(true, false), "a phone put away, its steps off");
+    fn closing_gives_the_sorting_back_on_a_computer() {
+        assert!(gives_sorting_back(false), "a computer quitting");
+        assert!(!gives_sorting_back(true), "a phone's window put away: its service keeps it");
         let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
         let closing = source.split("pub(crate) fn closing()").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(closing.contains("sioul_sync::sorting::close("), "Sioul closing gives the sorting back");

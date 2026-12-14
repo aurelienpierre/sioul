@@ -1789,7 +1789,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let code = |path: &str| std::fs::read_to_string(root.join(path)).unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
         let sorting = code("src/sorting.rs");
-        for word in ["java(", "notices::", "notify", "mailnote::", "eventalarms::", "homecard::"] {
+        for word in ["java(", "notices::", "notify", "mailnote::arrived(", "mailnote::unfiltered", "mailnote::close_now", "mailnote::tick", "eventalarms::", "homecard::"] {
             assert!(!sorting.contains(word), "the sorting speaks through {word}");
         }
         // The round's ways to speak: each one a decision of the matrix, none new.

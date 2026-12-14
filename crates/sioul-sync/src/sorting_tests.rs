@@ -7,12 +7,14 @@
 //! Devices, accounts and messages are invented.
 
 use super::*;
-use crate::lease::{ALIVE, PHONE_ALIVE, RENEWED_EVERY};
+use crate::lease::{ALIVE, PHONE_ALIVE, PHONE_RENEWED_EVERY, RENEWED_EVERY};
 
 const PHONE: &str = "7c41d09e-0000-4000-8000-0000000000a1";
 const DESK: &str = "0b5e11a2-0000-4000-8000-0000000000b2";
 const LAPTOP: &str = "5d0c7e93-0000-4000-8000-0000000000c3";
 const KEY: [u8; 32] = [11u8; 32];
+/// A phone's step at night (seconds).
+const STEP: i64 = 15 * 60;
 
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("sioul-sorting-{name}-{}", std::process::id()));
@@ -27,8 +29,8 @@ fn set(names: &[&str]) -> BTreeSet<String> {
 /// A device that fetched every account it syncs, each fetch through.
 fn renewing(now: i64, active: i64, phone: bool, accounts: &[&str]) -> Renewing {
     let syncing = set(accounts);
-    let fetched = syncing.iter().map(|a| (a.clone(), true)).collect();
-    Renewing { now, active, phone, syncing, fetched }
+    let able = syncing.iter().map(|a| (a.clone(), true)).collect();
+    Renewing { now, active, phone, syncing, able, sorted: BTreeMap::new() }
 }
 
 /// The phone keeps the sorting of the accounts it fetches as soon as its
@@ -94,11 +96,11 @@ fn an_account_a_phone_cannot_fetch_stays_with_the_computers() {
     let dir = folder("cannot");
     let t = 1_800_000_000;
     renew(&dir, &KEY, DESK, &renewing(t, t, false, &["home", "work"])).unwrap();
-    let phone = Renewing { now: t + 10, active: 0, phone: true, syncing: set(&["home", "work"]), fetched: BTreeMap::from([("home".to_string(), true), ("work".to_string(), false)]) };
+    let phone = Renewing { now: t + 10, active: 0, phone: true, syncing: set(&["home", "work"]), able: BTreeMap::from([("home".to_string(), true), ("work".to_string(), false)]), sorted: BTreeMap::new() };
     let claims = renew(&dir, &KEY, PHONE, &phone).unwrap();
     assert!(!sorts_here(&claims, "home", DESK, t + 10) && sorts_here(&claims, "work", DESK, t + 10));
     // The network down for the phone's next round: nothing listed, the desk sorts everything.
-    let down = Renewing { now: t + 900, fetched: BTreeMap::from([("home".to_string(), false), ("work".to_string(), false)]), ..phone.clone() };
+    let down = Renewing { now: t + 900, able: BTreeMap::from([("home".to_string(), false), ("work".to_string(), false)]), ..phone.clone() };
     let claims = renew(&dir, &KEY, PHONE, &down).unwrap();
     assert!(sorts_here(&claims, "home", DESK, t + 900), "said at once, not a lapse later");
     let _ = std::fs::remove_dir_all(&dir);
@@ -134,31 +136,57 @@ fn one_phone_keeps_it_and_among_computers_the_one_in_use() {
 }
 
 /// A claim is written only when it says something the others must hear: a
-/// phone at its quarter-hour steps writes at each (every ten minutes at the
-/// least), at two-minute steps every ten minutes; an account dropped or back
-/// at once; nothing new, nothing written.
+/// phone's every twenty minutes (it lives an hour: N1 of the review, half
+/// the night's uploads), a computer's every ten; an account dropped or back
+/// at once; its marks with each write, never forcing one; nothing new,
+/// nothing written.
 #[test]
-fn a_claim_is_written_when_the_sorting_changes_and_else_every_ten_minutes() {
+fn a_claim_is_written_when_the_sorting_changes_and_else_every_twenty_minutes() {
     let dir = folder("writes");
     let file = dir.join("leases").join(PART).join(format!("{PHONE}.lease"));
     let t = 1_800_000_000;
-    let mut writes = 0;
-    let mut last = Vec::new();
-    // Two hours of two-minute steps (a computer in use beside it).
-    for n in 0..60 {
-        renew(&dir, &KEY, PHONE, &renewing(t + n * 120, 0, true, &["home", "work"])).unwrap();
-        let now = std::fs::read(&file).unwrap();
-        writes += usize::from(now != last);
-        last = now;
-    }
-    assert_eq!(writes, 12, "every ten minutes, not every two");
-    // "work" fails: written at once; fetched again: at once.
-    let failing = Renewing { now: t + 7_201, fetched: BTreeMap::from([("home".to_string(), true), ("work".to_string(), false)]), ..renewing(0, 0, true, &["home", "work"]) };
+    let writes = |step: i64, count: i64, start: i64, marks: bool| {
+        let mut last = std::fs::read(&file).unwrap_or_default();
+        let mut writes = 0;
+        for n in 0..count {
+            let mut r = renewing(start + n * step, 0, true, &["home", "work"]);
+            if marks {
+                r.sorted = BTreeMap::from([("home".to_string(), (7, n as u32))]);
+            }
+            renew(&dir, &KEY, PHONE, &r).unwrap();
+            let now = std::fs::read(&file).unwrap();
+            writes += usize::from(now != last);
+            last = now;
+        }
+        writes
+    };
+    // Two hours of two-minute steps (a computer in use beside it): every twenty minutes, not every two.
+    assert_eq!(writes(120, 60, t, false), 6);
+    // A night of quarter-hour steps, eight hours: every other step.
+    assert_eq!(writes(STEP, 32, t + 7_200 + PHONE_RENEWED_EVERY, false), 16);
+    // A mark raised at each step: written no more often.
+    assert_eq!(writes(STEP, 32, t + 7_200 + PHONE_RENEWED_EVERY + 32 * STEP, true), 16);
+    assert!(lease::claims(&dir, &KEY, PART)[0].sorted.get("home").is_some(), "the marks go with the writes");
+    // "work" can no longer be sorted here: written at once; back: at once.
+    let at = t + 100_000;
+    let failing = Renewing { now: at, able: BTreeMap::from([("home".to_string(), true), ("work".to_string(), false)]), ..renewing(0, 0, true, &["home", "work"]) };
     renew(&dir, &KEY, PHONE, &failing).unwrap();
     assert_eq!(lease::claims(&dir, &KEY, PART)[0].accounts, set(&["home"]));
-    renew(&dir, &KEY, PHONE, &renewing(t + 7_202, 0, true, &["home", "work"])).unwrap();
+    renew(&dir, &KEY, PHONE, &renewing(at + 1, 0, true, &["home", "work"])).unwrap();
     assert_eq!(lease::claims(&dir, &KEY, PART)[0].accounts, set(&["home", "work"]));
+    // A computer's: every ten minutes.
+    let dir2 = folder("writes-desk");
+    let desk = dir2.join("leases").join(PART).join(format!("{DESK}.lease"));
+    let (mut last, mut count) = (Vec::new(), 0);
+    for n in 0..60 {
+        renew(&dir2, &KEY, DESK, &renewing(t + n * 120, t, false, &["home"])).unwrap();
+        let now = std::fs::read(&desk).unwrap();
+        count += usize::from(now != last);
+        last = now;
+    }
+    assert_eq!(count, 12);
     let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&dir2);
 }
 
 /// A claim of a Sioul before the sorting (no `phone`, no `accounts`) reads
@@ -175,64 +203,161 @@ fn an_older_claim_lists_no_account() {
     let written = serde_json::to_string(&Claim { phone: true, accounts: set(&["home"]), ..Claim::default() }).unwrap();
     assert!(written.contains("\"phone\":true") && written.contains("\"accounts\":[\"home\"]"));
     let plain = serde_json::to_string(&Claim::default()).unwrap();
-    assert!(!plain.contains("phone") && !plain.contains("accounts"), "nothing new in the other parts' claims: {plain}");
+    assert!(!plain.contains("phone") && !plain.contains("accounts") && !plain.contains("sorted"), "nothing new in the other parts' claims: {plain}");
+    assert!(older.sorted.is_empty(), "an older claim says no mark: the next sort takes what the fetch brought");
 }
 
-/// What a device fetched while another sorted it is kept three hours, the
-/// newest 500 at most, and taken once: the device taking the sorting over
-/// sorts it with what it fetches then.
+
+/// A message of the inbox, as a fetch writes its file: UIDVALIDITY 7, its UID, read or not.
+fn mail(uid: u32, read: bool) -> PathBuf {
+    PathBuf::from(format!("/inbox/cur/1800000000.U7-{uid}.sioul:2,{}", if read { "S" } else { "" }))
+}
+
+fn kept(files: &[PathBuf]) -> Vec<Kept> {
+    files.iter().filter_map(|f| Kept::of(f)).collect()
+}
+
+/// A claim on the sorting as another device wrote it, live.
+fn claim_of(device: &str, phone: bool, accounts: &[&str], sorted: &[(&str, (u32, u32))], now: i64) -> Claim {
+    Claim { computer: device.into(), name: device.into(), since: now - 600, renewed: now - 60, until: now + 600, phone, accounts: set(accounts), sorted: sorted.iter().map(|(a, m)| (a.to_string(), *m)).collect(), ..Claim::default() }
+}
+
+/// What a device decides, the files all stored a minute ago.
+fn decided(claims: &[Claim], device: &str, own: Option<(u32, u32)>, inbox: &[PathBuf], new: &[PathBuf]) -> Decision {
+    let now = 1_800_000_000;
+    let inbox = kept(inbox);
+    decide(&Looked { claims, account: "home", device, now, own, inbox: &inbox, new }, |_| now - 60)
+}
+
+/// The first sort of an account (no mark known, as after an update from a
+/// Sioul without marks, or with an older Sioul's claims): what the fetch
+/// brought, as before; the mark then the inbox's highest UID.
 #[test]
-fn what_was_left_is_kept_for_a_takeover() {
-    let mut left = Left::default();
-    let t = 1_800_000_000;
-    let file = |n: usize| PathBuf::from(format!("/m/{n}"));
-    left.keep("home", &[file(1), file(2)], t);
-    left.keep("home", &[file(2), file(3)], t + 600);
-    left.keep("work", &[file(9)], t);
-    assert!(left.holds("home") && left.holds("work") && !left.holds("club"));
-    assert_eq!(left.take("home", t + 700), vec![file(1), file(2), file(3)], "each once");
-    assert!(!left.holds("home"), "taken: nothing held");
-    assert!(left.take("home", t + 701).is_empty(), "taken");
-    assert!(left.take("work", t + LEFT_FOR).is_empty(), "too old: the phone's to have sorted");
-    let many: Vec<PathBuf> = (0..LEFT_AT_MOST + 20).map(file).collect();
-    left.keep("home", &many, t);
-    let kept = left.take("home", t);
-    assert_eq!((kept.len(), kept.first()), (LEFT_AT_MOST, Some(&file(20))), "the newest kept");
+fn a_first_sort_takes_what_the_fetch_brought() {
+    let inbox = [mail(1, false), mail(2, false), mail(3, false)];
+    let d = decided(&[], PHONE, None, &inbox, &[mail(3, false)]);
+    assert_eq!((d.sorts, d.files.clone(), d.mark), (true, vec![mail(3, false)], Some((7, 3))));
+    // An empty inbox, nothing brought: nothing, the mark as it was.
+    let d = decided(&[], PHONE, Some((7, 9)), &[], &[]);
+    assert_eq!((d.sorts, d.files.is_empty(), d.mark), (true, true, Some((7, 9))));
 }
 
-/// One device's copy of the sharing folder, with what its sync app brings of
-/// the other's claim: the other's file as it was `delay` minutes ago.
+/// The sorter sorts what lies above the highest mark said: what the fetch
+/// brought, and what a round stopped before sorting (the process killed
+/// between its fetch and its sort: the review's S1 b), oldest first; never
+/// a read message of that backlog, nor one older than two days, though the
+/// mark passes over them.
+#[test]
+fn the_sorter_sorts_what_lies_above_its_mark() {
+    let now = 1_800_000_000;
+    let inbox = [mail(4, false), mail(5, false), mail(6, true), mail(7, false), mail(8, false), mail(9, false)];
+    let looked = |new: &'static [u32]| {
+        let new: Vec<PathBuf> = new.iter().map(|uid| mail(*uid, false)).collect();
+        let inbox = kept(&inbox);
+        // UID 7 came three days ago (an old message left unread, the phone off since).
+        decide(&Looked { claims: &[], account: "home", device: PHONE, now, own: Some((7, 4)), inbox: &inbox, new: &new }, |f| if f == mail(7, false).as_path() { now - 3 * 86_400 } else { now - 60 })
+    };
+    let d = looked(&[9]);
+    assert_eq!(d.files, vec![mail(5, false), mail(8, false), mail(9, false)], "the backlog, then what came; never 6 (read) nor 7 (three days)");
+    assert_eq!(d.mark, Some((7, 9)), "past them all");
+    // Nothing new: the backlog alone (a round killed before its sort, at the next round).
+    assert_eq!(looked(&[]).files, vec![mail(5, false), mail(8, false), mail(9, false)]);
+}
+
+/// A takeover starts where the last sorter stopped (the review's S2): the
+/// phone said it sorted up to 6; the desk, taking over, sorts 7 and 8, never
+/// what the phone judged. Its own older mark does not pull it back. Not
+/// sorting, the desk's mark follows the phone's, never lowered.
+#[test]
+fn a_takeover_starts_where_the_last_sorter_stopped() {
+    let now = 1_800_000_000;
+    let inbox: Vec<PathBuf> = (1..=8).map(|uid| mail(uid, false)).collect();
+    // The phone's claim lapsed (it stopped); its mark stays said.
+    let lapsed = Claim { until: now - 1, ..claim_of(PHONE, true, &["home"], &[("home", (7, 6))], now) };
+    let d = decided(std::slice::from_ref(&lapsed), DESK, Some((7, 2)), &inbox, &[mail(8, false)]);
+    assert!(d.sorts && d.elsewhere.is_none());
+    assert_eq!(d.files, vec![mail(7, false), mail(8, false)]);
+    assert_eq!(d.mark, Some((7, 8)));
+    // The phone live: the desk sorts nothing, its mark the phone's.
+    let live = claim_of(PHONE, true, &["home"], &[("home", (7, 6))], now);
+    let d = decided(std::slice::from_ref(&live), DESK, Some((7, 2)), &inbox, &[mail(8, false)]);
+    assert_eq!((d.sorts, d.files.is_empty(), d.mark, d.elsewhere.as_deref()), (false, true, Some((7, 6)), Some(PHONE)));
+    assert_eq!(decided(std::slice::from_ref(&live), DESK, Some((7, 7)), &inbox, &[]).mark, Some((7, 7)), "never lowered");
+    // The phone back, the desk's mark ahead of its own: the phone sorts above the desk's, not again.
+    let desk = claim_of(DESK, false, &["home"], &[("home", (7, 8))], now);
+    let d = decided(&[live, desk], PHONE, Some((7, 6)), &inbox, &[mail(8, false)]);
+    assert!(d.sorts && d.files.is_empty(), "what the desk sorted, the phone leaves: {:?}", d.files);
+}
+
+/// The server renumbered the inbox (another UIDVALIDITY): the marks of the
+/// old numbering mean nothing; what the fetch brought is sorted, as a
+/// first sort, and the mark starts again in the new numbering.
+#[test]
+fn a_renumbered_inbox_starts_again_from_what_came() {
+    let renumbered = |uid: u32| PathBuf::from(format!("/inbox/new/1800000000.U9-{uid}.sioul"));
+    let inbox = [renumbered(1), renumbered(2), renumbered(3)];
+    let d = decided(&[claim_of(DESK, false, &[], &[("home", (7, 500))], 1_800_000_000)], PHONE, Some((7, 500)), &inbox, &[renumbered(3)]);
+    assert_eq!((d.files, d.mark), (vec![renumbered(3)], Some((9, 3))));
+}
+
+/// Marks are raised, never lowered, under their lock; another UIDVALIDITY
+/// replaces them; read back as written.
+#[test]
+fn marks_are_raised_never_lowered() {
+    let dir = folder("marks");
+    let path = Marks::path(&dir);
+    Marks::raise(&path, "home", (7, 10)).unwrap();
+    Marks::raise(&path, "home", (7, 4)).unwrap();
+    Marks::raise(&path, "work", (3, 2)).unwrap();
+    assert_eq!(Marks::load(&path).marks, BTreeMap::from([("home".to_string(), (7, 10)), ("work".to_string(), (3, 2))]));
+    Marks::raise(&path, "home", (8, 1)).unwrap();
+    assert_eq!(Marks::load(&path).marks.get("home"), Some(&(8, 1)), "renumbered: replaced");
+    assert_eq!(Marks::load(&dir.join("none.toml")), Marks::default());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// One device's side of the day below: its copy of the sharing folder, the
+/// other's claim file as written at each minute, its own mark, the messages
+/// it fetched so far.
 struct Side {
     dir: PathBuf,
-    /// The other's claim file, as written at each minute.
     history: Vec<(i64, Option<Vec<u8>>)>,
+    mark: Option<(u32, u32)>,
+    fetched: usize,
 }
 
-/// A day of a phone and a desk fetching one account (`home`), each with its
-/// own folder, a sync app carrying each one's claim to the other `delay`
-/// minutes late. Mail comes every seven minutes. The phone steps every
-/// quarter of an hour and fetches at `every` minutes (15 by day, 60 at
-/// night), renewing its claim at each step; the desk reports every five
-/// minutes. The phone stops from minute 600 to 720, and comes back as a new
-/// process: its first step fetches. A message is acted on by
-/// a device that sorts it, once the server's mark (`$SioulFiltered`) is its
-/// own: the first to mark it. Returns, per message, the devices that marked
-/// it and when; the minutes both devices sorted at once; the longest wait of
-/// a message before its sorting.
-fn a_day(delay: i64, every: i64, name: &str) -> (BTreeMap<usize, Vec<(&'static str, i64)>>, Vec<i64>, i64) {
+/// What the day's devices did to each message (by UID): who acted under the
+/// server's mark (a filter: the first to mark it, the other finding it
+/// marked), who tried it (every device that sorted it), and who judged it
+/// unmarked (the spam filter), with the minute.
+#[derive(Default)]
+struct Acts {
+    marked: BTreeMap<u32, (&'static str, i64)>,
+    tried: BTreeMap<u32, Vec<(&'static str, i64)>>,
+    unmarked: BTreeMap<u32, Vec<(&'static str, i64)>>,
+}
+
+/// A day of a phone and a desk fetching one account, each with its own copy
+/// of the sharing folder, a sync app carrying each one's claim `delay`
+/// minutes late. A message comes every seven minutes (UID 1, 2, …). The
+/// phone steps every quarter of an hour and fetches every `every` minutes,
+/// its claim renewed at each step (written every twenty minutes); the desk
+/// reports every five minutes. At minute 300 the phone's round is killed
+/// between its fetch and its sort; from 600 to 720 the phone is off, and
+/// comes back as a new process. Each device decides as Sioul does
+/// (`decide`), raises its mark after its sort, and says it in its claim.
+fn a_day(delay: i64, every: i64, name: &str) -> (Acts, Vec<i64>, Vec<i64>) {
     let base = folder(name);
     let t0 = 1_800_000_000;
-    let (off, back) = (600, 720);
-    let mut copies = [Side { dir: base.join("phone"), history: Vec::new() }, Side { dir: base.join("desk"), history: Vec::new() }];
+    let (off, back, killed) = (600, 720, 300);
+    let mut sides = [Side { dir: base.join("phone"), history: Vec::new(), mark: None, fetched: 0 }, Side { dir: base.join("desk"), history: Vec::new(), mark: None, fetched: 0 }];
     let ids = [PHONE, DESK];
+    let names = ["phone", "desk"];
     let claim_file = |dir: &Path, id: &str| dir.join("leases").join(PART).join(format!("{id}.lease"));
-    // The server: each message's arrival minute, and who marked it.
     let mut arrived: Vec<i64> = Vec::new();
-    let mut marked: BTreeMap<usize, Vec<(&'static str, i64)>> = BTreeMap::new();
-    let mut lefts = [Left::default(), Left::default()];
-    let mut fetched_to = [0usize, 0usize];
+    let mut acts = Acts::default();
     let mut sorting = [false, false];
-    let mut both = Vec::new();
+    let (mut both, mut gaps) = (Vec::new(), Vec::new());
     let mut phone_mailed = -1_000;
     // Two hours before the day, both running: each has read the other's claim by its start.
     for m in -120..24 * 60 {
@@ -242,100 +367,113 @@ fn a_day(delay: i64, every: i64, name: &str) -> (BTreeMap<usize, Vec<(&'static s
         }
         // Each sync app brings the other's claim as it was `delay` minutes ago.
         for (i, j) in [(0usize, 1usize), (1, 0)] {
-            let seen = copies[j].history.iter().rev().find(|(at, _)| *at <= m - delay).and_then(|(_, b)| b.clone());
-            let dst = claim_file(&copies[i].dir, ids[j]);
+            let seen = sides[j].history.iter().rev().find(|(at, _)| *at <= m - delay).and_then(|(_, b)| b.clone());
             if let Some(bytes) = seen {
+                let dst = claim_file(&sides[i].dir, ids[j]);
                 std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
                 std::fs::write(&dst, bytes).unwrap();
             }
         }
         let phone_runs = !(off..back).contains(&m);
+        let turn = |i: usize, sides: &mut [Side; 2], acts: &mut Acts, sort: bool| -> bool {
+            let side = &mut sides[i];
+            let marks = side.mark.map(|mark| BTreeMap::from([("home".to_string(), mark)])).unwrap_or_default();
+            let renewing = Renewing { sorted: marks, ..renewing(now, if i == 1 { now } else { 0 }, i == 0, &["home"]) };
+            let claims = renew(&side.dir, &KEY, ids[i], &renewing).unwrap();
+            // A step without a round fetches nothing.
+            if !sort {
+                return sorts_here(&claims, "home", ids[i], now);
+            }
+            let new: Vec<PathBuf> = (side.fetched..arrived.len()).map(|n| mail(n as u32 + 1, false)).collect();
+            side.fetched = arrived.len();
+            let inbox = kept(&(0..arrived.len()).map(|n| mail(n as u32 + 1, false)).collect::<Vec<_>>());
+            let d = decide(&Looked { claims: &claims, account: "home", device: ids[i], now, own: side.mark, inbox: &inbox, new: &new }, |f| t0 + arrived[Kept::of(f).unwrap().uid as usize - 1] * 60);
+            for file in &d.files {
+                let uid = Kept::of(file).unwrap().uid;
+                acts.tried.entry(uid).or_default().push((names[i], m));
+                acts.unmarked.entry(uid).or_default().push((names[i], m));
+                acts.marked.entry(uid).or_insert((names[i], m));
+            }
+            if let Some(mark) = d.mark {
+                side.mark = Some(side.mark.map_or(mark, |own| if own.0 == mark.0 { (own.0, own.1.max(mark.1)) } else { mark }));
+            }
+            d.sorts
+        };
         // The phone's step: every fifteen minutes while it runs; its round at its rhythm.
         if phone_runs && m % 15 == 0 {
-            let claims = renew(&copies[0].dir, &KEY, PHONE, &renewing(now, 0, true, &["home"])).unwrap();
-            if m - phone_mailed >= every || m == back {
+            let round = m - phone_mailed >= every || m == back;
+            if round {
                 phone_mailed = m;
-                sorting[0] = sorts_here(&claims, "home", PHONE, now);
-                let new: Vec<usize> = (fetched_to[0]..arrived.len()).collect();
-                fetched_to[0] = arrived.len();
-                act(0, &new, sorting[0], &mut lefts[0], &mut marked, m, now);
             }
+            // Killed between its fetch and its sort: fetched, nothing sorted, no mark raised.
+            let sorts = if round && m == killed {
+                let fetched = arrived.len();
+                sides[0].fetched = fetched;
+                true
+            } else {
+                turn(0, &mut sides, &mut acts, round)
+            };
+            sorting[0] = sorts;
         }
         if !phone_runs {
             sorting[0] = false;
         }
         // The desk's report, every five minutes.
         if m % 5 == 0 {
-            let claims = renew(&copies[1].dir, &KEY, DESK, &renewing(now, now, false, &["home"])).unwrap();
-            sorting[1] = sorts_here(&claims, "home", DESK, now);
-            let new: Vec<usize> = (fetched_to[1]..arrived.len()).collect();
-            fetched_to[1] = arrived.len();
-            act(1, &new, sorting[1], &mut lefts[1], &mut marked, m, now);
+            sorting[1] = turn(1, &mut sides, &mut acts, true);
         }
         if m >= 0 && sorting[0] && sorting[1] {
             both.push(m);
         }
-        for (i, copy) in copies.iter_mut().enumerate() {
-            copy.history.push((m, std::fs::read(claim_file(&copy.dir, ids[i])).ok()));
+        if m >= 0 && !sorting[0] && !sorting[1] {
+            gaps.push(m);
+        }
+        for (i, side) in sides.iter_mut().enumerate() {
+            side.history.push((m, std::fs::read(claim_file(&side.dir, ids[i])).ok()));
         }
     }
-    // The longest wait of a message before it was marked, among those marked.
-    let longest = marked.iter().map(|(n, by)| by[0].1 - arrived[*n]).max().unwrap_or(0);
-    // Each message arrived before the last hour is marked.
     for (n, at) in arrived.iter().enumerate().filter(|(_, at)| **at < 23 * 60) {
-        assert!(marked.contains_key(&n), "delay {delay}, every {every}: message {n} of minute {at} never sorted");
+        assert!(acts.marked.contains_key(&(n as u32 + 1)), "delay {delay}, every {every}: message {} of minute {at} never sorted", n + 1);
     }
     let _ = std::fs::remove_dir_all(&base);
-    (marked, both, longest)
-}
-
-/// A device's sort of what it fetched (`new`, messages by number): when it
-/// sorts, what it left before too, each marked first, the mark the
-/// server's: a message marked already is left alone; when it does not, kept.
-fn act(device: usize, new: &[usize], sorts: bool, left: &mut Left, marked: &mut BTreeMap<usize, Vec<(&'static str, i64)>>, m: i64, now: i64) {
-    let files: Vec<PathBuf> = new.iter().map(|n| PathBuf::from(n.to_string())).collect();
-    if !sorts {
-        left.keep("home", &files, now);
-        return;
-    }
-    let mut all = left.take("home", now);
-    all.extend(files);
-    for file in all {
-        let n: usize = file.to_string_lossy().parse().unwrap();
-        let by = marked.entry(n).or_default();
-        // The mark: set only by the first; another device finds it and leaves the message.
-        if by.is_empty() {
-            by.push((["phone", "desk"][device], m));
-        }
-    }
+    (acts, both, gaps)
 }
 
 /// A day of a phone and a desk, sync apps 1, 10 and 25 minutes late, the
-/// phone fetching every quarter of an hour by day and every hour at night:
-/// every message is sorted, by one device; both sort at once only while the
-/// phone comes back and its claim has not reached the desk yet, never
-/// longer than the sync's delay and the desk's report; the desk sorts the
-/// phone's mail only once the phone stopped renewing; a message waits for
-/// its sorting at most a round of the phone, or, the phone gone, the hour
-/// its claim lives, the sync's delay and the desk's report, what came since
-/// the phone's last round included (`Left`).
+/// phone fetching every quarter of an hour by day and every hour at night,
+/// a round killed between its fetch and its sort, the phone off two hours:
+/// - every message is sorted, its marked act by one device;
+/// - both devices sort at once only while the phone comes back and its claim
+///   has not reached the desk yet (the sync's delay and the desk's report);
+/// - a message is tried by two devices (the filters' mark deciding, the spam
+///   filter judging twice) only in that window, or when the phone sorted it
+///   after its last claim's write before it stopped (its mark said up to
+///   twenty minutes and a step late): never what the phone's said mark
+///   covers, the review's S2;
+/// - the desk sorts only around the phone's absence;
+/// - what the killed round fetched is sorted at the phone's next round.
 #[test]
 fn two_devices_never_sort_one_message_twice() {
     for delay in [1, 10, 25] {
         for every in [15, 60] {
-            let (marked, both, longest) = a_day(delay, every, &format!("day-{delay}-{every}"));
-            for (n, by) in &marked {
-                assert_eq!(by.len(), 1, "message {n}: {by:?}");
+            let (acts, both, _) = a_day(delay, every, &format!("day-{delay}-{every}"));
+            let hand_over = |m: i64| (720..=720 + delay + 5).contains(&m);
+            assert!(both.iter().all(|m| hand_over(*m)), "delay {delay}, every {every}: both sorted at {both:?}");
+            for (uid, tries) in &acts.tried {
+                if tries.len() > 1 {
+                    let (first, second) = (tries[0], tries[1]);
+                    let late_mark = first.0 == "phone" && second.0 == "desk" && first.1 >= 600 - (PHONE_RENEWED_EVERY / 60) - 15 - every;
+                    assert!(tries.len() == 2 && (tries.iter().any(|(_, m)| hand_over(*m)) || late_mark), "delay {delay}, every {every}: message {uid} tried {tries:?}");
+                }
             }
-            // Both sorting: only from the phone's return until its claim reached the desk.
-            assert!(both.iter().all(|m| (720..=720 + delay + 5).contains(m)), "delay {delay}, every {every}: both sorted at {both:?}");
-            // The desk sorted the phone's mail only around the phone's absence.
-            let by_desk: Vec<i64> = marked.values().filter(|by| by[0].0 == "desk").map(|by| by[0].1).collect();
+            let twice = acts.unmarked.values().filter(|v| v.len() > 1).count();
+            let by_desk: Vec<i64> = acts.marked.values().filter(|(who, _)| *who == "desk").map(|(_, m)| *m).collect();
             assert!(!by_desk.is_empty(), "the desk took over while the phone was off");
             assert!(by_desk.iter().all(|m| (600..=720 + delay + 5).contains(m)), "delay {delay}, every {every}: desk sorted at {by_desk:?}");
-            let bound = (PHONE_ALIVE / 60) + every + delay + 5;
-            assert!(longest <= bound, "delay {delay}, every {every}: a message waited {longest} minutes (bound {bound})");
-            eprintln!("sync {delay} min late, the phone's rounds every {every} min: {} messages, each sorted once; both sorting {} minute(s); the longest wait {longest} min", marked.len(), both.len());
+            // What the killed round fetched (minute 300) is sorted by the phone at its next round.
+            let killed: Vec<&(&str, i64)> = acts.marked.iter().filter(|(uid, _)| (**uid as i64 - 1) * 7 <= 300 && (**uid as i64 - 1) * 7 > 300 - every).map(|(_, by)| by).collect();
+            assert!(!killed.is_empty() && killed.iter().all(|(who, m)| *who == "phone" && *m > 300 && *m <= 300 + every), "delay {delay}, every {every}: {killed:?}");
+            eprintln!("sync {delay} min late, rounds every {every} min: {} messages, each acted on once under the mark; {twice} judged twice by the spam filter; both sorting {} minute(s)", acts.marked.len(), both.len());
         }
     }
 }
