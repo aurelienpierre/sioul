@@ -2075,6 +2075,7 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
     crate::devices::exported(outcome);
     // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
     let _ = legs_as_steps();
+    supplies_by_rules();
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
     crate::storage::tidy();
     if crate::alarms::health_written(outcome) {
@@ -2294,6 +2295,22 @@ pub(crate) fn legs_as_steps() -> bool {
     };
     sioul_core::anchors::say_steps_offered(offered);
     offered
+}
+
+/// Whether the supplies' compatibility path retires here (row 18 of the
+/// bindings audit, `supplies::compat_retired`): every other device that counts
+/// runs the rules' phase 5, when B.1 and B.2 moved into the engine. No sharing
+/// set up: alone, retired; a sharing whose folder is not here yet: not yet.
+/// Run by the sharing's own job after each exchange, as `legs_as_steps`; its
+/// answer kept for the window, `sioul` and `sioul mcp` (`supplies::say_engine_only`).
+pub(crate) fn supplies_by_rules() -> bool {
+    let retired = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), sioul_core::supplies::ENGINE_ONLY_PHASE),
+    };
+    sioul_core::supplies::say_engine_only(retired);
+    retired
 }
 
 /// Whether mail's filters may fold into the rules' list here: every other
