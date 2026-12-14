@@ -63,6 +63,15 @@ pub(super) fn schema(kind: &str) -> Value {
     })
 }
 
+/// The `fields` argument of a tool that writes a record Sioul keeps in its
+/// own files (`kind`: time, a routine, a reminder, a project, a calendar, a
+/// tie), whose whole record `reader` gives: as `schema`.
+pub(super) fn schema_read_by(kind: &str, reader: &str) -> Value {
+    let mut schema = schema(kind);
+    schema["description"] = json!(format!("Any field of the {kind}, as `fields` of {reader} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."));
+    schema
+}
+
 /// The `fields` given, an object; None when not given.
 pub(super) fn given(args: &Args) -> Result<Option<Map<String, Value>>, String> {
     match args.raw("fields") {
@@ -95,7 +104,7 @@ fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
 /// The fields given that differ from the record's (one given as it reads
 /// changes nothing), each one the table gives agents; a field it does not
 /// know, or one read only, refused, saying why.
-fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+pub(super) fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let fields = table::table(kind).unwrap_or_default();
     let mut out = Map::new();
     for (key, value) in given {
@@ -115,7 +124,7 @@ fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) 
 }
 
 /// A value read from a field, of the type its table says.
-fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<T, String> {
+pub(super) fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<T, String> {
     serde_json::from_value(value.clone()).map_err(|e| format!("“{key}”: {e}"))
 }
 
@@ -125,7 +134,7 @@ fn local(seconds: i64) -> String {
 }
 
 /// A field's value when the item says nothing of it, by its Rust type.
-fn default_of(shape: &str) -> Value {
+pub(super) fn default_of(shape: &str) -> Value {
     let shape = shape.replace(' ', "");
     if shape.starts_with("Option<") {
         Value::Null

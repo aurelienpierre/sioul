@@ -60,6 +60,8 @@ mod protocol;
 pub(crate) mod read;
 mod records;
 mod settings;
+// shared: every field of what the phones share, of notes and of sites (step 8 of the plan of 12 December 2026).
+mod shared;
 mod spam;
 mod tools;
 mod transport;
