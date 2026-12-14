@@ -3,8 +3,8 @@
 
 // Every object's card where you are (CardHost.qml, EventCard.qml,
 // NeedCard.qml; the unified agenda, part 3), on a stand-in for Sioul that
-// records what each card asks: which card a reference opens (a dose opens
-// none here: its day in Health); an appointment's card read from its file,
+// records what each card asks: which card a reference opens (a dose's its
+// own, DoseCard.qml, tested in tst_dosecard.qml); an appointment's card read from its file,
 // Edit offered where its writer allows it, the reason in its place where
 // nothing can change; Delete through its own writer; the card you came from
 // kept one level deep, Back going there and then closing; a meal's card and
@@ -610,7 +610,7 @@ Item {
             return host
         }
 
-        // Each reference opens its kind's card; a dose none here (its day in Health, where its medicine is named).
+        // Each reference opens its kind's card; a dose's by its day and the doses at its minute (tst_dosecard.qml).
         function test_a_reference_opens_its_kind_s_card() {
             const host = makeHost()
             compare(host.cardOf({ kind: "event" }), "event")
@@ -620,8 +620,11 @@ Item {
             compare(host.cardOf({ kind: "done", owner: "t1" }), "task")
             compare(host.cardOf({ kind: "meal" }), "need")
             compare(host.cardOf({ kind: "night" }), "need")
-            compare(host.cardOf({ kind: "dose" }), "")
-            verify(!host.show({ kind: "dose", srcKey: "lumiel@1" }), "no dose card")
+            compare(host.cardOf({ kind: "dose" }), "", "no day, no dose: nothing to show")
+            compare(host.cardOf({ kind: "dose", date: "2096-10-01", keys: ["lumiel@1", "iron@1"] }), "dose")
+            compare(host.cardOf({ kind: "dose", date: "2096-10-01", srcKey: "lumiel@1" }), "dose", "its one key")
+            compare(host.cardOf({ kind: "dose", date: "2096-10-01", keys: "[\"lumiel@1\"]" }), "dose", "its keys as a mark keeps them")
+            verify(!host.show({ kind: "dose", srcKey: "lumiel@1" }), "no day: no card")
             verify(!host.open)
         }
 
