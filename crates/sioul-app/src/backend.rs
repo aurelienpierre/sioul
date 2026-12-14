@@ -4351,6 +4351,9 @@ pub(crate) struct Shared {
     /// The last "I'm eating now" pressed here, for "Dinner instead" to put
     /// back the meal it started (`health::eat_now`): in memory only.
     pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
+    /// How the watchers' fetches went, and what they fetched while another
+    /// device sorted it, for the sorting of new mail (`sorting`): in memory only.
+    pub(crate) sorting: Mutex<crate::sorting::Here>,
     /// A sealing being prepared on the store's page (storesettings.rs): in memory only, none on the disk.
     pub(crate) store_sealing: Mutex<Option<sioul_sync::storekey::Prepared>>,
     /// A new recovery code shown on the store's page, kept only once said kept (storesettings.rs).
@@ -5695,6 +5698,8 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         statuses.insert(account.id.clone(), (line.clone(), problem));
     }
     want_password(shared, &account.id, result.as_ref().err());
+    // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
+    crate::sorting::fetched(&shared.sorting, &account.id, result.is_ok());
     if let Ok(report) = &result {
         if !report.new.is_empty() {
             learn(qt, shared, &account.id);
@@ -5812,22 +5817,25 @@ fn mail_unchanged(account: &str, root: &Path) -> bool {
 }
 
 /// After a fetch of `account` (`new`: its inbox's arrivals, maybe none), on a
-/// thread of its own (it reaches the server; this is the watcher's): what your
-/// own spam filter moves, as you chose, into the Junk folder; then your mail
-/// filters (docs/client.md, "Filters"), on the arrivals still unread and what
-/// waits for another look, never on what the spam filter reviews. What a filter
-/// could not act on is told as new mail, and why said in the status line; the
-/// Porch is read again when something moved.
+/// thread of its own (it reaches the server; this is the watcher's): its
+/// topics judged here; then, when this device sorts the account now (a
+/// phone sorts first: `sorting`), what your own spam filter moves, as you
+/// chose, into the Junk folder, and your mail filters (docs/client.md,
+/// "Filters"), on the arrivals still unread and what waits for another
+/// look, never on what the spam filter reviews. What a filter could not act
+/// on is told as new mail, and why said in the status line; the Porch is
+/// read again when something moved.
 fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: Vec<PathBuf>) {
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        let moved = crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);
         }
-        let filtered = crate::filters::after_fetch(&account, &new, false);
+        // The sorting on the server, the one the phone's background step runs too (`sorting`).
+        let sorted = crate::sorting::after_fetch(&shared.sorting, &account, &new, false, window.active);
+        let (moved, filtered) = (sorted.moved, sorted.filtered);
         if !filtered.problem.is_empty() {
             set_status(&qt, filtered.problem.clone());
         } else if !filtered.trashed.is_empty() {

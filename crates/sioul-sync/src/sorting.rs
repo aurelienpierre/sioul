@@ -117,6 +117,11 @@ pub struct Left {
 }
 
 impl Left {
+    /// Nothing kept yet.
+    pub const fn new() -> Left {
+        Left { by: BTreeMap::new() }
+    }
+
     /// `files` of `account`, fetched at `now` and left to the device that sorts it.
     pub fn keep(&mut self, account: &str, files: &[PathBuf], now: i64) {
         if files.is_empty() {

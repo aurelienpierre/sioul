@@ -1984,6 +1984,30 @@ fn keeper_renewed(part: &str, rule: sioul_sync::lease::Rule, active: i64, take: 
     }
 }
 
+/// This device's claim on the sorting of new mail renewed
+/// (`sioul_sync::sorting::renew`: written every ten minutes, or at once when
+/// it says something new), under the claims' lock, with every device's
+/// claims as they read then and this device's id. None with sharing off, its
+/// key not read, or the folder not written: this device sorts what it
+/// fetches, as before the lease (`sorting::sorts`).
+pub(crate) fn sorting_claims(renewing: &sioul_sync::sorting::Renewing) -> Option<(String, Vec<sioul_sync::lease::Claim>)> {
+    let _claiming = CLAIMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let here = share::Here::load(&state_dir());
+    let (folder, key) = sealed(attached(&here))?;
+    sioul_sync::sorting::renew(&folder, &key, &here.id, renewing).ok().map(|claims| (here.id, claims))
+}
+
+/// This device's claim on the sorting given back (`sioul_sync::sorting::close`):
+/// the others sort at once. Sharing off: nothing to give back.
+pub(crate) fn sorting_closed() {
+    let _claiming = CLAIMING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let here = share::Here::load(&state_dir());
+    let Some((folder, key)) = sealed(attached(&here)) else { return };
+    if let Err(e) = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second()) {
+        eprintln!("sioul: the sorting's claim not given back: {e}");
+    }
+}
+
 /// Each series' largest last number among every device's claim on `part`
 /// (`lease::claimed_series`); sharing off, none.
 pub(crate) fn claimed_series(part: &str) -> std::collections::BTreeMap<String, u64> {
@@ -2025,6 +2049,13 @@ pub(crate) fn news_fresh_for(part: &str) -> bool {
 /// Whether this device's claims are renewed now: always, but on a phone with Sioul put away.
 fn renews(phone: bool, away: bool) -> bool {
     !(phone && away)
+}
+
+/// Whether Sioul closing here gives the sorting of new mail back: on a
+/// computer, always; on a phone, only when its background steps are off
+/// (`background`), since they keep sorting with the window put away.
+fn gives_sorting_back(phone: bool, background: bool) -> bool {
+    !phone || !background
 }
 
 /// Who keeps a part, as the claims read now, without claiming it. Sharing off: this computer alone.
@@ -2198,6 +2229,11 @@ pub(crate) fn closing() {
                 // Invoices: the closed claim says each series' last number, an issue just before included.
                 let known = (part == crate::projects::INVOICES).then(|| sioul_core::invoice::series::Journal::load(&sioul_core::invoice::folder()).lasts());
                 let _ = sioul_sync::lease::close_with(&folder, &key, part, &here.id, jiff::Timestamp::now().as_second(), wrote, known);
+            }
+            // The sorting of new mail: given back by a computer quitting, and by a phone put away
+            // whose background steps are off; a phone's steps that run keep it (`sorting`).
+            if gives_sorting_back(cfg!(target_os = "android"), load_config().dnd.background) {
+                let _ = sioul_sync::sorting::close(&folder, &key, &here.id, jiff::Timestamp::now().as_second());
             }
         }
     }
@@ -4548,6 +4584,19 @@ mod tests {
     fn a_phone_put_away_renews_no_claim() {
         assert!(!renews(true, true));
         assert!(renews(true, false) && renews(false, true) && renews(false, false));
+    }
+
+    /// Sioul closing gives the sorting of new mail back on a computer, and on
+    /// a phone only when its background steps are off: they keep sorting
+    /// with the window put away.
+    #[test]
+    fn closing_gives_the_sorting_back_unless_a_phones_steps_run() {
+        assert!(gives_sorting_back(false, true) && gives_sorting_back(false, false), "a computer quitting");
+        assert!(!gives_sorting_back(true, true), "a phone put away, its steps running");
+        assert!(gives_sorting_back(true, false), "a phone put away, its steps off");
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/share.rs")).unwrap();
+        let closing = source.split("pub(crate) fn closing()").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(closing.contains("sioul_sync::sorting::close("), "Sioul closing gives the sorting back");
     }
 
     #[test]
