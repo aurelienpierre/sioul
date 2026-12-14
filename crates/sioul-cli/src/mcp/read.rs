@@ -152,7 +152,7 @@ impl Shield {
 /// A draft's title (its subject, often a reply's "Re: …") as an agent sees
 /// it: masked as a subject is (`mask::message`), a code in it hidden.
 pub(super) fn draft_title(s: &Session, title: &str) -> String {
-    mask::message(&sioul_core::words::Words::of(&s.config), title, "").0
+    mask::message_as(&sioul_core::words::Words::of(&s.config), title, "", mask::of(s)).0
 }
 
 /// A message's title and detail (its sender) as an agent sees them,
@@ -164,7 +164,7 @@ pub(super) fn mail_shown(s: &Session, shield: Option<&Shield>, key: &Path, subje
         return (s.tr.text("hostile-subject", None), String::new());
     }
     let excerpt = maildir::read_one(key).map(|card| card.excerpt).unwrap_or_default();
-    (mask::message(&sioul_core::words::Words::of(&s.config), subject, &excerpt).0, detail.to_string())
+    (mask::message_as(&sioul_core::words::Words::of(&s.config), subject, &excerpt, mask::of(s)).0, detail.to_string())
 }
 
 // What came, and mail.
@@ -206,7 +206,7 @@ pub fn porch(s: &Session, args: &Args) -> Result<Answer, String> {
         let with_reason = matches!(lane.key.as_str(), "screener" | "set-aside");
         let mut rows = Vec::new();
         for item in lane.items.iter().take(limit) {
-            let (subject, preview) = masked_item(&looked, item, by_key.get(&item.key).copied());
+            let (subject, preview) = masked_item(&looked, item, by_key.get(&item.key).copied(), mask::of(s));
             let reason = item.reasons.last().filter(|_| with_reason).map_or(String::new(), |r| format!(" ({r})"));
             let address = if item.address.is_empty() || item.hidden { String::new() } else { format!(" <{}>", item.address) };
             lines.push(format!("  · {}{address} ({}) · {subject} · {}{reason}", item.sender, item.trust, item.date));
@@ -239,12 +239,12 @@ pub(super) fn mail_consent(s: &Session) -> Consent {
 }
 
 /// A Porch item's subject and preview, masked; nothing of hostile mail, no preview of rude mail.
-fn masked_item(looked: &sioul_core::words::Words, item: &view::ItemView, judged: Option<&Triaged>) -> (String, String) {
+fn masked_item(looked: &sioul_core::words::Words, item: &view::ItemView, judged: Option<&Triaged>, m: mask::Mask) -> (String, String) {
     if item.hidden {
         return (item.subject.clone(), String::new());
     }
     let excerpt = judged.map_or(item.preview.as_str(), |t| t.card.excerpt.as_str());
-    let (subject, text) = mask::message(looked, &item.subject, excerpt);
+    let (subject, text) = mask::message_as(looked, &item.subject, excerpt, m);
     if item.preview.is_empty() {
         return (subject, String::new());
     }
@@ -314,7 +314,7 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     let kind = args.text("kind")?;
     match kind.as_deref() {
         None | Some("received" | "sent") => {}
-        Some("spam") if !s.config.mcp.spam => return Err(super::mailbox::SPAM_CLOSED.into()),
+        Some("spam") if !sioul_core::agents::Access::of(&s.config).reach("spam").reads() => return Err(super::mailbox::SPAM_CLOSED.into()),
         Some("spam") => {}
         Some(other) => return Err(format!("“kind” is received, sent or spam; not “{}”.", one_line(other))),
     }
@@ -342,7 +342,7 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
             return false;
         }
         let card = maildir::read_one(&m.path);
-        let (subject, excerpt) = mask::message(&looked, &m.subject, card.as_ref().map_or("", |c| c.excerpt.as_str()));
+        let (subject, excerpt) = mask::message_as(&looked, &m.subject, card.as_ref().map_or("", |c| c.excerpt.as_str()), mask::of(s));
         holds(&format!("{subject} {} {}", m.from, m.address), &words) || (in_text && holds(&format!("{subject} {excerpt}"), &words))
     };
     // Mail kept from agents is never searched: left out of the scope first
@@ -358,7 +358,7 @@ pub fn search_mail(s: &Session, args: &Args) -> Result<Answer, String> {
     let closed = kept_out.len();
     // Spam, while the spam tools are closed: left out by the mailbox's own rule,
     // whatever the kind, and counted over the scope, whatever the words.
-    let spam = if s.config.mcp.spam { std::collections::BTreeSet::new() } else { super::mailbox::spam_addresses(s) };
+    let spam = if sioul_core::agents::Access::of(&s.config).reach("spam").reads() { std::collections::BTreeSet::new() } else { super::mailbox::spam_addresses(s) };
     let (scope, spam_out): (Vec<(Option<&String>, String, &MailRef)>, Vec<(Option<&String>, String, &MailRef)>) = scope.into_iter().partition(|(_, uri, _)| !spam.contains(uri));
     let spam_left_out = spam_out.len();
     // Its kind, as its words: a filter on what is shown, never on what is counted.
@@ -530,7 +530,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     let encrypted = card.headers.first("Content-Type").is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("multipart/encrypted"));
     let body = if hostile || encrypted { String::new() } else { card.full_text().unwrap_or_default() };
     let (body, total) = head(&body);
-    let (subject, text) = if hostile { (s.tr.text("hostile-subject", None), String::new()) } else { mask::message(&sioul_core::words::Words::of(&s.config), &card.subject, &body) };
+    let (subject, text) = if hostile { (s.tr.text("hostile-subject", None), String::new()) } else { mask::message_as(&sioul_core::words::Words::of(&s.config), &card.subject, &body, mask::of(s)) };
     let text = given(&text, total);
     let address = card.from_address.clone().unwrap_or_default();
     let sender = if hostile {
@@ -1171,7 +1171,7 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
                 let theirs = whose_note(&whose_said, event.another_persons());
                 said.push(((if listed.all_day { 0 } else { 2 }, event.start), format!("  {when}  {gone}{summary}{place}{theirs}  <{uri}>")));
             }
-            let (_, notes) = mask::message(&words, "", &event.notes);
+            let (_, notes) = mask::message_as(&words, "", &event.notes, mask::of(s));
             events.push(json!({
                 "uri": uri, "uid": event.uid, "when": listed.when, "start": instant(event.start), "end": instant(event.end), "ongoing": listed.ongoing, "clock": event.clock, "summary": summary, "location": event.location,
                 "notes": notes, "calendar": event.calendar, "all_day": listed.all_day, "recurring": event.recurring, "cancelled": event.cancelled,
@@ -1275,7 +1275,9 @@ pub fn budgets(s: &Session, _args: &Args) -> Result<Answer, String> {
     // Each card's name with any whole account number in it said by its last
     // four, here and in every sentence and chart name made from it.
     for card in &mut ledger.bank_accounts {
-        card.title = sioul_core::bank::masked_name(&card.title);
+        if mask::of(s).numbers {
+            card.title = sioul_core::bank::masked_name(&card.title);
+        }
     }
     let open: std::collections::BTreeSet<&str> = ledger.budgets.iter().map(|b| b.id.as_str()).collect();
     let movements: Vec<sioul_core::movements::Movement> = books.movements.iter().filter(|m| m.place.budgets().iter().all(|b| open.contains(b)) && !kept_labels.contains(&m.label)).cloned().collect();
@@ -1285,7 +1287,7 @@ pub fn budgets(s: &Session, _args: &Args) -> Result<Answer, String> {
     let page = view::MoneyPage { ledger: &ledger, bank, movements: &movements, mail: &[], shown: sioul_core::areas::Area::ALL, own: false, books: None, imports: &[] };
     let mut shown = view::budgets_page(&page, &s.tr, today);
     for account in &mut shown.accounts {
-        account.title = mask::text(&account.title);
+        account.title = mask::text_as(&account.title, mask::of(s));
     }
     let mut lines = view::budgets_lines(&shown);
     // Each export's account and its last balance, by a name that is neither
@@ -1296,7 +1298,7 @@ pub fn budgets(s: &Session, _args: &Args) -> Result<Answer, String> {
         .iter()
         .filter(|a| a.balance.is_some())
         .map(|account| {
-            let name = mask::text(&sioul_core::accounts::export_name(&ledger, account, &s.tr));
+            let name = mask::text_as(&sioul_core::accounts::export_name(&ledger, account, &s.tr), mask::of(s));
             let balance = account.balance.map(|(date, amount)| s.say("bank-balance", &[("amount", s.tr.money(amount)), ("date", s.tr.day_in(date, today))])).unwrap_or_default();
             json!({ "name": name, "balance": balance })
         })
@@ -1361,7 +1363,7 @@ pub fn search_notes(s: &Session, args: &Args) -> Result<Answer, String> {
     // masks' own words ("hidden") find nothing the note does not say.
     let in_file = |note: &Note| {
         let text = notes::search_text(&root.join(&note.path))?;
-        holds(&format!("{} {} {} {text}", note.title, note.path, note.tags.join(" ")), &words).then(|| mask::text(&head(&text).0))
+        holds(&format!("{} {} {} {text}", note.title, note.path, note.tags.join(" ")), &words).then(|| mask::text_as(&head(&text).0, mask::of(s)))
     };
     let found = open.find(&query, notes::Kinds::All, in_text.then_some(&in_file as &dyn Fn(&Note) -> Option<String>));
     let mut lines = Vec::new();
@@ -1399,7 +1401,7 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     let text = match note.kind {
         NoteKind::Text => vault.file(&note.path).and_then(|f| crate::files::read_to_string(f).ok()).map(|t| {
             let (head, total) = head(&t);
-            given(&mask::text(&head), total)
+            given(&mask::text_as(&head, mask::of(s)), total)
         }),
         // A picture, a PDF, a sound: named, never read here.
         _ => None,
@@ -1410,7 +1412,7 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     } else {
         vec![format!("{} ({}, {})", one_line(&note.title), serde_json::to_value(note.kind).ok().and_then(|k| k.as_str().map(str::to_string)).unwrap_or_default(), one_line(&note.path))]
     };
-    let open: Vec<Value> = note.checkboxes.iter().filter(|c| !c.done).map(|c| json!({ "line": c.line, "text": mask::text(&c.text) })).collect();
+    let open: Vec<Value> = note.checkboxes.iter().filter(|c| !c.done).map(|c| json!({ "line": c.line, "text": mask::text_as(&c.text, mask::of(s)) })).collect();
     let related: Vec<Value> = related_rows(s, shield.as_ref(), &related);
     if !related.is_empty() || !open.is_empty() {
         lines.push(String::new());
@@ -1434,7 +1436,7 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         s.config.mcp.outside_projects,
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
-    consent.calls = s.config.mcp.texts;
+    consent.follow(&sioul_core::agents::Access::of(&s.config));
 
     let mut shown = Vec::new();
     let mut left_out = 0usize;
@@ -1583,7 +1585,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         s.config.mcp.outside_projects,
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
-    consent.calls = s.config.mcp.texts;
+    consent.follow(&sioul_core::agents::Access::of(&s.config));
     let rule = if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?
@@ -1703,7 +1705,7 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
             })
             .collect();
         if lines.is_empty() {
-            lines.push(if closed > 0 { "No project is open to agents: the person opens one on its page in Sioul.".to_string() } else { s.tr.text("project-none", None) });
+            lines.push(if closed > 0 { "No project is open to agents: the person opens one in Settings ▸ AI agents.".to_string() } else { s.tr.text("project-none", None) });
         }
         if closed > 0 && !rows.is_empty() {
             lines.push(format!("({closed} more {} closed to agents: left out on purpose, not named.)", if closed == 1 { "project is" } else { "projects are" }));

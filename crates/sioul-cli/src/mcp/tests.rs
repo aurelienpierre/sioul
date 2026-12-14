@@ -2947,11 +2947,11 @@ fn the_phone_messages_and_calls() {
     for query in ["Lune", "7314"] {
         assert_eq!(call(&mut server, "phone_messages", json!({ "query": query }))["structuredContent"]["total"], 0, "{query}");
     }
-    // The calls follow the texts' switch (decided 27 November 2026): off, neither listed nor called.
+    // The calls have their own switch (Settings ▸ AI agents, “Calls”), following the texts' row until set: off, neither listed nor called.
     let listed = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     assert!(!listed.iter().any(|t| t["name"] == "calls"));
     let refused = ask(&mut server, "tools/call", json!({ "name": "calls", "arguments": {} }));
-    assert!(refused["error"]["message"].as_str().unwrap().contains("texts and calls"), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("Settings ▸ AI agents, “Calls”"), "{refused}");
     let home = home();
     let open = home.root.join("config/sioul/calls-open.toml");
     write_config_with(&open, &std::fs::read_to_string(&home.config).unwrap(), "mcp.texts", "true");
@@ -2966,7 +2966,7 @@ fn the_phone_messages_and_calls() {
     assert_eq!(tied["structuredContent"]["kind"], "call", "{tied}");
     // Switch off: its address is followed nowhere, nor tied by an agent.
     let followed = call(&mut server, "links", json!({ "uri": address }));
-    assert!(followed["isError"] == true && text(&followed).contains("texts and calls"), "{followed}");
+    assert!(followed["isError"] == true && text(&followed).contains("Settings ▸ AI agents, “Calls”"), "{followed}");
     let tie = call(&mut server, "link", json!({ "from": "sioul:task/saturday", "to": address }));
     assert_eq!(tie["isError"], true, "{tie}");
     // The moment now, read-only and cheap: what now is for and what reaches the person.
@@ -2987,7 +2987,7 @@ fn texts_only_when_allowed_and_never_sent() {
     let listed = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     assert!(!listed.iter().any(|t| t["name"] == "texts" || t["name"] == "draft_text"));
     let refused = ask(&mut server, "tools/call", json!({ "name": "texts", "arguments": {} }));
-    assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] texts = true"), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("“Texts” is kept from agents") && refused["error"]["message"].as_str().unwrap().contains("Settings ▸ AI agents"), "{refused}");
     // Allowed.
     let path = home.root.join("config/sioul/texts-on.toml");
     let config = std::fs::read_to_string(&home.config).unwrap();
@@ -3978,7 +3978,7 @@ fn the_spam_tools_can_be_kept_from_agents() {
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).copied().collect::<Vec<_>>());
     let refused = ask(&mut server, "tools/call", json!({ "name": "spam_status", "arguments": {} }));
-    assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] spam = false"), "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("“Your spam filter” is kept from agents"), "{refused}");
     // On by default.
     assert!(ask(&mut self::server(), "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "spam_label"));
 }
@@ -5659,3 +5659,6 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
+
+// Settings ▸ AI agents through the agents' server: types, calls, protections, the handshake, and no tool that changes the page.
+mod agents_page;

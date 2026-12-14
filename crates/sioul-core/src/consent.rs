@@ -75,18 +75,26 @@ pub struct Consent {
     /// What is a person's kept from agents, by address (`keep_persons`): a
     /// closed person's papers and address, others' health papers.
     persons: BTreeSet<String>,
-    /// The calls and texts of the person's phones (`sioul:call/…`,
-    /// `sioul:text/…`, what rules read of texts): open to agents
-    /// only with the texts' switch (`[mcp] texts`, decided 27 November
-    /// 2026), as they tell whom the person speaks with, when and how long;
-    /// closed otherwise, ties to them left out and counted. A missed call's
-    /// task stays a task, as its project and the switch for things in no
-    /// project say.
+    /// The calls of the person's phones (`sioul:call/…`): open to agents
+    /// only with their switch (Settings ▸ AI agents, “Calls”,
+    /// `agents::Protection::Calls`; unsaid, the texts' row, as decided 27
+    /// November 2026), as they tell whom the person speaks with, when and
+    /// how long; closed otherwise, ties to them left out and counted. A
+    /// missed call's task stays a task, as its project and the switch for
+    /// things in no project say.
     pub calls: bool,
-    /// What a rule made of a call or a text (a task from a model, `how = "made"`):
-    /// kept from agents with the calls, since its tie tells of the call
-    /// (docs/rules.md, "Calls": a rule never makes calls reach agents).
-    made_of_calls: BTreeSet<String>,
+    /// The texts of the person's phones (`sioul:text/…`, what rules read of
+    /// texts): open to agents while their row is read at least
+    /// (Settings ▸ AI agents, “Texts”), closed otherwise.
+    pub texts: bool,
+    /// What a rule made of a call or a text (a task from a model, `how =
+    /// "made"`), with the kind it was made of: kept from agents with the
+    /// calls, or the texts, since its tie tells of them (docs/rules.md,
+    /// "Calls": a rule never makes calls reach agents).
+    made_of_calls: BTreeMap<String, Kind>,
+    /// The kinds of thing whose type the person keeps from agents
+    /// (Settings ▸ AI agents, a type's row off: `follow`).
+    kept_kinds: BTreeSet<Kind>,
 }
 
 /// The accounts whose mail is kept from agents whatever its projects, with
@@ -102,7 +110,17 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, made_of_calls: BTreeSet::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new() }
+    }
+
+    /// What Settings ▸ AI agents says now (`agents::Access`): the calls and
+    /// the texts by their switch and their row, and every kind of thing whose
+    /// type's row is off, kept from agents whatever its projects, counted and
+    /// never named, as what a closed project holds.
+    pub fn follow(&mut self, access: &crate::agents::Access) {
+        self.calls = access.opens(crate::agents::Protection::Calls);
+        self.texts = access.reach("texts").reads();
+        self.kept_kinds = access.kept_kinds().into_iter().collect();
     }
 
     /// Keeps the events of the agendas shared for their availability alone
@@ -391,8 +409,8 @@ impl Consent {
             let (made, mail) = match (links::kind_of(&edge.from), links::kind_of(&edge.to)) {
                 (_, Kind::Mail) => (&edge.from, &edge.to),
                 (Kind::Mail, _) => (&edge.to, &edge.from),
-                (_, Kind::Call | Kind::Text) => {
-                    consent.made_of_calls.insert(edge.from.clone());
+                (_, kind @ (Kind::Call | Kind::Text)) => {
+                    consent.made_of_calls.entry(edge.from.clone()).or_insert(kind);
                     continue;
                 }
                 _ => continue,
@@ -405,15 +423,24 @@ impl Consent {
         // What a rule made of a call, known from the task itself (its origin names the call),
         // and what a rule made of such a task, however far: kept with the calls even before the tie
         // arrives by the sharing (the task may come first, by its server).
-        let mut of_calls: BTreeSet<String> = loaded.tasks.iter().filter(|t| matches!(links::kind_of(t.origin.trim()), Kind::Call | Kind::Text)).map(|t| links::task_uri(&t.uid)).collect();
+        let mut of_calls: BTreeMap<String, Kind> = loaded
+            .tasks
+            .iter()
+            .filter_map(|t| {
+                let kind = links::kind_of(t.origin.trim());
+                matches!(kind, Kind::Call | Kind::Text).then(|| (links::task_uri(&t.uid), kind))
+            })
+            .collect();
         loop {
-            let more: Vec<String> = loaded.tasks.iter().filter(|t| of_calls.contains(t.origin.trim()) && !of_calls.contains(&links::task_uri(&t.uid))).map(|t| links::task_uri(&t.uid)).collect();
+            let more: Vec<(String, Kind)> = loaded.tasks.iter().filter(|t| !of_calls.contains_key(&links::task_uri(&t.uid))).filter_map(|t| of_calls.get(t.origin.trim()).map(|kind| (links::task_uri(&t.uid), *kind))).collect();
             if more.is_empty() {
                 break;
             }
             of_calls.extend(more);
         }
-        consent.made_of_calls.extend(of_calls);
+        for (made, kind) in of_calls {
+            consent.made_of_calls.entry(made).or_insert(kind);
+        }
         // A contact the project is for: its address, or its name or organisation.
         for project in &loaded.projects {
             let Some(client) = project.client.as_deref().map(str::trim).filter(|c| !c.is_empty()) else { continue };
@@ -528,7 +555,17 @@ impl Consent {
         if links::kind_of(uri.trim()) == Kind::Mail && self.kept_by_account(Some(uri), None) {
             return false;
         }
-        if (matches!(links::kind_of(uri.trim()), Kind::Call | Kind::Text) || self.made_of_calls.contains(uri.trim())) && !self.calls {
+        let kind = links::kind_of(uri.trim());
+        // A type the person keeps from agents (its row off on Settings ▸ AI agents).
+        if self.kept_kinds.contains(&kind) {
+            return false;
+        }
+        // The calls, and the texts, each by its own switch, with what a rule made of them.
+        let open = |kind: Kind| if kind == Kind::Text { self.texts } else { self.calls };
+        if matches!(kind, Kind::Call | Kind::Text) && !open(kind) {
+            return false;
+        }
+        if self.made_of_calls.get(uri.trim()).is_some_and(|made_of| !open(*made_of)) {
             return false;
         }
         if self.private.contains(uri.trim()) || self.persons.contains(uri.trim()) {
@@ -700,8 +737,41 @@ mod tests {
         let mut consent = Consent::of(&loaded, true, None);
         assert!(!consent.allows(&links::task_uri("t-call")) && !consent.allows(&links::task_uri("t-next")), "no tie needed: the task says it");
         assert!(consent.allows(&links::task_uri("t-other")));
+        consent.texts = true;
+        assert!(!consent.allows(&links::task_uri("t-call")), "the texts open, the calls kept: what was made of a call stays kept");
         consent.calls = true;
         assert!(consent.allows(&links::task_uri("t-call")) && consent.allows(&links::task_uri("t-next")));
+    }
+
+    /// Settings ▸ AI agents, through `follow`: the calls and the texts each
+    /// by their own switch, with what a rule made of each; a type's row off
+    /// keeps every thing of its kind, whatever its projects; the defaults
+    /// keep the texts and the calls as before, and nothing else.
+    #[test]
+    fn the_agents_page_keeps_what_it_says() {
+        let tasks = vec![
+            Task { uid: "t-call".into(), title: "Note: Call from Noa".into(), origin: "sioul:call/phone-1:1793000000000-in".into(), ..Task::default() },
+            Task { uid: "t-text".into(), title: "Reply to Noa".into(), origin: "sioul:text/phone-1:1793000000000-in".into(), ..Task::default() },
+            Task { uid: "t-plain".into(), title: "Water the plants".into(), ..Task::default() },
+        ];
+        let loaded = Loaded { tasks, ..Loaded::default() };
+        let mcp = |text: &str| toml::from_str::<crate::config::Config>(text).unwrap().mcp;
+        let page = |text: &str| crate::agents::Access::in_settings(&mcp(text), None, None);
+        let mut consent = Consent::of(&loaded, true, None);
+        consent.follow(&page(""));
+        let call = "sioul:call/phone-1:1793000000000-in";
+        let text = "sioul:text/phone-1:1793000000000-in";
+        assert!(!consent.allows(call) && !consent.allows(text) && !consent.allows(&links::task_uri("t-call")) && !consent.allows(&links::task_uri("t-text")));
+        assert!(consent.allows(&links::task_uri("t-plain")) && consent.allows("sioul:note/plain.md"), "nothing else kept");
+        // The texts read, the calls kept: each by its own.
+        consent.follow(&page("[mcp]\ncalls = false\n[mcp.reach]\ntexts = \"read\"\n"));
+        assert!(consent.allows(text) && consent.allows(&links::task_uri("t-text")) && !consent.allows(call) && !consent.allows(&links::task_uri("t-call")));
+        // The calls open, the texts kept.
+        consent.follow(&page("[mcp]\ncalls = true\n"));
+        assert!(consent.allows(call) && consent.allows(&links::task_uri("t-call")) && !consent.allows(text));
+        // A type's row off: its things kept, whatever their projects; another type's stay.
+        consent.follow(&page("[mcp.reach]\ntasks = \"off\"\nnotes = \"read\"\n"));
+        assert!(!consent.allows(&links::task_uri("t-plain")) && consent.allows("sioul:note/plain.md"));
     }
 
     /// The pharmacy and renewal errands are health, whatever their projects:

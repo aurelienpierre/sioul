@@ -543,7 +543,7 @@ pub(super) fn masked_notes(s: &Session, notes: &str) -> String {
     if notes.trim().is_empty() {
         return notes.to_string();
     }
-    mask::message(&sioul_core::words::Words::of(&s.config), "", notes).1
+    mask::message_as(&sioul_core::words::Words::of(&s.config), "", notes, mask::of(s)).1
 }
 
 fn checklist_json(notes: &str) -> Value {

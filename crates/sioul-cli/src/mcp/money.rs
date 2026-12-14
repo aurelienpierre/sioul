@@ -76,15 +76,15 @@ pub(super) fn shown_addresses(s: &Session) -> BTreeSet<String> {
 }
 
 /// A movement's words and data, masked (account and card numbers).
-fn shown(lines: Vec<String>) -> Vec<String> {
-    lines.iter().map(|l| mask::text(l)).collect()
+fn shown(lines: Vec<String>, m: mask::Mask) -> Vec<String> {
+    lines.iter().map(|l| mask::text_as(l, m)).collect()
 }
 
 /// A movement's data as an agent gets it: masked as text is, its account's
 /// id too when a card named after its number gave it one (`bank::masked_name`).
-fn movement_data(ledger: &sioul_core::budget::Ledger, m: &Movement) -> Value {
-    let mut data = mask::json(moneylist::data(ledger, m));
-    if let Some(account) = data["account"].as_str().map(sioul_core::bank::masked_name) {
+fn movement_data(ledger: &sioul_core::budget::Ledger, m: &Movement, masked: mask::Mask) -> Value {
+    let mut data = mask::json_as(moneylist::data(ledger, m), masked);
+    if let Some(account) = data["account"].as_str().filter(|_| masked.numbers).map(sioul_core::bank::masked_name) {
         data["account"] = Value::String(account);
     }
     data
@@ -164,7 +164,7 @@ pub fn movements(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(moneylist::total_words(&s.tr, total));
     }
     for m in &page.movements {
-        let mut row = shown(moneylist::row_words(&s.tr, &o.books.ledger, m, today));
+        let mut row = shown(moneylist::row_words(&s.tr, &o.books.ledger, m, today), mask::of(s));
         row[0] = format!("{} ({})", row[0], m.address());
         lines.extend(row.into_iter().enumerate().map(|(i, l)| if i == 0 { l } else { format!("  {l}") }));
     }
@@ -175,7 +175,7 @@ pub fn movements(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(s.say("movements-more", &[("page", (page.page + 2).to_string())]));
     }
     lines.extend(access::left_out(kept));
-    let rows: Vec<Value> = page.movements.iter().map(|m| movement_data(&o.books.ledger, m)).collect();
+    let rows: Vec<Value> = page.movements.iter().map(|m| movement_data(&o.books.ledger, m, mask::of(s))).collect();
     let total = page.total.map(|t| json!({ "gross": t.gross.cents() as f64 / 100.0, "net": t.net.cents() as f64 / 100.0 }));
     Ok(Answer { text: lines.join("\n"), data: json!({ "movements": rows, "page": page.page + 1, "more": page.more, "total": total, "kept_from_agents": kept }) })
 }
@@ -184,8 +184,8 @@ pub fn get_movement(s: &Session, args: &Args) -> Result<Answer, String> {
     let o = opened(s)?;
     let m = o.find(&args.needed("movement")?)?;
     let today = sioul_core::zone::now().date();
-    let lines = shown(moneylist::detail_words(&s.tr, &o.books.ledger, m, today));
-    Ok(Answer { text: lines.join("\n"), data: movement_data(&o.books.ledger, m) })
+    let lines = shown(moneylist::detail_words(&s.tr, &o.books.ledger, m, today), mask::of(s));
+    Ok(Answer { text: lines.join("\n"), data: movement_data(&o.books.ledger, m, mask::of(s)) })
 }
 
 pub fn add_movement(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -332,7 +332,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         .into_iter()
         .map(|r| {
             let excerpt = sioul_core::maildir::read_one(&r.path).map(|card| card.excerpt).unwrap_or_default();
-            let subject = mask::message(&looked, &r.subject, &excerpt).0;
+            let subject = mask::message_as(&looked, &r.subject, &excerpt, mask::of(s)).0;
             sioul_core::moneyindex::MailRow { subject, ..r }
         })
         // Words with digits must be found in what is shown: an amount, a reference, never a hidden code.
@@ -344,7 +344,7 @@ pub fn money_mail(s: &Session, args: &Args) -> Result<Answer, String> {
         .collect();
     let mut lines: Vec<String> = Vec::new();
     for row in &rows {
-        let words = shown(sioul_core::moneyindex::row_words(&s.tr, &o.books.ledger, row));
+        let words = shown(sioul_core::moneyindex::row_words(&s.tr, &o.books.ledger, row), mask::of(s));
         lines.push(format!("{} ({})", words[0], row.key));
         lines.extend(words[1..].iter().map(|l| format!("  {l}")));
     }

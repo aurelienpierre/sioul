@@ -94,7 +94,7 @@ pub fn phone_messages(s: &Session, args: &Args) -> Result<Answer, String> {
     let looked = sioul_core::words::Words::of(&s.config);
     let words: Vec<String> = query.split_whitespace().map(folded).collect();
     // The words as the agent is shown them, masked: a code is not found by its digits.
-    let shown_text = |l: &phonemsgs::Line| if l.code || l.withheld { String::new() } else { mask::message(&looked, "", &l.text).1 };
+    let shown_text = |l: &phonemsgs::Line| if l.code || l.withheld { String::new() } else { mask::message_as(&looked, "", &l.text, mask::of(s)).1 };
     let mut found: Vec<&phonemsgs::Line> = open
         .into_iter()
         .filter(|l| {
@@ -217,18 +217,13 @@ pub fn calls(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text, data: json!({ "calls": out, "total": open.len(), "kept_from_agents": closed }) })
 }
 
-// Texts (docs/texts.md): read, searched, and drafted, behind `[mcp] texts`.
-
-/// The tools that read or draft texts, which `[mcp] texts` keeps from agents unless it is true.
-pub const TEXTS: [&str; 3] = ["texts", "search_texts", "draft_text"];
-
-/// The tools behind the texts' switch: the texts' and the calls' (decided 27
-/// November 2026; `Consent::calls` keeps the calls' addresses from `links`,
-/// `link` and `find` the same way).
-pub const BEHIND_TEXTS: [&str; 4] = ["texts", "search_texts", "draft_text", "calls"];
+// Texts (docs/texts.md): read, searched, and drafted, behind their row of
+// Settings ▸ AI agents (`reach`); the calls behind their own switch
+// (`Consent::calls` keeps the calls' addresses from `links`, `link` and `find`
+// the same way).
 
 /// What opens the texts sealed at rest on this computer: the sharing key,
-/// read from the keyring now, while `[mcp] texts` is true, and only for this.
+/// read from the keyring now, while the texts' row is read, and only for this.
 /// It never reaches the agent. Tests use a key of their own, never a keyring.
 fn sealer() -> Result<sioul_sync::textseal::TextSeal, String> {
     #[cfg(test)]
@@ -284,7 +279,7 @@ impl Shelf {
         let consent = access::of(s, &loaded);
         let kept_people = Kept::of(s, &loaded, &consent);
         let looked = sioul_core::words::Words::of(&s.config);
-        let masked = |body: &str| if body.is_empty() { String::new() } else { mask::message(&looked, "", body).1 };
+        let masked = |body: &str| if body.is_empty() { String::new() } else { mask::message_as(&looked, "", body, mask::of(s)).1 };
         let region = sioul_core::reach::region(&s.config);
         let all = texts::one_each(texts::read_logs(&root, seal), region);
         let any = !all.is_empty();

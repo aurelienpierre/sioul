@@ -19,7 +19,7 @@
 //!   messages, calls) and `records` (papers, contracts, letters, time,
 //!   invoices, reminders, the moment now) read the rest, read-only.
 //! - `spam`: the spam filter's tools (computers only), on `sioul spam`'s
-//!   own reports; `[mcp] spam = false` keeps them from agents.
+//!   own reports; the spam filter's row of Settings ▸ AI agents keeps them from agents.
 //! - `settings`: the settings an agent changes beyond one value of
 //!   config.toml (the hours, an agenda's own settings, the devices), each
 //!   through the writer the window's own control uses, said with Undo.
@@ -57,6 +57,8 @@ pub(crate) mod mask;
 mod phone;
 mod profile;
 mod protocol;
+// reach: what opens each tool, as Settings ▸ AI agents says it (`sioul_core::agents`).
+mod reach;
 pub(crate) mod read;
 mod records;
 mod settings;

@@ -92,7 +92,7 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let projects = s.config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok());
     let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
-    consent.calls = s.config.mcp.texts;
+    consent.follow(&sioul_core::agents::Access::of(&s.config));
     let existing = Rules::load(&path).map_err(|e| format!("The rules cannot be read: {e}"))?;
     // A stored rule an agent may reach; one kept from it, or unknown here, answers as none.
     let stored = |id: &str| existing.get(id).filter(|rule| access::rule_open(rule, &consent)).cloned().ok_or_else(|| format!("Sioul has no rule “{}”.", one_line(id)));
@@ -1042,7 +1042,7 @@ fn recipient(entry: &str) -> Result<String, String> {
 fn draft_saved(s: &Session, draft: &Draft, excerpt: &str) -> Result<Answer, String> {
     draft.save()?;
     let uri = links::draft_uri(&draft.id);
-    let subject = super::mask::message(&sioul_core::words::Words::of(&s.config), &draft.subject, excerpt).0;
+    let subject = super::mask::message_as(&sioul_core::words::Words::of(&s.config), &draft.subject, excerpt, super::mask::of(s)).0;
     let text = format!(
         "{}\nTo: {}\nSubject: {}\n<{uri}>\n(Not sent: the person reads it in Sioul's window and sends it themselves.)",
         s.tr.text("compose-kept", None),
