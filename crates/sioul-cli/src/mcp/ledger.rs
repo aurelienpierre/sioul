@@ -467,12 +467,12 @@ pub fn update_money_record(s: &Session, args: &Args) -> Result<Answer, String> {
     let o = opened(s)?;
     let at = o.find(&kind, &key)?;
     let bank = bank_of(s);
-    let record = record(&o, &kind, at, &bank);
-    let changed = fields::changed(&kind, &record, &given)?;
+    let was = record(&o, &kind, at, &bank);
+    let changed = fields::changed(&kind, &was, &given)?;
     if changed.is_empty() {
-        return Ok(Answer { text: "Nothing changed: every field given reads so already.".into(), data: json!({ "kind": kind, "id": key, "changed": false, "fields": record }) });
+        return Ok(Answer { text: "Nothing changed: every field given reads so already.".into(), data: json!({ "kind": kind, "id": key, "changed": false, "fields": was }) });
     }
-    let merged = match table::merged(&Value::Object(record.clone()), &Value::Object(changed.clone())) {
+    let merged = match table::merged(&Value::Object(was.clone()), &Value::Object(changed.clone())) {
         Value::Object(map) => map,
         _ => Map::new(),
     };

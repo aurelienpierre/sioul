@@ -363,7 +363,6 @@ const ACCOUNT_FACTS: &[Fact] = &[
 ];
 
 const ISSUED: &str = "Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act.";
-const ON_A_DRAFT: &str = "On a draft, through the editor's own change (invoice::edit::save), merged into the draft as it is now";
 
 const INVOICE_FORM: &[FormRule] = &[
     ("format", ReadOnly, "Sioul's own format of the record, written with it.", ""),

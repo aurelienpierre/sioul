@@ -308,7 +308,7 @@ fn device() -> String {
 pub fn invoice_paid(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &Loaded::read(&s.config));
     let name = args.needed("invoice")?;
-    let (i, all) = found(s, &consent, &name)?;
+    let (i, _) = found(s, &consent, &name)?;
     if i.number.is_empty() {
         return Err(format!("Draft {} is not issued: nothing is paid on a draft. The person issues it from Sioul.", i.draft));
     }

@@ -63,7 +63,7 @@ fn pattern(path: &str) -> Vec<String> {
             continue;
         }
         let name = part.trim_end_matches("[]");
-        out.push(name.to_string());
+        out.push(if name == "<key>" { "*".to_string() } else { name.to_string() });
         for _ in 0..(part.len() - name.len()) / 2 {
             out.push("*".to_string());
         }
