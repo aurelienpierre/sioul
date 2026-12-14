@@ -5835,20 +5835,21 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
             crate::mail::show_mail(&qt, &shared);
         }
         let filtered = crate::filters::after_fetch(&account, &new, false);
-        if !filtered.problem.is_empty() && filtered.budget_fold.is_none() {
-            set_status(&qt, filtered.problem.clone());
-        } else if !filtered.trashed.is_empty() || filtered.budget_fold.is_some() {
-            // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
-            // The budgets' mail rules made rules: Undo puts them back in the budgets' file, kept there.
-            let (trashed, account, fold) = (filtered.trashed.clone(), account.clone(), filtered.budget_fold.clone());
-            let line = [filtered.problem.as_str(), filtered.said.as_str()].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
-            crate::mail::offer_back(&qt, &shared, line, move |_, _| {
-                let untrashed = if trashed.is_empty() { String::new() } else { crate::filters::untrash(&account, &trashed) };
-                let unfolded = fold.as_ref().map(crate::ledger::unfold_mail_rules).unwrap_or_default();
-                [untrashed, unfolded].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ")
-            });
-        } else if !filtered.said.is_empty() {
-            set_status(&qt, filtered.said.clone());
+        // Each act its own line and its own Undo (`filters::told`).
+        for told in crate::filters::told(&filtered) {
+            match told {
+                crate::filters::Told::Say(line) => set_status(&qt, line),
+                // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
+                crate::filters::Told::UndoTrash(line) => {
+                    let (trashed, account) = (filtered.trashed.clone(), account.clone());
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::filters::untrash(&account, &trashed));
+                }
+                // The budgets' mail rules made rules: Undo puts them back in the budgets' file, kept there.
+                crate::filters::Told::UndoFold(line) => {
+                    let Some(fold) = filtered.budget_fold.clone() else { continue };
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::ledger::unfold_mail_rules(&fold));
+                }
+            }
         }
         crate::mailnote::unfiltered_in_window(window, &account.id, &filtered.tell);
         if moved + filtered.acted > 0 {
