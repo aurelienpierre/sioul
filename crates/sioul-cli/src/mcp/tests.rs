@@ -619,14 +619,15 @@ pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 23] = [
+    const TOOLS: [&str; 28] = [
         "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
+        "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
     let mut unlocked = Vec::new();
-    for file in [src.join("tests.rs"), src.join("tests/fields.rs")] {
+    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_shared.rs")] {
         let text = std::fs::read_to_string(&file).unwrap();
         for test in text.split("#[test]\n").skip(1) {
             let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
@@ -889,8 +890,12 @@ fn the_agents_texts_say_this_computer() {
 }
 
 const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
-/// The bookmarks', read-only, listed after the general ones.
-const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
+/// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
+const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
+const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
+/// Every field of what the phones share, of notes and of sites (step 8), listed last; those behind the texts' and the calls' gates are not listed here, where both are closed.
+const SHARED: &[&str] = &["update_phone_message", "update_note", "sites", "add_site", "update_site"];
+const SHARED_WRITING: &[&str] = &["update_phone_message", "update_note", "add_site", "update_site"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
 const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
 const SPAM_WRITING: &[&str] = &["spam_label", "spam_fetch", "spam_train"];
@@ -900,7 +905,7 @@ fn the_tools_listed() {
     let mut server = server();
     let tools = ask(&mut server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(SPAM).copied().collect::<Vec<_>>());
+    assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).chain(SPAM).chain(SHARED).copied().collect::<Vec<_>>());
     for tool in &tools {
         let name = tool["name"].as_str().unwrap();
         let description = tool["description"].as_str().unwrap();
@@ -912,7 +917,7 @@ fn the_tools_listed() {
         let hints = &tool["annotations"];
         // Only the corpus's download, and a message read or answered that is not on this device, reach beyond this computer: your mail servers, read-only.
         assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply"))), "{name}");
-        let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name);
+        let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
         if writes {
@@ -2265,6 +2270,15 @@ fn health_never_reaches_an_agent() {
         ("texts", json!({}), Answers),
         ("search_texts", json!({ "query": "Ferngale" }), Answers),
         ("draft_text", json!({ "to": "not a number", "body": "Hello." }), Refused),
+        // Every field (step 8 of the plan of 12 December 2026): asked of nothing that is there, refused; a note kept from agents, kept.
+        ("update_text", json!({ "text": "sioul:text/none-such", "fields": { "read": true } }), Refused),
+        ("update_text_draft", json!({ "draft": "none-such", "fields": { "body": "Hello." } }), Refused),
+        ("update_call", json!({ "call": "sioul:call/none-such", "fields": { "mark": "done" } }), Refused),
+        ("update_phone_message", json!({ "message": "none-such", "fields": { "mark": "done" } }), Refused),
+        ("update_note", json!({ "note": "notes/errand-note.md", "fields": { "body": "Other words." } }), Kept),
+        ("sites", json!({}), Answers),
+        ("add_site", json!({ "name": "Nowhere", "url": "http://nowhere.example" }), Refused),
+        ("update_site", json!({ "site": "sioul:site/none-such", "fields": { "muted": true } }), Refused),
         ("papers", json!({}), Answers),
         ("persons", json!({}), Answers),
         ("profile", json!({}), Answers),
@@ -2331,6 +2345,9 @@ fn health_never_reaches_an_agent() {
         ("bookmarks", json!({}), Refused),
         ("read_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa" }), Refused),
         ("search_bookmarks", json!({ "words": "Ferngale" }), Refused),
+        ("add_bookmark", json!({ "address": "https://example.org/page" }), Refused),
+        ("update_bookmark", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa", "fields": { "note": "x" } }), Refused),
+        ("update_capture", json!({ "bookmark": "sioul:bookmark/aaaaaaaaaaaaaaaa", "capture": "last", "fields": { "keep": true } }), Refused),
         // Sioul's own documentation: never the person's data.
         ("docs", json!({}), Answers),
         ("docs", json!({ "search": "health" }), Answers),
@@ -5659,3 +5676,5 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
+// The same for what the phones share, the notes, the sites and the devices (step 8 of the plan of 12 December 2026).
+mod fields_shared;

@@ -57,7 +57,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 - **Ties**: `link` is said in the window with Undo; `unlink` undoes a tie wherever it is written (a task's or an event's line, a note's front matter, `links.toml`), as the window's Unlink does, said with Undo. A tie written in a meeting with others stays there, said; a step, a wait or a guest is changed where it is.
 - **Adding** a task or an event is said in the window with Undo too.
 
-**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task and a sample event with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: contacts and persons; time, routines, reminders, projects and calendars; papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
+**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task and a sample event with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: contacts and persons; time, routines, reminders, projects and calendars; papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
 
 #### A task's fields
 
@@ -215,7 +215,7 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `now` | What now is for and until when (work, admin, leisure, a meal, sleep, the pause, Free time), do-not-disturb (why, until when), and what reaches you now, row by row of the matrix (docs/attention.md). Cheap; an agent uses it to respect your hours. |
 
 ### Texts and calls
-Your texts (SMS and MMS, [texts.md](texts.md)) and your phones' calls, **off unless you turn them on**: `[mcp] texts = true`, the switch "Texts and calls" in Settings ▸ AI agents. Texts carry other people's words, often more private than mail; calls say whom you speak with, when and how long. Off, the three texts tools and `calls` are neither listed nor called (`tools::is_texts`, `phone::BEHIND_TEXTS`), and a call's address is followed by no tool: `links` and `link` refuse it, and the ties to calls are left out of every chain and counted (`Consent::calls`, decided 27 November 2026). The Porch's missed calls still reach agents as the tasks the call-back rules make of them, under those tasks' own consent; an older configuration keeps its `texts` value, so calls open where texts were open. A text in two phones' logs, as after a restore onto a new phone, is given once, by the rule the Texts page follows ([texts.md](texts.md), "Each text once, across phones").
+Your texts (SMS and MMS, [texts.md](texts.md)) and your phones' calls, **off unless you turn them on**: `[mcp] texts = true`, the switch "Texts and calls" in Settings ▸ AI agents. Texts carry other people's words, often more private than mail; calls say whom you speak with, when and how long. Off, the texts' tools (`texts`, `search_texts`, `draft_text`, `update_text`, `update_text_draft`) are neither listed nor called (`tools::is_texts`, `phone::BEHIND_TEXTS`), and a text's address is followed by no tool (`Consent::texts`). The calls have a gate of their own since 14 December 2026 (`access::calls_open`, `tools::is_calls`, `phone::BEHIND_CALLS`: `calls`, `update_call`), which follows the texts' switch until it has its own: closed, a call's address is followed by no tool, `links` and `link` refuse it, and the ties to calls are left out of every chain and counted (`Consent::calls`, decided 27 November 2026). The Porch's missed calls still reach agents as the tasks the call-back rules make of them, under those tasks' own consent; an older configuration keeps its `texts` value, so calls open where texts were open. A text in two phones' logs, as after a restore onto a new phone, is given once, by the rule the Texts page follows ([texts.md](texts.md), "Each text once, across phones").
 
 | Tool | Reads | Changes |
 |---|---|---|
@@ -288,6 +288,221 @@ Knowledge about the world the person keeps ([bookmarks.md](bookmarks.md)): web p
 | `search_bookmarks` | Bookmarks whose title, address, note, file text or last open capture hold every word, each with the page and the line; 30 at most. |
 
 **No switch** (the decision of 3 December 2026): agents read every bookmark and its captures, the public web, whatever `[mcp]` says of projects. **The one exception**: a capture made after a sign-in (its page on the domain of a pinned site) is kept until the person opens it on its card, and the person may close any other capture there (Sioul knows a sign-in only by a pinned site's domain); lists count closed captures, never name them, and one asked for is refused. **The store's door alone**: bookmarks live in the sealed store, opened from the keyring as every command opens it; a locked keyring or a missing key is a plain refusal from every bookmark tool ("Sioul waits for your keyring to open…"), nothing else given; a passphrase is never asked through MCP. A page's text, a note and a file's text come between two marked lines, masked as a message is; never an archive, a DOM or a cookie.
+
+### What the phones share, notes, bookmarks, sites and devices: every field
+
+Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`, `shared_rules`), each read from its structs when Sioul is built (`SHARED_RECORDS` in `crates/sioul-core/build.rs`), and the tools that read and write them (`crates/sioul-cli/src/mcp/shared.rs`, `phone.rs`, `bookmarks.rs`, `settings.rs`).
+
+- **A text, a call, a phone's message are the phone's records.** `texts` gives each message of a conversation its whole record in `fields` (the provider's row and its columns, masked as its words are; its address `sioul:text/<fingerprint>`, made before the words are masked; its conversation), and the drafts an agent left (`drafts`); `calls` and `phone_messages` give each item its `fields`. What Sioul keeps of them is written: a text's conversation read up to it or archived (`update_text`, the Texts page's own sealed marks, `texts::write_mark`), the Porch's word on a text, a call or a message (`update_text`, `update_call`, `update_phone_message`: `notices::say`, and the older Seen log beside for a call or a message, `notices::say_seen`), a draft's number and words (`update_text_draft`, `textdraft`; never sent). Nothing sends a text. A text deleted in Sioul (its conversation's hidden mark) no longer reaches agents, as in the window.
+- **The calls' own gate.** The calls' tools (`phone::BEHIND_CALLS`: `calls`, `update_call`) and their addresses (`Consent::calls`) follow `access::calls_open`, the texts' (`phone::BEHIND_TEXTS`, `Consent::texts`) `access::texts_open`. Both read `[mcp] texts` until the calls get a switch of their own in Settings ▸ AI agents; a thing a rule made of a call follows the calls', of a text the texts'.
+- **A note** (`read_note`'s `fields`, `update_note`): its front matter key by key (`notes::with_front`: a key's lines replaced where they were, the other keys and their comments kept), its body after the front matter (`notes::with_body`, the front matter byte for byte), both under the notes' lock, refused when the note changed since it was read; its name in its own folder (`notes::rename`, as the Notes page renames: the notes that name it, the tasks' links and `links.toml` follow). A picture, a PDF, a sound or a document is renamed in the Notes page: Undo holds texts alone.
+- **A bookmark and its captures** (`bookmarks` and `read_bookmark`'s `fields`; `add_bookmark` of a web page, `update_bookmark`, `update_capture`'s keep): through the store's door. Undo names a file of the store `bookmarks::UNDO_MARK` + its path and puts it back through `bookmarks::opened()` (`agentwrites::Said::put_back`); a capture let go is not removed at once (`capture::mark_keep`), so that Undo puts it back whole. Whether agents may read a capture stays the person's word on its card.
+- **A site** (`sites`, `add_site`, `update_site`) and **a device** (`devices list`'s `fields`, `devices set` with `fields`): written in the sealed store's config.toml through `settings::writable_config` and `change_and_say`, as the Sites page (`config::set_value`, `site.<id>.<key>`) and a device's card (`device_said`'s writers) write them. A phone's calls line stays the devices tool's `calls.…`, through the card's own door.
+
+#### A text's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `id` | read only | The phone's row, never written by Sioul. |
+| `at` | read only | The phone's row, never written by Sioul. |
+| `thread` | read only | The phone's row, never written by Sioul. |
+| `box` | read only | The phone's row, never written by Sioul. |
+| `with` | read only | The phone's row, never written by Sioul. |
+| `from` | read only | The phone's row, never written by Sioul. |
+| `body` | read only | The phone's row, never written by Sioul. |
+| `sub` | read only | The phone's row, never written by Sioul. |
+| `picture` | read only | The phone's row, never written by Sioul. |
+| `parts` | read only | The phone's row, never written by Sioul. |
+| `fields` | read only | The phone's row, never written by Sioul. |
+| `addrs` | read only | The phone's row, never written by Sioul. |
+| `key` | read only | The phone's row, never written by Sioul. |
+| `deleted` | read only | The phone's row, never written by Sioul. |
+| `moved` | read only | The phone's row, never written by Sioul. |
+| `address` | read only | Made from what the text is (`texts::Print`): the same on every phone. |
+| `conversation` | read only | Made from its people. |
+| `sent` | read only | The phone's row, never written by Sioul. |
+| `phone` | read only | The phone's row, never written by Sioul. |
+| `read` | read and written | As opening its conversation in the Texts page writes it: a read mark up to it, which every device reads. |
+| `archived` | read and written | As the Texts page's Archive and Put back write it: a mark every device reads. |
+| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. |
+
+#### A text draft's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `id` | read only | Made with the draft, once: update_text_draft names it by it. |
+| `to` | read and written | One person's number, as draft_text takes it (a group or a short number refused): the draft goes into that conversation. |
+| `conversation` | read only | Made from the number it goes to: write `to`. |
+| `body` | read and written | Its words, as draft_text takes them; it stays a draft, never sent. |
+| `written` | read only | Stamped when it is written (ms). |
+| `by` | read only | The agent that wrote it, as its client named itself: stamped when it is written. |
+
+#### A call's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `at` | read only | The phone's, never written by Sioul. |
+| `key` | read only | The phone's, never written by Sioul. |
+| `number` | read only | Kept on the phone that screened it: its log leaves it out, so a computer reads it empty. |
+| `hidden` | read only | The phone's, never written by Sioul. |
+| `presentation` | read only | Kept on the phone that screened it: its log leaves it out, so a computer reads it empty. |
+| `who` | read only | The phone's, never written by Sioul. |
+| `name` | read only | The phone's, never written by Sioul. |
+| `column` | read only | The phone's, never written by Sioul. |
+| `why` | read only | The phone's, never written by Sioul. |
+| `rang` | read only | The phone's, never written by Sioul. |
+| `verified` | read only | The phone's, never written by Sioul. |
+| `called` | read only | The phone's, never written by Sioul. |
+| `address` | read only | Made from its phone, its start and its way. |
+| `phone` | read only | The phone's, never written by Sioul. |
+| `out` | read only | The phone's, never written by Sioul. |
+| `answered` | read only | The phone's, never written by Sioul. |
+| `seconds` | read only | The phone's, never written by Sioul. |
+| `kind` | read only | The phone's, never written by Sioul. |
+| `screened` | read only | The phone's, never written by Sioul. |
+| `with` | read only | Read from the address books, the phone's contacts and its number. |
+| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. |
+
+#### A phone message's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `at` | read only | The phone's, never written by Sioul. |
+| `id` | read only | The phone's, never written by Sioul. |
+| `app` | read only | The phone's, never written by Sioul. |
+| `label` | read only | The phone's, never written by Sioul. |
+| `kind` | read only | The phone's, never written by Sioul. |
+| `talk` | read only | The phone's, never written by Sioul. |
+| `notice` | read only | The phone's, never written by Sioul. |
+| `title` | read only | The phone's, never written by Sioul. |
+| `group` | read only | The phone's, never written by Sioul. |
+| `name` | read only | The phone's, never written by Sioul. |
+| `key` | read only | The phone's, never written by Sioul. |
+| `who` | read only | The phone's, never written by Sioul. |
+| `always` | read only | The phone's, never written by Sioul. |
+| `circle` | read only | The phone's, never written by Sioul. |
+| `text` | read only | The phone's, never written by Sioul. |
+| `picture` | read only | The phone's, never written by Sioul. |
+| `code` | read only | The phone's, never written by Sioul. |
+| `withheld` | read only | The phone's, never written by Sioul. |
+| `shows` | read only | The phone's, never written by Sioul. |
+| `pad` | internal | Spaces that give every line one length once sealed: no data. |
+| `phone` | read only | The phone's, never written by Sioul. |
+| `mark` | read and written | The Porch's word, as its buttons say it, in this computer's log of words (and a call's or a message's older Seen log): dismissed, read (not a call), done; Undo takes it back. |
+
+#### A note's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `path` | read and written | As the Notes page renames a note, in its folder (the Notes page moves none to another): the notes, tasks and ties that name it follow. |
+| `kind` | read only | Its file's, by the extension of its name: Markdown, a picture, a PDF, a sound. |
+| `title` | read only | Read from its text: front's title, else the first heading of its body, else its file's name; write `front` or `body`. |
+| `tags` | read only | Read from its text: front's tags and the #tags of its body; write `front` or `body`. |
+| `aliases` | read only | Read from its text: write `front` or `body`. |
+| `links` | read only | Read from its text; link and unlink make and undo ties. |
+| `checkboxes` | read only | Read from its body; check_item ticks one. |
+| `front` | read and written | Key by key, each a list of texts, as the note's front matter writes it: a key given is written as a list, null or [] takes it out; the other keys, their comments and the body stay as written. |
+| `modified` | read only | Stamped by its file at each change. |
+| `created` | read only | Read from front's created or date, else the day its file was made; write `front`. |
+| `uri` | read only | Made from its path: write `path`. |
+| `body` | read and written | Written whole over the note, its front matter kept as it is, under the notes' lock, as the Notes page saves a note; a picture, a PDF or a sound has none. |
+
+#### A bookmark's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `format` | internal | Its file's format number: Sioul's own. |
+| `id` | read only | Made once with the bookmark: its address is sioul:bookmark/<id>. |
+| `title` | read and written | As its form writes it. |
+| `address` | read only | Given when the bookmark is made: another address is another bookmark (add_bookmark), as in the Bookmarks page. |
+| `file` | read only | The name of a file kept in the store when the bookmark is made: another file is another bookmark, added in the Bookmarks page. |
+| `folder` | read and written | As its form writes it. |
+| `categories` | read and written | As its form writes it. |
+| `note` | read and written | As its form writes it. |
+| `links` | read and written | Each an address Sioul knows or a web page, as link checks them; a thing kept from agents refused. |
+| `made` | read only | Stamped when it is made. |
+| `changed` | read only | Stamped at each change. |
+| `uri` | read only | Made from its id. |
+| `bookmark` | read only | As its form writes it. |
+| `started` | read only | As its form writes it. |
+| `ended` | read only | As its form writes it. |
+| `how` | read only | As its form writes it. |
+| `ended_by` | read only | As its form writes it. |
+| `next` | read only | As its form writes it. |
+| `session` | read only | As its form writes it. |
+| `skipped` | read only | As its form writes it. |
+| `agents` | read only | As its form writes it. |
+| `keep` | read and written | As its form writes it. |
+| `engine` | read only | As its form writes it. |
+| `sioul` | read only | As its form writes it. |
+| `page` | read only | As its form writes it. |
+
+#### A capture's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `format` | internal | Its record's format number: Sioul's own. |
+| `bookmark` | read only | Saved by the capture as it ran. |
+| `id` | read only | Saved by the capture as it ran. |
+| `started` | read only | Saved by the capture as it ran. |
+| `ended` | read only | Saved by the capture as it ran. |
+| `how` | read only | Saved by the capture as it ran. |
+| `ended_by` | read only | Saved by the capture as it ran. |
+| `next` | read only | Saved by the capture as it ran. |
+| `session` | read only | Saved by the capture as it ran. |
+| `skipped` | read only | Saved by the capture as it ran. |
+| `agents` | read only | The person's own word on agents for this capture, on its card: agents never change their own access. |
+| `keep` | read and written | As its card's Keep this one and Let go write it: kept, it is never removed to make room; let go, it goes when a newer capture comes, never at once, so that Undo puts it back whole. |
+| `engine` | read only | Saved by the capture as it ran. |
+| `sioul` | read only | Saved by the capture as it ran. |
+| `page` | read only | Saved by the capture as it ran. |
+
+#### A site's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `id` | read only | Made once with the site: its address is sioul:site/<id>. |
+| `name` | read and written | As its form writes it. |
+| `url` | read and written | https only, as the Sites page takes it: a site's sign-in never travels in clear. |
+| `kind` | read and written | One of mailbox, chat, video, social, dating, other; written as the site's `site` key. |
+| `categories` | read and written | As its form writes it. |
+| `realtime` | read and written | As its form writes it. |
+| `muted` | read and written | As its form writes it. |
+| `background` | read and written | As its form writes it. |
+| `microphone` | read and written | As its form writes it. |
+| `camera` | read and written | As its form writes it. |
+| `screen` | read and written | As its form writes it. |
+| `clipboard` | read and written | As its form writes it. |
+| `discard` | read and written | As its form writes it. |
+| `announced_by` | read and written | The domains whose mail announces it (example.org); [] for its own address's domain again. |
+| `area` | read and written | work, admin, leisure, joined by +; "" for as its type goes. |
+| `personal` | read only | Computed from its area: admin or leisure; write `area`. |
+| `uri` | read only | Made from its id. |
+| `at` | read and written | As its form writes it. |
+| `changed` | read only | As its form writes it. |
+| `number` | read and written | As its form writes it. |
+| `calls` | read only | As its form writes it. |
+
+#### A device's fields
+
+| Field | Access | Where it is written, or why not |
+|---|---|---|
+| `name` | read and written | As its card names it: one line, 60 characters at most; "" for its system's name again. |
+| `area` | read and written | What it is for: work, admin, leisure, joined by +; "" for everything. |
+| `at` | read and written | A cell by time (work, admin, leisure, meals, sleep): the areas that come forward on it then, joined by +, or none; a time left out is as its areas say. |
+| `changed` | read only | Stamped when what it is for or a cell changes. |
+| `number` | read and written | A phone's own number, as its card takes it (a whole number, keyed as Sioul keys numbers); "" for the one Android gives again. |
+| `calls` | read only | What a phone lets ring: written key by key through the devices tool (set calls.…), the card's own door, which says what it rings more than the phone did. |
+| `id` | read only | Its entry in the sharing's. |
+| `here` | read only | Its entry in the sharing's. |
+| `system` | read only | Its entry in the sharing's. |
+| `form` | read only | Its entry in the sharing's. |
+| `state` | read only | Its entry in the sharing's. |
+| `joined` | read only | Its entry in the sharing's. |
+| `number_android` | read only | Its entry in the sharing's. |
+| `calls_offered` | read only | Its entry in the sharing's. |
+| `reads_calls_lines` | read only | Its entry in the sharing's. |
+| `dnd` | read only | Written by that device alone, as its switch and its system say. |
 
 ### The spam filter's tools
 Your own spam filter ([spam-filter.md](spam-filter.md)), run, watched and judged from outside, as `sioul spam` does it (the same reports: [spam-filter.md](spam-filter.md), "Controls from outside"). Computers only; listed after the others.
@@ -390,6 +605,7 @@ Not there yet:
 `cargo test -p sioul-cli mcp`, in a home made in the system's temporary folder (its XDG folders and `HOME` pointed there; invented mail on reserved domains, RFC 2606):
 - the handshake: revisions agreed, ping, notifications unanswered, JSON-RPC's errors; ids of every JSON type, the version, batches, JSON nested past reason; a line too long or not UTF-8 answered, the server going on;
 - the tools listed, with their schemas and hints; nothing that sends or pays, and only the `delete_` tools hinted destructive;
+- every field of what the phones share, of the notes, the sites and the devices (`tests/fields_shared.rs`): a text, a draft, a call, a phone's message, a note, a site and a device read whole through their tools' `fields`; what Sioul keeps of each written through its tool and read back, the whole record given back changing nothing, Undo putting every file back; a site's and a device's writers on a configuration of the test's own; the bookmarks and their captures end to end in `tests/bookmarks.rs`, Undo through the store's door;
 - papers and letters filed (`an_agent_adds_papers_as_the_window_does`, `an_agent_files_letters_by_state_and_folder`): a file copied under a free name, the source kept; moved, the copy whole and the source gone; a folder, a missing file or a relative path refused before anything is written; a holder that names no one refused; a paper tied to its project and, through `link`, to a budget and a project; a letter read and filed under its state, its folder and its year, refused twice, moved from draft to sent with no copy behind, tied to a task; each said in the window;
 - things outside projects (`things_outside_projects_reach_agents_when_open`): a budget no project uses, a paper, a letter and a task of no project shown with `outside_projects = true` and with a configuration that says nothing of it, kept with `false`;
 - reading: a note found and read; a message by its Message-ID and by its file, genuine, in its project, its IBAN masked; a code never given; paths outside the mail refused (`..`, another computer's share, a relative path, a link inside the Maildir pointing out); the Porch; tasks, projects, links;
