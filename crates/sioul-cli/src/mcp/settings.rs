@@ -304,7 +304,7 @@ fn busy_changeable(agenda: &sioul_core::agendas::Agenda) -> bool {
 }
 
 /// One change of an agenda, read and checked before anything is written.
-enum AgendaChange {
+pub(super) enum AgendaChange {
     /// "Counts as busy time", turned as its switch turns it (`agendas::set_busy_time`).
     Busy(bool),
     /// A field written as its row writes it (`agendas::set_field`); "" back to the default.
@@ -316,7 +316,7 @@ enum AgendaChange {
 
 /// The person a value names, by address (`sioul:person/<id>`) or id: one of
 /// the household open to agents, of the relation the agenda's role takes.
-fn person_named<'a>(persons: &'a sioul_core::persons::Persons, whose: sioul_core::agendas::Whose, value: &str) -> Result<&'a sioul_core::persons::Person, String> {
+pub(super) fn person_named<'a>(persons: &'a sioul_core::persons::Persons, whose: sioul_core::agendas::Whose, value: &str) -> Result<&'a sioul_core::persons::Person, String> {
     use sioul_core::agendas::Whose;
     use sioul_core::persons::Relation;
     let refused = || format!("“{}” is no one of the household open to agents; `persons` lists them. Nothing was changed.", one_line(value));
@@ -334,11 +334,78 @@ fn person_named<'a>(persons: &'a sioul_core::persons::Persons, whose: sioul_core
     Ok(person)
 }
 
+/// One field of an agenda as asked (`AGENDA_FIELDS`), checked as its row in
+/// Agenda ⚙ ▸ Your agendas checks it, before anything is written
+/// (`agenda_settings` and `update_calendar` alike).
+pub(super) fn agenda_change(agenda: &sioul_core::agendas::Agenda, persons: &sioul_core::persons::Persons, field: &str, value: &str) -> Result<AgendaChange, String> {
+    use sioul_core::agendas::{self, Whose};
+    let change = match field {
+        "busy_time" => {
+            let counts = match value.to_lowercase().as_str() {
+                "yes" | "true" | "on" => true,
+                "no" | "false" | "off" => false,
+                _ => return Err("busy_time is yes or no; nothing was changed.".into()),
+            };
+            if !busy_changeable(agenda) {
+                return Err(match agenda.busy_time.from {
+                    agendas::BusySource::Theirs => "This is another person's own agenda: it never counts as the person's busy time. Nothing was changed.".to_string(),
+                    agendas::BusySource::Holidays => "This is a calendar of holidays: it acts through days off, never as busy time. Nothing was changed.".to_string(),
+                    _ => "This agenda holds no events: busy time does not apply. Nothing was changed.".to_string(),
+                });
+            }
+            AgendaChange::Busy(counts)
+        }
+        "whose" => {
+            let whose = if value.is_empty() { None } else { Some(Whose::parse(value).ok_or_else(|| "whose is yours, child, parent, partner, someone or shared; nothing was changed.".to_string())?) };
+            // A person's health and dentist events reach an agent only by that person's own switches
+            // (`Consent::keep_agendas`, `persons::Persons::health_kept_agendas`): an agent never makes
+            // a person's agenda anyone else's, which would take it out from under those switches.
+            if agenda.whose == Whose::Child && whose != Some(Whose::Child) {
+                return Err("A child's agenda stays a child's for agents: the person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
+            }
+            if matches!(agenda.whose, Whose::Parent | Whose::Partner | Whose::Someone) && whose != Some(agenda.whose) {
+                return Err("This agenda is someone's own and stays theirs for agents: what reaches an agent of it follows that person's switches. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
+            }
+            AgendaChange::Field("whose", whose.map(|w| w.id().to_string()).unwrap_or_default())
+        }
+        "area" => {
+            let area = if value.is_empty() { String::new() } else { sioul_core::areas::Area::parse(value).ok_or_else(|| "area is work, admin or leisure, joined by + (work+admin); nothing was changed.".to_string())?.id() };
+            AgendaChange::Field("area", area)
+        }
+        "person" => {
+            if value.is_empty() {
+                AgendaChange::Person(String::new(), String::new())
+            } else {
+                let person = person_named(persons, agenda.whose, value)?;
+                // Never to someone whose health reaches agents: the agenda's health and dentist
+                // events would follow that person's switch, never one turned on for them (review
+                // of the care-invites branch, A1). The person moves it in Agenda ⚙ ▸ Your agendas.
+                if person.id != agenda.person_id && persons.health_open(&person.id) {
+                    return Err(format!("{}'s health reaches agents: an agent never gives them another agenda, whose health would then reach agents too. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.", one_line(&person.name)));
+                }
+                AgendaChange::Person(person.id.clone(), person.name.clone())
+            }
+        }
+        other => return Err(format!("field is one of {}; not “{}”.", AGENDA_FIELDS.join(", "), one_line(other))),
+    };
+    Ok(change)
+}
+
+/// One change of an agenda written into the configuration at `path`, as its
+/// row writes it: busy time through its switch's own door, the others as fields.
+pub(super) fn agenda_written(s: &Session, path: &Path, agenda: &str, change: &AgendaChange) -> Result<(), String> {
+    use sioul_core::agendas;
+    match change {
+        AgendaChange::Busy(counts) => agendas::set_busy_time(path, &s.config, agenda, *counts, &s.tr)?.map(|_| ()).ok_or_else(|| "This agenda's busy time cannot be changed here; nothing was changed.".to_string()),
+        AgendaChange::Field(field, value) => agendas::set_field(path, agenda, field, value),
+        AgendaChange::Person(id, name) => agendas::set_field(path, agenda, "person", id).and_then(|()| agendas::set_field(path, agenda, "name", name)),
+    }
+}
+
 /// The agendas' own settings (`[agenda.calendars."<place>"]`), listed, or one
 /// field of one agenda set, as Agenda ⚙ ▸ Your agendas sets it. An agenda
 /// kept for a person's sake is left out, counted, and refused by its place.
 pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String> {
-    use sioul_core::agendas::{self, Whose};
     let action = args.needed("action")?;
     if !matches!(action.as_str(), "list" | "set") {
         return Err("action is list or set.".into());
@@ -368,6 +435,8 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
                 "person": if agenda.person_id.is_empty() { Value::Null } else { json!(sioul_core::persons::uri(&agenda.person_id)) },
                 "area": agenda.area.id(),
                 "busy_time": { "counts": agenda.busy_time.counts, "from": agenda.busy_time.from, "changeable": busy_changeable(agenda), "server_keeps": agenda.busy_time.server_keeps, "pending": agenda.busy_time.pending },
+                // Every field (the standing rule of 12 December 2026), as update_calendar takes them.
+                "fields": super::calendars::calendar_fields(s, agenda),
             }));
         }
         if open.is_empty() {
@@ -387,68 +456,11 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
     let Some(agenda) = open.iter().find(|a| a.id == place) else {
         return Err(if kept.contains(&place) { super::access::kept(&place) } else { format!("Sioul has no agenda “{}”; list gives them by their place (account/id).", one_line(&place)) });
     };
-    let change = match field {
-        "busy_time" => {
-            let counts = match value.to_lowercase().as_str() {
-                "yes" | "true" | "on" => true,
-                "no" | "false" | "off" => false,
-                _ => return Err("busy_time is yes or no; nothing was changed.".into()),
-            };
-            if !busy_changeable(agenda) {
-                return Err(match agenda.busy_time.from {
-                    agendas::BusySource::Theirs => "This is another person's own agenda: it never counts as the person's busy time. Nothing was changed.".to_string(),
-                    agendas::BusySource::Holidays => "This is a calendar of holidays: it acts through days off, never as busy time. Nothing was changed.".to_string(),
-                    _ => "This agenda holds no events: busy time does not apply. Nothing was changed.".to_string(),
-                });
-            }
-            AgendaChange::Busy(counts)
-        }
-        "whose" => {
-            let whose = if value.is_empty() { None } else { Some(Whose::parse(&value).ok_or_else(|| "whose is yours, child, parent, partner, someone or shared; nothing was changed.".to_string())?) };
-            // A person's health and dentist events reach an agent only by that person's own switches
-            // (`Consent::keep_agendas`, `persons::Persons::health_kept_agendas`): an agent never makes
-            // a person's agenda anyone else's, which would take it out from under those switches.
-            if agenda.whose == Whose::Child && whose != Some(Whose::Child) {
-                return Err("A child's agenda stays a child's for agents: the person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
-            }
-            if matches!(agenda.whose, Whose::Parent | Whose::Partner | Whose::Someone) && whose != Some(agenda.whose) {
-                return Err("This agenda is someone's own and stays theirs for agents: what reaches an agent of it follows that person's switches. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.".into());
-            }
-            AgendaChange::Field("whose", whose.map(|w| w.id().to_string()).unwrap_or_default())
-        }
-        "area" => {
-            let area = if value.is_empty() { String::new() } else { sioul_core::areas::Area::parse(&value).ok_or_else(|| "area is work, admin or leisure, joined by + (work+admin); nothing was changed.".to_string())?.id() };
-            AgendaChange::Field("area", area)
-        }
-        _ => {
-            if value.is_empty() {
-                AgendaChange::Person(String::new(), String::new())
-            } else {
-                let person = person_named(&persons, agenda.whose, &value)?;
-                // Never to someone whose health reaches agents: the agenda's health and dentist
-                // events would follow that person's switch, never one turned on for them (review
-                // of the care-invites branch, A1). The person moves it in Agenda ⚙ ▸ Your agendas.
-                if person.id != agenda.person_id && persons.health_open(&person.id) {
-                    return Err(format!("{}'s health reaches agents: an agent never gives them another agenda, whose health would then reach agents too. The person changes whose it is in Agenda ⚙ ▸ Your agendas. Nothing was changed.", one_line(&person.name)));
-                }
-                AgendaChange::Person(person.id.clone(), person.name.clone())
-            }
-        }
-    };
+    let change = agenda_change(agenda, &persons, field, &value)?;
     let path = writable_config(s)?;
     let shown = if value.is_empty() { "its default".to_string() } else { value.clone() };
     let line = s.say("agent-agenda-changed", &[("field", field.to_string()), ("agenda", one_line(&agenda.name)), ("value", one_line(&shown))]);
-    let said = change_and_say(
-        &path,
-        || -> Result<(), String> {
-            match &change {
-                AgendaChange::Busy(counts) => agendas::set_busy_time(&path, &s.config, &agenda.id, *counts, &s.tr)?.map(|_| ()).ok_or_else(|| "This agenda's busy time cannot be changed here; nothing was changed.".to_string()),
-                AgendaChange::Field(field, value) => agendas::set_field(&path, &agenda.id, field, value),
-                AgendaChange::Person(id, name) => agendas::set_field(&path, &agenda.id, "person", id).and_then(|()| agendas::set_field(&path, &agenda.id, "name", name)),
-            }
-        },
-        |_| line,
-    )?;
+    let said = change_and_say(&path, || agenda_written(s, &path, &agenda.id, &change), |_| line)?;
     let mut text = told(said.clone());
     if matches!(change, AgendaChange::Busy(_)) && agenda.busy_time.server_keeps {
         text.push_str(" Its server keeps this mark too: Sioul's window writes it there after its next sync of that account.");

@@ -1041,7 +1041,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "agenda_settings",
         title: "An agenda's settings",
-        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time; or sets one of those for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
+        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time, and in `fields` every field of each, as update_calendar takes them (its name, colour, where it is kept, and all the person said of it); or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,

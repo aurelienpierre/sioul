@@ -1261,6 +1261,64 @@ pub fn set_routes(file: &Path, project_id: &str, routes: &[RouteValue]) -> Resul
     })
 }
 
+/// Replaces a project's files (`files`, each relative to the notes folder),
+/// in place: trimmed, each once, in the order given; none takes the key
+/// out. Its other fields and the file's comments stay.
+pub fn set_files(file: &Path, project_id: &str, files: &[String]) -> Result<(), String> {
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let mut kept: Vec<&str> = Vec::new();
+        for name in files.iter().map(|f| f.trim()).filter(|f| !f.is_empty()) {
+            if !kept.contains(&name) {
+                kept.push(name);
+            }
+        }
+        if kept.is_empty() {
+            project.remove("files");
+        } else {
+            project["files"] = toml_edit::value(kept.into_iter().collect::<toml_edit::Array>());
+        }
+        write_doc(file, &doc)
+    })
+}
+
+/// Replaces a project's models of task (`[[project.model]]`), in place, as
+/// given: each written by its id as the route's form writes one
+/// (`write_model`: a new one's id made from its name, every key a newer
+/// Sioul wrote in it kept), in the order given; a model left out taken out.
+/// The models' ids as written, in order.
+pub fn set_models(file: &Path, project_id: &str, models: &[ModelValue]) -> Result<Vec<String>, String> {
+    use toml_edit::ArrayOfTables;
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let project = entry_mut(&mut doc, project_id).ok_or_else(|| format!("{}: no project {project_id}", file.display()))?;
+        let mut ids: Vec<String> = Vec::new();
+        for model in models {
+            let id = write_model(project, model).map_err(|e| format!("{}: {e}", file.display()))?;
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let written: Vec<Table> = project.get("model").and_then(Item::as_array_of_tables).map(|list| list.iter().cloned().collect()).unwrap_or_default();
+        let mut list = ArrayOfTables::new();
+        for id in &ids {
+            if let Some(table) = written.iter().find(|t| id_of(t) == Some(id.as_str())) {
+                let mut table = table.clone();
+                table.set_position(None);
+                list.push(table);
+            }
+        }
+        if list.is_empty() {
+            project.remove("model");
+        } else {
+            project["model"] = Item::ArrayOfTables(list);
+        }
+        write_doc(file, &doc)?;
+        Ok(ids)
+    })
+}
+
 /// One route taken out of its project (`take_route`), kept whole, every key
 /// a newer Sioul wrote in it included, with its place, for its Undo.
 #[derive(Debug, Clone)]
@@ -1468,6 +1526,35 @@ pub fn save_route_task(file: &Path, project_id: &str, route: &RouteValue, model:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A project's files and models written whole, in place (`set_files`,
+    /// `set_models`, what agents' update_project writes): each once, in the
+    /// order given, a model by its id, one left out taken out, a newer
+    /// Sioul's keys and the file's comments kept; none takes the key out.
+    #[test]
+    fn a_project_s_files_and_models_are_written_whole() {
+        let dir = scratch("project-files-models");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "# Mine\n[[project]]\nid = \"garden\"\ntitle = \"Garden\"\nfiles = [\"garden/\"]\n\n[[project.model]]\nid = \"order\"\nname = \"Order seeds\"\nlater = \"a newer Sioul's\"\n\n[[project.model]]\nid = \"old\"\nname = \"Gone\"\n").unwrap();
+        set_files(&file, "garden", &["garden/plan.md".into(), " garden/plan.md ".into(), "seeds/".into()]).unwrap();
+        let read = || ProjectStore::load(&dir).unwrap().get("garden").unwrap().clone();
+        assert_eq!(read().files, ["garden/plan.md", "seeds/"]);
+        let order = ModelValue { id: "order".into(), name: "Order the seeds".into(), business_days: 2, ..ModelValue::default() };
+        let new = ModelValue { name: "Water the beds".into(), estimate: 10, ..ModelValue::default() };
+        let ids = set_models(&file, "garden", &[new, order]).unwrap();
+        assert_eq!(ids, ["water-the-beds", "order"]);
+        let project = read();
+        let names: Vec<&str> = project.models.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(names, ["Water the beds", "Order the seeds"], "in the order given, the one left out gone");
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with("# Mine") && text.contains("later = \"a newer Sioul's\""), "{text}");
+        set_files(&file, "garden", &[]).unwrap();
+        set_models(&file, "garden", &[]).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("files") && !text.contains("[[project.model]]") && text.contains("title = \"Garden\""), "{text}");
+        assert!(set_files(&file, "nowhere", &[]).is_err(), "no such project");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// An empty folder of its own for a test, under the system's temporary folder.
     fn scratch(name: &str) -> PathBuf {
