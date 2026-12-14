@@ -1711,7 +1711,7 @@ Item {
             verify(notes.measure > 200, "about 75 characters: " + notes.measure)
             // The notes' column takes the measure of its text (its layout's widest child); the
             // card around it keeps the width it was made.
-            verify(notes.parent.width > notes.measure, "the card wider than the measure: " + notes.parent.width)
+            verify(host.taskPanel.width > notes.measure, "the card wider than the measure: " + host.taskPanel.width + " against " + notes.measure)
             const text = root.all(notes, c => c.textFormat === TextEdit.RichText)[0]
             verify(text !== undefined)
             verify(text.width <= notes.measure + 0.5, text.width + " within " + notes.measure)
@@ -2406,6 +2406,19 @@ Item {
             }
         }
 
+        // A task's head scrolls with its body, and notes kept where they show take it up out of
+        // the view as the form opens: scrolled back to it, as a person would, before the switch
+        // is pressed again.
+        function scrollToHead(item) {
+            for (let at = item.parent; at; at = at.parent) {
+                if (at.contentY !== undefined && at.contentHeight !== undefined) {
+                    at.contentY = 0
+                    break
+                }
+            }
+            wait(20)
+        }
+
         // Read and edited in place (14 December 2026: "Tasks and events need a way to switch
         // between display and edit modes without closing the card, since they contain
         // Markdown"): a task's card, on a phone's 412 points and a computer's 900. Edit, a toggle
@@ -2449,8 +2462,9 @@ Item {
                     // Typed, then back to reading: saved once, its Undo asked, read as typed.
                     mock.calls = []
                     notes.field.text = "Bring:\n- [ ] Health card\n- [ ] **The letter**"
+                    scrollToHead(toggle)
                     mouseClick(toggle)
-                    verify(!panel.editing, "read again")
+                    verify(!panel.editing, "read again at " + width + ": " + JSON.stringify({ visible: toggle.visible, enabled: toggle.enabled, checked: toggle.checked, calls: mock.calls.map(c => c.what) }))
                     const saved = mock.calls.filter(c => c.what === "saveTask")
                     compare(saved.length, 1, JSON.stringify(mock.calls))
                     compare([saved[0].uid, saved[0].edit.notes, saved[0].edit.notes_undo].join("|"), "t3|Bring:\n- [ ] Health card\n- [ ] **The letter**|true")
@@ -2458,7 +2472,9 @@ Item {
                     verify(host.open && panel.uid === "t3", "never closed")
                     // Back and forth, nothing typed: nothing saved.
                     mock.calls = []
+                    scrollToHead(toggle)
                     mouseClick(toggle)
+                    scrollToHead(toggle)
                     mouseClick(toggle)
                     verify(!panel.editing)
                     compare(mock.calls.filter(c => c.what === "saveTask").length, 0, JSON.stringify(mock.calls))
@@ -2472,7 +2488,7 @@ Item {
         // the form adds above them (where it goes, what it is for, its title as a field, a step
         // to add) scrolling the card by as much; and back.
         function test_switching_keeps_the_notes_where_they_show() {
-            const host = createTemporaryObject(hostComponent, root, { width: 520, height: 460 })
+            const host = createTemporaryObject(hostComponent, root, { width: 520, height: 760 })
             waitForRendering(host)
             host.show({ kind: "step", owner: "t3" })
             wait(50)
@@ -2485,7 +2501,9 @@ Item {
             wait(50)
             const editing = notes.mapToItem(host, 0, 0).y
             verify(Math.abs(editing - before) <= 2, "where they were: " + before + ", now " + editing)
-            mouseClick(root.find(panel, "cardEditSwitch"))
+            // Back by Escape's way (a phone's Back): the notes kept in place took the card's head, and
+            // its switch, up out of the view.
+            host.stepBack()
             verify(!panel.editing)
             wait(50)
             const read = notes.mapToItem(host, 0, 0).y
