@@ -1,0 +1,26 @@
+# Sioul
+
+> Sioul est un organiseur personnel pour les courriels, les tâches et les démarches du quotidien. Cet index dirige les assistants d’IA vers la documentation utilisateur de référence ; il ne donne pas accès aux données Sioul d’une personne.
+
+La documentation est aussi disponible en anglais :
+
+- [Index de la documentation en anglais](https://sioul.aurelienpierre.com/llms.txt)
+- [Toutes les pages françaises en Markdown](https://sioul.aurelienpierre.com/fr/ai/llms.txt) : une ligne par page du guide et des autres pages, avec ce que dit chacune. Chaque page est aussi un fichier Markdown à part, sous `/fr/ai/` (la page des paramètres du guide est `/fr/ai/guide/settings.md`) : lisez les pages dont vous avez besoin, une à une.
+- [Toutes les pages anglaises en Markdown](https://sioul.aurelienpierre.com/ai/llms.txt) : de même pour le guide anglais et les notes des développeurs, sous `/ai/`.
+- Sur un ordinateur où Sioul est installé, la même documentation se lit sans réseau : `sioul docs` affiche l’index, `sioul docs <page>` une page, `--section` une de ses sections, `--search` les pages qui parlent de quelques mots ; les clients MCP ont l’outil `docs`.
+
+## Premiers pas et agents d’IA
+
+- [Utiliser un agent d’IA](https://sioul.aurelienpierre.com/fr/guide/ai-agent.html) : Ce qu’un agent peut lire et préparer, les limites de consentement et la connexion de Claude Code, Claude Desktop ou d’un autre client MCP.
+- [Installer Sioul](https://sioul.aurelienpierre.com/fr/guide/install.html) : Télécharger et installer Sioul ; trouver la ligne de commande nécessaire aux clients MCP locaux.
+- [Paramètres](https://sioul.aurelienpierre.com/fr/guide/settings.html) : Configurer Sioul, notamment les interrupteurs d’accès des agents d’IA.
+- [Paramètres en Markdown](https://sioul.aurelienpierre.com/fr/ai/guide/settings.md) : la référence complète des paramètres, sans HTML généré.
+
+## Vie privée et sécurité
+
+- [Vie privée et sécurité](https://sioul.aurelienpierre.com/fr/guide/privacy-security.html) : Gestion des données, consentements, stockage local et services connectés par Sioul.
+- [Compatibilité](https://sioul.aurelienpierre.com/fr/guide/compatibility.html) : Plates-formes et intégrations prises en charge, et ce qui a été essayé ou non.
+
+## Pour les lecteurs techniques
+
+- [Référence du serveur MCP (en anglais)](https://sioul.aurelienpierre.com/dev/mcp.html) : Protocole, outils, règles de consentement et transports. C’est une référence pour les développeurs ; pour la configuration, commencez par le guide utilisateur ci-dessus.
