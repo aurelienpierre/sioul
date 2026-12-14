@@ -619,9 +619,9 @@ pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 23] = [
+    const TOOLS: [&str; 24] = [
         "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
-        "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
+        "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "update_project", "edit_config", "update_profile",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
@@ -1531,7 +1531,7 @@ fn projects_are_listed_by_where_they_stand() {
 /// plan's pace.
 #[test]
 fn where_things_stand_is_read_and_written_by_agents() {
-    let _tasks = tasks_lock();
+    let _home = home_lock();
     let home = home();
     let store = home.root.join("store-standing");
     std::fs::create_dir_all(&store).unwrap();
