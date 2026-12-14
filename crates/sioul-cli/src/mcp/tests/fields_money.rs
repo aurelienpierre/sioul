@@ -206,8 +206,8 @@ fn every_field_of_an_invoice_is_read_and_written_through_mcp() {
     first.insert("description".into(), json!("Workshop, two days"));
     let added = json!({ "description": "Printed notes", "quantity": 3000, "unit": "C62", "price": 1500, "nature": "goods" });
     let written = object(json!({
-        "client_ref": "Brindle Works",
-        "kind": "deposit",
+        "client_ref": "Zz Guard Other",
+        "kind": "invoice",
         "period_from": "2026-11-02",
         "period_to": "2026-11-06",
         "terms": { "days": 45, "end_of_month": true },
@@ -239,9 +239,15 @@ fn every_field_of_an_invoice_is_read_and_written_through_mcp() {
         let refused = call(&mut server, "update_invoice", json!({ "invoice": draft, "fields": { field: value } }));
         assert!(refused["isError"] == true && text(&refused).contains("read only"), "{field}: {refused}");
     }
+    // A deposit invoice, as the editor's chooser makes one: its service days are its final invoice's.
+    let deposit = call(&mut server, "update_invoice", json!({ "invoice": draft, "fields": { "kind": "deposit" } }));
+    assert_eq!(deposit["structuredContent"]["fields"]["kind"], "deposit", "{deposit}");
     let paid = call(&mut server, "update_invoice", json!({ "invoice": draft, "fields": { "sent": "2026-11-07" } }));
     assert!(paid["isError"] == true && text(&paid).contains("invoice_paid"), "{paid}");
-    assert!(said_about(&draft).put_back(), "Undo");
+    // Undo, the newest change first: the deposit, then the fields.
+    let saids: Vec<sioul_core::agentwrites::Said> = sioul_core::agentwrites::since(0).0.into_iter().filter(|s| s.line.contains(&draft)).collect();
+    assert!(saids.len() >= 2, "{saids:?}");
+    assert!(saids[saids.len() - 1].put_back() && saids[saids.len() - 2].put_back(), "Undo, the newest first");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "Undo puts the draft back");
 
     // Issued: its record never changed; a payment, then the rest, then not paid, then sent.
