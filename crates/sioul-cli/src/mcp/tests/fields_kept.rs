@@ -14,7 +14,7 @@
 //! agenda) is written only in the sealed store: refused in this home, and
 //! written through the same functions on a configuration of the test's own.
 
-use super::{call, home, said_about, server, tasks_lock, text, write_config_with};
+use super::{call, home, home_lock, said_about, server, text, write_config_with};
 use jiff::ToSpan;
 use serde_json::{Map, Value, json};
 use sioul_core::fields;
@@ -101,7 +101,7 @@ fn stretch(server: &mut super::super::protocol::Server, key: &str) -> Option<Map
 /// agents, time kept from them, refused, nothing written.
 #[test]
 fn every_field_of_time_noted_is_read_and_written_through_mcp() {
-    let _tasks = tasks_lock();
+    let _home = home_lock();
     home();
     let mut server = server();
     let first = task(&mut server, "Zz kept, plan the garden", json!({}));
@@ -170,7 +170,7 @@ fn every_field_of_time_noted_is_read_and_written_through_mcp() {
 /// where the person stopped; Undo of the stop puts the timer back.
 #[test]
 fn the_timer_is_worked_and_read_through_mcp() {
-    let _tasks = tasks_lock();
+    let _home = home_lock();
     home();
     let mut server = server();
     let uid = task(&mut server, "Zz kept, write the letter", json!({}));
@@ -219,6 +219,7 @@ fn the_timer_is_worked_and_read_through_mcp() {
 fn every_field_of_a_routine_is_read_and_written_through_mcp() {
     use super::super::routines::{asked, routines, written};
     use super::super::tools::Args;
+    let _home = home_lock();
     let home = home();
     let mut server = server();
     let sample = json!({ "title": "Zz kept morning", "auto": true, "step": [{ "title": "Water", "minutes": 5 }, { "title": "Open the Porch", "minutes": 10, "open": "porch" }] });
@@ -276,7 +277,7 @@ fn every_field_of_a_routine_is_read_and_written_through_mcp() {
 /// and taken off by Undo.
 #[test]
 fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
-    let _tasks = tasks_lock();
+    let _home = home_lock();
     home();
     let mut server = server();
     let day = sioul_core::zone::now().date().checked_add(3.days()).unwrap();
@@ -316,6 +317,7 @@ fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
 /// refused, nothing written.
 #[test]
 fn every_field_of_a_project_is_read_and_written_through_mcp() {
+    let _home = home_lock();
     let home = home();
     let store = home.root.join("store-kept-projects");
     std::fs::create_dir_all(&store).unwrap();
@@ -397,7 +399,8 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
 fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
     use super::super::calendars::update_calendar_with;
     use super::super::tools::Args;
-    // The household's store compared byte for byte below: written by one test at a time.
+    // The shared home first, then the household's store, compared byte for byte below.
+    let _home = home_lock();
     let _persons = super::persons_lock();
     let home = home();
     let mut server = server();
@@ -502,7 +505,7 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
 /// relation is never written, nothing written.
 #[test]
 fn a_tie_s_label_and_relation_are_read_and_written_through_mcp() {
-    let _tasks = tasks_lock();
+    let _home = home_lock();
     home();
     let mut server = server();
     let uid = task(&mut server, "Zz kept, sign the lease", json!({}));
