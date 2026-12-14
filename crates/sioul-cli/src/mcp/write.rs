@@ -1166,7 +1166,8 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
         Some(given) => tie_asked(&loaded, &from, &to, &given)?,
         None => None,
     };
-    let (written, change) = tie(s, &loaded, &from, &to)?;
+    // A tie a LINK line holds already, given a label or a relation: that line alone is written again.
+    let (mut written, change) = if asked.is_some() && loaded.tie_link(&from, &to).is_some() { (String::new(), None) } else { tie(s, &loaded, &from, &to)? };
     let made = change.is_some();
     let mut files: Vec<FileChange> = change.into_iter().collect();
     if let Some((label, rel)) = &asked {
@@ -1181,6 +1182,10 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
         })?;
         match labelled {
             // One change per file, for one Undo: as it was before the tie, as it is now.
+            Some(change) if written.is_empty() => {
+                written = change.path.display().to_string();
+                files.push(change);
+            }
             Some(change) => match files.iter_mut().find(|f| f.path == change.path) {
                 Some(first) => first.after = change.after,
                 None => files.push(change),

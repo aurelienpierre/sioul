@@ -106,8 +106,11 @@ fn checked(consent: &Consent, loaded: &Loaded, stretch: &Stretch) -> Result<(), 
     }
     if !stretch.task.is_empty() {
         let uri = links::task_uri(&stretch.task);
-        if !loaded.tasks.iter().any(|t| t.uid == stretch.task) || !consent.allows(&uri) {
-            return Err(format!("“task” names no task an agent may see: “{}”. list_tasks gives their UIDs.", one_line(&stretch.task)));
+        if !loaded.tasks.iter().any(|t| t.uid == stretch.task) {
+            return Err(format!("“task” names no task here: “{}”. list_tasks gives their UIDs.", one_line(&stretch.task)));
+        }
+        if !consent.allows(&uri) {
+            return Err(access::kept("This task"));
         }
         super::items::may_change(consent, &uri)?;
     }
@@ -266,13 +269,16 @@ pub fn timer(s: &Session, args: &Args) -> Result<Answer, String> {
     let title_of = |uid: &str| one_line(&loaded.tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default());
     let before = snapshot(&dir);
     if action == "start" {
+        let wanted = args.needed("task")?;
+        let uid = if wanted.starts_with("sioul:task/") { links::id_of(&wanted) } else { wanted.clone() };
+        let task = loaded.tasks.iter().find(|t| t.uid == uid).ok_or_else(|| format!("“task” names no task here: “{}”. list_tasks gives their UIDs.", one_line(&wanted)))?;
+        if !consent.allows(&links::task_uri(&task.uid)) {
+            return Err(access::kept("This task"));
+        }
+        super::items::may_change(&consent, &links::task_uri(&task.uid))?;
         if running.is_some() {
             return Err("The timer runs already: stop it first (timer stop), then start it on this task.".into());
         }
-        let wanted = args.needed("task")?;
-        let uid = if wanted.starts_with("sioul:task/") { links::id_of(&wanted) } else { wanted.clone() };
-        let task = loaded.tasks.iter().find(|t| t.uid == uid).filter(|t| consent.allows(&links::task_uri(&t.uid))).ok_or_else(|| format!("“task” names no task an agent may see: “{}”. list_tasks gives their UIDs.", one_line(&wanted)))?;
-        super::items::may_change(&consent, &links::task_uri(&task.uid))?;
         let planned = u32::try_from(args.number("minutes", 25, 0, 600)?).unwrap_or(25);
         let busy = sioul_core::availability::busy_for_timer(&loaded.tasks, &task.uid);
         timelog::keep_running_in(&dir, Some(&Running { task: task.uid.clone(), start: now, planned, busy, ..Running::default() }))?;

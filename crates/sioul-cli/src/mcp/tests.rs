@@ -836,8 +836,8 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "time", "invoices", "books", "reminders", "now", "docs", "check_address",
+    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
+    "letters", "time", "invoices", "books", "reminders", "routines", "now", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -888,7 +888,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -927,7 +927,7 @@ fn the_tools_listed() {
     for word in ["send", "remove", "pay", "password", "secret", "key"] {
         assert!(names.iter().all(|n| !n.contains(word)), "{word}");
     }
-    assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_movement"]);
+    assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_movement", "delete_time", "delete_routine"]);
 }
 
 /// Rules through MCP (review of 8 December 2026, B4 to B7): what an agent
@@ -2326,6 +2326,21 @@ fn health_never_reaches_an_agent() {
         ("delete_movement", json!({ "movement": "sioul:movement/line:none-such" }), Refused),
         ("same_movement", json!({ "movement": "sioul:movement/line:none-such", "other": "sioul:movement/line:none-either" }), Refused),
         ("set_project_state", json!({ "project": "none-such", "state": "closed" }), Refused),
+        // The records Sioul keeps in its own files, every field (step 4 of the plan of 12 December 2026).
+        ("get_project", json!({ "project": "housing" }), Answers),
+        ("routines", json!({}), Answers),
+        ("add_time", json!({ "fields": { "task": "errand-category", "minutes": 10 } }), Kept),
+        ("update_time", json!({ "time": "none-such", "fields": { "minutes": 5 } }), Refused),
+        ("delete_time", json!({ "time": "none-such" }), Refused),
+        ("timer", json!({ "action": "start", "task": "errand-category" }), Kept),
+        ("add_routine", json!({ "fields": { "title": "Morning", "step": [{ "title": "Water", "minutes": 5 }] } }), Refused),
+        ("update_routine", json!({ "routine": "none-such", "fields": { "auto": true } }), Refused),
+        ("delete_routine", json!({ "routine": "none-such" }), Refused),
+        ("update_reminder", json!({ "reminder": "none-such", "fields": { "told": true } }), Refused),
+        ("update_calendar", json!({ "calendar": "local/none-such", "fields": { "colour": "#000000" } }), Refused),
+        ("add_calendar", json!({ "name": " ", "account": "local" }), Refused),
+        ("add_project", json!({ "fields": { "title": "" } }), Refused),
+        ("update_project", json!({ "project": "none-such", "fields": { "title": "Nothing" } }), Refused),
         ("unlink", json!({ "from": "sioul:task/none-such", "to": "sioul:project/none-such" }), Refused),
         // Bookmarks live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/bookmarks.rs).
         ("bookmarks", json!({}), Refused),
@@ -5659,3 +5674,4 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
+mod fields_kept;
