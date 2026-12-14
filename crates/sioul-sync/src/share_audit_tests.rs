@@ -244,7 +244,7 @@ fn says_gates(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32) {
 }
 
 /// `says_gates`, the settings' format said as `settings` (`SETTINGS_FORMAT`,
-/// or 0: a Sioul before it, 0.5.1, which says nothing past format 2).
+/// or 0: a Sioul before it, 0.5.2, which says nothing past format 2).
 fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, settings: u32) {
     let id = c.id.clone();
     crate::devices::change(&crate::devices::own_path(&c.roots.state), Some((folder, key)), |e| {
@@ -627,7 +627,7 @@ fn each_store_travels_between_two_devices() {
 // ---------------------------------------------------------------- what the audit fixed
 
 /// `config.toml`'s rules as a Sioul before `[calls]` became each device's
-/// own read them (0.5.1 and before): `[calls]` travelled.
+/// own read them (0.5.2 and before): `[calls]` travelled.
 const BEFORE_CALLS: &[&str] = &["case_store", "known_senders", "blocked_senders", "reading", "history_weeks", "letters.inbox", "letters.folder", "papers.folder", "dnd.background", "dnd.code_fetch", "agenda.time_zone", "spam.train_here", "spam.train_network", "device_kind", "extensions.manifest", "plain.carry", "plain.account"];
 static OLDER_SETTINGS_2: Rules = Rules {
     keyed: &[
@@ -759,7 +759,7 @@ fn the_lists_you_left_and_the_conflicts_set_aside_reach_every_device() {
 // ---------------------------------------------------------------- the settings' format 3
 
 /// `config.toml`'s rules as a Sioul before the settings' format 3 read them
-/// (0.5.1 and before): the chain ends at format 2, the topics and the
+/// (0.5.2 and before): the chain ends at format 2, the topics and the
 /// availabilities whole.
 static BEFORE_SETTINGS_3_2: Rules = Rules {
     keyed: &[
@@ -779,7 +779,7 @@ static BEFORE_SETTINGS_3_2: Rules = Rules {
 static BEFORE_SETTINGS_3: Rules = Rules { keyed: &[Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false }], whole: &[], local: CONFIG_LOCAL, next: Some(&BEFORE_SETTINGS_3_2) };
 
 /// An exchange of `c`, as this Sioul (`newer`), its entry saying it reads
-/// the settings' format 3, or as a Sioul before it (0.5.1): its settings'
+/// the settings' format 3, or as a Sioul before it (0.5.2): its settings'
 /// rules end at format 2, it reads them in format 2 at most, so that a record
 /// of format 3 holds them (`share-newer`, `tests::SETTINGS_BEFORE_3`), and its
 /// entry says nothing past it.
@@ -941,7 +941,7 @@ fn settings_format_3_divides_the_topics_and_the_availabilities_by_their_ids() {
 }
 
 /// Two devices, one of this Sioul and one before the settings' format 3
-/// (0.5.1): the topics travel whole, which both read, and nothing is written
+/// (0.5.2): the topics travel whole, which both read, and nothing is written
 /// in format 3 while the older one counts; once it says it reads format 3,
 /// both take it, nothing lost, and each topic travels as its own entry.
 #[test]
@@ -1260,14 +1260,14 @@ fn a_device_that_lost_its_memory_after_the_switch_never_overwrites_the_shared_se
     }
 }
 
-/// A real 0.5.1 that meets the settings' format 3 (it no longer counted, so
+/// A real 0.5.2 that meets the settings' format 3 (it no longer counted, so
 /// the others opened the gate without it): it holds the settings, sends
 /// nothing of them and writes none of theirs, a topic added there kept back;
 /// once updated, it takes format 3, writes what waited, and what it kept
 /// back goes out: every device ends with the topics of both sides (the
 /// review of format 3, S3).
 #[test]
-fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
+fn a_0_5_2_device_meeting_format_3_holds_the_settings_then_catches_up() {
     let mut g = Group::new("format-3-held", &[true, true, false]);
     add_topic(g.c(0), "Bank");
     g.round();
@@ -1296,7 +1296,7 @@ fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
     // The older device comes back: it holds the settings, and a topic added there stays there;
     // meanwhile the first device takes the bank out, in format 3.
     g.round();
-    assert!(holds(&g.c(2).memory, "settings"), "a 0.5.1 holds the settings once it meets format 3");
+    assert!(holds(&g.c(2).memory, "settings"), "a 0.5.2 holds the settings once it meets format 3");
     let y = add_topic(g.c(2), "School");
     sioul_core::topics::remove(&g.c(0).path("config/config.toml"), "bank").unwrap();
     let before = records_of(&g.folder, &g.key, &g.c(2).id).len();
@@ -1336,7 +1336,7 @@ fn a_0_5_1_device_meeting_format_3_holds_the_settings_then_catches_up() {
 /// of format 3, S1).
 #[test]
 fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_out_in_format_3() {
-    // The 0.5.1 device second, so that the third, of this Sioul, counts it from its first
+    // The 0.5.2 device second, so that the third, of this Sioul, counts it from its first
     // exchange and stays on format 2 (a device that knows only devices reading format 3
     // takes it at once).
     let mut g = Group::new("format-3-not-yet", &[true, false, true]);
@@ -1384,7 +1384,7 @@ fn a_whole_list_from_a_device_not_yet_switched_never_brings_back_a_topic_taken_o
 /// there, never sent back to the others (the review of format 3, S2).
 #[test]
 fn a_device_whose_settings_were_off_at_the_switch_never_brings_back_a_removed_topic() {
-    // A fourth device of 0.5.1 keeps the gate closed until it is forgotten.
+    // A fourth device of 0.5.2 keeps the gate closed until it is forgotten.
     let mut g = Group::new("format-3-off", &[true, true, true, false]);
     let t = add_topic(g.c(0), "Taxes");
     let u = add_topic(g.c(0), "Bank");
@@ -1435,7 +1435,7 @@ fn a_device_whose_settings_were_off_at_the_switch_never_brings_back_a_removed_to
 }
 
 /// A new device whose gate for the settings' format 3 is still closed (it
-/// counts a 0.5.1 device the others forgot) while the others write it: its
+/// counts a 0.5.2 device the others forgot) while the others write it: its
 /// records of format 3 wait, and neither its first exchange nor the switch
 /// of its second sends its own settings over everyone's; once switched, its
 /// own topic, which the records lack, reaches the others (the review of
@@ -1464,7 +1464,7 @@ fn a_device_joining_with_its_gate_closed_never_overwrites_the_shared_settings() 
     sioul_core::topics::add(&path, "Bank", &sioul_core::topics::Seeds::default()).unwrap();
     both(&mut g);
     both(&mut g);
-    // A new device of this Sioul, the forgotten 0.5.1 still counting for it.
+    // A new device of this Sioul, the forgotten 0.5.2 still counting for it.
     let d = Computer::new(&g.base, "joining");
     d.write("config/config.toml", "language = \"en\"\n");
     let garden = add_topic(&d, "Garden");
@@ -1627,14 +1627,14 @@ fn a_device_switched_on_again_keeps_what_it_wrote_last_once_its_own_rounds_are_g
     }
 }
 
-/// A device put back to 0.5.1 over a memory of the settings' format 3 (its
-/// memory written back without what 0.5.1 does not know): its first look
+/// A device put back to 0.5.2 over a memory of the settings' format 3 (its
+/// memory written back without what 0.5.2 does not know): its first look
 /// sends a take-out of each topic and availability under the names only
 /// format 3 gives, and its whole list. The others pass the take-outs over
 /// and keep every topic and availability (the review of format 3, third
 /// pass, F4).
 #[test]
-fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
+fn installing_0_5_2_back_takes_no_topic_out_elsewhere() {
     // The topics and the availability made before the switch: both devices hold them in their floors.
     let mut g = Group::new("format-3-downgrade", &[true, false]);
     add_topic(g.c(0), "Bank");
@@ -1649,7 +1649,7 @@ fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
     for i in 0..2 {
         assert_eq!((topics(g.c(i)), availabilities(g.c(i))), (ids(&["bank", "health"]), ids(&["a1"])), "device {i} before");
     }
-    // The second device put back to 0.5.1.
+    // The second device put back to 0.5.2.
     let mut memory = Memory::load_all(&g.c(1).memory, &g.c(1).id);
     assert!(memory.entries.keys().any(|key| key.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}"))));
     memory.part_formats.clear();
@@ -1660,7 +1660,7 @@ fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
     g.c(1).write("config/config.toml", &format!("{}\n# put back\n", g.c(1).read("config/config.toml")));
     g.round();
     g.round();
-    assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.1 does");
+    assert!(records_of(&g.folder, &g.key, &g.c(1).id).iter().any(|change| change.k.starts_with(&format!("{WHOLE_TOPICS}\u{1f}\u{1e}")) && change.v.is_none() && change.f <= 2), "the older Sioul sent its take-outs, as 0.5.2 does");
     assert_eq!((topics(g.c(0)), availabilities(g.c(0))), (ids(&["bank", "health"]), ids(&["a1"])), "nothing taken out on the other device: {}", g.c(0).read("config/config.toml"));
 }
 
@@ -1671,7 +1671,7 @@ fn installing_0_5_1_back_takes_no_topic_out_elsewhere() {
 /// devices end the same (the review of format 3, third pass, F1).
 #[test]
 fn an_edit_made_while_the_switch_waits_ends_the_same_on_every_device() {
-    // The 0.5.1 device second: the last device, of this Sioul, counts it and waits.
+    // The 0.5.2 device second: the last device, of this Sioul, counts it and waits.
     let mut g = Group::new("format-3-edit-waiting", &[true, false, true, true]);
     let (first, older, second, waiting) = (0, 1, 2, 3);
     let y = add_topic(g.c(first), "Choir");

@@ -83,7 +83,7 @@ pub struct Entry {
     /// The format of a part that its Sioul reads, where it goes past
     /// `format` (`share::PART_FORMATS`): `settings` 3 from the sync audit of
     /// 12 December 2026 (mail's topics and your availabilities one entry
-    /// each, by their ids). Empty from an older Sioul (0.5.1 and before),
+    /// each, by their ids). Empty from an older Sioul (0.5.2 and before),
     /// which reads those lists whole: the sharing writes a part's later
     /// format once every device that counts says it (`share::part_holders`).
     /// An older Sioul reads the entry as before, the field unknown to it
@@ -238,7 +238,7 @@ pub struct Entry {
     /// Whether its Sioul has the stores of your answers kept on every device
     /// (`share::UNSUBSCRIBED`, the lists you left; `share::SET_ASIDE`, the
     /// conflicts set aside): 1 from a build that has them (the sync audit of
-    /// 12 December 2026), 0 from an older one (0.5.1 and before), which keeps
+    /// 12 December 2026), 0 from an older one (0.5.2 and before), which keeps
     /// them on itself. They travel only once every other device that counts
     /// says 1 (`share::answers_shared`), as the pairs of cards do. An older
     /// Sioul reads the entry as before, the field unknown to it passed over.

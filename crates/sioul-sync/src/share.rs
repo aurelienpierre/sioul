@@ -914,7 +914,7 @@ pub const ANSWERS_SHARED: u32 = 1;
 /// one other device counts (`present`), and every one of them says in its
 /// sealed entry that its Sioul has their stores (`devices::Entry::answers`),
 /// as the pairs of cards not one person wait (`apart_shared`): until then
-/// each device keeps them to itself, as before, and an older Sioul (0.5.1
+/// each device keeps them to itself, as before, and an older Sioul (0.5.2
 /// and before), which has no such store, never holds a record it would keep
 /// waiting.
 fn answers_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
@@ -1346,7 +1346,7 @@ pub fn part_format(part: &str) -> u32 {
 /// in its entry (`devices::Entry::part_formats`), and writes it once every
 /// device that counts says it reads it (`part_open`); its memory then says it
 /// (`Memory::part_formats`), and its records of the part carry it
-/// (`written_format`). A Sioul before it (0.5.1 and older) says none: while it
+/// (`written_format`). A Sioul before it (0.5.2 and older) says none: while it
 /// counts, the settings stay in format 2, the lists whole, which it reads.
 /// Meeting format 3 all the same (a device that no longer counted it), it
 /// holds the settings (`share-newer`): nothing of them is sent from it nor
@@ -6220,7 +6220,7 @@ fn format_open(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
 
 /// The format of `part` that a device's entry says its Sioul reads: its
 /// `part_formats` (`PART_FORMATS`), else as its format says (2 from a Sioul
-/// that reads format 2 and says nothing past it: 0.5.1 and older), else 1.
+/// that reads format 2 and says nothing past it: 0.5.2 and older), else 1.
 fn reads_part(entry: &crate::devices::Entry, part: &str) -> u32 {
     let base = if entry.format >= 2 { 2 } else { 1 };
     entry.part_formats.get(part).copied().unwrap_or(base).max(base)
@@ -6230,7 +6230,7 @@ fn reads_part(entry: &crate::devices::Entry, part: &str) -> u32 {
 /// and why, as `format_holders` judges format 2: of the devices that count
 /// (`present`), each must say in its sealed entry that it reads that format
 /// of the part (`devices::Entry::part_formats`), and all it wrote up to that
-/// entry must be read here. A Sioul that does not say it (0.5.1 and older)
+/// entry must be read here. A Sioul that does not say it (0.5.2 and older)
 /// holds it back while it counts: it reads the part's lists whole only.
 fn part_holders(folder: &Path, key: &[u8; 32], computer: &str, memory: &Memory, part: &str, format: u32, now_ms: i64) -> Vec<(String, Holds)> {
     let heard = Heard { read: read_known(memory), broken: BTreeMap::new() };
@@ -6559,7 +6559,7 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
             continue;
         }
         // An element of a list that the record's own format sends whole: only a
-        // later format's memory read by an older Sioul names it so (0.5.1 put back
+        // later format's memory read by an older Sioul names it so (0.5.2 put back
         // over the settings' format 3 takes out each topic it no longer names).
         // Passed over, never a take-out of every topic everywhere (the review of
         // format 3, third pass, F4).
@@ -7200,7 +7200,7 @@ fn rename_memory(memory: &mut Memory, rules: &Rules, next: &Rules, file: &str, p
                 // held it so, an element the flush changed at the flush's own clock, as every
                 // other device dates it when it reads the flush (the third review, F1).
                 Some((_, noted)) if noted.contains(&before) => since.map_or(known.c, |at| at.min(known.c)),
-                // None noted (a 0.5.1 that held the part, updated): no later than the list
+                // None noted (a 0.5.2 that held the part, updated): no later than the list
                 // stood before the flush (the second review, S1).
                 Some((clocks, _)) => [Some(known.c), since, clocks.get(&before).copied()].into_iter().flatten().min().unwrap_or(known.c),
                 None => known.c,
@@ -7978,7 +7978,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // written already by another device): what changed in it waits for the
     // switch, whose flush sends it, the memory as it stood before dating each
     // element (`rename_memory`), so that a change made while the part was held
-    // (a 0.5.1 updated) never dates its whole list past the others' word on an
+    // (a 0.5.2 updated) never dates its whole list past the others' word on an
     // element (the review of format 3, second pass, S1).
     // Never a part held for a format this Sioul does not read (`Memory::held` keeps its changes).
     let behind_now: BTreeSet<String> = if memory.format >= 2 { memory.waiting.iter().filter(|(key, (_, _, _, f))| renames(key, *f) && *f > named_key(&memory, key) && known_part(file_of(key)).is_some_and(|part| *f <= part_format(part))).filter_map(|(key, _)| known_part(file_of(key)).map(str::to_string)).collect() } else { BTreeSet::new() };
@@ -12414,7 +12414,7 @@ mod tests {
         /// (0.1.0 up to 72e996b7): the notes read in format 1 only
         /// (`part_format`), and its stores built without the setting.
         pub(super) static BEFORE_NEVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        /// An exchange as a Sioul before the settings' format 3 (0.5.1): the
+        /// An exchange as a Sioul before the settings' format 3 (0.5.2): the
         /// settings read in format 2 at most (`part_format`), so that a record of
         /// format 3 holds them (`share-newer`), as that older code does.
         pub(super) static SETTINGS_BEFORE_3: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
