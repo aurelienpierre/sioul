@@ -48,6 +48,8 @@ mod fields;
 pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
+// filed: every field of papers, letters, contracts and supplies (step 5 of the plan of 12 December 2026).
+mod filed;
 mod filing;
 mod items;
 mod log;

@@ -31,7 +31,7 @@ const GUARDED: &[&str] = &["task", "event"];
 fn every_type_with_a_table_is_guarded_and_the_others_are_known_gaps() {
     for kind in fields::TYPES {
         match fields::table(kind) {
-            Some(_) => assert!(GUARDED.contains(kind), "{kind} has a table: guard it here, as tasks and events are"),
+            Some(_) => assert!(GUARDED.contains(kind) || super::fields_filed::GUARDED.contains(kind), "{kind} has a table: guard it here, as tasks and events are, or in fields_filed"),
             None => assert!(fields::KNOWN_GAPS.iter().any(|(gap, _)| gap == kind), "{kind}: no table, and not a known gap"),
         }
     }
@@ -200,7 +200,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     let changed = changed.as_object().unwrap().clone();
     // Written apart, below: when it was done (a task done), and the errand's mark (a task
     // with it is health, kept from agents until the person opens their health).
-    let apart = ["done_on", "errand"];
+    // What it used, for a task done, is written apart too: tests/fields_filed.rs, with the supplies.
+    let apart = ["done_on", "errand", "supplies_used"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }

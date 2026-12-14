@@ -1,0 +1,694 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The guard of the standing rule of 12 December 2026 for what Sioul files
+//! in its own lists (step 5 of the plan; docs/mcp.md, "Papers, letters,
+//! contracts, supplies: every field"): a paper, a letter, a contract and a
+//! supply, each with every field set and written by its own writer, every
+//! key its writer put on disk among its table's fields, read back whole
+//! through `get_paper`, `get_letter`, `get_contract` and `get_supply`; then
+//! every field the table writes changed through the type's tool and read
+//! back as written, the whole record given back changing nothing, Undo
+//! putting the list back. A key added to one of these files and forgotten
+//! in its table fails here, as a field the tools do not read or write.
+
+use super::{call, drop_box, home, home_lock, said_about, server, session, text};
+use serde_json::{Map, Value, json};
+use sioul_core::fields;
+use std::collections::BTreeSet;
+use std::path::Path;
+
+/// The types this file guards: the field tables of step 5.
+pub(super) const GUARDED: &[&str] = &["paper", "letter", "contract", "supply"];
+
+/// A record read through MCP: `fields` of an answer, every field the table gives agents in it, and no other.
+fn record(answer: &Value, kind: &str) -> Map<String, Value> {
+    assert_ne!(answer["isError"], true, "{answer}");
+    let fields = answer["structuredContent"]["fields"].as_object().cloned().unwrap_or_else(|| panic!("no fields: {answer}"));
+    for name in fields::readable(kind) {
+        assert!(fields.contains_key(&name), "{kind}: {name} is not read through MCP: {answer}");
+    }
+    for name in fields.keys() {
+        assert!(fields::readable(kind).contains(name), "{kind}: {name} is read but not in the table");
+    }
+    fields
+}
+
+/// Each field of `written` reads back as written in `read`, but those `apart`.
+fn reads_as_written(read: &Map<String, Value>, written: &Map<String, Value>, apart: &[&str], what: &str) {
+    for (key, value) in written.iter().filter(|(key, _)| !apart.contains(&key.as_str())) {
+        assert_eq!(&read[key.as_str()], value, "{what}: {key} reads back otherwise");
+    }
+}
+
+/// The guard's change holds every field the table writes, but those written apart, and changes each.
+fn changes_every_field(kind: &str, first: &Map<String, Value>, changed: &Map<String, Value>, apart: &[&str]) {
+    for name in fields::writable(kind) {
+        assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the {kind} guard leaves out {name}: set it here, so that it is written and read back");
+    }
+    for (key, value) in changed {
+        assert_ne!(&first[key.as_str()], value, "the {kind} guard's change of {key} changes nothing");
+    }
+}
+
+/// The keys of one entry of a list (its `[[table]]` whose id is `id`), as
+/// its writer put them on disk, each named as its record names it (`renamed`:
+/// the file's key, then the record's field).
+fn keys_on_disk(path: &Path, table: &str, id: &str, renamed: &[(&str, &str)]) -> BTreeSet<String> {
+    let written = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let doc: toml::Table = written.parse().unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let entries = doc.get(table).and_then(toml::Value::as_array).cloned().unwrap_or_default();
+    let entry = entries.iter().filter_map(toml::Value::as_table).find(|t| t.get("id").and_then(toml::Value::as_str) == Some(id)).unwrap_or_else(|| panic!("{}: no {table} {id}", path.display()));
+    entry.keys().map(|key| renamed.iter().find(|(file, _)| file == key).map_or_else(|| key.clone(), |(_, field)| field.to_string())).collect()
+}
+
+/// Each key on disk is a field of its type's table (`sioul_core::fields`).
+fn every_key_has_its_field(kind: &str, keys: &BTreeSet<String>) {
+    let names: Vec<String> = fields::table(kind).unwrap_or_default().into_iter().map(|f| f.name).collect();
+    for key in keys {
+        assert!(names.contains(key), "{kind}: the file's key {key} has no field in its table (sioul_core::fields)");
+    }
+}
+
+/// A task of the guards' own project, by its UID.
+fn task_made(server: &mut super::super::protocol::Server, title: &str) -> String {
+    let made = call(server, "add_task", json!({ "title": title, "projects": ["zz-fields"], "estimate": 5 }));
+    assert_ne!(made["isError"], true, "{made}");
+    made["structuredContent"]["uid"].as_str().unwrap_or_else(|| panic!("{made}")).to_string()
+}
+
+fn day(text: &str) -> jiff::civil::Date {
+    text.parse().unwrap()
+}
+
+/// Each refusal: the fields given to a tool, and words its answer says.
+fn refused_each(server: &mut super::super::protocol::Server, tool: &str, about: (&str, &str), cases: &[(Value, &str)]) {
+    for (fields, why) in cases {
+        let mut arguments = Map::new();
+        arguments.insert(about.0.to_string(), json!(about.1));
+        arguments.insert("fields".to_string(), fields.clone());
+        let refused = call(server, tool, Value::Object(arguments));
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{tool} {fields}: refused, saying “{why}”: {refused}");
+    }
+}
+
+/// The tools that write a paper, a letter, a contract or a supply take each
+/// field they write in `fields`, described from the field's documentation.
+#[test]
+fn the_filed_records_writing_tools_take_every_field_they_write() {
+    for (tool, kind) in [("update_paper", "paper"), ("update_letter", "letter"), ("add_contract", "contract"), ("update_contract", "contract"), ("add_supply", "supply"), ("update_supply", "supply")] {
+        let schema = (super::super::tools::find(tool).unwrap().schema)();
+        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
+        for name in fields::writable(kind) {
+            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
+        }
+    }
+}
+
+/// Every field of a paper: a sample with every field set (a kind an older
+/// Sioul does not know, so that its measure is written too), written by the
+/// wallet's own writer, reads back whole through `get_paper`; every field
+/// the table writes changes through `update_paper`'s `fields` and reads back
+/// as written: a new file copied into the papers' folder, the old one left,
+/// its antivirus mark gone with it; a new end keeping the renewal given with
+/// it. The whole record given back changes nothing; Undo puts the wallet back.
+#[test]
+fn every_field_of_a_paper_is_read_and_written_through_mcp() {
+    use sioul_core::papers::{Kind, MANIFEST, Paper, Wallet};
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let places = session().config.places().expect("the lists' places");
+    let store = home.root.join("store");
+    std::fs::create_dir_all(store.join("papers")).unwrap();
+    std::fs::write(store.join("papers/zz-fields-old.pdf"), b"%PDF old").unwrap();
+    let first_task = task_made(&mut server, "Zz fields, renew the procuration");
+    let second_task = task_made(&mut server, "Zz fields, renew the certificate");
+    let sample = Paper {
+        id: "zz-fields-paper".into(),
+        kind: Kind::Procuration,
+        title: "Zz fields, the procuration".into(),
+        file: "papers/zz-fields-old.pdf".into(),
+        issued: Some(day("2030-01-02")),
+        until: Some(day("2031-01-01")),
+        holder: "Odile".into(),
+        notes: "Kept with the bank's.".into(),
+        renewal: first_task.clone(),
+        added: Some(day("2030-01-03")),
+        measure: String::new(),
+        unchecked: true,
+        tags: vec!["bank".into()],
+    };
+    Wallet::change_at(&places, |w| w.put(sample.clone())).unwrap();
+    let list = places.records.join(MANIFEST);
+    let on_disk = keys_on_disk(&list, "paper", "zz-fields-paper", &[]);
+    assert!(["measure", "unchecked", "renewal", "added", "tags"].iter().all(|k| on_disk.contains(*k)), "every field on disk: {on_disk:?}");
+    every_key_has_its_field("paper", &on_disk);
+    let paper = "sioul:paper/zz-fields-paper";
+    let first = record(&call(&mut server, "get_paper", json!({ "paper": paper })), "paper");
+    let expected = json!({
+        "id": "zz-fields-paper", "kind": "procuration", "title": "Zz fields, the procuration", "file": "papers/zz-fields-old.pdf", "issued": "2030-01-02", "until": "2031-01-01",
+        "holder": "Odile", "notes": "Kept with the bank's.", "renewal": format!("sioul:task/{first_task}"), "added": "2030-01-03", "unchecked": true, "tags": ["bank"],
+    });
+    reads_as_written(&first, expected.as_object().unwrap(), &[], "the paper as written");
+    // Every field the table writes, changed at once.
+    let inbox = drop_box("zz-fields-papers");
+    std::fs::write(inbox.join("zz-fields-new.pdf"), b"%PDF new").unwrap();
+    let changed = json!({
+        "kind": "certificate",
+        "title": "Zz fields, the certificate renewed",
+        "file": inbox.join("zz-fields-new.pdf").display().to_string(),
+        "issued": "2030-02-02",
+        "until": "2032-02-01",
+        "holder": "",
+        "notes": "Kept with the others.",
+        "renewal": format!("sioul:task/{second_task}"),
+        "tags": ["bank", "home"],
+    });
+    let changed = changed.as_object().unwrap().clone();
+    changes_every_field("paper", &first, &changed, &[]);
+    let answer = call(&mut server, "update_paper", json!({ "paper": paper, "fields": changed }));
+    assert_ne!(answer["isError"], true, "{answer}");
+    let second = record(&call(&mut server, "get_paper", json!({ "paper": paper })), "paper");
+    reads_as_written(&second, &changed, &["file"], "the paper");
+    let kept = second["file"].as_str().unwrap().to_string();
+    assert!(kept.starts_with("papers/zz-fields-new"), "copied into the papers' folder: {kept}");
+    assert_eq!(std::fs::read(store.join(&kept)).unwrap(), b"%PDF new");
+    assert!(store.join("papers/zz-fields-old.pdf").is_file() && inbox.join("zz-fields-new.pdf").is_file(), "the old file and the source stay where they are");
+    assert_eq!(second["unchecked"], false, "the antivirus mark goes with the old file");
+    let on_disk = keys_on_disk(&list, "paper", "zz-fields-paper", &[]);
+    assert!(!on_disk.contains("measure"), "a kind every Sioul knows needs no measure: {on_disk:?}");
+    every_key_has_its_field("paper", &on_disk);
+    // The whole record given back as read changes nothing.
+    let same = call(&mut server, "update_paper", json!({ "paper": paper, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Undo puts the wallet back.
+    assert!(said_about("Zz fields, the certificate renewed").put_back(), "Undo");
+    let back = record(&call(&mut server, "get_paper", json!({ "paper": paper })), "paper");
+    reads_as_written(&back, &first, &[], "the paper after Undo");
+    // Refused, saying why, nothing written.
+    let wallet = std::fs::read_to_string(&list).unwrap();
+    refused_each(
+        &mut server,
+        "update_paper",
+        ("paper", paper),
+        &[
+            (json!({ "added": "2031-01-01" }), "read only"),
+            (json!({ "standing": "ended" }), "read only"),
+            (json!({ "colour": "red" }), "takes no field"),
+            (json!({ "kind": "diploma" }), "is one of"),
+            (json!({ "title": "" }), "is needed"),
+            (json!({ "renewal": "sioul:task/zeugma-pay" }), "kept from agents"),
+            (json!({ "notes": "The code: [code hidden]" }), "hides from agents"),
+            (json!({ "file": "papers/relative.pdf" }), "is not a file"),
+        ],
+    );
+    let twice = call(&mut server, "update_paper", json!({ "paper": paper, "title": "One", "fields": { "title": "Two" } }));
+    assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), wallet, "nothing written");
+    Wallet::change_at(&places, |w| w.remove("zz-fields-paper")).unwrap();
+    for uid in [first_task, second_task] {
+        assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
+    }
+}
+
+/// Every field of a letter: a scan with every field of what it says and of
+/// the letter beside it set, written by the letters' own writer (a key of a
+/// newer Sioul among them, kept), reads back whole through `get_letter`, its
+/// text as read too; every field the table writes changes through
+/// `update_letter`'s `fields` and reads back as written, its scan moved under
+/// its new state and folder. The whole record given back changes nothing;
+/// Undo puts the list back. A written letter's day sent, way and tracking
+/// number: `a_written_letter_is_marked_as_sent_with_its_day_way_and_tracking`.
+#[test]
+fn every_field_of_a_letter_is_read_and_written_through_mcp() {
+    use sioul_core::letters::{Kind, Letter, Letters, MANIFEST, Reading, State};
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let places = session().config.places().expect("the lists' places");
+    let store = home.root.join("store");
+    let first_task = task_made(&mut server, "Zz fields, pay the bill");
+    let second_task = task_made(&mut server, "Zz fields, pay the reminder");
+    let scan = "letters/received/2030/2030-01-14 zz-office bill.pdf";
+    std::fs::create_dir_all(store.join("letters/received/2030")).unwrap();
+    std::fs::write(store.join(scan), b"%PDF scan").unwrap();
+    let reading = Reading {
+        sender: "Zz Office".into(),
+        kind: Kind::Bill,
+        amount: Some(sioul_core::money::Money::from_units(42.5)),
+        dated: Some(day("2030-01-14")),
+        deadline: Some(day("2030-02-14")),
+        why: "Pay the bill.".into(),
+        appointment: Some((day("2030-02-01"), Some((9, 30)))),
+        registered: true,
+        reference: "REF-7".into(),
+        addressee: "Jane Example".into(),
+    };
+    let sample = Letter {
+        id: "zz-fields-letter".into(),
+        file: scan.into(),
+        source: "zz-fields-scan.pdf 9 0".into(),
+        received: Some(day("2030-01-15")),
+        reading,
+        project: "zz-fields".into(),
+        status: "new".into(),
+        task: first_task.clone(),
+        task_elsewhere: "g-zz-fields".into(),
+        problem: "The second page did not read.".into(),
+        linked: false,
+        tags: vec!["bills".into()],
+        state: State::Received,
+        extra: vec![("zz_newer".into(), "\"kept\"".into())],
+        markdown: String::new(),
+    };
+    Letters::try_change_at(&places, |all| {
+        all.put(sample.clone());
+        all.save_text("zz-fields-letter", "The Zz Office bill.")
+    })
+    .unwrap();
+    let list = Letters::folder(&places.records).join(MANIFEST);
+    let renamed = [("case", "project"), ("time", "appointment"), ("zz_newer", "extra")];
+    let on_disk = keys_on_disk(&list, "letter", "zz-fields-letter", &renamed);
+    assert!(["task_elsewhere", "problem", "extra", "appointment", "registered"].iter().all(|k| on_disk.contains(*k)), "every field on disk: {on_disk:?}");
+    every_key_has_its_field("letter", &on_disk);
+    let letter = "sioul:letter/zz-fields-letter";
+    let first = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
+    let expected = json!({
+        "sender": "Zz Office", "kind": "bill", "amount": 42.5, "dated": "2030-01-14", "deadline": "2030-02-14", "why": "Pay the bill.", "appointment": "2030-02-01T09:30",
+        "registered": true, "reference": "REF-7", "addressee": "Jane Example", "id": "zz-fields-letter", "file": scan, "received": "2030-01-15", "project": "zz-fields",
+        "status": "new", "task": format!("sioul:task/{first_task}"), "problem": "The second page did not read.", "linked": false, "tags": ["bills"], "state": "received",
+        "extra": [["zz_newer", "\"kept\""]], "markdown": "", "folder": "", "sent_on": "", "sent_how": "", "tracking": "", "text": "The Zz Office bill.",
+    });
+    reads_as_written(&first, expected.as_object().unwrap(), &[], "the letter as written");
+    // Every field the table writes, changed at once; a written letter's day sent, way and tracking number apart.
+    let changed = json!({
+        "sender": "Zz Office, billing",
+        "kind": "reminder",
+        "amount": 50.0,
+        "dated": "2030-01-20",
+        "deadline": "2030-03-01",
+        "why": "Pay the reminder.",
+        "appointment": "2030-02-02",
+        "registered": false,
+        "reference": "REF-8",
+        "addressee": "Sam Example",
+        "received": "2030-01-21",
+        "project": "housing",
+        "status": "done",
+        "task": format!("sioul:task/{second_task}"),
+        "tags": ["bills", "late"],
+        "state": "sent",
+        "folder": "Zz Office",
+    });
+    let changed = changed.as_object().unwrap().clone();
+    let apart = ["sent_on", "sent_how", "tracking"];
+    changes_every_field("letter", &first, &changed, &apart);
+    let answer = call(&mut server, "update_letter", json!({ "letter": letter, "fields": changed }));
+    assert_ne!(answer["isError"], true, "{answer}");
+    let second = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
+    reads_as_written(&second, &changed, &[], "the letter");
+    let moved = second["file"].as_str().unwrap().to_string();
+    assert!(moved.starts_with("letters/sent/Zz Office/2030/"), "moved under its state and folder: {moved}");
+    assert_eq!(std::fs::read(store.join(&moved)).unwrap(), b"%PDF scan");
+    assert!(!store.join(scan).exists(), "moved, no copy left");
+    let as_written = keys_on_disk(&list, "letter", "zz-fields-letter", &[]);
+    assert!(!as_written.contains("time") && !as_written.contains("registered") && as_written.contains("case"), "a day alone, not registered, its project as `case`: {as_written:?}");
+    every_key_has_its_field("letter", &keys_on_disk(&list, "letter", "zz-fields-letter", &renamed));
+    // The whole record given back as read changes nothing.
+    let same = call(&mut server, "update_letter", json!({ "letter": letter, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Undo puts the list back (the scan stays where it was moved: Undo puts lists back, not files moved).
+    assert!(said_about("Zz Office, billing").put_back(), "Undo");
+    let back = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
+    reads_as_written(&back, &first, &[], "the letter after Undo");
+    std::fs::rename(store.join(&moved), store.join(scan)).unwrap();
+    // Refused, saying why, nothing written.
+    let letters = std::fs::read_to_string(&list).unwrap();
+    refused_each(
+        &mut server,
+        "update_letter",
+        ("letter", letter),
+        &[
+            (json!({ "file": "letters/elsewhere.pdf" }), "read only"),
+            (json!({ "text": "Another text." }), "read only"),
+            (json!({ "source": "elsewhere" }), "takes no field"),
+            (json!({ "status": "maybe" }), "new or done"),
+            (json!({ "appointment": "2030-02-02T25:00" }), "a day and a time"),
+            (json!({ "sent_how": "pigeon" }), "is one of"),
+            (json!({ "sent_on": "2030-01-22" }), "a scan has none"),
+            (json!({ "project": "taxes" }), "closed to agents"),
+            (json!({ "addressee": "Quorvelle Fenwright" }), "kept from agents"),
+        ],
+    );
+    let twice = call(&mut server, "update_letter", json!({ "letter": letter, "sender": "One", "fields": { "sender": "Two" } }));
+    assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), letters, "nothing written");
+    Letters::try_change_at(&places, |all| {
+        all.list.retain(|l| l.id != "zz-fields-letter");
+        Ok(())
+    })
+    .unwrap();
+    let _ = std::fs::remove_file(store.join(scan));
+    for uid in [first_task, second_task] {
+        assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
+    }
+}
+
+/// A written letter marked as sent through `update_letter`, as the window's
+/// "Mark as sent…" marks it: the day it went, how and its tracking number
+/// written in its header, by its named arguments and through `fields`; a
+/// sent letter stays as it left until it goes back to draft, as the window's
+/// "Back to draft" takes it back; sent again, today when no day is given.
+#[test]
+fn a_written_letter_is_marked_as_sent_with_its_day_way_and_tracking() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Zz Water Board", "address": "12 rue des Tilleuls\n69003 Lyon" }], "subject": "Zz fields, the meter", "opening": "Madame, Monsieur,", "body": "Le relevé du compteur.", "closing": "Salutations distinguées.", "date": "2026-12-12", "envelope": "dl", "folder": "Zz Water" }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let letter = drafted["structuredContent"]["letter"].as_str().unwrap().to_string();
+    let get = |server: &mut super::super::protocol::Server| record(&call(server, "get_letter", json!({ "letter": letter })), "letter");
+    let draft = get(&mut server);
+    assert!(draft["markdown"].as_str().is_some_and(|m| m.ends_with(".md")) && draft["sent_on"] == "", "{draft:?}");
+    // Asked of a draft that stays a draft: refused, nothing written.
+    let early = call(&mut server, "update_letter", json!({ "letter": letter, "sent_how": "post" }));
+    assert!(early["isError"] == true && text(&early).contains("go with state sent"), "{early}");
+    // By the named arguments.
+    let sent = call(&mut server, "update_letter", json!({ "letter": letter, "state": "sent", "sent_on": "2026-12-13", "sent_how": "registered", "tracking": "1A23" }));
+    assert_ne!(sent["isError"], true, "{sent}");
+    let read = get(&mut server);
+    assert_eq!((read["state"].as_str(), read["sent_on"].as_str(), read["sent_how"].as_str(), read["tracking"].as_str(), read["status"].as_str()), (Some("sent"), Some("2026-12-13"), Some("registered"), Some("1A23"), Some("done")), "{read:?}");
+    assert!(read["file"].as_str().unwrap().starts_with("letters/sent/Zz Water/2026/"), "{read:?}");
+    // A sent letter stays as it left.
+    let again = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "tracking": "9Z99" } }));
+    assert!(again["isError"] == true && text(&again).contains("stays as it left"), "{again}");
+    // Back to draft through fields, as the window's "Back to draft".
+    let back = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "state": "draft" } }));
+    assert_ne!(back["isError"], true, "{back}");
+    let draft = get(&mut server);
+    assert_eq!((draft["state"].as_str(), draft["status"].as_str()), (Some("draft"), Some("new")), "{draft:?}");
+    assert!(draft["file"].as_str().unwrap().starts_with("letters/draft/Zz Water/2026/"), "{draft:?}");
+    // Sent again through fields: today when no day is given.
+    let resent = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "state": "sent", "sent_how": "hand", "tracking": "" } }));
+    assert_ne!(resent["isError"], true, "{resent}");
+    let read = get(&mut server);
+    let today = sioul_core::zone::now().date().to_string();
+    assert_eq!((read["state"].as_str(), read["sent_on"].as_str(), read["sent_how"].as_str(), read["tracking"].as_str()), (Some("sent"), Some(today.as_str()), Some("hand"), Some("")), "{read:?}");
+    let _ = said_about("Zz Water Board");
+}
+
+/// Every field of a contract: a sample with every field set, written by the
+/// contracts' own writer, reads back whole through `get_contract`; every
+/// field the table writes changes through `update_contract`'s `fields` and
+/// reads back as written, its paper by its id or its address; the whole
+/// record given back changes nothing; Undo puts the list back. Then one
+/// added, its kind's usual notice proposed, tied to its project, listed by
+/// `contracts` with its address.
+#[test]
+fn every_field_of_a_contract_is_read_and_written_through_mcp() {
+    use sioul_core::contracts::{Contract, Contracts, Kind, MANIFEST};
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let session = session();
+    let root = session.config.records_root().expect("the lists' root");
+    let places = session.config.places().expect("the lists' places");
+    let policy = sioul_core::papers::Paper { id: "zz-fields-policy".into(), title: "Zz fields, the policy".into(), kind: sioul_core::papers::Kind::Insurance, ..Default::default() };
+    sioul_core::papers::Wallet::change_at(&places, |w| w.put(policy)).unwrap();
+    let sample = Contract {
+        id: "zz-fields-contract".into(),
+        kind: Kind::Energy,
+        title: "Zz fields, power".into(),
+        party: "Zz Power".into(),
+        reference: "C-1".into(),
+        preset: "zz-old-payment".into(),
+        started: Some(day("2029-01-01")),
+        renews: Some(day("2030-01-01")),
+        every: "year".into(),
+        notice_days: 30,
+        cancel: "https://power.example/stop".into(),
+        covers: "Electricity".into(),
+        notes: "The old meter.".into(),
+        paper: String::new(),
+        ended: None,
+    };
+    Contracts::change(&root, |all| all.put(sample.clone())).unwrap();
+    let list = root.join(MANIFEST);
+    every_key_has_its_field("contract", &keys_on_disk(&list, "contract", "zz-fields-contract", &[]));
+    let contract = "sioul:contract/zz-fields-contract";
+    let first = record(&call(&mut server, "get_contract", json!({ "contract": contract })), "contract");
+    reads_as_written(&first, serde_json::to_value(&sample).unwrap().as_object().unwrap(), &[], "the contract as written");
+    assert_eq!((first["open"].as_bool(), first["next_renewal"].as_str()), (Some(true), Some("2030-01-01")), "{first:?}");
+    // Every field the table writes, changed at once.
+    let changed = json!({
+        "kind": "insurance",
+        "title": "Zz fields, home cover",
+        "party": "Zz Mutual",
+        "reference": "C-2",
+        "preset": "",
+        "started": "2029-06-01",
+        "renews": "2030-06-01",
+        "every": "month",
+        "notice_days": 10,
+        "cancel": "Write to Zz Mutual, 1 rue A, 69001 Lyon.",
+        "covers": "Liability",
+        "notes": "The new meter.",
+        "paper": "zz-fields-policy",
+        "ended": "2031-06-30",
+    });
+    let changed = changed.as_object().unwrap().clone();
+    changes_every_field("contract", &first, &changed, &[]);
+    let answer = call(&mut server, "update_contract", json!({ "contract": contract, "fields": changed }));
+    assert_ne!(answer["isError"], true, "{answer}");
+    let second = record(&call(&mut server, "get_contract", json!({ "contract": contract })), "contract");
+    reads_as_written(&second, &changed, &[], "the contract");
+    assert_eq!(second["open"], false, "ended: kept as a record");
+    every_key_has_its_field("contract", &keys_on_disk(&list, "contract", "zz-fields-contract", &[]));
+    // The whole record given back as read changes nothing.
+    let same = call(&mut server, "update_contract", json!({ "contract": contract, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Undo puts the list back.
+    assert!(said_about("Zz fields, home cover").put_back(), "Undo");
+    let back = record(&call(&mut server, "get_contract", json!({ "contract": contract })), "contract");
+    reads_as_written(&back, &first, &[], "the contract after Undo");
+    // Its paper by its address too.
+    let by_address = call(&mut server, "update_contract", json!({ "contract": contract, "fields": { "paper": "sioul:paper/zz-fields-policy" } }));
+    assert_eq!(by_address["structuredContent"]["fields"]["paper"], "zz-fields-policy", "{by_address}");
+    // Refused, saying why, nothing written.
+    let contracts = std::fs::read_to_string(&list).unwrap();
+    refused_each(
+        &mut server,
+        "update_contract",
+        ("contract", contract),
+        &[
+            (json!({ "id": "another" }), "read only"),
+            (json!({ "next_renewal": "2031-01-01" }), "read only"),
+            (json!({ "kind": "lease" }), "is one of"),
+            (json!({ "title": " " }), "is needed"),
+            (json!({ "notice_days": 400 }), "0 to 365"),
+            (json!({ "every": "week" }), "year, month"),
+            (json!({ "preset": "none-such" }), "recurring payment"),
+            (json!({ "paper": "sioul:paper/p-passport" }), "kept from agents"),
+            (json!({ "paper": "none-such" }), "No paper"),
+        ],
+    );
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), contracts, "nothing written");
+    // Added: its kind's usual notice proposed, tied to its project, said with Undo, listed.
+    let added = call(&mut server, "add_contract", json!({ "fields": { "title": "Zz fields, phone", "kind": "telecom", "party": "Zz Mobile" }, "projects": ["zz-fields"] }));
+    assert_ne!(added["isError"], true, "{added}");
+    let made = &added["structuredContent"]["fields"];
+    assert_eq!((made["notice_days"].as_u64(), made["projects"].clone()), (Some(10), json!(["zz-fields"])), "{added}");
+    let made_id = made["id"].as_str().unwrap().to_string();
+    let _ = said_about("Zz fields, phone");
+    let untitled = call(&mut server, "add_contract", json!({ "fields": { "party": "Nobody" } }));
+    assert!(untitled["isError"] == true && text(&untitled).contains("title"), "{untitled}");
+    let closed = call(&mut server, "add_contract", json!({ "fields": { "title": "Zz fields, taxes" }, "projects": ["taxes"] }));
+    assert!(closed["isError"] == true && text(&closed).contains("closed to agents"), "{closed}");
+    let listed = call(&mut server, "contracts", json!({}));
+    let uris: Vec<&str> = listed["structuredContent"]["contracts"].as_array().unwrap().iter().filter_map(|c| c["uri"].as_str()).collect();
+    assert!(uris.contains(&contract) && uris.contains(&format!("sioul:contract/{made_id}").as_str()), "{listed}");
+    Contracts::change(&root, |all| {
+        all.remove("zz-fields-contract");
+        all.remove(&made_id);
+    })
+    .unwrap();
+    sioul_core::papers::Wallet::change_at(&places, |w| w.remove("zz-fields-policy")).unwrap();
+}
+
+/// Every field of a supply: a sample with every field of its card set, its
+/// own field among them, and a lot with all that is known of it, written by
+/// the supplies' own writers, reads back whole through `get_supply`; every
+/// field the table writes changes through `update_supply`'s `fields` and
+/// reads back as written, a lot's facts with it; the whole record given back
+/// changes nothing; Undo puts the list back. What a finished task used is
+/// put right through `update_task`, the stock following; `supply_stock`
+/// says what came in and counts again; `add_supply` adds one.
+#[test]
+fn every_field_of_a_supply_is_read_and_written_through_mcp() {
+    use sioul_core::supplies::{self, Change, ItemChange, Qty};
+    let _home = home_lock();
+    let home = home();
+    // The supplies' own field, as Supplies ▸ ⚙ adds one: in a configuration of this test's own.
+    let config = home.root.join("config/sioul/supplies-fields.toml");
+    std::fs::write(&config, format!("{}\n[supplies.field.colour]\nname = \"Colour\"\ntype = \"line\"\n", std::fs::read_to_string(&home.config).unwrap())).unwrap();
+    let mut server = super::super::protocol::Server::new(&config, "en");
+    let root = session().config.records_root().expect("the lists' root");
+    let device = sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id;
+    let sample = Change {
+        name: Some("Zz fields stamps".into()),
+        category: Some("post".into()),
+        area: Some("admin".into()),
+        unit: Some("stamp".into()),
+        buy: Some("1.29".into()),
+        sell: Some("1.50".into()),
+        low_at: Some("5".into()),
+        bought_by: Some("20".into()),
+        project: Some("zz-fields".into()),
+        archived: Some(false),
+        ean: Some("4006381333931".into()),
+        sku: Some("ST-1".into()),
+        packaging: Some("book of 12".into()),
+        reference: Some("R-1".into()),
+        buy_vat: Some("1.55".into()),
+        link: Some("https://example.org/stamps".into()),
+        note: Some("Green ones.".into()),
+        picture: Some("data:image/png;base64,iVBORw0KGgo=".into()),
+        fields: Some([("colour".to_string(), toml::Value::String("green".into()))].into()),
+    };
+    let id = supplies::change(&root, "", &sample).unwrap();
+    let known = ItemChange { came_in: Some("2030-01-02".into()), expiry: Some("2031-01-31".into()), batch: Some("L1".into()), order: Some("O-1".into()), order_mail: Some("mid:order-1@shop.example".into()) };
+    let lot = supplies::add_item(&root, &device, &id, &known, Qty::whole(12), jiff::Timestamp::now().as_second()).unwrap();
+    let list = supplies::file_in(&root);
+    let on_disk = keys_on_disk(&list, "supply", &id, &[("item", "items")]);
+    assert!(["fields", "items", "picture", "buy_vat"].iter().all(|k| on_disk.contains(*k)), "every field on disk: {on_disk:?}");
+    every_key_has_its_field("supply", &on_disk);
+    let supply = format!("sioul:supply/{id}");
+    let get = |server: &mut super::super::protocol::Server| record(&call(server, "get_supply", json!({ "supply": supply })), "supply");
+    let first = get(&mut server);
+    let expected = json!({
+        "id": id, "name": "Zz fields stamps", "category": "post", "area": "admin", "unit": "stamp", "buy": "1.29", "sell": "1.50", "low_at": 5, "bought_by": 20,
+        "project": "zz-fields", "archived": false, "ean": "4006381333931", "sku": "ST-1", "packaging": "book of 12", "reference": "R-1", "buy_vat": "1.55",
+        "link": "https://example.org/stamps", "note": "Green ones.", "picture": "data:image/png;base64,iVBORw0KGgo=", "fields": { "colour": "green" },
+        "items": [{ "id": lot, "in": "2030-01-02", "expiry": "2031-01-31", "batch": "L1", "order": "O-1", "order_mail": "mid:order-1@shop.example" }],
+        "stock": 12, "free": 12, "planned": 0, "low": false, "none_left": false,
+    });
+    reads_as_written(&first, expected.as_object().unwrap(), &[], "the supply as written");
+    assert_eq!((first["lots"][0]["id"].as_str(), first["lots"][0]["quantity"].as_i64(), first["moves"].as_array().map(Vec::len)), (Some(lot.as_str()), Some(12), Some(1)), "{first:?}");
+    // Every field the table writes, changed at once.
+    let changed = json!({
+        "name": "Zz fields sheets",
+        "category": "office",
+        "area": "work",
+        "unit": "sheet",
+        "buy": "0.10",
+        "sell": "",
+        "low_at": 3,
+        "bought_by": 10,
+        "project": "housing",
+        "archived": true,
+        "ean": "",
+        "sku": "SH-1",
+        "packaging": "ream of 500",
+        "reference": "R-2",
+        "buy_vat": "0.12",
+        "link": "https://example.org/sheets",
+        "note": "White ones.",
+        "picture": "",
+        "fields": { "colour": "white" },
+        "items": [{ "id": lot, "in": "2030-01-03", "expiry": "2031-02-28", "batch": "L2", "order": "O-2", "order_mail": "" }],
+    });
+    let changed = changed.as_object().unwrap().clone();
+    changes_every_field("supply", &first, &changed, &[]);
+    let answer = call(&mut server, "update_supply", json!({ "supply": supply, "fields": changed }));
+    assert_ne!(answer["isError"], true, "{answer}");
+    let second = get(&mut server);
+    reads_as_written(&second, &changed, &[], "the supply");
+    every_key_has_its_field("supply", &keys_on_disk(&list, "supply", &id, &[("item", "items")]));
+    // The whole record given back as read changes nothing.
+    let same = call(&mut server, "update_supply", json!({ "supply": supply, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Undo puts the list back.
+    assert!(said_about("Zz fields sheets").put_back(), "Undo");
+    let back = get(&mut server);
+    reads_as_written(&back, &first, &[], "the supply after Undo");
+    // What a finished task used, put right as the window's "What it used": the stock follows.
+    let made = call(&mut server, "add_task", json!({ "title": "Zz fields, post the forms", "projects": ["zz-fields"], "estimate": 5, "fields": { "supplies": [{ "id": id, "quantity": 2 }] } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap_or_else(|| panic!("{made}")).to_string();
+    let early = call(&mut server, "update_task", json!({ "task": uid, "fields": { "supplies_used": [{ "id": id, "quantity": 3 }] } }));
+    assert_eq!(early["isError"], true, "a task not done used nothing yet: {early}");
+    assert_ne!(call(&mut server, "complete_task", json!({ "task": uid }))["isError"], true);
+    assert_eq!(get(&mut server)["stock"], 10, "what it planned, taken out when done");
+    let used = call(&mut server, "update_task", json!({ "task": uid, "fields": { "supplies_used": [{ "id": id, "quantity": 3 }] } }));
+    assert_ne!(used["isError"], true, "{used}");
+    let task = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!((task["structuredContent"]["fields"]["supplies_used"].clone(), task["structuredContent"]["fields"]["used_said"].clone()), (json!([{ "id": id, "quantity": 3 }]), json!(true)), "{task}");
+    assert_eq!(get(&mut server)["stock"], 9, "what it used, put right, the stock following");
+    assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
+    // What came in, a lot of its own with what is known of it; then counted again, the whole and one lot.
+    let received = call(&mut server, "supply_stock", json!({ "supply": supply, "kind": "received", "quantity": "5", "lot": { "expiry": "2031-03-31", "batch": "L3" } }));
+    assert_ne!(received["isError"], true, "{received}");
+    let lots = received["structuredContent"]["fields"]["lots"].as_array().cloned().unwrap_or_default();
+    assert!(lots.iter().any(|l| l["batch"] == "L3" && l["expiry"] == "2031-03-31" && l["quantity"] == 5), "{received}");
+    let counted = call(&mut server, "supply_stock", json!({ "supply": supply, "kind": "count", "quantity": 7 }));
+    assert_eq!(counted["structuredContent"]["fields"]["stock"], 7, "{counted}");
+    let one = call(&mut server, "supply_stock", json!({ "supply": supply, "kind": "count", "quantity": 4, "item": lot }));
+    assert_ne!(one["isError"], true, "{one}");
+    assert!(said_about("Zz fields stamps").put_back(), "Undo of a count");
+    assert_eq!(get(&mut server)["stock"], 7, "the count of the lot undone");
+    for (arguments, why) in [
+        (json!({ "supply": supply, "kind": "lost", "quantity": 1 }), "received (so many came in) or count"),
+        (json!({ "supply": supply, "kind": "count", "quantity": -1 }), "0 or more"),
+        (json!({ "supply": supply, "kind": "count", "quantity": 1, "item": "none-such" }), "No lot"),
+        (json!({ "supply": supply, "kind": "received", "quantity": 1, "item": lot }), "names a lot counted again"),
+        (json!({ "supply": supply, "kind": "received", "quantity": 1, "lot": { "expiry": "soon" } }), "is a day"),
+    ] {
+        let refused = call(&mut server, "supply_stock", arguments.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{arguments}: {refused}");
+    }
+    // Refused, saying why, nothing written.
+    let supplies_now = std::fs::read_to_string(&list).unwrap();
+    refused_each(
+        &mut server,
+        "update_supply",
+        ("supply", supply.as_str()),
+        &[
+            (json!({ "id": "another" }), "read only"),
+            (json!({ "stock": 100 }), "read only"),
+            (json!({ "opening": 1 }), "takes no field"),
+            (json!({ "name": "" }), "needs a name"),
+            (json!({ "area": "night" }), "work, admin, leisure or personal"),
+            (json!({ "low_at": -1 }), "0 or more"),
+            (json!({ "project": "taxes" }), "closed to agents"),
+            (json!({ "project": "none-such" }), "No project"),
+            (json!({ "picture": "https://example.org/stamps.png" }), "data:"),
+            (json!({ "fields": { "size": "A4" } }), "has no field"),
+            (json!({ "items": [{ "id": "none-such", "batch": "L9" }] }), "No lot"),
+            (json!({ "items": [{ "id": lot, "expiry": "soon" }] }), "is a day"),
+        ],
+    );
+    let wrong_code = call(&mut server, "update_supply", json!({ "supply": supply, "fields": { "ean": "4006381333932" } }));
+    assert_eq!(wrong_code["isError"], true, "an EAN whose check digit is wrong: {wrong_code}");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), supplies_now, "nothing written");
+    // Added, its id from its name; a lot comes in afterwards, never with it.
+    let added = call(&mut server, "add_supply", json!({ "fields": { "name": "Zz fields envelopes", "unit": "envelope", "project": "zz-fields", "low_at": 10 } }));
+    assert_ne!(added["isError"], true, "{added}");
+    assert_eq!((added["structuredContent"]["fields"]["name"].as_str(), added["structuredContent"]["fields"]["low_at"].as_i64()), (Some("Zz fields envelopes"), Some(10)), "{added}");
+    let _ = said_about("Zz fields envelopes");
+    for (arguments, why) in [
+        (json!({ "fields": { "unit": "box" } }), "needs a name"),
+        (json!({ "fields": { "name": "Zz fields boxes", "items": [{ "id": "a" }] } }), "no lot yet"),
+        (json!({ "fields": { "name": "Zz fields boxes", "project": "taxes" } }), "closed to agents"),
+    ] {
+        let refused = call(&mut server, "add_supply", arguments.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{arguments}: {refused}");
+    }
+    // Listed: the archived one only when asked; a supply of a closed project kept, counted.
+    supplies::change(&root, "", &Change { name: Some("Zz fields closed".into()), project: Some("taxes".into()), ..Change::default() }).unwrap();
+    let listed = call(&mut server, "supplies", json!({ "archived": true }));
+    let names: Vec<&str> = listed["structuredContent"]["supplies"].as_array().unwrap().iter().filter_map(|s| s["name"].as_str()).collect();
+    assert!(names.contains(&"Zz fields stamps") && names.contains(&"Zz fields envelopes") && !names.contains(&"Zz fields closed"), "{listed}");
+    assert!(listed["structuredContent"]["kept_from_agents"].as_u64().unwrap_or_default() >= 1, "{listed}");
+    let kept = call(&mut server, "get_supply", json!({ "supply": "zz-fields-closed" }));
+    assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{kept}");
+}

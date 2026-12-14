@@ -12,9 +12,9 @@
 //!
 //! Each keeps to what the person opened to agents (`access`): a thing of a
 //! closed project, or in no project while those are closed, is left out and
-//! counted. Health stays out; identifiers that are no help to an agent (a
-//! contract's or a letter's reference, a paper's file) are not given; account
-//! and social security numbers are masked on the way out, as everywhere.
+//! counted. Every field of a paper, a letter, a contract comes whole by its
+//! own tool (`filed`: get_paper, get_letter, get_contract); account and social
+//! security numbers are masked on the way out, as everywhere.
 
 use super::access;
 use super::tools::{Answer, Args};
@@ -89,7 +89,7 @@ pub fn papers(s: &Session, _args: &Args) -> Result<Answer, String> {
         out.push(json!({
             "uri": links::paper_uri(&paper.id), "kind": paper.kind.id(), "kind_said": kind, "title": paper.title, "holder": paper.holder,
             "issued": day(paper.issued), "until": day(paper.until), "renew_from": day(paper.renew_from()), "standing": standing,
-            "renewal": paper.renewal,
+            "renewal": paper.renewal, "file": paper.file, "notes": paper.notes, "tags": paper.tags,
             "for": persons.holders_of(paper, &loaded.local, &own).persons.iter().map(|id| links::person_uri(id)).collect::<Vec<_>>(),
         }));
     }
@@ -144,8 +144,8 @@ pub fn contracts(s: &Session, _args: &Args) -> Result<Answer, String> {
     let list = contracts::Contracts::load(&store(s)?)?;
     let (consent, _) = consent(s);
     let today = sioul_core::zone::now().date();
-    // A contract is in no project: as things outside projects are.
-    let shown: Vec<&contracts::Contract> = if consent.outside { list.list.iter().collect() } else { Vec::new() };
+    // A contract follows the projects it is tied to; in none, as things outside projects do.
+    let shown: Vec<&contracts::Contract> = list.list.iter().filter(|c| consent.allows(&links::contract_uri(&c.id))).collect();
     let closed = list.list.len() - shown.len();
     let mut lines = Vec::new();
     let mut out = Vec::new();
@@ -170,8 +170,12 @@ pub fn contracts(s: &Session, _args: &Args) -> Result<Answer, String> {
                 said.push(format!("to stop it, notice sent by {by}"));
             }
         }
+        said.push(format!("<{}>", links::contract_uri(&contract.id)));
         lines.push(format!("{} ({kind}) · {}", contract.title, said.join(" · ")));
+        // Its paper, when the agent may see it.
+        let paper = Some(contract.paper.as_str()).filter(|p| !p.is_empty() && consent.allows(&links::paper_uri(p))).unwrap_or_default();
         out.push(json!({
+            "id": contract.id, "uri": links::contract_uri(&contract.id), "reference": contract.reference, "preset": contract.preset, "cancel": contract.cancel, "notes": contract.notes, "paper": paper,
             "kind": contract.kind.id(), "kind_said": kind, "title": contract.title, "party": contract.party, "started": day(contract.started),
             "renews": day(renews), "every": contract.every, "notice_days": contract.notice_days, "cancel_by": day(cancel_by),
             "ended": day(contract.ended), "covers": contract.covers, "open": contract.is_open(),

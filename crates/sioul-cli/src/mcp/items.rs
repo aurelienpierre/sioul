@@ -1436,6 +1436,14 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         text = super::write::completed_on(&text, &at, &now)?;
     }
+    // What it used (`fields.supplies_used`), as the window's "What it used" puts it right: for a
+    // task done once this change is made; the stock follows once it is written (`supplies_after`).
+    if let Some(used) = &asked.used {
+        if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
+            return Err(s.tr.text("supplies-not-done", None));
+        }
+        text = sioul_core::supplies::with_used(&text, used, &now)?;
+    }
     // A time asked (`at`, `block_minutes`): planned before anything is written, from the task as
     // this change leaves it, written last (`PinPlan`, `unpin`). Cleared: left to the plan again.
     let at = at_asked(args)?;

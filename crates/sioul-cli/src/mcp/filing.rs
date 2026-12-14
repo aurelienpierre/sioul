@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 /// or a letter's. `move` only for a file in Downloads or the letters'
 /// inbox, and a scan in the inbox is always moved, so that the inbox does
 /// not read it again. Returns the file, resolved.
-fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent, moving: bool) -> Result<Option<PathBuf>, String> {
+pub(super) fn source_file(s: &Session, args: &Args, consent: &sioul_core::consent::Consent, moving: bool) -> Result<Option<PathBuf>, String> {
     use sioul_core::config;
     use std::path::Component;
     let Some(text) = args.text("file")? else { return Ok(None) };
@@ -131,7 +131,7 @@ fn same_bytes(a: &Path, b: &Path) -> bool {
 }
 
 /// A day given, cleared ("" or "none"), or left as it is (absent).
-fn day_change(args: &Args, name: &str) -> Result<Option<Option<Date>>, String> {
+pub(super) fn day_change(args: &Args, name: &str) -> Result<Option<Option<Date>>, String> {
     match args.raw(name) {
         None => Ok(None),
         Some(Value::String(t)) if t.trim().is_empty() || t.trim() == "none" => Ok(Some(None)),
@@ -140,11 +140,11 @@ fn day_change(args: &Args, name: &str) -> Result<Option<Option<Date>>, String> {
 }
 
 /// The list's file as it is before a change, for the window's Undo.
-fn before(path: &Path) -> (PathBuf, Option<String>) {
+pub(super) fn before(path: &Path) -> (PathBuf, Option<String>) {
     (path.to_path_buf(), crate::files::read_to_string(path).ok())
 }
 
-fn undo_of(was: (PathBuf, Option<String>)) -> Vec<FileChange> {
+pub(super) fn undo_of(was: (PathBuf, Option<String>)) -> Vec<FileChange> {
     let change = FileChange::of(&was.0, was.1);
     if change.before == change.after { Vec::new() } else { vec![change] }
 }
@@ -256,21 +256,40 @@ pub fn update_paper(s: &Session, args: &Args) -> Result<Answer, String> {
     if args.has("notes") {
         paper.notes = args.body("notes")?;
     }
-    // A new end: a new renewal to plan, as the window does.
-    if paper.until != old.until {
+    // Every field (`fields`, docs/mcp.md "Every field"), over what the named arguments said.
+    let asked = match super::fields::given(args)? {
+        Some(given) => {
+            let record = super::filed::paper_record(s, &loaded, &consent, &wallet, &old);
+            super::filed::paper_fields(s, &loaded, &consent, &record, &given, args, &mut paper)?
+        }
+        None => super::filed::PaperAsked::default(),
+    };
+    // A new end: a new renewal to plan, as the window does; unless one is given with it.
+    if paper.until != old.until && !asked.renewal {
         paper.renewal = String::new();
     }
-    if paper == old {
-        return Ok(Answer { text: "Nothing to change: give title, kind, issued, until, holder or notes.".into(), data: json!({ "paper": uri, "changed": false }) });
+    if paper == old && asked.file.is_none() {
+        return Ok(Answer { text: "Nothing to change: give title, kind, issued, until, holder or notes, or any field in fields.".into(), data: json!({ "paper": uri, "changed": false }) });
     }
     let all: Vec<Paper> = wallet.papers.iter().map(|p| if p.id == id { paper.clone() } else { p.clone() }).collect();
     if access::kept_for_persons_in(s, &loaded.local, &all, &[]).contains(&uri) {
         return Err(FOR_A_KEPT_PERSON.into());
     }
+    // A new file, copied whole into the papers' folder under a free name, as the window keeps one
+    // chosen; the file it had stays where it is. Its antivirus mark goes with the old file.
+    if let Some(source) = &asked.file {
+        let name = source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        paper.file = wallet.keep_file(source, &name)?;
+    }
+    if paper.file != old.file {
+        paper.unchecked = false;
+    }
     let was = before(&places.records.join(papers::MANIFEST));
     Wallet::change_at(&places, |w| w.put(paper.clone()))?;
     say_in_window(s.say("agent-paper-changed", &[("title", paper.title.clone())]), undo_of(was));
-    Ok(Answer { text: format!("Paper “{}” changed: <{uri}>.", crate::one_line(&paper.title)), data: json!({ "paper": uri, "changed": true }) })
+    let wallet = Wallet::load_at(&places)?;
+    let fields = wallet.get(&id).map(|p| super::filed::paper_record(s, &loaded, &consent, &wallet, p));
+    Ok(Answer { text: format!("Paper “{}” changed: <{uri}>.", crate::one_line(&paper.title)), data: json!({ "paper": uri, "changed": true, "fields": fields }) })
 }
 
 /// A letter's kind by its id; refused when Sioul knows no such kind.
@@ -312,8 +331,8 @@ fn letter_task(args: &Args, world: &links::World, consent: &sioul_core::consent:
 /// What an agent gives of a letter, over what its scan says.
 fn read_fields(args: &Args, letter: &mut Letter) -> Result<(), String> {
     let r = &mut letter.reading;
-    if let Some(sender) = args.line("sender")? {
-        r.sender = sender;
+    if args.has("sender") {
+        r.sender = args.line("sender")?.unwrap_or_default();
     }
     if let Some(kind) = letter_kind(args)? {
         r.kind = kind;
@@ -335,6 +354,18 @@ fn read_fields(args: &Args, letter: &mut Letter) -> Result<(), String> {
     }
     if args.has("reference") {
         r.reference = args.line("reference")?.unwrap_or_default();
+    }
+    if let Some(value) = args.raw("appointment") {
+        r.appointment = super::filed::appointment_given("appointment", value)?;
+    }
+    if args.has("registered") {
+        r.registered = args.flag("registered")?;
+    }
+    if args.has("addressee") {
+        r.addressee = args.line("addressee")?.unwrap_or_default();
+    }
+    if args.has("tags") {
+        letter.tags = sioul_core::looks::tags_kept(args.list("tags")?.iter().map(|t| crate::one_line(t)));
     }
     Ok(())
 }
@@ -470,8 +501,21 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     if !consent.allows_projects([old.project.as_str()]) || consent.keeps_for_persons(&uri) {
         return Err(access::kept("This letter"));
     }
+    // Every field (`fields`, docs/mcp.md "Every field"): each as the named argument that writes it,
+    // through the one path below and its checks.
+    let more = match super::fields::given(args)? {
+        Some(given) => super::filed::letter_arguments(s, &now, &old, &consent, &given, args)?,
+        None => serde_json::Map::new(),
+    };
+    let joined = args.joined(more);
+    let args = &Args::of(&joined);
     let state = letter_state(args)?;
-    let folder = args.line("folder")?;
+    // "" takes it out of the person's folders: kept apart from a folder not given.
+    let folder = match args.raw("folder") {
+        None => None,
+        Some(Value::String(text)) => Some(letters::folder_path(&crate::one_line(text))?),
+        Some(_) => return Err("“folder” is a text: a folder of the person's own, as \"Bank\" or \"Health/Insurer\"; \"\" for none.".into()),
+    };
     let project = letter_project(args, &world, &consent)?;
     let task = letter_task(args, &world, &consent)?;
     let mut changed = old.clone();
@@ -485,13 +529,43 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     if args.has("done") {
         changed.status = if args.flag("done")? { "done" } else { "new" }.into();
     }
+    if let Some(received) = day_change(args, "received")? {
+        changed.received = received;
+    }
     if let Some(task) = &task {
         changed.task = links::id_of(task);
+    } else if args.raw("task").is_some_and(|v| v.as_str().is_some_and(|t| t.trim().is_empty() || t.trim() == "none")) {
+        changed.task = String::new();
+    }
+    // A new addressee who is someone of the household kept from agents: the letter would be kept.
+    if changed.reading.addressee != old.reading.addressee && access::kept_for_persons_in(s, &loaded.local, &[], &[(id.clone(), changed.reading.addressee.clone())]).contains(&uri) {
+        return Err("This letter would be kept from agents once written: its addressee is someone of the household the person keeps from agents. Nothing was written.".into());
+    }
+    // The day it went, how and its tracking number, as the window's "Mark as sent…" asks them:
+    // a written draft's, written in its header when it becomes sent.
+    let sent_on = day_change(args, "sent_on")?;
+    let sent_how = args.line("sent_how")?;
+    let tracking = args.line("tracking")?;
+    if let Some(how) = &sent_how
+        && !SENT_HOW.contains(&how.as_str())
+    {
+        return Err(format!("“sent_how” is one of {}; not “{}”.", SENT_HOW.join(", "), crate::one_line(how)));
+    }
+    if sent_on.is_some() || sent_how.is_some() || tracking.is_some() {
+        if old.markdown.is_empty() {
+            return Err("“sent_on”, “sent_how” and “tracking” are a written letter's, kept in its header: a scan has none. Its day received is “received”.".into());
+        }
+        if old.state == State::Sent {
+            return Err("A sent letter stays as it left: give it state draft first (as the window's Back to draft), then state sent with sent_on, sent_how and tracking.".into());
+        }
+        if state != Some(State::Sent) {
+            return Err("“sent_on”, “sent_how” and “tracking” go with state sent, as the window's Mark as sent… asks them.".into());
+        }
     }
     let was = before(&Letters::folder(&places.records).join(letters::MANIFEST));
     let moves = state.is_some_and(|st| st != old.state) || folder.as_ref().is_some_and(|f| *f != now.folder_of(&old));
     if changed == old && !moves {
-        return Ok(Answer { text: "Nothing to change: give state, folder, sender, kind, amount, date, deadline, notes, project, done or task.".into(), data: json!({ "letter": uri, "changed": false }) });
+        return Ok(Answer { text: "Nothing to change: give state, folder, sender, kind, amount, date, deadline, notes, project, done or task, or any field in fields.".into(), data: json!({ "letter": uri, "changed": false }) });
     }
     let letter = Letters::try_change_at(&places, |all| {
         let mut letter = changed.clone();
@@ -502,10 +576,18 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         if moves {
             let folder = folder.clone().unwrap_or_else(|| all.folder_of(&letter));
             let to = state.unwrap_or(letter.state);
-            if to == State::Sent && letter.state == State::Draft && !letter.markdown.is_empty() {
+            let written = !letter.markdown.is_empty();
+            if to == State::Sent && letter.state == State::Draft && written {
                 // A written draft sent: frozen as the window's "Mark as sent" freezes it (docs/letters.md).
                 all.put(letter.clone());
-                letter = super::written::freeze(s, all, &id)?;
+                letter = super::written::freeze(s, all, &id, sent_on.flatten(), sent_how.as_deref().unwrap_or(""), tracking.as_deref().unwrap_or(""))?;
+                if folder != all.folder_of(&letter) {
+                    all.file_into(&mut letter, to, &folder)?;
+                }
+            } else if to == State::Draft && letter.state == State::Sent && written {
+                // A written letter sent, a draft again: as the window's "Back to draft" (its signature removed).
+                all.put(letter.clone());
+                letter = sioul_core::letter::written::back_to_draft(all, &id)?;
                 if folder != all.folder_of(&letter) {
                     all.file_into(&mut letter, to, &folder)?;
                 }
@@ -516,10 +598,18 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         all.put(letter.clone());
         Ok(letter)
     })?;
+    let mut files = undo_of(was);
     if let Some(task) = &task {
-        write::tie(s, &loaded, task, &uri)?;
+        files.extend(write::tie(s, &loaded, task, &uri)?.1);
     }
     let sender = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
-    say_in_window(s.say("agent-letter-changed", &[("sender", sender)]), undo_of(was));
-    Ok(Answer { text: letter_said(&letter, &uri, if moves { "moved there" } else { "where it was" }), data: letter_json(&letter, &uri, &task.into_iter().collect::<Vec<_>>()) })
+    say_in_window(s.say("agent-letter-changed", &[("sender", sender)]), files);
+    let mut data = letter_json(&letter, &uri, &task.into_iter().collect::<Vec<_>>());
+    let after = Letters::load_at(&places)?;
+    data["fields"] = after.get(&id).map_or(Value::Null, |l| Value::Object(super::filed::letter_record(&after, l, &consent)));
+    data["changed"] = json!(true);
+    Ok(Answer { text: letter_said(&letter, &uri, if moves { "moved there" } else { "where it was" }), data })
 }
+
+/// How a letter went, as the window's "Mark as sent…" offers it.
+const SENT_HOW: [&str; 5] = ["post", "registered", "hand", "email", "online"];

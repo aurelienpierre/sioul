@@ -521,6 +521,14 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         text = completed_on(&text, &at, &now)?;
     }
+    // What it used (`fields.supplies_used`), for a task made done: its lines written as the window's
+    // "What it used" writes them; the stock follows at the window's next look (`supplies::settle`).
+    if let Some(used) = &asked.used {
+        if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
+            return Err(s.tr.text("supplies-not-done", None));
+        }
+        text = sioul_core::supplies::with_used(&text, used, &now)?;
+    }
     // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.
     let mut others = Vec::new();
     for (other, gap) in &asked.others {

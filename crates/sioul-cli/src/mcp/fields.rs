@@ -95,7 +95,7 @@ fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
 /// The fields given that differ from the record's (one given as it reads
 /// changes nothing), each one the table gives agents; a field it does not
 /// know, or one read only, refused, saying why.
-fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+pub(super) fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let fields = table::table(kind).unwrap_or_default();
     let mut out = Map::new();
     for (key, value) in given {
@@ -115,7 +115,7 @@ fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) 
 }
 
 /// A value read from a field, of the type its table says.
-fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<T, String> {
+pub(super) fn read<T: serde::de::DeserializeOwned>(key: &str, value: &Value) -> Result<T, String> {
     serde_json::from_value(value.clone()).map_err(|e| format!("“{key}”: {e}"))
 }
 
@@ -125,7 +125,7 @@ fn local(seconds: i64) -> String {
 }
 
 /// A field's value when the item says nothing of it, by its Rust type.
-fn default_of(shape: &str) -> Value {
+pub(super) fn default_of(shape: &str) -> Value {
     let shape = shape.replace(' ', "");
     if shape.starts_with("Option<") {
         Value::Null
@@ -231,6 +231,9 @@ pub(super) struct TaskAsked {
     /// The tasks that come first, each with its wait written there (a gap)
     /// or taken away there (None), as the window writes a wait (`work::set_waits`).
     pub others: Vec<(String, Option<Gap>)>,
+    /// What a task done used, said anew (`supplies_used`), as the window's
+    /// "What it used" puts it right (`supplies::with_used`).
+    pub used: Option<Vec<sioul_core::supplies::Use>>,
 }
 
 /// The task fields written through an argument of their own, each by the argument's name.
@@ -351,6 +354,7 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         }
         match key.as_str() {
             "felt" => asked.felt = Some(read("felt", value)?),
+            "supplies_used" => asked.used = Some(uses_given(value)?),
             "waits_for" | "wait_gaps" | "wait_months" => {}
             _ => {
                 patch.insert(key.clone(), value.clone());
@@ -370,6 +374,21 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         asked.others = waits_asked(loaded, consent, shown, record.map(|(_, h)| h), &own_waits, &changed, edit)?;
     }
     Ok((arguments, asked))
+}
+
+/// What a task used, as given in `supplies_used`: each supply by its id
+/// with a quantity, none below 0; null or [] for nothing (each supply it
+/// planned then said used at 0, as the window says it).
+fn uses_given(value: &Value) -> Result<Vec<sioul_core::supplies::Use>, String> {
+    use sioul_core::supplies::{self, Qty};
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let uses: Vec<supplies::Use> = read("supplies_used", value)?;
+    match uses.iter().find(|u| !supplies::is_id(u.id.trim()) || u.quantity < Qty::ZERO) {
+        Some(wrong) => Err(format!("“supplies_used” is a list of {{id, quantity}}, each a supply's id (supplies gives them) and a quantity of 0 or more; not “{}”.", one_line(&wrong.id))),
+        None => Ok(uses.into_iter().map(|u| supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
+    }
 }
 
 /// Each new value of a task's form checked as the window and the named
