@@ -611,6 +611,7 @@ Item {
             mock.saidOnce = []
             mock.kept = {}
             shell.opened = []
+            shell.compact = false
             keeper.forms = {}
         }
 
