@@ -1098,10 +1098,8 @@ impl Persons {
     /// written as said, `true` too, so that the change travels as a value;
     /// whether anything changed.
     pub fn set_own_health(&mut self, open: bool) -> bool {
-        let changed = self.me.health_to_agents != Some(open) || self.lost;
+        let changed = self.me.health_to_agents != Some(open);
         self.me.health_to_agents = Some(open);
-        // Your own act: a list lost here starts again from it (`change`).
-        self.lost = false;
         changed
     }
 
@@ -1703,8 +1701,12 @@ pub fn change<R>(path: &Path, change: impl FnOnce(&mut Persons) -> R) -> Result<
         let before = persons.clone();
         let out = change(&mut persons);
         // A store lost here (`Persons::lost`): nothing written over it, neither a
-        // closed health nor a list with nobody, unless your own act on your
-        // health's switch starts it again (review S7 of 13 December 2026).
+        // closed health nor a list with nobody, whatever writes (the window's
+        // first read of old texts, a person's page, a removal, an agent's
+        // `update_profile`, your switch): a list with nobody would travel and
+        // take everyone out on every device (review S7 of 13 December 2026 and
+        // of 14 December). The sharing writes it again from the other devices'
+        // records; with no sharing, `set_own_health_by_hand` alone starts a new one.
         if persons.lost {
             return Err(LOST.into());
         }
@@ -1716,7 +1718,33 @@ pub fn change<R>(path: &Path, change: impl FnOnce(&mut Persons) -> R) -> Result<
 }
 
 /// What a change says while the store is lost here (`Persons::lost`).
-pub const LOST: &str = "Your list of people was lost on this device. Sioul writes nothing over it and keeps your own health closed to AI agents until the list comes back from your other devices, or until you set your health's switch on your own page, which starts the list again.";
+pub const LOST: &str = "Your list of people could not be read on this device. Sioul writes nothing over it and keeps your own health closed to AI agents: with the sharing on, it waits for your other devices to bring the list back; without it, setting your health's switch on your own page starts a new list with you alone.";
+
+/// What your switch says while the store is lost here and the sharing is on.
+pub const LOST_SHARED: &str = "Your list of people could not be read on this device. Sioul writes nothing over it and waits for your other devices to bring it back through the sharing; your health's switch can be set once it is back.";
+
+/// Your own act on your health's switch, your own page's (`Persons::set_own_health`),
+/// written through `change`'s lock. While the store is lost here
+/// (`Persons::lost`): with the sharing on (`sharing_on`), nothing is written
+/// (`LOST_SHARED`), since a list with nobody would travel and take everyone out
+/// on every device; the sharing writes it again from the other devices'
+/// records, and the switch is set then. With no sharing, your act starts a new
+/// list with you alone, as your page says before you set it
+/// (`person-agents-health-lost`). Whether anything changed.
+pub fn set_own_health_by_hand(path: &Path, open: bool, sharing_on: bool) -> Result<bool, String> {
+    crate::filelock::with_lock(path, || {
+        let mut persons = Persons::read(path)?;
+        if persons.lost && sharing_on {
+            return Err(LOST_SHARED.into());
+        }
+        let started = std::mem::take(&mut persons.lost);
+        let changed = persons.set_own_health(open) || started;
+        if changed {
+            persons.save(path)?;
+        }
+        Ok(changed)
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -2119,11 +2147,16 @@ mod tests {
             p.put(me)
         });
         assert!(refused.is_err() && !path.exists(), "nothing written over a lost store");
-        // Your own act on the switch starts the list again, written as you set it.
-        change(&path, |p| p.set_own_health(false)).unwrap();
+        // The switch too, through `change`; and by hand while the sharing is on: nothing written,
+        // since a list with nobody would travel (review of 14 December 2026).
+        assert!(change(&path, |p| p.set_own_health(false)).is_err() && !path.exists());
+        assert_eq!(set_own_health_by_hand(&path, false, true).err().as_deref(), Some(LOST_SHARED));
+        assert!(!path.exists(), "nothing written while the sharing can bring the list back");
+        // With no sharing, your own act starts a new list, written as you set it.
+        assert_eq!(set_own_health_by_hand(&path, false, false), Ok(true));
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("health_to_agents = false") && !Persons::read(&path).unwrap().lost, "{written}");
-        change(&path, |p| p.set_own_health(true)).unwrap();
+        assert_eq!(set_own_health_by_hand(&path, true, true), Ok(true), "a store that reads: set whatever the sharing");
         assert!(own_health_open_in(&path));
         std::fs::write(&path, "").unwrap();
         assert!(!own_health_open_in(&path) && !Persons::load(&path).own_health_open(), "emptied: closed");
@@ -2131,7 +2164,7 @@ mod tests {
         assert!(Persons::read(&path).is_err() && !own_health_open_in(&path), "unreadable: closed");
         let card = Paper { kind: crate::papers::Kind::HealthCard, ..paper("my-card", "") };
         assert!(Persons::load(&path).kept_from_agents(std::slice::from_ref(&card), &LocalLinks::default(), &[]).contains("sioul:paper/my-card"), "an unreadable store keeps your health card");
-        assert!(change(&path, |p| p.set_own_health(true)).is_err(), "never written over: a change reads the store again");
+        assert!(change(&path, |p| p.set_own_health(true)).is_err() && set_own_health_by_hand(&path, true, false).is_err(), "never written over: a change reads the store again");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
