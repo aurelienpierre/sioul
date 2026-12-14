@@ -147,6 +147,27 @@ pub fn plan_lazily(account: &str, root: &Path, folders: &[Folder], judged: &[Tri
     plan(account, root, folders, judged, &remembered())
 }
 
+/// The messages of the folder for forged mail (`in_folder`, read there)
+/// this device moved there (`own_moves`: its own `ForgedMove` lines) whose
+/// newest word of yours says they are genuine (`said_ham`: said on another
+/// device, before or after the move came to be known there): each with the
+/// folder it came from, where it goes back (third review, 6). Only the
+/// device that moved a message moves it back, so that two never do it at
+/// once; `plan` never moves it again.
+pub fn back_on_your_word(own_moves: &[crate::spam::labels::ForgedMove], in_folder: &[crate::card::Card], said_ham: impl Fn(&crate::card::Card) -> bool) -> Vec<(PathBuf, String)> {
+    in_folder
+        .iter()
+        .filter_map(|card| {
+            let id = crate::mailindex::bare_id(card.message_id.as_deref()?);
+            let from = own_moves.iter().rev().find(|m| m.message_id.as_deref() == Some(id.as_str()))?;
+            if !said_ham(card) {
+                return None;
+            }
+            Some((card.path.clone()?, from.folder.clone()))
+        })
+        .collect()
+}
+
 /// Why `folder` cannot hold forged mail on an account whose folders are
 /// `listed`, as a message id: none when it can. Only a folder the server
 /// has, with no other purpose (not the inbox, Junk, the trash, the archive,
@@ -679,6 +700,23 @@ mod tests {
         let mut blank = forged_item(&root, "", "y@web.example");
         blank.card.message_id = Some("<>".into());
         assert!(plan("home", &root, &listed(), &[nameless, blank], &Remembered::default()).is_empty());
+    }
+
+    /// Your word "It is genuine" on a message this device moved into the
+    /// folder for forged mail brings it back where it came from; one another
+    /// device moved, or with no such word, or "It is forged" said since,
+    /// stays (third review, 6).
+    #[test]
+    fn your_word_brings_back_what_this_device_moved() {
+        let root = PathBuf::from("/mail/home");
+        let card = |id: &str| forged_item(&root, ".Usurpations", id).card;
+        let mine = |id: &str, from: &str| crate::spam::labels::ForgedMove { folder: from.into(), ..forged_move("home", id) };
+        let in_folder = vec![card("said@web.example"), card("other-device@web.example"), card("unsaid@web.example"), card("archived@web.example")];
+        let own = [mine("said@web.example", "INBOX"), mine("unsaid@web.example", "INBOX"), mine("archived@web.example", "INBOX.Archive")];
+        let genuine = ["said@web.example", "other-device@web.example", "archived@web.example"];
+        let said = |c: &crate::card::Card| c.message_id.as_deref().is_some_and(|id| genuine.contains(&crate::mailindex::bare_id(id).as_str()));
+        let back = back_on_your_word(&own, &in_folder, said);
+        assert_eq!(back, vec![(in_folder[0].path.clone().unwrap(), "INBOX".to_string()), (in_folder[3].path.clone().unwrap(), "INBOX.Archive".to_string())]);
     }
 
     /// A copy found outside the folder of a message moved before is no word

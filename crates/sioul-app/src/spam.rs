@@ -214,6 +214,49 @@ fn forged_plan_after_words(account: &Account, new: &[PathBuf], travel: bool, rea
     if planned.is_empty() { AfterWords::Nothing } else { AfterWords::Moves { account, folder, planned } }
 }
 
+/// Forged mail this device moved into the folder for forged mail of
+/// `account` that you said since is genuine, on another device: moved back
+/// where it came from (`forged::back_on_your_word`; third review, 6), your
+/// word kept as it is, no other written. After each fetch, the window's and
+/// the phone's, whatever the account's switch says: the move was this
+/// device's, and so is its undoing; `plan` never moves it again. Returns how
+/// many went back.
+pub(crate) fn forged_bring_back(account: &Account) -> usize {
+    let folders = sioul_sync::mailbox::folders(&account.id);
+    let Some(forged) = folders.iter().find(|f| f.role == sioul_core::folders::Role::Forged && !f.local.is_empty()) else { return 0 };
+    let own = sioul_sync::mailbox::own_forged_moves(account);
+    if own.is_empty() {
+        return 0;
+    }
+    let dir = account.maildir_path().join(&forged.local);
+    let cards: Vec<sioul_core::card::Card> = ["new", "cur"]
+        .iter()
+        .flat_map(|sub| crate::files::read_dir(dir.join(sub)).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()))
+        .filter_map(|path| sioul_core::maildir::read_one(&path))
+        .map(|mut card| {
+            card.account = Some(account.id.clone());
+            card
+        })
+        .collect();
+    let back = sioul_core::forged::back_on_your_word(&own, &cards, sioul_core::spam::labels::said_ham);
+    if back.is_empty() {
+        return 0;
+    }
+    let Ok(password) = sioul_sync::secret::password(account) else { return 0 };
+    let mut by_folder: std::collections::BTreeMap<String, Vec<PathBuf>> = std::collections::BTreeMap::new();
+    for (file, from) in back {
+        by_folder.entry(from).or_default().push(file);
+    }
+    let mut went = 0;
+    for (from, files) in by_folder {
+        match sioul_sync::mailbox::act_many(account, &password, &files, &[], &sioul_sync::mailbox::Action::Move(from)) {
+            Ok(_) => went += files.len(),
+            Err(e) => eprintln!("sioul: forged mail: {}: {e:?}", account.id),
+        }
+    }
+    went
+}
+
 /// What of `new`, among the inbox of `account` whose folders are `folders`,
 /// moves into its folder for forged mail as the Porch judges it now
 /// (`forged::plan`); your Sent folders and every device's moves read only

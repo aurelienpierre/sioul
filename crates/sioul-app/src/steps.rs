@@ -537,6 +537,10 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                         // other devices' words this exchange read (review of the second build, SF3); then what
                         // your spam filter moves.
                         crate::spam::forged_after_fetch(account, &report.new, report.first, || read);
+                        // What this device moved there that you said since is genuine: back where it came from (third review, 6).
+                        if read {
+                            crate::spam::forged_bring_back(account);
+                        }
                         crate::spam::after_fetch(account, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);

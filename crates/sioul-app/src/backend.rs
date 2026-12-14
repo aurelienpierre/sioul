@@ -5856,7 +5856,8 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
             let (account, forged) = (account.clone(), forged.clone());
             crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
         }
-        let moved = forged.len() + crate::spam::after_fetch(&account, &new, false);
+        // What this device moved there that you said since is genuine, elsewhere: back where it came from (third review, 6).
+        let moved = forged.len() + crate::spam::forged_bring_back(&account) + crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);

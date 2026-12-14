@@ -441,6 +441,13 @@ pub fn note_forged_moves(account: &Account, moved: &[(String, Option<String>)], 
     Ok(())
 }
 
+/// The forged mail of `account` this device moved into its folder for forged
+/// mail (`labels::ForgedMove`, in this device's own log of moves), oldest
+/// first: this device alone moves it back on your word (third review, 6).
+pub fn own_forged_moves(account: &Account) -> Vec<labels::ForgedMove> {
+    labels::read_from::<labels::ForgedMove>(&labels::own_moved_log(&labels::state(), &device())).into_iter().filter(|m| m.account == account.id).collect()
+}
+
 /// The letters a moved message's file keeps in its new folder, as the act
 /// left the server's copy: said spam, `$Junk`'s; not junk, `$NotJunk`'s; the
 /// rest as they were (the next sync brings back what a server did not keep).
