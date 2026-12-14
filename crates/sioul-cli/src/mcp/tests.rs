@@ -1569,6 +1569,12 @@ fn where_things_stand_is_read_and_written_by_agents() {
         (json!({ "project": "garden", "record": "Papers/notice.md" }), "cannot be its main note"),
         (json!({ "project": "garden", "record": "/etc/hosts" }), "cannot be its main note"),
         (json!({ "project": "garden", "record": "../outside.md" }), "cannot be its main note"),
+        // Windows' forms too, refused on every system (CI 49193491530: "/etc/hosts" has no drive there).
+        (json!({ "project": "garden", "record": "C:\\Windows\\win.ini" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "\\\\server\\share\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "\\\\?\\C:\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "..\\x" }), "cannot be its main note"),
+        (json!({ "project": "garden", "record": "Garden\\..\\..\\x" }), "cannot be its main note"),
         (json!({ "project": "garden", "area": ["fun"] }), "takes work, admin and personal"),
         (json!({ "project": "taxes", "outcome": "Filed." }), "closed to agents"),
         (json!({ "project": "thesis", "outcome": "Done." }), "archived"),

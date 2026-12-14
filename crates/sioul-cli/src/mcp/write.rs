@@ -684,8 +684,9 @@ pub fn update_project(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     if let Some(record) = given("record")? {
         let path = notes::path_of(&record).unwrap_or(record);
-        // A note of the notes folder the agent may read now, never a whole path nor a way out of it.
-        if !path.is_empty() && (Path::new(&path).is_absolute() || path.split(['/', '\\']).any(|part| part == "..") || !consent.allows_note(&path)) {
+        // A note of the notes folder the agent may read now, never a place of its own (rooted, a
+        // drive, a prefix, on every system) nor a way out of the folder.
+        if !path.is_empty() && (projects::names_its_own_place(&path) || projects::climbs_out(&path) || !consent.allows_note(&path)) {
             return Err(format!("“{}” cannot be its main note: name a note of the notes folder open to agents (search_notes gives their addresses).", one_line(&path)));
         }
         edit.record = Some(path);

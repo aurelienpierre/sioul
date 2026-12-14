@@ -569,7 +569,7 @@ fn file_named(vault: Option<&notes::Vault>, path: &str, tr: &Translator) -> Name
     let given = std::path::Path::new(path);
     // Its place in the notes folder, when it is in it: as written, or a whole path under its root.
     let inside: Option<String> = match vault {
-        Some(vault) if given.is_absolute() => given.strip_prefix(&vault.root).ok().map(|rest| rest.to_string_lossy().replace('\\', "/")),
+        Some(vault) if crate::projects::names_its_own_place(path) => given.strip_prefix(&vault.root).ok().map(|rest| rest.to_string_lossy().replace('\\', "/")),
         Some(_) => Some(path.trim_start_matches("./").to_string()),
         None => None,
     };
@@ -584,7 +584,7 @@ fn file_named(vault: Option<&notes::Vault>, path: &str, tr: &Translator) -> Name
         return Named { title: note.title.clone(), kind: "note".into(), uri: note.uri(), key: whole.display().to_string(), ..Named::default() };
     }
     let key = whole.display().to_string();
-    if !given.is_absolute() && vault.is_none() {
+    if !crate::projects::names_its_own_place(path) && vault.is_none() {
         return Named { title: name, detail: tr.text("project-record-missing", None), kind: "missing".into(), key: path.to_string(), ..Named::default() };
     }
     if whole.present_dir() {

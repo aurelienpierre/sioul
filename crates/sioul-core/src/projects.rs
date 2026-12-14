@@ -273,6 +273,25 @@ impl Project {
     }
 }
 
+/// Whether a path names a place by itself rather than one within the notes
+/// folder, read the same on every system: rooted (`/`, `\`), with a drive
+/// (`C:`, `C:foo`) or a Windows prefix (`\\server\share`, `\\?\`).
+/// `Path::is_absolute` alone says no to `/etc/hosts` on Windows (no drive),
+/// and to `C:\x` elsewhere (a plain name there).
+pub fn names_its_own_place(path: &str) -> bool {
+    use std::path::Component;
+    let path = path.trim();
+    let given = Path::new(path);
+    let drive = path.as_bytes().get(..2).is_some_and(|b| b[0].is_ascii_alphabetic() && b[1] == b':');
+    path.starts_with(['/', '\\']) || drive || given.has_root() || given.is_absolute() || given.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir))
+}
+
+/// Whether a path climbs out of where it starts: a `..` between either
+/// separator, on every system.
+pub fn climbs_out(path: &str) -> bool {
+    path.split(['/', '\\']).any(|part| part.trim() == "..") || Path::new(path).components().any(|c| matches!(c, std::path::Component::ParentDir))
+}
+
 /// A local date's day ("2026-12-20", or the day of "2026-12-20T09:00:00").
 pub fn day_of(text: &str) -> Option<jiff::civil::Date> {
     let text = text.trim();
@@ -1631,6 +1650,24 @@ mod tests {
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(text.contains("waiting_for = \"The conductor's list\" # asked in May"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A main note named by an agent stays in the notes folder on every
+    /// system (review of CI 49193491530: `/etc/hosts` has no drive, so
+    /// Windows' `is_absolute` let it through): rooted, with a drive or a
+    /// prefix, or climbing out with `..`, by either separator, it names its
+    /// own place or climbs out; a path in the folder does neither.
+    #[test]
+    fn a_path_names_its_own_place_on_every_system() {
+        for own in ["/etc/hosts", "\\etc\\hosts", "C:\\Windows\\win.ini", "c:/Windows/win.ini", "C:notes.md", "\\\\server\\share\\x", "\\\\?\\C:\\x", "//server/share/x"] {
+            assert!(names_its_own_place(own), "{own}");
+        }
+        for out in ["..\\x", "../x", "Housing/../../x", "Housing\\..\\..\\x", " .. /x"] {
+            assert!(climbs_out(out), "{out}");
+        }
+        for inside in ["Housing/lease.md", "Housing\\lease.md", "lease.md", "Garden/", "./notes/x.md", "a..b.md"] {
+            assert!(!names_its_own_place(inside) && !climbs_out(inside), "{inside}");
+        }
     }
 
     /// A project is what its record says, whatever its client (decided
