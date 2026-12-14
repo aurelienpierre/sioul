@@ -22,16 +22,21 @@
 //! 2. do-not-disturb: what this device should ask of its system, compared
 //!    with what was asked last; changed, Sioul's own process is asked to apply
 //!    it (`DndReceiver`), where Android's modes of Sioul's are kept;
-//! 3. mail at its rhythm, the inbox only, fetched from the step's start
-//!    beside the exchange, every account at once, so that the step's network
-//!    comes in one burst (on mobile data, the radio woken once): its ties to
-//!    projects, the tasks routes make of it and your rules, as the window
-//!    does them (`arrivals`, docs/rules.md); what your own spam filter moves as you chose, into the Junk folder
-//!    (`spam::after_fetch`); what your mail filters do, on the server, to the
-//!    arrivals still unread (`filters::after_fetch`); the rest handed to the
-//!    new-mail notifications (`mailnote`), told as soon as every account is
-//!    fetched, which never tell what the spam filter flagged or moved, nor
-//!    what a mail filter moves out of the inbox or marks read;
+//! 3. mail at its rhythm, every quarter of an hour all day and every hour
+//!    while you sleep, whatever reaches you (`mail_every`, the owner's word
+//!    of 4 December 2026, B79), the inbox only, fetched from the step's
+//!    start beside the exchange, every account at once, so that the step's
+//!    network comes in one burst (on mobile data, the radio woken once): its
+//!    ties to projects, the tasks routes make of it and your rules, as the
+//!    window does them (`arrivals`, docs/rules.md); then its sorting on the
+//!    server, the window's own (`sorting::after_fetch`), while this phone
+//!    keeps it, a phone first (the lease part `sorting`, renewed at each
+//!    step): what your own spam filter moves as you chose, into the Junk
+//!    folder, what your mail filters do to the arrivals still unread; the
+//!    rest handed to the new-mail notifications (`mailnote`), told as soon as
+//!    every account is fetched and only as the matrix of what reaches you
+//!    lets it through then, which never tell what the spam filter flagged or
+//!    moved, nor what a mail filter moves out of the inbox or marks read;
 //! 4. the calls' table (`calls::step`): made again when what it is made of
 //!    changed, and the notification's Expecting a call;
 //! 5. when to look next: two minutes while the phone keeps close
@@ -72,8 +77,13 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 
 /// In the background service's own process: set by Java before each step.
 static IN_SERVICE: AtomicBool = AtomicBool::new(false);
-/// Mail fetched in the background this often (seconds).
+/// Mail fetched and sorted in the background this often (seconds), all day,
+/// whatever reaches you (the owner's word of 4 December 2026, B79).
 pub(crate) const MAIL_EVERY: i64 = 15 * 60;
+/// And this often while you sleep (seconds), unless some mail could be told
+/// then: "every hour during the night time declared by the user, to save
+/// some battery" (B79).
+pub(crate) const MAIL_ASLEEP: i64 = 60 * 60;
 /// While a code may be on its way (`code_expected`), mail fetched this often
 /// and the steps this close (seconds).
 pub(crate) const CODE_MAIL_EVERY: i64 = 2 * 60;
@@ -222,6 +232,10 @@ pub(crate) fn set_background(on: bool) -> Result<(), String> {
     let config = load_config();
     sioul_core::settings::apply(&crate::backend::config_path(), &config, "dnd.background", &sioul_core::config::SettingValue::Bool(on))?;
     follow_setting();
+    // Off: the sorting of new mail given back at once, your computers sort it (`sorting`).
+    if !on {
+        crate::sorting::close();
+    }
     Ok(())
 }
 
@@ -247,6 +261,12 @@ pub(crate) fn setup(config: &Config) -> serde_json::Value {
 static POKED: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 /// When mail was last fetched in the background (Unix seconds).
 static MAILED: AtomicI64 = AtomicI64::new(0);
+/// Whether the moment of the last round could tell some mail (`tells_mail`):
+/// a time that tells beginning since brings a round at once (`mail_due`).
+static TOLD: AtomicBool = AtomicBool::new(false);
+/// This process's fetches, for the sorting (`sorting::Here`): the background
+/// service's, which renews its claim at each step.
+static SORTING: Mutex<crate::sorting::Here> = Mutex::new(crate::sorting::Here::new());
 /// When the availabilities' calendars were last looked at in the background.
 static CHECKED: AtomicI64 = AtomicI64::new(0);
 /// When the calendars subscribed by their address were last looked at in the background.
@@ -323,18 +343,27 @@ fn doses_ahead() -> bool {
     !health.doses(&now, &until).is_empty()
 }
 
-/// Whether mail is fetched at this step: at its rhythm, only when some mail
-/// fetched now could be told now, or a code is wanted (`tellable`:
-/// `could_tell`, the notifications' phase 2, which new mail's own switch
-/// gates; `fetches_for_codes`, which nothing of mail's gates, the Codes row
-/// being fixed at once): what is not told now waits for its time and comes
-/// at the first round of it, or when Sioul opens. As usual: no round while
-/// you sleep or pause with the phone put away, nor while every address rests
-/// and nobody on Always through could reach you then; but while an
-/// automatic reply is owed here, at its rhythm all the same (its pass sends
-/// it, or lets another device take it over: `sioul_sync::filters::owes`).
-fn mail_due(config: &Config, now: i64, last: i64, tellable: bool) -> bool {
-    (tellable || sioul_sync::filters::owes()) && now - last >= MAIL_EVERY - 30 && config.accounts.iter().any(sioul_core::config::Account::syncs)
+/// How long between two of mail's rounds now (seconds): a quarter of an
+/// hour all day, whatever reaches you, so that your filters, your rules on
+/// the server and your spam filter sort the inbox for every mail program
+/// (B79); an hour while you sleep (the night from winding down, a nap),
+/// unless some mail could be told then (`tells`: Always through let through
+/// at night, a code wanted with the phone in hand) or an automatic reply is
+/// owed here (`owes`: its pass sends it, or lets another device take it
+/// over, `sioul_sync::filters::owes`). Pure.
+fn mail_every(asleep: bool, tells: bool, owes: bool) -> i64 {
+    if asleep && !tells && !owes { MAIL_ASLEEP } else { MAIL_EVERY }
+}
+
+/// Whether mail is fetched and sorted at this step: an account fetched in
+/// the background, and its rhythm's time come since the last round (`last`,
+/// `every`: `mail_every`), or a time that tells some mail begun since the
+/// last round (`opens`): its first round comes at its start, "The Porch
+/// opens" with what the night or the evening brought. Nothing fetched is
+/// told unless the matrix of what reaches you lets it through then
+/// (`mailnote`): the rest waits, unsaid, for its time. Pure.
+fn mail_due(config: &Config, now: i64, last: i64, every: i64, opens: bool) -> bool {
+    config.accounts.iter().any(sioul_core::config::Account::syncs) && (opens || now - last >= every - 30)
 }
 
 /// Whether some new mail fetched now could be told now, as the matrix of
@@ -389,21 +418,33 @@ fn phone_in_use() -> bool {
     java("learn-power", "{}").get("interactive").and_then(serde_json::Value::as_bool).unwrap_or(false)
 }
 
-/// Whether this step fetches mail, as this process reads the moment now
+/// What this step's moment lets through, as this process reads it now
 /// (`hours`, as new mail's notifications read it), the Always through list
-/// and the phone's use: `could_tell`, or a code wanted (`fetches_for_codes`).
-fn tellable(config: &Config) -> bool {
+/// and the phone's use: (some mail fetched now could be told now,
+/// `could_tell`; that, or a code wanted, `fetches_for_codes`). The first
+/// sets when a time that tells begins (`mail_due`'s `opens`), both the
+/// night's rhythm (`mail_every`).
+fn tellable(config: &Config) -> (bool, bool) {
     let now = sioul_core::zone::now();
-    tellable_in(config, &crate::hours::mode_at(&now), &now, phone_in_use())
+    let mode = crate::hours::mode_at(&now);
+    (tells_mail_in(config, &mode, &now), tellable_in(config, &mode, &now, phone_in_use()))
 }
 
-/// `tellable` in `mode` at `now`, the phone in use or not.
-fn tellable_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
+/// Whether some new mail fetched now could be told in `mode` at `now`: new
+/// mail's switch on, and `could_tell`.
+fn tells_mail_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned) -> bool {
     let moment = crate::hours::attention_at(mode, now);
     let attention = sioul_core::attention::Attention::of(config);
     let people = sioul_core::everywhere::People::load(&sioul_core::everywhere::People::default_path());
-    // New mail never told (its switch off, an exception) holds mail's own rounds, never a code's.
-    (config.reminders.mail && could_tell(config, &attention, people.people.iter().any(|p| !p.emails.is_empty()), &moment)) || fetches_for_codes(&attention, &moment, in_use)
+    config.reminders.mail && could_tell(config, &attention, people.people.iter().any(|p| !p.emails.is_empty()), &moment)
+}
+
+/// Some mail could be told, or a code is wanted, in `mode` at `now`, the phone in use or not.
+fn tellable_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
+    let moment = crate::hours::attention_at(mode, now);
+    let attention = sioul_core::attention::Attention::of(config);
+    // New mail never told (its switch off, an exception) speeds no round at night, a code does.
+    tells_mail_in(config, mode, now) || fetches_for_codes(&attention, &moment, in_use)
 }
 
 /// The step waits this long at most for its exchange before telling its mail.
@@ -505,8 +546,14 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
         for account in config.accounts.iter().filter(|a| a.syncs()) {
             let (any, written) = (&any, &written);
             sioul_core::thread_names::spawn_scoped(scope, "steps-mail", move || {
-                let Ok(password) = sioul_sync::secret::password(account) else { return };
-                match sioul_sync::inbox(account, &password) {
+                let Ok(password) = sioul_sync::secret::password(account) else {
+                    // No password on this phone: another device sorts this account (`sorting`).
+                    crate::sorting::fetched(&SORTING, &account.id, false);
+                    return;
+                };
+                let fetched = sioul_sync::inbox(account, &password);
+                crate::sorting::fetched(&SORTING, &account.id, fetched.is_ok());
+                match fetched {
                     Ok(report) => {
                         let mut came = !report.new.is_empty();
                         // A code among it: its notice at once, as the window's fetch tells it (`backend::notify_codes`).
@@ -518,13 +565,14 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                         // other devices did and undid, before your spam filter moves anything.
                         exchanged.wait();
                         crate::arrivals::in_background(&report.new, report.first);
-                        crate::spam::after_fetch(account, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
-                        // Your mail filters, as every device that fetches runs them (docs/client.md,
-                        // "Filters"): what they would take quietly is held back from the
-                        // notifications, and told as new mail if they could not act on it.
-                        let filtered = crate::filters::after_fetch(account, &report.new, report.first);
+                        // The sorting on the server, as the window does it (`sorting`): what your
+                        // spam filter moves, what your mail filters do (docs/client.md, "Filters"),
+                        // this phone's to do while it keeps the sorting, a phone first. What the
+                        // filters would take quietly is held back from the notifications, and told
+                        // as new mail if they could not act on it.
+                        let filtered = crate::sorting::after_fetch(&SORTING, account, &report.new, report.first, 0).filtered;
                         written.fetch_or(filtered.claims_written, Ordering::Relaxed);
                         if !filtered.problem.is_empty() {
                             eprintln!("sioul: steps: {}: {}", account.id, filtered.problem);
@@ -687,8 +735,13 @@ fn step(reason: &str) -> serde_json::Value {
         return serde_json::json!({ "stop": true });
     };
     if !config.dnd.background {
+        // The steps turned off: the sorting of new mail given back, your computers sort it at once.
+        crate::sorting::close();
         return serde_json::json!({ "stop": true });
     }
+    // This phone keeps the sorting of new mail while its steps run (`sorting`): its claim
+    // renewed at each step, before the exchange, so that this step's send carries it.
+    crate::sorting::renew(&SORTING, 0);
     let (reason, names) = reason.split_once(':').unwrap_or((reason, ""));
     // A file the sync app just wrote that the pull brought already: nothing new to read.
     if reason == "folder" && brought_already(&folder, names) {
@@ -710,17 +763,22 @@ fn step(reason: &str) -> serde_json::Value {
     // The moment looked at, mail fetched or not: a time that begins between two rounds is seen
     // within a step (`mailnote::look`, review of phase 2, L1).
     crate::mailnote::look();
-    // Some mail fetched now could be told now, or a code is wanted: else no round (nothing told
-    // would come of it). The batch is told after this step's exchange (`mail_round`).
-    let tells = tellable(&config);
+    // A round every quarter of an hour all day, every hour while you sleep, whatever reaches you
+    // (B79): what it fetches is sorted on the server and told only as the matrix lets it through,
+    // after this step's exchange (`mail_round`). Some mail that could be told now, or a code
+    // wanted, keeps the quarter of an hour at night; a time that tells beginning brings one at once.
+    let (tells_mail, tells) = tellable(&config);
     // The phone unlocked lately, the faster fetch turned on here (`[dnd] code_fetch`, off unless you turn
     // it on): for ten minutes while it stays in use, a code may be on its way (`code_expected`).
     let unlocked = if config.dnd.code_fetch { unlocked_at() } else { 0 };
     let expecting = code_expected(unlocked, started, unlocked > 0 && phone_in_use());
     let (exchanged_said, exchanged) = std::sync::mpsc::channel::<()>();
-    let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), tells) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
+    let every = mail_every(asleep, tells, sioul_sync::filters::owes());
+    let opens = tells_mail && !TOLD.load(Ordering::Relaxed);
+    let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), every, opens) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
+        TOLD.store(tells_mail, Ordering::Relaxed);
         crate::spawn_named("steps", move || mail_round(exchanged))
     });
     // 6, begun now beside the mail: your availabilities' calendars, a token
@@ -763,8 +821,10 @@ fn step(reason: &str) -> serde_json::Value {
     if mail.is_none() {
         let config = load_config();
         let now = jiff::Timestamp::now().as_second();
-        if mail_due(&config, now, MAILED.load(Ordering::Relaxed), tellable(&config)) {
+        let (tells_mail, tells) = tellable(&config);
+        if mail_due(&config, now, MAILED.load(Ordering::Relaxed), mail_every(asleep, tells, sioul_sync::filters::owes()), tells_mail && !TOLD.load(Ordering::Relaxed)) {
             MAILED.store(now, Ordering::Relaxed);
+            TOLD.store(tells_mail, Ordering::Relaxed);
             let (done, said) = std::sync::mpsc::channel::<()>();
             drop(done);
             mail = Some(crate::spawn_named("steps", move || mail_round(said)));
@@ -855,11 +915,13 @@ fn step(reason: &str) -> serde_json::Value {
     let note = note();
     let mailed = MAILED.load(Ordering::Relaxed);
     let after = next_step(close, asleep, quiet);
-    let next = if quiet > 0 { mail_cap(after, now, mailed, mail_due(&config, mailed + MAIL_EVERY, mailed, tells || mailed >= started)) } else { after };
-    // Mail held now (sleep, a pause, every address resting: nothing fetched could be told now)
-    // and fetched once that time ends: the next step no later than its end, so that its first
-    // fetch and "The Porch opens" come then, not a step later.
-    let resting = !tells && mail_due(&config, mailed + MAIL_EVERY, mailed, true);
+    // Spaced looks (awake only) never past mail's next round: a round every quarter of an hour by day.
+    let syncs = config.accounts.iter().any(sioul_core::config::Account::syncs);
+    let next = if quiet > 0 { mail_cap(after, now, mailed, syncs) } else { after };
+    // Nothing fetched could be told now (sleep, a pause, every address resting): the next step no
+    // later than the end of this time, so that its first round and "The Porch opens" come then,
+    // not a step later (`mail_due`'s `opens`).
+    let resting = !tells_mail && syncs;
     let next = rest_cap(next, now, resting.then(|| crate::hours::mode_now().until.map(|until| until.timestamp().as_second())).flatten());
     // A code may be on its way: the next step within two minutes, while it may.
     let next = if code_expected(unlocked, now, expecting) { next.min(CODE_MAIL_EVERY) } else { next };
@@ -1144,7 +1206,7 @@ mod tests {
                 known = fresh;
                 pulls.push(at);
             }
-            let mail = mail_due(&config, at, mailed, !asleep);
+            let mail = mail_due(&config, at, mailed, mail_every(asleep, false, false), false);
             if mail {
                 mailed = at;
             }
@@ -1158,7 +1220,7 @@ mod tests {
             let after = keeps_close_of(&known, PHONE_ID, at, asleep, || dose);
             quiet = if spaced("alarm", asleep, close || after, news, false, || ahead) { quiet + 1 } else { 0 };
             let spaced_after = next_step(after, asleep, quiet);
-            at += if quiet > 0 { mail_cap(spaced_after, at, mailed, mail_due(&config, mailed + MAIL_EVERY, mailed, !asleep)) } else { spaced_after };
+            at += if quiet > 0 { mail_cap(spaced_after, at, mailed, true) } else { spaced_after };
         }
         // The longest wait between two pulls in the hour, the wait from its last one to the next step included.
         pulls.push(at);
@@ -1202,12 +1264,13 @@ mod tests {
         let none = |_: i64| None;
         let (before, nobody, someone) = (desk(None), desk(Some(false)), desk(Some(true)));
         let wakes = |desk: &dyn Fn(i64) -> Option<Entry>, asleep: bool| an_hour(desk, asleep, false, true, &[]);
-        // No computer running: unchanged, every five minutes awake, every fifteen asleep.
+        // No computer running: unchanged, every five minutes awake, every fifteen asleep; since
+        // 14 December 2026 a round of mail every hour at night, in one of those steps (B79).
         assert_eq!(wakes(&none, false), Hour { steps: 12, pulls: 12, mail: 4, messages: 0, wakes: 12, longest: 300 });
-        assert_eq!(wakes(&none, true), Hour { steps: 4, pulls: 4, mail: 0, messages: 0, wakes: 4, longest: 900 });
+        assert_eq!(wakes(&none, true), Hour { steps: 4, pulls: 4, mail: 1, messages: 0, wakes: 4, longest: 900 });
         // A computer left on, nobody at it: thirty wakes an hour before, day and night alike;
         // now thirty while you are awake, as before, and four while you sleep.
-        assert_eq!(wakes(&before, true), Hour { steps: 30, pulls: 30, mail: 0, messages: 0, wakes: 30, longest: 120 });
+        assert_eq!(wakes(&before, true), Hour { steps: 30, pulls: 30, mail: 1, messages: 0, wakes: 30, longest: 120 });
         assert_eq!(wakes(&before, false), Hour { steps: 30, pulls: 30, mail: 4, messages: 0, wakes: 30, longest: 120 });
         assert_eq!(wakes(&nobody, false), wakes(&before, false), "awake: Sioul running counts, as before");
         assert_eq!(wakes(&nobody, true), wakes(&none, true), "asleep: as with no computer running");
@@ -1265,13 +1328,13 @@ mod tests {
             let (mut mailed, mut quiet, mut at, mut reason) = (0i64, 2u32, news, "folder");
             let mut times = vec![0];
             while at < 4 * 3_600 {
-                if mail_due(&config, at, mailed, true) {
+                if mail_due(&config, at, mailed, MAIL_EVERY, false) {
                     mailed = at;
                     times.push(at);
                 }
                 quiet = if spaced(reason, false, false, reason != "alarm", false, || false) { quiet + 1 } else { 0 };
                 let after = next_step(false, false, quiet);
-                at += if capped && quiet > 0 { mail_cap(after, at, mailed, mail_due(&config, mailed + MAIL_EVERY, mailed, true)) } else { after };
+                at += if capped && quiet > 0 { mail_cap(after, at, mailed, true) } else { after };
                 reason = "alarm";
             }
             times.windows(2).map(|w| w[1] - w[0]).max().unwrap()
@@ -1452,30 +1515,42 @@ mod tests {
         }
     }
 
+    /// Mail at its rhythm, whatever reaches you (B79): a quarter of an hour
+    /// all day, an hour while you sleep, a quarter of an hour at night while
+    /// some mail could be told then or a reply is owed here; new mail's
+    /// notifications off, the sorting goes on; no account, no round.
     #[test]
-    fn mail_comes_at_its_rhythm_when_some_could_be_told() {
+    fn mail_comes_at_its_rhythm_whatever_reaches_you() {
         let mut config: Config = toml::from_str("[reminders]\nmail = true\n[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n").unwrap();
         assert!(config.accounts.iter().any(sioul_core::config::Account::syncs));
         let now = 10_000;
-        assert!(mail_due(&config, now, 0, true));
-        assert!(!mail_due(&config, now, now - 60, true), "fetched a minute ago");
-        assert!(mail_due(&config, now, now - MAIL_EVERY, true));
-        assert!(!mail_due(&config, now, 0, false), "nothing could be told now");
-        // New mail's switch is `tellable`'s to read, for mail's own rounds: a code is fetched for whatever it says.
+        assert_eq!(mail_every(false, false, false), MAIL_EVERY, "awake, nothing told now: sorted all the same");
+        assert_eq!(mail_every(false, true, false), MAIL_EVERY);
+        assert_eq!(mail_every(true, false, false), MAIL_ASLEEP, "asleep: every hour");
+        assert_eq!(mail_every(true, true, false), MAIL_EVERY, "asleep, some mail told then (Always through at night), or a code wanted");
+        assert_eq!(mail_every(true, false, true), MAIL_EVERY, "asleep, a reply owed here");
+        assert!(mail_due(&config, now, 0, MAIL_EVERY, false));
+        assert!(!mail_due(&config, now, now - 60, MAIL_EVERY, false), "fetched a minute ago");
+        assert!(mail_due(&config, now, now - MAIL_EVERY, MAIL_EVERY, false));
+        assert!(!mail_due(&config, now, now - MAIL_EVERY, MAIL_ASLEEP, false), "asleep: a quarter of an hour is not an hour");
+        assert!(mail_due(&config, now, now - 60, MAIL_ASLEEP, true), "a time that tells begins: at once");
         config.reminders.mail = false;
-        assert!(mail_due(&config, now, 0, true), "a code wanted: fetched, new mail's switch off");
+        assert!(mail_due(&config, now, 0, MAIL_EVERY, false), "new mail's notifications off: sorted all the same");
         config.reminders.mail = true;
         config.accounts.clear();
-        assert!(!mail_due(&config, now, 0, true), "no account");
+        assert!(!mail_due(&config, now, 0, MAIL_EVERY, true), "no account");
     }
 
-    /// The phone's background step fetches mail only when something fetched
-    /// could be told now (the notifications' phase 2): an address whose area
-    /// is in view with a row that tells then, Always through, Reachable. A
-    /// work address alone in the evening: no round; asleep or paused, as usual,
-    /// none either.
+    /// Whether some mail fetched now could be told now (the notifications'
+    /// phase 2): an address whose area is in view with a row that tells then,
+    /// Always through, Reachable. Since 14 December 2026 (B79) it no longer
+    /// decides whether the phone fetches (every quarter of an hour all day,
+    /// every hour at night), but the night's rhythm (a quarter of an hour
+    /// while some could be told) and when a time that tells begins (a round
+    /// at once). A work address alone in the evening: nothing told; asleep or
+    /// paused, as usual, nothing either.
     #[test]
-    fn mail_is_fetched_only_when_some_could_be_told() {
+    fn some_mail_could_be_told_now_as_the_matrix_says() {
         use sioul_core::attention::{Attention, Column, Now};
         let with = |area: &str, extra: &str| -> Config { toml::from_str(&format!("[reminders]\nmail = true\n[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n{area}{extra}")).unwrap() };
         let work = with("area = \"work\"\n", "");
@@ -1488,14 +1563,14 @@ mod tests {
         let (at_work, evening, asleep, paused, free) = (Now::time(Column::Work), Now::time(Column::Leisure), Now::time(Column::Sleep), Now::time(Column::Pause), Now::time(Column::Free));
         // A work address: in work time; in the evening nothing could be told (a safe sender's mail waits, shown).
         assert!(tells(&work, false, &at_work));
-        assert!(!tells(&work, false, &evening), "a work address in the evening: no round");
+        assert!(!tells(&work, false, &evening), "a work address in the evening: nothing told");
         // A personal address in the evening: your safe senders' mail is told.
         assert!(tells(&personal, false, &evening));
-        // Asleep, paused, in Free time: as usual nothing told, no round.
+        // Asleep, paused, in Free time: as usual nothing told.
         for now in [&asleep, &paused, &free] {
             assert!(!tells(&work, false, now) && !tells(&personal, false, now), "{:?}", now.times);
         }
-        // Always through told to any address: a round in the evening, when someone is on the list.
+        // Always through told to any address: told in the evening, when someone is on the list.
         assert!(tells(&work, true, &evening));
         // Reachable: everyone's mail told, every address.
         let mut reachable = evening.clone();
@@ -1548,7 +1623,7 @@ mod tests {
         let account: Config = toml::from_str("[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n").unwrap();
         assert!(code_round_due(&account, unlocked, unlocked - CODE_MAIL_EVERY) && !code_round_due(&account, unlocked, unlocked - 60), "every two minutes");
         assert!(!code_round_due(&Config::default(), unlocked, 0), "no account");
-        assert!(!mail_due(&account, unlocked, unlocked - CODE_MAIL_EVERY, true), "mail's own rhythm unchanged");
+        assert!(!mail_due(&account, unlocked, unlocked - CODE_MAIL_EVERY, MAIL_EVERY, false), "mail's own rhythm unchanged");
         // Off unless turned on (the review of 28 November 2026): its cost is not measured yet.
         assert!(!Config::default().dnd.code_fetch && !account.dnd.code_fetch);
         let on: Config = toml::from_str("[dnd]\ncode_fetch = true\n").unwrap();
@@ -1574,7 +1649,7 @@ mod tests {
         let evening = mode(sioul_core::areas::Time::Leisure, sioul_core::quiet::Reason::Evening);
         let people = sioul_core::everywhere::People::default_path();
         let _ = std::fs::remove_file(&people);
-        assert!(!tellable_in(&config, &evening, &now, false), "nothing could be told: no round");
+        assert!(!tellable_in(&config, &evening, &now, false), "nothing could be told");
         assert!(tellable_in(&config, &evening, &now, true), "the phone in hand: a code may be wanted");
         assert!(!tellable_in(&config, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep), &now, false), "asleep, put away");
         assert!(tellable_in(&config, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep), &now, true), "asleep, the phone in hand: a code may be wanted");
@@ -1582,16 +1657,16 @@ mod tests {
         listed.add(sioul_core::everywhere::Person { name: "Lou".into(), emails: vec!["lou@example.org".into()], ..Default::default() }, None);
         listed.save(&people).unwrap();
         assert!(tellable_in(&config, &evening, &now, false), "someone on Always through: told to any address");
-        // New mail never told (its switch off, as an exception "New mail: never told" leaves it): mail's own rounds
-        // stop, Always through's too, but a code is fetched for with the phone in hand, at work time as asleep.
+        // New mail never told (its switch off, as an exception "New mail: never told" leaves it): nothing told, Always
+        // through's neither, but a code is fetched for with the phone in hand, at work time as asleep.
         let mut silent = config.clone();
         silent.reminders.mail = false;
         let work = mode(sioul_core::areas::Time::Work, sioul_core::quiet::Reason::Working);
-        assert!(!tellable_in(&silent, &evening, &now, false), "no mail told: no round for mail's own sake");
-        assert!(!tellable_in(&silent, &work, &now, false), "work time, put away: no round");
+        assert!(!tellable_in(&silent, &evening, &now, false), "no mail told");
+        assert!(!tellable_in(&silent, &work, &now, false), "work time, put away: nothing told");
         for moment in [&evening, &work, &mode(sioul_core::areas::Time::Sleep, sioul_core::quiet::Reason::Sleep)] {
             assert!(tellable_in(&silent, moment, &now, true), "the phone in hand: a code is fetched for");
-            assert!(mail_due(&silent, 10_000, 0, tellable_in(&silent, moment, &now, true)), "and its round is due");
+            assert!(mail_due(&silent, 10_000, 10_000 - MAIL_EVERY, mail_every(true, tellable_in(&silent, moment, &now, true), false), false), "and its round every quarter of an hour, at night too");
         }
         let _ = std::fs::remove_file(&people);
         // The step's order, read from its source: the settled notice taken away at every step,
@@ -1612,32 +1687,71 @@ mod tests {
     /// Who writes the Always through list in these tests, one at a time.
     static TELLABLE: Mutex<()> = Mutex::new(());
 
-    /// Mail at night: a round only when the matrix of what reaches you tells
-    /// some mail then (as usual it tells none while you sleep: no round, no
-    /// wake); your Always through set to come at night keeps its rhythm, a
-    /// round every fifteen minutes in the night's steps, and no IDLE.
+    /// Mail at night (B79): a round every hour, whatever the matrix says,
+    /// in one of the night's steps (every fifteen minutes): no wake of its
+    /// own; your Always through set to come at night keeps the quarter of an
+    /// hour. Over a night of eight hours: eight rounds, or thirty-two.
     #[test]
-    fn mail_at_night_only_when_the_matrix_tells_some_then() {
+    fn the_night_fetches_every_hour_and_more_only_for_what_reaches_you() {
         use sioul_core::attention::{Attention, Column, Now};
         let accounts = "[reminders]\nmail = true\n[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n";
         let usual: Config = toml::from_str(accounts).unwrap();
         let now = 1_800_000_000;
         let night = Now::time(Column::Sleep);
         let tells = |config: &Config| could_tell(config, &Attention::of(config), true, &night);
-        assert!(!mail_due(&usual, now, 0, tells(&usual)), "asleep, as usual: no round");
+        assert!(!tells(&usual), "asleep, as usual: nothing told");
+        assert!(!mail_due(&usual, now, now - MAIL_EVERY, mail_every(true, tells(&usual), false), false), "not every quarter of an hour");
+        assert!(mail_due(&usual, now, now - MAIL_ASLEEP, mail_every(true, tells(&usual), false), false), "every hour");
         let always: Config = toml::from_str(&format!("{accounts}[attention]\n\"mail.always\" = [\"sleep\"]\n")).unwrap();
-        assert!(mail_due(&always, now, 0, tells(&always)), "Always through told at night: fetched");
+        assert!(tells(&always), "Always through told at night");
         assert!(!could_tell(&always, &Attention::of(&always), false, &night), "but nobody on the list");
-        assert!(!mail_due(&always, now, now - 60, tells(&always)) && mail_due(&always, now, now - MAIL_EVERY, tells(&always)), "at its rhythm");
-        // Its rounds fall in the night's steps (every fifteen minutes): four an hour, no wake of their own.
-        let mut mailed = now - 3_600;
-        let mut rounds = 0;
-        for at in (0..4).map(|n| now + n * STEP_ASLEEP) {
-            if mail_due(&always, at, mailed, tells(&always)) {
-                (mailed, rounds) = (at, rounds + 1);
+        let rounds = |config: &Config| {
+            let mut mailed = now - MAIL_ASLEEP;
+            let mut rounds = 0;
+            for at in (0..32).map(|n| now + n * STEP_ASLEEP) {
+                if mail_due(config, at, mailed, mail_every(true, tells(config), false), false) {
+                    (mailed, rounds) = (at, rounds + 1);
+                }
             }
+            rounds
+        };
+        assert_eq!(rounds(&usual), 8, "eight hours, eight rounds, each in a step");
+        assert_eq!(rounds(&always), 32, "Always through at night: every step");
+        // Waking: the first step of a time that tells brings a round at once, twenty minutes after the night's last.
+        assert!(mail_due(&usual, now + 1_200, now, MAIL_EVERY, true));
+    }
+
+    /// The phone's rounds, every quarter of an hour by day and every hour at
+    /// night whatever reaches you (B79), say nothing of their own: the
+    /// sorting posts nothing (`sorting`, read from its source), and what a
+    /// round fetches is told only through new mail's notifications
+    /// (`mailnote`, by the matrix of what reaches you, which as usual tells
+    /// nobody's mail while you sleep: core's
+    /// `a_round_at_night_says_nothing_and_the_morning_says_what_waited`), a
+    /// code's notice (the Codes row, at once at every time) and a rule's
+    /// notice as the moment lets it (`arrivals`).
+    #[test]
+    fn the_sorting_says_nothing_unless_something_reaches_you() {
+        use sioul_core::attention::{Attention, Column, Now};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let code = |path: &str| std::fs::read_to_string(root.join(path)).unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        let sorting = code("src/sorting.rs");
+        for word in ["java(", "notices::", "notify", "mailnote::", "eventalarms::", "homecard::"] {
+            assert!(!sorting.contains(word), "the sorting speaks through {word}");
         }
-        assert_eq!(rounds, 4);
+        // The round's ways to speak: each one a decision of the matrix, none new.
+        let steps = code("src/steps.rs");
+        let fetch = steps.split("fn fetch_mail(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let speaks = ["mailnote::arrived(", "mailnote::unfiltered(", "backend::notify_codes(", "arrivals::in_background(", "homecard::mail_came("];
+        for way in speaks {
+            assert!(fetch.contains(way), "{way}");
+        }
+        let spoken: Vec<&str> = fetch.split("crate::").skip(1).filter_map(|rest| rest.split('(').next()).filter(|call| ["mailnote", "notices", "notify", "java", "homecard", "arrivals", "eventalarms", "backend::notify"].iter().any(|w| call.contains(w))).collect();
+        assert!(spoken.iter().all(|call| speaks.iter().any(|way| way.starts_with(&format!("{call}(")))), "{spoken:?}");
+        // As usual, nothing of anyone's is told at night, to any address: the round fetches and sorts, silent.
+        let config: Config = toml::from_str("[reminders]\nmail = true\n[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n").unwrap();
+        assert!(!could_tell(&config, &Attention::of(&config), true, &Now::time(Column::Sleep)));
+        assert!(mail_due(&config, 10_000, 10_000 - MAIL_ASLEEP, mail_every(true, false, false), false), "yet the round comes");
     }
 
     /// A file the sync app wrote that the pull brought already, the same

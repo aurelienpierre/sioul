@@ -672,6 +672,50 @@ mod tests {
         Mode { quiet: false, time, week: Week { work_hours: true, admin_hours: false, meals: true, sleep: true }, reason, until: None, back: None, label: String::new(), here: crate::areas::Here::default() }
     }
 
+    /// The phone's rounds at night (14 December 2026, B79: every hour,
+    /// whatever reaches you, for the sorting on the server): what a round
+    /// fetches at night says nothing. As usual nobody's mail is told while you
+    /// sleep, whoever sends it and to whatever address: each message waits,
+    /// shown on the Porch, and comes once in the morning with "The Porch
+    /// opens"; a second round at night tells it no more than the first. Your
+    /// Always through set to come at night is told at once, as it was.
+    #[test]
+    fn a_round_at_night_says_nothing_and_the_morning_says_what_waited() {
+        use crate::attention::{Attention, Event, Lane as MailLane, Level, Now, Source};
+        let safe_senders = Senders { safe: SenderList::parse("ana@example.org"), ..Senders::default() };
+        let usual = crate::config::Priority::default();
+        let night_mail = [
+            message("home", "Ana <ana@example.org>", "", "Dinner on Friday", "31@example.org", &safe_senders, usual),
+            message("home", "Someone <someone@elsewhere.example>", "", "A question", "32@elsewhere.example", &safe_senders, usual),
+            message("work", "Alice <alice@example.org>", "", "The report", "33@example.org", &safe_senders, usual),
+        ];
+        let decided = |attention: &Attention, t: &Triaged, always: bool, m: &Mode| attention.decide(&Event::of(Source::Mail { who: safe_senders.who_of(&t.card), circle: false, always, lane: MailLane::Usual }), &Now::of(m));
+        let fate_of = |out: crate::attention::Output| if out.told { Fate::Now } else if out.level == Level::Never { Fate::Never } else { Fate::Later };
+        let attention = Attention::usual();
+        let (night, waking) = (mode(Time::Sleep, Why::Sleep), mode(Time::Work, Why::Working));
+        for winding in [Why::Sleep, Why::WindingDown, Why::Nap] {
+            let sorted = sort(&night_mail, &Ledger::default(), false, |t| fate_of(decided(&attention, t, false, &mode(Time::Sleep, winding))));
+            assert!(sorted.now.is_empty(), "{winding:?}: nothing told at night");
+            assert_eq!(sorted.later.len(), 3, "{winding:?}: each waits for its time");
+        }
+        // The night's rounds: each message waits once; the next round finds it known, and tells nothing either.
+        let mut ledger = Ledger::default();
+        for key in sort(&night_mail, &ledger, false, |t| fate_of(decided(&attention, t, false, &night))).later {
+            ledger.wait(&key, 100);
+        }
+        let again = sort(&night_mail, &ledger, false, |t| fate_of(decided(&attention, t, false, &night)));
+        assert!(again.now.is_empty() && again.later.is_empty(), "known: never told twice");
+        assert!(waited(&night_mail, &ledger, false, |t| decided(&attention, t, false, &night).told).is_empty(), "still night: nothing");
+        let morning = waited(&night_mail, &ledger, false, |t| decided(&attention, t, false, &waking).told);
+        assert!(morning.iter().any(|l| l.key == key(&night_mail[0])), "{morning:?}");
+        assert!(opens(&Translator::new("en"), &morning).0.starts_with("The Porch opens: "));
+        // Someone on Always through, let through at night (its column): told at once, as before.
+        let config: crate::config::Config = toml::from_str("[attention]\n\"mail.always\" = [\"sleep\"]\n").unwrap();
+        let through = Attention::of(&config);
+        let ana = sort(&night_mail[..1], &Ledger::default(), false, |t| fate_of(decided(&through, t, true, &night)));
+        assert_eq!(ana.now.len(), 1, "Always through at night: told");
+    }
+
     /// The gathered times as the mail at the gathered times (◎) reads them:
     /// the latest one within a span before now, yesterday's last too, never
     /// one to come; a letter waited for one when it began to wait before it.
