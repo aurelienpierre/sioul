@@ -1,6 +1,6 @@
 # Extensions: the interface, version 1
 
-An extension is a program apart from Sioul that brings data from a service Sioul does not speak to itself, such as a school's timetable. It is one WebAssembly file, written in Rust, the same on every system; Sioul runs it in a sandbox of its own, gives it only what its manifest declares, and takes back three kinds of data: agendas, sets of contacts, and sets of tasks. The extensions live in a repository of their own (`sioul-extensions`), listed in one manifest that Sioul trusts by its origin: read over HTTPS from that repository's one address on GitHub, each file then held to the SHA-256 the manifest names.
+An extension is a program apart from Sioul that brings data from a service Sioul does not speak to itself, such as a school's timetable. It is one WebAssembly file, written in Rust, the same on every system; Sioul runs it in a sandbox of its own, gives it only what its manifest declares, and takes back four kinds of data: agendas, sets of contacts, sets of tasks, and invoices issued at a service. The extensions live in a repository of their own (`sioul-extensions`), listed in one manifest that Sioul trusts by its origin: read over HTTPS from that repository's one address on GitHub, each file then held to the SHA-256 the manifest names.
 
 This page is the reference. The design and its reasons are in the settings rework's notes (wave G); the code is `sioul_core::extensions` (the manifest, its origin, the messages), `sioul_sync::extensions` (the engine, what an extension may ask, the store) and the window's `extensions.rs`.
 
@@ -50,7 +50,7 @@ From the module `sioul`. A module imports all of them whatever it calls (its sha
 | `log` | `{"line": "…"}` | `{"logged": true}` |
 | `hide` | `{"values": ["…"]}` | `{"hidden": 1}` |
 | `random` | `{"bytes": 32}` (1 to 64; 32 when absent) | `{"random": "<URL-safe base64, no padding>"}` |
-| `web` | `{"method": "GET", "url": "https://…", "headers": [["Accept", "application/json"]], "body": "…"}` | `{"status": 200, "headers": [["content-type", "…"]], "body": "…"}` |
+| `web` | `{"method": "GET", "url": "https://…", "headers": [["Accept", "application/json"]], "body": "…", "binary": false}` | `{"status": 200, "headers": [["content-type", "…"]], "body": "…"}`, and `"body_base64": "…"` when the ask says `"binary": true` |
 | `secret` | `{"get": true}`, `{"keep": "…"}` or `{"forget": true}` | `{"secret": "…"}` or `{"secret": null}`, `{"kept": true}`, `{"forgotten": true}` |
 | `sign_in` | `{"open": "https://…", "watch": "scheme://prefix"}` | `{"returned": "scheme://prefix?…"}` or `{"cancelled": true}` |
 
@@ -71,8 +71,9 @@ From the module `sioul`. A module imports all of them whatever it calls (its sha
 - Sioul names itself `Sioul/<version>` unless the extension sets its own `User-Agent`; the repository's extensions name themselves and their version (`Sioul-extension-skolengo/0.1.0`), nothing of the device or the person.
 - **No redirect is followed**: a `3xx` comes back as it is, with its `location` header, and the extension asks again, its new host checked as the first.
 - `method` is `GET` or `POST`; `body`, a text of 256 KiB at most. At most 32 headers of 8 KiB each; `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer` and `Proxy-*` are Sioul's to set and are refused. No cookie is kept between requests.
-- The answer comes with its **status**, whatever it is, its headers (names in lower case) and its body as text (bytes that are not UTF-8 replaced). The body is cut at 4 MiB **once unpacked**: a larger one is refused (`size`), so a small compressed answer cannot fill the memory.
+- The answer comes with its **status**, whatever it is, its headers (names in lower case) and its body as text (bytes that are not UTF-8 replaced). An ask that says `"binary": true` (added 14 December 2026, version 1, additive) also gets the bytes as they came, in standard base64, as `body_base64`: until then every answer was decoded as text, which breaks a file that is not text (`engine::WebAnswer` keeps the bytes; `binary` other than `true` or `false` is refused `form`). The body is cut at 4 MiB **once unpacked**: a larger one is refused (`size`), so a small compressed answer cannot fill the memory. An invoice's file does not cross here: Sioul's host fetches it itself (below, "What it hands back: invoices").
 - Each request has 30 seconds; a call makes 100 at most.
+- **The service's pace** (the manifest's `pace = { requests = 25, seconds = 5 }`, added 14 December 2026): a request past that many in the span waits, inside the call's time, until the oldest of the span leaves it, since an extension cannot sleep; a wait the call has no time left for is refused `time` at once, and a line of Sioul's says so. Without a `pace`, no request waits.
 
 ### Its own secret
 
@@ -121,7 +122,7 @@ The person pressed **Sign in…**. Also carries `"choice"`: `null`, or the id th
 
 ### `refresh`
 
-Sioul wants the extension's data now. The call also carries `"memo"`: the text the extension's last refresh reply left on this device, or `null` (below, "A memo"); and `"brought"`: the ids of the extension's sets of tasks and of contacts that have a list or an address book chosen in the shared settings, what Sioul writes (`["assigned", "reviews", "people"]`), so that the extension may ask its service only those. It still hands every set, each one's line showing with its chooser. A Sioul before them sends neither key; an extension reads a `brought` absent as "all of them". The reply:
+Sioul wants the extension's data now. The call also carries `"memo"`: the text the extension's last refresh reply left on this device, or `null` (below, "A memo"); `"wanted_files"`, only when there are some (added 14 December 2026): the ids of invoices whose files Sioul could not fetch or keep at an earlier refresh, 200 at most, each 128 bytes at most, so that the extension hands fresh addresses for them (below, "What it hands back: invoices"); and `"brought"`: the ids of the extension's sets of tasks and of contacts that have a list or an address book chosen in the shared settings, what Sioul writes (`["assigned", "reviews", "people"]`), so that the extension may ask its service only those. It still hands every set, each one's line showing with its chooser. A Sioul before them sends neither key; an extension reads a `brought` absent as "all of them". The reply:
 
 ```json
 {
@@ -156,7 +157,11 @@ Sioul wants the extension's data now. The call also carries `"memo"`: the text t
 }
 ```
 
-Each of `agendas`, `contacts` and `tasks` is optional, and only for an extension whose manifest brings that kind (`brings`): agendas from one that does not bring `agenda`, contacts from one that does not bring `contacts`, or tasks from one that does not bring `tasks`, is nonsense (below), nothing of the reply taken in (`reply::check_brought`). An empty list is no data. A reply may also carry `"memo"` (below).
+Each of `agendas`, `contacts`, `tasks` and `invoices` is optional, and only for an extension whose manifest brings that kind (`brings`): agendas from one that does not bring `agenda`, contacts from one that does not bring `contacts`, tasks from one that does not bring `tasks`, or invoices from one that does not bring `invoices`, is nonsense (below), nothing of the reply taken in (`reply::check_brought`). An empty list is no data. A reply may also carry `"memo"` (below) and `"more": true` (below, "More to hand").
+
+## More to hand
+
+Added 14 December 2026 (version 1, additive): a reply may say `"more": true` (anything but `true` or `false` is nonsense) when the extension has more to hand now, a first read of hundreds of invoices paged over several calls, say. Sioul takes the reply in as any other, then calls `refresh` again a minute later, 20 times in a row at most (`reply::MOST_MORE`; this device's record counts them, `Installed::more`), then every three hours as ever. A reply without it ends the run of calls. A Sioul before it refreshes every three hours, and the extension goes on from its memo.
 
 ## A memo
 
@@ -227,11 +232,65 @@ Added in version 1 (the interface stays version **1**: an extension built before
 
 - A set: `id`, as an agenda's (lower-case letters, digits and `-`, 48 characters at most, stable from one refresh to the next); `name`, what the set is called, shown to the person; `people`, the people it holds.
 - `clients` (optional, `true`/`false`, absent reads `false`): the extension says **the people of this set are the clients of the person signed in** (a booking service's clients, not its staff). Only this key makes them clients: Sioul infers nothing from whose an agenda is, and names no extension. While Clients is on and the person has not taken the set back, each of its people becomes a client once their card is written, said once ([clients.md](clients.md#an-extensions-people-as-clients)); the set's line in Settings ▸ Extensions says "These people are your clients", with **They are not my clients** (`[extensions.clients]`, `"<extension>/<set>" = false`, a shared setting; their cards stay); **Not a client** takes one person back. For such a set the door writes **no category** on the cards it makes, and takes the extension's category off the cards it made where it is still exactly its word: a category on a server's card would say who is a client. The mark and the hash stay. An extension that cannot tell asks at sign-in through `choose` ("Your own business" or "Someone else's"). Removing the extension with its lessons taken out forgets its sets' `[extensions.clients]` too; the clients it made stay, as any client does. Whom each appointment is with is the event's `X-SIOUL-PERSON` (above): its door writes that person's card as the event's `CONTACT`, which is how the appointment finds its client. Additive: the interface stays version **1**, and an older Sioul passes over it.
-- A person: `id`, the extension's own stable id for that person (the service's), **never shown and never written as it is**: Sioul writes a hash of it; `name`, required, as the service writes it ("Marie Exemple", "EXEMPLE Marie"); and, each optional: `given` and `family` (only when the service keeps them apart: Sioul never guesses them from `name`), `phones` and `emails` (lists of texts), `org`, `note`, `profiles` (added 24 November 2026: the `https` addresses of the person's own public pages, such as a GitHub profile, 4 at most). A field absent, `null` or empty is no value. An id that a service lets people change (a login) is no id: GitHub's extension gives the account's number.
+- A person: `id`, the extension's own stable id for that person (the service's), **never shown and never written as it is**: Sioul writes a hash of it; `name`, required, as the service writes it ("Marie Exemple", "EXEMPLE Marie"); and, each optional: `given` and `family` (only when the service keeps them apart: Sioul never guesses them from `name`), `phones` and `emails` (lists of texts), `org`, `note`, `profiles` (added 24 November 2026: the `https` addresses of the person's own public pages, such as a GitHub profile, 4 at most), `addresses` (added 14 December 2026: postal addresses, the billing one first, 4 at most, each `{"lines": […], "postcode": "…", "city": "…", "country": "FR"}`, 4 lines at most, the country two letters) and `ids` (added 14 December 2026: identifiers, 8 at most, each `{"kind": "siren", "value": "…"}`, the kind one of `siren`, `siret`, `vat`, `registration`, `other`, any other word read `other`). A client's billing address and identifiers are filled from them where the person has written none, never over theirs ([clients.md](clients.md#an-extensions-people-as-clients)). A field absent, `null` or empty is no value. An id that a service lets people change (a login) is no id: GitHub's extension gives the account's number.
 - A set may say `"let_go": true` (added 24 November 2026; absent, `false`): a card of this set that the person deletes does not come back (below). For a set of strangers' public activity (the people of one's GitHub threads), whose removal is theirs to ask; never for a business's own clients.
 - **Bounds, counted before anything is written** (`reply::refresh_reply`; past one, the whole reply is nonsense, as an agenda's): 8 sets a reply, 20,000 people a set (counted before any is read), 256 characters a text once cleaned (an id, a name, a number, an address, an organisation, a profile) and 2,000 for a note, 8 numbers, 8 addresses and 4 profiles a person (each profile `https`, no user name, no space), and the reply's own 8 MiB. A set or a person handed twice, a person without an id or a name, a field of the wrong kind (a number where a text goes, a text where a list goes), are nonsense.
 - **Every text is cleaned** as the extension's other texts are: control characters and the marks that turn a line around taken out, on one line but the note (whose new lines stay). No field can carry a line of a card: Sioul writes every card itself, each value escaped. A set's name and a person's are shown as plain text wherever Sioul shows them, never as its own voice.
 - The extensions' shared crate (`sioul-extensions`) mirrors this JSON as `RefreshReply::contacts`.
+
+## What it hands back: invoices
+
+Added 14 December 2026 (the interface stays version **1**: an extension built before it never hands any back, and a Sioul before it shows an offer that brings invoices as one it cannot run). An extension whose manifest says `brings = ["invoices"]` (with `contacts` for its customers, as a rule) may hand back the invoices issued at a service, such as an accounting service's customer invoices. Sioul keeps them as **external invoices**, read only, beside its own in Money ▸ Invoices, never numbered nor counted by it ([projects.md](projects.md#external-invoices)).
+
+```json
+"invoices": {
+  "id": "invoices",
+  "name": "Invoices",
+  "customers": "customers",
+  "period": {"from": "2025-01-01", "until": "2026-12-14"},
+  "whole": true,
+  "listed": [],
+  "gone": ["inv-0999"],
+  "items": [
+    {
+      "id": "inv-1001",
+      "number": "F-2026-0042",
+      "kind": "invoice",
+      "draft": false,
+      "state": "late",
+      "date": "2026-11-20",
+      "due": "2026-12-20",
+      "service_from": "2026-11-20",
+      "service_to": "2026-11-20",
+      "currency": "EUR",
+      "total": "120.00",
+      "before_tax": "100.00",
+      "tax": "20.00",
+      "left": "120.00",
+      "paid": false,
+      "paid_on": [],
+      "label": "Massages",
+      "customer": "cust-7",
+      "customer_name": "Marie Exemple",
+      "credits": null,
+      "external_reference": "shop-12",
+      "purchase_order": null,
+      "e_invoicing": null,
+      "factur_x": true,
+      "lines": [{"label": "Massage", "description": "One hour", "quantity": "2", "unit": "hour", "unit_price": "41.666667", "vat": "FR_200", "amount": "83.33", "discount": "0"}],
+      "file": {"url": "https://app.example.org/files/inv-1001.pdf?sig=…", "name": "F-2026-0042.pdf"},
+      "updated": "2026-11-20T10:00:00Z"
+    }
+  ]
+}
+```
+
+- **One set** (an object, not a list): `id`, as an agenda's; `name`, shown to the person; `customers`, the id of a set of contacts the same extension hands (this reply or another), whose people its invoices bill; `period`, the days read (`from` and `until`, both included); `whole`, `true` when every invoice the service holds in `period` is in `items` or in `listed` (absent: `false`, absence proves nothing); `listed`, with `whole`, the ids of every invoice the service holds there when a read paged over several refreshes handed the items in earlier replies (empty: those of `items`); `gone`, the ids the service says it deleted (its change log); `items`.
+- **An item**: `id` (required; the service's own, stable: kept in the sealed record, for `wanted_files` and a later write path, never shown); `number` ("" for a draft); `kind`, `invoice` (absent) or `credit-note`; `draft`; `state`, the service's own word (`paid`, `late`, `upcoming`…), which Sioul says in its calm words, never "late"; the days `date`, `due`, `service_from`, `service_to` (`2026-11-20`); `currency` (three letters); the amounts `total`, `before_tax`, `tax`, `left` as **decimal strings** (`-`, 1 to 15 digits, a `.` and 1 to 6 digits: never a float, a comma nor an exponent: `reply::decimal`); `paid`; `paid_on`, the days of the payments the service matched, never their labels; `label`; `customer`, a person's id in the `customers` set, and `customer_name`; `credits`, the item a credit note answers; `external_reference`, `purchase_order`, `e_invoicing` (the service's word); `factur_x`; `lines`, each `label`, `description` (the one text with lines), `quantity`, `unit`, `unit_price` (as exact as written, six decimals at most), `vat` (the service's code, `FR_200`, `exempt`…), `amount`, `discount`; `file`, `{url, name}`; `updated`, an instant.
+- **Bounds, counted before anything is written** (`reply::refresh_reply`; past one, the whole reply is nonsense): 2,000 items a reply (counted before any is read), 200 lines an item, 32 payment days, 20,000 ids listed or gone, 256 characters a text once cleaned and 2,000 for a line's description, a file's address of 2,048 characters. An item handed twice, without its id, of a kind of no known word, an amount that is not a decimal string, a day that is not one, a currency not of three letters, a file's address that is not `https` (or names a user, or holds a space or `\`), are nonsense.
+- **The file is fetched by Sioul's host, not through the extension** (`sioul_sync::extensions::files`): a service's link lasts minutes (Pennylane's, 30), so Sioul fetches it at once, in the same refresh, for a numbered invoice or a credit note (never a draft's): the address must be `https` on a host the manifest names, exactly; each redirect is followed by hand, five at most, each new host checked against the manifest's before it is asked (a path on the same host stays there; plain `http` is refused); public addresses only, no proxy, a minute; 10 MiB at most once unpacked, and the file must begin with `%PDF-`. It is hashed and kept sealed beside its record. A fetch that fails keeps the record without its file (or with the one kept before), and the next `refresh` call names that invoice in `wanted_files`, so that the extension hands a fresh address.
+- **What Sioul keeps, and lets go**: each item is written as its record (`invoice::external`), bytes the same on every device; nothing of the person's own (their ties, their note) is in it, so a refresh never overwrites them. A draft is removed when the service no longer has it (`gone`, or `whole` without it in `period`); a numbered invoice is never removed, only marked "no longer at the service", since a numbered invoice cannot vanish; a reply that is not `whole` lets nothing go.
+- The extensions' shared crate mirrors this JSON as `RefreshReply::invoices`.
 
 ## Where an agenda goes: a calendar of the person's own
 
@@ -368,8 +427,9 @@ file = "https://github.com/<owner>/sioul-extensions/releases/download/skolengo-0
 sha256 = "<64 hexadecimal digits>"
 ```
 
-- `id`: lower-case letters, digits and `-`, 32 characters at most. `name` and `about` in English and French, of any length; a language left empty shows the other, and an extension with no name at all shows its id. `brings`: `agenda`, `contacts`, `tasks`, or several, in version 1; a kind this Sioul does not take makes the extension one it cannot run ("It needs a newer Sioul."). `hosts`: exact names. `file`: an `https` address, or a name relative to the manifest's own address.
+- `id`: lower-case letters, digits and `-`, 32 characters at most. `name` and `about` in English and French, of any length; a language left empty shows the other, and an extension with no name at all shows its id. `brings`: `agenda`, `contacts`, `tasks`, `invoices`, or several, in version 1; a kind this Sioul does not take makes the extension one it cannot run ("It needs a newer Sioul."). `hosts`: exact names. `file`: an `https` address, or a name relative to the manifest's own address.
 - A sign-in is a redirect (`sign_in`) **or** credentials (`credentials`), never both. `credentials` is an array of fixed field kinds, one of `email`, `username`, `password`, `server`, `one-time-code`, `web-address`, `token`: at least one `password` or `token`, no kind twice, four at most. It declares which fields Sioul's own form asks for; Sioul chooses every label (see "A credentials sign-in"). Example: `credentials = ["email", "password"]`. With a `token`, `make_token` may name the page where one is made (an `https` address on one of `hosts` or the organisational domain one of them is under, never a public suffix). **A field's own words** (optional, 26 November 2026): `[extension.fields.<kind>]` with `label` and `help`, each `{ en = "…", fr = "…" }` (a language left out shows the other): the label in place of Sioul's word for that kind, 40 characters at most, and a line of help under the field, 400 at most, each one line once control characters and the marks that turn a line around are taken out; one longer, empty or that does not read is passed over (Sioul's word shows, no help), never the entry (`manifest::FieldWords`). Words ask for nothing more: an update that only changes them is taken without a question. A Sioul before them passes the key over and shows its own words.
+- `pace` (optional, 14 December 2026): `{ requests = 25, seconds = 5 }`, how fast its service lets it ask, 1 to 100 requests in 1 second to an hour (anything else leaves the entry out); a request past it waits within the call's time ("A web request"). It asks for nothing more. A Sioul before it passes it over.
 - `woken_by` (optional): the senders whose mail, proven by its signature, makes Sioul refresh the extension soon, four at most, each `local@domain` in lower case, its domain one of `hosts` or the organisational domain one of them is under. See "Woken by mail".
 - What 0.1.0 does with these: an offer with `credentials = ["token"]` is one it cannot read, left out alone (its reason in its log); `make_token` and `woken_by` are keys it passes over; `brings = ["tasks"]` alone shows the offer as "It needs a newer Sioul.".
 - **One entry at fault is left out alone.** The whole manifest is refused only when it does not come from its origin, its serial is older, its text does not read or its `format` is another. An entry this Sioul cannot read (a credential kind from a newer Sioul, say) or that fails a check above (its id, version, hosts, sign-in, credentials, file or SHA-256), and the second entry of one id, are left out with their reason in the log (`sioul: extensions: the list: left out: …`); the rest of the list stands. An installed extension whose entry is left out is treated as no longer listed.

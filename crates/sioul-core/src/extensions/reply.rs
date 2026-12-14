@@ -170,7 +170,40 @@ pub struct Person {
     /// third proof that binds a card that carries one (`cards`). Interface
     /// stays version 1 (additive).
     pub profiles: Vec<String>,
+    /// Postal addresses, the billing one first (`MOST_ADDRESSES` at most):
+    /// they fill a client's billing address where the person has written
+    /// none, never over theirs (docs/clients.md). Interface stays version 1
+    /// (additive: a Sioul before them passes the key over).
+    pub addresses: Vec<PostalAddress>,
+    /// The person's or the business's identifiers (a SIREN, a VAT number),
+    /// `MOST_IDS` at most: they fill a client's billing identity where it is
+    /// empty, never over what the person set. Interface stays version 1 (additive).
+    pub ids: Vec<PersonId>,
 }
+
+/// A postal address of a person (`Person::addresses`), each text cleaned on one line.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PostalAddress {
+    /// The street lines, `MOST_ADDRESS_LINES` at most.
+    pub lines: Vec<String>,
+    pub postcode: String,
+    pub city: String,
+    /// ISO 3166-1 alpha-2, in capitals ("FR"); "" unsaid.
+    pub country: String,
+}
+
+/// An identifier of a person or a business (`Person::ids`): its kind, one of
+/// `ID_KINDS` (any other word reads `other`), and its value as the service writes it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PersonId {
+    pub kind: String,
+    pub value: String,
+}
+
+/// The kinds of identifier a person may carry (`PersonId::kind`): France's
+/// SIREN and SIRET, a VAT number, another registration number; any other
+/// word reads `other`.
+pub const ID_KINDS: [&str; 5] = ["siren", "siret", "vat", "registration", "other"];
 
 /// A set of contacts handed back (a business's clients), its people read:
 /// written by the contacts' door alone (`cards`), into the address book the
@@ -272,12 +305,140 @@ pub struct TaskSet {
     pub items: Vec<TaskItem>,
 }
 
+/// What an invoice of a service is (`InvoiceItem::kind`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InvoiceKind {
+    #[default]
+    Invoice,
+    CreditNote,
+}
+
+impl InvoiceKind {
+    /// The interface's word.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Invoice => "invoice",
+            Self::CreditNote => "credit-note",
+        }
+    }
+}
+
+/// A line of an invoice of a service, each amount a decimal string as the
+/// service wrote it (`decimal`), never a float.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct InvoiceLine {
+    pub label: String,
+    /// The one text of a line that may hold several lines.
+    pub description: String,
+    pub quantity: String,
+    pub unit: String,
+    /// The price of one unit before tax, as exact as the service wrote it (six decimals at most).
+    pub unit_price: String,
+    /// The service's own VAT code (`FR_200`, `exempt`…), mapped to EN 16931's
+    /// categories by Sioul when it shows them (`invoice::external::vat_category`).
+    pub vat: String,
+    /// The line's amount before tax.
+    pub amount: String,
+    pub discount: String,
+}
+
+/// The file of an invoice of a service: where Sioul's host fetches it, at
+/// once, in the same refresh (`sioul_sync::extensions::files`), and its name.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct InvoiceFile {
+    /// `https`, on a host the manifest names (checked when it is fetched), `MOST_FILE_ADDRESS` characters at most.
+    pub url: String,
+    pub name: String,
+}
+
+/// An invoice issued at a service (Pennylane's customer invoices), read and
+/// cleaned: kept by Sioul as an external invoice (`invoice::external`), never
+/// numbered nor counted by it. Interface stays version 1 (additive).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct InvoiceItem {
+    /// The service's own stable id: kept in the sealed record, for the files
+    /// Sioul asks again (`wanted_files`), never shown.
+    pub id: String,
+    /// Its number at the service; "" for a draft, which has none yet.
+    pub number: String,
+    pub kind: InvoiceKind,
+    pub draft: bool,
+    /// The service's own word for where it stands (`paid`, `late`…): Sioul
+    /// says it in its calm words (`invoice::external::status`), never "late".
+    pub state: String,
+    pub date: Option<jiff::civil::Date>,
+    pub due: Option<jiff::civil::Date>,
+    pub service_from: Option<jiff::civil::Date>,
+    pub service_to: Option<jiff::civil::Date>,
+    /// ISO 4217, in capitals; "" unsaid.
+    pub currency: String,
+    /// Decimal strings (`decimal`): with tax, before tax, the tax, what is left to pay.
+    pub total: String,
+    pub before_tax: String,
+    pub tax: String,
+    pub left: String,
+    pub paid: bool,
+    /// The days of the payments the service matched, never their labels.
+    pub paid_on: Vec<jiff::civil::Date>,
+    pub label: String,
+    /// The person of the set of contacts `InvoiceSet::customers` it bills, by
+    /// that person's id; "" none.
+    pub customer: String,
+    pub customer_name: String,
+    /// The item a credit note answers, by its id; "" none.
+    pub credits: String,
+    pub external_reference: String,
+    pub purchase_order: String,
+    /// The service's word for its electronic sending; "" none.
+    pub e_invoicing: String,
+    /// The service says its file carries Factur-X.
+    pub factur_x: bool,
+    pub lines: Vec<InvoiceLine>,
+    pub file: Option<InvoiceFile>,
+    /// Its last change at the service (seconds since 1970).
+    pub updated: Option<i64>,
+}
+
+/// The invoices a refresh hands back (one set): written by Sioul alone as
+/// external invoices (`invoice::external`), in Money ▸ Invoices. Interface
+/// stays version 1 (additive).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct InvoiceSet {
+    /// As an agenda's: lower-case letters, digits and `-`, 48 at most, stable.
+    pub id: String,
+    pub name: String,
+    /// The id of the set of contacts its customers are people of (the
+    /// customers' card binds an invoice to its client); "" none.
+    pub customers: String,
+    /// The days the extension read, from and until (both included): what
+    /// `whole` speaks of. None: nothing is let go.
+    pub period: Option<(jiff::civil::Date, jiff::civil::Date)>,
+    /// Every item the service holds in `period` is in `items` or in `listed`:
+    /// one Sioul keeps there and finds in neither is let go (a draft
+    /// removed, a numbered invoice marked as no longer at the service). Absent: false.
+    pub whole: bool,
+    /// With `whole`: the ids of every item the service holds in `period`,
+    /// when a read paged over several refreshes handed the items in earlier
+    /// replies. Empty: the ids of `items`.
+    pub listed: Vec<String>,
+    pub items: Vec<InvoiceItem>,
+    /// The ids of items the service says it deleted (its change log).
+    pub gone: Vec<String>,
+}
+
 /// The reply to a `refresh` call.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RefreshReply {
     pub agendas: Vec<AgendaReply>,
     pub contacts: Vec<ContactSet>,
     pub tasks: Vec<TaskSet>,
+    /// The invoices issued at the service (`brings = ["invoices"]`), one set. Interface stays version 1 (additive).
+    pub invoices: Option<InvoiceSet>,
+    /// The extension has more to hand now (a first read paged): Sioul calls
+    /// `refresh` again a minute later, `MOST_MORE` times in a row at most.
+    /// Interface stays version 1 (additive: a Sioul before it refreshes
+    /// every three hours as ever).
+    pub more: bool,
     /// What the extension keeps on this device until its next refresh
     /// (`MOST_MEMO` bytes): none (absent or null) keeps the one kept; a text
     /// replaces it; "" forgets it. Interface stays version 1 (additive).
@@ -322,6 +483,23 @@ pub const MOST_ITEM_TEXT: usize = 8_000;
 pub const MOST_LABELS: usize = 32;
 pub const MOST_ASSIGNED: usize = 16;
 pub const MOST_ALSO: usize = 4;
+/// The most postal addresses, lines of an address and identifiers a person holds.
+pub const MOST_ADDRESSES: usize = 4;
+pub const MOST_ADDRESS_LINES: usize = 4;
+pub const MOST_IDS: usize = 8;
+/// The most invoices a reply hands, lines an invoice holds, payment days an
+/// invoice says, and ids a set lists or says gone.
+pub const MOST_INVOICES: usize = 2_000;
+pub const MOST_INVOICE_LINES: usize = 200;
+pub const MOST_PAID_ON: usize = 32;
+pub const MOST_LISTED: usize = 20_000;
+/// The most characters of the address of an invoice's file (a signed link is long).
+pub const MOST_FILE_ADDRESS: usize = 2_048;
+/// The most refreshes in a row a reply's `more` asks for.
+pub const MOST_MORE: u32 = 20;
+/// The most invoices whose files a `refresh` call asks again (`wanted_files`).
+pub const MOST_WANTED: usize = 200;
+
 /// The most bytes of an extension's memo, measured as Sioul hands it back:
 /// a JSON string, escaped, with its quotes. The call that carries it may
 /// weigh twice as much (`sioul_sync::extensions::engine::Limits::call`).
@@ -473,6 +651,12 @@ pub fn refresh_reply(text: &str) -> Result<RefreshReply, Nonsense> {
         })
         .collect();
     let tasks = task_sets(reply.get("tasks"))?;
+    let invoices = invoice_set(reply.get("invoices"))?;
+    let more = match reply.get("more") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(more)) => *more,
+        Some(_) => return nonsense("a more that is not true or false"),
+    };
     // Kept as it is written, never shown nor logged: only its size is checked.
     let memo = match reply.get("memo") {
         None | Some(Value::Null) => None,
@@ -480,7 +664,7 @@ pub fn refresh_reply(text: &str) -> Result<RefreshReply, Nonsense> {
         Some(Value::String(_)) => return nonsense("a memo larger than Sioul keeps"),
         Some(_) => return nonsense("a memo that is not a text"),
     };
-    Ok(RefreshReply { agendas, contacts, tasks, memo, problem })
+    Ok(RefreshReply { agendas, contacts, tasks, invoices, more, memo, problem })
 }
 
 /// Whether `text` is an address an item may give: `https`, a host name
@@ -770,6 +954,8 @@ fn contact_sets(value: Option<&Value>) -> Result<Vec<ContactSet>, Nonsense> {
                 org: person_text(person.get("org"), MOST_TEXT, false, "an organisation")?,
                 note: person_text(person.get("note"), MOST_NOTE, true, "a note")?,
                 profiles: person_profiles(person.get("profiles"))?,
+                addresses: person_addresses(person.get("addresses"))?,
+                ids: person_ids(person.get("ids"))?,
             });
         }
         // The extension's word, read leniently as `busy`: anything but `true` reads false.
@@ -777,6 +963,249 @@ fn contact_sets(value: Option<&Value>) -> Result<Vec<ContactSet>, Nonsense> {
         sets.push(ContactSet { id: id.to_string(), name, people: read, clients, let_go });
     }
     Ok(sets)
+}
+
+/// A list of a reply's, counted before any is read: none when absent or null.
+fn listed<'a>(value: Option<&'a Value>, most: usize, what: &str) -> Result<&'a [Value], Nonsense> {
+    let listed: &[Value] = match value {
+        None | Some(Value::Null) => &[],
+        Some(Value::Array(all)) => all,
+        Some(_) => return nonsense(format!("{what} that are not a list")),
+    };
+    if listed.len() > most {
+        return nonsense(format!("more {what} than a reply holds"));
+    }
+    Ok(listed)
+}
+
+/// A person's postal addresses (`MOST_ADDRESSES`), each text on one line; an
+/// address that says nothing passed over.
+fn person_addresses(value: Option<&Value>) -> Result<Vec<PostalAddress>, Nonsense> {
+    let mut out = Vec::new();
+    for one in listed(value, MOST_ADDRESSES, "addresses")? {
+        if !one.is_object() {
+            return nonsense("an address that is not one");
+        }
+        let lines = item_texts(one.get("lines"), MOST_ADDRESS_LINES, "address lines")?;
+        let country = person_text(one.get("country"), MOST_TEXT, false, "a country")?.to_ascii_uppercase();
+        if !country.is_empty() && !(country.len() == 2 && country.bytes().all(|b| b.is_ascii_uppercase())) {
+            return nonsense("a country that is not two letters");
+        }
+        let address = PostalAddress { lines, postcode: person_text(one.get("postcode"), MOST_TEXT, false, "a postcode")?, city: person_text(one.get("city"), MOST_TEXT, false, "a city")?, country };
+        if address != PostalAddress::default() {
+            out.push(address);
+        }
+    }
+    Ok(out)
+}
+
+/// A person's identifiers (`MOST_IDS`): a kind of `ID_KINDS` (any other word
+/// reads `other`) and a value of one line; one without a value passed over.
+fn person_ids(value: Option<&Value>) -> Result<Vec<PersonId>, Nonsense> {
+    let mut out: Vec<PersonId> = Vec::new();
+    for one in listed(value, MOST_IDS, "identifiers")? {
+        if !one.is_object() {
+            return nonsense("an identifier that is not one");
+        }
+        let kind = person_text(one.get("kind"), MOST_TEXT, false, "an identifier's kind")?;
+        let kind = if ID_KINDS.contains(&kind.as_str()) { kind } else { "other".to_string() };
+        let value = person_text(one.get("value"), MOST_TEXT, false, "an identifier")?;
+        let id = PersonId { kind, value };
+        if !id.value.is_empty() && !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
+/// Whether `text` is an amount as the interface writes one: an optional
+/// `-`, 1 to 15 digits, and an optional `.` with 1 to 6 digits ("120.00",
+/// "-12.5", "0.083333"); never a float's exponent, a comma nor a space.
+pub fn decimal(text: &str) -> bool {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let (whole, part) = digits.split_once('.').map_or((digits, None), |(w, p)| (w, Some(p)));
+    let all_digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    all_digits(whole) && whole.len() <= 15 && part.is_none_or(|p| all_digits(p) && p.len() <= 6)
+}
+
+/// An amount of an invoice: "" when absent or null; nonsense when it is not a `decimal`.
+fn amount(value: Option<&Value>, what: &str) -> Result<String, Nonsense> {
+    let text = person_text(value, MOST_TEXT, false, what)?;
+    if !text.is_empty() && !decimal(&text) {
+        return nonsense(format!("{what} that is not a decimal amount"));
+    }
+    Ok(text)
+}
+
+/// A day of an invoice (`2026-11-20`): none when absent or null.
+fn day(value: Option<&Value>, what: &str) -> Result<Option<jiff::civil::Date>, Nonsense> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) if text.len() == 10 => text.parse::<jiff::civil::Date>().map(Some).map_err(|_| Nonsense(format!("{what} that is not a day"))),
+        Some(_) => nonsense(format!("{what} that is not a day")),
+    }
+}
+
+/// A true or false of an invoice: false when absent or null.
+fn flag(value: Option<&Value>, what: &str) -> Result<bool, Nonsense> {
+    match value {
+        None | Some(Value::Null) => Ok(false),
+        Some(Value::Bool(on)) => Ok(*on),
+        Some(_) => nonsense(format!("{what} that is not true or false")),
+    }
+}
+
+/// A list of ids of a set of invoices (`listed`, `gone`): each a text of one line, one said twice kept once.
+fn invoice_ids(value: Option<&Value>, most: usize, what: &str) -> Result<Vec<String>, Nonsense> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    for one in listed(value, most, what)? {
+        let id = person_text(Some(one), MOST_TEXT, false, what)?;
+        if !id.is_empty() && seen.insert(id.clone()) {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
+/// An invoice's file: `https`, no space nor user name, `MOST_FILE_ADDRESS`
+/// characters at most (its host is checked against the manifest when Sioul
+/// fetches it); none when absent or null.
+fn invoice_file(value: Option<&Value>) -> Result<Option<InvoiceFile>, Nonsense> {
+    let file = match value {
+        None | Some(Value::Null) => return Ok(None),
+        Some(file) if file.is_object() => file,
+        Some(_) => return nonsense("a file that is not one"),
+    };
+    let url = person_text(file.get("url"), MOST_FILE_ADDRESS, false, "a file's address")?;
+    if url.is_empty() {
+        return Ok(None);
+    }
+    let authority = url.strip_prefix("https://").map(|rest| rest.split(['/', '?', '#']).next().unwrap_or(""));
+    let fits = authority.is_some_and(|a| !a.contains('@') && !a.contains('\\') && super::manifest::host_name(a.split(':').next().unwrap_or(""))) && !url.chars().any(|c| c.is_whitespace() || direction(c));
+    if !fits {
+        return nonsense("a file's address that is not an https address");
+    }
+    Ok(Some(InvoiceFile { url, name: person_text(file.get("name"), MOST_TEXT, false, "a file's name")? }))
+}
+
+/// A refresh's invoices (docs/extensions.md, "What it hands back: invoices"):
+/// one set, its items counted before any is read, every text cleaned and
+/// bounded, every amount a decimal string, every day a day. A set without an
+/// id or a name, an item without an id or handed twice, a kind of no known
+/// word, are nonsense.
+fn invoice_set(value: Option<&Value>) -> Result<Option<InvoiceSet>, Nonsense> {
+    let set = match value {
+        None | Some(Value::Null) => return Ok(None),
+        Some(set) if set.is_object() => set,
+        Some(_) => return nonsense("invoices that are not one set"),
+    };
+    let id = set["id"].as_str().unwrap_or("");
+    if !set_id(id) {
+        return nonsense("a set of invoices whose id is not one");
+    }
+    let name = person_text(set.get("name"), MOST_TEXT, false, "a set's name")?;
+    if name.is_empty() {
+        return nonsense("a set of invoices without a name");
+    }
+    let customers = person_text(set.get("customers"), MOST_TEXT, false, "a set's customers")?;
+    if !customers.is_empty() && !set_id(&customers) {
+        return nonsense("customers that name no set of contacts");
+    }
+    let period = match set.get("period") {
+        None | Some(Value::Null) => None,
+        Some(period) => match (day(period.get("from"), "a period's start")?, day(period.get("until"), "a period's end")?) {
+            (Some(from), Some(until)) if from <= until => Some((from, until)),
+            _ => return nonsense("a period read that does not read"),
+        },
+    };
+    let items = listed(set.get("items"), MOST_INVOICES, "invoices")?;
+    let mut read: Vec<InvoiceItem> = Vec::with_capacity(items.len());
+    let mut ids = BTreeSet::new();
+    for item in items {
+        if !item.is_object() {
+            return nonsense("an invoice that is not one");
+        }
+        let id = person_text(item.get("id"), MOST_TEXT, false, "an invoice's id")?;
+        if id.is_empty() {
+            return nonsense("an invoice without an id");
+        }
+        if !ids.insert(id.clone()) {
+            return nonsense("an invoice handed twice");
+        }
+        let kind = match item.get("kind").and_then(Value::as_str) {
+            None | Some("invoice") => InvoiceKind::Invoice,
+            Some("credit-note") => InvoiceKind::CreditNote,
+            Some(_) => return nonsense("an invoice of no known kind"),
+        };
+        let currency = person_text(item.get("currency"), MOST_TEXT, false, "a currency")?.to_ascii_uppercase();
+        if !currency.is_empty() && !(currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase())) {
+            return nonsense("a currency that is not three letters");
+        }
+        let mut lines = Vec::new();
+        for line in listed(item.get("lines"), MOST_INVOICE_LINES, "lines")? {
+            if !line.is_object() {
+                return nonsense("an invoice's line that is not one");
+            }
+            lines.push(InvoiceLine {
+                label: person_text(line.get("label"), MOST_TEXT, false, "a line's label")?,
+                description: person_text(line.get("description"), MOST_NOTE, true, "a line's description")?,
+                quantity: amount(line.get("quantity"), "a quantity")?,
+                unit: person_text(line.get("unit"), MOST_TEXT, false, "a unit")?,
+                unit_price: amount(line.get("unit_price"), "a unit price")?,
+                vat: person_text(line.get("vat"), MOST_TEXT, false, "a VAT code")?,
+                amount: amount(line.get("amount"), "a line's amount")?,
+                discount: amount(line.get("discount"), "a discount")?,
+            });
+        }
+        let mut paid_on = Vec::new();
+        for one in listed(item.get("paid_on"), MOST_PAID_ON, "payment days")? {
+            if let Some(paid) = day(Some(one), "a payment day")?
+                && !paid_on.contains(&paid)
+            {
+                paid_on.push(paid);
+            }
+        }
+        read.push(InvoiceItem {
+            id,
+            number: person_text(item.get("number"), MOST_TEXT, false, "an invoice's number")?,
+            kind,
+            draft: flag(item.get("draft"), "a draft")?,
+            state: person_text(item.get("state"), MOST_TEXT, false, "a state")?,
+            date: day(item.get("date"), "a date")?,
+            due: day(item.get("due"), "a due day")?,
+            service_from: day(item.get("service_from"), "a service's start")?,
+            service_to: day(item.get("service_to"), "a service's end")?,
+            currency,
+            total: amount(item.get("total"), "a total")?,
+            before_tax: amount(item.get("before_tax"), "an amount before tax")?,
+            tax: amount(item.get("tax"), "a tax")?,
+            left: amount(item.get("left"), "what is left to pay")?,
+            paid: flag(item.get("paid"), "a paid")?,
+            paid_on,
+            label: person_text(item.get("label"), MOST_TEXT, false, "a label")?,
+            customer: person_text(item.get("customer"), MOST_TEXT, false, "a customer")?,
+            customer_name: person_text(item.get("customer_name"), MOST_TEXT, false, "a customer's name")?,
+            credits: person_text(item.get("credits"), MOST_TEXT, false, "the invoice credited")?,
+            external_reference: person_text(item.get("external_reference"), MOST_TEXT, false, "an external reference")?,
+            purchase_order: person_text(item.get("purchase_order"), MOST_TEXT, false, "a purchase order")?,
+            e_invoicing: person_text(item.get("e_invoicing"), MOST_TEXT, false, "an e-invoicing state")?,
+            factur_x: flag(item.get("factur_x"), "a factur_x")?,
+            lines,
+            file: invoice_file(item.get("file"))?,
+            updated: item_instant(item.get("updated"), "a last change")?,
+        });
+    }
+    Ok(Some(InvoiceSet {
+        id: id.to_string(),
+        name,
+        customers,
+        period,
+        whole: flag(set.get("whole"), "a set's whole")?,
+        listed: invoice_ids(set.get("listed"), MOST_LISTED, "ids listed")?,
+        items: read,
+        gone: invoice_ids(set.get("gone"), MOST_LISTED, "ids gone")?,
+    }))
 }
 
 /// Whether a refresh's reply hands back only the kinds of data its manifest
@@ -793,6 +1222,9 @@ pub fn check_brought(reply: &RefreshReply, brings: &[String]) -> Result<(), Nons
     }
     if !reply.tasks.is_empty() && !brings("tasks") {
         return nonsense("tasks from an extension that does not bring them");
+    }
+    if reply.invoices.is_some() && !brings("invoices") {
+        return nonsense("invoices from an extension that does not bring them");
     }
     Ok(())
 }
@@ -1278,6 +1710,8 @@ mod tests {
                 org: "Exemple SARL".into(),
                 note: "Likes tea.\nSecond line.".into(),
                 profiles: Vec::new(),
+                addresses: Vec::new(),
+                ids: Vec::new(),
             }
         );
         assert_eq!(set.people[1], Person { id: "c-2".into(), name: "Jean Exemple".into(), ..Person::default() });
@@ -1505,6 +1939,169 @@ mod tests {
         for bad in ["https://evil.example\\.github.com/x", "https://evil.example%2f.github.com/x", "https://user@github.com/x", "https://github.com:x/y", "https://github.com:/y"] {
             assert!(refresh_reply(&tasks(serde_json::json!([item(serde_json::json!({ "address": bad }))])).to_string()).is_err(), "{bad}");
             assert!(refresh_reply(&tasks(serde_json::json!([item(serde_json::json!({ "also": [bad] }))])).to_string()).is_err(), "{bad} among the other addresses");
+        }
+    }
+
+    /// One invoice of a service, its fields as the interface writes them (docs/extensions.md).
+    fn an_invoice(changes: serde_json::Value) -> serde_json::Value {
+        let mut one = serde_json::json!({
+            "id": "inv-1001",
+            "number": "F-2026-0042",
+            "kind": "invoice",
+            "draft": false,
+            "state": "late",
+            "date": "2026-11-20",
+            "due": "2026-12-20",
+            "service_from": "2026-11-20",
+            "service_to": "2026-11-20",
+            "currency": "eur",
+            "total": "120.00",
+            "before_tax": "100.00",
+            "tax": "20.00",
+            "left": "120.00",
+            "paid": false,
+            "paid_on": ["2026-11-21", "2026-11-21"],
+            "label": "Massage\u{7} sessions",
+            "customer": "cust-7",
+            "customer_name": "Marie Exemple",
+            "external_reference": "shop-card-12",
+            "factur_x": true,
+            "lines": [{ "label": "Massage", "description": "One hour\r\nwith oils", "quantity": "2", "unit": "hour", "unit_price": "41.666667", "vat": "FR_200", "amount": "83.33", "discount": "0" }],
+            "file": { "url": "https://app.example.org/files/inv-1001.pdf?sig=abc", "name": "F-2026-0042.pdf" },
+            "updated": "2026-11-20T10:00:00Z"
+        });
+        for (key, value) in changes.as_object().unwrap() {
+            one[key] = value.clone();
+        }
+        one
+    }
+
+    fn invoices(items: serde_json::Value, extra: serde_json::Value) -> String {
+        let mut set = serde_json::json!({ "id": "invoices", "name": "Invoices", "customers": "customers", "items": items });
+        for (key, value) in extra.as_object().unwrap() {
+            set[key] = value.clone();
+        }
+        serde_json::json!({ "invoices": set }).to_string()
+    }
+
+    /// A service's invoices read and cleaned: each amount kept as the exact
+    /// decimal string written, each day a day, each text on one line but a
+    /// line's description; the set's period, whole, listed and gone read.
+    #[test]
+    fn invoices_are_read_and_cleaned() {
+        let text = invoices(serde_json::json!([an_invoice(serde_json::json!({}))]), serde_json::json!({ "period": { "from": "2025-01-01", "until": "2026-12-14" }, "whole": true, "listed": ["inv-1001", "inv-1002", "inv-1001"], "gone": ["inv-0999"] }));
+        let read = refresh_reply(&text).unwrap();
+        let set = read.invoices.unwrap();
+        assert_eq!((set.id.as_str(), set.name.as_str(), set.customers.as_str(), set.whole), ("invoices", "Invoices", "customers", true));
+        assert_eq!(set.period, Some(("2025-01-01".parse().unwrap(), "2026-12-14".parse().unwrap())));
+        assert_eq!(set.listed, vec!["inv-1001".to_string(), "inv-1002".to_string()], "an id listed twice kept once");
+        assert_eq!(set.gone, vec!["inv-0999".to_string()]);
+        let item = &set.items[0];
+        assert_eq!((item.id.as_str(), item.number.as_str(), item.kind, item.draft, item.state.as_str()), ("inv-1001", "F-2026-0042", InvoiceKind::Invoice, false, "late"));
+        assert_eq!((item.total.as_str(), item.before_tax.as_str(), item.tax.as_str(), item.left.as_str()), ("120.00", "100.00", "20.00", "120.00"));
+        assert_eq!(item.currency, "EUR", "a currency in capitals");
+        assert_eq!(item.paid_on, vec!["2026-11-21".parse::<jiff::civil::Date>().unwrap()], "a day said twice kept once");
+        assert_eq!(item.label, "Massage sessions", "no control character");
+        assert_eq!(item.lines[0].unit_price, "41.666667", "the unit price exact, six decimals");
+        assert_eq!(item.lines[0].description, "One hour\nwith oils", "a description keeps its lines");
+        assert_eq!(item.file.as_ref().map(|f| f.name.as_str()), Some("F-2026-0042.pdf"));
+        assert_eq!(item.updated, Some(1_795_168_800));
+        assert!(item.factur_x && !item.paid);
+        // A draft, a credit note, an item that says little.
+        let read = refresh_reply(&invoices(serde_json::json!([{ "id": "d-1", "draft": true }, { "id": "c-1", "kind": "credit-note", "credits": "inv-1001" }]), serde_json::json!({}))).unwrap().invoices.unwrap();
+        assert!(read.items[0].draft && read.items[0].number.is_empty() && read.items[0].file.is_none());
+        assert_eq!((read.items[1].kind, read.items[1].credits.as_str()), (InvoiceKind::CreditNote, "inv-1001"));
+        assert!(!read.whole && read.period.is_none(), "absent: not whole, no period");
+        // None at all.
+        assert_eq!(refresh_reply("{}").unwrap().invoices, None);
+        assert_eq!(refresh_reply(r#"{"invoices": null}"#).unwrap().invoices, None);
+    }
+
+    /// What does not read as an invoice, or passes a bound, refuses the whole reply.
+    #[test]
+    fn invoices_that_do_not_read_refuse_the_reply() {
+        let with = |changes: serde_json::Value| invoices(serde_json::json!([an_invoice(changes)]), serde_json::json!({}));
+        for (what, changes) in [
+            ("an amount with a comma", serde_json::json!({ "total": "120,00" })),
+            ("an amount as a number", serde_json::json!({ "total": 120.0 })),
+            ("an exponent", serde_json::json!({ "tax": "1e3" })),
+            ("seven decimals", serde_json::json!({ "left": "0.1234567" })),
+            ("a day that is no day", serde_json::json!({ "date": "2026-02-31" })),
+            ("an instant as a day", serde_json::json!({ "due": "2026-12-20T00:00:00Z" })),
+            ("a kind of no known word", serde_json::json!({ "kind": "estimate" })),
+            ("a currency of four letters", serde_json::json!({ "currency": "EURO" })),
+            ("a file over http", serde_json::json!({ "file": { "url": "http://app.example.org/f.pdf" } })),
+            ("a file with a user", serde_json::json!({ "file": { "url": "https://u@app.example.org/f.pdf" } })),
+            ("a file with a backslash", serde_json::json!({ "file": { "url": "https://evil.example\\.example.org/f.pdf" } })),
+            ("a draft that is not true or false", serde_json::json!({ "draft": "yes" })),
+            ("no id", serde_json::json!({ "id": "" })),
+        ] {
+            assert!(refresh_reply(&with(changes)).is_err(), "{what}");
+        }
+        let item = an_invoice(serde_json::json!({}));
+        assert!(refresh_reply(&invoices(serde_json::json!([item.clone(), item.clone()]), serde_json::json!({}))).is_err(), "an invoice handed twice");
+        assert!(refresh_reply(&invoices(serde_json::json!([]), serde_json::json!({ "id": "Invoices" }))).is_err(), "a set's id that is not one");
+        assert!(refresh_reply(&invoices(serde_json::json!([]), serde_json::json!({ "name": "" }))).is_err(), "a set without a name");
+        assert!(refresh_reply(&invoices(serde_json::json!([]), serde_json::json!({ "period": { "from": "2026-12-14", "until": "2025-01-01" } }))).is_err(), "a period backwards");
+        assert!(refresh_reply(r#"{"invoices": [{"id": "invoices", "name": "I"}]}"#).is_err(), "a list where one set goes");
+        // Counted before any is read: at the bound taken, past it refused.
+        let many = |n: usize| serde_json::Value::Array((0..n).map(|i| serde_json::json!({ "id": format!("i-{i}") })).collect());
+        assert!(refresh_reply(&invoices(many(MOST_INVOICES), serde_json::json!({}))).is_ok());
+        assert!(refresh_reply(&invoices(many(MOST_INVOICES + 1), serde_json::json!({}))).is_err());
+        let lines = |n: usize| serde_json::Value::Array((0..n).map(|_| serde_json::json!({ "label": "L" })).collect());
+        assert!(refresh_reply(&with(serde_json::json!({ "lines": lines(MOST_INVOICE_LINES) }))).is_ok());
+        assert!(refresh_reply(&with(serde_json::json!({ "lines": lines(MOST_INVOICE_LINES + 1) }))).is_err());
+        let long = format!("https://app.example.org/{}", "x".repeat(MOST_FILE_ADDRESS));
+        assert!(refresh_reply(&with(serde_json::json!({ "file": { "url": long } }))).is_err(), "a file's address too long");
+    }
+
+    /// Invoices from an extension whose list does not say it brings them are nonsense.
+    #[test]
+    fn invoices_from_an_extension_that_does_not_bring_them_are_nonsense() {
+        let read = refresh_reply(&invoices(serde_json::json!([]), serde_json::json!({}))).unwrap();
+        assert!(check_brought(&read, &["contacts".to_string()]).is_err());
+        assert!(check_brought(&read, &["contacts".to_string(), "invoices".to_string()]).is_ok());
+    }
+
+    /// `more` is true or false, absent false.
+    #[test]
+    fn more_is_read() {
+        assert!(!refresh_reply("{}").unwrap().more);
+        assert!(refresh_reply(r#"{"more": true}"#).unwrap().more);
+        assert!(!refresh_reply(r#"{"more": false}"#).unwrap().more);
+        assert!(refresh_reply(r#"{"more": "yes"}"#).is_err());
+    }
+
+    /// A person's postal addresses and identifiers: read, cleaned, bounded; an
+    /// identifier of no known kind reads `other`.
+    #[test]
+    fn a_person_s_addresses_and_ids_are_read_and_bounded() {
+        let one = |person: serde_json::Value| refresh_reply(&serde_json::json!({ "contacts": [{ "id": "customers", "name": "Customers", "people": [person] }] }).to_string());
+        let read = one(serde_json::json!({
+            "id": "cust-7",
+            "name": "Exemple SARL",
+            "addresses": [{ "lines": ["1 rue de l\u{2019}Exemple", "Bât.\u{7} B"], "postcode": "75001", "city": "Paris", "country": "fr" }, {}],
+            "ids": [{ "kind": "siren", "value": "123456789" }, { "kind": "duns", "value": "X1" }, { "kind": "vat", "value": "" }]
+        }))
+        .unwrap();
+        let person = &read.contacts[0].people[0];
+        assert_eq!(person.addresses, vec![PostalAddress { lines: vec!["1 rue de l\u{2019}Exemple".into(), "Bât. B".into()], postcode: "75001".into(), city: "Paris".into(), country: "FR".into() }], "an empty address passed over");
+        assert_eq!(person.ids, vec![PersonId { kind: "siren".into(), value: "123456789".into() }, PersonId { kind: "other".into(), value: "X1".into() }], "an id without a value passed over");
+        assert!(one(serde_json::json!({ "id": "1", "name": "A", "addresses": [{ "country": "FRA" }] })).is_err(), "a country of three letters");
+        assert!(one(serde_json::json!({ "id": "1", "name": "A", "addresses": [{}, {}, {}, {}, {}] })).is_err(), "five addresses");
+        assert!(one(serde_json::json!({ "id": "1", "name": "A", "addresses": [{ "lines": ["1", "2", "3", "4", "5"] }] })).is_err(), "five lines");
+        let ids: Vec<serde_json::Value> = (0..=MOST_IDS).map(|i| serde_json::json!({ "kind": "other", "value": format!("v{i}") })).collect();
+        assert!(one(serde_json::json!({ "id": "1", "name": "A", "ids": ids })).is_err(), "nine identifiers");
+        assert!(one(serde_json::json!({ "id": "1", "name": "A", "ids": "123" })).is_err(), "identifiers that are not a list");
+    }
+
+    #[test]
+    fn decimals_are_exact_strings() {
+        for good in ["0", "120.00", "-12.5", "0.083333", "999999999999999"] {
+            assert!(decimal(good), "{good}");
+        }
+        for bad in ["", "-", ".5", "5.", "1e3", "1,5", " 1", "+1", "1.2345678", "1234567890123456", "NaN"] {
+            assert!(!decimal(bad), "{bad}");
         }
     }
 }

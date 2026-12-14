@@ -25,6 +25,8 @@ struct Stand {
     keyring_fails: Option<String>,
     network_fails: Option<String>,
     failure: Option<String>,
+    /// The body every request answers, in place of "you asked …".
+    body: Option<Vec<u8>>,
 }
 
 impl Services for Stand {
@@ -34,7 +36,7 @@ impl Services for Stand {
             return Err("network");
         }
         self.asked.push(request.clone());
-        Ok(WebAnswer { status: 200, headers: vec![("Content-Type".into(), "text/plain".into())], body: format!("you asked {}", request.url) })
+        Ok(WebAnswer { status: 200, headers: vec![("Content-Type".into(), "text/plain".into())], body: self.body.clone().unwrap_or_else(|| format!("you asked {}", request.url).into_bytes()) })
     }
     fn secret(&mut self) -> Result<Option<String>, &'static str> {
         if let Some(words) = &self.keyring_fails {
@@ -123,7 +125,7 @@ fn small() -> Limits {
 }
 
 fn run_it(file: &[u8], grants: &Grants, services: Stand, may_sign_in: bool) -> (engine::Outcome, Stand) {
-    engine::call(file, grants, &call_text(Call::Refresh { memo: None, brought: &[] }, false), services, &small(), may_sign_in)
+    engine::call(file, grants, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), services, &small(), may_sign_in)
 }
 
 #[test]
@@ -533,11 +535,11 @@ fn a_file_runs_only_with_the_hash_the_manifest_names() {
     // Installed and run (the data folder is the tests' own: cargo-apart.sh's XDG folders).
     let kept = install(&address, &offer).unwrap();
     assert_eq!(std::fs::read(&kept).unwrap(), file);
-    let (outcome, _) = run(&offer, Call::Refresh { memo: None, brought: &[] }, false, Real::new(&offer.id, None));
+    let (outcome, _) = run(&offer, Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false, Real::new(&offer.id, None));
     assert!(outcome.reply.unwrap().contains("\"unix\""));
     // A file changed after it was checked is not run.
     std::fs::write(&kept, b"(changed)").unwrap();
-    assert!(matches!(run(&offer, Call::Refresh { memo: None, brought: &[] }, false, Real::new(&offer.id, None)).0.reply, Err(Stop::NotRead(_))));
+    assert!(matches!(run(&offer, Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false, Real::new(&offer.id, None)).0.reply, Err(Stop::NotRead(_))));
     // A file whose hash is not the manifest's is not kept.
     let mut wrong = offer.clone();
     wrong.sha256 = "0".repeat(64);
@@ -670,7 +672,7 @@ fn what_sioul_holds_for_a_call_is_bounded_in_bytes() {
     );
     let file = wat::parse_str(&text).unwrap();
     let limits = Limits { memory: 2 << 20, ..Limits::default() };
-    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[] }, false), Stand::default(), &limits, false);
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &limits, false);
     assert_eq!(outcome.reply.as_deref(), Ok("{}"));
     assert!(stand.asked.is_empty(), "no request left");
     // 40 requests of 100 kB and 40 values of 100 kB: about 8 MB if each were kept.
@@ -692,18 +694,88 @@ fn a_memo_at_its_bound_goes_back_in_a_call_that_runs() {
     let memo: String = "\"\n".repeat((bound - 2) / 4);
     assert!(sioul_core::extensions::reply::memo_weight(&memo) <= bound);
     let brought = vec!["t".repeat(48); 16];
-    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought }, true);
+    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, true);
     assert!(text.len() <= Limits::default().call, "{} bytes", text.len());
     let file = module(&["now", "answer", "reply"], &["{}"], &echo("now"));
     let (outcome, _) = engine::call(&file, &grants(&[], None), &text, Stand::default(), &small(), false);
     assert!(outcome.reply.is_ok(), "{:?}", outcome.reply);
 }
 
+/// The invoices whose files Sioul asks again ride on the refresh call, short ids alone, 200 at most;
+/// with a memo at its bound, and every set brought, the call still fits.
+#[test]
+fn a_refresh_asks_again_for_the_files_it_wants() {
+    let wanted = ["inv-1001".to_string(), "inv-1002".to_string()];
+    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &wanted }, false), r#"{"brought":[],"call":"refresh","interface":1,"lang":"en","memo":null,"wanted_files":["inv-1001","inv-1002"]}"#);
+    let odd = ["a\"b".to_string(), "x".repeat(129), String::new()];
+    assert!(!call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &odd }, false).contains("wanted_files"), "none that fits: no key");
+    let many: Vec<String> = (0..300).map(|i| format!("{i:0>128}")).collect();
+    let memo: String = "\"\n".repeat((sioul_core::extensions::reply::MOST_MEMO - 2) / 4);
+    let brought = vec!["t".repeat(48); 16];
+    let text = call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &many }, false);
+    let read: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(read["wanted_files"].as_array().map(Vec::len), Some(sioul_core::extensions::reply::MOST_WANTED));
+    assert!(text.len() <= Limits::default().call, "{} bytes", text.len());
+}
+
+/// A web answer's bytes: as text, bytes that are not UTF-8 replaced (as
+/// before), and as they came in base64 to an ask that says `binary`.
+#[test]
+fn a_web_answer_may_come_as_bytes() {
+    let bytes = b"%PDF-1.7\n\xff\xfe\x00binary".to_vec();
+    let stand = || Stand { body: Some(bytes.clone()), ..Stand::default() };
+    let file = module(&["web", "answer", "reply"], &[r#"{"method":"GET","url":"https://api.example.org/f","binary":true}"#], &echo("web"));
+    let (outcome, _) = run_it(&file, &grants(&["api.example.org"], None), stand(), false);
+    let answer: serde_json::Value = serde_json::from_str(&outcome.reply.unwrap()).unwrap();
+    use base64::Engine;
+    assert_eq!(base64::engine::general_purpose::STANDARD.decode(answer["body_base64"].as_str().unwrap()).unwrap(), bytes, "the bytes as they came");
+    assert!(answer["body"].as_str().unwrap().starts_with("%PDF-1.7\n\u{fffd}"), "the text as before");
+    let file = module(&["web", "answer", "reply"], &[r#"{"method":"GET","url":"https://api.example.org/f"}"#], &echo("web"));
+    let answer: serde_json::Value = serde_json::from_str(&run_it(&file, &grants(&["api.example.org"], None), stand(), false).0.reply.unwrap()).unwrap();
+    assert_eq!(answer.get("body_base64"), None, "only when asked");
+    let file = module(&["web", "answer", "reply"], &[r#"{"method":"GET","url":"https://api.example.org/f","binary":"yes"}"#], &echo("web"));
+    assert_eq!(run_it(&file, &grants(&["api.example.org"], None), stand(), false).0.reply.unwrap(), r#"{"refused":"form"}"#);
+}
+
+/// Three web asks, their answers side by side in the reply.
+const THREE_ASKS: &str = "(drop (call $web (i32.const $at_0) (i32.const $len_0)))
+    (call $answer (i32.const 49152))
+    (drop (call $web (i32.const $at_1) (i32.const $len_1)))
+    (call $answer (i32.const 50176))
+    (drop (call $web (i32.const $at_2) (i32.const $len_2)))
+    (call $answer (i32.const 51200))
+    (call $reply (i32.const 49152) (i32.const 3072))
+    i32.const 0";
+
+/// The manifest's pace: a request past it waits until the span lets it go;
+/// one the call has no time to wait for is refused, never slept.
+#[test]
+fn the_service_s_pace_makes_a_request_wait() {
+    let ask = r#"{"method":"GET","url":"https://api.example.org/x"}"#;
+    let file = module(&["web", "answer", "reply"], &[ask, ask, ask], THREE_ASKS);
+    let answers = |outcome: engine::Outcome| -> Vec<serde_json::Value> { outcome.reply.unwrap().split('\0').filter(|a| !a.is_empty()).map(|a| serde_json::from_str(a).unwrap()).collect() };
+    let paced = Limits { pace: Some((2, Duration::from_millis(400))), ..small() };
+    let started = std::time::Instant::now();
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &paced, false);
+    assert!(started.elapsed() >= Duration::from_millis(350), "the third waited for the span: {:?}", started.elapsed());
+    assert_eq!(stand.asked.len(), 3);
+    assert!(answers(outcome).iter().all(|a| a["status"] == 200));
+    // A wait longer than the call has left: refused at once, said in the log.
+    let short = Limits { pace: Some((1, Duration::from_secs(3_600))), ..small() };
+    let started = std::time::Instant::now();
+    let (outcome, stand) = engine::call(&file, &grants(&["api.example.org"], None), &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &short, false);
+    assert!(started.elapsed() < Duration::from_secs(60), "never slept");
+    assert_eq!(stand.asked.len(), 1);
+    assert!(outcome.log.iter().any(|l| l.contains("waited for the service's pace")), "{:?}", outcome.log);
+    let said = answers(outcome);
+    assert_eq!((said[1].clone(), said[2].clone()), (serde_json::json!({ "refused": "time" }), serde_json::json!({ "refused": "time" })));
+}
+
 #[test]
 fn calls_are_written_as_the_interface_says() {
-    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[] }, true), r#"{"brought":[],"call":"refresh","interface":1,"lang":"fr","memo":null}"#);
+    assert_eq!(call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, true), r#"{"brought":[],"call":"refresh","interface":1,"lang":"fr","memo":null}"#);
     let brought = ["assigned".to_string(), "reviews".to_string(), "people".to_string()];
-    assert_eq!(call_text(Call::Refresh { memo: Some("etag=\"1\""), brought: &brought }, false), r#"{"brought":["assigned","reviews","people"],"call":"refresh","interface":1,"lang":"en","memo":"etag=\"1\""}"#, "the memo handed back as it was kept, the sets brought said");
+    assert_eq!(call_text(Call::Refresh { memo: Some("etag=\"1\""), brought: &brought, wanted_files: &[] }, false), r#"{"brought":["assigned","reviews","people"],"call":"refresh","interface":1,"lang":"en","memo":"etag=\"1\""}"#, "the memo handed back as it was kept, the sets brought said");
     // A sign-in's call carries neither.
     assert!(!call_text(Call::SignIn { choice: None, credentials: &[] }, false).contains("brought"));
     assert_eq!(call_text(Call::SignIn { choice: Some("example"), credentials: &[] }, false), r#"{"call":"sign-in","choice":"example","interface":1,"lang":"en"}"#);
@@ -736,7 +808,7 @@ fn skolengo_s_file_through_the_engine() {
     let sioul_core::extensions::reply::SignInReply::Choose(choices) = reply else { panic!("{reply:?}") };
     assert!(choices.len() > 1 && choices.iter().all(|(id, name)| !id.is_empty() && !name.is_empty()), "{choices:?}");
     // No sign-in kept: a refresh says so, nothing asked.
-    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[] }, false), Stand::default(), &Limits::default(), false);
+    let (outcome, stand) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[] }, false), Stand::default(), &Limits::default(), false);
     let reply = sioul_core::extensions::reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
     assert_eq!(reply.problem.map(|p| p.kind), Some(sioul_core::extensions::reply::ProblemKind::SignIn));
     assert!(stand.asked.is_empty());
@@ -781,7 +853,7 @@ impl Services for Forge {
         assert_eq!(request.method, "GET", "the extension only reads");
         assert_eq!(request.host, "api.github.com");
         let authorised = request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("authorization") && *v == format!("Bearer {FORGE_TOKEN}"));
-        let json = |status: u16, body: serde_json::Value| Ok(WebAnswer { status, headers: vec![("content-type".into(), "application/json; charset=utf-8".into()), ("x-ratelimit-remaining".into(), "4990".into())], body: body.to_string() });
+        let json = |status: u16, body: serde_json::Value| Ok(WebAnswer { status, headers: vec![("content-type".into(), "application/json; charset=utf-8".into()), ("x-ratelimit-remaining".into(), "4990".into())], body: body.to_string().into_bytes() });
         if !authorised {
             return json(401, serde_json::json!({ "message": "Bad credentials", "status": "401" }));
         }
@@ -870,7 +942,7 @@ fn github_s_file_through_the_engine() {
     // A first refresh, two sets given a list and the people a book.
     let brought = ["assigned".to_string(), "reviews".to_string(), "people".to_string()];
     let services = Forge { secret: Some(secret.clone()), ..Forge::default() };
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &brought }, false), services, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &brought, wanted_files: &[] }, false), services, &Limits::default(), false);
     let text = outcome.reply.unwrap();
     let read = reply::refresh_reply(&text).unwrap();
     reply::check_brought(&read, &["tasks".to_string(), "contacts".to_string()]).unwrap();
@@ -889,17 +961,17 @@ fn github_s_file_through_the_engine() {
     }
     // The second: the memo handed back as kept; only the searches of the sets brought.
     let services = Forge { secret: Some(secret), ..Forge::default() };
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought }, false), services, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, false), services, &Limits::default(), false);
     let again = reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
     assert_eq!(again.problem, None);
     assert!(forge.asked.iter().all(|r| r.url.contains("/search/issues")), "nothing but searches: {:?}", forge.asked.iter().map(|r| &r.url).collect::<Vec<_>>());
     assert_eq!(forge.asked.len(), 3, "two searches for the assigned, one for the reviews");
     // A token GitHub refuses: `sign-in`, and the extension asks nothing more until a new one.
     let refused = Forge { secret: Some(serde_json::json!({ "t": "a-token-github-refuses", "l": "octo--dev", "i": 9_990_001 }).to_string()), ..Forge::default() };
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought }, false), refused, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, false), refused, &Limits::default(), false);
     let said = reply::refresh_reply(&outcome.reply.unwrap()).unwrap();
     assert_eq!(said.problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
-    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought }, false), Forge { secret: forge.secret, ..Forge::default() }, &Limits::default(), false);
+    let (outcome, forge) = engine::call(&file, &given, &call_text(Call::Refresh { memo: Some(&memo), brought: &brought, wanted_files: &[] }, false), Forge { secret: forge.secret, ..Forge::default() }, &Limits::default(), false);
     assert_eq!(reply::refresh_reply(&outcome.reply.unwrap()).unwrap().problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
     assert!(forge.asked.is_empty(), "a refused token is never sent again");
 }

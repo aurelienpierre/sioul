@@ -118,10 +118,29 @@ pub struct Offer {
     /// under; four at most. A Sioul before it passes it over.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub woken_by: Vec<String>,
+    /// How fast its service lets it ask (`pace = { requests = 25, seconds = 5 }`):
+    /// Sioul's host makes a web request wait, within the call's time, rather
+    /// than let the service answer 429, since an extension cannot sleep. None:
+    /// no wait but the call's own limits. Asks for nothing more. A Sioul
+    /// before it passes it over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pace: Option<Pace>,
     /// An `https` address, or a name beside the manifest.
     pub file: String,
     pub sha256: String,
 }
+
+/// How fast an extension's service lets it ask (`Offer::pace`): `requests`
+/// in any `seconds`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pace {
+    pub requests: u32,
+    pub seconds: u32,
+}
+
+/// The bounds of a pace: 1 to 100 requests (a call's own most), in 1 second to an hour.
+const MOST_PACE_REQUESTS: u32 = 100;
+const MOST_PACE_SECONDS: u32 = 3_600;
 
 /// The most characters a credential field's label from the manifest holds
 /// (a phone's form gives it one line); past it, Sioul's own word shows.
@@ -314,6 +333,9 @@ pub fn check(offer: &Offer) -> Result<(), String> {
     }
     if offer.woken_by.len() > MOST_WOKEN_BY || !offer.woken_by.iter().all(|address| sender_named(address, &offer.hosts)) {
         return fault("a sender to wake it that is not one of its hosts'");
+    }
+    if offer.pace.is_some_and(|p| !(1..=MOST_PACE_REQUESTS).contains(&p.requests) || !(1..=MOST_PACE_SECONDS).contains(&p.seconds)) {
+        return fault("a pace out of bounds (1 to 100 requests in 1 second to an hour)");
     }
     if offer.sha256.len() != 64 || !offer.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
         return fault("a SHA-256 that is not 64 lower-case hexadecimal digits");
@@ -667,5 +689,23 @@ woken_by = ["notifications@example.org"]"#))
         // Credentials where there were none.
         let none = Grants::default();
         assert!(accepted.asks_more_than(&none), "credentials where there were none");
+    }
+
+    /// A pace is read and bounded; an offer without one has none; it asks for nothing more.
+    #[test]
+    fn a_pace_is_read_and_bounded() {
+        let paced = |pace: &str| SAMPLE.replace(r#"brings = ["agenda"]"#, &format!("brings = [\"agenda\"]\npace = {pace}"));
+        let read = parse(&paced("{ requests = 25, seconds = 5 }")).unwrap();
+        assert_eq!(read.offers[0].pace, Some(Pace { requests: 25, seconds: 5 }));
+        assert_eq!(parse(SAMPLE).unwrap().offers[0].pace, None);
+        for wrong in ["{ requests = 0, seconds = 5 }", "{ requests = 101, seconds = 5 }", "{ requests = 25, seconds = 0 }", "{ requests = 25, seconds = 3601 }", "{ requests = 25 }", "\"fast\""] {
+            let read = parse(&paced(wrong)).unwrap();
+            assert!(read.offers.is_empty() && read.left_out.len() == 1, "{wrong}");
+        }
+        let offer = parse(&paced("{ requests = 25, seconds = 5 }")).unwrap().offers.remove(0);
+        assert!(!offer.grants().asks_more_than(&parse(SAMPLE).unwrap().offers[0].grants()), "a pace asks for nothing more");
+        // Kept in this device's record as read.
+        let kept: Offer = toml::from_str(&toml::to_string(&offer).unwrap()).unwrap();
+        assert_eq!(kept.pace, offer.pace);
     }
 }

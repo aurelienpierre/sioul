@@ -2349,7 +2349,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>) {
     // sets the shared settings give a place, so that it may ask its service only those.
     let memo = state::memo(id);
     let brought = crate::backend::config_read().map(|c| brought_sets(&c.extensions, id)).unwrap_or_default();
-    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought }, french(), Real::new(id, None).removable());
+    let (outcome, _) = store::run(&installed.offer, Call::Refresh { memo: memo.as_deref(), brought: &brought, wanted_files: &[] }, french(), Real::new(id, None).removable());
     keep_log(id, "refresh", &outcome);
     // The data's age: when its last answer came, not when the run began (R2 b).
     let fetched = outcome.answered.unwrap_or_else(now);
