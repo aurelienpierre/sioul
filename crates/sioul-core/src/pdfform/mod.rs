@@ -402,7 +402,7 @@ pub(crate) fn number(object: &Object) -> Option<f32> {
     object.as_float().ok()
 }
 
-pub(crate) fn name(object: &Object) -> Option<String> {
+pub(crate) fn name_of(object: &Object) -> Option<String> {
     object.as_name().ok().map(|n| String::from_utf8_lossy(n).into_owned())
 }
 
@@ -641,9 +641,9 @@ impl Reader<'_> {
         };
         let (value, values) = match (&kind, here.value.as_ref()) {
             (Kind::Check | Kind::Radio, v) => {
-                let state = v.and_then(name).or_else(|| {
+                let state = v.and_then(name_of).or_else(|| {
                     // No value said: the state a widget shows.
-                    widgets.iter().filter_map(|w| w.id).filter_map(|id| doc.get_dictionary(id).ok()).filter_map(|d| entry(doc, d, b"AS").and_then(name)).find(|s| s != "Off")
+                    widgets.iter().filter_map(|w| w.id).filter_map(|id| doc.get_dictionary(id).ok()).filter_map(|d| entry(doc, d, b"AS").and_then(name_of)).find(|s| s != "Off")
                 });
                 (state.filter(|s| s != "Off").unwrap_or_default(), Vec::new())
             }
