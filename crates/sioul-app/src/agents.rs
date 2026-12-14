@@ -8,10 +8,15 @@
 //! the kinds' (`changes::watch`, `changes::JOURNAL`), never on a clock: what
 //! the change shows reaches the views through the kinds and items the agent's
 //! writes said (`changes::arrived_came`), and the journal serves Undo alone.
+//!
+//! What an agent asked of mail (`sioul_core::agentmail`: a message marked,
+//! moved, said spam or given a topic, a draft deleted) has a journal of its
+//! own beside, heard by the same stamp: each ask is done by the window as
+//! the person's own act is, with Undo for ten seconds first (`mail::agent_asked`).
 
 use crate::backend::{QtThread, Shared, tr};
 use crate::mail;
-use sioul_core::agentwrites;
+use sioul_core::{agentmail, agentwrites};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -20,6 +25,9 @@ use std::sync::Arc;
 pub(crate) struct Journal {
     offset: u64,
     seen_file: PathBuf,
+    /// The same in what agents asked of mail (`agentmail`), with its own seen file.
+    mail_offset: u64,
+    mail_seen: PathBuf,
 }
 
 impl Journal {
@@ -35,14 +43,23 @@ impl Journal {
         let unseen = agentwrites::seen(&seen_file).map(|seen| agentwrites::unseen(&agentwrites::path(), seen)).unwrap_or_default();
         let (_, offset) = agentwrites::since(u64::MAX);
         let _ = agentwrites::mark_seen(&seen_file, unseen.last().map_or(now, |s| s.at.max(now)));
-        if !unseen.is_empty() {
-            let count = unseen.len();
-            for said in unseen {
-                heard_from_agent(qt, shared, said);
-            }
+        // What agents asked of mail meanwhile: done now, each with its Undo.
+        let _ = agentmail::trim(now);
+        let mail_seen = agentmail::seen_path();
+        let asked = agentwrites::seen(&mail_seen).map(|seen| agentmail::unseen(&agentmail::path(), seen)).unwrap_or_default();
+        let (_, mail_offset) = agentmail::since(u64::MAX);
+        let _ = agentwrites::mark_seen(&mail_seen, asked.last().map_or(now, |a| a.at.max(now)));
+        let count = unseen.len() + asked.len();
+        for said in unseen {
+            heard_from_agent(qt, shared, said);
+        }
+        for ask in asked {
+            mail::agent_asked(qt, shared, ask);
+        }
+        if count > 0 {
             crate::backend::tell(qt, shared, tr().text("agent-changes-while-closed", Some(&tr().counted(count))));
         }
-        Journal { offset, seen_file }
+        Journal { offset, seen_file, mail_offset, mail_seen }
     }
 
     /// The journal's stamp moved: each change added since said with Undo.
@@ -53,6 +70,13 @@ impl Journal {
             let at = said.at;
             heard_from_agent(qt, shared, said);
             let _ = agentwrites::mark_seen(&self.seen_file, at);
+        }
+        let (asked, now) = agentmail::since(self.mail_offset);
+        self.mail_offset = now;
+        for ask in asked {
+            let at = ask.at;
+            mail::agent_asked(qt, shared, ask);
+            let _ = agentwrites::mark_seen(&self.mail_seen, at);
         }
     }
 }
