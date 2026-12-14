@@ -689,8 +689,8 @@ msgstr "Le courrier papier a sa propre page, **Courrier**, où se règlent son d
 
 #. paragraph
 #: docs/guide/porch.md:195
-msgid "A letter leaves the Porch once it is dealt with: when its task is done, when you file it, or when you dismiss its row. It stays on the Letters page, among the letters waiting, until you file it, and its card says \"Its task is done: it has left the Porch.\" Reopen the task and its row comes back. A date asked that has gone by takes nothing away. Letters you write, drafts or sent, are your own and never come to the Porch."
-msgstr "Une lettre quitte le Porche une fois traitée : quand sa tâche est faite, quand vous la rangez, ou quand vous écartez sa ligne. Elle reste sur la page Courrier, parmi les lettres qui attendent, jusqu’à ce que vous la rangiez, et sa carte dit « Sa tâche est faite : elle a quitté le Porche. » Rouvrez la tâche, et sa ligne revient. Une date demandée passée n’enlève rien. Les lettres que vous écrivez, brouillons ou envoyées, sont les vôtres et ne viennent jamais sur le Porche."
+msgid "A letter leaves the Porch once it is dealt with: when you file it, when you dismiss its row, or when the task made for it is done, by a rule that comes with Sioul and that you can turn off on the Rules page ([Papers, letters and sites](rules.md#papers-letters-sites)). It stays on the Letters page, among the letters filed, and the rule's **Undo** sets it waiting again. A date asked that has gone by takes nothing away. Letters you write, drafts or sent, are your own and never come to the Porch."
+msgstr "Une lettre quitte le Porche une fois traitée : quand vous la rangez, quand vous écartez sa ligne, ou quand la tâche faite pour elle est faite, par une règle qui vient avec Sioul et que vous pouvez éteindre dans la page Règles ([Papiers, lettres et sites](rules.md#papers-letters-sites)). Elle reste sur la page Courrier, parmi les lettres classées, et l’**Annuler** de la règle la remet en attente. Une date demandée passée n’enlève rien. Les lettres que vous écrivez, brouillons ou envoyées, sont les vôtres et ne viennent jamais sur le Porche."
 
 #. paragraph
 #: docs/guide/porch.md:197
