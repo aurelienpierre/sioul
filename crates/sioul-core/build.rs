@@ -316,12 +316,19 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
 const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
 
+/// Mail (step 7 of the plan of 12 December 2026), as `RECORDS`: a message
+/// by the acts the window's menu and buttons do on it (`agentmail::MessageEdit`)
+/// and the row the mailbox shows of it (`mailbox::Row`), so that a field the
+/// window's row gains is a field agents read; a draft by itself, which the
+/// window's form writes whole (`compose::Draft`).
+const MAIL_RECORDS: &[(&str, &str, &str)] = &[("message", "agentmail::MessageEdit", "mailbox::Row"), ("draft", "compose::Draft", "compose::Draft")];
+
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde
 /// writes it, its type and its documentation.
 fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let mut types = serde_json::Map::new();
-    for (kind, form, read) in RECORDS {
+    for (kind, form, read) in RECORDS.iter().chain(MAIL_RECORDS) {
         let part = |key: &str| {
             let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
             let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();

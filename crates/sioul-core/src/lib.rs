@@ -170,6 +170,7 @@
 //! - [`agendas`]: several agendas: whose each one is, when it reaches you, what you may do with it, which warn of overlaps.
 //! - [`agendamoves`]: a calendar or a task list emptied before it goes: what it holds, where its items may move, the copy a removal sets aside, put back.
 //! - [`agentwrites`]: what an AI agent changed, said in the window with Undo.
+//! - [`agentmail`]: what an AI agent asked of mail, done by the window as the person's own acts, with Undo.
 //! - [`appointments`]: a task made an appointment, an appointment made a task, as the person says.
 //! - [`vdir`]: address books and calendars on disk: one folder per collection, one file per item.
 //! - [`refused`]: what did not reach its server, item by item: one log for every synced type, its causes and its ways out.
@@ -207,6 +208,7 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+pub mod agentmail;
 pub mod agentwrites;
 pub mod appointments;
 pub mod appnotes;

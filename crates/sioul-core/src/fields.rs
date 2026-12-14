@@ -91,8 +91,6 @@ pub const KNOWN_GAPS: &[(&str, &str)] = &[
     ("client", "step 6: money and settings"),
     ("setting", "step 6: money and settings"),
     ("rule", "step 6: money and settings"),
-    ("message", "step 7: mail"),
-    ("draft", "step 7: mail"),
     ("text", "step 8: texts, calls, notes, bookmarks, sites, devices"),
     ("call", "step 8: texts, calls, notes, bookmarks, sites, devices"),
     ("phone-message", "step 8: texts, calls, notes, bookmarks, sites, devices"),
@@ -205,6 +203,94 @@ const EVENT_READ_AS: &[(&str, &str)] = &[
     ("anchor", "leg_of"),
 ];
 
+const MESSAGE_FORM: &[FormRule] = &[
+    ("read", ReadWrite, "", "Asked of Sioul's window (update_message), which marks it read or unread as the menu's Mark read does, said with Undo for ten seconds first, then on its server."),
+    ("flagged", ReadWrite, "", "Asked of Sioul's window (update_message), which flags it or takes its flag off as the menu's Flag does, with Undo first, then on its server."),
+    ("folder", ReadWrite, "", "Asked of Sioul's window (update_message), which moves it as its Move, Archive and Delete do, with Undo first: a folder of its address by its server's name, or inbox, archive, trash, junk. In the trash already, it would go for good: delete_message, closed to agents."),
+    ("junk", ReadWrite, "", "Asked of Sioul's window (update_message), as its Spam and Not spam: true, into the junk folder, marked $Junk; false, back to the inbox from the junk, else marked $NotJunk where it lies. Never leaves a list: unsubscribing is sending."),
+    ("topic_id", ReadWrite, "", "Asked of Sioul's window (update_message), which writes the person's word on it as its Topic… does, with Undo: a topic's id among the person's, \"\" for none."),
+];
+
+const ITS_SENDER: &str = "Its sender's words, as the message carries them.";
+const COMPUTED_ROW: &str = "Computed by the mailbox from its copies, its folders and what was said of it: the writable fields change it.";
+
+const MESSAGE_FACTS: &[Fact] = &[
+    ("key", ReadOnly, "String", "Its file on this computer, the copy that opens: search_mail and the Porch name it by it too; its address is better.", "Where its copy lies: it changes as Sioul and its server move it.", ""),
+    ("keys", ReadOnly, "Vec<String>", "Each address's copy the window's acts act on, the copy that opens first.", "Where its copies lie.", ""),
+    ("uri", ReadOnly, "String", "Its address: mid:<Message-ID>, else sioul:mail/<account>/<digest>.", "Its Message-ID, given by its sender, or its digest.", ""),
+    ("account", ReadOnly, "String", "The address that holds the copy that opens, by its account's id.", "Where it came: folder moves it within its address.", ""),
+    ("role", ReadOnly, "Role", "What its folder is for: inbox, sent, drafts, junk, trash, archive, all, other.", "Its folder's: folder moves it.", ""),
+    ("who", ReadOnly, "String", "Who wrote it, or to whom it went, as the mailbox says it (\"You, to Jane\"; \"someone at example.org\" for hostile mail to a shielded address).", ITS_SENDER, ""),
+    ("address", ReadOnly, "String", "Its sender's address; \"\" for hostile mail to a shielded address.", ITS_SENDER, ""),
+    ("subject", ReadOnly, "String", "Its subject as the window shows it, masked.", ITS_SENDER, ""),
+    ("day", ReadOnly, "String", "The day's header the mailbox puts it under.", "Said from when it was sent.", ""),
+    ("time", ReadOnly, "String", "When it was sent, as the mailbox says it (\"09:41\").", "Said from when it was sent.", ""),
+    ("unread", ReadOnly, "bool", "The mailbox's dot: received, not read, and the person's hours let it reach them now.", "Computed from read, its kind and the person's hours: read writes it.", ""),
+    ("answered", ReadOnly, "bool", "Answered (\\Answered).", "Set when the person's answer is sent.", ""),
+    ("attachments", ReadOnly, "Vec<Attachment>", "Its attachments, each {index, name, mime, size}: read_message's `attachment` gives one's content.", ITS_SENDER, ""),
+    ("trust_level", ReadOnly, "String", "\"verified\", \"unverified\", \"forged\"; \"own\" for what the person sent.", "Computed from its signatures (Authentication-Results).", ""),
+    ("trust", ReadOnly, "String", "Its trust in words (\"Signed by example.org\"; why it is forged).", "Computed from its signatures.", ""),
+    ("checks", ReadOnly, "String", "What each of its checks said, one per line.", "Computed from its signatures.", ""),
+    ("spam", ReadOnly, "String", "Its quiet word when it is spam (\"probably spam\"), else \"\".", "The spam filter's or the provider's word: junk writes the person's.", ""),
+    ("flag", ReadOnly, "String", "The provider's word on proven mail, or the filter's \"probably not spam\" where it lies, else \"\".", "The provider's or the spam filter's word: junk writes the person's.", ""),
+    ("hostile", ReadOnly, "bool", "Hostile mail to a shielded address: its words are kept from agents.", "The Porch's shield reads it.", ""),
+    ("marks", ReadOnly, "Vec<Mark>", "Its addresses' marks, ranked; none with a single address.", COMPUTED_ROW, ""),
+    ("kinds", ReadOnly, "Vec<String>", "What it is: received, sent, spam (by its folder when the mailbox does not list it: draft, trash).", COMPUTED_ROW, ""),
+    ("server", ReadOnly, "bool", "Seen on its server only (a search's): never for a message kept here.", "Where it is kept.", ""),
+    ("topic", ReadOnly, "String", "Its topic's name.", "topic_id names it.", ""),
+    ("topic_why", ReadOnly, "String", "Why it has its topic: yours, sender, conversation, folder, category, preset, site, list, model, maybe.", "Sioul's reading: topic_id writes the person's word.", ""),
+    ("topic_from", ReadOnly, "String", "For a topic by its folder or its category, that name.", "Sioul's reading.", ""),
+    ("thread", ReadOnly, "String", "Its conversation, when the mailbox groups them; \"\" otherwise.", COMPUTED_ROW, ""),
+    ("size", ReadOnly, "usize", "On a conversation's head, how many messages it holds; 1 alone.", COMPUTED_ROW, ""),
+    ("member", ReadOnly, "bool", "A message inside a conversation, under its head.", COMPUTED_ROW, ""),
+    ("face", Internal, "String", "The picture beside it in the window.", "The window's own picture of its sender, filled as the list shows.", ""),
+    ("undelivered", ReadOnly, "String", "Sent and not delivered: the delivery report's address; \"\" for most.", "Read from the delivery report tied to it.", ""),
+    ("listed", ReadOnly, "bool", "The mailbox lists it: what only the mailbox computes (who, day, time, unread, trust_level, checks, spam, flag, marks, topic…) is null when it does not (in the trash, a draft, older mail still being read).", COMPUTED_ROW, ""),
+    ("from", ReadOnly, "Person", "Its sender, {name, address}; \"someone at\" its domain for hostile mail to a shielded address.", ITS_SENDER, ""),
+    ("to", ReadOnly, "Vec<String>", "To whom it went, as its header names them.", ITS_SENDER, ""),
+    ("cc", ReadOnly, "Vec<String>", "Its copies, as its header names them.", ITS_SENDER, ""),
+    ("bcc", ReadOnly, "Vec<String>", "Its hidden copies, as a message the person sent keeps them.", ITS_SENDER, ""),
+    ("reply_to", ReadOnly, "Vec<String>", "Where an answer goes, when its sender said (Reply-To).", ITS_SENDER, ""),
+    ("date", ReadOnly, "Option<String>", "When it was written (its Date header), in the person's time zone.", ITS_SENDER, ""),
+    ("message_id", ReadOnly, "Option<String>", "Its Message-ID, bare.", ITS_SENDER, ""),
+    ("in_reply_to", ReadOnly, "String", "The message it answers, by its Message-ID (In-Reply-To).", ITS_SENDER, ""),
+    ("references", ReadOnly, "Vec<String>", "The messages of its conversation before it (References).", ITS_SENDER, ""),
+    ("headers", ReadOnly, "Vec<Header>", "Every header, top to bottom, each [name, value], unfolded, encoded words read, masked as its text; none for hostile mail to a shielded address.", ITS_SENDER, ""),
+    ("text", ReadOnly, "Option<String>", "Its text, masked, cut past 60,000 characters; null for hostile mail to a shielded address and encrypted mail.", ITS_SENDER, ""),
+    ("html", ReadOnly, "Option<String>", "Its HTML version made safe (nothing of the network loads, no script), masked: given when read_message is asked `html`, else null.", ITS_SENDER, ""),
+    ("encrypted", ReadOnly, "bool", "Encrypted with OpenPGP: Sioul's window opens it; its text is not given.", ITS_SENDER, ""),
+    ("lane", ReadOnly, "String", "Its Porch lane.", "The Porch's reading of it.", ""),
+    ("reasons", ReadOnly, "Vec<String>", "Why it is in that lane, in words.", "The Porch's reading of it.", ""),
+];
+
+const DRAFT_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Its name, made once with it: its address is sioul:draft/<id>.", ""),
+    ("account", ReadWrite, "", "An address Sioul sends from, by its account's id."),
+    ("to", ReadWrite, "", "Each one address, \"jane@example.org\" or \"Jane <jane@example.org>\", checked as draft_message checks it."),
+    ("cc", ReadWrite, "", "Each one address, checked as to."),
+    ("bcc", ReadWrite, "", "Each one address, checked as to."),
+    ("subject", ReadWrite, "", "One line."),
+    ("body", ReadWrite, "", "Markdown; masked as any text when read, so a text holding a mask's mark is refused."),
+    ("attachments", ReadWrite, "", "Each a file of the notes folder or of Sioul's own folder, there now."),
+    ("kind", ReadOnly, "Made with it: a new message, a reply, a reply to all, a forward.", ""),
+    ("original", Internal, "Sioul's copy of the message it answers or forwards: in_reply_to names that message.", ""),
+    ("in_reply_to", ReadOnly, "Made with it by draft_reply: the message it answers.", ""),
+    ("references", ReadOnly, "Made with it by draft_reply: the conversation it answers.", ""),
+    ("dropped", ReadWrite, "", "For a forward: the original's attachments left out, by their index."),
+    ("sign", ReadWrite, "", "Signed with the person's OpenPGP key when they send it."),
+    ("encrypt", ReadWrite, "", "Encrypted to every recipient's key when sent; an answer to encrypted mail stays encrypted."),
+    ("links", ReadWrite, "", "Addresses of what it belongs with, each open to agents, as draft_message takes them."),
+    ("for_task", ReadOnly, "Set by a task's own Write…: sending it marks that task done.", ""),
+    ("invoice", ReadOnly, "Set by an invoice's Write the mail: sending it marks that invoice sent.", ""),
+    ("copy_as_received", Internal, "Sioul's own mark on its copy of the original.", ""),
+    ("calendar", ReadOnly, "An invitation Sioul itself carries (an event's guests): written with the event.", ""),
+    ("outbox", ReadOnly, "In this device's outbox: Sioul sends it itself (an invitation, its update or its cancellation); agents never change it.", ""),
+    ("queued", ReadOnly, "When it was put in this device's outbox: Sioul's own.", ""),
+    ("waiting", ReadOnly, "Why the outbox waits to send it: Sioul's own.", ""),
+    ("after_sync", Internal, "Sioul's own: the calendar file its server must agree on first.", ""),
+    ("taken_from", Internal, "Sioul's own: the write a take-over started from.", ""),
+];
+
 fn catalogue() -> Value {
     serde_json::from_str(CATALOGUE).unwrap_or(Value::Null)
 }
@@ -219,6 +305,8 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
     match kind {
         "task" => Some((TASK_FORM, TASK_FACTS, TASK_READ_AS)),
         "event" => Some((EVENT_FORM, EVENT_FACTS, EVENT_READ_AS)),
+        "message" => Some((MESSAGE_FORM, MESSAGE_FACTS, &[])),
+        "draft" => Some((DRAFT_FORM, &[], &[])),
         _ => None,
     }
 }
@@ -413,6 +501,106 @@ mod tests {
     fn the_developers_note_lists_every_field() {
         let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
         for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields")] {
+            let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
+            for field in table(kind).unwrap() {
+                let access = match field.access {
+                    ReadWrite => "read and written",
+                    ReadOnly => "read only",
+                    Internal => "internal",
+                };
+                let row = format!("| `{}` | {access} |", field.name);
+                assert!(section.contains(&row), "docs/mcp.md, “{heading}”: no row “{row}”");
+            }
+        }
+    }
+
+    /// Mail's tables (step 7 of the plan of 12 December 2026): a message's
+    /// (the window's acts as its form, the mailbox's row as what is read)
+    /// and a draft's, every field of their structs in its place once, no
+    /// rule naming a field gone, each field read only or internal saying why.
+    #[test]
+    fn every_field_of_mail_has_its_place() {
+        for kind in ["message", "draft"] {
+            let table = table(kind).unwrap_or_else(|| panic!("{kind}: a table"));
+            let names: Vec<&str> = table.iter().map(|f| f.name.as_str()).collect();
+            let mut unique = names.clone();
+            unique.sort_unstable();
+            unique.dedup();
+            assert_eq!(unique.len(), names.len(), "{kind}: a field twice: {names:?}");
+            assert!(!form_fields(kind).is_empty() && !read_fields(kind).is_empty(), "{kind}: the build's catalogue has its structs");
+            for (read, record) in read_fields(kind) {
+                assert!(names.contains(&record.as_str()), "{kind}: the file's {read} has no place in the record (as {record})");
+            }
+            assert!(stale_rules(kind).is_empty(), "{kind}: rules for fields gone: {:?}", stale_rules(kind));
+            for field in &table {
+                assert!(field.access == ReadWrite || !field.reason.is_empty(), "{kind}: {} is {:?} with no reason", field.name, field.access);
+                assert!(!field.about.is_empty(), "{kind}: {} says nothing of what it holds", field.name);
+            }
+            assert!(!KNOWN_GAPS.iter().any(|(gap, _)| *gap == kind), "{kind}: tabled, no longer a known gap");
+        }
+    }
+
+    /// A message's acts and a draft as serde writes them are in their
+    /// tables; what agents write of each, and what they never write (Sioul's
+    /// own marks on a draft, its outbox, what the mailbox computes).
+    #[test]
+    fn mail_as_written_is_in_its_tables() {
+        let check = |kind: &str, value: serde_json::Value| {
+            let names: Vec<String> = table(kind).unwrap_or_default().into_iter().map(|f| f.name).collect();
+            for key in value.as_object().expect("an object").keys() {
+                assert!(names.contains(key), "{kind}: {key}");
+            }
+        };
+        check("message", serde_json::to_value(crate::agentmail::MessageEdit { read: true, flagged: true, folder: "Archive".into(), junk: true, topic_id: "choir".into() }).unwrap());
+        let draft = crate::compose::Draft {
+            id: "d1".into(),
+            account: "home".into(),
+            to: vec!["Ana <ana@example.org>".into()],
+            cc: vec!["bo@example.org".into()],
+            bcc: vec!["me@example.org".into()],
+            subject: "Lunch".into(),
+            body: "See you.".into(),
+            attachments: vec![std::path::PathBuf::from("/notes/menu.pdf")],
+            kind: crate::compose::DraftKind::Forward,
+            original: Some(std::path::PathBuf::from("/drafts/d1.eml")),
+            in_reply_to: Some("a1@example.org".into()),
+            references: vec!["a1@example.org".into()],
+            dropped: vec![1],
+            sign: true,
+            encrypt: true,
+            links: vec!["sioul:task/t1".into()],
+            for_task: "t1".into(),
+            invoice: "2026-001".into(),
+            copy_as_received: true,
+            calendar: Some("BEGIN:VCALENDAR".into()),
+            outbox: true,
+            queued: 1,
+            waiting: "Its address cannot send yet.".into(),
+            after_sync: Some(std::path::PathBuf::from("/calendars/e.ics")),
+            taken_from: "w1".into(),
+        };
+        check("draft", serde_json::to_value(draft).unwrap());
+        assert_eq!(writable("message"), ["read", "flagged", "folder", "junk", "topic_id"]);
+        for written in ["account", "to", "cc", "bcc", "subject", "body", "attachments", "dropped", "sign", "encrypt", "links"] {
+            assert!(writable("draft").iter().any(|w| w == written), "draft: {written}");
+        }
+        for never in ["id", "kind", "in_reply_to", "references", "for_task", "invoice", "calendar", "outbox", "queued", "waiting"] {
+            assert!(readable("draft").iter().any(|r| r == never) && !writable("draft").iter().any(|w| w == never), "draft: {never} read, never written");
+        }
+        for internal in ["original", "copy_as_received", "after_sync", "taken_from"] {
+            assert!(!readable("draft").iter().any(|r| r == internal), "draft: {internal}");
+        }
+        assert!(!readable("message").contains(&"face".to_string()), "the window's own picture");
+        for read in ["headers", "html", "text", "attachments", "flagged", "listed", "uri"] {
+            assert!(readable("message").iter().any(|r| r == read), "message: {read}");
+        }
+    }
+
+    /// The developers' note lists each field of a message and of a draft with its access.
+    #[test]
+    fn the_developers_note_lists_every_mail_field() {
+        let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
+        for (kind, heading) in [("message", "#### A message's fields"), ("draft", "#### A draft's fields")] {
             let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
             for field in table(kind).unwrap() {
                 let access = match field.access {
