@@ -308,12 +308,12 @@ msgstr "Ou trouvez la page de ce que vous faites :"
 #. item
 #: docs/index.md:100
 msgid "[People with ADHD](guide/for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see."
-msgstr ""
+msgstr "[Les personnes avec un TDAH](guide/for-adhd.md) : videz votre tête auprès d’un agent d’IA, qui l’écrit en tâches et en rendez-vous ; puis une prochaine étape, et le temps que l’on voit."
 
 #. item
 #: docs/index.md:101
 msgid "[Autistic people](guide/for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape."
-msgstr ""
+msgstr "[Les personnes autistes](guide/for-autistic-people.md) : moins de décisions et moins à l’écran, des règles qu’un agent écrit et que vous allumez, des journées qui gardent leur forme."
 
 #. item
 #: docs/index.md:102

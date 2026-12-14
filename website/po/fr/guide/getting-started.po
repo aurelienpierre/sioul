@@ -319,12 +319,12 @@ msgstr "Ce que Sioul ajoute pour ce que vous faites, une page chacun, chacune re
 #. item
 #: docs/guide/getting-started.md:108
 msgid "[People with ADHD](for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see."
-msgstr ""
+msgstr "[Les personnes avec un TDAH](for-adhd.md) : videz votre tête auprès d’un agent d’IA, qui l’écrit en tâches et en rendez-vous ; puis une prochaine étape, et le temps que l’on voit."
 
 #. item
 #: docs/guide/getting-started.md:109
 msgid "[Autistic people](for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape."
-msgstr ""
+msgstr "[Les personnes autistes](for-autistic-people.md) : moins de décisions et moins à l’écran, des règles qu’un agent écrit et que vous allumez, des journées qui gardent leur forme."
 
 #. item
 #: docs/guide/getting-started.md:110
