@@ -748,7 +748,7 @@ pub fn run_letter_done(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing
             let mut out = Vec::new();
             for id in &ids {
                 let Some(letter) = letters.list.iter_mut().find(|l| &l.id == id && l.state == State::Received) else { continue };
-                let (wrote, was, file) = decide(letter);
+                let (wrote, was, file) = decide(&*letter);
                 if wrote {
                     letter.status = "done".into();
                 }
