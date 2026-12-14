@@ -744,7 +744,9 @@ pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String,
         put_text(project, "outcome", edit.outcome.as_deref());
         put_text(project, "waiting_for", edit.waiting_for.as_deref());
         put_text(project, "look_again", edit.look_again.as_deref());
-        put_text(project, "record", edit.record.as_deref());
+        // A note's address ("sioul:note/Housing/lease.md", a chooser's) is written as its path.
+        let record = edit.record.as_deref().map(|r| crate::notes::path_of(r.trim()).unwrap_or_else(|| r.to_string()));
+        put_text(project, "record", record.as_deref());
         // A new project opens to agents unless its form says otherwise (since
         // 0.5.2); one written before keeps what its file says.
         if let Some(open) = edit.ai.or(new.then_some(true)) {
@@ -1608,6 +1610,10 @@ mod tests {
         assert_eq!(lease.outcome.as_deref(), Some("The new lease is signed and the deposit is back."));
         assert_eq!((lease.waiting_for.as_deref(), lease.look_again.as_deref(), lease.record.as_deref()), (Some("The landlord's answer"), Some("2027-01-20"), Some("Housing/lease.md")));
         assert_eq!((lease.files.clone(), lease.state()), (vec!["Housing/".to_string()], State::Waiting), "its other files and its state as they were");
+        // A note's address, as the chooser gives it: written as its path.
+        save_project(&file, "lease", &ProjectEdit { record: Some("sioul:note/Housing/lease%20signed.md".into()), ..ProjectEdit::of(&lease) }).unwrap();
+        assert_eq!(of("lease").record.as_deref(), Some("Housing/lease signed.md"));
+        let lease = of("lease");
         // Not given (an older form, an agent changing one field): the file's stay.
         save_project(&file, "lease", &ProjectEdit { title: "Lease".into(), outcome: None, waiting_for: None, look_again: None, record: None, ..ProjectEdit::of(&lease) }).unwrap();
         assert_eq!((of("lease").title, of("lease").waiting_for), ("Lease".to_string(), Some("The landlord's answer".to_string())));

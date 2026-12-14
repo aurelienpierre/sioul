@@ -17,6 +17,7 @@ use sioul_core::projects::{self, ProjectEdit, ProjectStore};
 use sioul_core::invoice::{self, Invoice, life};
 use sioul_core::timelog::{self, Session};
 use sioul_core::timereport::{self, Entry};
+use sioul_core::plan::Plan;
 use sioul_core::projectview;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -126,10 +127,15 @@ pub(crate) fn areas_as_hours() {
 /// (`Project::area_of`) meets the areas ticked; and the filter's button.
 /// JSON: {rows: [{…ProjectRow, shown}], filter}.
 pub(crate) fn page_rows(shared: &Shared) -> String {
+    page_rows_with(shared, work::plan_today(shared, false).as_ref())
+}
+
+/// The same, each row saying whether it waits as `plan` says its tasks wait.
+fn page_rows_with(shared: &Shared, plan: Option<&Plan>) -> String {
     let now = sioul_core::zone::now();
     let (ticked, filter) = filter(&crate::hours::mode_at(&now), now.timestamp().as_second());
     let loaded = loaded(shared);
-    let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects, None), ticked);
+    let rows = listed(projectview::rows(&loaded, &entries(shared), &loaded.projects, plan), ticked);
     json(&serde_json::json!({ "rows": rows, "filter": filter }))
 }
 
@@ -150,15 +156,21 @@ fn listed(rows: Vec<projectview::ProjectRow>, ticked: sioul_core::areas::Area) -
     rows.into_iter().map(|row| Listed { shown: sioul_core::areas::Area::parse(&row.area).map_or(ticked == sioul_core::areas::Area::ALL, |area| area.meets(ticked)), row }).collect()
 }
 
-/// One project's page, as JSON; "" when it is gone.
+/// One project's page, as JSON; "" when it is gone. Its "Where things
+/// stand" reads the plan the Tasks job made today (none yet: no next step).
 pub(crate) fn page(shared: &Shared, id: &str) -> String {
+    page_with(shared, id, work::plan_today(shared, false).as_ref())
+}
+
+/// One project's page, "Where things stand" read from `plan`.
+fn page_with(shared: &Shared, id: &str, plan: Option<&Plan>) -> String {
     let loaded = loaded(shared);
     let Some(project) = loaded.projects.iter().find(|c| c.id == id) else { return String::new() };
     let config = load_config();
     let now = sioul_core::zone::now().timestamp().as_second();
     // Its mail as the Porch takes it: never what it sets aside.
     let gate = sioul_core::porch::Gate::load(&config, now);
-    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, now, tr(), &gate, None);
+    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, now, tr(), &gate, plan);
     json(&view)
 }
 
@@ -181,8 +193,10 @@ pub(crate) fn show_page(qt: &QtThread, shared: &Arc<Shared>) {
 
 /// The Projects page, with `open` open ("" for none), as `show_page` shows it.
 pub(crate) fn page_view(shared: &Arc<Shared>, open: &str) -> String {
-    let list: serde_json::Value = serde_json::from_str(&page_rows(shared)).unwrap_or_default();
-    let shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page(shared, open)).unwrap_or_default() };
+    // Off the window's thread: the plan of today, made now when the Tasks job has none yet.
+    let plan = work::plan_today(shared, true);
+    let list: serde_json::Value = serde_json::from_str(&page_rows_with(shared, plan.as_ref())).unwrap_or_default();
+    let shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page_with(shared, open, plan.as_ref())).unwrap_or_default() };
     let routes: serde_json::Value = if open.is_empty() { serde_json::json!([]) } else { serde_json::from_str(&crate::backend::settings_rows(shared, &format!("project:{open}"))).unwrap_or_else(|_| serde_json::json!([])) };
     let client = shown.get("client").and_then(|c| c.as_str()).unwrap_or_default();
     let for_client = shown.get("for_client").and_then(|c| c.as_bool()).unwrap_or(false);
@@ -1044,9 +1058,36 @@ mod tests {
                 readers.push(current.clone());
             }
         }
-        assert_eq!(readers, ["page_rows", "time"]);
+        assert_eq!(readers, ["page_rows_with", "time"]);
         // What the time page's "to bill" and the export read: every stretch (`entries`, unfiltered).
         assert!(include_str!("projects.rs").contains("let all = timereport::entries(&timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());"), "the export reads every stretch");
+    }
+
+    /// The form's words for "Where things stand" (ProjectDialog.qml, B48)
+    /// reach the projects' file as the form sends them: each one it shows,
+    /// "" taking one out, a note chosen among the notes written as its path;
+    /// a form that sends none of them (an older window's) changes none.
+    #[test]
+    fn the_form_s_standing_reaches_the_file() {
+        let dir = std::env::temp_dir().join(format!("sioul-form-standing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(projects::FILE);
+        std::fs::write(&file, "[[project]]\nid = \"lease\"\ntitle = \"Lease\"\nwaiting_for = \"The answer\"\n").unwrap();
+        let read = || ProjectStore::load(&dir).unwrap().get("lease").cloned().unwrap();
+        // As the form sends it (`save`): every field it shows, the tie of a new one too.
+        let sent = r#"{"title":"Lease","kind":"","status":"waiting","client":"","rate":0,"budget":"","area":"","ai":false,"outcome":"Signed, keys in hand.","waiting_for":"","look_again":"2027-01-20","record":"sioul:note/Housing/lease.md","tie":""}"#;
+        let edit: ProjectEdit = serde_json::from_str(sent).unwrap();
+        projects::save_project(&file, "lease", &edit).unwrap();
+        let lease = read();
+        assert_eq!((lease.outcome.as_deref(), lease.waiting_for.as_deref(), lease.look_again.as_deref(), lease.record.as_deref()), (Some("Signed, keys in hand."), None, Some("2027-01-20"), Some("Housing/lease.md")));
+        assert_eq!(lease.state(), projects::State::Waiting);
+        // An older window's form: none of them sent, none changed.
+        let older: ProjectEdit = serde_json::from_str(r#"{"title":"The lease","kind":"","status":"waiting","client":"","rate":0,"budget":"","area":"","ai":false}"#).unwrap();
+        projects::save_project(&file, "lease", &older).unwrap();
+        let lease = read();
+        assert_eq!((lease.title.as_str(), lease.outcome.as_deref(), lease.record.as_deref()), ("The lease", Some("Signed, keys in hand."), Some("Housing/lease.md")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Paid, then its Undo (review of 36002ea, must-fix 3): an invoice

@@ -81,6 +81,16 @@ pub struct ProjectView {
     pub area: String,
     /// Open to AI agents (`Project::ai`).
     pub ai: bool,
+    /// Said by hand, as written (its form and agents change them): what
+    /// should be true when it is done, what it waits for, the day to look
+    /// again, its main note or file (`Project::outcome`, `waiting_for`,
+    /// `look_again`, `record`); "" unsaid.
+    pub outcome: String,
+    pub waiting_for: String,
+    pub look_again: String,
+    pub record: String,
+    /// Its other files, as its record names them (`Project::files`).
+    pub files: Vec<String>,
     pub open_tasks: usize,
     pub done_tasks: usize,
     /// All the time noted, and what is left to bill.
@@ -381,6 +391,11 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         budget: project.budget.clone().unwrap_or_default(),
         area: crate::projects::area_words(project.area.as_deref()),
         ai: project.ai,
+        outcome: project.outcome.clone().unwrap_or_default(),
+        waiting_for: project.waiting_for.clone().unwrap_or_default(),
+        look_again: project.look_again.clone().unwrap_or_default(),
+        record: project.record.clone().unwrap_or_default(),
+        files: project.files.clone(),
         open_tasks: open,
         done_tasks: done,
         time: if all > 0 { duration(all) } else { String::new() },
