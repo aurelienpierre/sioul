@@ -1844,7 +1844,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_external_invoice",
         title: "Change your own fields of an external invoice",
-        description: "Writes the person's own fields of one external invoice, given in fields: client (a client's id; \"\" unties the one tied by hand), project (sioul:project/…), event (sioul:event/…: its appointment), not_this (the addresses it is not tied to: clients', projects', appointments'; the list given replaces the one said), note (\"\" takes it away). The service's own fields are refused, saying they change at the service. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Writes the person's own fields of one external invoice, given in fields: client (a client's id; \"\" unties the one tied by hand), project (sioul:project/…), event (sioul:event/…: its appointment), not_this (the addresses it is not tied to: clients', projects', appointments'; the list given replaces the one said), note (\"\" takes it away). The service's own fields are refused, saying they change at the service: it changes nothing there. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
