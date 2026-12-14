@@ -178,8 +178,8 @@ fn every_field_of_a_movement_is_read() {
     let read = call(&mut server, "get_movement", json!({ "movement": address }));
     let budgets: Vec<String> = read["structuredContent"]["budgets"].as_array().unwrap().iter().filter_map(|b| b["id"].as_str().map(str::to_string)).collect();
     assert_eq!(budgets, ["home".to_string(), other.clone()], "{read}");
-    let kept = call(&mut server, "update_movement", json!({ "movement": address, "parts": [{ "budget": "home", "amount": -20 }, { "budget": "zeugma", "amount": -12 }] }));
-    assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{kept}");
+    let refused = call(&mut server, "update_movement", json!({ "movement": address, "parts": [{ "budget": "home", "amount": -20 }, { "budget": "zeugma", "amount": -12 }] }));
+    assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{refused}");
     assert!(said_about("Zz guard lessons").put_back());
     // The home's money as it was, for the other tests.
     for (file, text) in files.iter().zip(kept) {
