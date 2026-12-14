@@ -1,0 +1,26 @@
+# Sioul
+
+> Sioul is a personal organizer for mail, tasks and everyday administration. This index points AI assistants to the canonical user documentation; it does not grant access to a user's Sioul data.
+
+Use the guide in the language you prefer:
+
+- [French documentation index](https://sioul.aurelienpierre.com/fr/llms.txt)
+- [Every English page in Markdown](https://sioul.aurelienpierre.com/ai/llms.txt): one line per page of the guide, the other pages and the developers' notes, with what each says. Each page is also a plain Markdown file of its own, beneath `/ai/` (the guide's settings page is `/ai/guide/settings.md`): read the pages you need, one at a time.
+- [Every French page in Markdown](https://sioul.aurelienpierre.com/fr/ai/llms.txt): the same for the French guide, beneath `/fr/ai/`.
+- On a computer where Sioul is installed, the same documentation is offline: `sioul docs` prints the index, `sioul docs <page>` one page, `--section` one section of it, `--search` the pages about a few words; MCP clients have the `docs` tool.
+
+## Getting started and AI agents
+
+- [Using an AI agent](https://sioul.aurelienpierre.com/guide/ai-agent.html): What an agent can read and prepare, consent boundaries, and how to connect Claude Code, Claude Desktop, or another MCP client.
+- [Install Sioul](https://sioul.aurelienpierre.com/guide/install.html): Download and install Sioul; find the command-line program required by local MCP clients.
+- [Settings](https://sioul.aurelienpierre.com/guide/settings.html): Configure Sioul, including the AI-agent access switches.
+- [Settings in plain Markdown](https://sioul.aurelienpierre.com/ai/guide/settings.md): the complete settings reference without rendered HTML.
+
+## Privacy and security
+
+- [Privacy and security](https://sioul.aurelienpierre.com/guide/privacy-security.html): How Sioul handles data, consent, local storage and connected services.
+- [Works with](https://sioul.aurelienpierre.com/guide/compatibility.html): Supported platforms and integrations, and what has or has not been tried.
+
+## For technical readers
+
+- [MCP server reference](https://sioul.aurelienpierre.com/dev/mcp.html): Protocol, tools, consent rules and transports. This is a developer reference; start with the user guide above for setup.
