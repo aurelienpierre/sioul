@@ -116,6 +116,12 @@ const SETTINGS: &[Setting] = &[
     row("screening", How::Entry, "[screening]\nstrangers = \"voicemail\"\n"),
     own("letters.inbox", "[letters]\ninbox = \"~/desk/Scans\"\n", "[letters]\ninbox = \"~/phone/Scans\"\n"),
     own("letters.folder", "[letters]\nfolder = \"~/desk/Letters\"\n", "[letters]\nfolder = \"~/phone/Letters\"\n"),
+    // A written letter's defaults (Letters ▸ ⚙, docs/letters.md): the country format and the envelope
+    // when a letter names none, each an entry of its own; what follows the sender's address (phone,
+    // e-mail), a small list chosen in one place, whole. The person's own choices, the same on every device.
+    row("letters.format", How::Entry, "[letters]\nformat = \"us\"\n"),
+    row("letters.envelope", How::Entry, "[letters]\nenvelope = \"c5\"\n"),
+    row("letters.from_shows", How::Whole, "[letters]\nfrom_shows = [\"phone\", \"email\"]\n"),
     own("papers.folder", "[papers]\nfolder = \"~/desk/Papers\"\n", "[papers]\nfolder = \"~/phone/Papers\"\n"),
     row("plain", How::Entry, "[plain]\nnotes = \"Mes notes\"\n"),
     own("plain.carry", "[plain]\ncarry = \"sealed\"\n", "[plain]\ncarry = \"plain\"\n"),
