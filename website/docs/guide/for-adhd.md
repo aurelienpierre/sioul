@@ -67,7 +67,7 @@ Nothing is overdue. A date asked is said as time left, never in red; a day to st
 - **The day** lays out today: your hours by what they are for, your appointments at their times, your meals, and the plan's steps placed in the hours meant for them, with a line where now is and some time **Kept free, in case steps take longer**. It is a layout to look at, never a schedule to keep. [The day](tasks.md#the-day)
 - **The focus window**, while a step runs: a disc that drains in a neutral colour, without ticking and without sound. Two minutes before the end: "Two minutes left: time to find a stopping point." [Starting, and stopping](tasks.md#starting-and-stopping)
 - **Board** shows where things stand: *Free to start*, *Started*, *Waiting* (each card says for what) and *Done*. **Gantt** shows a project's tasks over their days, with the dates asked. [List, Board, Gantt](tasks.md#list-board-timeline)
-- **The plan** places each step on the first day with room, after what it waits for, around your appointments, meals and rest, and learns how long your tasks really take against your first guess, recent tasks counting most, without ever saying "late". [How the plan learns](time.md#how-the-plan-learns-from-your-time) [The plan](tasks.md#the-plan)
+- **The plan** places each step on the first day with room, after what it waits for, around your appointments, meals and rest, and learns how long your tasks really take against your first guess, recent tasks counting most, without ever saying "late". [The plan](tasks.md#the-plan), [How the plan learns](time.md#how-the-plan-learns-from-your-time)
 - **Routines**: a sequence you go through often (starting your admin hour, getting ready to go out), written once with its minutes, then played one step at a time, the next one said before it comes. **The admin window** is a routine made from what is there now. [Routines](tasks.md#routines)
 
 ## A day with Sioul {#a-day-with-sioul}
@@ -109,4 +109,4 @@ Yanis, invented, works from home in the invented town of Exempleville. Work hour
 - **Time made visible, without a ticking clock.** Visual timers and day schedules, taught together, helped children with ADHD manage time in a randomised trial (Wennberg et al. 2018).
 - **The words on this page.** Most adults with ADHD in a UK survey preferred "person with ADHD" to an identity-first term (Cooper et al. 2026), so this page says "people with ADHD".
 
-No study has tested an agent that turns a person's spoken jumble into a planner's tasks, nor Sioul itself: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 6, 14, 15, 18, 20, 29 and 95 to 96.
+No study has tested an agent that turns a person's jumble of thoughts into a planner's tasks, nor Sioul itself: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 6, 14, 15, 18, 20, 29, 95 and 96.
