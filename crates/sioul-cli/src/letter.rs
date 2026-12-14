@@ -75,7 +75,8 @@ mod tests {
         std::fs::write(dir.join("lettre.attached.extrait.pdf"), crate::mcp::tests::hand_pdf(&[(595.28, 841.89)])).unwrap();
         run(&session, LetterCommand::Render { file: file.clone(), out: None }).unwrap();
         let both = std::fs::read(dir.join("lettre.pdf")).unwrap();
-        assert!(both.len() > alone.len() && both != alone, "the attached page printed");
+        // Another PDF's page inside: written plain, no PDF/A claimed (and smaller, without the archival colour profile).
+        assert!(both != alone && alone.windows(6).any(|w| w == b"pdfaid") && !both.windows(6).any(|w| w == b"pdfaid"), "the attached page printed");
         assert!(run(&session, LetterCommand::Render { file: dir.join("missing.md"), out: None }).is_err());
         std::fs::write(dir.join("note.md"), "# Not a letter\n").unwrap();
         let error = run(&session, LetterCommand::Render { file: dir.join("note.md"), out: None }).unwrap_err();
