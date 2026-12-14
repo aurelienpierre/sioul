@@ -158,7 +158,10 @@ CardFrame {
     }
 
     iconName: "love"
-    title: card.reading ? card.sioul.textWith("agenda-dose-at", "time", card.at) : !card.there ? card.sioul.text("card-gone") : card.several ? card.sioul.textWith("dose-card-doses-at", "time", card.rows[0].from) : card.rows[0].name
+    // The health file not read here (nothing kept of it either): no dose to name, never "gone".
+    readonly property bool unread: card.day !== null && !card.reading && (card.day.unreadable || "") !== "" && !card.there
+
+    title: card.reading || card.unread ? card.sioul.textWith("agenda-dose-at", "time", card.at) : !card.there ? card.sioul.text("card-gone") : card.several ? card.sioul.textWith("dose-card-doses-at", "time", card.rows[0].from) : card.rows[0].name
     when: !card.there ? "" : card.several ? card.day.title : card.day.title + " · " + card.rows[0].from
     editable: false
     why: card.reading ? card.sioul.text("dose-reading") : card.toCome && card.there ? card.sioul.text("dose-day-to-come") : ""

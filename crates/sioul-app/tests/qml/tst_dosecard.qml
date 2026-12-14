@@ -372,6 +372,13 @@ Item {
             const said = root.find(card, "doseUnreadable")
             verify(said.visible)
             compare(said.text, "health-last-known")
+            compare(card.title, "Thyrolan", "as last known: named, to check")
+            // Nothing read at all, nothing kept: said, the dose by its time, never "no longer there".
+            mock.doseCards = root.day([], root.today, { unreadable: "health-unreadable" })
+            wait(20)
+            compare(said.text, "health-unreadable")
+            compare(card.title, "agenda-dose-at:08:00")
+            compare(root.shown(card, "doseTake").length, 0)
         }
 
         // While a dose's card is open, the phone's Recents keep Sioul's picture out; a phone
