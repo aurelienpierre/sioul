@@ -322,10 +322,10 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     let again = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": read })))).unwrap();
     assert_eq!(again.data["changed"], false);
     for (field, value) in [("kept_from_agents", json!(true)), ("id", json!("other")), ("joined", json!("other"))] {
-        let refused = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": { field: value } })))).unwrap_err();
+        let refused = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": { field: value } })))).err().expect("refused");
         assert!(refused.contains("read only"), "{field}: {refused}");
     }
-    let internal = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": { "generation": 9 } })))).unwrap_err();
+    let internal = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": { "generation": 9 } })))).err().expect("refused");
     assert!(internal.contains("takes no field"), "{internal}");
     // Undo: the window puts the record back through the door, while it is as the agent left it.
     let said = said_about("Zz Guard Atelier, renamed");
@@ -354,7 +354,7 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     template(json!({ "action": "set-field", "kind": kind, "field": field, "shown": true, "unit": "min" })).unwrap();
     template(json!({ "action": "add-folder", "name": "Letters" })).unwrap();
     assert!(sioul_core::config::Config::load(&path).unwrap().clients.folder.values().any(|f| f.name == "Letters"));
-    let health = template(json!({ "action": "set-kind", "kind": kind, "health": false })).unwrap_err();
+    let health = template(json!({ "action": "set-kind", "kind": kind, "health": false })).err().expect("refused");
     assert!(health.contains("read only"), "{health}");
     let before = std::fs::read_to_string(&path).unwrap();
     template(json!({ "action": "rename-kind", "kind": kind, "name": "Notes of a session" })).unwrap();
@@ -444,7 +444,7 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("reading.size", json!("big"), "would not read"),
         ("reading.family", json!("[code hidden]"), "what Sioul hides"),
     ] {
-        let refused = set(json!({ "key": key, "value": value })).unwrap_err();
+        let refused = set(json!({ "key": key, "value": value })).err().expect("refused");
         assert!(refused.contains(why), "{key}: {refused}");
     }
     assert_eq!(std::fs::read_to_string(&path).unwrap(), unchanged, "a refused change writes nothing");
