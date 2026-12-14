@@ -266,6 +266,111 @@ fn before_event(b: &mut Builder<'_>, config: &Config) {
     s.choices = leads.iter().map(|m| Choice { value: SettingValue::Int(i64::from(*m)), label: if *m == 0 { tr.text("set-reminders-before-none", None) } else { crate::reminders::lead_text(tr, *m) } }).collect();
 }
 
+/// Settings ▸ AI agents (`agents`, docs/mcp.md "What reaches agents"), in
+/// the owner's order of 14 December 2026: the general switch (once this
+/// Sioul has one, `agents::general_switch`); a row per type of thing, off,
+/// read, or read and write, a grid (`mcp.reach`); where: things in no
+/// project, each project, each person of the household, each client, and the
+/// mail of work accounts; the protections, each a switch said in calm words;
+/// then what never changes. Each switch has this page as its one place: a
+/// project's, a person's and a client's are no longer on their pages.
+fn agents_rows(b: &mut Builder<'_>, config: &Config) {
+    use crate::agents::{self, Protection, Reach};
+    let tr = b.tr;
+    let choices = |words: &[(&str, &str)]| -> Vec<Choice> { words.iter().map(|(value, id)| Choice { value: SettingValue::Text((*value).to_string()), label: tr.text(id, None) }).collect() };
+    b.group = tr.text("set-ai-agents-group", None);
+    b.note(tr.text("set-ai-agents-note", None), Vec::new());
+    if let Some(on) = agents::general_switch(config) {
+        b.push(agents::GENERAL_KEY, "ai-general", Kind::Bool, SettingValue::Bool(on));
+    }
+    // A row per type: as the person set it, the general switch aside.
+    b.group = tr.text("set-ai-reach-group", None);
+    let cells = agents::TYPES.iter().map(|t| format!("{}:{}", t.id, agents::reach_in(&config.mcp, t.id).id())).collect();
+    let s = b.push("mcp.reach", "ai-reach", Kind::Radios, SettingValue::Texts(cells));
+    s.rows = agents::TYPES.iter().map(|t| Choice { value: SettingValue::Text(t.id.to_string()), label: tr.text(&format!("set-ai-type-{}", t.id), None) }).collect();
+    s.choices = Reach::ALL.iter().map(|r| Choice { value: SettingValue::Text(r.id().to_string()), label: tr.text(&format!("set-ai-reach-{}", r.id()), None) }).collect();
+    // Where: things in no project, then each project, person and client, each open or kept.
+    b.group = tr.text("set-ai-where-group", None);
+    b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects));
+    // Each project but those put away: its switch, `project.<id>.ai`, a row of the grid "project".
+    let projects: Vec<crate::projects::Project> = config.records_root().and_then(|root| crate::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
+    let projects: Vec<&crate::projects::Project> = projects.iter().filter(|p| p.state() != crate::projects::State::Archived).collect();
+    if !projects.is_empty() {
+        let cells = projects.iter().map(|p| format!("{}.ai:{}", p.id, if p.ai { "open" } else { "closed" })).collect();
+        let s = b.push("project", "ai-projects", Kind::Radios, SettingValue::Texts(cells));
+        s.rows = projects.iter().map(|p| Choice { value: SettingValue::Text(format!("{}.ai", p.id)), label: if p.title.trim().is_empty() { p.id.clone() } else { p.title.clone() } }).collect();
+        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open")]);
+    }
+    // Each person of the household (you are always open): kept, open, or open with their health.
+    let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
+    if !persons.persons.is_empty() {
+        let state = |p: &crate::persons::Person| if !p.agents { "closed" } else if p.agents_health { "health" } else { "open" };
+        let cells = persons.persons.iter().map(|p| format!("{}:{}", p.id, state(p))).collect();
+        let s = b.push("person", "ai-people", Kind::Radios, SettingValue::Texts(cells));
+        s.rows = persons.persons.iter().map(|p| Choice { value: SettingValue::Text(p.id.clone()), label: if p.name.trim().is_empty() { p.id.clone() } else { p.name.clone() } }).collect();
+        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open"), ("health", "set-ai-open-health")]);
+    }
+    // Each client, once there are some on this device (their store open): kept or open; then what holds for them all.
+    let clients = crate::clients::door::opening().door().ok().and_then(|door| crate::clients::record::list(door.as_ref()).ok()).map(|read| read.items).unwrap_or_default();
+    if !clients.is_empty() {
+        let cells = clients.iter().map(|c| format!("{}:{}", c.id, if c.kept_from_agents { "closed" } else { "open" })).collect();
+        let s = b.push("client", "ai-clients", Kind::Radios, SettingValue::Texts(cells));
+        s.rows = clients.iter().map(|c| Choice { value: SettingValue::Text(c.id.clone()), label: [c.name.trim(), c.billing.name.trim(), c.id.as_str()].into_iter().find(|n| !n.is_empty()).unwrap_or_default().to_string() }).collect();
+        s.choices = choices(&[("closed", "set-ai-kept"), ("open", "set-ai-open")]);
+        b.push("clients.protect.agents_files", "ai-clients-files", Kind::Bool, SettingValue::Bool(config.clients.protect.agents_files));
+        b.push("clients.protect.keep_tied", "ai-clients-tied", Kind::Bool, SettingValue::Bool(config.clients.protect.keep_tied));
+    }
+    // Shown when there is one: the mail of work and school Microsoft accounts, closed unless opened.
+    if config.every_account().any(|a| a.is_microsoft_work()) {
+        b.push("mcp.work_accounts", "mcp-work-accounts", Kind::Bool, SettingValue::Bool(config.mcp.work_accounts));
+    }
+    // The protections, the person's own list, each closed but your own health; then what never changes.
+    b.group = tr.text("set-ai-protect-group", None);
+    b.push(Protection::Codes.key(), "ai-codes", Kind::Bool, SettingValue::Bool(config.mcp.show_codes));
+    b.push(Protection::Numbers.key(), "ai-numbers", Kind::Bool, SettingValue::Bool(config.mcp.show_numbers));
+    b.push(Protection::PurgeTrash.key(), "ai-purge-trash", Kind::Bool, SettingValue::Bool(config.mcp.purge_trash));
+    b.push(Protection::Calls.key(), "ai-calls", Kind::Bool, SettingValue::Bool(config.mcp.calls.unwrap_or_else(|| agents::reach_in(&config.mcp, "texts").reads())));
+    if let Some(open) = agents::own_health_switch() {
+        b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
+    }
+    b.group = tr.text("set-ai-limits-group", None);
+    b.note(tr.text("set-ai-limits", None), Vec::new());
+}
+
+/// A person's row of Settings ▸ AI agents, written into the persons' store
+/// at `path`: "closed" (kept from agents), "open", or "health" (open, their
+/// health too). You are always open: your row is no switch.
+fn person_to_agents(path: &Path, id: &str, value: &SettingValue) -> Result<(), String> {
+    let (open, health) = match value {
+        SettingValue::Text(word) if word == "closed" => (false, false),
+        SettingValue::Text(word) if word == "open" => (true, false),
+        SettingValue::Text(word) if word == "health" => (true, true),
+        _ => return Err(format!("person.{id}: closed, open or health expected")),
+    };
+    if id == crate::persons::ME {
+        return Err(format!("person.{id}: you are always open to agents"));
+    }
+    crate::persons::change(path, |store| match store.get_mut(id) {
+        Some(person) => {
+            person.agents = open;
+            person.agents_health = health;
+            Ok(())
+        }
+        None => Err(format!("person.{id}: no such person")),
+    })?
+}
+
+/// A client's row of Settings ▸ AI agents, written through the clients'
+/// `door`: "closed" (its mark "Kept from AI agents"), or "open".
+fn client_to_agents(door: &dyn crate::clients::door::Door, id: &str, value: &SettingValue) -> Result<(), String> {
+    let kept = match value {
+        SettingValue::Text(word) if word == "closed" => true,
+        SettingValue::Text(word) if word == "open" => false,
+        _ => return Err(format!("client.{id}: closed or open expected")),
+    };
+    crate::clients::record::change(door, id, &crate::clients::record::Change { kept_from_agents: Some(kept), ..Default::default() }).map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// The weeks of history a setting offers, and how each reads.
 fn history_choices(tr: &Translator, with_default: bool) -> Vec<Choice> {
     let mut out = Vec::new();
@@ -997,20 +1102,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("invoice.folder", "invoice-folder", Kind::Folder, SettingValue::Text(invoice.folder.clone()));
             let s = b.push("invoice.rate", "invoice-rate", Kind::Float, SettingValue::Float(invoice.rate));
             Builder::range(s, 0.0, 2000.0, 5.0, "/h");
-            // AI agents connected with `sioul mcp` (docs/ai.md, docs/mcp.md): what they may read and
-            // write. Things in no project, then each project, closed until opened (`consent`).
+            // AI agents connected with `sioul mcp` (docs/ai.md, docs/mcp.md): Settings ▸ AI agents,
+            // the one page of what reaches them (`agents`, `agents_rows`).
             b.section = "ai".into();
-            b.group = tr.text("set-ai-agents-group", None);
-            b.note(tr.text("set-ai-agents-note", None), Vec::new());
-            b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects));
-            b.push("mcp.texts", "mcp-texts", Kind::Bool, SettingValue::Bool(config.mcp.texts));
-            b.push("mcp.spam", "mcp-spam", Kind::Bool, SettingValue::Bool(config.mcp.spam));
-            // Shown when there is one: the mail of work and school Microsoft accounts, closed unless opened.
-            if config.every_account().any(|a| a.is_microsoft_work()) {
-                b.push("mcp.work_accounts", "mcp-work-accounts", Kind::Bool, SettingValue::Bool(config.mcp.work_accounts));
-            }
-            // Each project opens to agents on its own page, alone (its switch; its form asks it
-            // once, when the project is made): `project.<id>.ai`, written by `apply` as before.
+            agents_rows(&mut b, config);
         }
         _ => {}
     }
@@ -1638,12 +1733,48 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             let root = config.records_root().ok_or_else(|| format!("{key}: no notes folder"))?;
             crate::projects::rename_file(&root).map(|_| ())
         }
-        // A project opened to AI agents, or closed: `ai` on its entry in the projects' file (docs/ai.md).
+        // A project opened to AI agents, or closed: `ai` on its entry in the projects' file (docs/ai.md);
+        // its switch, or its row of Settings ▸ AI agents ("open", "closed").
         _ if key.strip_prefix("project.").and_then(|rest| rest.strip_suffix(".ai")).is_some_and(|id| !id.is_empty()) => {
             let id = key.strip_prefix("project.").and_then(|rest| rest.strip_suffix(".ai")).unwrap_or_default();
-            let SettingValue::Bool(open) = value else { return Err(format!("{key}: on or off expected")) };
+            let open = match value {
+                SettingValue::Bool(open) => *open,
+                SettingValue::Text(word) if word == "open" || word == "closed" => word == "open",
+                _ => return Err(format!("{key}: open or closed expected")),
+            };
             let root = config.records_root().ok_or_else(|| format!("{key}: no notes folder"))?;
-            crate::projects::set_ai(&crate::projects::file_in(&root), id, *open)
+            crate::projects::set_ai(&crate::projects::file_in(&root), id, open)
+        }
+        // Settings ▸ AI agents (`agents`): a type's row, in `[mcp.reach]`; the texts' and the spam
+        // filter's older switch beside it, on only while read and written, so that an older Sioul,
+        // which knows on or off alone, is never looser than the page (`agents::legacy_key`).
+        _ if key.starts_with("mcp.reach.") => {
+            let id = &key["mcp.reach.".len()..];
+            let kind = crate::agents::type_of(id).ok_or_else(|| format!("{key}: no such type of thing"))?;
+            let reach = match value {
+                SettingValue::Text(word) => crate::agents::Reach::parse(word),
+                _ => None,
+            }
+            .ok_or_else(|| format!("{key}: off, read or write expected"))?;
+            let reach = if !kind.writable && reach == crate::agents::Reach::Write { crate::agents::Reach::Read } else { reach };
+            crate::config::set_toml_literal(config_path, key, &format!("\"{}\"", reach.id()))?;
+            match crate::agents::legacy_key(id) {
+                Some(older) => set_value(config_path, older, &SettingValue::Bool(reach.writes())),
+                None => Ok(()),
+            }
+        }
+        // A person of the household on Settings ▸ AI agents: kept, open, or open with their health
+        // (`agents` and `agents_health` in the persons' store; you are always open).
+        _ if key.strip_prefix("person.").is_some_and(|id| !id.is_empty() && !id.contains('.')) => person_to_agents(&crate::persons::Persons::default_path(), &key["person.".len()..], value),
+        // A client on Settings ▸ AI agents: kept from agents, or open (its mark in its record).
+        _ if key.strip_prefix("client.").is_some_and(|id| !id.is_empty() && !id.contains('.')) => {
+            let door = crate::clients::door::opening().door().map_err(|e| e.to_string())?;
+            client_to_agents(door.as_ref(), &key["client.".len()..], value)
+        }
+        // What holds for every client's things (`[clients.protect]`), on Settings ▸ AI agents.
+        "clients.protect.agents_files" | "clients.protect.keep_tied" => {
+            let SettingValue::Bool(on) = value else { return Err(format!("{key}: on or off expected")) };
+            crate::config::set_toml_literal(config_path, key, if *on { "true" } else { "false" })
         }
         _ if key.starts_with("project.") && key.ends_with(".routes") => {
             let id = key.trim_start_matches("project.").trim_end_matches(".routes");
@@ -1925,7 +2056,9 @@ mod tests {
         // Sioul as a whole: language and looks, your folder, hours, what reaches you, reminders, pauses, invoices;
         // the words tab apart (`the_words_tab`).
         // (The projects' file's renaming shows only for a notes folder holding its first name: `the_projects_file_is_renamed_on_demand`.)
-        let parameters: Vec<String> = keys("parameters").into_iter().filter(|k| !k.starts_with("words.") && k != "projects.rename").collect();
+        // (The rows of Settings ▸ AI agents for each project, person and client, and what holds for every client, show only
+        // when there are some on this computer: `the_agents_page_in_its_order`.)
+        let parameters: Vec<String> = keys("parameters").into_iter().filter(|k| !k.starts_with("words.") && k != "projects.rename" && !["project", "person", "client"].contains(&k.as_str()) && !k.starts_with("clients.protect.")).collect();
         assert_eq!(
             parameters,
             vec![
@@ -1933,7 +2066,7 @@ mod tests {
                 "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "mcp.outside_projects", "mcp.texts", "mcp.spam"
+                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"
             ]
         );
         // Notes, papers and letters on your server: the Sharing tab's, the folders there once an account is chosen.
@@ -2325,6 +2458,92 @@ mod tests {
         // A secret is never written into the configuration.
         assert!(apply(&path, &config, "github_token", &SettingValue::Int(12345)).is_err());
         assert!(!std::fs::read_to_string(&path).unwrap().contains("github_token"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Settings ▸ AI agents (`agents_rows`), in the owner's order of 14
+    /// December 2026: what agents are, a grid of every type (off, read, read
+    /// and write), where (things in no project, each project but those put
+    /// away), the protections, all closed, and what never changes. Each row
+    /// saves as the window saves it: a type in `[mcp.reach]` with the texts'
+    /// and the spam filter's older switches beside it, never looser for an
+    /// older Sioul; a project's switch; a protection; a person of the
+    /// household and a client in their own stores. Refused: a type or a word
+    /// Sioul does not know, your own row, a person or a client not there.
+    #[test]
+    fn the_agents_page_in_its_order() {
+        use crate::agents::Reach;
+        let dir = std::env::temp_dir().join(format!("sioul-agents-page-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let notes = dir.join("notes");
+        std::fs::create_dir_all(&notes).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, format!("case_store = \"{}\"\n", notes.display().to_string().replace('\\', "/"))).unwrap();
+        std::fs::write(notes.join(crate::projects::FILE), "[[project]]\nid = \"taxes\"\ntitle = \"Taxes\"\nai = true\n\n[[project]]\nid = \"flat\"\ntitle = \"The flat\"\n\n[[project]]\nid = \"old\"\ntitle = \"Old\"\nstatus = \"closed\"\narchived = true\n").unwrap();
+        let config = Config::load(&path).unwrap();
+        let tr = Translator::new("en");
+        let rows: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "ai").collect();
+        let mut groups: Vec<String> = Vec::new();
+        for row in &rows {
+            if groups.last() != Some(&row.group) {
+                groups.push(row.group.clone());
+            }
+        }
+        assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
+        let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
+        assert_eq!(keys, ["mcp.reach", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"]);
+        for row in &rows {
+            assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
+        }
+        let grid = rows.iter().find(|s| s.key == "mcp.reach").unwrap();
+        assert_eq!(grid.rows.len(), crate::agents::TYPES.len());
+        assert_eq!(grid.choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>(), ["off", "read", "write"].map(|w| SettingValue::Text(w.into())));
+        let SettingValue::Texts(cells) = &grid.value else { panic!("{grid:?}") };
+        assert!(cells.contains(&"mail:write".to_string()) && cells.contains(&"texts:off".to_string()) && cells.contains(&"phone:read".to_string()) && cells.contains(&"spam:write".to_string()), "{cells:?}");
+        let projects = rows.iter().find(|s| s.key == "project").unwrap();
+        assert_eq!(projects.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Taxes", "The flat"], "the one put away is left out");
+        assert_eq!(projects.value, SettingValue::Texts(vec!["taxes.ai:open".into(), "flat.ai:closed".into()]));
+        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"] {
+            assert_eq!(rows.iter().find(|s| s.key == key).unwrap().value, SettingValue::Bool(false), "{key} closed by default");
+        }
+        // Each row saved as the window saves it (`change`: the grid's row by `<key>.<row>`).
+        for (key, word) in [("mcp.reach.mail", "read"), ("mcp.reach.texts", "read"), ("mcp.reach.phone", "write"), ("mcp.reach.spam", "read")] {
+            change(&path, key, Some(&grid.value), &SettingValue::Text(word.into())).unwrap();
+        }
+        change(&path, "project.flat.ai", Some(&projects.value), &SettingValue::Text("open".into())).unwrap();
+        change(&path, "mcp.show_codes", None, &SettingValue::Bool(true)).unwrap();
+        let written = Config::load(&path).unwrap();
+        assert_eq!((written.mcp.reach.get("mail"), written.mcp.reach.get("phone")), (Some(&Reach::Read), Some(&Reach::Read)), "nothing to write of the phone's messages: read");
+        assert_eq!((crate::agents::reach_in(&written.mcp, "texts"), crate::agents::reach_in(&written.mcp, "spam")), (Reach::Read, Reach::Read));
+        assert!(!written.mcp.texts && !written.mcp.spam, "an older Sioul, on or off alone: off, never looser than the page");
+        change(&path, "mcp.reach.texts", None, &SettingValue::Text("write".into())).unwrap();
+        assert!(Config::load(&path).unwrap().mcp.texts, "read and written: on for an older Sioul too");
+        assert!(written.mcp.show_codes && crate::projects::ProjectStore::load(&notes).unwrap().get("flat").unwrap().ai);
+        assert!(apply(&path, &written, "mcp.reach.nothing", &SettingValue::Text("read".into())).is_err());
+        assert!(apply(&path, &written, "mcp.reach.mail", &SettingValue::Text("all".into())).is_err());
+        assert!(apply(&path, &written, "project.flat.ai", &SettingValue::Text("maybe".into())).is_err());
+        // A person of the household: kept, open, open with their health; you are always open.
+        let persons = dir.join("persons.toml");
+        std::fs::write(&persons, "[person.p1]\nname = \"Léa\"\nrelation = \"child\"\n").unwrap();
+        let person = |p: &Path| crate::persons::Persons::read(p).unwrap().persons.into_iter().find(|p| p.id == "p1").map(|p| (p.agents, p.agents_health)).unwrap();
+        person_to_agents(&persons, "p1", &SettingValue::Text("health".into())).unwrap();
+        assert_eq!(person(&persons), (true, true));
+        person_to_agents(&persons, "p1", &SettingValue::Text("open".into())).unwrap();
+        assert_eq!(person(&persons), (true, false));
+        person_to_agents(&persons, "p1", &SettingValue::Text("closed".into())).unwrap();
+        assert_eq!(person(&persons), (false, false));
+        for (id, word) in [(crate::persons::ME, "open"), ("p1", "yes"), ("nobody", "open")] {
+            assert!(person_to_agents(&persons, id, &SettingValue::Text(word.into())).is_err(), "{id} {word}");
+        }
+        // A client: kept from agents, or open, in its record.
+        let door = crate::clients::door::Memory::new();
+        let made = crate::clients::record::make(&door, "Noa", &[], crate::clients::record::Billing::default()).unwrap();
+        let kept = || crate::clients::record::list(&door).unwrap().items.into_iter().find(|c| c.id == made.id).unwrap().kept_from_agents;
+        client_to_agents(&door, &made.id, &SettingValue::Text("closed".into())).unwrap();
+        assert!(kept());
+        client_to_agents(&door, &made.id, &SettingValue::Text("open".into())).unwrap();
+        assert!(!kept());
+        assert!(client_to_agents(&door, &made.id, &SettingValue::Bool(true)).is_err() && client_to_agents(&door, "nobody", &SettingValue::Text("open".into())).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

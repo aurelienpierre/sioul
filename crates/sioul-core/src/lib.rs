@@ -207,6 +207,7 @@ pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
+pub mod agents;
 pub mod agentwrites;
 pub mod appointments;
 pub mod appnotes;

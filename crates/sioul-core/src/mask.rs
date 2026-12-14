@@ -11,6 +11,14 @@
 //! (sioul-cli's `mcp::mask`, which uses this module) and the AI shield's
 //! reading of a protected address (`shield::ai_prompt`): the shield needs a
 //! message's tone, not its numbers (decided 26 November 2026).
+//!
+//! For the agents, each of the two parts is a protection of Settings ▸ AI
+//! agents (`agents::Protection`, the owner's plan of 14 December 2026),
+//! masked by default, which the person may open: one-time codes and
+//! passwords (`Mask::codes`); account, card and social security numbers and
+//! sign-in links (`Mask::numbers`). `message_as`, `text_as` and `json_as`
+//! mask what the person keeps masked; `message`, `text` and `json` mask
+//! everything, for every other AI and wherever the person's choice is not known.
 
 use crate::codes::{self, CodeKind};
 use crate::words::Words;
@@ -33,6 +41,24 @@ pub fn mark_in(text: &str) -> Option<&'static str> {
     MARKS.iter().copied().find(|mark| text.contains(mark))
 }
 
+/// What is masked for an AI, part by part (Settings ▸ AI agents,
+/// `agents::Access::mask`): `codes`, the one-time codes and passwords a
+/// message carries; `numbers`, IBANs, card and social security numbers, a
+/// bank account's number in its name, and the links that sign in, reset or
+/// confirm. True is masked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mask {
+    pub codes: bool,
+    pub numbers: bool,
+}
+
+impl Mask {
+    /// Everything masked: every AI but the person's agents, and wherever their choice is not known.
+    pub const ALL: Mask = Mask { codes: true, numbers: true };
+    /// Nothing masked: both protections opened.
+    pub const NONE: Mask = Mask { codes: false, numbers: false };
+}
+
 /// A message's subject and text as an agent gets them, when it carries a
 /// short-lived secret (`codes::detect_text`): every code hidden wherever it is
 /// written, spaced or not; every link hidden, as good as the code (a reset,
@@ -44,21 +70,33 @@ pub fn mark_in(text: &str) -> Option<&'static str> {
 /// shows, without the tags a filter on the way wrote before it
 /// (`subject::shown`): every subject an agent reads comes through here.
 pub fn message(words: &Words, subject: &str, body: &str) -> (String, String) {
+    message_as(words, subject, body, Mask::ALL)
+}
+
+/// `message`, masking only what `mask` keeps (Settings ▸ AI agents): with
+/// the codes open, no code is looked for and a password's message is given
+/// as written; with the numbers open, no number is hidden, nor a link, even
+/// in a message that carries a code (the code itself is hidden there all the
+/// same, inside a link too, while the codes stay masked).
+pub fn message_as(words: &Words, subject: &str, body: &str, mask: Mask) -> (String, String) {
     let subject = crate::subject::shown(words, subject);
+    if !mask.codes {
+        return (text_as(subject, mask), text_as(body, mask));
+    }
     let found = secrets(words, subject, body);
     if found.kinds.is_empty() {
-        return (text(subject), text(body));
+        return (text_as(subject, mask), text_as(body, mask));
     }
     let hide = |text: &str| {
         // Links first: a code inside one goes with it.
-        let text = hide_links(text);
+        let text = if mask.numbers { hide_links(text) } else { text.to_string() };
         found.codes.iter().fold(text, |text, code| hide_code(&text, code))
     };
     if found.kinds.contains(&CodeKind::Password) {
         let own = secrets(words, subject, "").kinds.contains(&CodeKind::Password);
-        return (if own { PASSWORD.to_string() } else { self::text(&hide(subject)) }, PASSWORD.to_string());
+        return (if own { PASSWORD.to_string() } else { text_as(&hide(subject), mask) }, PASSWORD.to_string());
     }
-    (self::text(&hide(subject)), self::text(&hide(body)))
+    (text_as(&hide(subject), mask), text_as(&hide(body), mask))
 }
 
 /// What a message carries: the kinds of secret, and the codes themselves.
@@ -281,6 +319,17 @@ fn hide_code_as(text: &str, code: &str) -> String {
     out
 }
 
+/// `text`, while `mask` keeps the numbers masked; as written once the
+/// person opened them (Settings ▸ AI agents).
+pub fn text_as(text: &str, mask: Mask) -> String {
+    if mask.numbers { self::text(text) } else { text.to_string() }
+}
+
+/// `json`, while `mask` keeps the numbers masked; as it is once the person opened them.
+pub fn json_as(value: Value, mask: Mask) -> Value {
+    if mask.numbers { json(value) } else { value }
+}
+
 /// A text with its IBANs, card numbers and social security numbers hidden;
 /// the last four characters of an IBAN or a card stay, to tell them apart.
 pub fn text(text: &str) -> String {
@@ -500,4 +549,37 @@ fn link_at(rest: &[char]) -> bool {
     let host: String = rest.iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.')).collect();
     let top = host.rsplit('.').next().unwrap_or("");
     rest.get(host.chars().count()) == Some(&'/') && host.contains('.') && top.len() >= 2 && top.chars().all(|c| c.is_ascii_alphabetic())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each protection of Settings ▸ AI agents opens its own part alone
+    /// (`agents::Protection::Codes`, `agents::Protection::Numbers`): masked
+    /// by default, a code, a link that signs in and an IBAN are each given
+    /// once their own switch is on, and only then.
+    #[test]
+    fn each_protection_opens_its_own_part_alone() {
+        let words = Words::of(&crate::config::Config::default());
+        let body = "Your security code is: 482 913.\nIt is valid for 10 minutes, or open https://bank.example/login?token=9fK2aQ7xZ1bV8cN3 now.\nRefunds go to FR76 3000 6000 0112 3456 7890 189.";
+        let all = message(&words, "Your security code", body).1;
+        assert!(!all.contains("482 913") && !all.contains("482913") && !all.contains("FR76 3000") && !all.contains("token="), "{all}");
+        assert_eq!(message_as(&words, "Your security code", body, Mask::ALL), message(&words, "Your security code", body), "ALL is what every other AI gets");
+        let codes = message_as(&words, "Your security code", body, Mask { codes: false, numbers: true }).1;
+        assert!(codes.contains("482 913") && !codes.contains("FR76 3000") && codes.contains(LINK) && !codes.contains("token="), "codes open, numbers and links masked: {codes}");
+        let numbers = message_as(&words, "Your security code", body, Mask { codes: true, numbers: false }).1;
+        assert!(!numbers.contains("482 913") && numbers.contains("FR76 3000") && numbers.contains("https://bank.example/login?token="), "numbers and links open, the code masked: {numbers}");
+        assert_eq!(message_as(&words, "Your security code", body, Mask::NONE).1, body, "both open: as written");
+        // A password's message: withheld while the codes are masked, given once they are open.
+        let password = "Hello\nPassword: Lune-Rouge-58";
+        assert_eq!(message(&words, "", password).1, PASSWORD);
+        assert_eq!(message_as(&words, "", password, Mask { codes: false, numbers: true }).1, password);
+        // Numbers alone, and data.
+        assert_eq!(text_as("IBAN FR76 3000 6000 0112 3456 7890 189", Mask::ALL), "IBAN [IBAN …0189]");
+        assert_eq!(text_as("IBAN FR76 3000 6000 0112 3456 7890 189", Mask { codes: true, numbers: false }), "IBAN FR76 3000 6000 0112 3456 7890 189");
+        let data = serde_json::json!({ "card": "4111 1111 1111 1111" });
+        assert_eq!(json_as(data.clone(), Mask::ALL)["card"], "[card …1111]");
+        assert_eq!(json_as(data.clone(), Mask::NONE), data);
+    }
 }

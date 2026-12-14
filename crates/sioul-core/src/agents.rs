@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Settings ▸ AI agents (docs/mcp.md, "What reaches agents"): the one page
+//! where the person says what an AI agent connected with `sioul mcp`
+//! reaches. Every layer reads it from here: the window's rows
+//! (`settings::for_view`, its section "ai"), the agents' server (the tools it
+//! offers, what it masks, what it tells an agent at the handshake), and the
+//! consent (`consent::Consent::follow`).
+//!
+//! The page, in its order (the owner's plan of 14 December 2026):
+//! 1. the general switch, AI agents on or off (`general_switch`: the optional
+//!    features' `Feature::Ai`, which this Sioul does not have yet);
+//! 2. a row per type of thing (`TYPES`): off, read, or read and write (`Reach`);
+//! 3. the projects, the people of the household and the clients, each open
+//!    or kept from agents, with the things in no project;
+//! 4. the protections (`Protection`), each a switch said in calm words.
+//!
+//! **Lean and permissive**: every type is read and written unless the person
+//! says otherwise, the texts and the spam filter as their older switches say
+//! (`reach_in`). The protections are the person's own list and nothing more:
+//! one-time codes and passwords masked; account, card and social security
+//! numbers and sign-in links masked; a message in the trash never deleted for
+//! good; the calls apart from the texts; and the person's own health.
+//!
+//! **Fixed**, whatever the page says, since both reach other people: nothing
+//! sends mail (unsubscribing from a list counts as sending), and nothing
+//! writes a meeting with others. **Agents never change their own access**:
+//! no tool writes `[mcp]`, a project's or a person's switch, nor a client's
+//! mark (`edit_config` refuses `mcp.*`; the field tables read those switches only).
+//!
+//! **Stored** in `[mcp]` of config.toml, shared with the settings: `reach`
+//! (a table, one key per type set), `show_codes`, `show_numbers`,
+//! `purge_trash`, `calls`; the projects' switches in the projects' file, the
+//! persons' in theirs, a client's mark in its record, as before. An older
+//! Sioul passes these keys over and keeps to its own: its fixed masks, its
+//! texts' and spam filter's switches (`[mcp] texts`, `[mcp] spam`), which the
+//! page writes beside the texts' and the spam filter's rows so that an older
+//! Sioul is never looser than the page (`legacy_key`), and its calls, which
+//! follow its texts' switch.
+
+use crate::config::{Config, McpSettings};
+use crate::links::Kind;
+use crate::mask::Mask;
+
+/// How far agents reach a type of thing: a row of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Reach {
+    /// Kept from agents: neither listed, nor read, nor written.
+    Off,
+    /// Read: listed, searched, read whole.
+    Read,
+    /// Read and written, through Sioul's own paths, each change said in the window with Undo.
+    Write,
+}
+
+impl Reach {
+    /// The three, in the page's order.
+    pub const ALL: [Reach; 3] = [Reach::Off, Reach::Read, Reach::Write];
+
+    /// Its word in `[mcp.reach]` and in the page's grid: "off", "read", "write".
+    pub fn id(self) -> &'static str {
+        match self {
+            Reach::Off => "off",
+            Reach::Read => "read",
+            Reach::Write => "write",
+        }
+    }
+
+    /// The reach of this word; none for another.
+    pub fn parse(word: &str) -> Option<Reach> {
+        Reach::ALL.into_iter().find(|r| r.id() == word.trim())
+    }
+
+    pub fn reads(self) -> bool {
+        self != Reach::Off
+    }
+
+    pub fn writes(self) -> bool {
+        self == Reach::Write
+    }
+}
+
+/// A type of thing, as the page has a row for it.
+#[derive(Debug)]
+pub struct Type {
+    /// Its id, which never changes: its key in `[mcp.reach]`, its words
+    /// (`set-ai-type-<id>`), its name for the agents' tools (`mcp::reach` of sioul-cli).
+    pub id: &'static str,
+    /// The kinds of thing it holds, by their addresses (`links::kind_of`):
+    /// what the consent keeps while it is off (`Access::kept_kinds`). None
+    /// where no address names it alone (time, rules, settings…): its tools alone are closed.
+    pub kinds: &'static [Kind],
+    /// Whether an agent can write anything of it: never the phone's
+    /// messages, which other apps sent; read at most.
+    pub writable: bool,
+}
+
+/// Every type of thing, in the page's order: mail and what the day holds
+/// first, then money and papers, then the phone, then Sioul's own workings.
+pub const TYPES: [Type; 22] = [
+    Type { id: "mail", kinds: &[Kind::Mail], writable: true },
+    Type { id: "tasks", kinds: &[Kind::Task], writable: true },
+    Type { id: "agenda", kinds: &[Kind::Event], writable: true },
+    Type { id: "contacts", kinds: &[Kind::Contact], writable: true },
+    Type { id: "people", kinds: &[Kind::Person], writable: true },
+    Type { id: "projects", kinds: &[Kind::Project], writable: true },
+    Type { id: "notes", kinds: &[Kind::Note], writable: true },
+    Type { id: "bookmarks", kinds: &[Kind::Bookmark], writable: true },
+    Type { id: "sites", kinds: &[Kind::Site], writable: true },
+    Type { id: "time", kinds: &[], writable: true },
+    Type { id: "money", kinds: &[Kind::Budget, Kind::Movement], writable: true },
+    Type { id: "invoices", kinds: &[Kind::Invoice], writable: true },
+    Type { id: "clients", kinds: &[Kind::Client], writable: true },
+    Type { id: "papers", kinds: &[Kind::Paper], writable: true },
+    Type { id: "letters", kinds: &[Kind::Letter], writable: true },
+    Type { id: "contracts", kinds: &[Kind::Contract], writable: true },
+    Type { id: "supplies", kinds: &[Kind::Supply], writable: true },
+    Type { id: "texts", kinds: &[Kind::Text], writable: true },
+    Type { id: "phone", kinds: &[], writable: false },
+    Type { id: "rules", kinds: &[], writable: true },
+    Type { id: "settings", kinds: &[], writable: true },
+    Type { id: "spam", kinds: &[], writable: true },
+];
+
+/// The type of this id.
+pub fn type_of(id: &str) -> Option<&'static Type> {
+    TYPES.iter().find(|t| t.id == id)
+}
+
+/// The type a kind of thing belongs to, if one holds it alone.
+pub fn type_of_kind(kind: Kind) -> Option<&'static Type> {
+    TYPES.iter().find(|t| t.kinds.contains(&kind))
+}
+
+/// The older switch an older Sioul reads for a type (`[mcp] texts`, `[mcp]
+/// spam`): on only while the type is read and written, so that an older
+/// Sioul, which knows on or off alone, is never looser than the page.
+pub fn legacy_key(id: &str) -> Option<&'static str> {
+    match id {
+        "texts" => Some("mcp.texts"),
+        "spam" => Some("mcp.spam"),
+        _ => None,
+    }
+}
+
+fn legacy(mcp: &McpSettings, id: &str) -> Option<bool> {
+    match id {
+        "texts" => Some(mcp.texts),
+        "spam" => Some(mcp.spam),
+        _ => None,
+    }
+}
+
+/// How far agents reach type `id`, as `[mcp]` says it: the person's word in
+/// `[mcp.reach]`, else read and written. The texts and the spam filter keep
+/// their older switch too (`legacy_key`), which the page writes beside its
+/// row: when the two disagree, an older Sioul (or a hand) changed the switch
+/// since, and the switch wins, on read and written, off kept. A type with
+/// nothing to write (the phone's messages) is read at most.
+pub fn reach_in(mcp: &McpSettings, id: &str) -> Reach {
+    let as_switch = |on: bool| if on { Reach::Write } else { Reach::Off };
+    let reach = match (mcp.reach.get(id).copied(), legacy(mcp, id)) {
+        (Some(set), Some(on)) if set.writes() != on => as_switch(on),
+        (Some(set), _) => set,
+        (None, Some(on)) => as_switch(on),
+        (None, None) => Reach::Write,
+    };
+    match type_of(id) {
+        Some(t) if !t.writable && reach == Reach::Write => Reach::Read,
+        _ => reach,
+    }
+}
+
+/// A protection of the page: a switch of its own, said in calm words, each
+/// one in the person's own list (the owner's plan of 14 December 2026).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Protection {
+    /// One-time codes and passwords: masked unless opened (`[mcp] show_codes`).
+    Codes,
+    /// Account, card and social security numbers and sign-in links: masked unless opened (`[mcp] show_numbers`).
+    Numbers,
+    /// Deleting for good a message already in the trash: closed unless opened (`[mcp] purge_trash`).
+    /// The gate the mail's actions ask before a deletion for good (`Access::opens`).
+    PurgeTrash,
+    /// The calls of the person's phones, apart from the texts (`[mcp] calls`; unsaid, as the texts).
+    /// The gate the calls' tools ask (`Access::opens`, `consent::Consent::calls`).
+    Calls,
+    /// The person's own health: open unless closed. Its switch is the
+    /// persons' store's (`[me] health_to_agents`, branch health-open), which
+    /// this Sioul does not have yet: here it stays kept from agents
+    /// (`consent::Consent::keep_errands`), as before.
+    OwnHealth,
+}
+
+impl Protection {
+    /// The five, in the page's order.
+    pub const ALL: [Protection; 5] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth];
+
+    /// Its id, for its words (`set-ai-<id>`, `set-ai-<id>-help`).
+    pub fn id(self) -> &'static str {
+        match self {
+            Protection::Codes => "codes",
+            Protection::Numbers => "numbers",
+            Protection::PurgeTrash => "purge-trash",
+            Protection::Calls => "calls",
+            Protection::OwnHealth => "own-health",
+        }
+    }
+
+    /// Its key, as the page's row saves it (`settings::apply`).
+    pub fn key(self) -> &'static str {
+        match self {
+            Protection::Codes => "mcp.show_codes",
+            Protection::Numbers => "mcp.show_numbers",
+            Protection::PurgeTrash => "mcp.purge_trash",
+            Protection::Calls => "mcp.calls",
+            Protection::OwnHealth => OWN_HEALTH_KEY,
+        }
+    }
+}
+
+/// The general switch's key (`features.ai`, the optional features' own,
+/// written by `features::set` alone, branch features).
+pub const GENERAL_KEY: &str = "features.ai";
+
+/// Your own health's switch's key on the page, written into the persons'
+/// store (`[me] health_to_agents`, branch health-open).
+pub const OWN_HEALTH_KEY: &str = "agents.own_health";
+
+/// The general switch, AI agents on or off, as the page shows it: the
+/// optional features' `Feature::Ai` (branch features, docs/features.md),
+/// none while this Sioul has no such switch: agents are then on, as before.
+/// Where the branch connects: `Some(features::Features::read(config).on(Feature::Ai))`.
+pub fn general_switch(config: &Config) -> Option<bool> {
+    let _ = config;
+    None
+}
+
+/// Your own health's switch, as the page shows it: open unless you closed
+/// it (`persons::Persons::own_health_open`, branch health-open); none while
+/// this Sioul has no such switch, and your own health then stays kept from
+/// agents, as before. Where the branch connects:
+/// `Some(persons::own_health_open_in(&persons::Persons::default_path()))`.
+pub fn own_health_switch() -> Option<bool> {
+    None
+}
+
+/// What reaches agents now, as the page says it: every layer asks here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Access {
+    /// The general switch: off, nothing reaches agents.
+    pub on: bool,
+    /// Each type's reach, in `TYPES`' order.
+    reach: Vec<(&'static str, Reach)>,
+    /// One-time codes and passwords given.
+    pub codes: bool,
+    /// Numbers and sign-in links given whole.
+    pub numbers: bool,
+    /// A message in the trash may be deleted for good.
+    pub purge_trash: bool,
+    /// The calls of the person's phones.
+    pub calls: bool,
+    /// The person's own health.
+    pub own_health: bool,
+}
+
+impl Access {
+    /// The page as the configuration says it now, with the switches other
+    /// stores keep (`general_switch`, `own_health_switch`).
+    pub fn of(config: &Config) -> Access {
+        Access::in_settings(&config.mcp, general_switch(config), own_health_switch())
+    }
+
+    /// The page from `[mcp]`, the general switch (none: on) and your own
+    /// health's (none: kept, as this Sioul has no switch for it).
+    pub fn in_settings(mcp: &McpSettings, general: Option<bool>, own_health: Option<bool>) -> Access {
+        let reach = TYPES.iter().map(|t| (t.id, reach_in(mcp, t.id))).collect();
+        Access {
+            on: general.unwrap_or(true),
+            reach,
+            codes: mcp.show_codes,
+            numbers: mcp.show_numbers,
+            purge_trash: mcp.purge_trash,
+            calls: mcp.calls.unwrap_or_else(|| reach_in(mcp, "texts").reads()),
+            own_health: own_health.unwrap_or(false),
+        }
+    }
+
+    /// How far agents reach type `id` now: off while AI agents are off, and
+    /// for a type this Sioul does not know (the agents' tools name known
+    /// ones only, which their own test holds).
+    pub fn reach(&self, id: &str) -> Reach {
+        if !self.on {
+            return Reach::Off;
+        }
+        self.reach.iter().find(|(t, _)| *t == id).map_or(Reach::Off, |(_, r)| *r)
+    }
+
+    /// How far agents reach a thing of this kind, by its address's kind: its
+    /// type's reach; a kind no type holds alone (a web page, a file), as AI
+    /// agents are, on or off.
+    pub fn reach_of_kind(&self, kind: Kind) -> Reach {
+        match type_of_kind(kind) {
+            Some(t) => self.reach(t.id),
+            None if self.on => Reach::Write,
+            None => Reach::Off,
+        }
+    }
+
+    /// Whether a protection is open now: the gate each tool asks before it
+    /// gives or does what the protection keeps (codes, numbers, a deletion
+    /// for good from the trash, calls, your own health).
+    pub fn opens(&self, protection: Protection) -> bool {
+        self.on
+            && match protection {
+                Protection::Codes => self.codes,
+                Protection::Numbers => self.numbers,
+                Protection::PurgeTrash => self.purge_trash,
+                Protection::Calls => self.calls,
+                Protection::OwnHealth => self.own_health,
+            }
+    }
+
+    /// What is masked in every answer to an agent now (`mask::message_as`).
+    pub fn mask(&self) -> Mask {
+        Mask { codes: !self.opens(Protection::Codes), numbers: !self.opens(Protection::Numbers) }
+    }
+
+    /// The kinds of thing kept from agents now by their type's row
+    /// (`consent::Consent::follow`): every kind of each type that is off.
+    pub fn kept_kinds(&self) -> Vec<Kind> {
+        TYPES.iter().filter(|t| !self.reach(t.id).reads()).flat_map(|t| t.kinds.iter().copied()).collect()
+    }
+
+    /// The types read but not written now, and those kept, by id, in the
+    /// page's order: what the agents' server tells an agent at the handshake.
+    pub fn read_only_and_off(&self) -> (Vec<&'static str>, Vec<&'static str>) {
+        let read = TYPES.iter().filter(|t| t.writable && self.reach(t.id) == Reach::Read).map(|t| t.id).collect();
+        let off = TYPES.iter().filter(|t| self.reach(t.id) == Reach::Off).map(|t| t.id).collect();
+        (read, off)
+    }
+}
+
+/// What `[mcp]` masks for agents, the general switch aside (`Access::mask`).
+pub fn mask_of(mcp: &McpSettings) -> Mask {
+    Mask { codes: !mcp.show_codes, numbers: !mcp.show_numbers }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mcp(toml_text: &str) -> McpSettings {
+        toml::from_str::<Config>(toml_text).unwrap().mcp
+    }
+
+    /// Lean and permissive: every type read and written, the texts kept and
+    /// the spam filter open as their older switches say, every protection
+    /// closed, the calls with the texts, the person's own health kept while
+    /// this Sioul has no switch for it.
+    #[test]
+    fn the_page_s_defaults_are_lean() {
+        let access = Access::of(&Config::default());
+        for t in &TYPES {
+            let expected = match t.id {
+                "texts" => Reach::Off,
+                "phone" => Reach::Read,
+                _ => Reach::Write,
+            };
+            assert_eq!(access.reach(t.id), expected, "{}", t.id);
+        }
+        for p in Protection::ALL {
+            assert!(!access.opens(p), "{p:?} closed by default");
+        }
+        assert_eq!(access.mask(), Mask::ALL);
+        assert_eq!(access.kept_kinds(), vec![Kind::Text]);
+        assert_eq!(access.reach("no-such-type"), Reach::Off);
+        assert_eq!(access.reach_of_kind(Kind::Web), Reach::Write);
+        let ids: Vec<&str> = TYPES.iter().map(|t| t.id).collect();
+        let mut unique = ids.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), ids.len(), "one row per type");
+        for kind in TYPES.iter().flat_map(|t| t.kinds) {
+            assert_eq!(TYPES.iter().filter(|t| t.kinds.contains(kind)).count(), 1, "{kind:?} in one type alone");
+        }
+    }
+
+    /// Each row as the person sets it; the texts' and the spam filter's
+    /// older switches agree with it, or win when they changed since (an
+    /// older Sioul); the phone's messages read at most.
+    #[test]
+    fn a_row_says_how_far_agents_reach_a_type() {
+        let set = mcp("[mcp]\ntexts = false\n[mcp.reach]\nmail = \"read\"\nnotes = \"off\"\ntexts = \"read\"\nphone = \"write\"\n");
+        assert_eq!((reach_in(&set, "mail"), reach_in(&set, "notes"), reach_in(&set, "tasks")), (Reach::Read, Reach::Off, Reach::Write));
+        assert_eq!(reach_in(&set, "texts"), Reach::Read, "read, its switch off as the page writes it");
+        assert_eq!(reach_in(&set, "phone"), Reach::Read, "nothing to write");
+        // An older Sioul turned the texts on since: its switch wins.
+        assert_eq!(reach_in(&mcp("[mcp]\ntexts = true\n[mcp.reach]\ntexts = \"read\"\n"), "texts"), Reach::Write);
+        // … or off.
+        assert_eq!(reach_in(&mcp("[mcp]\ntexts = false\n[mcp.reach]\ntexts = \"write\"\n"), "texts"), Reach::Off);
+        assert_eq!(reach_in(&mcp("[mcp]\nspam = false\n"), "spam"), Reach::Off);
+        assert_eq!(reach_in(&mcp("[mcp]\ntexts = true\n"), "texts"), Reach::Write);
+        let access = Access::in_settings(&set, None, None);
+        assert_eq!(access.read_only_and_off(), (vec!["mail", "texts"], vec!["notes"]));
+        assert_eq!(access.kept_kinds(), vec![Kind::Note]);
+        assert_eq!(access.reach_of_kind(Kind::Mail), Reach::Read);
+    }
+
+    /// Each protection is opened by its own switch alone; the calls follow
+    /// the texts until said; the general switch off closes everything.
+    #[test]
+    fn each_protection_has_its_own_switch() {
+        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\n"), None, Some(true));
+        for p in Protection::ALL {
+            assert!(open.opens(p), "{p:?}");
+        }
+        assert_eq!(open.mask(), Mask::NONE);
+        let codes = Access::in_settings(&mcp("[mcp]\nshow_codes = true\n"), None, None);
+        assert_eq!(codes.mask(), Mask { codes: false, numbers: true });
+        assert!(!codes.opens(Protection::Numbers) && !codes.opens(Protection::PurgeTrash));
+        // The calls: with the texts while unsaid, as before; their own once said.
+        assert!(Access::in_settings(&mcp("[mcp]\ntexts = true\n"), None, None).opens(Protection::Calls));
+        assert!(!Access::in_settings(&mcp("[mcp]\ntexts = true\ncalls = false\n"), None, None).opens(Protection::Calls));
+        assert!(Access::in_settings(&mcp("[mcp]\ncalls = true\n"), None, None).opens(Protection::Calls));
+        // AI agents off: nothing reaches them, whatever each row says.
+        let off = Access::in_settings(&mcp("[mcp]\nshow_codes = true\ncalls = true\n"), Some(false), Some(true));
+        assert!(TYPES.iter().all(|t| off.reach(t.id) == Reach::Off) && Protection::ALL.iter().all(|p| !off.opens(*p)));
+        assert_eq!(off.mask(), Mask::ALL);
+        assert_eq!(off.reach_of_kind(Kind::Web), Reach::Off);
+        // The keys the page saves, one each.
+        let mut keys: Vec<&str> = Protection::ALL.iter().map(|p| p.key()).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), Protection::ALL.len());
+        assert_eq!((legacy_key("texts"), legacy_key("spam"), legacy_key("mail")), (Some("mcp.texts"), Some("mcp.spam"), None));
+    }
+}

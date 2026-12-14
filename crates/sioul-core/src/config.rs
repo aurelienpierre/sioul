@@ -1522,12 +1522,48 @@ pub struct McpSettings {
     /// Microsoft's terms count the organisation among whom must allow it.
     #[serde(default)]
     pub work_accounts: bool,
+    /// How far agents reach each type of thing (`[mcp.reach]`, Settings ▸ AI
+    /// agents, `agents::TYPES`): "off", "read" or "write", one key per type,
+    /// only what you set. A type never set is read and written, the texts and
+    /// the spam filter as their switches above say (`agents::reach_in`). A
+    /// word or a type Sioul does not know is passed over; an older Sioul
+    /// leaves the table as it is.
+    #[serde(default, deserialize_with = "reach_table")]
+    pub reach: std::collections::BTreeMap<String, crate::agents::Reach>,
+    /// One-time codes and passwords given to agents as written (Settings ▸ AI
+    /// agents, `agents::Protection::Codes`): masked unless set to true.
+    #[serde(default)]
+    pub show_codes: bool,
+    /// Account, card and social security numbers and the links that sign
+    /// in, reset or confirm, given whole (`agents::Protection::Numbers`):
+    /// masked unless set to true.
+    #[serde(default)]
+    pub show_numbers: bool,
+    /// An agent may delete for good a message already in the trash, when the
+    /// person asks (`agents::Protection::PurgeTrash`): closed unless set to true.
+    #[serde(default)]
+    pub purge_trash: bool,
+    /// The calls of your phones (`agents::Protection::Calls`): a switch of
+    /// their own since 14 December 2026. Unsaid, they follow the texts, as
+    /// they did before.
+    #[serde(default)]
+    pub calls: Option<bool>,
 }
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { spam: true, outside_projects: true, texts: false, work_accounts: false }
+        McpSettings { spam: true, outside_projects: true, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None }
     }
+}
+
+/// `[mcp.reach]` read leniently: a type's word Sioul does not know ("off",
+/// "read" and "write" are known), or a value that is no word, is passed
+/// over; anything but a table reads as nothing set. The configuration still
+/// loads, and nothing is opened on a misreading: a type passed over takes
+/// its default (`agents::reach_in`).
+fn reach_table<'de, D: serde::Deserializer<'de>>(d: D) -> Result<std::collections::BTreeMap<String, crate::agents::Reach>, D::Error> {
+    let value = toml::Value::deserialize(d).ok();
+    Ok(value.as_ref().and_then(toml::Value::as_table).map(|table| table.iter().filter_map(|(id, word)| Some((id.clone(), crate::agents::Reach::parse(word.as_str()?)?))).collect()).unwrap_or_default())
 }
 
 impl Default for GithubSettings {
@@ -4280,6 +4316,30 @@ mod tests {
         assert!(!toml::from_str::<Config>("[mcp]\noutside_projects = false\n").unwrap().mcp.outside_projects);
         // What stays closed until opened: texts and calls, work and school accounts.
         assert!(!McpSettings::default().texts && !McpSettings::default().work_accounts);
+    }
+
+    /// Settings ▸ AI agents' keys in `[mcp]` (`agents`): each type's reach
+    /// read leniently, a word or a value Sioul does not know passed over and
+    /// the rest kept; the protections closed unless set; the calls unsaid.
+    #[test]
+    fn the_agents_page_s_keys_read_leniently() {
+        let mcp = toml::from_str::<Config>("[mcp]
+show_codes = true
+[mcp.reach]
+mail = \"read\"
+notes = \"off\"
+tasks = \"everything\"
+money = 3
+").unwrap().mcp;
+        assert_eq!(mcp.reach.get("mail"), Some(&crate::agents::Reach::Read));
+        assert_eq!(mcp.reach.get("notes"), Some(&crate::agents::Reach::Off));
+        assert!(!mcp.reach.contains_key("tasks") && !mcp.reach.contains_key("money"), "passed over, never a failure");
+        assert!(mcp.show_codes && !mcp.show_numbers && !mcp.purge_trash && mcp.calls.is_none());
+        let odd = toml::from_str::<Config>("[mcp]
+reach = \"write\"
+").unwrap().mcp;
+        assert!(odd.reach.is_empty(), "no table: nothing set");
+        assert_eq!(toml::from_str::<Config>("").unwrap().mcp, McpSettings::default());
     }
 
     /// The notes folder: none set, set and read, set and not read (a drive not

@@ -88,6 +88,22 @@ label = "Holidays"
 # move. Set to false to keep them from agents.
 # [mcp]
 # spam = false
+#
+# What else Settings ▸ AI agents writes here (docs/mcp.md, "What reaches
+# agents"): the protections, each closed unless set to true (one-time codes
+# and passwords; account, card and social security numbers and sign-in links;
+# deleting for good a message already in the trash), the calls (unsaid: as
+# the texts), and how far agents reach each type of thing, "off", "read" or
+# "write" (unsaid: "write"; the texts and the spam filter as their switches
+# say).
+# show_codes = false
+# show_numbers = false
+# purge_trash = false
+# calls = false
+#
+# [mcp.reach]
+# mail = "read"
+# money = "off"
 
 # When offices are open, for tasks that need one. Unset: Monday to Friday, 9:00 to 17:00.
 # [[office_hours]]
