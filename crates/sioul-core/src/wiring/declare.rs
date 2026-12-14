@@ -803,6 +803,23 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_task_edit),
             records: &["aside"],
         },
+        // What prepared an appointment over (preset D.1, phase 11): its open steps that came before it set
+        // aside (marked with its end, brought back from its card), its task closed once none is left; the
+        // pairing's own rules (`pairs::closing_where`), stamped with the appointment's end, so that every
+        // device and an older Sioul's module write the same bytes.
+        ActionDecl {
+            id: "set-aside-preparation",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-not-yet"],
+            phase: FOLLOWING,
+            run: Some(super::kept::run_set_aside_preparation),
+            back: Some(super::kept::back_prepared),
+            records: &["prepared"],
+        },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
     ],
@@ -1560,6 +1577,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What a finished task used, what a task to resupply brought; the task to resupply.
         ("supply", "take-out" | "came-in") => &["task/is-done"],
         ("supply", "resupply") => &["supply/runs-low"],
+        // What prepared an appointment, set aside once it is over (phase 11).
+        ("task", "set-aside-preparation") => &["event/is-over"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
@@ -1658,6 +1677,10 @@ pub const ITSELF: u8 = 11;
 pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
     matches!((when_kind, event, then_kind, action), ("task", "last-step-done", "task", "mark-done"))
 }
+
+/// The phase of the acts that follow a task or an appointment, which moved
+/// into the engine from the window's re-plan (`SINCE_PHASE_ELEVEN`).
+pub const FOLLOWING: u8 = 11;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2027,7 +2050,8 @@ const PRESETS: &[PresetDecl] = &[
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
-    preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside"), 2),
+    // What prepared an appointment over set aside, its task closed (phase 11); never a meeting with others nor a whole day.
+    PresetDecl { conditions: &[("guests", "missing", &[]), ("all-day", "missing", &[])], ..preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside-preparation"), FOLLOWING) },
     preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), 2),
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
@@ -2096,7 +2120,6 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     "first-estimate",
     "date-asked-reminded",
     "event-reminded",
-    "preparation-set-aside",
     "paired-task-follows",
     "child-event-asked",
     "child-event-follow-up",
@@ -2132,7 +2155,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes", "preparation-set-aside"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2152,8 +2175,9 @@ pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "re
 
 /// Presets that moved into the engine in phase 11, acting from the moment
 /// this device first ran phase 11: a bigger task closed with its last step
-/// (B.4, `composed::module_closes` leaving it to the engine from then).
-pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes"];
+/// (B.4, `composed::module_closes` leaving it to the engine from then); what
+/// prepared an appointment over set aside (D.1, `pairs::closing_where`).
+pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes", "preparation-set-aside"];
 
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
 pub const MOVED_PHASES: &[u8] = &[4, 5, 11];
@@ -2480,6 +2504,7 @@ mod tests {
                 ("task", "move-to-list"),
                 ("task", "add-step"),
                 ("task", "set-aside"),
+                ("task", "set-aside-preparation"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

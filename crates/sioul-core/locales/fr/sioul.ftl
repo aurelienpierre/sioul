@@ -11865,6 +11865,7 @@ rules-action-task-set-date = fixer sa date
 rules-action-task-tag = lui donner une étiquette
 rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
+rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12619,6 +12620,7 @@ rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
 rule-do-contract-make-from-payment = noter un contrat pour son paiement récurrent
+rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -13652,6 +13654,7 @@ rules-refused-no-target = Le relier à quoi ? Choisissez un projet ou un conta
 rules-refused-no-note = Cette note n’a pas pu être lue ou écrite.
 rules-refused-no-event = Aucun rendez-vous n’y est relié.
 rules-refused-all-day = Un rendez-vous qui dure toute la journée ne se déplace pas de quelques minutes.
+rules-refused-not-yet = Son agenda ou sa liste de tâches est d’abord mis à jour : essayé de nouveau au passage suivant.
 rules-refused-card-gone = Ce contact n’est plus dans vos carnets d’adresses.
 rules-do-group-self = À cette chose même
 rules-do-group-make = En faire
@@ -13674,6 +13677,10 @@ rule-act-step = { $wrote ->
        *[yes] { $Subject } : une étape ajoutée.
     }
 rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
+rule-act-prepared = { $wrote ->
+        [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
+       *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
+    }
 rule-act-aside = { $wrote ->
         [no] { $Subject } était déjà mise de côté.
        *[yes] { $Subject } : mise de côté.

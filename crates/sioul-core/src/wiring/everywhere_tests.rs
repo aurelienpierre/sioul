@@ -258,19 +258,19 @@ fn each_kept_row_follows_its_module_s_switch() {
 }
 
 /// Review, contested rows B.4 and D.1: a bigger task closed with its last
-/// step and an appointment's preparation set aside have a switch of their
-/// own, on as shipped (what they always did), off once said, and their ↗ row
-/// shows it.
+/// step and an appointment's preparation set aside keep their switch, on as
+/// shipped (what they always did), off once said; since phase 11 the engine
+/// runs them (their row a preset's, no longer a module's ↗) under that switch.
 #[test]
 fn a_bigger_task_closed_and_a_preparation_set_aside_have_their_switch() {
     let presets = declare::presets();
-    let row = |config: &Config, id: &str| call::kept_by_module(config, presets.iter().find(|p| p.id == id).unwrap()).unwrap();
     let fresh = Config::default();
     assert!(crate::composed::closes_bigger(&fresh) && crate::pairs::sets_aside(&fresh), "on as shipped");
     let off = settings("[presets.bigger-task-closes]\non = false\n[presets.preparation-set-aside]\non = false\n");
     assert!(!crate::composed::closes_bigger(&off) && !crate::pairs::sets_aside(&off), "off once said");
-    for id in call::OWN_SWITCH {
-        assert_eq!(row(&fresh, id), call::KeptByModule { on: true, switch: None, open: None }, "{id}");
-        assert!(!row(&off, id).on, "{id}: its row follows its switch");
+    for id in [crate::composed::BIGGER_TASK_CLOSES, crate::pairs::PREPARATION_SET_ASIDE] {
+        let preset = presets.iter().find(|p| p.id == id).unwrap();
+        assert!(call::kept_by_module(&fresh, preset).is_none() && preset.runs == "engine", "{id}: the engine's");
+        assert!(engine::presets_on(&fresh).iter().any(|r| r.preset == id) && !engine::presets_on(&off).iter().any(|r| r.preset == id), "{id}: its switch");
     }
 }

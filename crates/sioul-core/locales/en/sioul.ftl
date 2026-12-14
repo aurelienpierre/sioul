@@ -11411,6 +11411,7 @@ rules-action-task-set-date = set its date
 rules-action-task-tag = give it a tag
 rules-action-task-move-to-list = move it to a list
 rules-action-task-add-step = add a step
+rules-action-task-set-aside-preparation = set aside what prepared it
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -12165,6 +12166,7 @@ rule-do-movement-place = place it in the budget { $budget }
 rule-do-supply-came-in = say what the task to buy more brought
 rule-do-supply-resupply = make the task to buy more
 rule-do-contract-make-from-payment = note a contract for its recurring payment
+rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -13202,6 +13204,7 @@ rules-refused-no-target = Tie it to what? Choose a project or a contact.
 rules-refused-no-note = That note could not be read or written.
 rules-refused-no-event = No appointment is tied to it.
 rules-refused-all-day = An appointment lasting the whole day is not moved by minutes.
+rules-refused-not-yet = Its calendar or its task list is brought up to date first: tried again at the next pass.
 rules-refused-card-gone = That contact is no longer in your address books.
 rules-do-group-self = To this thing
 rules-do-group-make = Make from it
@@ -13224,6 +13227,10 @@ rule-act-step = { $wrote ->
        *[yes] { $Subject }: a step added.
     }
 rule-act-whole-done = { $Subject } is done too: its last step is done.
+rule-act-prepared = { $wrote ->
+        [no] { $Subject } is over: nothing of what prepared it was left to set aside.
+       *[yes] { $Subject } is over: what prepared it set aside.
+    }
 rule-act-aside = { $wrote ->
         [no] { $Subject } was set aside already.
        *[yes] { $Subject } set aside.

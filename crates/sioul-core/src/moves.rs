@@ -231,6 +231,18 @@ pub fn upkeep(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], 
 
 /// `upkeep`, this device's own calendars read as `local` (`Pull::of_with`).
 pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], seen: &mut Seen, now: &jiff::Zoned, local: Pull) -> Vec<PathBuf> {
+    upkeep_where(tasks, events, seen, now, local, &|_| true, true).0
+}
+
+/// `upkeep_with` for the appointments `follows` names (by UID), the times
+/// of repeating events too when `turns`: the module's for what the rules'
+/// engine does not claim, the engine's for the appointment whose move it was
+/// told of (preset `paired-task-follows`, phase 11, `wiring::kept::run_set_date`
+/// with `day`), whose turns stay the module's. With the files written, the
+/// appointments named whose followers wait (set for an instant this device
+/// never saw, until a pull begun after the doubt went through), or could not
+/// be written: to be tried again.
+pub fn upkeep_where(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], seen: &mut Seen, now: &jiff::Zoned, local: Pull, follows: &dyn Fn(&str) -> bool, turns_too: bool) -> (Vec<PathBuf>, Vec<String>) {
     let zone = now.time_zone();
     let stamp = now.timestamp().as_second();
     let mut followers: BTreeMap<String, (Vec<&crate::tasks::Task>, Vec<&crate::agenda::EventRef>)> = BTreeMap::new();
@@ -253,7 +265,8 @@ pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventR
     }
     seen.keep_only(&followers.keys().cloned().chain(turns.keys().map(|(uid, rid)| turn_key(uid, rid))).collect());
     let mut written = Vec::new();
-    for (uid, (tied, legs)) in &followers {
+    let mut unsettled: Vec<String> = Vec::new();
+    for (uid, (tied, legs)) in followers.iter().filter(|(uid, _)| follows(uid)) {
         // The appointment itself, never one of its legs.
         let Some(reference) = events.iter().find(|e| e.uid == *uid && e.anchor.is_none()) else { continue };
         let path = Path::new(&reference.key);
@@ -287,17 +300,20 @@ pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventR
         settled &= legs_settled;
         waits.extend(legs_wait);
         if !waits.is_empty() {
+            unsettled.push(uid.clone());
             for instant in waits {
                 seen.doubted(uid, instant, stamp);
             }
         } else if settled {
             seen.note(uid, appointment.instants);
+        } else {
+            unsettled.push(uid.clone());
         }
     }
     // One time of a repeating event, by the same rule. Cancelled, or no longer in the series:
     // nothing follows, its tasks keep their dates (`pairs::turn_line` says so); seen as it was,
     // so that a time that comes back is no move.
-    for ((uid, rid), tied) in &turns {
+    for ((uid, rid), tied) in turns.iter().filter(|_| turns_too) {
         let Some(reference) = events.iter().find(|e| e.uid == *uid && e.anchor.is_none()) else { continue };
         let path = Path::new(&reference.key);
         let Ok(event_text) = crate::files::read_to_string(path) else { continue };
@@ -335,7 +351,7 @@ pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventR
             seen.note(&key, Instants { start: turn.start, end: turn.end });
         }
     }
-    written
+    (written, unsettled)
 }
 
 /// What `Seen` keeps one time of a repeating event by.

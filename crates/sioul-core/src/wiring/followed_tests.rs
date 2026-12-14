@@ -178,3 +178,84 @@ fn the_module_leaves_a_bigger_task_to_the_engine() {
     assert_eq!(preset.rule.needed(), declare::ITSELF);
     assert!(objects::errands(&tasks, &none).contains("errand-step"));
 }
+
+/// An appointment in a calendar of this device, and the task that prepares
+/// it in a list of this device, with two steps: one done, one open.
+fn appointment(name: &str) -> (Collection, Collection, std::path::PathBuf) {
+    crate::config::stand_ins_only();
+    let calendar = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, &format!("{name} agenda"), None, &["VEVENT"]).unwrap();
+    let tasks = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, &format!("{name} errands"), None, &["VTODO"]).unwrap();
+    let uid = format!("{name}-dentist");
+    let event = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261121T080000Z\r\nCREATED:20261121T080000Z\r\nSUMMARY:Dentist\r\nDTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+    let path = calendar.dir.join(format!("{uid}.ics"));
+    crate::vdir::write_item(&path, &event).unwrap();
+    let made = at("2026-11-22T09:00");
+    let tie = crate::tasks::Link { uri: format!("sioul:event/{uid}"), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
+    write(&tasks, &format!("{name}-go"), TaskEdit { links: vec![tie], ..TaskEdit::default() }, &made);
+    write(&tasks, &format!("{name}-book"), TaskEdit { parent: format!("{name}-go"), ..TaskEdit::default() }, &made);
+    write(&tasks, &format!("{name}-floss"), TaskEdit { parent: format!("{name}-go"), ..TaskEdit::default() }, &made);
+    set(&tasks, &format!("{name}-book"), Status::Completed, &at("2026-11-22T10:00"));
+    (calendar, tasks, path)
+}
+
+/// The engine of `device` over this device's lists, D.1 on alone.
+fn d1(dir: &Path, device: &str) -> Engine<'static> {
+    let mut config = crate::config::Config::default();
+    for id in declare::BY_ENGINE.iter().filter(|id| **id != "preparation-set-aside") {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    }
+    let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+    let since = at("2026-11-20T00:00").timestamp().as_second();
+    engine.moved = Moved::at(since);
+    engine.presets_since = since;
+    engine.acts = Acts::read(&dir.join("acts"));
+    engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+    engine
+}
+
+/// D.1: an appointment over sets aside the open step that prepared it and
+/// the task, with the very bytes the module writes (an older Sioul's), once
+/// across two devices; Undo brings the task back, never set aside again;
+/// the module leaves to the engine the appointments it claims.
+#[test]
+fn an_appointment_over_sets_its_preparation_aside_once() {
+    let dir = scratch("prepared");
+    let (calendar, tasks, path) = appointment("prepared");
+    let event = crate::agenda::event_refs().into_iter().find(|e| e.uid == "prepared-dentist").unwrap();
+    let item = objects::of_event(&event, &format!("{}/{}", calendar.account, calendar.id));
+    // What an older Sioul's module writes for it, worked out first.
+    let all = crate::tasks::all(&jiff::tz::TimeZone::UTC);
+    let ours = |written: Vec<(std::path::PathBuf, String)>| written.into_iter().filter(|(f, _)| f.starts_with(&tasks.dir)).collect::<Vec<_>>();
+    let module = ours(crate::pairs::closing(&all, &crate::agenda::event_refs(), i64::MIN, &noon()).written);
+    assert_eq!(module.len(), 2, "the open step and the task: {module:?}");
+    let (not_here, _) = crate::pairs::closing_where(&all, &crate::agenda::event_refs(), i64::MIN, &noon(), crate::moves::Pull::default(), &|uid, _| uid != "prepared-dentist", &|_| false);
+    assert!(ours(not_here.written).is_empty(), "the module leaves what the engine claims");
+    let tr = Translator::new("en");
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let out = d1(&dir, "desk").on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &tr);
+    assert!(out.problems.is_empty(), "{:?}", out.problems);
+    let did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(did.len(), 2, "{did:?}");
+    assert!(did.iter().all(|(act, _)| *act == "prepared"));
+    for (file, text) in &module {
+        assert_eq!(&std::fs::read_to_string(file).unwrap(), text, "the same bytes as the module: {}", file.display());
+    }
+    assert_eq!(status(&tasks, "prepared-floss"), Status::Cancelled);
+    assert_eq!(status(&tasks, "prepared-go"), Status::Cancelled);
+    // Again, and on the phone that reads the desk's record: nothing.
+    assert!(d1(&dir, "desk").on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &tr).done.is_empty());
+    let mut phone = Memory::load(&dir.join("phone.json"));
+    assert!(d1(&dir, "phone").on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut phone, &tr).done.is_empty(), "once across devices");
+    // Undo of the task: brought back, its appointment never sets it aside again.
+    let go = out.done.iter().find(|d| d.act.result == "sioul:task/prepared-go").unwrap();
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    assert!(engine::undo(&go.act, &place, None, &|_: &str| Some(tasks.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
+    let brought = tasks_of(&tasks).into_iter().find(|t| t.uid == "prepared-go").unwrap();
+    assert!(brought.status.is_open() && brought.brought_back, "{brought:?}");
+    let all = crate::tasks::all(&jiff::tz::TimeZone::UTC);
+    assert!(crate::pairs::closing(&all, &crate::agenda::event_refs(), i64::MIN, &noon()).written.iter().all(|(f, _)| !f.ends_with("prepared-go.ics")), "never set aside again");
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}

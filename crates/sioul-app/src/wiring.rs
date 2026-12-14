@@ -2236,7 +2236,6 @@ mod tests {
         assert_eq!(at("new-mail-told"), "reach", "a module's notice");
         assert_eq!(at("calls-screened"), "reach", "the screening of calls");
         assert_eq!(at("github-mail"), "sioul", "what a module keeps");
-        assert_eq!(at(sioul_core::pairs::PREPARATION_SET_ASIDE), "sioul", "its switch its own, still the module's");
         // A preset the engine runs, under its type; one that tells, with the notifications.
         let mut preset = row_of(&rule(("message", "arrives"), ("task", "make")), &names);
         preset.kind = "preset";
@@ -2271,9 +2270,8 @@ mod tests {
         let always = row("plan-fills-days");
         assert!(always.open.is_none() && always.mark.is_empty() && always.fixed && !always.switchable);
         assert_eq!(always.card_note, tr().text("rules-kept-always-card", None));
-        let own = row(sioul_core::pairs::PREPARATION_SET_ASIDE);
-        assert!(own.open.is_none() && own.mark.is_empty() && !own.fixed && own.switchable);
-        assert_eq!(own.card_note, tr().text("rules-kept-own-switch", None));
+        // B.4 and D.1, whose switch was their own here, are the engine's since phase 11: rows of presets.
+        assert!(!rows.iter().any(|r| [sioul_core::composed::BIGGER_TASK_CLOSES, sioul_core::pairs::PREPARATION_SET_ASIDE].contains(&r.preset.as_str())));
         // One with a door keeps its arrow and has a switch, greyed or not.
         let door = row("wait-over-told");
         assert!(door.open.is_some() && door.mark == "kept" && !door.fixed);

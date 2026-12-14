@@ -283,6 +283,76 @@ pub fn back_task_moved(act: &Act, u: &Undoing) -> Result<bool, String> {
     Ok(true)
 }
 
+// ---------------------------------------------------------------- what follows an appointment (phase 11)
+
+/// Every task of the lists this device has, as its writers read them.
+fn every_task(e: &Engine) -> Vec<Task> {
+    (e.all_lists)().iter().flat_map(|l| l.items().into_iter().filter_map(|p| crate::tasks::read(&p, l, &e.zone)).collect::<Vec<_>>()).collect()
+}
+
+/// The list ("account/id") whose folder holds `path`.
+fn list_of(e: &Engine, path: &std::path::Path) -> String {
+    (e.all_lists)().into_iter().find(|l| Some(l.dir.as_path()) == path.parent()).map(|l| format!("{}/{}", l.account, l.id)).unwrap_or_default()
+}
+
+/// What prepared an appointment over, set aside (preset D.1): its open
+/// steps that came before it, its task closed once none is left, by the
+/// pairing's own rules (`pairs::closing_where`, for this appointment alone),
+/// stamped with its end: the same bytes on every device and in an older
+/// Sioul's module. Its calendar or a step's list not read whole since its end
+/// (`moves::Pull`): it waits, tried again (`rules-refused-not-yet`). Each task
+/// written is an act `prepared`.
+pub fn run_set_aside_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-pair")?;
+    let uid = links::id_of(&item.address);
+    let tasks = every_task(e);
+    let events = crate::agenda::event_refs();
+    let (change, waiting) = crate::pairs::closing_where(&tasks, &events, i64::MIN, &e.now, crate::moves::Pull::default(), &|u, _| u == uid, &|_| false);
+    if change.written.is_empty() {
+        if waiting.contains(&uid) {
+            return Err("rules-refused-not-yet");
+        }
+        return Ok(vec![Doing { act: Act { act: "prepared".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() }]);
+    }
+    // Every file read before any is written: one that no longer reads leaves them all as they were.
+    let mut planned = Vec::new();
+    for (path, after) in change.written {
+        let before = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-task")?;
+        let task = crate::tasks::task_of_text(&before, &e.zone).ok_or("rules-refused-no-task")?;
+        planned.push((path, before, after, task));
+    }
+    let mut doings = Vec::new();
+    for (path, before, after, task) in planned {
+        if c.mode != Mode::Preview {
+            crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
+        }
+        let act = Act { act: "prepared".into(), result: links::task_uri(&task.uid), wrote: true, list: list_of(e, &path), digest: digest(after.as_bytes()), was: format!("{:?}", task.status), ..c.base.clone() };
+        doings.push(Doing { act, files: vec![FileChange { path, before: Some(before), after: Some(after) }], ..Doing::default() });
+    }
+    Ok(doings)
+}
+
+/// A preparation a rule set aside or closed, open again while it is as the
+/// rule left it: one set aside is brought back (`pairs::brought_back`, so that
+/// its appointment never sets it aside again), one closed opened again.
+pub fn back_prepared(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let uid = links::id_of(&act.result);
+    let Some(path) = engine::task_file(&uid, &act.list, u.find_list, u.all_lists) else { return Ok(true) };
+    let text = crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if digest(text.as_bytes()) != act.digest {
+        return Ok(false);
+    }
+    let zone = crate::zone::current();
+    let now = jiff::Timestamp::from_millisecond(u.now_ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH).to_zoned(zone.clone());
+    let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
+    let back = match task.status {
+        Status::Cancelled => crate::pairs::brought_back(&text, &now).ok_or("not set aside")?,
+        _ => crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?,
+    };
+    crate::vdir::write_item(&path, &back)?;
+    Ok(true)
+}
+
 // ---------------------------------------------------------------- appointments
 
 /// A calendar by "account/id".

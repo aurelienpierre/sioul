@@ -1045,8 +1045,11 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
         let mut moved = moved;
         // Its preset turned off on the Rules page: nothing set aside, closed nor given back.
-        let closing_from = closing_from.filter(|_| sioul_core::pairs::sets_aside(&load_config()));
-        let closed = closing_from.map(|from| sioul_core::pairs::closing_with(&desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
+        // From phase 11 the rules' engine does it for what ends after this device first ran it (preset
+        // `preparation-set-aside`, `wiring::kept::run_set_aside_preparation`); this module what began before.
+        let config = load_config();
+        let closing_from = closing_from.filter(|_| sioul_core::pairs::sets_aside(&config));
+        let closed = closing_from.map(|from| sioul_core::pairs::module_closing(&config, &desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
         if !closed.is_empty()
             && let Ok(files) = closed.write()
         {
