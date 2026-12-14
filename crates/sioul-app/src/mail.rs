@@ -3158,7 +3158,7 @@ mod tests {
         let blocked = sioul_core::config::config_dir().join(format!("{id}.txt"));
         std::fs::create_dir_all(blocked.parent().unwrap()).unwrap();
         std::fs::write(&blocked, "*@pest.example\n").unwrap();
-        let config: Config = toml::from_str(&format!("blocked_senders = \"{}\"\n[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n", blocked.display(), root.display())).unwrap();
+        let config: Config = toml::from_str(&format!("blocked_senders = '{}'\n[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", blocked.display(), root.display())).unwrap();
         let file = root.join("cur").join(format!("1777000001.U7-1.sioul{}2,S", maildir::INFO));
         std::fs::write(&file, "Authentication-Results: mx.example.org; dkim=pass header.d=pest.example header.s=s1 header.b=QUJD; dmarc=pass header.from=pest.example\r\nDKIM-Signature: v=1; d=pest.example; s=s1; h=from:to:list-unsubscribe:list-unsubscribe-post; bh=Zm9v; b=QUJDREVG\r\nMessage-ID: <1@pest.example>\r\nFrom: Pest <news@pest.example>\r\nTo: noa@home.example\r\nDate: Tue, 27 Oct 2026 09:00:00 +0100\r\nSubject: Issue\r\nList-Id: Pest <pest.example>\r\nList-Unsubscribe: <https://pest.example/u/1>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nThis week.\r\n").unwrap();
         let sources: Vec<sioul_core::config::Source> = config.mail_sources().into_iter().map(|mut s| {
@@ -3191,7 +3191,7 @@ mod tests {
         let id = format!("leave-{}", std::process::id());
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
-        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
+        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
         let account = config.accounts[0].clone();
         let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
@@ -3260,7 +3260,7 @@ mod tests {
         let id = format!("proven-{}", std::process::id());
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
-        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
+        let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
         let account = config.accounts[0].clone();
         let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Junk", Some("/"), Some(Role::Junk))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
@@ -3447,7 +3447,7 @@ mod tests {
         let id = format!("lines-{name}-{}", std::process::id());
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
-        let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", root.display())).unwrap();
+        let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@example.org\"\nhost = \"imap.example.org\"\nmaildir = '{}'\n", root.display())).unwrap();
         let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("[Gmail]/Sent Mail", Some("/"), Some(Role::Sent)), folder("[Gmail]/All Mail", Some("/"), Some(Role::All))];
         for f in &folders {
             for sub in ["tmp", "new", "cur"] {

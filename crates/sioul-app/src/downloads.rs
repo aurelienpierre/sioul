@@ -682,7 +682,7 @@ mod tests {
         }
     }
 
-    const WITH_NOTES: &str = "case_store = \"BASE/notes\"\n";
+    const WITH_NOTES: &str = "case_store = 'BASE/notes'\n";
 
     /// Each place does what the design's table says, a name already there
     /// numbered in the place's own way, never written over.
@@ -859,6 +859,8 @@ mod tests {
     /// The notice: about an opaque id, never the file's path; Open and Show
     /// in its folder in a system's folder, the folder alone for a program or
     /// a name without extension; the thing in Sioul for Notes, Papers, Letters.
+    /// Unix paths, so Unix only: a Windows path has a drive (`file_url`).
+    #[cfg(unix)]
     #[test]
     fn the_notice_opens_the_file_never_a_program() {
         let about = notice_address(Path::new("/stand-in/cache/downloads/1700000000000-12-3"));

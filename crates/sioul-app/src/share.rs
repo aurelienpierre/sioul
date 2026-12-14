@@ -4858,7 +4858,7 @@ mod tests {
         let held = share::Withheld { store: "files/notes/".into(), count: 23, first: went, last: went + 60_000, leaves: went + 60_000 + 14 * day_ms, folders: vec!["archive/2026".into(), String::new()], bytes: 2_400_000 };
         let root = Path::new("/srv/notes");
         let shown = withheld_words(held.clone(), Some(root));
-        assert!(shown.text.contains("23") && shown.text.contains("/srv/notes/archive/2026") && shown.text.contains(&day(went)), "{}", shown.text);
+        assert!(shown.text.contains("23") && shown.text.contains(&root.join("archive/2026").display().to_string()) && shown.text.contains(&day(went)), "{}", shown.text);
         assert!(shown.leaves.contains(&day(went + 60_000 + 14 * day_ms)) && shown.leaves.contains("14"), "{}", shown.leaves);
         assert_eq!(shown.key, format!("porch-withheld-said:files/notes/:{}", went + 60_000));
         let spread = withheld_words(share::Withheld { first: went - 2 * day_ms, ..held.clone() }, None);

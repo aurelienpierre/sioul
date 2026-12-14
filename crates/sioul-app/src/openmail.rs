@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn the_opener_finds_here_then_asks_the_servers() {
         let (config, account, root) = stand_in("answers");
-        let archived = root.join(".Archive/cur/1777000000.U7-3.sioul:2,S");
+        let archived = root.join(".Archive").join("cur").join(format!("1777000000.U7-3.sioul{}2,S", sioul_core::maildir::INFO));
         std::fs::write(&archived, message(Some("archived@example.org"), "Ana <ana@example.org>", "The plans")).unwrap();
         let server_text = root.join("server-copy.eml");
         std::fs::write(&server_text, message(Some("away@example.org"), "Ben <ben@example.org>", "Kept on the server")).unwrap();
@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(on_its_way.state, "on-its-way", "{on_its_way:?}");
         assert!(on_its_way.said.contains(&tr().text("folder-archive", None)) && on_its_way.said.contains(account.address.as_deref().unwrap()), "{}", on_its_way.said);
         assert_eq!(stand.asked.borrow().len(), asked, "no server asked while it is on its way");
-        let arrived = root.join(".Archive/cur/1777000000.U7-5.sioul:2,S");
+        let arrived = root.join(".Archive").join("cur").join(format!("1777000000.U7-5.sioul{}2,S", sioul_core::maildir::INFO));
         std::fs::write(&arrived, message(Some(moving.trim_start_matches("mid:")), "Ana <ana@example.org>", "Moved")).unwrap();
         assert_eq!(find_in(&config, &ask(&moving), &stand, &asking).file, arrived.display().to_string());
         let _ = sioul_core::mailmoved::forget(&[moving]);
@@ -278,8 +278,8 @@ mod tests {
     fn an_event_s_invitation_opens_by_its_uid() {
         let (config, account, root) = stand_in("invitation");
         let invite = |id: &str, from: &str| format!("Message-ID: <{id}>\r\nFrom: {from}\r\nTo: me@example.org\r\nDate: Mon, 2 Nov 2026 09:00:00 +0100\r\nSubject: Invitation: Review\r\nContent-Type: text/calendar; method=REQUEST; charset=utf-8\r\n\r\nBEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:open-event-1\r\nDTSTART:20261110T090000Z\r\nSUMMARY:Review\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
-        let forwarded = root.join("cur/1777000001.U7-1.sioul:2,S");
-        let organizer = root.join("cur/1777000002.U7-2.sioul:2,S");
+        let forwarded = root.join("cur").join(format!("1777000001.U7-1.sioul{}2,S", sioul_core::maildir::INFO));
+        let organizer = root.join("cur").join(format!("1777000002.U7-2.sioul{}2,S", sioul_core::maildir::INFO));
         std::fs::write(&forwarded, invite("forwarded@example.org", "Cat <cat@example.org>")).unwrap();
         std::fs::write(&organizer, invite("organizer@example.org", "Ana <ana@example.org>")).unwrap();
         let none = Stand::default();
