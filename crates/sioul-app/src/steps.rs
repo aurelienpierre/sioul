@@ -394,6 +394,23 @@ fn fetches_for_codes(attention: &sioul_core::attention::Attention, now: &sioul_c
     in_use && attention.level(Row::Own(Kind::Codes), now) == Level::Now
 }
 
+/// Whether a code a round fetches now is told now (`fetches_for_codes`, as
+/// this process reads the moment and the phone's use): with the phone in
+/// hand, codes at once now. Put away, never, whatever the hour: the Codes
+/// row pierces do-not-disturb at every hour, and the rounds come every
+/// quarter of an hour by day and every hour at night whatever reaches you
+/// (B79), so a code someone else asked for, or a forged one, would wake you
+/// at night (the review of phone-sorts, B1). It waits on the Porch.
+fn codes_now(config: &Config) -> bool {
+    let now = sioul_core::zone::now();
+    codes_in(config, &crate::hours::mode_at(&now), &now, phone_in_use())
+}
+
+/// `codes_now` in `mode` at `now`, the phone in use or not.
+fn codes_in(config: &Config, mode: &sioul_core::quiet::Mode, now: &jiff::Zoned, in_use: bool) -> bool {
+    fetches_for_codes(&sioul_core::attention::Attention::of(config), &crate::hours::attention_at(mode, now), in_use)
+}
+
 /// Whether a code may be on its way, so that mail is fetched every two
 /// minutes and the steps follow (`CODE_MAIL_EVERY`; the owner's yes of 26
 /// November 2026 to the codes' choice 10, "a faster fetch while a code is
@@ -456,15 +473,18 @@ const EXCHANGE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(60)
 /// device told, which that exchange brings, is never told again here
 /// (review of phase 2, M3); then what waited and may come now ("The Porch
 /// opens"), and a few hundred messages more read for money, so that From
-/// mail opens on what is found.
-fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
+/// mail opens on what is found. `codes`: a code fetched now is told
+/// (`codes_now`: the phone in hand, codes at once now); else it waits on
+/// the Porch, as a round at night or in a pause comes with the phone put
+/// away (the review of phone-sorts, B1).
+fn mail_round(exchanged: std::sync::mpsc::Receiver<()>, codes: bool) {
     crate::mailnote::hold();
     // The accounts fetched beside the exchange; what follows a fetch (your rules first)
     // waits for the exchange, which brings what other devices did and undid (`Exchanged`).
     let done = std::sync::Arc::new(Exchanged::default());
     let fetching = {
         let done = std::sync::Arc::clone(&done);
-        crate::spawn_named("steps", move || fetch_mail(&load_config(), &done))
+        crate::spawn_named("steps", move || fetch_mail(&load_config(), &done, codes))
     };
     let _ = exchanged.recv_timeout(EXCHANGE_AT_MOST);
     done.say();
@@ -539,7 +559,7 @@ impl Exchanged {
 /// and the step's exchange done (`mail_round`, `mailnote::close_now`), and to
 /// the home screen's card when any came (`homecard::mail_came`); whether
 /// your rules' pass wrote this phone's page of the logbook of claims.
-fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
+fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
     let any = std::sync::atomic::AtomicBool::new(false);
     let written = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|scope| {
@@ -556,8 +576,11 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                 match fetched {
                     Ok(report) => {
                         let mut came = !report.new.is_empty();
-                        // A code among it: its notice at once, as the window's fetch tells it (`backend::notify_codes`).
-                        if !report.first && !report.new.is_empty() {
+                        // A code among it: its notice at once, as the window's fetch tells it
+                        // (`backend::notify_codes`), only with the phone in hand (`codes`): a
+                        // round at night or in a pause, the phone put away, never wakes you for a
+                        // code someone else asked for, or a forged one; it waits on the Porch.
+                        if codes && !report.first && !report.new.is_empty() {
                             crate::backend::notify_codes(&report.new);
                         }
                         // Its ties to projects, the tasks routes make of it, your rules, as the
@@ -775,11 +798,13 @@ fn step(reason: &str) -> serde_json::Value {
     let (exchanged_said, exchanged) = std::sync::mpsc::channel::<()>();
     let every = mail_every(asleep, tells, sioul_sync::filters::owes());
     let opens = tells_mail && !TOLD.load(Ordering::Relaxed);
+    // A code this round fetches is told only with the phone in hand (B1 of the review).
+    let codes = codes_now(&config);
     let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), every, opens) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
         TOLD.store(tells_mail, Ordering::Relaxed);
-        crate::spawn_named("steps", move || mail_round(exchanged))
+        crate::spawn_named("steps", move || mail_round(exchanged, codes))
     });
     // 6, begun now beside the mail: your availabilities' calendars, a token
     // check each, a pull and a rewrite only when one changed, at most every
@@ -827,7 +852,8 @@ fn step(reason: &str) -> serde_json::Value {
             TOLD.store(tells_mail, Ordering::Relaxed);
             let (done, said) = std::sync::mpsc::channel::<()>();
             drop(done);
-            mail = Some(crate::spawn_named("steps", move || mail_round(said)));
+            let codes = codes_now(&config);
+            mail = Some(crate::spawn_named("steps", move || mail_round(said, codes)));
         }
     }
     // Whether anything came or went, for the next step's spacing (`spaced`).
@@ -1682,6 +1708,33 @@ mod tests {
         let (ledger, drafts) = (round.find("background_step(").unwrap(), round.find("fetch::drafts(").unwrap());
         assert!(told < ledger && ledger < drafts && DRAFTS_AT_MOST <= std::time::Duration::from_secs(30));
         assert!(held < fetched && fetched < waited && waited < told, "{round}");
+    }
+
+    /// A code fetched by a round at night, in a pause or in the evening with
+    /// the phone put away waits on the Porch: the rounds come whatever
+    /// reaches you, and the Codes row pierces do-not-disturb, so telling it
+    /// would wake you for a code someone else asked for, or a forged one
+    /// (the review of phone-sorts, B1). The phone in hand: told at once, at
+    /// night too. And the round's code notice is gated by it (`fetch_mail`).
+    #[test]
+    fn a_code_fetched_at_night_waits_unless_the_phone_is_in_hand() {
+        sioul_core::config::stand_ins_only();
+        let _files = TELLABLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let config: Config = toml::from_str("[reminders]\nmail = true\n[[account]]\nid = \"a\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n").unwrap();
+        let week = sioul_core::areas::Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let mode = |time: sioul_core::areas::Time, reason: sioul_core::quiet::Reason| sioul_core::quiet::Mode { quiet: true, time, week, reason, until: None, back: None, label: String::new(), here: sioul_core::areas::Here::default() };
+        let now = jiff::Zoned::now();
+        use sioul_core::areas::Time;
+        use sioul_core::quiet::Reason;
+        for (time, reason) in [(Time::Sleep, Reason::Sleep), (Time::Sleep, Reason::Nap), (Time::Sleep, Reason::Paused), (Time::Leisure, Reason::Evening), (Time::Work, Reason::Working)] {
+            let at = mode(time, reason);
+            assert!(!codes_in(&config, &at, &now, false), "{:?}, the phone put away: the code waits on the Porch", at.reason);
+            assert!(codes_in(&config, &at, &now, true), "{:?}, the phone in hand: told at once", at.reason);
+        }
+        // The round tells codes only through that gate.
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/steps.rs")).unwrap();
+        let fetch = source.split("fn fetch_mail(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(fetch.contains("if codes && !report.first && !report.new.is_empty() {"), "a code told only with the phone in hand");
     }
 
     /// Who writes the Always through list in these tests, one at a time.
