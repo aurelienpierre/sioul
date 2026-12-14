@@ -1342,7 +1342,7 @@ fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task], lists_of
 fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String], lists_off: &BTreeSet<String>) -> (WorkState, Vec<String>) {
     let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
     let view = Filter { project: state.project.clone(), lists_off: lists_off.clone(), ..Filter::default() };
-    let dropped = state.filter.drop_vanished(tasks, kinds, |t| view.in_view(t));
+    let dropped = state.filter.drop_vanished(tasks, kinds, |t| view.shown_for_categories(t));
     if !dropped.is_empty() {
         state.save();
     }

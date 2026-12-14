@@ -123,18 +123,18 @@ impl Filter {
     /// unticked. The kind, the person and the category chosen never narrow
     /// it; the hours neither, when the page gives the lists left out by the
     /// person's word alone (`categories_offered`).
-    pub fn in_view(&self, task: &Task) -> bool {
+    pub fn shown_for_categories(&self, task: &Task) -> bool {
         (self.project.is_empty() || task.projects.iter().any(|p| p == &self.project)) && !self.lists_off.contains(&task.list_id)
     }
 
     /// The categories the filter offers: those of the open tasks in view
-    /// (`in_view`), the most used first, each as first written.
+    /// (`shown_for_categories`), the most used first, each as first written.
     pub fn categories_offered(&self, tasks: &[Task]) -> Vec<String> {
-        categories_of(tasks.iter().filter(|t| self.in_view(t)))
+        categories_of(tasks.iter().filter(|t| self.shown_for_categories(t)))
     }
 
     /// Drops the kept choices that no longer match anything: a category no
-    /// task in view carries any more (`in_view`, as the page shows them:
+    /// task in view carries any more (`shown_for_categories`, as the page shows them:
     /// a category taken off every task, or one whose tasks left the view
     /// when a list was unticked or another project chosen, decided 14
     /// December 2026), a kind no longer offered (`kinds`, by id), someone
@@ -144,12 +144,12 @@ impl Filter {
     /// filter was on (12 December 2026); a kept assignee taken off every
     /// task would do the same. With no task read yet nothing is dropped: an
     /// empty read says nothing about what exists.
-    pub fn drop_vanished(&mut self, tasks: &[Task], kinds: &[String], in_view: impl Fn(&Task) -> bool) -> Vec<String> {
+    pub fn drop_vanished(&mut self, tasks: &[Task], kinds: &[String], shown: impl Fn(&Task) -> bool) -> Vec<String> {
         let mut dropped = Vec::new();
         if tasks.is_empty() {
             return dropped;
         }
-        if !self.category.is_empty() && !tasks.iter().filter(|&t| in_view(t)).any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
+        if !self.category.is_empty() && !tasks.iter().filter(|&t| shown(t)).any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
             dropped.push(std::mem::take(&mut self.category));
         }
         if !self.kind.is_empty() && !kinds.iter().any(|k| k == &self.kind) && !tasks.iter().any(|t| t.kind == self.kind) {
@@ -1508,7 +1508,7 @@ mod tests {
         assert_eq!(house.categories_offered(&tasks), ["Garden"], "one project: its tasks' categories alone");
         let narrowed = Filter { kind: "write".into(), category: "Studio".into(), assignee: "sam@example.org".into(), ..unticked.clone() };
         assert_eq!(narrowed.categories_offered(&tasks), unticked.categories_offered(&tasks), "the kind, the person and the category chosen never narrow the choices");
-        assert!(unticked.in_view(&tasks[0]) && !unticked.in_view(&tasks[2]) && house.in_view(&tasks[0]) && !house.in_view(&tasks[1]));
+        assert!(unticked.shown_for_categories(&tasks[0]) && !unticked.shown_for_categories(&tasks[2]) && house.shown_for_categories(&tasks[0]) && !house.shown_for_categories(&tasks[1]));
     }
 
     /// A kept category whose tasks leave the view (decided 14 December 2026): dropped and
@@ -1520,12 +1520,12 @@ mod tests {
         let kinds = vec!["call".to_string()];
         let view = Filter { lists_off: BTreeSet::from(["dav/shared".to_string()]), ..Filter::default() };
         let mut kept = Filter { category: "studio".into(), ..Filter::default() };
-        assert_eq!(kept.drop_vanished(&tasks, &kinds, |t| view.in_view(t)), vec!["studio".to_string()], "its list unticked: dropped, said once");
+        assert_eq!(kept.drop_vanished(&tasks, &kinds, |t| view.shown_for_categories(t)), vec!["studio".to_string()], "its list unticked: dropped, said once");
         assert!(kept.category.is_empty());
         let mut alive = Filter { category: "garden".into(), ..Filter::default() };
-        assert!(alive.drop_vanished(&tasks, &kinds, |t| view.in_view(t)).is_empty() && alive.category == "garden", "still on a task in view: kept");
+        assert!(alive.drop_vanished(&tasks, &kinds, |t| view.shown_for_categories(t)).is_empty() && alive.category == "garden", "still on a task in view: kept");
         let other_project = Filter { project: "elsewhere".into(), ..Filter::default() };
-        assert_eq!(alive.drop_vanished(&tasks, &kinds, |t| other_project.in_view(t)), vec!["garden".to_string()], "another project chosen, with none of its tasks: dropped");
+        assert_eq!(alive.drop_vanished(&tasks, &kinds, |t| other_project.shown_for_categories(t)), vec!["garden".to_string()], "another project chosen, with none of its tasks: dropped");
     }
 
     /// Now and the task's panel follow the office's card (`opening`): the phone's hours for a
