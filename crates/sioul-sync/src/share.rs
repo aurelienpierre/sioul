@@ -4010,6 +4010,18 @@ struct Memory {
     /// next exchange, as `switch` does for format 2.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     part_switch: BTreeSet<String>,
+    /// The whole lists this device had the last word on when it took a part's
+    /// later format (the settings' topics and availabilities in format 2), by
+    /// their entry: the list's value and clock. Its full rounds restate each,
+    /// in the format before, for `TOMBSTONE_DAYS` after its clock
+    /// (`restatement`, `append`): a store joining later with no floor reads
+    /// what the list held, and takes out what it lacks that it knew only
+    /// before the list (`translate`), whatever old rounds are gone, including
+    /// a topic taken out under a Sioul that noted no lists (0.5.2). The review
+    /// of format 3, fifth pass, F7. An older Sioul reads a memory with it and
+    /// writes it back without it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    restated_wholes: BTreeMap<String, (String, u64)>,
     /// Each format-1 entry format 2 renamed: what format 1 last said under it
     /// here, by a hash of its name (`Floor`, `floor_key`): read again, format
     /// 1 at or below it is passed over (`translate`).
@@ -6527,7 +6539,7 @@ fn without_id(text: &str) -> String {
 /// holding none of them would give (a session whose own id was kept here,
 /// its value carrying none): sent again from here in format 2, so that every
 /// device, one joining later too, holds it under one name.
-fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, String, u32)>, memory: &mut Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, modern: &BTreeSet<String>) -> (Vec<(String, Option<String>, u64, String)>, Vec<(String, String)>) {
+fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, String, u32)>, memory: &mut Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, modern: &BTreeSet<String>, joined: &BTreeMap<String, (String, u64)>) -> (Vec<(String, Option<String>, u64, String)>, Vec<(String, String)>) {
     let mut versions: BTreeMap<String, Vec<(Option<String>, u64, String)>> = BTreeMap::new();
     let mut out = Vec::new();
     let mut again = Vec::new();
@@ -6619,6 +6631,9 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
                 versions.entry(format!("{file}#{list}{SEP}{MARK}{name}")).or_default().push((value, *c, w.clone()));
             }
             Renamed::Whole(keyed) => {
+                // This file's elements of this list, as it holds them now (a store joining, below).
+                let in_file: Vec<String> = elements.iter().filter(|(before, _, _)| before == entry).map(|(_, after, _)| element_name(after).to_string()).collect();
+                let file_path = path.clone();
                 let path: Vec<String> = entry.split(SEP).map(str::to_string).collect();
                 let prefix = format!("{file}#{}{SEP}{MARK}", list_name(keyed, &path));
                 let elements: Vec<toml::Value> = value
@@ -6651,6 +6666,24 @@ fn translate(stores: &[Store], older: &BTreeMap<String, (Option<String>, u64, St
                     for (gone, at) in memory.lists.get(key).map(WholeList::removed).unwrap_or_default() {
                         if !listed.contains(&gone) {
                             versions.entry(format!("{prefix}{gone}")).or_default().push((None, at, w.clone()));
+                        }
+                    }
+                    // And the elements of its file this list lacks that this device knew
+                    // only before the list (`WholeList::held_at`, or the list's own entry
+                    // dropped at the join when the file holds that list unchanged), at the
+                    // list's clock: a list restated after another device's switch
+                    // (`Memory::restated_wholes`) says what was taken out before, a topic
+                    // deleted under a Sioul that noted no lists (0.5.2) too. An element this
+                    // device made since is not known before the list, and stays (the review
+                    // of format 3, fifth pass, F7).
+                    let unchanged_at = joined
+                        .get(key)
+                        .filter(|(h, _)| toml_entries(&crate::files::read_to_string(&file_path).unwrap_or_default(), rules).ok().and_then(|all| all.into_iter().find(|(e, _)| e == entry)).is_some_and(|(_, v)| hash(&v) == *h))
+                        .map(|(_, at)| *at);
+                    for name in in_file.iter().filter(|name| !listed.contains(*name)) {
+                        let known = memory.lists.get(key).and_then(|list| list.held_at.get(name).copied()).or(unchanged_at);
+                        if known.is_some_and(|at| at < *c) {
+                            versions.entry(format!("{prefix}{name}")).or_default().push((None, *c, w.clone()));
                         }
                     }
                 }
@@ -6810,6 +6843,22 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
         for (name, before, after, _) in &done {
             for (key, list) in memory.lists.iter().filter(|(key, _)| file_of(key) == name.as_str() && matches!(renamed(before, after, entry_of(key)), Renamed::Whole(_))) {
                 taken_out.extend(list.removed().into_iter().map(|(element, at)| (format!("{key}{SEP}{MARK}{element}"), at)));
+            }
+        }
+        // The whole lists this device had the last word on, as the file holds them:
+        // restated in the format before after the switch (`Memory::restated_wholes`).
+        for (name, path, _, before, after) in &files {
+            let Ok(text) = crate::files::read_to_string(path) else { continue };
+            let Ok(then) = toml_entries(&text, before) else { continue };
+            for (entry, value) in then {
+                let key = format!("{name}#{entry}");
+                if !matches!(renamed(before, after, &entry), Renamed::Whole(_)) {
+                    continue;
+                }
+                if let Some(known) = memory.entries.get(&key).filter(|known| known.w == sharing.computer && known.h == hash(&value)) {
+                    let c = known.c;
+                    memory.restated_wholes.insert(key, (value, c));
+                }
             }
         }
     }
@@ -7704,6 +7753,9 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // every store it moved was read at its new place (`Store::was`).
     let relocated = stores.iter().filter_map(|s| s.was.as_ref().map(|(_, _, since)| (*since, reads(s)))).filter(|(since, _)| *since > memory.relocated).collect::<Vec<_>>();
     let joins_store = |key: &str| locate(stores, file_of(key)).is_some_and(|(store, _)| joining.contains(&store.name));
+    // Of a store joining, its whole lists' entries of a format before (its part
+    // off at the switch): what dates its file's elements here (`translate`).
+    let joined_wholes: BTreeMap<String, (String, u64)> = memory.entries.iter().filter(|(key, known)| joins_store(key) && !known.h.is_empty() && stale_whole(stores, key)).map(|(key, known)| (key.clone(), (known.h.clone(), known.c))).collect();
     if !joining.is_empty() {
         memory.entries.retain(|key, _| !joins_store(key));
         memory.read.clear();
@@ -8488,7 +8540,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if !older_format.is_empty() {
         // The writers whose sealed entry says they read format 2 (`translate`).
         let modern: BTreeSet<String> = memory.seen.values().filter(|e| e.format >= 2).map(|e| e.id.clone()).collect();
-        let (translated, named_here) = translate(originals, &older_format, &mut memory, &winners, &modern);
+        let (translated, named_here) = translate(originals, &older_format, &mut memory, &winners, &modern, &joined_wholes);
         again = named_here;
         for (key, value, c, w) in translated {
             if newer(c, &w, memory.entries.get(&key).map(|k| (k.c, k.w.as_str()))) && newer(c, &w, winners.get(&key).map(|(_, c, w)| (*c, w.as_str()))) {
@@ -10482,6 +10534,8 @@ fn append(sharing: &Sharing, memory: &mut Memory, changes: &[(String, Option<Str
             // Its part's format (`written_format`); a take-out of a folder that never travels says so (`NEVER_TAKE_OUT`).
             let f = match known_part(file_of(key)) {
                 Some("notes") if value.is_none() && memory.never_takes.contains(key) => NEVER_TAKE_OUT,
+                // A whole list restated after its part's switch: in the format that sends it whole.
+                Some(part) if memory.restated_wholes.contains_key(key) => named_at(memory, part).saturating_sub(1).max(1),
                 Some(part) => written_format(part, memory),
                 None => 1,
             };
@@ -10614,7 +10668,7 @@ fn last_of(path: &Path) -> Option<(u64, u64)> {
 /// being full (review of 10 October 2026, S2-B).
 fn restatement(sharing: &Sharing, memory: &Memory, stores: &[Store], found: &Found) -> (Vec<(String, Option<String>, u64, String)>, usize) {
     let mut omitted = 0usize;
-    let ours = memory
+    let mut ours: Vec<(String, Option<String>, u64, String)> = memory
         .entries
         .iter()
         .filter(|(_, known)| known.w == sharing.computer)
@@ -10646,6 +10700,9 @@ fn restatement(sharing: &Sharing, memory: &Memory, stores: &[Store], found: &Fou
             }
         })
         .collect();
+    // The whole lists this device had the last word on at a part's switch, in
+    // the format before, until they age out (`Memory::restated_wholes`).
+    ours.extend(memory.restated_wholes.iter().filter(|(key, _)| locate(stores, file_of(key)).is_some()).map(|(key, (value, c))| (key.clone(), Some(value.clone()), *c, String::new())));
     (ours, omitted)
 }
 
@@ -10665,6 +10722,7 @@ fn new_round(sharing: &Sharing, memory: &mut Memory, stores: &[Store], found: &F
     let before = |days: i64| ((now_ms - days * 86_400_000).max(0) as u64) << 16;
     let (oldest, aged) = (before(TOMBSTONE_DAYS), before(AGED_TOMBSTONE_DAYS));
     memory.entries.retain(|key, known| !known.h.is_empty() || known.c >= if ages_out(key) { aged } else { oldest });
+    memory.restated_wholes.retain(|_, (_, c)| *c >= oldest);
     let (ours, omitted) = restatement(sharing, memory, stores, found);
     let mut problems = Vec::new();
     for (key, value, _, _) in ours.iter().filter(|_| sharing.files && !hurried()) {

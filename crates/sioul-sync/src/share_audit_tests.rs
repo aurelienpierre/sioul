@@ -1848,3 +1848,64 @@ fn a_topic_made_again_on_a_device_not_switched_yet_stays_on_every_device() {
         }
     }
 }
+
+/// A topic deleted under 0.5.2 (which notes no lists), on a phone, while a
+/// computer's settings sharing is off; both updated, the settings switch to
+/// format 3, full rounds restate all and the old rounds are gone; the
+/// computer's settings switched on again. The device that had the last word
+/// on the whole list restates it, in format 2, after its switch, so the
+/// computer reads what the list held and takes the topic out there, never
+/// sending it back (the review of format 3, fifth pass, F7).
+#[test]
+fn a_topic_deleted_under_0_5_2_never_comes_back_from_a_store_joining_after_the_switch() {
+    let mut g = Group::new("format-3-deleted-before", &[false, false, false]);
+    let taxes = add_topic(g.c(0), "Taxes");
+    let bank = add_topic(g.c(0), "Bank");
+    g.round();
+    g.round();
+    assert!((0..3).all(|i| topics(g.c(i)) == ids(&[bank.as_str(), taxes.as_str()])));
+    // The third device's settings off; each device as this Sioul (`newer`) or as 0.5.2.
+    let go = |g: &mut Group, newer: bool, off: bool| {
+        for i in 0..3 {
+            let c = g.c(i);
+            if i == 2 && off {
+                let mut stores = stores(&Config::default(), &c.roots);
+                stores.retain(|s| s.part != "settings");
+                says_formats(c, &g.folder, &g.key, ANSWERS_SHARED, if newer { SETTINGS_FORMAT } else { 0 });
+                super::tests::SETTINGS_BEFORE_3.with(|before| before.set(!newer));
+                let done = exchange(&Sharing { folder: &g.folder, computer: &c.id, key: &g.key, memory: &c.memory, files: true, hurry: None }, &stores, g.now);
+                super::tests::SETTINGS_BEFORE_3.with(|before| before.set(false));
+                done.unwrap();
+            } else {
+                exchange_as(c, &g.folder, &g.key, g.now, newer);
+            }
+            g.now += MINUTE;
+        }
+    };
+    go(&mut g, false, true);
+    // Deleted under 0.5.2, on the first device.
+    sioul_core::topics::remove(&g.c(0).path("config/config.toml"), &taxes).unwrap();
+    go(&mut g, false, true);
+    go(&mut g, false, true);
+    assert!(topics(g.c(1)) == ids(&[bank.as_str()]) && topics(g.c(2)).contains(&taxes));
+    // Every device updated: the first two take format 3, the third's settings still off.
+    for i in 0..3 {
+        g.devices[i].1 = true;
+    }
+    for _ in 0..8 {
+        go(&mut g, true, true);
+        if settings_named(g.c(0)) == SETTINGS_FORMAT && settings_named(g.c(1)) == SETTINGS_FORMAT {
+            break;
+        }
+    }
+    assert_eq!((settings_named(g.c(0)), settings_named(g.c(1))), (SETTINGS_FORMAT, SETTINGS_FORMAT));
+    // Full rounds, then every round before them gone.
+    full_rounds_then_prune(&mut g, true);
+    // Its settings on again.
+    for _ in 0..3 {
+        exchange_three(&mut g, false);
+    }
+    for i in 0..3 {
+        assert_eq!(topics(g.c(i)), ids(&[bank.as_str()]), "device {i}: the topic deleted under 0.5.2 stays deleted: {}", g.c(i).read("config/config.toml"));
+    }
+}
