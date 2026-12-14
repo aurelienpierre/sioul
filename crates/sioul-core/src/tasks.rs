@@ -350,6 +350,11 @@ pub fn concept_line(uri: &str) -> String {
 /// A task that can only be done while offices are open (a call to an office, a counter).
 pub const OFFICE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/office-hours";
 
+/// A task that is not negotiable (docs/tasks.md, "Not negotiable"): the plan
+/// keeps it, and its steps in their order, on its date asked and before its
+/// hour, whatever the room, the budgets, the day's weather or the heavy count.
+pub const NON_NEGOTIABLE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/plan/non-negotiable";
+
 /// Whether a word can name a kind: lowercase letters, digits and hyphens, as
 /// Sioul's own kinds and those you add ("errand", "rendez-vous").
 pub fn is_kind_id(kind: &str) -> bool {
@@ -397,6 +402,10 @@ pub struct Task {
     pub kind: String,
     /// Only while offices are open: proposed then, planned on their days.
     pub office_hours: bool,
+    /// Not negotiable (`NON_NEGOTIABLE_CONCEPT`): kept, with its steps in
+    /// their order, on its date asked and before its hour, whatever the day
+    /// holds (`plan`, docs/tasks.md, "Not negotiable").
+    pub non_negotiable: bool,
     /// Its office's own opening hours (`X-SIOUL-OFFICE-HOURS`), as
     /// `window::parse_ranges` reads them: "mo-fr 09:00-12:00, 14:00-17:00";
     /// "" for offices' usual hours.
@@ -900,6 +909,9 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 if value.trim() == OFFICE_CONCEPT {
                     task.office_hours = true;
                 }
+                if value.trim() == NON_NEGOTIABLE_CONCEPT {
+                    task.non_negotiable = true;
+                }
             }
             "RELATED-TO" => task.relations.push(relation_of(line)),
             crate::holders::TAKEN_BY => {
@@ -1048,6 +1060,10 @@ pub struct TaskEdit {
     /// Only while offices are open: proposed then, planned on their days.
     #[serde(default)]
     pub office_hours: bool,
+    /// Not negotiable: the plan keeps it, and its steps in their order, on its
+    /// date asked and before its hour, whatever the day holds.
+    #[serde(default)]
+    pub non_negotiable: bool,
     /// Its office's opening hours: "mo-fr 09:00-17:00"; "" for the usual.
     #[serde(default)]
     pub office_times: String,
@@ -1182,6 +1198,7 @@ impl TaskEdit {
             categories: task.categories.clone(),
             kind: task.kind.clone(),
             office_hours: task.office_hours,
+            non_negotiable: task.non_negotiable,
             office_times: task.office_times.clone(),
             area: task.area.clone(),
             billable: task.billable,
@@ -1499,6 +1516,7 @@ struct Changed {
     categories: bool,
     kind: bool,
     office: bool,
+    non_negotiable: bool,
     office_times: bool,
     area: bool,
     billable: bool,
@@ -1526,6 +1544,7 @@ impl Changed {
             categories: old.categories != new.categories,
             kind: old.kind != new.kind,
             office: old.office_hours != new.office_hours,
+            non_negotiable: old.non_negotiable != new.non_negotiable,
             office_times: old.office_times != new.office_times || old.office_hours != new.office_hours,
             area: old.area != new.area,
             billable: old.billable != new.billable,
@@ -1540,7 +1559,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, supplies: true, errand: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, supplies: true, errand: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -1603,6 +1622,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.office && edit.office_hours {
         out.push(concept_line(OFFICE_CONCEPT));
+    }
+    if changed.non_negotiable && edit.non_negotiable {
+        out.push(concept_line(NON_NEGOTIABLE_CONCEPT));
     }
     if changed.office_times && edit.office_hours && !edit.office_times.is_empty() {
         out.push(format!("X-SIOUL-OFFICE-HOURS:{}", lines::escape(&edit.office_times)));
@@ -1786,10 +1808,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 edit.assigned_to.iter().any(|a| a.same(&written))
             },
             "REFID" => edit.projects.contains(&lines::unescape(lines::value(line).trim())),
-            // Only Sioul's own concepts, the kind and the office hours, are written again; others stay.
+            // Only Sioul's own concepts, the kind, the office hours and the mark "not negotiable", are written again; others stay.
             "CONCEPT" => {
                 let value = lines::value(line);
-                !((changed.kind && kind_of_concept(value).is_some()) || (changed.office && value.trim() == OFFICE_CONCEPT))
+                !((changed.kind && kind_of_concept(value).is_some()) || (changed.office && value.trim() == OFFICE_CONCEPT) || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT))
             }
             other => !changed.rewrites(other),
         }
@@ -2042,6 +2064,39 @@ mod tests {
         // A task the person tags "health" is never marked.
         let own = new_task(&TaskEdit { title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], ..TaskEdit::default() }, "own-1", &zone, &now).unwrap();
         assert!(!own.contains("X-SIOUL-ERRAND") && !crate::health::is_errand(&task_of_text(&own, &zone).unwrap(), &lost), "{own}");
+    }
+
+    /// Not negotiable (docs/tasks.md, "Not negotiable"): a concept line of its
+    /// own, written when set, read back, kept when another field changes, taken
+    /// off without touching the kind, "needs an open office" or another
+    /// program's concept; an older Sioul's writer, which knows only its own
+    /// concepts, keeps it (its rule: only the kind and the office are rewritten).
+    #[test]
+    fn not_negotiable_is_a_concept_of_its_own() {
+        let zone = TimeZone::UTC;
+        let now = Zoned::now();
+        let edit = TaskEdit { title: "Before leaving".into(), due: "2026-10-05T08:10".into(), kind: "errand".into(), office_hours: true, non_negotiable: true, ..TaskEdit::default() };
+        let made = new_task(&edit, "n", &zone, &now).unwrap();
+        assert!(lines::unfold(&made).iter().any(|l| l == "X-SIOUL-CONCEPT;VALUE=URI:tag:aurelienpierre.com,2026:sioul/plan/non-negotiable"), "{made}");
+        let other = made.replace("END:VTODO", "CONCEPT:https://example.org/concepts/school\r\nEND:VTODO");
+        let task = task_of_text(&other, &zone).unwrap();
+        assert!(task.non_negotiable && task.office_hours && task.kind == "errand", "{task:?}");
+        assert!(TaskEdit::of(&task).non_negotiable);
+        // Another field changed: the mark stays, once.
+        let retitled = apply(&other, &TaskEdit { title: "Before leaving home".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(lines::unfold(&retitled).iter().filter(|l| l.ends_with(NON_NEGOTIABLE_CONCEPT)).count(), 1, "{retitled}");
+        // Taken off: its line alone goes.
+        let task = task_of_text(&retitled, &zone).unwrap();
+        let off = apply(&retitled, &TaskEdit { non_negotiable: false, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        let read = task_of_text(&off, &zone).unwrap();
+        assert!(!read.non_negotiable && read.office_hours && read.kind == "errand", "{off}");
+        assert!(lines::unfold(&off).iter().any(|l| l == "CONCEPT:https://example.org/concepts/school"), "another program's concept stays: {off}");
+        // The office taken off: the mark stays.
+        let on = apply(&off, &TaskEdit { non_negotiable: true, ..TaskEdit::of(&read) }, &zone, &now).unwrap();
+        let read = task_of_text(&on, &zone).unwrap();
+        let no_office = apply(&on, &TaskEdit { office_hours: false, ..TaskEdit::of(&read) }, &zone, &now).unwrap();
+        let read = task_of_text(&no_office, &zone).unwrap();
+        assert!(read.non_negotiable && !read.office_hours, "{no_office}");
     }
 
     #[test]
