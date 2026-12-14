@@ -16,7 +16,7 @@
 // letter: the keys that come with Sioul sit where they do on every layout.
 // The card does the switch (`switched`), saving what was typed first, and
 // keeps its notes where they show (CardNotes.qml, `keepPlace`); Escape and a
-// phone's Back leave editing through the card host (CardHost.qml, `escape`).
+// phone's Back leave editing through the card host (CardHost.qml, `stepBack`).
 // On a card whose kind edits in its own form (`inPlace` false: a meal's, a
 // date asked's, a meeting with others), it is that card's plain Edit, which
 // opens the form (`formAsked`): one button in the head either way.

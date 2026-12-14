@@ -2522,11 +2522,11 @@ Item {
             verify(panel.editing && host.editing)
             notes.field.insert(notes.field.length, "\n- [ ] Escape")
             mock.calls = []
-            host.escape()
+            host.stepBack()
             verify(!panel.editing && !host.editing, "Escape reads it again")
             verify(host.open, "the card stays")
             compare(mock.calls.filter(c => c.what === "saveTask" && c.edit.notes.indexOf("Escape") > 0).length, 1, JSON.stringify(mock.calls))
-            host.escape()
+            host.stepBack()
             verify(!host.open, "the next Escape closes it")
             compare(host.startNewTask(null), "")
             wait(20)
@@ -2588,7 +2588,7 @@ Item {
                     mouseClick(toggle)
                     notes.field.text = "Bring the booklet and the lead."
                     mock.calls = []
-                    host.escape()
+                    host.stepBack()
                     verify(!card.editing && host.open)
                     compare(mock.calls.filter(c => c.what === "setEventNotes").length, 1, JSON.stringify(mock.calls))
                 } finally {

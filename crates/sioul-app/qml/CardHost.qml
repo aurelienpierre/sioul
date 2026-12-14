@@ -13,7 +13,7 @@
 // (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard). A dose keeps opening its day in Health, where its medicine is
 // named. It keeps the card you came from, one level deep (`follow`,
 // `back`); Back and Escape close it first, a card being edited going back
-// to reading before (`escape`), and on a phone a place opened closes it
+// to reading before (`stepBack`), and on a phone a place opened closes it
 // (`leave`).
 
 pragma ComponentBehavior: Bound
@@ -161,7 +161,7 @@ Item {
 
     // Escape and a phone's Back (main.qml): a card being edited goes back to reading, what
     // was typed saved, and stays open; else Back, to the card it came from or closed.
-    function escape() {
+    function stepBack() {
         if (!host.editing) {
             host.back()
             return

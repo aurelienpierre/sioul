@@ -312,7 +312,7 @@ SioulWindow {
     // back to reading), then what the page opened.
     function goBack() {
         if (cardHost.open)
-            cardHost.escape()
+            cardHost.stepBack()
         else if (window.shownPage !== null && window.shownPage.canGoBack === true)
             window.shownPage.back()
     }
@@ -8309,7 +8309,7 @@ SioulWindow {
     Shortcut {
         sequence: "Escape"
         enabled: cardHost.open
-        onActivated: cardHost.escape()
+        onActivated: cardHost.stepBack()
     }
     // Then the chain of ties, back to where it was opened.
     Shortcut {

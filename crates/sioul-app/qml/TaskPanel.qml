@@ -240,7 +240,7 @@ Panel {
             editSwitch.forceActiveFocus()
     }
 
-    // Back to reading, what was typed saved (Escape, a phone's Back: CardHost.qml, `escape`).
+    // Back to reading, what was typed saved (Escape, a phone's Back: CardHost.qml, `stepBack`).
     function stopEditing() {
         panel.switchEditing(false, true)
     }
