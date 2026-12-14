@@ -5721,29 +5721,23 @@ struct WholeList {
     /// the clock its own entry takes at the settings' switch to format 3.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     since: BTreeMap<String, (String, u64)>,
-    /// For each element taken out, the earliest clock of a list seen without
-    /// it after the latest list with it: the list that took it out, not the
-    /// last of those that kept it out since (each look notes the file again).
-    /// Unknown when the lists came out of order: `lacked_at` stands for it,
-    /// later, so never too early (the review of format 3, fourth pass, F5).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    lacked_first: BTreeMap<String, u64>,
+    /// The clock of every list seen, in whatever order they came: every list
+    /// after the latest that held an element lacked it, so the first of them
+    /// is the list that took it out (`removed_at`), never a later one that
+    /// only kept it out (each look notes the file again), and an element made
+    /// again is new from the first list holding it after that (`saw_values`).
+    /// The reviews of format 3, fourth pass, F5, and fifth pass, N13 and F6.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    seen: BTreeSet<u64>,
 }
 
 impl WholeList {
     /// A whole list seen, at clock `c`, holding `names`: a record read (in one
     /// exchange, a later list may come first), or the file between exchanges.
     fn saw(&mut self, c: u64, names: &BTreeSet<String>) {
-        for (name, held) in self.held_at.iter().filter(|(name, _)| !names.contains(*name)) {
+        for name in self.held_at.keys().filter(|name| !names.contains(*name)) {
             let lacked = self.lacked_at.entry(name.clone()).or_default();
             *lacked = (*lacked).max(c);
-            // The first list without it after the latest with it.
-            if c > *held {
-                let first = self.lacked_first.entry(name.clone()).or_insert(c);
-                if *first <= *held || c < *first {
-                    *first = c;
-                }
-            }
         }
         for name in names {
             // Every list seen before did not hold it.
@@ -5752,22 +5746,18 @@ impl WholeList {
             }
             let held = self.held_at.entry(name.clone()).or_default();
             *held = (*held).max(c);
-            // A list holding it at or after the first one without it: that one no longer took it out.
-            let held = *held;
-            if self.lacked_first.get(name).is_some_and(|first| *first <= held) {
-                self.lacked_first.remove(name);
-            }
         }
+        self.seen.insert(c);
         self.top = self.top.max(c);
     }
 
     /// When an element was taken out, when a list without it came after the
-    /// latest list with it: the clock of the first such list, or of the
-    /// latest when the first is not known (lists read out of order).
+    /// latest list with it: the clock of the first list seen after that one,
+    /// which lacked it as every later one did (`seen`).
     fn removed_at(&self, name: &str) -> Option<u64> {
-        let held = self.held_at.get(name)?;
-        let lacked = self.lacked_at.get(name).copied().filter(|lacked| lacked > held)?;
-        Some(self.lacked_first.get(name).copied().filter(|first| first > held && *first <= lacked).unwrap_or(lacked))
+        let held = *self.held_at.get(name)?;
+        let lacked = self.lacked_at.get(name).copied().filter(|lacked| *lacked > held)?;
+        Some(self.seen.range(held + 1..).next().copied().unwrap_or(lacked))
     }
 
     fn removed(&self) -> BTreeMap<String, u64> {
@@ -5776,21 +5766,26 @@ impl WholeList {
 
     /// The values a whole list held at clock `c`, by element (`since`): a
     /// value seen again keeps its earliest clock; a value newer than the one
-    /// known replaces it; an older other value is passed over.
+    /// known replaces it; an older other value is passed over. Never earlier
+    /// than the first list holding the element after the latest that lacked
+    /// it: an element taken out and made again, the same value (a topic by
+    /// its name), is new from then (the review of format 3, fifth pass, F6).
+    /// Called after `saw` for the same list.
     fn saw_values(&mut self, c: u64, values: &BTreeMap<String, String>) {
         for (name, h) in values {
-            let seen = self.since.get(name).cloned();
-            match seen {
-                Some((known, at)) if known == *h => {
-                    if c < at {
-                        self.since.insert(name.clone(), (h.clone(), c));
-                    }
-                }
-                Some((_, at)) if c < at => {}
-                _ => {
-                    self.since.insert(name.clone(), (h.clone(), c));
-                }
+            let known = self.since.get(name).cloned();
+            let mut at = match known {
+                Some((value, at)) if value == *h => at.min(c),
+                Some((_, at)) if c < at => continue,
+                _ => c,
+            };
+            if let (Some(lacked), Some(held)) = (self.lacked_at.get(name).copied(), self.held_at.get(name).copied())
+                && lacked < held
+                && let Some(again) = self.seen.range(lacked + 1..).next().copied()
+            {
+                at = at.max(again);
             }
+            self.since.insert(name.clone(), (h.clone(), at));
         }
     }
 }

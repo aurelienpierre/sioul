@@ -1731,11 +1731,24 @@ fn a_whole_list_dates_a_take_out_by_the_list_that_made_it() {
     list.saw(7, &names(&["bank"]));
     list.saw(6, &names(&["bank"]));
     assert_eq!(list.removed_at("garden"), Some(6), "the first after the last that held it, whatever the order read");
-    // Read out of order: a list without it before any with it, only the latest is known.
+    // Read out of order: the first list seen after the last that held it, whatever came first (fifth pass, N13).
     let mut late = WholeList::default();
     late.saw(9, &names(&["bank"]));
+    late.saw(6, &names(&["bank"]));
     late.saw(3, &names(&["garden", "bank"]));
-    assert_eq!(late.removed_at("garden"), Some(9));
+    assert_eq!(late.removed_at("garden"), Some(6), "the list that took it out, not the latest");
+    // Taken out and made again with the same value (a topic by its name): new from the list that held it again (fifth pass, F6).
+    let value = |h: &str| -> BTreeMap<String, String> { [("garden".to_string(), h.to_string())].into() };
+    let mut again = WholeList::default();
+    again.saw(1, &names(&["garden"]));
+    again.saw_values(1, &value("h"));
+    again.saw(2, &names(&[]));
+    again.saw(3, &names(&["garden"]));
+    again.saw_values(3, &value("h"));
+    assert_eq!(again.since["garden"], ("h".to_string(), 3), "dated by the list that held it again, never by its first making");
+    again.saw(4, &names(&["garden"]));
+    again.saw_values(4, &value("h"));
+    assert_eq!(again.since["garden"].1, 3, "and kept while it stays");
 }
 
 /// A topic taken out long before, made again by its name (its id is a slug
@@ -1784,5 +1797,54 @@ fn a_topic_made_again_during_the_switch_over_stays_on_every_device() {
     }
     for i in [first, second, waiting] {
         assert!(topics(g.c(i)).contains(&garden), "device {i}: the topic made again stays: {}", g.c(i).read("config/config.toml"));
+    }
+}
+
+/// A topic taken out before the switch, made again by its name on a device
+/// that has not switched yet (before it read the others' take-outs, and
+/// after): it is new from the list that holds it again, never dated by its
+/// first making, so the take-outs written at the others' switch never take
+/// it out there while the others keep it (the review of format 3, fifth
+/// pass, F6).
+#[test]
+fn a_topic_made_again_on_a_device_not_switched_yet_stays_on_every_device() {
+    for read_first in [false, true] {
+        let mut g = Group::new(&format!("format-3-made-again-waiting-{read_first}"), &[true, false, true, true]);
+        let (first, older, second, waiting) = (0, 1, 2, 3);
+        let garden = add_topic(g.c(first), "Garden");
+        add_topic(g.c(first), "Bank");
+        g.round();
+        g.round();
+        sioul_core::topics::remove(&g.c(first).path("config/config.toml"), &garden).unwrap();
+        g.round();
+        g.round();
+        for i in [first, second] {
+            forget_device(&g.folder, &g.key, &g.c(i).memory, &g.c(i).id, &g.c(older).id).unwrap();
+        }
+        let run = |g: &mut Group, who: &[usize]| {
+            for &i in who {
+                exchange_as(g.c(i), &g.folder, &g.key, g.now, true);
+                g.now += MINUTE;
+            }
+        };
+        for _ in 0..8 {
+            run(&mut g, &[first, second]);
+            if settings_named(g.c(first)) == SETTINGS_FORMAT && settings_named(g.c(second)) == SETTINGS_FORMAT {
+                break;
+            }
+        }
+        assert_eq!((settings_named(g.c(first)), settings_named(g.c(second))), (SETTINGS_FORMAT, SETTINGS_FORMAT));
+        if read_first {
+            // The waiting device reads the take-outs written at the others' switch; its switch waits.
+            run(&mut g, &[waiting]);
+            assert!(Memory::read_all(&g.c(waiting).memory, &g.c(waiting).id).part_switch.contains("settings"));
+        }
+        assert_eq!(add_topic(g.c(waiting), "Garden"), garden, "the same id");
+        for _ in 0..4 {
+            run(&mut g, &[first, second, waiting]);
+        }
+        for i in [first, second, waiting] {
+            assert!(topics(g.c(i)).contains(&garden), "case {read_first}, device {i}: the topic made again stays: {}", g.c(i).read("config/config.toml"));
+        }
     }
 }
