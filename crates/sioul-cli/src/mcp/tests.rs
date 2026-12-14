@@ -5079,6 +5079,7 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
 #[test]
 fn an_agent_reads_and_changes_the_brands() {
     use super::brands::{Change, written};
+    let _home = home_lock();
     let home = home();
     let mut server = server();
     // A worldwide brand of the data, read whatever the home's country.
