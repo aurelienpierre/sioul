@@ -3046,9 +3046,12 @@ fn texts_only_when_allowed_and_never_sent() {
 /// is refused; with the texts' switch off, no text is found, followed or tied.
 #[test]
 fn texts_are_objects_agents_find_follow_and_tie() {
+    let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/texts-objects.toml");
     write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "mcp.texts", "true");
+    // The country the numbers are written in: France's, whatever the machine's locale says.
+    sioul_core::config::set_toml_literal(&path, "contacts.region", "\"FR\"").unwrap();
     let mut server = Server::new(&path, "en");
     let found = call(&mut server, "search_texts", json!({ "query": "market" }));
     let address = found["structuredContent"]["found"][0]["message"]["address"].as_str().unwrap_or_default().to_string();
@@ -3120,8 +3123,9 @@ fn late_texts_say_when_written_and_when_arrived() {
     assert_eq!(talk["isError"], false, "{said}");
     let (late, reply) = (said.find("See you at ten tomorrow").unwrap(), said.find("Is nine still fine").unwrap());
     assert!(late < reply, "in the order written, the late text first: {said}");
-    // "Yesterday 22:10 · 05 36 49 00 42 · arrived 01:55, 3 h 45 later": when written, who, when arrived.
-    let head: Vec<&str> = said.lines().find(|l| l.contains(" · arrived ")).unwrap_or_default().split(" · ").collect();
+    // "Yesterday 22:10 · 05 36 49 00 42 · arrived 01:55, 3 h 45 later": when written, who, when arrived; the text's address closes the line.
+    let line = said.lines().find(|l| l.contains(" · arrived ")).unwrap_or_default();
+    let head: Vec<&str> = line.split("  <sioul:").next().unwrap_or_default().split(" · ").collect();
     assert!(head.len() == 3 && head[2].starts_with("arrived ") && head[2].ends_with(", 3 h 45 later"), "its line says when it arrived: {said}");
     assert_eq!(said.matches(" · arrived ").count(), 1, "the reply says nothing of the kind: {said}");
     let messages = talk["structuredContent"]["messages"].as_array().unwrap();
