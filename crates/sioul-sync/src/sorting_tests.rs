@@ -198,7 +198,7 @@ fn an_older_claim_lists_no_account() {
     let older: Claim = serde_json::from_str(r#"{"computer":"d","name":"desk","since":1,"renewed":2,"until":3,"active":2,"taken":0}"#).unwrap();
     assert!(!older.phone && older.accounts.is_empty());
     let now = 2;
-    let claims = [Claim { until: 100, ..older }];
+    let claims = [Claim { until: 100, ..older.clone() }];
     assert!(sorter(&claims, "home", now).is_none() && sorts_here(&claims, "home", PHONE, now));
     let written = serde_json::to_string(&Claim { phone: true, accounts: set(&["home"]), ..Claim::default() }).unwrap();
     assert!(written.contains("\"phone\":true") && written.contains("\"accounts\":[\"home\"]"));
