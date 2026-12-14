@@ -2410,9 +2410,19 @@ pub const LISTS: &[&str] = &["notes/sioul-cases.toml", CLIENTS, SUPPLIES, "notes
 /// guard takes it for lost (`lists_lost`).
 const LIST_SETTLES: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Whether a file of the records is one of Sioul's own lists (`LISTS`).
+/// The stores whose loss is never read as "everything taken out"
+/// (`lists_lost`, `is_list`): Sioul's own lists (`LISTS`), and the persons'
+/// store (`PERSONS`), your people and your own switches: lost on one device,
+/// it would else take everyone out on every device, and with them the
+/// switch for your own health (review of the branch health-open, 14 December
+/// 2026). Written again whole from every device's records instead.
+fn guarded_lists() -> impl Iterator<Item = &'static str> {
+    LISTS.iter().copied().chain(std::iter::once(PERSONS))
+}
+
+/// Whether a file is one of the stores guarded so (`guarded_lists`).
 fn is_list(file: &str) -> bool {
-    LISTS.contains(&file)
+    guarded_lists().any(|list| list == file)
 }
 
 /// Whether this device's memory holds an entry of `file` with a value: it read the file here before, or wrote it from the others' records.
@@ -2431,12 +2441,12 @@ fn blank(path: &Path) -> bool {
     }
 }
 
-/// Sioul's own lists (`LISTS`) of the stores read now that this device knew
-/// and that are gone, or of no bytes but blanks, their folder there (a
-/// notes folder not mounted is unknown, never written into: `gather`).
+/// Sioul's own lists (`LISTS`), and the persons' store (`guarded_lists`), of
+/// the stores read now that this device knew and that are gone, or of no
+/// bytes but blanks, their folder there (a notes folder not mounted is
+/// unknown, never written into: `gather`).
 fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory) -> Vec<String> {
-    LISTS
-        .iter()
+    guarded_lists()
         .filter_map(|file| {
             let (store, path) = locate(stores, file)?;
             if !reads(store) || !known_here(memory, file) || !path.parent().is_some_and(crate::files::Probe::present_dir) {
@@ -2447,7 +2457,7 @@ fn lists_lost(stores: &[Store], reads: &dyn Fn(&Store) -> bool, memory: &Memory)
             // instant: one written in the last seconds is looked at again at the next exchange,
             // never rebuilt over what its editor writes then (review S34).
             let settling = crate::files::metadata(&path).and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age < LIST_SETTLES);
-            (gone || (blank(&path) && !settling)).then(|| (*file).to_string())
+            (gone || (blank(&path) && !settling)).then(|| file.to_string())
         })
         .collect()
 }
