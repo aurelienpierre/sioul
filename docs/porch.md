@@ -227,9 +227,9 @@ Forged mail may go into **a folder of its own on each account, apart from Junk**
 - mailing-list mail;
 - a reply to one of your messages;
 - what lies in Junk: a move out of a provider's spam folder teaches its filter that the message was wanted (Gmail reads a move out of Spam as "not spam"; servers that learn from moves do the same), and it is spam to the provider already;
-- a message moved there before and found again where it was: you moved it back (`forged::brought_back` takes that as your word, `Source::Genuine`).
+- a message moved there before, on any device (`forged::Remembered`): found again outside the folder, it was moved back, or it is another copy of one moved (a duplicate come in through another alias, a fake you keep in the archive). Either way that says nothing of it: it stays marked where it is, and only your own **It is genuine**, or the window's **Undo** of a move, says it is genuine (review of the second build, SF1).
 
-Each move goes through the move journal (`mailmoved`). The window says each fetch's moves in its status line with **Undo**, which brings them back as your word that they are genuine (`spam::forged_back`, `mailbox::Action::Genuine`). This device keeps a list of its moves with each message's Message-ID (`forged::Moves`, `$XDG_STATE_HOME/sioul/forged/moved.jsonl`), kept whether the server says where the message went or not (no UIDPLUS: `forged::moved`, found again by its id with `forged::locate`), so that `sioul forged undo` moves the latest scan's messages back, whatever fetches moved since. Every device notes its moves in the shared log of moves (`spam::labels::ForgedMove`), which is how another device knows a message you moved back.
+Each move goes through the move journal (`mailmoved`). The window says each fetch's moves in its status line with **Undo**, which brings them back as your word that they are genuine (`spam::forged_back`, `mailbox::Action::Genuine`). This device keeps a list of its moves with each message's Message-ID (`forged::Moves`, `$XDG_STATE_HOME/sioul/forged/moved.jsonl`), kept whether the server says where the message went or not (no UIDPLUS: `forged::moved`, found again by its id with `forged::locate`), so that `sioul forged undo` moves the latest scan's messages back, whatever fetches moved since. Every device notes its moves in the shared log of moves (`spam::labels::ForgedMove`), which is how another device knows never to move it again. `sioul forged undo` moves back without a word: what it puts back stays marked forged.
 
 **Moved mail stays in sight**: two weeks in the Porch's Forged lane (`porch::forged_folder_items`), never told nor counted, and in the unified mailbox among what you received, with the quiet word "forged" (`mailbox::page`).
 
@@ -246,7 +246,7 @@ The reader also offers **It is forged** on any message once its address's folder
 
 ### The command line
 
-- `sioul forged scan [ACCOUNT] [--move]`: account by account, what would move (as above) and the first twenty lines (date · sender · subject · "says it is Exemple; comes from web.example" · folder). Nothing moves without `--move`, nor on an account without its folder chosen; with `--move`, what you moved back since an earlier move becomes your word.
+- `sioul forged scan [ACCOUNT] [--move]`: account by account, what would move (as above) and the first twenty lines (date · sender · subject · "says it is Exemple; comes from web.example" · folder). Nothing moves without `--move`, nor on an account without its folder chosen; nothing it finds is ever taken for your word.
 - `sioul forged folder ACCOUNT [--use NAME | --create NAME]`: the folder chosen, or the folders that could be, and the name offered.
 - `sioul forged undo [--all]`: the latest scan's moves (or all those kept) moved back where they were.
 - `sioul forged genuine FILE`: as **It is genuine**.

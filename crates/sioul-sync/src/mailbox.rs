@@ -428,8 +428,7 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
 /// Notes in this device's log of moves that forged mail of `account` moved,
 /// out of each `(folder, Message-ID)` of `moved`, into `into`, the account's
 /// folder for forged mail (`labels::ForgedMove`): every device reads it, and
-/// finding such a message back where forged mail moves out of knows that
-/// you moved it back (`forged::brought_back`).
+/// never moves such a message again (`forged::Remembered`).
 pub fn note_forged_moves(account: &Account, moved: &[(String, Option<String>)], into: &str) -> Result<(), SyncError> {
     let path = labels::own_moved_log(&labels::state(), &device());
     let at = jiff::Timestamp::now().as_second();

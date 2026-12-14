@@ -80,8 +80,8 @@ pub enum Source {
     /// Its sender blocked from it.
     Block,
     /// "It is genuine", on a message Sioul took for forged (docs/porch.md,
-    /// "Forged mail"): wanted, so a ham; brought back from the forged-mail
-    /// folder, by you in Sioul, by Undo, or by you in another mail app. The
+    /// "Forged mail"): wanted, so a ham; said by you in Sioul, or by the
+    /// window's Undo of a move, never inferred from where a copy lies. The
     /// Porch reads it before any forged verdict, on every device. An older
     /// Sioul leaves the line out (`read_from`).
     Genuine,
@@ -335,9 +335,9 @@ impl Moved {
 /// One message Sioul moved into its account's folder for forged mail, by
 /// itself or by `sioul forged scan --move` (docs/porch.md, "Forged mail"):
 /// one line in this device's log of moves (`moved/`), which every device
-/// reads. Found again in a folder forged mail moves out of, it was moved
-/// back by you, in Sioul or in another mail app: no device moves it again
-/// (`forged::plan`). Without a `class` nor a `back`, it is no line for the
+/// reads. No device moves it again (`forged::plan`), and a copy of it found
+/// outside the folder says nothing of it: it is no word of yours (review of
+/// the second build, SF1). Without a `class` nor a `back`, it is no line for the
 /// other readers of the moves (`Moved`, `Back`): they leave it out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ForgedMove {

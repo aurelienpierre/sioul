@@ -80,9 +80,10 @@ fn files_in(folder: &Path) -> Vec<PathBuf> {
 }
 
 /// What the Porch finds forged in the folders forged mail moves out of, of
-/// `account`, and would move (`forged::plan`); then what was moved before
-/// and lies there again, moved back by you (`forged::brought_back`).
-fn planned(s: &Session, account: &Account) -> (Vec<Planned>, Vec<PathBuf>) {
+/// `account`, and would move (`forged::plan`): never what was moved before,
+/// whose copies found there again say nothing of it (review of the second
+/// build, SF1).
+fn planned(s: &Session, account: &Account) -> Vec<Planned> {
     let folders = mailbox::folders(&account.id);
     let root = account.maildir_path();
     let files: Vec<PathBuf> = folders.iter().filter(|f| forged::scanned(f.role)).flat_map(|f| files_in(&root.join(&f.local))).collect();
@@ -93,7 +94,7 @@ fn planned(s: &Session, account: &Account) -> (Vec<Planned>, Vec<PathBuf>) {
     let now = sioul_core::zone::now().timestamp().as_second();
     let judged = porch::judge(&files, &sources, store.as_ref(), &known, &senders, now);
     let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
-    (forged::plan(&account.id, &root, &folders, &judged, &remembered), forged::brought_back(&root, &folders, &judged, &remembered))
+    forged::plan(&account.id, &root, &folders, &judged, &remembered)
 }
 
 /// One planned move in a line: its date, sender, subject, why, and its folder.
@@ -116,7 +117,7 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
     let now = sioul_core::zone::now().timestamp().as_second();
     let mut problems = Vec::new();
     for account in accounts {
-        let (found, back) = planned(s, account);
+        let found = planned(s, account);
         let chosen = account.forged_folder.as_deref().filter(|f| !f.trim().is_empty());
         let name = account.address.clone().unwrap_or_else(|| account.id.clone());
         println!("{}", s.say("forged-scan-account", &[("account", name), ("n", found.len().to_string())]));
@@ -125,12 +126,6 @@ fn scan(s: &Session, only: Option<&str>, moving: bool) -> Result<(), String> {
         }
         if found.len() > SHOWN {
             println!("  {}", s.say("forged-scan-more", &[("n", (found.len() - SHOWN).to_string())]));
-        }
-        // What you moved back since an earlier move, here or elsewhere: your word, genuine; with --move alone.
-        if moving {
-            for file in &back {
-                mailbox::label(account, file, sioul_core::spam::labels::Source::Genuine).map_err(|e| e.sentence(&s.tr, &account.id))?;
-            }
         }
         if found.is_empty() {
             continue;
@@ -249,7 +244,7 @@ fn undo(s: &Session, all: bool) -> Result<(), String> {
         }
         let files: Vec<PathBuf> = located.iter().map(|(_, now)| now.clone()).collect();
         let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
-        // Back where each was; the next look finds them there, moved back, and takes it as your word (`forged::brought_back`).
+        // Back where each was, and nothing said of them: they stay marked there, and never move again (`forged::Remembered`).
         match mailbox::act_many(account, &password, &files, &[], &Action::Move(from.to_string())) {
             Ok(_) => back.extend(located.iter().map(|(kept, _)| kept.clone())),
             Err(e) => problems.push(e.sentence(&s.tr, &account.id)),

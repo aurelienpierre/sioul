@@ -77,8 +77,12 @@ pub struct Remembered {
     /// reply to one never moves.
     pub sent: std::collections::BTreeSet<String>,
     /// The bare ids of the messages moved into a folder for forged mail
-    /// before, on any device (`spam::labels::ForgedMove`): found again where
-    /// forged mail moves out of, they were moved back, by you.
+    /// before, on any device (`spam::labels::ForgedMove`): never moved again.
+    /// Found again where forged mail moves out of, they were moved back, or
+    /// they are another copy of one moved (a duplicate, a fake kept in the
+    /// archive): either way that says nothing of them, and they stay marked
+    /// where they are. Only your own act says a message is genuine (review
+    /// of the second build, SF1).
     pub moved: std::collections::BTreeSet<String>,
 }
 
@@ -94,24 +98,6 @@ impl Remembered {
     }
 }
 
-/// The messages of `judged` in the Forged lane that were moved into the
-/// folder for forged mail before (`Remembered::moved`) and lie again in a
-/// folder forged mail moves out of: you moved them back, in Sioul, in
-/// another mail app or on another device. Your word: they are genuine
-/// (`spam::labels::Source::Genuine`), and nothing moves them again.
-pub fn brought_back(root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<PathBuf> {
-    judged
-        .iter()
-        .filter(|t| t.lane == Lane::Forged && remembered.moved_before(&t.card))
-        .filter_map(|t| {
-            let path = t.card.path.as_deref()?;
-            let dir = path.parent()?.parent()?;
-            let folder = folders.iter().find(|f| root.join(&f.local) == dir)?;
-            scanned(folder.role).then(|| path.to_path_buf())
-        })
-        .collect()
-}
-
 /// What moves into the forged-mail folder of `account`, whose Maildir is
 /// `root` and whose folders, as last listed, are `folders`: each message of
 /// `judged` (as the Porch judges it) in the Forged lane for a borrowed
@@ -119,9 +105,9 @@ pub fn brought_back(root: &Path, folders: &[Folder], judged: &[Triaged], remembe
 /// message whose own domain's check alone failed (DMARC: lists, forwards and
 /// senders' own sending services break it, genuine mail most often), never
 /// mailing-list mail, never a reply to one of your messages
-/// (`Remembered::sent`: `replies_to_yours`), never one moved before and back
-/// again (`brought_back`). Those stay where they are, marked, in the Porch's
-/// Forged lane.
+/// (`Remembered::sent`: `replies_to_yours`), never one moved before, on any
+/// device (`Remembered::moved`). Those stay where they are, marked, in the
+/// Porch's Forged lane: nothing here writes a word of yours.
 pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: &Remembered) -> Vec<Planned> {
     judged
         .iter()
@@ -390,6 +376,19 @@ mod tests {
         listed
     }
 
+    /// A message of the account "home", stored in its folder `dir` (`""`: the
+    /// inbox), that borrows the identity "Exemple" from web.example.
+    fn forged_item(root: &Path, dir: &str, id: &str) -> Triaged {
+        let mut card = crate::card::Card::from_bytes(format!("From: Exemple <a@web.example>\r\nMessage-ID: <{id}>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+        card.path = Some(root.join(dir).join("cur").join(format!("{id}.eml")));
+        Triaged { card, lane: Lane::Forged, trust: crate::trust::Trust::Verified, code: None, reasons: vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }], priority: crate::config::Priority::Average, checks: None, assessment: None }
+    }
+
+    /// A move of `account`'s message `id` out of its inbox, in the log every device reads.
+    fn forged_move(account: &str, id: &str) -> crate::spam::labels::ForgedMove {
+        crate::spam::labels::ForgedMove { at: 1, account: account.into(), folder: "INBOX".into(), message_id: Some(id.into()), forged: "INBOX.Usurpations".into() }
+    }
+
     /// The folder you chose takes the forged-mail role; a folder with a
     /// purpose never does, whatever was chosen.
     #[test]
@@ -520,24 +519,34 @@ mod tests {
     }
 
     /// A message moved into the forged-mail folder before, on any device, and
-    /// found again in the inbox was moved back by you: it is brought back,
-    /// never planned again; another account's moves say nothing of it
-    /// (review of dde0aba0, B2).
+    /// found again in the inbox is never planned again; another account's
+    /// moves say nothing of it (review of dde0aba0, B2).
     #[test]
     fn what_you_moved_back_never_moves_again() {
         let root = PathBuf::from("/mail/home");
         let listed = listed();
-        let item = |dir: &str, id: &str| {
-            let mut card = crate::card::Card::from_bytes(format!("From: Exemple <a@web.example>\r\nMessage-ID: <{id}>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
-            card.path = Some(root.join(dir).join("cur").join(format!("{id}.eml")));
-            Triaged { card, lane: Lane::Forged, trust: crate::trust::Trust::Verified, code: None, reasons: vec![Reason::Impersonation { brand: "Exemple".into(), domain: "web.example".into() }], priority: crate::config::Priority::Average, checks: None, assessment: None }
-        };
-        let judged = vec![item("", "back@web.example"), item("", "new@web.example"), item(".Usurpations", "there@web.example")];
-        let line = |account: &str, id: &str| crate::spam::labels::ForgedMove { at: 1, account: account.into(), folder: "INBOX".into(), message_id: Some(id.into()), forged: "INBOX.Usurpations".into() };
-        let moves = [line("home", "back@web.example"), line("home", "there@web.example"), line("work", "new@web.example")];
+        let judged = vec![forged_item(&root, "", "back@web.example"), forged_item(&root, "", "new@web.example"), forged_item(&root, ".Usurpations", "there@web.example")];
+        let moves = [forged_move("home", "back@web.example"), forged_move("home", "there@web.example"), forged_move("work", "new@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
         assert_eq!(plan("home", &root, &listed, &judged, &remembered).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
-        assert_eq!(brought_back(&root, &listed, &judged, &remembered), vec![root.join("cur").join("back@web.example.eml")]);
+    }
+
+    /// A copy found outside the folder of a message moved before is no word
+    /// of yours: a second copy of a moved fake come into the inbox (two
+    /// aliases, a resend), a fake you keep in the archive, what `sioul forged
+    /// undo` put back. It is neither moved again nor taken for genuine: it
+    /// stays forged, marked where it is, in the Porch's Forged lane (review
+    /// of the second build, SF1). `plan` is all a fetch or a scan asks of
+    /// the moves of before; nothing here reads or writes the label log.
+    #[test]
+    fn a_copy_of_a_moved_message_stays_forged() {
+        let root = PathBuf::from("/mail/home");
+        let listed = listed();
+        let judged = vec![forged_item(&root, ".Usurpations", "x@web.example"), forged_item(&root, "", "x@web.example"), forged_item(&root, ".Archive", "kept@web.example"), forged_item(&root, "", "undone@web.example")];
+        let moves = [forged_move("home", "x@web.example"), forged_move("home", "kept@web.example"), forged_move("home", "undone@web.example")];
+        let remembered = Remembered::of(Default::default(), &moves, "home");
+        assert!(plan("home", &root, &listed, &judged, &remembered).is_empty(), "never moved again");
+        assert!(judged.iter().all(|t| t.lane == Lane::Forged), "still forged");
     }
 
     /// "It is genuine": the sender's domain joins the identity's domains, or

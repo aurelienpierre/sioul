@@ -103,9 +103,11 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
 /// `forged::plan` (a borrowed identity only, never a list's mail, a reply to
 /// yours, nor what you moved back), noted in this device's list of moves
 /// (`forged::Moves`) and in the log every device reads
-/// (`mailbox::note_forged_moves`). What you moved back since, here or
-/// elsewhere, becomes your word, genuine (`forged::brought_back`). Returns
-/// what moved, for the window's line with Undo (`backend::sort_on_server`).
+/// (`mailbox::note_forged_moves`). What was moved before, here or
+/// elsewhere, never moves again, and its copies found outside the folder say
+/// nothing of it: only your own act says genuine (review of the second
+/// build, SF1). Returns what moved, for the window's line with Undo
+/// (`backend::sort_on_server`).
 pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Vec<sioul_core::forged::Moved> {
     use sioul_core::forged;
     if first || new.is_empty() {
@@ -121,11 +123,6 @@ pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool
     let judged = porch::judge(new, &sources, None, &known, &senders, jiff::Timestamp::now().as_second());
     let root = account.maildir_path();
     let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
-    for file in forged::brought_back(&root, &folders, &judged, &remembered) {
-        if let Err(e) = sioul_sync::mailbox::label(account, &file, sioul_core::spam::labels::Source::Genuine) {
-            eprintln!("sioul: forged mail: {}: {e:?}", account.id);
-        }
-    }
     let planned = forged::plan(&account.id, &root, &folders, &judged, &remembered);
     if planned.is_empty() {
         return Vec::new();
