@@ -530,13 +530,14 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
                 "calls": calls,
                 "calls_offered": takes_calls(&s.config, &row.id, &row.form),
                 "reads_calls_lines": !row.no_lines,
+                "fields": device_record(s, &row.id, Some(row), sharing),
             }));
         }
         // What the settings say of a device the table does not hold (yet): never seen here.
         for (id, said) in s.config.devices.iter().filter(|(id, _)| !rows.iter().any(|row| &row.id == *id)) {
             let name = said.name().unwrap_or("(no name given)");
             lines.push(format!("{} <{id}>: known only by the settings, not in the sharing seen from here.", one_line(name)));
-            out.push(json!({ "device": id, "name": name, "joined": false, "area": said.area, "at": said.at, "calls": calls_json(&s.config, id), "calls_offered": takes_calls(&s.config, id, "") }));
+            out.push(json!({ "device": id, "name": name, "joined": false, "area": said.area, "at": said.at, "calls": calls_json(&s.config, id), "calls_offered": takes_calls(&s.config, id, ""), "fields": device_record(s, id, None, sharing) }));
         }
         if !sharing {
             lines.push("No sharing folder is set on this computer: it lists itself alone.".to_string());
@@ -544,8 +545,6 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text: lines.join("\n"), data: json!({ "sharing": sharing, "devices": out }) });
     }
     let asked = args.needed("device")?;
-    let field = args.needed("field")?;
-    let value = args.line("value")?.unwrap_or_default();
     // The device: by its id, else the one device of that name (given, or its system's), capitals aside.
     let known: Vec<(String, String, String)> = rows.iter().map(|row| (row.id.clone(), row.name.clone(), row.form.clone())).chain(s.config.devices.iter().filter(|(id, _)| !rows.iter().any(|row| &row.id == *id)).map(|(id, said)| (id.clone(), said.name().unwrap_or_default().to_string(), String::new()))).collect();
     let same = |name: &str| !name.is_empty() && name.to_lowercase() == asked.to_lowercase();
@@ -558,6 +557,27 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
         [] => return Err(format!("No device is named “{}”; list gives them, each by its id.", one_line(&asked))),
         _ => return Err(format!("Several devices are named “{}”: give its id, as list gives it.", one_line(&asked))),
     };
+    // Every field at once, as `list` gives them in `fields` (step 8 of the plan of 12 December 2026).
+    if let Some(given) = super::fields::given(args)? {
+        if args.has("field") || args.has("value") {
+            return Err("A device's change is given in `fields`, or as one `field` and its `value`: not both (given twice). Nothing was changed.".into());
+        }
+        let record = device_record(s, &id, rows.iter().find(|row| row.id == id), sharing);
+        let changes = super::fields::changed("device", &record, &given)?;
+        if changes.is_empty() {
+            return Ok(Answer { text: told(None), data: json!({ "device": id, "changed": false, "fields": record }) });
+        }
+        let region = sioul_core::reach::region(&s.config);
+        let asked = device_asked(&changes, region)?;
+        let path = writable_config(s)?;
+        let what = asked.iter().map(|(field, _)| field.as_str()).collect::<Vec<_>>().join(", ");
+        let values = asked.iter().map(|(_, value)| if value.is_empty() { "its default".to_string() } else { value.clone() }).collect::<Vec<_>>().join(", ");
+        let line = s.say("agent-device-changed", &[("field", what), ("device", one_line(&name)), ("value", one_line(&values))]);
+        let said = change_and_say(&path, || device_written(&path, &id, &asked, region), |_| line)?;
+        return Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "changed": said.is_some() }) });
+    }
+    let field = args.needed("field")?;
+    let value = args.line("value")?.unwrap_or_default();
     // Each field read and checked before anything is written.
     let calls = field.starts_with("calls.");
     match field.as_str() {
@@ -611,4 +631,103 @@ pub(super) fn devices(s: &Session, args: &Args) -> Result<Answer, String> {
         },
     )?;
     Ok(Answer { text: told(said.clone()), data: json!({ "device": id, "field": field, "value": value, "changed": said.is_some() }) })
+}
+
+/// A device's whole record (`devices list`'s `fields`, `devices set` with
+/// `fields`): what the person said of it in the settings (its name, what it
+/// is for, its cells, a phone's number and calls line), what its entry in the
+/// sharing says, and its do-not-disturb as it last wrote it.
+pub(super) fn device_record(s: &Session, id: &str, row: Option<&sioul_sync::device_table::Row>, sharing: bool) -> serde_json::Map<String, Value> {
+    let said = s.config.devices.get(id).cloned().unwrap_or_default();
+    let switch = sioul_core::everywhere::Switch::load(&sioul_core::everywhere::Switch::default_path());
+    let dnd = switch.device.get(id).and_then(|device| serde_json::to_value(device).ok()).unwrap_or(Value::Null);
+    let form = row.map(|r| r.form.clone()).unwrap_or_default();
+    let facts = vec![
+        ("id", json!(id)),
+        ("here", json!(row.is_some_and(|r| r.here))),
+        ("system", json!(row.map(|r| r.system.clone()).unwrap_or_default())),
+        ("form", json!(form)),
+        ("state", json!(row.map(|r| r.code.clone()).unwrap_or_default())),
+        ("joined", json!(sharing && row.is_some())),
+        ("number_android", json!(row.map(|r| r.number_android.clone()).unwrap_or_default())),
+        ("calls_offered", json!(takes_calls(&s.config, id, &form))),
+        ("reads_calls_lines", json!(row.is_some_and(|r| !r.no_lines))),
+        ("dnd", dnd),
+    ];
+    super::shared::record("device", serde_json::to_value(&said).unwrap_or(Value::Null), facts)
+}
+
+/// What a device's `fields` write, each checked before anything is: in the
+/// devices tool's own words, `name`, `area`, `at.<time>` (null: as its areas
+/// say again) and `number`, with its value.
+pub(super) fn device_asked(changes: &serde_json::Map<String, Value>, region: Option<&sioul_core::phones::Region>) -> Result<Vec<(String, String)>, String> {
+    use sioul_core::device_said;
+    let text = |key: &str, value: &Value| -> Result<String, String> {
+        match value {
+            Value::Null => Ok(String::new()),
+            Value::String(text) => Ok(text.trim().to_string()),
+            _ => Err(format!("“{key}” is text; nothing was changed.")),
+        }
+    };
+    let mut out = Vec::new();
+    for (key, value) in changes {
+        match key.as_str() {
+            "name" => {
+                let name = text(key, value)?;
+                if name.chars().count() > device_said::NAME_LENGTH {
+                    return Err(format!("A device's name is {} characters at most; nothing was changed.", device_said::NAME_LENGTH));
+                }
+                out.push(("name".to_string(), name));
+            }
+            "area" => {
+                let area = text(key, value)?;
+                if !area.is_empty() && !area.eq_ignore_ascii_case("everything") && sioul_core::areas::Area::parse(&area).is_none() {
+                    return Err("area is work, admin or leisure, joined by + (work+leisure), or everything; nothing was changed.".into());
+                }
+                out.push(("area".to_string(), area));
+            }
+            "number" => {
+                let number = text(key, value)?;
+                let keyed = sioul_core::phones::key(&number, region);
+                if !number.is_empty() && (!sioul_core::phones::is_whole(&keyed) || keyed.contains(';') || !keyed.trim_start_matches('+').chars().all(|c| c.is_ascii_digit())) {
+                    return Err(format!("{}: not a whole phone number; nothing was changed.", one_line(&number)));
+                }
+                out.push(("number".to_string(), number));
+            }
+            "at" => {
+                let Value::Object(cells) = value else { return Err("“at” is an object: a cell by time (work, admin, leisure, meals, sleep); nothing was changed.".into()) };
+                for (time, cell) in cells {
+                    if device_said::cell_time(time).is_none() {
+                        return Err("A cell's time is work, admin, leisure, meals or sleep; nothing was changed.".into());
+                    }
+                    let said = text(time, cell)?;
+                    let said = if said.is_empty() { "usual".to_string() } else { said };
+                    if device_said::said_cell(&said).is_none() {
+                        return Err("A cell takes work, admin or leisure, joined by +, none for nothing, or usual (null) as the device's areas say; nothing was changed.".into());
+                    }
+                    out.push((format!("at.{time}"), said));
+                }
+            }
+            other => return Err(format!("“{}” is not written here; nothing was changed.", one_line(other))),
+        }
+    }
+    Ok(out)
+}
+
+/// A device's fields written into `path`, each as its card writes it (`device_said`'s writers).
+pub(super) fn device_written(path: &Path, id: &str, asked: &[(String, String)], region: Option<&sioul_core::phones::Region>) -> Result<(), String> {
+    use sioul_core::device_said;
+    for (field, value) in asked {
+        match field.as_str() {
+            "name" => device_said::set_name(path, id, value)?,
+            "area" => device_said::set_area(path, id, if value.eq_ignore_ascii_case("everything") { "" } else { value.as_str() })?,
+            "number" => device_said::set_number(path, id, value, region)?,
+            _ => {
+                let time = field.strip_prefix("at.").and_then(device_said::cell_time).ok_or_else(|| format!("{field}: no cell of a device"))?;
+                let areas = device_said::said_cell(value).ok_or_else(|| format!("{value}: no cell's value"))?;
+                device_said::set_cell(path, id, time, areas)?;
+            }
+        }
+    }
+    Ok(())
 }

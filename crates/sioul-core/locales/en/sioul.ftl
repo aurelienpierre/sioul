@@ -13778,3 +13778,17 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+
+# What an AI agent changed of texts, calls, the phone's messages, notes, bookmarks and sites (step 8 of the plan of 12 December 2026), said with Undo.
+agent-text-marked = An AI agent marked a text of { $who }.
+agent-text-draft-changed = An AI agent changed its draft text to { $who }. It is not sent.
+agent-call-marked = An AI agent marked a call with { $who }.
+agent-phone-message-marked = An AI agent marked a message from { $app }.
+agent-note-changed = An AI agent changed the note “{ $title }”.
+agent-note-renamed = An AI agent renamed the note “{ $title }”: { $path }.
+agent-bookmark-made = An AI agent added the bookmark “{ $title }”.
+agent-bookmark-changed = An AI agent changed the bookmark “{ $title }”.
+agent-capture-kept = An AI agent kept the capture of { $day } of “{ $title }”.
+agent-capture-let-go = An AI agent let go the capture of { $day } of “{ $title }”: it goes once a newer one comes.
+agent-site-made = An AI agent added the site “{ $site }”.
+agent-site-changed = An AI agent changed the site “{ $site }”.
