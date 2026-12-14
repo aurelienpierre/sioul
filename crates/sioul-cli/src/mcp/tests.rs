@@ -1146,6 +1146,7 @@ fn rules_about_money_reach_an_agent_as_their_tools_do() {
 /// following their projects; the guide's pages say the same.
 #[test]
 fn closing_one_s_own_health_still_says_what_now_is_for() {
+    let _home_lock = home_lock();
     let _home = home();
     let mut server = server();
     let now = call(&mut server, "now", json!({}));
@@ -1168,6 +1169,7 @@ fn closing_one_s_own_health_still_says_what_now_is_for() {
 /// project's invoice still kept.
 #[test]
 fn a_health_marked_invoice_follows_agents_files() {
+    let _home_lock = home_lock();
     let home = home();
     let mut server = server();
     let kept = call(&mut server, "invoices", json!({}));

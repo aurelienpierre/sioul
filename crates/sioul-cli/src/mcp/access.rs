@@ -72,7 +72,7 @@ pub const OWN_HEALTH_CLOSED: &str = "The person's own health is kept from agents
 /// What a health tool says while the person's list of people cannot be read
 /// on this computer (lost, or unreadable): their health kept closed, never
 /// said to be their own act (review S7 of 13 December 2026).
-pub const OWN_HEALTH_UNREAD: &str = "The person's own health is kept from agents: Sioul could not read their list of people on this computer (it was lost or cannot be read), so it keeps their health closed until the list comes back or they set “Health reaches AI agents” on their own page (Contacts ▸ Your people ▸ You). The person did not close it themselves. Sioul neither reads nor writes it for an agent; ask the person if it matters.";
+pub const OWN_HEALTH_UNREAD: &str = "The person's own health is kept from agents: Sioul could not read their list of people on this computer (it was lost or cannot be read), so it keeps their health closed until the list comes back from their other devices, or, on a device that does not share, until they set “Health reaches AI agents” on their own page (Contacts ▸ Your people ▸ You), which starts a new list. The person did not close it themselves. Sioul neither reads nor writes it for an agent; ask the person if it matters.";
 
 /// Why the person's own health is kept from agents, as a tool says it:
 /// closed on their own page, or kept closed because their list of people
