@@ -33,8 +33,9 @@ pub const KEPT: &str = "(kept from agents)";
 pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     let gate = sioul_core::porch::Gate::load(&s.config, jiff::Timestamp::now().as_second());
     let mut consent = Consent::of(loaded, s.config.mcp.outside_projects, Some(std::sync::Arc::new(gate)));
-    // The calls follow the texts' switch (decided 27 November 2026).
-    consent.calls = s.config.mcp.texts;
+    // The calls and the texts, each behind its own gate (`calls_open`, `texts_open`).
+    consent.calls = calls_open(&s.config);
+    consent.texts = texts_open(&s.config);
     consent.keep_accounts(kept_accounts(&s.config), &loaded.mail);
     let recorded = sioul_core::health::HealthState::errand_uids(&sioul_core::health::HealthState::default_path());
     consent.keep_errands(loaded, recorded.as_ref());
@@ -144,6 +145,21 @@ pub fn kept(what: &str) -> String {
     format!(
         "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health kept from agents. Sioul neither reads nor writes it for an agent. The person opens a project on its page in Sioul; work and school accounts in Settings ▸ AI agents; someone of the household, and their health, on their page in Contacts."
     )
+}
+
+/// Whether the texts of the person's phones reach agents (`Consent::texts`,
+/// the texts' tools): the switch "Texts and calls", `[mcp] texts`.
+pub fn texts_open(config: &sioul_core::config::Config) -> bool {
+    config.mcp.texts
+}
+
+/// Whether the calls of the person's phones reach agents (`Consent::calls`,
+/// the calls' tools): their own gate, apart from the texts' since step 8 of
+/// the plan of 12 December 2026. Step 9 gives it a switch of its own in
+/// Settings ▸ AI agents; until then it follows the texts' switch, as decided
+/// on 27 November 2026. Every reader of the calls' access asks here.
+pub fn calls_open(config: &sioul_core::config::Config) -> bool {
+    config.mcp.texts
 }
 
 /// A call asked for by its address while calls are kept from agents (`Consent::calls`).
@@ -267,7 +283,7 @@ pub fn rule_projects(rule: &sioul_core::wiring::store::Rule) -> Vec<String> {
 /// A rule kept from agents is answered as a rule that does not exist.
 pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> bool {
     // A rule about texts names whom the person texts with and what: behind the texts' switch, as the texts are.
-    if rule.when.kind == "text" && !consent.calls {
+    if rule.when.kind == "text" && !consent.texts {
         return false;
     }
     let mut projects = rule_projects(rule);

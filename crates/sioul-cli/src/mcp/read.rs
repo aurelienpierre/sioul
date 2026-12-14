@@ -1434,7 +1434,8 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         s.config.mcp.outside_projects,
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
-    consent.calls = s.config.mcp.texts;
+    consent.calls = access::calls_open(&s.config);
+    consent.texts = access::texts_open(&s.config);
 
     let mut shown = Vec::new();
     let mut left_out = 0usize;
@@ -1583,7 +1584,8 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         s.config.mcp.outside_projects,
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
-    consent.calls = s.config.mcp.texts;
+    consent.calls = access::calls_open(&s.config);
+    consent.texts = access::texts_open(&s.config);
     let rule = if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?

@@ -61,7 +61,7 @@ pub struct Tool {
 
 /// Every tool: the general ones, the bookmarks', then the spam filter's.
 pub fn all() -> impl Iterator<Item = &'static Tool> {
-    TOOLS.iter().chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter())
+    TOOLS.iter().chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter())
 }
 
 /// Whether a tool is one of the spam filter's, which `[mcp] spam = false` keeps from agents.
@@ -73,6 +73,11 @@ pub fn is_spam(tool: &Tool) -> bool {
 /// `[mcp] texts = true` offers (Settings ▸ AI agents, "Texts and calls").
 pub fn is_texts(tool: &Tool) -> bool {
     super::phone::BEHIND_TEXTS.contains(&tool.name)
+}
+
+/// Whether a tool reads or marks the phones' calls, which their own gate keeps from agents unless it is open (`access::calls_open`).
+pub fn is_calls(tool: &Tool) -> bool {
+    super::phone::BEHIND_CALLS.contains(&tool.name)
 }
 
 /// The tool with this name.

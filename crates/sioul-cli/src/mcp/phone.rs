@@ -222,10 +222,14 @@ pub fn calls(s: &Session, args: &Args) -> Result<Answer, String> {
 /// The tools that read or draft texts, which `[mcp] texts` keeps from agents unless it is true.
 pub const TEXTS: [&str; 3] = ["texts", "search_texts", "draft_text"];
 
-/// The tools behind the texts' switch: the texts' and the calls' (decided 27
-/// November 2026; `Consent::calls` keeps the calls' addresses from `links`,
-/// `link` and `find` the same way).
-pub const BEHIND_TEXTS: [&str; 4] = ["texts", "search_texts", "draft_text", "calls"];
+/// The tools behind the texts' switch (`access::texts_open`; `Consent::texts`
+/// keeps the texts' addresses from `links`, `link` and `find` the same way).
+pub const BEHIND_TEXTS: [&str; 5] = ["texts", "search_texts", "draft_text", "update_text", "update_text_draft"];
+
+/// The tools behind the calls' gate (`access::calls_open`, apart from the
+/// texts' since step 8 of the plan of 12 December 2026; `Consent::calls`
+/// keeps the calls' addresses from `links`, `link` and `find` the same way).
+pub const BEHIND_CALLS: [&str; 2] = ["calls", "update_call"];
 
 /// What opens the texts sealed at rest on this computer: the sharing key,
 /// read from the keyring now, while `[mcp] texts` is true, and only for this.

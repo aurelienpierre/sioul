@@ -240,8 +240,8 @@ impl Server {
     /// allows them (`[mcp] spam`), the texts' and the calls' only when it asks
     /// for them (`[mcp] texts`); when it cannot be read, all but those (each call says why).
     fn offered(&self) -> Box<dyn Iterator<Item = &'static Tool>> {
-        let (spam, texts) = self.session().map_or((true, false), |s| (s.config.mcp.spam, s.config.mcp.texts));
-        Box::new(tools::all().filter(move |t| (spam || !tools::is_spam(t)) && (texts || !tools::is_texts(t))))
+        let (spam, texts, calls) = self.session().map_or((true, false, false), |s| (s.config.mcp.spam, super::access::texts_open(&s.config), super::access::calls_open(&s.config)));
+        Box::new(tools::all().filter(move |t| (spam || !tools::is_spam(t)) && (texts || !tools::is_texts(t)) && (calls || !tools::is_calls(t))))
     }
 
     fn call(&self, params: &Value) -> Result<Value, Failure> {
@@ -251,8 +251,12 @@ impl Server {
             return Err(Failure::new(INVALID_PARAMS, format!("“{name}” is off: the person keeps the spam filter's tools from agents ([mcp] spam = false in Sioul's configuration).")));
         }
         // Texts carry other people's words, calls whom the person speaks with: off unless the person turns them on.
-        if tools::is_texts(tool) && !self.session().is_ok_and(|s| s.config.mcp.texts) {
+        if tools::is_texts(tool) && !self.session().is_ok_and(|s| super::access::texts_open(&s.config)) {
             return Err(Failure::new(INVALID_PARAMS, format!("“{name}” is off: the person keeps their texts and calls from agents unless they allow them (Settings ▸ AI agents, “Texts and calls”; [mcp] texts = true).")));
+        }
+        // The calls behind their own gate, which follows the texts' switch until it has its own.
+        if tools::is_calls(tool) && !self.session().is_ok_and(|s| super::access::calls_open(&s.config)) {
+            return Err(Failure::new(INVALID_PARAMS, format!("“{name}” is off. {}", super::access::CALLS_CLOSED)));
         }
         let arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
         Ok(tool_result(&self.run(tool, &arguments)))

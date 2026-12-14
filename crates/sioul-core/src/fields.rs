@@ -476,7 +476,7 @@ const SITE_FACTS: &[Fact] = &[("uri", ReadOnly, "String", "Its address, sioul:si
 const OF_THE_DEVICE: &str = "The device's own: what its entry in the sharing says of it.";
 
 const DEVICE_FORM: &[FormRule] = &[
-    ("name", ReadWrite, "", "As its card names it: one line, 40 characters at most; \"\" for its system's name again."),
+    ("name", ReadWrite, "", "As its card names it: one line, 60 characters at most; \"\" for its system's name again."),
     ("area", ReadWrite, "", "What it is for: work, admin, leisure, joined by +; \"\" for everything."),
     ("at", ReadWrite, "", "A cell by time (work, admin, leisure, meals, sleep): the areas that come forward on it then, joined by +, or none; a time left out is as its areas say."),
     ("changed", ReadOnly, "Stamped when what it is for or a cell changes.", ""),

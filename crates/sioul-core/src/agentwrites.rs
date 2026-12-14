@@ -55,11 +55,27 @@ impl Said {
     /// changed since stops nothing (third review of the organizer's door, R9).
     pub fn put_back(&self) -> bool {
         let store = |f: &FileChange| crate::meeting_lines::is_store(&f.path);
-        if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { crate::files::read_to_string(&f.path).ok() != f.after }) {
+        // A file of the bookmarks' store (`bookmarks::UNDO_MARK`): through its door, which must be open.
+        let in_bookmarks = |f: &FileChange| crate::bookmarks::store_path(&f.path).is_some();
+        let door = if self.files.iter().any(in_bookmarks) {
+            match crate::bookmarks::opened() {
+                Ok(door) => Some(door),
+                Err(_) => return false,
+            }
+        } else {
+            None
+        };
+        let now_of = |f: &FileChange| -> Option<String> {
+            match (crate::bookmarks::store_path(&f.path), door.as_ref()) {
+                (Some(path), Some(door)) => crate::bookmarks::text_now(door.as_ref(), path).ok().flatten(),
+                _ => crate::files::read_to_string(&f.path).ok(),
+            }
+        };
+        if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { now_of(f) != f.after }) {
             return false;
         }
         // An event among them through the one rule first (`agenda::guard`): one refused, none put back.
-        if self.files.iter().filter(|f| !store(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
+        if self.files.iter().filter(|f| !store(f) && !in_bookmarks(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
             return false;
         }
         // The store first: changed meanwhile between the look and its lock, nothing else is put back.
@@ -69,6 +85,16 @@ impl Said {
             }
         }
         for f in self.files.iter().filter(|f| !store(f)) {
+            if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
+                let done = match &f.before {
+                    Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop),
+                    None => door.remove(path).map(drop),
+                };
+                if done.is_err() {
+                    return false;
+                }
+                continue;
+            }
             let done = match &f.before {
                 // The configuration through its one writer, which checks it and says the
                 // kinds of what changed (a theme an agent set and Undo took back: `Looks`).
