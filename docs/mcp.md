@@ -172,6 +172,7 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 |---|---|---|
 | `address` | read only | Made from the extension and the service's id, the same on every device. |
 | `source` | read only | The extension's id, capitalised ("Pennylane"). |
+| `format` | internal | Sioul's own: which Sioul wrote the record. |
 | `extension` | read only | The service's own (its extension brings it). |
 | `id` | read only | The service's own id. |
 | `number` | read only | The service's own; "" for a draft. |
