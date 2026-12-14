@@ -277,7 +277,11 @@ Item {
             verify(not.visible)
             not.clicked()
             compare([root.last("doseChoose").key, root.last("doseChoose").taken].join(" "), "thyro@1 false")
+            // The next reading came (the answer still differing here): the other answer chosen.
             mock.calls = []
+            mock.doseCards = root.day([root.row("thyro@1", { choose: true, late: true, doubt: "Your phone says taken at 08:05; this computer says not taken." })], root.today, { title: "Today, Friday 5 October, read again" })
+            wait(20)
+            compare(card.pending, "", "answered")
             take.clicked()
             compare([root.last("doseChoose").key, root.last("doseChoose").taken].join(" "), "thyro@1 true")
             compare(root.last("setDoseTaken"), null)
