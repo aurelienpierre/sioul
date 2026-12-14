@@ -14,6 +14,8 @@ It can also prepare rules and change some settings, when you ask. A rule it writ
 - "When a supply of my Workshop project runs low, make a task from my model *Order from the supplier*."
 - "When an appointment of my Association project is over, make a task from my model *Send the minutes*."
 
+Two uses, step by step, with the words to say: [Sioul for people with ADHD](for-adhd.md), where an agent turns what you empty from your head into tasks and appointments, and [Sioul for autistic people](for-autistic-people.md), where it writes rules you read and turn on yourself.
+
 ## Before you connect one {#before-you-connect-one}
 
 !!! warning "What an agent sees"

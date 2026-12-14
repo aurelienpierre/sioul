@@ -30,7 +30,7 @@ A project is any matter you follow: work for a client, whose time is billed, or 
 - Without it, the project is yours.
 - **What it is for**: work, your admin, personal, any of them together ([Hours](hours.md)). A project is what you say it is: having a client or not says nothing of it. The Projects and Time pages show it in those hours, and its tasks come in them unless they say their own. Personal is your own time: it comes in your admin and leisure hours. Nothing ticked, it counts as none of them: its tasks come by what they say themselves, at any hour when they say nothing, and the project is listed only when the three boxes below are ticked (**All areas**).
 - **Where it stands**: open, waiting, closed or archived ([When a project is done](#when-a-project-is-done)).
-- **Open to AI agents**, in the form of a new project: off until you switch it on ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed on the project's page alone.
+- **Open to AI agents**, in the form of a new project: on unless you switch it off ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed on the project's page alone.
 
 **Edit**, at the top of a project's page, opens this form again. **Take out of the list**, at its foot, removes the project once you confirm. Its tasks, notes, mail and time stay where they are; they are no longer gathered under it.
 

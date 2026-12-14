@@ -104,8 +104,8 @@ msgstr "**Où il en est** : ouvert, en attente, fermé ou archivé ([Quand un 
 
 #. item
 #: docs/guide/projects.md:33
-msgid "**Open to AI agents**, in the form of a new project: off until you switch it on ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed on the project's page alone."
-msgstr "**Ouvert aux agents d’IA**, dans le formulaire d’un nouveau projet : éteint tant que vous ne l’allumez pas ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Ensuite, il se change sur la page du projet seulement."
+msgid "**Open to AI agents**, in the form of a new project: on unless you switch it off ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Afterwards it is changed on the project's page alone."
+msgstr "**Ouvert aux agents d’IA**, dans le formulaire d’un nouveau projet : allumé sauf si vous l’éteignez ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Ensuite, il se change sur la page du projet seulement."
 
 #. paragraph
 #: docs/guide/projects.md:35
