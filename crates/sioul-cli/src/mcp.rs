@@ -33,7 +33,10 @@
 //!   it, the new one takes over the connection between two messages.
 //!
 //! Every tool works on this computer's files only: nothing is sent, no
-//! password or key is read, nothing is deleted. `edit_config` changes one
+//! password or key is read, nothing is deleted for good. A message's change
+//! (read, flagged, moved, junk, its topic, the trash) and a draft's deletion
+//! are asked of Sioul's window (`messages`, `drafts`, `sioul_core::agentmail`),
+//! which does each as the person's own act, with Undo first. `edit_config` changes one
 //! validated TOML setting in the default profile through the sealed-store
 //! door. The other tools that write add a
 //! task, an event, a note, a draft, a tie or a spam label, or mark a task
