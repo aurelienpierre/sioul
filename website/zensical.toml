@@ -72,6 +72,7 @@ nav = [
       { "Hours: work, your admin, leisure, meals, sleep" = "guide/hours.md" },
       { "What reaches you, and when" = "guide/notifications.md" },
       { "Pauses: Free time and Pause" = "guide/pauses.md" },
+      { "The weather and the air" = "guide/weather.md" },
       { "Calls: who may ring, and when" = "guide/calls.md" },
       # texts: SMS phase (b).
       { "Texts: read and sent from your computer" = "guide/texts.md" },
@@ -181,6 +182,7 @@ nav = [
       { "Tasks, notes, links, focus" = "dev/tasks.md" },
       { "What a day holds" = "dev/capacity.md" },
       { "The two pauses" = "dev/pauses.md" },
+      { "The weather and the air" = "dev/weather.md" },
       { "What reaches you, and when" = "dev/attention.md" },
       { "Notifications" = "dev/notifications.md" },
       { "Do not disturb" = "dev/do-not-disturb.md" },
