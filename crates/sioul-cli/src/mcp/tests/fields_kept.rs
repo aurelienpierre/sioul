@@ -390,11 +390,15 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
 /// its name and colour changed through `update_calendar`, Undo putting its
 /// folder back; what the person says of it refused through MCP outside the
 /// sealed store, and written on a configuration of the test's own, every
-/// field, read back, Undo putting the file back.
+/// field, read back, Undo putting the file back; the other parent found by
+/// name, as the window finds them; an agenda made someone's naming no one,
+/// as the window allows, said kept from agents, and refused as kept after.
 #[test]
 fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
     use super::super::calendars::update_calendar_with;
     use super::super::tools::Args;
+    // The household's store compared byte for byte below: written by one test at a time.
+    let _persons = super::persons_lock();
     let home = home();
     let mut server = server();
     let count = || sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).len();
@@ -428,18 +432,19 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
     // Written on a configuration of the test's own: first what any agenda says, then a child's.
     let path = home.root.join("config/sioul/config-kept-agendas.toml");
     write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
-    let update = |path: &std::path::Path, fields: &Value| {
-        let arguments = json!({ "calendar": place, "fields": fields });
+    let update_at = |at: &str, path: &std::path::Path, fields: &Value| {
+        let arguments = json!({ "calendar": at, "fields": fields });
         let owned = path.to_path_buf();
         update_calendar_with(&session_on(path), &Args::of(arguments.as_object().unwrap()), move |_| Ok(owned))
     };
-    // A child's agenda names the child, in the same change: one that names nobody would be kept from agents.
-    let nobody = update(&path, &json!({ "whose": "child" }));
-    assert!(nobody.as_ref().is_err_and(|e| e.contains("names that person")), "{:?}", nobody.as_ref().err());
+    let update = |path: &std::path::Path, fields: &Value| update_at(&place, path, fields);
+    // A child's agenda and the child it names, in one change, as Agenda ⚙'s card says them.
     let own = json!({ "whose": "child", "person": "sioul:person/p-tilda", "area": "admin", "reaches": "outside-work", "access": "read", "titles": "shown", "plan": "no", "busy_time": "no" });
     update(&path, &own).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
-    let child = json!({ "parent": "Sam Example", "parent_address": "sam@example.net", "parent_answers": "mail", "holders": { "dentist": "other", "school": "me" } });
+    // The other parent by a name the household has already (the window finds that person, or makes one).
+    let child = json!({ "parent": "Odile", "parent_address": "odile@example.net", "parent_answers": "mail", "holders": { "dentist": "other", "school": "me" } });
+    let household = std::fs::read_to_string(sioul_core::persons::Persons::default_path()).ok();
     update(&path, &child).unwrap();
     let read = |path: &std::path::Path| {
         let session = session_on(path);
@@ -460,6 +465,8 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
         };
         assert_eq!(now[key.as_str()], expected, "the calendar's {key} reads back otherwise: {now:?}");
     }
+    assert_eq!(now["parent_person"].as_str(), Some("p-odile"), "the other parent found by name, as the window finds them");
+    assert_eq!(std::fs::read_to_string(sioul_core::persons::Persons::default_path()).ok(), household, "no one made: the household knew that name");
     assert!(said_about("changed the agenda “Zz kept agenda”").put_back(), "Undo");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), written, "the child's part put back");
     for (fields, said) in [
@@ -473,10 +480,19 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
         assert!(refused.as_ref().is_err_and(|e| e.contains(said)), "{fields}: {:?}", refused.as_ref().err());
     }
     assert_eq!(std::fs::read_to_string(&path).unwrap(), written, "nothing written");
+    // Made someone's naming no one, as the window allows: written, and then kept from agents, said plainly.
+    let other = call(&mut server, "add_calendar", json!({ "name": "Zz kept agenda, a partner's", "account": "local" }));
+    let other = other["structuredContent"]["calendar"].as_str().unwrap_or_else(|| panic!("{other}")).to_string();
+    let lost = update_at(&other, &path, &json!({ "whose": "partner" })).unwrap();
+    assert!(lost.text.contains("now kept from agents") && lost.data["kept_from_agents"] == true && lost.data["fields"].is_null(), "{}", lost.text);
+    let after = update_at(&other, &path, &json!({ "area": "work" }));
+    assert!(after.as_ref().is_err_and(|e| e.contains("kept from agents")), "{:?}", after.as_ref().err());
     let _ = std::fs::remove_file(&path);
-    if let Some(made) = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == place) {
-        let _ = std::fs::remove_file(made.state_path());
-        let _ = std::fs::remove_dir_all(&made.dir);
+    for gone in [place.as_str(), other.as_str()] {
+        if let Some(made) = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == gone) {
+            let _ = std::fs::remove_file(made.state_path());
+            let _ = std::fs::remove_dir_all(&made.dir);
+        }
     }
 }
 

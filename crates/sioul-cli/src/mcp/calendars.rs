@@ -22,7 +22,7 @@ use sioul_core::agendas::{self, Agenda, Whose};
 use sioul_core::agentwrites::FileChange;
 use sioul_core::vdir::{self, Collection, Kind};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A calendar or a task list by its place, account/id.
 fn collection_of(place: &str) -> Option<Collection> {
@@ -96,7 +96,6 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
     if let Some(whose) = changed.get("whose").map(|v| text_of("whose", v)).transpose()?.as_deref().and_then(Whose::parse) {
         will_be.whose = whose;
     }
-    let mut person = agenda.person_id.clone();
     let child_only = |key: &str| -> Result<(), String> {
         if will_be.whose == Whose::Child { Ok(()) } else { Err(format!("“{key}” is a child's agenda's: this one is not (whose).")) }
     };
@@ -111,13 +110,7 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
             }
             "colour" => asked.colour = Some(colour_of(&text_of(key, value)?)?),
             "whose" | "area" | "busy_time" => asked.said.push(agenda_change(agenda, persons, key, &text_of(key, value)?)?),
-            "person" => {
-                let change = agenda_change(&will_be, persons, key, &text_of(key, value)?)?;
-                if let AgendaChange::Person(id, _) = &change {
-                    person.clone_from(id);
-                }
-                asked.said.push(change);
-            }
+            "person" => asked.said.push(agenda_change(&will_be, persons, key, &text_of(key, value)?)?),
             "reaches" => {
                 let text = text_of(key, value)?;
                 let word = if text.is_empty() { String::new() } else { agendas::Reaches::parse(&text).map(|r| r.id().to_string()).ok_or("“reaches” is all-day or outside-work, or null.")? };
@@ -187,13 +180,42 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
             other => return Err(format!("“{}” is not written here.", one_line(other))),
         }
     }
-    // A child's, a partner's, a parent's or someone's agenda names that person, one open to
-    // agents: without one it is kept from agents (`persons::Persons::closed_agendas`), and an
-    // agent never takes a thing out of its own reach, as it never opens one.
-    if matches!(will_be.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone) && person.is_empty() {
-        return Err(format!("An agenda that is a {}'s names that person (`person`, one of the household open to agents; persons lists them), given with `whose`: one that names nobody is kept from agents. Nothing was changed.", will_be.whose.id()));
-    }
     Ok(asked)
+}
+
+/// A child's, a partner's or another parent's agenda given its person by the
+/// name it says, found in the household or made there, as the window does
+/// once whose it is, its name or a child's other parent changes
+/// (`persons::tie_role`): the agenda's key written beside the name. The
+/// household's store as changed, for Undo; none when it did not change.
+fn tie_role(path: &Path, place: &str) -> Result<Option<FileChange>, String> {
+    use sioul_core::persons::{self, Persons, Relation};
+    let config = sioul_core::config::Config::load(path)?;
+    let Some(said) = config.agenda.calendars.get(place) else { return Ok(None) };
+    let relation = match said.whose_word() {
+        Some(Whose::Child) => Relation::Child,
+        Some(Whose::Partner) => Relation::Partner,
+        Some(Whose::Parent) => Relation::OtherParent,
+        _ => return Ok(None),
+    };
+    let text = |field: &Option<String>| field.as_deref().map(str::trim).unwrap_or_default().to_string();
+    let mut wanted = vec![("person", relation, text(&said.name), text(&said.person))];
+    if relation == Relation::Child {
+        wanted.push(("parent_person", Relation::OtherParent, text(&said.parent), text(&said.parent_person)));
+    }
+    let store = Persons::default_path();
+    let before = crate::files::read_to_string(&store).ok();
+    let known = Persons::load(&store);
+    for (field, relation, name, key) in wanted {
+        if name.is_empty() || (!key.is_empty() && known.get(&key).is_some()) {
+            continue;
+        }
+        if let Some(id) = persons::change(&store, |all| all.for_role(relation, &name))? {
+            agendas::set_field(path, place, field, &id)?;
+        }
+    }
+    let change = FileChange::of(&store, before);
+    Ok((change.before != change.after).then_some(change))
 }
 
 /// Changes a calendar's or a task list's fields, as Agenda ⚙'s card does.
@@ -234,7 +256,14 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
     let mut files: Vec<FileChange> = watched.iter().zip(before).map(|(path, was)| FileChange::of(path, was)).collect();
     if let Some(path) = &path {
         let was = crate::files::read_to_string(path).ok();
-        let written = asked.said.iter().try_for_each(|change| agenda_written(s, path, &agenda.id, change)).and_then(|()| asked.standing.iter().try_for_each(|(kind, who)| agendas::set_standing(path, &agenda.id, *kind, *who)));
+        let mut written = asked.said.iter().try_for_each(|change| agenda_written(s, path, &agenda.id, change)).and_then(|()| asked.standing.iter().try_for_each(|(kind, who)| agendas::set_standing(path, &agenda.id, *kind, *who)));
+        // Whose it is, its person or a child's other parent changed: its person found or made, as the window does.
+        if written.is_ok() && changed.keys().any(|k| matches!(k.as_str(), "whose" | "person" | "parent")) {
+            match tie_role(path, &agenda.id) {
+                Ok(store) => files.extend(store),
+                Err(e) => written = Err(e),
+            }
+        }
         files.push(FileChange::of(path, was));
         if let Err(e) = written {
             // What was written before the refusal is said, with its Undo.
@@ -255,13 +284,17 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
     if asked.name.is_some() || asked.colour.is_some() {
         text.push_str(" Its next sync tells its server.");
     }
-    // As it reads now: the configuration written read again.
+    // As it reads now, the configuration written read again: kept from agents now (a child's,
+    // a partner's, a parent's or someone's agenda that names no one open to agents), said plainly.
     let now = path.as_ref().and_then(|p| sioul_core::config::Config::load(p).ok());
-    let fields = match &now {
-        Some(config) => vdir::collections(Kind::Calendars).into_iter().find(|c| agendas::place(c) == place).map_or(Value::Null, |c| Value::Object(calendar_record(s, &agendas::agenda_of(&c, config), &c))),
-        None => collection_of(&place).map_or(Value::Null, |c| Value::Object(calendar_record(s, &agendas::agenda_of(&c, &s.config), &c))),
+    let config = now.as_ref().unwrap_or(&s.config);
+    let (open, ..) = super::access::open_agendas_in(config);
+    let Some(agenda) = open.iter().find(|a| a.id == place) else {
+        text.push_str(" This agenda is now kept from agents: it names no one of the household open to agents. It reaches agents again once the person names whose it is (person) and opens that person to agents on their page.");
+        return Ok(Answer { text, data: json!({ "calendar": place, "changed": true, "kept_from_agents": true, "fields": Value::Null }) });
     };
-    Ok(Answer { text, data: json!({ "calendar": place, "changed": true, "fields": fields }) })
+    let fields = collection_of(&place).map_or(Value::Null, |c| Value::Object(calendar_record(s, agenda, &c)));
+    Ok(Answer { text, data: json!({ "calendar": place, "changed": true, "kept_from_agents": false, "fields": fields }) })
 }
 
 /// Makes a calendar or a task list, as Agenda ⚙'s “New agenda” does
