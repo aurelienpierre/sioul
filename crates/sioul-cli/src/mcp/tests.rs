@@ -3346,6 +3346,8 @@ fn an_event_keeps_the_clock_it_is_given() {
 /// meeting's own, refused.
 #[test]
 fn an_event_counts_as_time_for_you_through_mcp() {
+    // It writes the shared home's agenda and the person's own file: one test at a time.
+    let _home = home_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Guided meditation", "start": "2099-12-03T18:00", "end": "2099-12-03T18:45", "for_you": true }));
@@ -5052,8 +5054,8 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
 fn an_agent_reads_and_keeps_times_for_you() {
     use super::settings::{Given, for_you_after, for_you_day, for_you_written};
     use sioul_core::for_you::ForYou;
-    // Its Undo goes through the window's journal, as a task's would: one test at a time.
-    let _tasks = tasks_lock();
+    // It writes the shared home's config, and undoes through the window's journal: one test at a time.
+    let _home = home_lock();
     let home = home();
     let mut server = server();
     let listed = call(&mut server, "hours", json!({ "action": "list" }));
@@ -5131,6 +5133,8 @@ fn an_agent_reads_and_keeps_times_for_you() {
 /// configuration of this test's own, a time for you every hour of the day.
 #[test]
 fn now_and_the_event_tools_say_a_time_for_you() {
+    // Its event tools write the shared home's agenda: one test at a time.
+    let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/config-now-for-you.toml");
     let mut written = std::fs::read_to_string(&home.config).unwrap();
