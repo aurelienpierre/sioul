@@ -786,7 +786,7 @@ mod tests {
         assert!(unvouch_domain(&path, &config, "survey.example").unwrap().is_empty(), "said twice: nothing more to undo");
         // Undo: each identity it left lets it pass again.
         for name in ["Banque Exemple", "Atelier"] {
-            vouch_for(&path, &config, name, "survey.example").unwrap();
+            vouch_for(&path, &crate::config::Config::load(&path).unwrap(), name, "survey.example").unwrap();
         }
         let config = crate::config::Config::load(&path).unwrap();
         assert_eq!(crate::lookalike::impersonation(&crate::words::Words::of(&config).brands, Some("Banque Exemple"), Some("survey.example"), &[]), None);
