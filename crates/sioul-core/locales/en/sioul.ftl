@@ -9479,6 +9479,10 @@ card-pinned = Pinned: { $when }
 card-plan-places = The plan puts it here: { $when }. It moves as the days change.
 card-needs-usual = Your usual meals and naps…
 card-typed-back = Your changes from { $time } are back.
+# A dose's card (DoseCard.qml): several doses due at one minute; Undo on its "Taken" button; its day in Health.
+dose-card-doses-at = Doses at { $time }
+dose-card-undo = Undo "Taken" for { $name }
+dose-card-open-health = Open in Health
 card-width = Card width
 card-width-help = Drag this edge to set how wide the card is; with the keyboard, ← and →. Enter or a double press gives the card its own width again.
 agenda-doses-unread = Your medicines could not be read here: their doses are not shown.

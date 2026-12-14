@@ -9543,6 +9543,10 @@ card-pinned = Fixée : { $when }
 card-plan-places = Le plan la place ici : { $when }. Elle bouge quand les jours changent.
 card-needs-usual = Vos repas et siestes habituels…
 card-typed-back = Vos changements de { $time } sont revenus.
+# La carte d’une prise (DoseCard.qml) : plusieurs prises à une même minute ; Annuler sur son bouton « Pris » ; son jour dans Santé.
+dose-card-doses-at = Prises à { $time }
+dose-card-undo = Annuler « Pris » pour { $name }
+dose-card-open-health = Ouvrir dans Santé
 card-width = Largeur de la fiche
 card-width-help = Faites glisser ce bord pour régler la largeur de la fiche ; au clavier, ← et →. Entrée ou un double appui lui rend sa propre largeur.
 agenda-doses-unread = Vos médicaments n’ont pas pu être lus ici : leurs prises ne sont pas montrées.

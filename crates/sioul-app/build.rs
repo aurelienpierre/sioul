@@ -107,6 +107,7 @@ fn main() {
         "qml/AddressLine.qml",
         "qml/EventMenu.qml",
         "qml/NeedCard.qml",
+        "qml/DoseCard.qml",
         "qml/NeedMenu.qml",
         "qml/HadAt.qml",
         "qml/DatedCard.qml",
