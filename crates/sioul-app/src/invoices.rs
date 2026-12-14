@@ -386,6 +386,10 @@ pub(crate) fn external_act(qt: &QtThread, shared: &Arc<Shared>, address: &str, a
             if let Err(e) = invoice::external::set_refused(&folder, &device, &address, &act.value, on, at) {
                 return e;
             }
+            // "Not this one" on a tie a rule found takes it apart too; the rule never ties it again.
+            if on && let Err(e) = invoice::external::untie_found(&address, &act.value) {
+                return e;
+            }
             let other = act.value.clone();
             crate::mail::offer_back(qt, shared, said(if on { "invoices-external-not-this-said" } else { "invoices-external-again-said" }), move |_, _| {
                 invoice::external::set_refused(&invoice::folder(), &crate::notices::here_id(), &address, &other, !on, jiff::Timestamp::now().as_millisecond()).err().unwrap_or_default()

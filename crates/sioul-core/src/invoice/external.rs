@@ -586,6 +586,17 @@ pub fn client_tie_file(client: &str, address: &str) -> PathBuf {
     crate::config::data_dir().join("clients").join(client).join("ties").join(format!("{}.toml", crate::clients::ties::tie_name(&at, address)))
 }
 
+/// A tie a rule found (`ties::FOUND`, Sioul's links) taken apart: the
+/// person's "Not this one" on it. The rule's act stays recorded, so it never
+/// ties that pair again. Whether one was there.
+pub fn untie_found(address: &str, other: &str) -> Result<bool, String> {
+    crate::links::LocalLinks::change(&crate::links::LocalLinks::default_path(), |local| {
+        let before = local.links.len();
+        local.links.retain(|e| !(e.how == ties::FOUND && e.from == address && e.to == other));
+        before != local.links.len()
+    })
+}
+
 /// The person's client untied from an external invoice: whether a tie was there.
 pub fn untie_client(door: &dyn crate::clients::door::Door, record: &Record, client: &str) -> Result<bool, String> {
     crate::clients::ties::untie(door, &crate::clients::address::Address::Client { id: client.to_string() }, &record.address()).map_err(|e| e.to_string())

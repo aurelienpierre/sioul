@@ -1,24 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! What an external invoice is tied to, computed when it is read, never
-//! stored (docs/projects.md, "External invoices"): only the person's own
-//! decisions are kept (a tie made by hand, "not this one"), and what Sioul
-//! finds counts until the person corrects it. By proof only: **a name alone
-//! never ties**, it offers.
+//! What an external invoice is tied to (docs/projects.md, "External
+//! invoices"). **Every automatic tie is a rule's** (the standing rule of 14
+//! December 2026, no hard-coded binding: `wiring::external`, its three
+//! presets, on by default, in the Rules table, with Undo): a tie a preset
+//! wrote reads as **found** (`how = "found"` in Sioul's links), with "Not
+//! this one". This module only reads: what the person tied (by hand), what a
+//! rule found, and what is merely **offered**, never tied by itself. By proof
+//! only: **a name alone never ties**, it offers.
 //!
-//! 1. **Its client**: a tie the person made wins; else the customer's card
-//!    (the contacts' door binds each customer to a card by a whole number or
-//!    an e-mail address, or makes one), and that card's client, or the
-//!    client the customer became (its mark); else, when the customer's name
-//!    is exactly one client's, that client is offered ("With …?").
+//! 1. **Its client**: a tie the person made wins; else the one a rule found
+//!    (`external-invoice-client`: the client holding the customer's card, or
+//!    the client the customer became); else that client by proof, offered
+//!    while no rule tied it (the preset off, or not run yet); else, when the
+//!    customer's name is exactly one client's, that client offered ("With …?").
 //! 2. **Its contact**: the customer's card, else the client's first card.
-//! 3. **Its project**: one tied by hand wins; else exactly one open project
-//!    for that client is found ("Not this project"); several are offered.
-//! 4. **Its appointment**: one tied by hand wins; else the client's
-//!    appointment on the service's days (its date when it says none): one is
-//!    found ("Not this one"), several offered, none nothing.
+//! 3. **Its project**: one tied by hand wins; else the one a rule found
+//!    (`external-invoice-project`: exactly one open project for its client);
+//!    else the client's open projects, offered.
+//! 4. **Its appointment**: one tied by hand wins; else the one a rule found
+//!    (`external-invoice-event`: the client's one appointment on the
+//!    service's days); else those, offered.
 //! 5. **Tasks**: by the person's hand, or an agent's `link`, alone.
+//!
+//! What a rule may tie is computed here too (`proven_client`,
+//! `open_projects`, `appointments`), so that the rule and the card read one way.
 //!
 //! **Conflicts** (`Conflict`), each a quiet line on the invoice's card.
 
@@ -135,6 +142,9 @@ pub struct World {
     /// (its id), and the other addresses tied by hand (Sioul's links).
     pub hand_client: BTreeMap<String, String>,
     pub hand: BTreeMap<String, Vec<String>>,
+    /// What the rules found, by the invoice's address (Sioul's links, `how = FOUND`):
+    /// a client's, a project's, an appointment's address.
+    pub found: BTreeMap<String, Vec<String>>,
     /// "Not this one": (the invoice's address, the address refused).
     pub refused: BTreeSet<(String, String)>,
     /// Sioul's own invoices' numbers.
@@ -167,14 +177,17 @@ fn words(name: &str) -> Vec<String> {
     words
 }
 
+/// How a rule's tie is written in Sioul's links: found, never the person's own.
+pub const FOUND: &str = "found";
+
 /// A client's address (`sioul:client/<id>`).
-fn client_address(id: &str) -> String {
+pub fn client_address(id: &str) -> String {
     crate::clients::address::client_uri(id)
 }
 
 /// The client the customer's proof names: the client the customer became
 /// (its mark), else the client holding the customer's card.
-fn proven_client(record: &Record, world: &World) -> Option<String> {
+pub fn proven_client(record: &Record, world: &World) -> Option<String> {
     if record.customer.is_empty() {
         return None;
     }
@@ -192,18 +205,42 @@ fn days(record: &Record) -> Option<(Date, Date)> {
     Some((from.min(until), from.max(until)))
 }
 
-/// One end decided: the person's tie, else the one found by proof unless
-/// refused, else those offered (refused ones taken out).
-fn decided(hand: Option<String>, candidates: Vec<String>, refused: &dyn Fn(&str) -> bool) -> Tie {
+/// The open projects for `client`, by their addresses: what a rule may tie when there is exactly one.
+pub fn open_projects(world: &World, client: &str) -> Vec<String> {
+    world.projects.iter().filter(|p| p.open && p.client == client).map(|p| p.address.clone()).collect()
+}
+
+/// The appointments of `client` on the days `record` bills (its date when it says none).
+pub fn appointments(world: &World, client: &str, record: &Record) -> Vec<String> {
+    let Some((from, until)) = days(record) else { return Vec::new() };
+    world.appointments.iter().filter(|a| a.client == client && from <= a.day && a.day <= until).map(|a| a.address.clone()).collect()
+}
+
+/// The client an invoice is for, as a rule reads it: the person's tie, else
+/// the one a rule found, else the customer's proof; never one the person
+/// said "not this one" of.
+pub fn client_of(record: &Record, world: &World) -> Option<String> {
+    let address = record.address();
+    let refused = |id: &str| world.refused.contains(&(address.clone(), client_address(id)));
+    world.hand_client.get(&address).cloned().or_else(|| found_of(world, &address, "sioul:client/").map(|c| c.trim_start_matches(crate::clients::address::PREFIX).to_string()).filter(|c| !refused(c))).or_else(|| proven_client(record, world).filter(|c| !refused(c)))
+}
+
+/// The address a rule found for `address`, of a kind (by its prefix).
+fn found_of(world: &World, address: &str, prefix: &str) -> Option<String> {
+    world.found.get(address).and_then(|all| all.iter().find(|a| a.starts_with(prefix)).cloned())
+}
+
+/// One end decided: the person's tie, else the one a rule found (unless
+/// refused since), else the candidates, offered (refused ones taken out).
+fn decided(hand: Option<String>, found: Option<String>, candidates: Vec<String>, refused: &dyn Fn(&str) -> bool) -> Tie {
     if let Some(hand) = hand {
         return Tie::Hand(hand);
     }
-    let left: Vec<String> = candidates.into_iter().filter(|c| !refused(c)).collect();
-    match left.len() {
-        0 => Tie::None,
-        1 => Tie::Found(left.into_iter().next().unwrap_or_default()),
-        _ => Tie::Offered(left),
+    if let Some(found) = found.filter(|f| !refused(f)) {
+        return Tie::Found(found);
     }
+    let left: Vec<String> = candidates.into_iter().filter(|c| !refused(c)).collect();
+    if left.is_empty() { Tie::None } else { Tie::Offered(left) }
 }
 
 /// What `record` is tied to, as the world says now; `others` are the
@@ -214,11 +251,13 @@ pub fn ties(record: &Record, world: &World, others: &[Record], pdf: Option<&[u8]
     let refused = |other: &str| world.refused.contains(&(address.clone(), other.to_string()));
     let hand: &[String] = world.hand.get(&address).map(Vec::as_slice).unwrap_or(&[]);
     let mut out = Ties::default();
-    // The client: the person's word, else proof, else a name offers.
+    // The client: the person's word, else a rule's, else proof offered, else a name offers.
     let proven = proven_client(record, world);
-    out.client = match (world.hand_client.get(&address), &proven) {
-        (Some(tied), _) => Tie::Hand(tied.clone()),
-        (None, Some(found)) if !refused(&client_address(found)) => Tie::Found(found.clone()),
+    let found_client = found_of(world, &address, "sioul:client/").map(|c| c.trim_start_matches(crate::clients::address::PREFIX).to_string());
+    out.client = match (world.hand_client.get(&address), &found_client, &proven) {
+        (Some(tied), _, _) => Tie::Hand(tied.clone()),
+        (None, Some(found), _) if !refused(&client_address(found)) => Tie::Found(found.clone()),
+        (None, _, Some(proof)) if !refused(&client_address(proof)) => Tie::Offered(vec![proof.clone()]),
         _ => {
             let named = words(&record.customer_name);
             let same: Vec<String> = if named.is_empty() { Vec::new() } else { world.clients.iter().filter(|c| words(&c.name) == named).map(|c| c.id.clone()).filter(|id| !refused(&client_address(id))).collect() };
@@ -235,13 +274,11 @@ pub fn ties(record: &Record, world: &World, others: &[Record], pdf: Option<&[u8]
     out.contact = world.cards.get(&record.customer).cloned().or_else(|| client.as_ref().and_then(|id| world.clients.iter().find(|c| c.id == *id)).and_then(|c| c.cards.first().cloned())).unwrap_or_default();
     // The project and the appointment, through the client.
     let hand_of = |prefix: &str| hand.iter().find(|a| a.starts_with(prefix)).cloned();
-    let projects: Vec<String> = client.as_ref().map(|id| world.projects.iter().filter(|p| p.open && p.client == *id).map(|p| p.address.clone()).collect()).unwrap_or_default();
-    out.project = decided(hand_of("sioul:project/"), projects, &refused);
-    let appointments: Vec<String> = match (client.as_ref(), days(record)) {
-        (Some(id), Some((from, until))) => world.appointments.iter().filter(|a| a.client == *id && from <= a.day && a.day <= until).map(|a| a.address.clone()).collect(),
-        _ => Vec::new(),
-    };
-    out.event = decided(hand_of("sioul:event/"), appointments, &refused);
+    // Candidates only through a client the person tied or a rule found: never through an offer.
+    let projects: Vec<String> = client.as_ref().map(|id| open_projects(world, id)).unwrap_or_default();
+    out.project = decided(hand_of("sioul:project/"), found_of(world, &address, "sioul:project/"), projects, &refused);
+    let appointments: Vec<String> = client.as_ref().map(|id| appointments(world, id, record)).unwrap_or_default();
+    out.event = decided(hand_of("sioul:event/"), found_of(world, &address, "sioul:event/"), appointments, &refused);
     out.others = hand.iter().filter(|a| !a.starts_with("sioul:project/") && !a.starts_with("sioul:event/")).cloned().collect();
     // What is at odds.
     if !record.customer.is_empty()
@@ -311,14 +348,28 @@ pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Re
     }
     // The person's own ties: the local links, both ways; a task's or an event's link to the invoice.
     let mut hand: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for edge in &loaded.local.links {
-        if addresses.contains(&edge.from) {
-            hand.entry(edge.from.clone()).or_default().insert(edge.to.clone());
+        // A rule's tie reads as found; the person's (Link, or This one) as theirs.
+        if edge.how == FOUND {
+            if addresses.contains(&edge.from) {
+                found.entry(edge.from.clone()).or_default().push(edge.to.clone());
+            }
+            continue;
         }
-        if addresses.contains(&edge.to) {
-            hand.entry(edge.to.clone()).or_default().insert(edge.from.clone());
+        for (this, other) in [(&edge.from, &edge.to), (&edge.to, &edge.from)] {
+            if !addresses.contains(this) {
+                continue;
+            }
+            // A client tied by Link, in Sioul's links: the person's client too.
+            if let Some(id) = other.strip_prefix(crate::clients::address::PREFIX) {
+                world.hand_client.entry(this.clone()).or_insert_with(|| id.to_string());
+            } else {
+                hand.entry(this.clone()).or_default().insert(other.clone());
+            }
         }
     }
+    world.found = found;
     for task in &loaded.tasks {
         for link in task.links.iter().filter(|l| addresses.contains(&l.uri)) {
             hand.entry(link.uri.clone()).or_default().insert(crate::links::task_uri(&task.uid));
@@ -376,22 +427,34 @@ mod tests {
         }
     }
 
-    /// The customer's card ties the invoice to its client, its one open
-    /// project and its appointment of the day.
+    /// The customer's card proves its client: offered while no rule tied it;
+    /// once the preset's tie is written (found), its one open project and its
+    /// appointment of the day are offered, and found once their rules tie them.
     #[test]
-    fn a_card_proof_ties() {
+    fn a_card_proof_offers_and_a_rule_s_tie_is_found() {
         let r = record(|_| {});
-        let t = ties(&r, &world(), &[], None);
-        assert_eq!(t.client, Tie::Found("c-marie".into()));
+        let mut w = world();
+        let t = ties(&r, &w, &[], None);
+        assert_eq!(t.client, Tie::Offered(vec!["c-marie".into()]), "proof alone, no rule's tie yet: offered");
         assert_eq!(t.contact, "card-marie");
-        assert_eq!(t.project, Tie::Found("sioul:project/massages".into()), "the open one alone");
-        assert_eq!(t.event, Tie::Found("sioul:event/a1".into()), "the appointment of its day");
+        assert_eq!((t.project.clone(), t.event.clone()), (Tie::None, Tie::None), "nothing through an offer");
+        assert_eq!(proven_client(&r, &w).as_deref(), Some("c-marie"));
+        assert_eq!(client_of(&r, &w).as_deref(), Some("c-marie"), "what a rule reads");
+        assert_eq!(open_projects(&w, "c-marie"), ["sioul:project/massages"], "the open one alone");
+        assert_eq!(appointments(&w, "c-marie", &r), ["sioul:event/a1"], "the appointment of its day");
+        w.found.insert(r.address(), vec!["sioul:client/c-marie".into()]);
+        let t = ties(&r, &w, &[], None);
+        assert_eq!(t.client, Tie::Found("c-marie".into()));
+        assert_eq!(t.project, Tie::Offered(vec!["sioul:project/massages".into()]));
+        w.found.get_mut(&r.address()).unwrap().extend(["sioul:project/massages".to_string(), "sioul:event/a1".to_string()]);
+        let t = ties(&r, &w, &[], None);
+        assert_eq!((t.project, t.event), (Tie::Found("sioul:project/massages".into()), Tie::Found("sioul:event/a1".into())));
         assert!(t.conflicts.is_empty(), "{:?}", t.conflicts);
-        // The client the customer became, by its mark, ties as well.
+        // The client the customer became, by its mark, is proof as well.
         let mut w = world();
         w.cards.clear();
         w.clients[1].mark = r.customer.clone();
-        assert_eq!(ties(&r, &w, &[], None).client, Tie::Found("c-jean".into()));
+        assert_eq!(proven_client(&r, &w).as_deref(), Some("c-jean"));
     }
 
     /// A name alone never ties: one client of that name is offered; two, nothing.
@@ -402,26 +465,29 @@ mod tests {
         let r = record(|r| r.customer_name = "EXEMPLE marie".into());
         let t = ties(&r, &w, &[], None);
         assert_eq!(t.client, Tie::Offered(vec!["c-marie".into()]));
+        assert_eq!(client_of(&r, &w), None, "no rule ties by a name");
         assert_eq!((t.project.clone(), t.event.clone()), (Tie::None, Tie::None), "nothing through an offer");
         w.clients.push(Client { id: "c-marie-2".into(), name: "Marie Exemple".into(), ..Client::default() });
         assert_eq!(ties(&r, &w, &[], None).client, Tie::None, "two of that name: none offered");
     }
 
-    /// The person's tie wins, and a found tie at odds with it is said.
+    /// The person's tie wins over a rule's, and the proof at odds with it is said.
     #[test]
     fn a_hand_tie_wins() {
         let r = record(|_| {});
         let mut w = world();
+        w.found.insert(r.address(), vec!["sioul:client/c-marie".into()]);
         w.hand_client.insert(r.address(), "c-jean".into());
         w.hand.insert(r.address(), vec!["sioul:project/other".into(), "sioul:task/t1".into()]);
         let t = ties(&r, &w, &[], None);
         assert_eq!(t.client, Tie::Hand("c-jean".into()));
+        assert_eq!(client_of(&r, &w).as_deref(), Some("c-jean"));
         assert_eq!(t.project, Tie::Hand("sioul:project/other".into()));
         assert_eq!(t.others, vec!["sioul:task/t1".to_string()], "a task by hand alone");
         assert_eq!(t.conflicts, vec![Conflict::OtherClient { billed: "c-marie".into(), tied: "c-jean".into() }]);
     }
 
-    /// "Not this one" sticks: what was found is no longer, the others stay offered.
+    /// "Not this one" sticks: a rule's tie refused reads as none; the others stay offered.
     #[test]
     fn not_this_one_sticks() {
         let r = record(|r| {
@@ -429,13 +495,12 @@ mod tests {
             r.service_to = "2026-11-30".into();
         });
         let mut w = world();
+        w.found.insert(r.address(), vec!["sioul:client/c-marie".into()]);
         assert_eq!(ties(&r, &w, &[], None).event, Tie::Offered(vec!["sioul:event/a1".into(), "sioul:event/a2".into()]), "two in its days: offered");
         w.refused.insert((r.address(), "sioul:event/a1".into()));
-        assert_eq!(ties(&r, &w, &[], None).event, Tie::Found("sioul:event/a2".into()));
-        w.refused.insert((r.address(), "sioul:project/massages".into()));
-        assert_eq!(ties(&r, &w, &[], None).project, Tie::None);
+        assert_eq!(ties(&r, &w, &[], None).event, Tie::Offered(vec!["sioul:event/a2".into()]));
         w.refused.insert((r.address(), "sioul:client/c-marie".into()));
-        assert_eq!(ties(&r, &w, &[], None).client, Tie::None, "the client refused: not offered by its name either");
+        assert_eq!(ties(&r, &w, &[], None).client, Tie::None, "the client refused: neither found nor offered by its name");
     }
 
     /// Every conflict this phase knows, listed.

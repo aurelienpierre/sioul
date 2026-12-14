@@ -682,6 +682,10 @@ pub struct Engine<'a> {
     /// The mail folders the index is built from, when an action needs it
     /// (a code to join, a message sent to find): your accounts'.
     pub mail_roots: Vec<crate::mailindex::Root>,
+    /// The external invoices' folder and the world they are tied in, given
+    /// (tests); none: this device's own, read when a preset first needs it
+    /// (`wiring::external`).
+    pub external: Option<(PathBuf, crate::invoice::external::ties::World)>,
 }
 
 impl Engine<'static> {
@@ -748,6 +752,7 @@ impl<'a> Engine<'a> {
             now: now.clone(),
             mail_roots: crate::mailindex::MailIndex::roots_of(config),
             reread: Box::new(crate::wiring::items::read),
+            external: None,
             config: config.clone(),
             rules,
             store,

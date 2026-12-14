@@ -223,10 +223,15 @@ pub fn update_external_invoice(s: &Session, args: &Args) -> Result<Answer, Strin
         };
         let now: Vec<String> = world.refused.iter().filter(|(invoice, _)| *invoice == address).map(|(_, other)| other.clone()).collect();
         let mut changed = false;
+        let links_path = sioul_core::links::LocalLinks::default_path();
+        let links_before = crate::files::read_to_string(&links_path).ok();
         for (n, other) in wanted.iter().filter(|w| !w.is_empty() && !now.contains(w)).enumerate() {
             external::set_refused(&dir, &device, &address, other, true, at + n as i64)?;
+            // A tie a rule found, refused: taken apart too.
+            external::untie_found(&address, other)?;
             changed = true;
         }
+        files.push(FileChange::of(&links_path, links_before));
         for (n, other) in now.iter().filter(|o| !wanted.contains(o)).enumerate() {
             external::set_refused(&dir, &device, &address, other, false, at + 1_000 + n as i64)?;
             changed = true;

@@ -486,7 +486,7 @@ pub(crate) trait InvoicesDoor {
     /// The file at `url`, fetched under the manifest's `hosts` (`store::files::fetch`).
     fn fetch(&self, url: &str, hosts: &BTreeSet<String>) -> Result<Vec<u8>, store::files::Refusal>;
     /// The set taken in (`external::take_in`).
-    fn take(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String>;
+    fn take_invoices(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String>;
     /// Whether the invoice of the service's id `item` is kept here without its file.
     fn still_wanted(&self, extension: &str, item: &str) -> bool;
     /// How many external invoices of the extension are kept.
@@ -502,7 +502,7 @@ impl InvoicesDoor for Door {
         store::files::fetch(url, hosts)
     }
 
-    fn take(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String> {
+    fn take_invoices(&self, extension: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String> {
         let taken = sioul_core::invoice::external::take_in(&sioul_core::invoice::folder(), extension, set, files);
         if taken.as_ref().is_ok_and(|t| t.written + t.removed + t.marked_gone > 0) {
             sioul_core::changes::said(sioul_core::changes::Kind::Issued);
@@ -561,7 +561,7 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, hosts: 
         }
     }
     let mut wanted: Vec<String> = Vec::new();
-    match door.take(extension, set, &files) {
+    match door.take_invoices(extension, set, &files) {
         Ok(taken) => {
             brought.read = fetched;
             brought.kept = door.kept(extension);
@@ -3509,7 +3509,7 @@ mod tests {
             self.asked.borrow_mut().push(url.to_string());
             self.files.get(url).cloned().unwrap_or(Err(store::files::Refusal::Status(404)))
         }
-        fn take(&self, _: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String> {
+        fn take_invoices(&self, _: &str, set: &InvoiceSet, files: &BTreeMap<String, Vec<u8>>) -> Result<sioul_core::invoice::external::Taken, String> {
             if self.refuse {
                 return Err("the folder refused".into());
             }

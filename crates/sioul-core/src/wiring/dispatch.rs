@@ -179,12 +179,14 @@ pub struct Work {
     pub taken_out: Vec<String>,
     /// The mail index of each account, built when an action first needs it there (a code to join, a message sent).
     pub index: std::collections::BTreeMap<String, crate::mailindex::MailIndex>,
+    /// What the external invoices are tied in (clients, cards, projects, appointments), read when a preset first needs it.
+    pub external: Option<crate::invoice::external::ties::World>,
 }
 
 impl Work {
     /// Nothing gathered yet, the ties as `place` has them.
     pub fn new(place: &Place) -> Work {
-        Work { ties: LocalLinks::load(&place.ties), new_ties: Vec::new(), topics: None, topic_lines: Vec::new(), records: Vec::new(), problems: Vec::new(), papers: None, taken_out: Vec::new(), index: Default::default() }
+        Work { ties: LocalLinks::load(&place.ties), new_ties: Vec::new(), topics: None, topic_lines: Vec::new(), records: Vec::new(), problems: Vec::new(), papers: None, taken_out: Vec::new(), index: Default::default(), external: None }
     }
 
     /// Whether `object` and `other` are tied, either way, with `how` when said.

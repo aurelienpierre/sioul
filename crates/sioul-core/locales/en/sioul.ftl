@@ -11316,6 +11316,7 @@ rules-type-paper = A paper
 rules-type-letter = A paper letter
 rules-type-contract = A contract
 rules-type-invoice = An invoice
+rules-type-external-invoice = An invoice from another service
 rules-type-site = A site
 rules-type-clock = The clock
 rules-type-none = Sioul
@@ -11344,6 +11345,7 @@ rules-event-letter-scan-arrives = is scanned
 rules-event-contract-notice-nears = nears its last day of notice
 rules-event-invoice-is-issued = is issued
 rules-event-invoice-is-due = comes due
+rules-event-external-invoice-is-updated = arrives or changes at its service
 rules-event-site-offers-file = offers a file
 rules-event-site-notifies = sends a notification
 rules-event-clock-moment-begins = a moment of your day begins
@@ -11504,6 +11506,7 @@ rules-param-words = What the notice says
 rules-level-now = As What reaches you allows
 rules-level-quiet = Never told: kept in what this rule did
 rules-once-tie = The tie itself: the same pair on every device, made once.
+rules-refused-external-gone = This invoice is no longer kept on this device.
 rules-once-topic = Your word on the message, written once; never over a word of yours.
 rules-once-paper = Each file kept once, by the rule, the message and the file's content; a file kept already gets the tie.
 rules-once-server = Marked on the server before it is done, as mail filters do.
@@ -12168,6 +12171,7 @@ rule-heading-letter-scan-arrives = When a letter's scan arrives
 rule-heading-contract-notice-nears = When a contract's notice day nears
 rule-heading-invoice-is-issued = When an invoice is issued
 rule-heading-invoice-is-due = When an invoice is due
+rule-heading-external-invoice-is-updated = When an invoice from another service arrives or changes there
 rule-heading-site-offers-file = When a site offers a file
 rule-heading-site-notifies = When a site notifies you
 rule-heading-clock-moment-begins = When a moment of the day begins
@@ -12214,6 +12218,9 @@ rule-do-movement-plan-plain = { $same ->
     }
 rule-do-supply-take-out = take what it used out of your supplies
 rule-do-movement-same = say it is the same as the one planned in the budget { $budget }
+rule-do-external-invoice-tie-to-client = tie it to the client its customer's card proves
+rule-do-external-invoice-tie-to-project = tie it to its client's one open project
+rule-do-external-invoice-tie-to-event = tie it to its client's appointment on the days it bills
 rule-do-movement-place = place it in the budget { $budget }
 rule-do-supply-came-in = say what the task to buy more brought
 rule-do-supply-resupply = make the task to buy more
@@ -12300,6 +12307,9 @@ rule-preset-money-mail-planned = When a message tells of a payment, a bill, an o
 rule-preset-money-mail-joined = When a message tells of a payment already counted in your budgets, it is joined to it without a question.
 rule-preset-supplies-used = When a task is done, the supplies it planned to use are taken out of your stock.
 rule-preset-resupply-task = When a supply runs low, a task to buy more is made, once.
+rule-preset-external-invoice-client = When an invoice from another service arrives or changes, it is tied to the client its customer's card proves, never by a name alone.
+rule-preset-external-invoice-project = When an invoice from another service arrives or changes, it is tied to its client's project when the client has exactly one open project.
+rule-preset-external-invoice-event = When an invoice from another service arrives or changes, it is tied to its client's appointment on the days it bills, when there is exactly one.
 rule-preset-repeating-task-next-turn = When a repeating task is done, it comes back at its next turn.
 rule-preset-bigger-task-closes = When the last step of a bigger task is done, the bigger task is done too.
 rule-preset-wait-over-told = When a task is done, what waits for it starts its clock, and you are told when the wait is over.
@@ -13417,6 +13427,8 @@ rules-field-invoice-project = its project
 rules-field-invoice-total = its total
 rules-field-invoice-series = its series
 rules-field-invoice-document = invoice or credit note
+rules-field-external-invoice-source = where it comes from
+rules-field-external-invoice-document = invoice or credit note
 rules-choice-direction-in = money in
 rules-choice-direction-out = money out
 rules-choice-direction-between = between your accounts
@@ -13435,6 +13447,21 @@ rules-choice-status-to-pay-back = to pay back
 rules-choice-document-invoice = an invoice
 rules-choice-document-credit-note = a credit note
 rules-action-movement-same = say it is the same as one planned in a budget
+rules-action-external-invoice-tie-to-client = tie it to its client, by its customer's card
+rules-action-external-invoice-tie-to-project = tie it to its client's one open project
+rules-action-external-invoice-tie-to-event = tie it to its client's appointment on its days
+rule-act-external-client = { $wrote ->
+        [no] An invoice from another service was with its client already.
+       *[yes] An invoice from another service tied to its client.
+    }
+rule-act-external-project = { $wrote ->
+        [no] An invoice from another service was in its project already.
+       *[yes] An invoice from another service tied to its client's project.
+    }
+rule-act-external-event = { $wrote ->
+        [no] An invoice from another service was with its appointment already.
+       *[yes] An invoice from another service tied to its client's appointment.
+    }
 rules-action-movement-place = place it in a budget
 rules-action-supply-came-in = say what the task to resupply brought
 rules-action-supply-resupply = make the task to resupply it

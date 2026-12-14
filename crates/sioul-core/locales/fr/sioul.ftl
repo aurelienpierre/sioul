@@ -11775,6 +11775,7 @@ rules-type-paper = Un papier
 rules-type-letter = Une lettre papier
 rules-type-contract = Un contrat
 rules-type-invoice = Une facture
+rules-type-external-invoice = Une facture d’un autre service
 rules-type-site = Un site
 rules-type-clock = L’horloge
 rules-type-none = Sioul
@@ -11803,6 +11804,7 @@ rules-event-letter-scan-arrives = est numérisée
 rules-event-contract-notice-nears = approche de son dernier jour de préavis
 rules-event-invoice-is-issued = est émise
 rules-event-invoice-is-due = arrive à échéance
+rules-event-external-invoice-is-updated = arrive ou change sur son service
 rules-event-site-offers-file = propose un fichier
 rules-event-site-notifies = envoie une notification
 rules-event-clock-moment-begins = un moment de votre journée commence
@@ -11963,6 +11965,7 @@ rules-param-words = Ce que dit la notification
 rules-level-now = Comme le permet Ce qui vous joint
 rules-level-quiet = Jamais dit : gardé dans ce que cette règle a fait
 rules-once-tie = Le lien lui-même : la même paire sur chaque appareil, faite une fois.
+rules-refused-external-gone = Cette facture n’est plus gardée sur cet appareil.
 rules-once-topic = Un mot sur le courriel, écrit une fois ; jamais par-dessus le vôtre.
 rules-once-paper = Chaque fichier gardé une fois, d’après la règle, le courriel et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
 rules-once-server = Marqué sur le serveur avant d’être fait, comme le font les filtres.
@@ -12627,6 +12630,7 @@ rule-heading-letter-scan-arrives = Quand le scan d’une lettre arrive
 rule-heading-contract-notice-nears = Quand le préavis d’un contrat approche
 rule-heading-invoice-is-issued = Quand une facture est émise
 rule-heading-invoice-is-due = Quand une facture arrive à échéance
+rule-heading-external-invoice-is-updated = Quand une facture d’un autre service y arrive ou y change
 rule-heading-site-offers-file = Quand un site propose un fichier
 rule-heading-site-notifies = Quand un site vous notifie
 rule-heading-clock-moment-begins = Quand un moment de la journée commence
@@ -12673,6 +12677,9 @@ rule-do-movement-plan-plain = { $same ->
     }
 rule-do-supply-take-out = retirer de vos stocks ce qu’elle a utilisé
 rule-do-movement-same = dire que c’est le même que celui prévu dans le budget { $budget }
+rule-do-external-invoice-tie-to-client = la relier au client que prouve la fiche de son client sur le service
+rule-do-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
+rule-do-external-invoice-tie-to-event = la relier au rendez-vous de son client aux jours qu’elle facture
 rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
@@ -12759,6 +12766,9 @@ rule-preset-money-mail-planned = Quand un courriel parle d’un paiement, d’un
 rule-preset-money-mail-joined = Quand un courriel parle d’un paiement déjà compté dans vos budgets, il lui est joint sans question.
 rule-preset-supplies-used = Quand une tâche est faite, les fournitures qu’elle prévoyait sont retirées de votre stock.
 rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en racheter est créée, une seule fois.
+rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.
+rule-preset-external-invoice-project = Quand une facture d’un autre service arrive ou change, elle est reliée au projet de son client quand le client a exactement un projet ouvert.
+rule-preset-external-invoice-event = Quand une facture d’un autre service arrive ou change, elle est reliée au rendez-vous de son client aux jours qu’elle facture, quand il y en a exactement un.
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
@@ -13872,6 +13882,8 @@ rules-field-invoice-project = son projet
 rules-field-invoice-total = son total
 rules-field-invoice-series = sa série
 rules-field-invoice-document = facture ou avoir
+rules-field-external-invoice-source = d’où elle vient
+rules-field-external-invoice-document = facture ou avoir
 rules-choice-direction-in = argent qui entre
 rules-choice-direction-out = argent qui sort
 rules-choice-direction-between = entre vos comptes
@@ -13890,6 +13902,21 @@ rules-choice-status-to-pay-back = à rembourser
 rules-choice-document-invoice = une facture
 rules-choice-document-credit-note = un avoir
 rules-action-movement-same = dire que c’est le même qu’un mouvement prévu dans un budget
+rules-action-external-invoice-tie-to-client = la relier à son client, par la fiche de son client sur le service
+rules-action-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
+rules-action-external-invoice-tie-to-event = la relier au rendez-vous de son client à ses jours
+rule-act-external-client = { $wrote ->
+        [no] Une facture d’un autre service était déjà avec son client.
+       *[yes] Une facture d’un autre service reliée à son client.
+    }
+rule-act-external-project = { $wrote ->
+        [no] Une facture d’un autre service était déjà dans son projet.
+       *[yes] Une facture d’un autre service reliée au projet de son client.
+    }
+rule-act-external-event = { $wrote ->
+        [no] Une facture d’un autre service était déjà avec son rendez-vous.
+       *[yes] Une facture d’un autre service reliée au rendez-vous de son client.
+    }
 rules-action-movement-place = le placer dans un budget
 rules-action-supply-came-in = dire ce que la tâche de réassort a apporté
 rules-action-supply-resupply = créer la tâche pour en racheter
