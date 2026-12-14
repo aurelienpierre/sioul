@@ -70,6 +70,9 @@ impl Said {
         }
         for f in self.files.iter().filter(|f| !store(f)) {
             let done = match &f.before {
+                // The configuration through its one writer, which checks it and says the
+                // kinds of what changed (a theme an agent set and Undo took back: `Looks`).
+                Some(text) if is_config(&f.path) => text.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string()).and_then(|doc| crate::config::write_document(&f.path, &doc)),
                 Some(text) => crate::vdir::write_item(&f.path, text),
                 // Gone already (made, then moved on by the same change): removed.
                 None if !f.path.present() => Ok(()),
@@ -85,6 +88,18 @@ impl Said {
         }
         true
     }
+
+    /// The kinds its files hold, as putting them back changes them
+    /// (`changes::kinds_of_file`): what Undo tells the views, which no
+    /// writer of each store said when the files went back raw.
+    pub fn kinds(&self) -> std::collections::BTreeSet<crate::changes::Kind> {
+        self.files.iter().flat_map(|f| crate::changes::kinds_of_file(&f.path, f.after.as_deref(), f.before.as_deref())).collect()
+    }
+}
+
+/// Whether `path` is a configuration (`config.toml`): put back through its one writer.
+fn is_config(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name == "config.toml")
 }
 
 pub fn path() -> PathBuf {

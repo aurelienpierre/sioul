@@ -435,8 +435,10 @@ Item {
         function onItemsChanged(kind, keys) {
             if (kind !== "contacts" || !page.openKey || page.editing)
                 return
+            // By its file or by its UID: another program may spell the file's path otherwise.
             const named = JSON.parse(keys || "[]")
-            if (named.length > 0 && named.indexOf(page.openKey) < 0)
+            const uid = page.person && page.person.uid ? page.person.uid : ""
+            if (named.length > 0 && named.indexOf(page.openKey) < 0 && (uid === "" || named.indexOf(uid) < 0))
                 return
             page.person = JSON.parse(page.sioul.contact(page.openKey) || "null")
             page.readMail()

@@ -1558,20 +1558,21 @@ impl Override {
         self.on.is_empty() && self.off.is_empty()
     }
 
-    /// Your word on agendas that are no longer among `agendas` (a calendar
-    /// removed here, on its server or on another device) taken out of what
-    /// it shows: a set chosen by its button none of whose agendas is left
-    /// is dropped (the full views showed that set alone, so nothing at all,
-    /// while the filter's list named none of it), and an agenda turned on
-    /// that is gone. What it hides stays (an agenda that comes back stays
-    /// hidden as you said). Whether the set was dropped, for the page to say
-    /// once. With no agenda known, nothing is dropped: an empty read says
-    /// nothing about what exists.
-    pub fn drop_vanished(&mut self, agendas: &[Agenda]) -> bool {
-        if agendas.is_empty() {
+    /// Your word on agendas that are no longer among `places` (every
+    /// calendar kept here by its place, those of an account switched off
+    /// included: a calendar removed here, on its server or on another device)
+    /// taken out of what it shows: a set chosen by its button none of whose
+    /// agendas is left is dropped (the full views showed that set alone, so
+    /// nothing at all, while the filter's list named none of it), and an
+    /// agenda turned on that is gone. What it hides stays (an agenda that
+    /// comes back stays hidden as you said). Whether the set was dropped,
+    /// for the page to say once. With no calendar known, nothing is dropped:
+    /// an empty read says nothing about what exists.
+    pub fn drop_vanished(&mut self, places: &BTreeSet<String>) -> bool {
+        if places.is_empty() {
             return false;
         }
-        let there = |id: &String| agendas.iter().any(|a| &a.id == id);
+        let there = |id: &String| places.contains(id);
         self.on.retain(|id| there(id));
         let set_gone = !self.set.is_empty() && !self.set.iter().any(|id| there(id));
         if set_gone {
@@ -1875,10 +1876,10 @@ mod tests {
     #[test]
     fn a_kept_word_on_agendas_gone_drops_what_shows_nothing() {
         let (work, home) = (agenda("work", Area::WORK, Reaches::AllDay), agenda("home", Area::PERSONAL, Reaches::AllDay));
-        let there = [work.clone(), home.clone()];
         let set = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<BTreeSet<String>>();
+        let there = set(&[work.id.as_str(), home.id.as_str()]);
         let mut gone = Override { set: set(&["a/old-1", "a/old-2"]), on: set(&["a/old-1", home.id.as_str()]), off: set(&["a/old-3"]), ..Override::default() };
-        assert!(!gone.clone().drop_vanished(&[]), "no agenda known: nothing dropped");
+        assert!(!gone.clone().drop_vanished(&BTreeSet::new()), "no calendar known: nothing dropped");
         assert!(gone.drop_vanished(&there), "a set of agendas all gone: dropped, said");
         assert!(gone.set.is_empty());
         assert_eq!(gone.on, set(&[home.id.as_str()]), "an agenda turned on and gone: taken out");

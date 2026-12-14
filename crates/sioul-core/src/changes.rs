@@ -189,6 +189,46 @@ pub fn config_kinds(key: &str) -> &'static [Kind] {
     }
 }
 
+/// The kinds a file of Sioul's holds, by where it is and its name: what
+/// putting it back raw (Undo of an agent's change) tells the views. A
+/// calendar's or an address book's item by its root; the configuration by
+/// the keys that differ between the text `now` and the text it goes `back`
+/// to (`config_kinds`); Sioul's lists, papers, letters, drafts, invoices and
+/// notes by their names and folders; a file no kind names is `Settings`,
+/// never nothing.
+pub fn kinds_of_file(path: &Path, now: Option<&str>, back: Option<&str>) -> Vec<Kind> {
+    if path.starts_with(crate::vdir::Kind::Calendars.root()) {
+        return vec![Kind::Calendars];
+    }
+    if path.starts_with(crate::vdir::Kind::Contacts.root()) {
+        return vec![Kind::Contacts];
+    }
+    let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    if name == "config.toml" {
+        let doc = |text: Option<&str>| text.and_then(|text| text.parse::<toml_edit::DocumentMut>().ok());
+        let Some(back) = doc(back) else { return vec![Kind::Settings] };
+        return crate::config::changed_kinds(doc(now).as_ref(), &back).into_iter().collect();
+    }
+    let in_folder = |folder: &str| path.components().any(|part| part.as_os_str() == folder);
+    match name {
+        crate::persons::FILE => vec![Kind::Persons],
+        crate::own_time::FILE | crate::meeting_lines::FILE => vec![Kind::Calendars],
+        crate::papers::MANIFEST => vec![Kind::Papers],
+        crate::budget::LEDGER | crate::bank::MANIFEST | crate::contracts::MANIFEST | crate::movements::STORE => vec![Kind::Money],
+        crate::projects::FILE | crate::projects::OLD_FILE => vec![Kind::Projects],
+        crate::supplies::FILE => vec![Kind::Supplies],
+        crate::clients::FILE => vec![Kind::Invoices],
+        crate::wiring::store::FILE => vec![Kind::Rules],
+        "links.toml" => vec![Kind::Links],
+        _ if in_folder(crate::letters::FOLDER) => vec![Kind::Letters],
+        _ if in_folder(crate::papers::FOLDER) => vec![Kind::Papers],
+        _ if in_folder("drafts") => vec![Kind::Drafts],
+        _ if in_folder("invoices") => vec![Kind::Invoices, Kind::Issued],
+        _ if name.ends_with(".md") => vec![Kind::Notes],
+        _ => vec![Kind::Settings],
+    }
+}
+
 type Listener = Box<dyn Fn(Kind) + Send + Sync>;
 
 static LISTENER: OnceLock<Listener> = OnceLock::new();
@@ -210,6 +250,8 @@ thread_local! {
     static HEARD_ITEMS: RefCell<Option<Vec<(Kind, String)>>> = const { RefCell::new(None) };
     /// The items this thread named with their kind (`said_of`), while a test asks (`heard_ids`).
     static HEARD_IDS: RefCell<Option<Vec<(Kind, Vec<String>)>>> = const { RefCell::new(None) };
+    /// The names of items said for their cards alone (`said_item`, `for_its_cards`), while a test asks (`heard_cards`).
+    static HEARD_CARDS: RefCell<Option<Vec<(Kind, Vec<String>)>>> = const { RefCell::new(None) };
 }
 
 /// The window's ear, set once as it starts; whether it was the first.
@@ -240,7 +282,13 @@ pub fn said(kind: Kind) {
 /// (`note_ids_in`), written before it. No names: `said`.
 pub fn said_of(kind: Kind, ids: &[String]) {
     if let Some(uid) = ITEM.with(|item| item.borrow().as_ref().filter(|(of, _)| *of == kind).map(|(_, uid)| uid.clone())) {
-        said_item(kind, &uid);
+        // The item's every name kept (its file's path too), so that the disk's
+        // watcher knows the file for Sioul's own (the review of live-refresh-2, 14 December 2026).
+        let mut names = ids.to_vec();
+        if !names.contains(&uid) {
+            names.push(uid.clone());
+        }
+        for_cards_alone(kind, &uid, &names);
         return;
     }
     // The rules' signal of the types this kind of file holds (`wiring::signals`): money's
@@ -285,6 +333,13 @@ pub fn said_of(kind: Kind, ids: &[String]) {
 /// for its cards alone (`note_ids_in`), so that the window makes no view of
 /// the kind again either (docs/client.md, "Every view shows a change at once").
 pub fn said_item(kind: Kind, uid: &str) {
+    for_cards_alone(kind, uid, &[uid.to_string()]);
+}
+
+/// `said_item` with every name the write gave the item (`names`: its UID,
+/// its file's path), so that each of them reaches its cards and is known
+/// for Sioul's own write, never another program's.
+fn for_cards_alone(kind: Kind, uid: &str, names: &[String]) {
     for raised in rules_kinds(kind) {
         crate::wiring::signals::raise(raised);
     }
@@ -293,13 +348,18 @@ pub fn said_item(kind: Kind, uid: &str) {
             heard.push((kind, uid.to_string()));
         }
     });
+    HEARD_CARDS.with(|heard| {
+        if let Some(heard) = heard.borrow_mut().as_mut() {
+            heard.push((kind, names.to_vec()));
+        }
+    });
     if let Some(listener) = ITEM_LISTENER.get() {
-        listener(kind, &[uid.to_string()]);
+        listener(kind, names);
     } else if let Some(listener) = LISTENER.get() {
         listener(kind);
     } else if STAMPS.load(Ordering::Relaxed) {
         let dir = stamps_dir();
-        let _ = note_ids_in(&dir, kind, &[uid.to_string()], true);
+        let _ = note_ids_in(&dir, kind, names, true);
         let _ = stamp_in(&dir, kind);
     }
 }
@@ -395,6 +455,12 @@ pub fn ids_path(dir: &Path, kind: Kind) -> PathBuf {
 /// a burst of writes leaves little behind.
 pub const IDS_KEPT: usize = 16 * 1024;
 
+/// Past this, a program writes no more names (no window read them for long:
+/// the command line or `sioul mcp` alone, a phone's background service for
+/// weeks): the file stays this big at most, and the window that reads it so
+/// full has every card of the kind read again (`ids_since`).
+pub const IDS_MOST: u64 = 256 * 1024;
+
 /// `ids` of `kind` written in `dir`, one line, under the file's lock: before
 /// the stamp, so that a window that sees the stamp moved finds them.
 /// `cards`: only their cards show the change (`said_item`).
@@ -402,7 +468,12 @@ pub fn note_ids_in(dir: &Path, kind: Kind, ids: &[String], cards: bool) -> Resul
     crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let path = ids_path(dir, kind);
     let line = serde_json::to_string(&IdsLine { ids: ids.to_vec(), cards }).map_err(|e| e.to_string())? + "\n";
-    crate::filelock::with_lock(&path, || crate::calls::append_private(&path, &line))
+    crate::filelock::with_lock(&path, || {
+        if crate::files::metadata(&path).is_ok_and(|m| m.len() >= IDS_MOST) {
+            return Ok(());
+        }
+        crate::calls::append_private(&path, &line)
+    })
 }
 
 /// The lines of `kind` in `dir` past `offset` (bytes), oldest first, and the
@@ -423,7 +494,8 @@ pub fn ids_since(dir: &Path, kind: Kind, offset: u64) -> (Option<Vec<IdsLine>>, 
             Err(_) => return Ok((None, 0)),
         };
         let len = text.len() as u64;
-        let lines = (offset <= len).then(|| text.get(usize::try_from(offset).unwrap_or(usize::MAX)..).unwrap_or_default().lines().filter_map(|line| serde_json::from_str(line).ok()).collect());
+        // Full, names may have been left out: every card.
+        let lines = (offset <= len && len < IDS_MOST).then(|| text.get(usize::try_from(offset).unwrap_or(usize::MAX)..).unwrap_or_default().lines().filter_map(|line| serde_json::from_str(line).ok()).collect());
         if text.len() > IDS_KEPT {
             crate::files::write(&path, "").map_err(|e| format!("{}: {e}", path.display()))?;
             return Ok((lines, 0));
@@ -480,6 +552,15 @@ pub fn heard_items<R>(run: impl FnOnce() -> R) -> (R, Vec<Kind>, Vec<(Kind, Stri
     let (out, kinds) = heard(run);
     let items = HEARD_ITEMS.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
     (out, kinds, items)
+}
+
+/// What `run` said on this thread for items' cards alone, each with every
+/// name it gave its item, in order.
+pub fn heard_cards<R>(run: impl FnOnce() -> R) -> (R, Vec<(Kind, Vec<String>)>) {
+    let before = HEARD_CARDS.with(|heard| heard.borrow_mut().replace(Vec::new()));
+    let out = run();
+    let cards = HEARD_CARDS.with(|heard| std::mem::replace(&mut *heard.borrow_mut(), before)).unwrap_or_default();
+    (out, cards)
 }
 
 /// What `run` named on this thread with its kind (`said_of`), in order.
@@ -674,6 +755,80 @@ mod tests {
         assert_eq!(kinds, [Kind::Drafts], "a draft discarded");
         assert_eq!((Kind::Mail.id(), Kind::Drafts.id()), ("mail", "drafts"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Regression (the review of live-refresh-2, 14 December 2026): the state
+    /// files the agenda and the plan read beside the calendars say their kind
+    /// once written, as their stores do. An agent's `update_event` that sets a
+    /// meeting's own time (before, after, its reminder) wrote `own-time.toml`
+    /// alone and said nothing, so nothing showed it; Sioul's own lines of
+    /// meetings the same. A write that changes nothing says nothing.
+    #[test]
+    fn the_state_the_agenda_reads_says_its_kind() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::data_dir().join(format!("changes-state-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let own = dir.join(crate::own_time::FILE);
+        let margins = crate::own_time::Own { before: 15, after: 5, ..Default::default() };
+        let (written, ids) = heard_ids(|| crate::own_time::set(&own, "meeting-1", Some(margins.clone())).unwrap());
+        assert!(written);
+        assert_eq!(ids, [(Kind::Calendars, vec!["meeting-1".to_string()])], "the meeting named for its card");
+        let (again, kinds) = heard(|| crate::own_time::set(&own, "meeting-1", Some(margins.clone())).unwrap());
+        assert!(!again && kinds.is_empty(), "the same: nothing said");
+        let lines = dir.join(crate::meeting_lines::FILE);
+        let ((), kinds) = heard(|| {
+            crate::meeting_lines::add(&lines, "child-1", &[(String::new(), "X-SIOUL-TAKEN-BY;CN=Sam:mailto:sam@example.org".to_string())]).unwrap();
+        });
+        assert_eq!(kinds, [Kind::Calendars], "Sioul's own lines of a meeting");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Regression (the review of live-refresh-2, 14 December 2026): Undo of
+    /// an agent's change puts its files back raw, which said no kind: a theme
+    /// an agent set stayed after Undo. The configuration now goes back
+    /// through its one writer (`config::write_document`), which says the
+    /// kinds of what changed, and every file says its kinds by its place and
+    /// name (`kinds_of_file`), which the window tells as if they came from elsewhere.
+    #[test]
+    fn undo_says_the_kinds_of_what_it_puts_back() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::data_dir().join(format!("changes-undo-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        let (light, dark) = ("language = \"en\"\ntheme = \"light\"\n", "language = \"en\"\ntheme = \"dark\"\n");
+        std::fs::write(&config, dark).unwrap();
+        let said = crate::agentwrites::Said { at: 1, line: "An AI agent made Sioul dark.".into(), files: vec![crate::agentwrites::FileChange { path: config.clone(), before: Some(light.into()), after: Some(dark.into()) }] };
+        assert_eq!(said.kinds().into_iter().collect::<Vec<_>>(), [Kind::Looks]);
+        let (back, kinds) = heard(|| said.put_back());
+        assert!(back);
+        assert_eq!(kinds, [Kind::Looks], "through the configuration's writer");
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), light);
+        let named = |path: &str| kinds_of_file(&dir.join(path), None, Some(""));
+        assert_eq!(named(crate::persons::FILE), [Kind::Persons]);
+        assert_eq!(named(crate::own_time::FILE), [Kind::Calendars]);
+        assert_eq!(named(crate::budget::LEDGER), [Kind::Money]);
+        assert_eq!(named("letters/letters.toml"), [Kind::Letters]);
+        assert_eq!(named("drafts/d-1.toml"), [Kind::Drafts]);
+        assert_eq!(named("admin/lease.md"), [Kind::Notes]);
+        assert_eq!(named("a-file-no-kind-names.bin"), [Kind::Settings], "never nothing");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A program without a window writes no more names past `IDS_MOST` (no
+    /// window read them for long), and a window that reads the file so full
+    /// has every card of the kind read again (the review of live-refresh-2).
+    #[test]
+    fn the_names_file_stays_bounded() {
+        let dir = std::env::temp_dir().join(format!("sioul-stamps-bounded-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = ids_path(&dir, Kind::Notes);
+        std::fs::write(&path, "x".repeat(usize::try_from(IDS_MOST).unwrap())).unwrap();
+        note_ids_in(&dir, Kind::Notes, &["a.md".into()], false).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), IDS_MOST, "full: nothing more written");
+        assert_eq!(ids_since(&dir, Kind::Notes, 0).0, None, "read so full: every card");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Another program names its items beside its stamp (`note_ids_in`), a

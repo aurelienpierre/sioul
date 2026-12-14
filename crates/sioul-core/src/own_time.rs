@@ -118,6 +118,19 @@ fn current_at(path: &Path) -> Arc<OwnTime> {
 /// over the file as it is then; written only when it changes, its bytes on
 /// the disk before its name. Returns whether it changed.
 pub fn set(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> {
+    let written = set_locked(path, uid, own)?;
+    // The agenda's expander and the plan read this file, and the meeting's card
+    // shows it: said as a calendar's item, the meeting named (an agent's
+    // `update_event` of a meeting's own time wrote nothing else, and nothing
+    // showed it: the review of live-refresh-2, 14 December 2026).
+    if written {
+        crate::changes::said_of(crate::changes::Kind::Calendars, &[uid.to_string()]);
+    }
+    Ok(written)
+}
+
+/// `set`'s write, under the file's lock: whether it changed.
+fn set_locked(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> {
     crate::filelock::with_lock(path, || {
         let mut all = load(path);
         let before = all.clone();

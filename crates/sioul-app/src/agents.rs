@@ -61,7 +61,7 @@ impl Journal {
 /// here, since its writes said their kinds and items to the window already
 /// (`changes::arrived_came`). Its calendars' and address books' accounts are
 /// asked to sync, so that the server has it soon. Undo puts its files back and
-/// makes the views again (`refresh`): rare, and asked.
+/// tells the kinds they hold (`put_back`): rare, and asked.
 pub(crate) fn heard_from_agent(qt: &QtThread, shared: &Arc<Shared>, said: agentwrites::Said) {
     let accounts = accounts_of(&said);
     for account in &accounts {
@@ -89,15 +89,19 @@ fn accounts_of(said: &agentwrites::Said) -> std::collections::BTreeSet<String> {
 }
 
 /// Undo: the files put back while they are as the change left them, their
-/// accounts asked to sync, and the views made again; "" once done, else why not.
+/// accounts asked to sync, and the kinds they hold told as if they came from
+/// elsewhere (`changes::arrived`: a setting's own values and pages too, a theme
+/// an agent set taken back; before, the agenda, contacts and tasks alone were
+/// made again); "" once done, else why not.
 fn put_back(qt: &QtThread, shared: &Arc<Shared>, said: &agentwrites::Said, accounts: &std::collections::BTreeSet<String>) -> String {
+    let kinds = said.kinds();
     if !said.put_back() {
         return tr().text("undo-too-late", None);
     }
     for account in accounts {
         crate::pim::nudge(shared, account);
     }
-    refresh(qt, shared);
+    crate::changes::arrived(qt, shared, &kinds);
     String::new()
 }
 
