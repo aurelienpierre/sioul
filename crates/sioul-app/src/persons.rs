@@ -316,8 +316,10 @@ pub(crate) fn page(id: &str) -> String {
         // Their health, by its own switch, shown while they are open: it reaches agents only then
         // (docs/persons.md). Yours by your own, open unless you closed it (12 December 2026).
         "agents_health": if me { store.own_health_open() } else { person.agents_health },
-        // Your list of people lost or unreadable here: your health kept closed, said under the switch (review S7).
+        // Your list of people lost or unreadable here: your health kept closed, said under the switch (review S7);
+        // with the sharing on, the switch waits for the list to come back (nothing written meanwhile).
         "health_lost": me && store.lost,
+        "health_lost_shared": me && store.lost && sharing_on(),
         "holds_papers": person.relation().holds_papers(),
         "of": of,
         "papers": papers,
@@ -767,7 +769,7 @@ pub(crate) fn set_agents(id: &str, on: bool) -> String {
 /// open until you turn it off. Returns what went wrong, else "".
 pub(crate) fn set_agents_health(id: &str, on: bool) -> String {
     if id == persons::ME {
-        return persons::change(&Persons::default_path(), |store| store.set_own_health(on)).err().unwrap_or_default();
+        return persons::set_own_health_by_hand(&Persons::default_path(), on, sharing_on()).err().unwrap_or_default();
     }
     persons::change(&Persons::default_path(), |store| {
         if let Some(person) = store.get_mut(id) {
@@ -776,6 +778,13 @@ pub(crate) fn set_agents_health(id: &str, on: bool) -> String {
     })
     .err()
     .unwrap_or_default()
+}
+
+/// Whether this device shares with your other devices (`share::vault`): a
+/// list of people lost here then waits for them, nothing written over it
+/// (`persons::set_own_health_by_hand`).
+fn sharing_on() -> bool {
+    crate::share::vault().is_some()
 }
 
 /// A card linked to a person (one person's at a time), or taken off them; returns what went wrong, else "".

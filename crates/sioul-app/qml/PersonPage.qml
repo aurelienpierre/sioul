@@ -635,6 +635,8 @@ Panel {
                 Switch {
                     objectName: "personAgentsHealth"
                     visible: page.shown !== null && (page.shown.me === true || page.shown.agents === true)
+                    // Your list of people lost here while the sharing is on: it waits for your other devices.
+                    enabled: page.shown === null || page.shown.health_lost_shared !== true
                     Layout.topMargin: page.shown !== null && page.shown.me === true ? 12 : 4
                     Layout.fillWidth: true
                     text: page.sioul.text("person-agents-health")
@@ -659,7 +661,7 @@ Panel {
                     objectName: "personAgentsHealthLost"
                     visible: page.shown !== null && page.shown.me === true && page.shown.health_lost === true
                     Layout.fillWidth: true
-                    text: page.sioul.text("person-agents-health-lost")
+                    text: page.sioul.text(page.shown !== null && page.shown.health_lost_shared === true ? "person-agents-health-lost-shared" : "person-agents-health-lost")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 12
