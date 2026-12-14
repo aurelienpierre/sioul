@@ -1351,6 +1351,7 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
 /// the agent.
 #[test]
 fn an_account_s_forged_mail_fields_are_read_and_written() {
+    let _home = home_lock();
     let home = home();
     let mut server = server();
     let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
