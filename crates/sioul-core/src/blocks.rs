@@ -277,6 +277,23 @@ pub enum Closing {
     Delete,
 }
 
+/// Whether the rules' engine ends the blocks of `task`, done or set aside as
+/// its file says now, at `at` (presets `time-blocks-end-done` and
+/// `time-blocks-end-aside`, `wiring::kept::run_end_blocks`, from the first time
+/// this device ran phase 11, `wiring::engine::by_rules`): then the window
+/// leaves them to it. A repeating task's turn, and a task open, stay the
+/// window's; so does everything on an older Sioul.
+pub fn engine_ends(config: &crate::config::Config, task: &Task, at: i64) -> bool {
+    if !task.repeat.is_empty() {
+        return false;
+    }
+    match task.status {
+        tasks::Status::Completed => crate::wiring::engine::by_rules(config, "time-blocks-end-done", task.completed.unwrap_or(at)),
+        tasks::Status::Cancelled => crate::wiring::engine::by_rules(config, "time-blocks-end-aside", at),
+        _ => false,
+    }
+}
+
 /// What becomes of a block from `start` to `end` when its task is done,
 /// dropped or left to the plan at `at` (Unix seconds).
 pub fn closing(start: i64, end: i64, at: i64) -> Closing {
@@ -309,6 +326,12 @@ pub enum Fix {
 /// step's time: a ride is a fact about the bus, it stays as it is whatever
 /// its step becomes. Each file once.
 pub fn upkeep(blocks: &[Occurrence], tasks: &[Task], now: i64) -> Vec<(String, Fix)> {
+    upkeep_where(blocks, tasks, now, &|_| false)
+}
+
+/// `upkeep`, the blocks of a task done or set aside left alone where
+/// `engine` says the rules' engine ends them (`engine_ends`, phase 11).
+pub fn upkeep_where(blocks: &[Occurrence], tasks: &[Task], now: i64, engine: &dyn Fn(&Task) -> bool) -> Vec<(String, Fix)> {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -318,6 +341,7 @@ pub fn upkeep(blocks: &[Occurrence], tasks: &[Task], now: i64) -> Vec<(String, F
         }
         let Some(task) = by_uid.get(block.task.as_str()) else { continue };
         let fix = match task.status {
+            Status::Completed | Status::Cancelled if engine(task) => None,
             Status::Completed | Status::Cancelled => {
                 let at = if task.status == Status::Completed { task.completed.unwrap_or(now) } else { now };
                 match closing(block.start, block.end, at) {

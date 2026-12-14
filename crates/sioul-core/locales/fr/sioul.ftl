@@ -11865,6 +11865,7 @@ rules-action-task-set-date = fixer sa date
 rules-action-task-tag = lui donner une étiquette
 rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
+rules-action-event-end = finir ses créneaux
 rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
@@ -12218,6 +12219,8 @@ rule-preset-name-wait-over-told = La fin d’une attente, dite
 rule-preset-name-date-asked-reminded = La date demandée d’une tâche, rappelée
 rule-preset-name-event-reminded = Un rendez-vous, rappelé
 rule-preset-name-preparation-set-aside = Une préparation mise de côté après son rendez-vous
+rule-preset-name-time-blocks-end-done = Une tâche faite libère ses créneaux
+rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses créneaux
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
@@ -12629,6 +12632,10 @@ rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
 rule-do-contract-make-from-payment = noter un contrat pour son paiement récurrent
+rule-do-event-end = { $same ->
+        [no] retirer ses créneaux à venir, et finir celui en cours
+       *[yes] le finir
+    }
 rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
@@ -12720,6 +12727,8 @@ rule-preset-first-estimate = Quand une tâche est créée, Sioul écrit sa premi
 rule-preset-date-asked-reminded = Quand la date demandée d’une tâche approche, un rappel vient autant de jours avant que vous l’avez choisi.
 rule-preset-event-reminded = Quand un événement approche, un rappel vient aussi longtemps avant que vous l’avez choisi.
 rule-preset-preparation-set-aside = Quand un rendez-vous est fini, la tâche qui le préparait est mise de côté et celle pour laquelle il avait lieu est close.
+rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
+rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
@@ -13690,6 +13699,11 @@ rule-act-followed = { $wrote ->
         [no] { $Subject } est déplacé : ce qui le suit y était déjà.
        *[yes] { $Subject } est déplacé : ce qui le suit suit.
     }
+rule-act-ended = { $wrote ->
+        [no] { $Subject } : ses créneaux étaient déjà passés.
+       *[yes] { $Subject } : son créneau en cours finit maintenant.
+    }
+rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.

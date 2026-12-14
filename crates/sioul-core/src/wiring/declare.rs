@@ -895,6 +895,22 @@ const EVENT: TypeDecl = TypeDecl {
             back: Some(super::kept::back_event_edit),
             records: &["categorised"],
         },
+        // The time blocks kept for a task that is done or set aside (phase 11, presets B.6): those to come
+        // taken out, one under way ended at that moment, as the window's Done always did (`blocks::closing`);
+        // never a meeting with others, one that comes back, nor a calendar you may only read.
+        ActionDecl {
+            id: "end",
+            group: "self",
+            params: &[],
+            writes: Writes::Event,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-meeting", "rules-refused-read-only"],
+            phase: FOLLOWING,
+            run: Some(super::kept::run_end_blocks),
+            back: Some(super::kept::back_ended),
+            records: &["ended", "unblocked"],
+        },
         // A series paused on the days it pauses for (preset D.6, the clock's): kept on every device
         // by `series::keep` from the series' own lines; a time you put back stays put back.
         ActionDecl { id: "pause", writes: Writes::Event, undo: false, once: EVERYWHERE, refuses: &["rules-refused-meeting"], phase: 8, ..LATER },
@@ -1582,6 +1598,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("supply", "resupply") => &["supply/runs-low"],
         // What prepared an appointment, set aside once it is over (phase 11).
         ("task", "set-aside-preparation") => &["event/is-over"],
+        // A task's time blocks ended once it is done or set aside (phase 11).
+        ("event", "end") => &["task/is-done", "task/is-set-aside"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
@@ -2059,6 +2077,9 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("estimate", "missing", &[]), ("repeats", "missing", &[])], ..preset("bigger-task-closes", "B.4", ("task", "last-step-done"), ("task", "mark-done"), ITSELF) },
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
+    // A task done or set aside: its time blocks to come go, one under way ends then (phase 11).
+    preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
+    preset("time-blocks-end-aside", "B.6", ("task", "is-set-aside"), ("event", "end"), FOLLOWING),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
@@ -2167,7 +2188,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes", "preparation-set-aside", "paired-task-follows"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2190,8 +2211,9 @@ pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "re
 /// (B.4, `composed::module_closes` leaving it to the engine from then); what
 /// prepared an appointment over set aside (D.1, `pairs::closing_where`); the
 /// tasks paired with an appointment moved and its journeys following it (D.2,
-/// `moves::upkeep_where`).
-pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows"];
+/// `moves::upkeep_where`); the time blocks of a task done or set aside ended
+/// (B.6, `blocks::closing`).
+pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
 
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
 pub const MOVED_PHASES: &[u8] = &[4, 5, 11];
@@ -2522,6 +2544,7 @@ mod tests {
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),
+                ("event", "end"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
                 ("movement", "plan"),

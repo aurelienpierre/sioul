@@ -11411,6 +11411,7 @@ rules-action-task-set-date = set its date
 rules-action-task-tag = give it a tag
 rules-action-task-move-to-list = move it to a list
 rules-action-task-add-step = add a step
+rules-action-event-end = end its time blocks
 rules-action-task-set-aside-preparation = set aside what prepared it
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
@@ -11764,6 +11765,8 @@ rule-preset-name-wait-over-told = The end of a wait, told
 rule-preset-name-date-asked-reminded = A task's date asked, reminded
 rule-preset-name-event-reminded = An event, reminded
 rule-preset-name-preparation-set-aside = A preparation set aside after its appointment
+rule-preset-name-time-blocks-end-done = A task done frees its time blocks
+rule-preset-name-time-blocks-end-aside = A task set aside frees its time blocks
 rule-preset-name-paired-task-follows = A paired task follows its appointment
 rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
@@ -12175,6 +12178,10 @@ rule-do-movement-place = place it in the budget { $budget }
 rule-do-supply-came-in = say what the task to buy more brought
 rule-do-supply-resupply = make the task to buy more
 rule-do-contract-make-from-payment = note a contract for its recurring payment
+rule-do-event-end = { $same ->
+        [no] take out its time blocks to come, and end the one under way
+       *[yes] end it
+    }
 rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
@@ -12266,6 +12273,8 @@ rule-preset-first-estimate = When a task is made, Sioul writes its first estimat
 rule-preset-date-asked-reminded = When the date asked of a task comes near, you are reminded as many days before as you chose.
 rule-preset-event-reminded = When an event comes near, you are reminded as long before as you chose.
 rule-preset-preparation-set-aside = When an appointment is over, the task that prepared it is set aside and the one it was for is closed.
+rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
+rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
@@ -13240,6 +13249,11 @@ rule-act-followed = { $wrote ->
         [no] { $Subject } moved: what follows it was there already.
        *[yes] { $Subject } moved: what follows it follows.
     }
+rule-act-ended = { $wrote ->
+        [no] { $Subject }: its time blocks were over already.
+       *[yes] { $Subject }: its time block under way ends now.
+    }
+rule-act-unblocked = { $Subject }: a time block to come taken out.
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.

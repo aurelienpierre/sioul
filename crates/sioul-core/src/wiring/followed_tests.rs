@@ -320,3 +320,84 @@ fn a_paired_task_follows_its_appointment_once() {
     let _ = std::fs::remove_dir_all(&calendar.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// B.6: a task done ends its time blocks through the engine, at its own
+/// completion (the same bytes on every device): the one to come taken out,
+/// the one under way ended then, once across two devices; Undo puts the end
+/// back; a block given a guest, a meeting with others now, is refused.
+#[test]
+fn a_task_done_ends_its_time_blocks_once() {
+    let dir = scratch("blocks");
+    let zone = jiff::tz::TimeZone::UTC;
+    let list = list(&dir);
+    let blocks = crate::vdir::collections(Kind::Calendars)
+        .into_iter()
+        .find(|c| c.account == crate::vdir::LOCAL && c.id == crate::blocks::CALENDAR)
+        .unwrap_or_else(|| crate::vdir::create_as(Kind::Calendars, crate::vdir::LOCAL, crate::blocks::CALENDAR, "Planned tasks", None, &["VEVENT"]).unwrap());
+    write(&list, "blocks-write", TaskEdit::default(), &at("2026-11-22T09:00"));
+    let task = tasks_of(&list).into_iter().find(|t| t.uid == "blocks-write").unwrap();
+    let block = |uid: &str, from: &str, to: &str| {
+        let path = blocks.dir.join(format!("{uid}.ics"));
+        crate::vdir::write_item(&path, &crate::blocks::new_block(&task, uid, at(from).timestamp().as_second(), at(to).timestamp().as_second(), false, &at("2026-11-22T09:00")).unwrap()).unwrap();
+        path
+    };
+    let now_block = block("blocks-write-now", "2026-11-23T10:30", "2026-11-23T11:30");
+    let later = block("blocks-write-later", "2026-11-24T10:00", "2026-11-24T11:00");
+    let run = |device: &str, memory: &mut Memory| {
+        let items = steps_counted(&tasks_of(&list));
+        let mut config = crate::config::Config::default();
+        for id in declare::BY_ENGINE.iter().filter(|id| **id != "time-blocks-end-done") {
+            config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+        }
+        let mut engine = engine_of(&dir, device, &config);
+        let (one, two) = (list.clone(), list.clone());
+        engine.all_lists = Box::new(move || vec![one.clone()]);
+        engine.find_list = Box::new(move |_: &str| Some(two.clone()));
+        engine.on_items(&items, &kinds_of(&items), memory, &Translator::new("en"))
+    };
+    let (mut desk, mut phone) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")));
+    assert!(run("desk", &mut desk).done.is_empty());
+    set(&list, "blocks-write", Status::Completed, &at("2026-11-23T11:00"));
+    let out = run("desk", &mut desk);
+    assert!(out.problems.is_empty(), "{:?}", out.problems);
+    let mut did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    did.sort();
+    assert_eq!(did, [("ended", "sioul:event/blocks-write-now"), ("unblocked", "sioul:event/blocks-write-later")]);
+    assert!(!later.exists(), "the one to come taken out");
+    let ended = std::fs::read_to_string(&now_block).unwrap();
+    assert_eq!(crate::agenda::first_times(&ended, &zone).map(|(_, end)| end), Some(at("2026-11-23T11:00").timestamp().as_second()), "ended at its task's completion");
+    assert!(run("phone", &mut phone).done.is_empty(), "once across devices");
+    // Undo of the end: as it was.
+    let act = out.done.iter().find(|d| d.act.act == "ended").unwrap();
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    assert!(engine::undo(&act.act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
+    assert_eq!(crate::agenda::first_times(&std::fs::read_to_string(&now_block).unwrap(), &zone).map(|(_, end)| end), Some(at("2026-11-23T11:30").timestamp().as_second()));
+    let gone = out.done.iter().find(|d| d.act.act == "unblocked").unwrap();
+    assert!(engine::undo(&gone.act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).is_err(), "taken out: the status line's Undo");
+    assert_eq!(gone.said.files[0].before.as_deref().map(|t| t.contains("blocks-write-later")), Some(true));
+    // A block given a guest: a meeting with others, refused, never changed.
+    write(&list, "blocks-meet", TaskEdit::default(), &at("2026-11-22T09:00"));
+    let meet = tasks_of(&list).into_iter().find(|t| t.uid == "blocks-meet").unwrap();
+    let text = crate::blocks::new_block(&meet, "blocks-meet-guest", at("2026-11-25T10:00").timestamp().as_second(), at("2026-11-25T11:00").timestamp().as_second(), false, &at("2026-11-22T09:00")).unwrap().replace("END:VEVENT", "ORGANIZER:mailto:jane@example.org\r\nATTENDEE:mailto:paul@example.org\r\nEND:VEVENT");
+    let guest = blocks.dir.join("blocks-meet-guest.ics");
+    crate::vdir::store_item(&guest, &text).unwrap();
+    assert!(run("desk", &mut desk).done.is_empty());
+    set(&list, "blocks-meet", Status::Completed, &at("2026-11-23T11:00"));
+    let out = run("desk", &mut desk);
+    assert!(out.refused.iter().any(|r| r.why == "rules-refused-meeting"), "{:?}", out.refused);
+    assert_eq!(std::fs::read_to_string(&guest).unwrap(), text, "byte for byte");
+    let _ = std::fs::remove_file(guest);
+    let _ = std::fs::remove_file(now_block);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The engine of `device` with `config`, every moved preset acting from 20 November 2026.
+fn engine_of<'a>(dir: &Path, device: &str, config: &crate::config::Config) -> Engine<'a> {
+    let mut engine = Engine::of(config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+    let since = at("2026-11-20T00:00").timestamp().as_second();
+    engine.moved = Moved::at(since);
+    engine.presets_since = since;
+    engine.acts = Acts::read(&dir.join("acts"));
+    engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+    engine
+}

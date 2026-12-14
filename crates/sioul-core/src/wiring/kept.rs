@@ -391,6 +391,95 @@ fn follow_appointment(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     Ok(doings)
 }
 
+/// The time blocks kept for a task done or set aside (presets B.6): each one
+/// not begun at that moment taken out, one under way ended then (to the
+/// minute, five at the least), one over left (`blocks::closing`), as the
+/// window's Done did; the moment the task's own (its completion), so that two
+/// devices write the same bytes. Never a block given a guest (a meeting with
+/// others now), one that comes back, or in a calendar you may only read; a
+/// journey (leg) that is a step's time and a whole day stay as they are, as
+/// the re-plan's `blocks::upkeep` always left them.
+/// The times of a repeating task stay the window's.
+pub fn run_end_blocks(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    use crate::blocks::Closing;
+    let item = c.subject.item().filter(|i| i.kind == "task").ok_or("rules-problem-pair")?;
+    let uid = links::id_of(&item.address);
+    let at = c.at.unwrap_or_else(|| e.now.timestamp().as_second());
+    let chosen = e.config.tasks.blocks.clone().unwrap_or_default();
+    let blocks = crate::blocks::read(&crate::blocks::calendars(&chosen), at - 7 * 86_400, at + crate::blocks::AHEAD_DAYS * 86_400, &e.zone);
+    let mut seen = std::collections::BTreeSet::new();
+    let mine: Vec<crate::agenda::Occurrence> = blocks.into_iter().filter(|b| b.task == uid && !b.recurring && !b.all_day && b.anchor.is_none() && seen.insert(b.key.clone())).collect();
+    let untouched = Doing { act: Act { act: "ended".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    if mine.iter().any(|b| b.with_others) {
+        return Err("rules-refused-meeting");
+    }
+    if mine.iter().any(|b| b.read_only) {
+        return Err("rules-refused-read-only");
+    }
+    // Every block planned before any is written.
+    let mut planned = Vec::new();
+    for block in &mine {
+        let path = std::path::PathBuf::from(&block.key);
+        let before = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-event")?;
+        match crate::blocks::closing(block.start, block.end, at) {
+            Closing::Keep => {}
+            Closing::Delete => planned.push((block.uid.clone(), path, before, None, block.end)),
+            Closing::EndAt(end) => {
+                let after = crate::blocks::ended(&before, end, &e.zone).map_err(|_| "rules-refused-write")?;
+                planned.push((block.uid.clone(), path, before, Some(after), block.end));
+            }
+        }
+    }
+    if planned.is_empty() {
+        return Ok(vec![untouched]);
+    }
+    let mut doings = Vec::new();
+    for (block, path, before, after, end) in planned {
+        if c.mode != Mode::Preview {
+            match &after {
+                Some(text) => crate::vdir::write_item(&path, text).map_err(|_| "rules-refused-write")?,
+                None => crate::vdir::remove_item(&path).map_err(|_| "rules-refused-write")?,
+            }
+        }
+        let act = Act {
+            act: if after.is_some() { "ended" } else { "unblocked" }.into(),
+            result: links::event_uri(&block),
+            wrote: true,
+            digest: after.as_deref().map(|t| digest(t.as_bytes())).unwrap_or_default(),
+            was: end.to_string(),
+            list: calendar_of_file(&path),
+            ..c.base.clone()
+        };
+        doings.push(Doing { act, files: vec![FileChange { path, before: Some(before), after }], ..Doing::default() });
+    }
+    Ok(doings)
+}
+
+/// The calendar ("account/id") whose folder holds `path`.
+fn calendar_of_file(path: &std::path::Path) -> String {
+    crate::vdir::collections(Kind::Calendars).into_iter().find(|c| Some(c.dir.as_path()) == path.parent()).map(|c| format!("{}/{}", c.account, c.id)).unwrap_or_default()
+}
+
+/// A block a rule ended, its end put back while it is as the rule left it.
+/// One taken out comes back from the status line's Undo (its file as it was),
+/// not from the rule's history: the record keeps no copy of a block.
+pub fn back_ended(act: &Act, _: &Undoing) -> Result<bool, String> {
+    if act.act != "ended" {
+        return Err("rules-act-no-undo".into());
+    }
+    let uid = links::id_of(&act.result);
+    let calendars = crate::vdir::collections(Kind::Calendars);
+    let Some(path) = calendars.iter().filter(|c| format!("{}/{}", c.account, c.id) == act.list).chain(calendars.iter()).map(|c| c.dir.join(format!("{uid}.ics"))).find(|p| p.present()) else { return Ok(true) };
+    let Ok(text) = crate::files::read_to_string(&path) else { return Ok(true) };
+    if digest(text.as_bytes()) != act.digest {
+        return Ok(false);
+    }
+    let end: i64 = act.was.parse().map_err(|_| "no end".to_string())?;
+    let back = crate::blocks::ended(&text, end, &crate::zone::current())?;
+    crate::vdir::write_item(&path, &back)?;
+    Ok(true)
+}
+
 /// A preparation a rule set aside or closed, open again while it is as the
 /// rule left it: one set aside is brought back (`pairs::brought_back`, so that
 /// its appointment never sets it aside again), one closed opened again.
