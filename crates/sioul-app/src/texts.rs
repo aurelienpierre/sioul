@@ -1880,6 +1880,13 @@ fn here_media(hash: &str) -> bool {
     !hash.is_empty() && media_path(hash).present()
 }
 
+/// Whether a medium's blob is in the sharing's folder here: on a phone,
+/// where every medium it read went (docs/texts.md, "A text is an object":
+/// its Texts page shows them from there).
+fn in_blobs(vault: Option<&Vault>, hash: &str) -> bool {
+    !hash.is_empty() && vault.is_some_and(|(folder, key)| sioul_sync::blobs::path(folder, key, hash).present())
+}
+
 /// The phones' logs as last seen by `fetch_media` (each file's size and
 /// time), and whether media were left for next time: nothing new, nothing done.
 static FETCHED: Mutex<(Vec<(u64, u128)>, bool)> = Mutex::new((Vec::new(), true));
@@ -2001,9 +2008,20 @@ fn open_media(hash: &str, ct: &str) -> Option<PathBuf> {
     if target.present() {
         return Some(target);
     }
-    let (_, seal, _) = sealed()?;
-    let plain = seal.open_bytes(&crate::files::read(&path).ok()?)?;
-    write_whole(&target, &plain).ok()?;
+    let (_, seal, vault) = sealed()?;
+    match crate::files::read(&path).ok().and_then(|bytes| seal.open_bytes(&bytes)) {
+        Some(plain) => write_whole(&target, &plain).ok()?,
+        // On a phone, a medium it read itself, from the sharing's blobs (opened and checked
+        // against its hash, whole or nothing), beside the copy's place, then put there.
+        None if phone() && in_blobs(vault.as_ref(), hash) => {
+            let (folder, key) = vault?;
+            crate::files::create_dir_all(&opened_folder()).ok()?;
+            let fresh = target.with_extension("part");
+            sioul_sync::blobs::get(&folder, &key, hash, &fresh).ok()?;
+            crate::files::rename(&fresh, &target).ok()?;
+        }
+        None => return None,
+    }
     Some(target)
 }
 
@@ -2267,7 +2285,8 @@ pub(crate) fn notices() -> Value {
                 ..sioul_core::notices::Notice::new(sioul_core::notices::Kind::Text, notice_of(newest), "phone")
             };
             let ids: Vec<String> = unread.iter().map(|t| notice_of(t)).collect();
-            Some((newest.at, json!({ "conversation": id, "who": who, "first": first, "when": rules::time_of_day(newest.at, &now), "count": unread.len(), "sent": sent, "late": late, "notice": notice, "ids": ids, "targets": [id] })))
+            // Its newest text's address: the row's Add… and Link to… make things from it (docs/texts.md, "A text is an object").
+            Some((newest.at, json!({ "conversation": id, "address": newest.address(), "who": who, "first": first, "when": rules::time_of_day(newest.at, &now), "count": unread.len(), "sent": sent, "late": late, "notice": notice, "ids": ids, "targets": [id] })))
         })
         .collect();
     list.sort_by(|a, b| b.0.cmp(&a.0));
@@ -2375,7 +2394,8 @@ fn forget_hidden_media(here: &str, seal: &Seal) {
 fn view(query: &str, archived: bool) -> Value {
     let tr = tr();
     let Some((here, seal, _)) = sealed() else { return json!({ "can": false, "said": tr.text("texts-page-off", None), "conversations": [] }) };
-    let Some(phone) = sending_phone() else { return json!({ "can": false, "said": tr.text("texts-page-no-phone", None), "conversations": [] }) };
+    // On a phone, its own texts and the other phones' (docs/texts.md, "A text is an object"): no phone to wait for.
+    let Some(phone) = page_phone(&here) else { return json!({ "can": false, "said": tr.text("texts-page-no-phone", None), "conversations": [] }) };
     let (config, senders) = looks();
     let now = sioul_core::zone::now();
     let name_of = names(senders);
@@ -2462,14 +2482,16 @@ fn with_drafts(conversations: Vec<rules::Conversation>, drafts: &[sioul_core::te
 /// group, attach (Attach offered: the phone said what its carrier takes),
 /// attach_said (else why not)}.
 fn conversation(id: &str) -> Value {
-    let Some((here, seal, _)) = sealed() else { return json!({ "messages": [] }) };
+    let Some((here, seal, vault)) = sealed() else { return json!({ "messages": [] }) };
     let (config, senders) = looks();
     let now = sioul_core::zone::now();
     let name_of = names(senders);
     let phone = sending_phone();
     let shared = phone.as_ref().filter(|p| p.exported > 0).map(|p| p.exported * 1000);
     let region = sioul_core::reach::region(&config);
-    let v = rules::Viewer { now: &now, tr: tr(), region, name_of: &name_of, phone_shared: shared, media_here: &here_media };
+    // On a phone, the media it read itself are in the sharing's blobs, never brought into its own media.
+    let media_here = |hash: &str| here_media(hash) || (self::phone() && in_blobs(vault.as_ref(), hash));
+    let v = rules::Viewer { now: &now, tr: tr(), region, name_of: &name_of, phone_shared: shared, media_here: &media_here };
     let (texts, requests, outcomes) = records(&here, &seal);
     let messages = rules::messages(id, &texts, &requests, &outcomes, &v);
     // A long text still on its way to a phone, its last parts not come: said under the thread.
@@ -2487,7 +2509,9 @@ fn conversation(id: &str) -> Value {
         "messages": messages,
         "on_the_way": on_the_way,
         "drafts": drafts,
-        "can_write": with.len() == 1,
+        // A phone writes its texts in its own messages app (Sioul is not the SMS app there).
+        "can_write": with.len() == 1 && !self::phone(),
+        "on_phone": self::phone(),
         "group": with.len() > 1,
         "attach": attach.is_ok(),
         "attach_said": attach.err().map_or(String::new(), |key| tr().text(key, None)),
@@ -3014,6 +3038,7 @@ pub(crate) fn call(verb: &str, json: &str) -> (String, bool) {
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
     let (answer, shared) = match verb {
         "view" => (view(&text("query"), asked["archived"].as_bool().unwrap_or(false)), false),
+        "readable" => (json!({ "readable": page_readable() }), false),
         "conversation" => (conversation(&text("id")), false),
         "send" => send(&text("to"), &text("body"), "", &text("phone")),
         // A multimedia message: its media reduced already, each {ct, path} (a file of this device's).
@@ -3170,6 +3195,23 @@ pub(crate) fn texted_since(since_ms: i64) -> Vec<String> {
 /// Whether the Texts page has something to show here: the part on, and a phone that sends.
 pub(crate) fn readable() -> bool {
     sealed().is_some() && sending_phone().is_some()
+}
+
+/// The phone the Texts page says it waits for: the one that sends, on a
+/// computer; on a phone, the phone itself, which waits for nobody (its
+/// "last shared" left unsaid). None on a computer no phone shares with.
+fn page_phone(here: &str) -> Option<sioul_sync::devices::Entry> {
+    if phone() {
+        return Some(sioul_sync::devices::Entry { id: here.to_string(), kind: sioul_sync::devices::PHONE.into(), ..Default::default() });
+    }
+    sending_phone()
+}
+
+/// Whether this device's Texts page reads texts (`readable` on a computer;
+/// on a phone, the part Texts on there): else a phone's links to a
+/// conversation open its own messages app (main.qml's `openTexts`).
+pub(crate) fn page_readable() -> bool {
+    sealed().is_some() && (phone() || sending_phone().is_some())
 }
 
 // ---------------------------------------------------------------- a text as an object

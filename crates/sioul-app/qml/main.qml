@@ -1094,6 +1094,9 @@ SioulWindow {
         // A call of a phone: its card (CallCard.qml).
         else if (item.kind === "call" || (item.uri || "").startsWith("sioul:call/"))
             window.openCard({ kind: "call", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
+        // A text of a phone: its card (TextCard.qml), its conversation one press away.
+        else if (item.kind === "text" || (item.uri || "").startsWith("sioul:text/"))
+            window.openCard({ kind: "text", srcKey: item.uri || item.key, title: item.title || "" }, fromCard)
         // A money movement: the Budgets page's Movements tab, opened on it.
         else if ((item.uri || "").startsWith("sioul:movement/")) {
             window.page = 9
@@ -1411,17 +1414,19 @@ SioulWindow {
     }
 
     // texts: the Texts page (TextsPage.qml), at a conversation by its id when
-    // one is given; a device with telephony (a phone, a tablet with a SIM) has
-    // its own SMS app, where the conversation opens.
-    function openTexts(id) {
-        if (sioul.telephony) {
+    // one is given (and at one of its texts, by its address, `text`). On a
+    // device with telephony (a phone, a tablet with a SIM) the page reads the
+    // same archive while the part Texts is on there (docs/texts.md, "A text
+    // is an object"); else its own SMS app opens the conversation.
+    function openTexts(id, text) {
+        if (sioul.telephony && JSON.parse(sioul.texts("readable", "{}") || "{}").readable !== true) {
             if (id !== "")
                 Qt.openUrlExternally("sms:" + id)
             return
         }
         window.page = 14
         if (id !== "" && window.textsPage)
-            window.textsPage.select(id)
+            window.textsPage.select(id, text || "")
     }
 
     // A setting, by its key, where it lives (SettingDoor.qml): Settings at its
@@ -3061,8 +3066,8 @@ SioulWindow {
                 () => {},
                 () => grabber.saveWindow("rail-tip"),
                 () => window.sayRailTip(places.shown.repeater.itemAt(2), false, 0),
-                // The agenda's place (Texts comes before it where there is no telephony).
-                () => places.shown.repeater.itemAt(sioul.telephony ? 4 : 5).forceActiveFocus(Qt.TabFocusReason),
+                // The agenda's place (Texts comes before it, on every device).
+                () => places.shown.repeater.itemAt(5).forceActiveFocus(Qt.TabFocusReason),
                 () => {},
                 () => grabber.saveWindow("rail-focus"),
                 () => {
