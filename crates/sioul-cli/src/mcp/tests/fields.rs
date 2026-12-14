@@ -461,7 +461,7 @@ fn a_tie_is_made_and_undone_with_undo() {
 /// Undo; a stranger, or a task in no child's list, refused.
 #[test]
 fn a_child_s_task_says_who_takes_it() {
-    let _tasks = super::tasks_lock();
+    let _home = super::home_lock();
     let home = home();
     let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Zz fields child", None, &["VTODO"]).unwrap();
     let path = home.root.join(format!("config/sioul/{}.toml", list.id));
@@ -559,8 +559,8 @@ fn lines_but(text: &str, names: &[&str]) -> Vec<String> {
 /// leaves every other line as the server wrote it.
 #[test]
 fn every_field_of_a_contact_is_read_and_written_through_mcp() {
-    // Undo walks every list a change touched: one change at a time with those that write tasks.
-    let _tasks = super::tasks_lock();
+    // Undo walks every file a change touched: one change at a time with the others that write the shared home.
+    let _home = super::home_lock();
     home();
     let mut server = server();
     let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
@@ -639,7 +639,7 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
 /// card refused while things in no project are closed to agents.
 #[test]
 fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
-    let _tasks = super::tasks_lock();
+    let _home = super::home_lock();
     let home = home();
     let mut server = server();
     for tool in [json!({ "contact": "sioul:contact/zeugma-ltd" })] {
@@ -736,8 +736,8 @@ fn person_record(answer: &Value) -> Map<String, Value> {
 fn every_field_of_a_person_is_read_and_written_through_mcp() {
     use sioul_core::persons::{self, Persons, Person, Place, Reach};
     use std::collections::BTreeMap;
-    // The task lists' lock first, then the household's, always in this order.
-    let _tasks = super::tasks_lock();
+    // The shared home's lock first, then the household's, always in this order.
+    let _home = super::home_lock();
     let _persons = persons_lock();
     home();
     let mut server = server();
@@ -858,8 +858,8 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
 fn a_person_renamed_renames_the_texts_that_named_them() {
     use sioul_core::papers::{Paper, Wallet};
     use sioul_core::persons::{self, Person, Persons};
-    // The task lists' lock first, then the household's, always in this order.
-    let _tasks = super::tasks_lock();
+    // The shared home's lock first, then the household's, always in this order.
+    let _home = super::home_lock();
     let _persons = persons_lock();
     let home = home();
     // A notes folder of its own: its wallet apart from the other tests'.
