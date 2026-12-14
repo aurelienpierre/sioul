@@ -300,7 +300,8 @@ fn every_field_of_a_reminder_is_read_and_its_mark_written_through_mcp() {
     let told = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": { "told": true } }));
     assert_eq!(told["isError"], false, "{told}");
     assert_eq!(find(&mut server)["told"].as_bool(), Some(true), "told");
-    let same = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": find(&mut server) }));
+    let whole = find(&mut server);
+    let same = call(&mut server, "update_reminder", json!({ "reminder": key, "fields": whole }));
     assert_eq!(same["structuredContent"]["changed"], false, "the whole record given back changes nothing: {same}");
     assert!(said_about("as told").put_back(), "Undo");
     assert_eq!(find(&mut server)["told"].as_bool(), Some(false), "not told again");

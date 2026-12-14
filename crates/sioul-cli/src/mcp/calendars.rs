@@ -125,7 +125,7 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
                 let text = text_of(key, value)?.to_ascii_lowercase();
                 let word = match text.as_str() {
                     "" | "yes" => String::new(),
-                    "no" => text,
+                    "no" => "no".to_string(),
                     _ => return Err("“plan” is no (its tasks kept out of the plan), or null.".into()),
                 };
                 asked.said.push(AgendaChange::Field("plan", word));
