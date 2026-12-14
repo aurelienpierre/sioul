@@ -1531,6 +1531,7 @@ fn projects_are_listed_by_where_they_stand() {
 /// plan's pace.
 #[test]
 fn where_things_stand_is_read_and_written_by_agents() {
+    let _tasks = tasks_lock();
     let home = home();
     let store = home.root.join("store-standing");
     std::fs::create_dir_all(&store).unwrap();
