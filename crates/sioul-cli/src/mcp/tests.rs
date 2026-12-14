@@ -5052,6 +5052,8 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
 fn an_agent_reads_and_keeps_times_for_you() {
     use super::settings::{Given, for_you_after, for_you_day, for_you_written};
     use sioul_core::for_you::ForYou;
+    // Its Undo goes through the window's journal, as a task's would: one test at a time.
+    let _tasks = tasks_lock();
     let home = home();
     let mut server = server();
     let listed = call(&mut server, "hours", json!({ "action": "list" }));
