@@ -1318,12 +1318,11 @@ pub fn budgets(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// those lines (what the money watch would name).
 pub(super) fn open_ledger(mut ledger: budget::Ledger, consent: &Consent) -> (budget::Ledger, usize, std::collections::BTreeSet<String>) {
     let projects_in = |links: &[String]| links.iter().filter(|l| links::kind_of(l) == Kind::Project).map(|l| links::id_of(l)).collect::<Vec<_>>();
-    let budget_open = |id: &str, ties: &[String]| {
-        let mut projects: Vec<String> = consent.budget_projects(id).into_iter().collect();
-        projects.extend(projects_in(ties));
-        consent.allows_projects(projects.iter().map(String::as_str))
-    };
-    let open: std::collections::BTreeSet<String> = ledger.budgets.iter().filter(|b| budget_open(&b.id, &b.links)).map(|b| b.id.clone()).collect();
+    // Each budget as every tool judges it (`Consent::budget_open`), with this ledger's own links to projects.
+    let mut consent = consent.clone();
+    consent.tie_budgets(&ledger.budgets);
+    let consent = &consent;
+    let open: std::collections::BTreeSet<String> = ledger.budgets.iter().filter(|b| consent.budget_open(&b.id)).map(|b| b.id.clone()).collect();
     let before = ledger.budgets.len() + ledger.lines.len();
     ledger.budgets.retain(|b| open.contains(&b.id));
     let mut kept_labels = std::collections::BTreeSet::new();
@@ -1435,6 +1434,8 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
 
     let mut shown = Vec::new();
     let mut left_out = 0usize;
@@ -1520,8 +1521,8 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
 /// kept there by the person's choice (`stays`, the fold's Undo). One a rule
 /// of the list stands for is left out (the list's rule is listed); one whose
 /// budget is kept from agents is counted, never shown. Each: its id
-/// (`read:budget/mail-rule/<id>`), sentence, when, then, origin, budget and
-/// `stays`; how many were left out.
+/// (`read:budget/mail-rule/<id>`), sentence, when, then, origin, budget,
+/// `stays` and `automatic` (as written, read by nothing); how many were left out.
 fn budget_file_rules(s: &Session, rules: &store::Rules, names: &words::Names, consent: &Consent, wanted: Option<&str>) -> (Vec<Value>, usize) {
     let Some(ledger) = s.config.records_root().and_then(|root| budget::Ledger::load(&root).ok()) else { return (Vec::new(), 0) };
     let converted: std::collections::BTreeSet<&str> = rules.rules.iter().map(|r| r.origin.as_str()).filter(|o| !o.is_empty()).collect();
@@ -1544,6 +1545,7 @@ fn budget_file_rules(s: &Session, rules: &store::Rules, names: &words::Names, co
             "origin": origin,
             "budget": read.source.budget,
             "stays": read.source.stays,
+            "automatic": read.source.automatic,
         }));
     }
     (shown, left_out)
@@ -1626,6 +1628,8 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
     let rule = if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?

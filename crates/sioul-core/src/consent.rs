@@ -87,6 +87,10 @@ pub struct Consent {
     /// kept from agents with the calls, since its tie tells of the call
     /// (docs/rules.md, "Calls": a rule never makes calls reach agents).
     made_of_calls: BTreeSet<String>,
+    /// The projects each budget's own links name (`budget::Budget::links`),
+    /// by the budget's id (`tie_budgets`): a budget belongs to them as to the
+    /// projects whose invoices go to it (`budget_projects`, `budget_open`).
+    budget_links: HashMap<String, BTreeSet<String>>,
 }
 
 /// The accounts whose mail is kept from agents whatever its projects, with
@@ -102,7 +106,7 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, made_of_calls: BTreeSet::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, private: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, made_of_calls: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
     /// Keeps the events of the agendas shared for their availability alone
@@ -560,9 +564,31 @@ impl Consent {
         self.allows(&notes::uri_of(path))
     }
 
-    /// The projects whose invoices go to this budget, by its id.
+    /// The projects a budget belongs to, by its id: those whose invoices go
+    /// to it, and those its own links name (once `tie_budgets` gave them).
     pub fn budget_projects(&self, budget: &str) -> BTreeSet<String> {
-        self.listed.iter().filter(|c| c.budget.as_deref().is_some_and(|b| !b.is_empty() && b == budget)).map(|c| c.id.clone()).collect()
+        let mut out: BTreeSet<String> = self.listed.iter().filter(|c| c.budget.as_deref().is_some_and(|b| !b.is_empty() && b == budget)).map(|c| c.id.clone()).collect();
+        out.extend(self.budget_links.get(budget).into_iter().flatten().cloned());
+        out
+    }
+
+    /// Whether a budget reaches an agent, by its id: every project it
+    /// belongs to open (`budget_projects`); in none, as things outside
+    /// projects are. The one test of a budget, for its lines, its presets
+    /// and the rules that name it alike.
+    pub fn budget_open(&self, budget: &str) -> bool {
+        self.allows_projects(self.budget_projects(budget).iter().map(String::as_str))
+    }
+
+    /// Each budget's own links to projects (`budget::Budget::links`), so
+    /// that a budget tied to a closed project by its links alone is kept
+    /// from agents as one that project's invoices go to (`budget_open`).
+    /// Given again, a budget's links replace what was given before.
+    pub fn tie_budgets(&mut self, budgets: &[crate::budget::Budget]) {
+        for budget in budgets {
+            let projects: BTreeSet<String> = budget.links.iter().filter(|l| links::kind_of(l) == Kind::Project).map(|l| links::id_of(l)).filter(|p| !p.is_empty()).collect();
+            self.budget_links.insert(budget.id.clone(), projects);
+        }
     }
 
     /// The projects a message is in: by its address as above, and, read
@@ -814,6 +840,38 @@ mod tests {
         let card = Card::from_bytes(b"From: a@example.org\r\nSubject: Hi\r\nMessage-ID: <w@example.org>\r\n\r\nAbout dossier 4471.\r\n").unwrap();
         assert!(consent.allows("mid:w@example.org"), "by its address alone, nothing says");
         assert!(!consent.allows_mail(Some("w@example.org"), Some(&card)));
+    }
+
+    /// A budget belongs to the projects whose invoices go to it and to those
+    /// its own links name (`tie_budgets`): one tied to a closed project by
+    /// its links alone is closed, as one that project's invoices go to; a
+    /// budget of no project follows things outside projects; a link to a
+    /// project the manifest no longer names counts for nothing; a budget's
+    /// links given again replace the old ones (review of rules-leftovers, 1).
+    #[test]
+    fn a_budget_tied_to_a_closed_project_by_its_links_is_closed() {
+        let mut taxes = project("taxes", false);
+        taxes.budget = Some("income".into());
+        let projects = [project("lumen", true), taxes];
+        let budget = |id: &str, links: &[&str]| -> crate::budget::Budget {
+            let links = links.iter().map(|l| format!("'{l}'")).collect::<Vec<_>>().join(", ");
+            toml::from_str(&format!("id = '{id}'\ntitle = '{id}'\nperiod = 'month'\nlinks = [{links}]\n")).unwrap()
+        };
+        let budgets = [budget("care", &["sioul:project/taxes", "sioul:person/p-odile"]), budget("studio", &["sioul:project/lumen"]), budget("food", &[]), budget("old", &["sioul:project/gone"])];
+        for outside in [true, false] {
+            let mut consent = Consent::new(&projects, outside);
+            assert!(consent.budget_open("care") == outside, "not tied yet: as things outside projects");
+            consent.tie_budgets(&budgets);
+            assert!(!consent.budget_open("care"), "tied to a closed project by its links alone");
+            assert!(!consent.budget_open("income"), "a closed project's invoices go there");
+            assert!(consent.budget_open("studio"), "tied to an open project");
+            assert_eq!(consent.budget_open("food"), outside, "in no project");
+            assert_eq!(consent.budget_open("old"), outside, "a project no longer named counts for nothing");
+            assert_eq!(consent.budget_projects("care"), BTreeSet::from(["taxes".to_string()]));
+            assert!(!consent.allows("sioul:budget/care/2"), "its lines too");
+            consent.tie_budgets(&[budget("care", &["sioul:project/lumen"])]);
+            assert!(consent.budget_open("care"), "its links given again replace the old ones");
+        }
     }
 
     /// A Maildir of invented messages, indexed, and the Porch's checks over it:
