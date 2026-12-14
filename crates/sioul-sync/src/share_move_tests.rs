@@ -426,7 +426,8 @@ fn filters_fold_once_every_device_runs_phase_seven() {
 /// device that counts runs the rules' phase 10 (`every_device_runs` with
 /// `MAIL_RULES_AS_RULES`, asked by the window before
 /// `wiring::migrate::fold_mail_rules`): alone, at once; a device of phase 9
-/// (0.5.0) or one whose entry never said its phase keeps them in the file,
+/// (0.5.0), one whose entry says no phase, or one known by its records
+/// alone with no entry at all keeps them in the file,
 /// since it would keep a rule that proposes unknown and stop proposing its
 /// line; a device of a later phase than this one counts as ready; phase 7's
 /// gate opens earlier and does not open this one.
@@ -451,7 +452,7 @@ fn budget_mail_rules_fold_once_every_device_runs_phase_ten() {
     assert!(open(&desk), "alone: nothing to wait for");
     says(&desk, u32::from(sioul_core::wiring::declare::PHASE));
     says(&phone, 0);
-    assert!(!open(&desk), "a phone that never said its phase keeps them in the file");
+    assert!(!open(&desk), "an entry that says no phase keeps them in the file");
     assert!(open(&phone), "the phone's own gate looks at the others alone");
     says(&phone, MAIL_RULES_AS_RULES - 1);
     assert!(!open(&desk), "0.5.0 (phase 9) would stop proposing their lines");
@@ -460,5 +461,11 @@ fn budget_mail_rules_fold_once_every_device_runs_phase_ten() {
     assert!(open(&desk) && open(&phone));
     says(&phone, MAIL_RULES_AS_RULES + 1);
     assert!(open(&desk), "a later Sioul counts as ready");
+    // A third device known by its records alone, with no entry at all (an older Sioul's records):
+    // it counts, as an older one, and keeps them in the file (review of rules-leftovers, 7).
+    let older = uuid::Uuid::new_v4().to_string();
+    let record = super::tests::record_of(&key, &older, 1, (NOW as u64) << 16, &Change { k: "config/safe-senders.txt#a@example.org".into(), v: Some(String::new()), b: String::new(), build: "0.0.3 (f054336abcde)".into(), f: 0 });
+    super::tests::append_to(&round_file(&folder, &older, 1), &record);
+    assert!(!open(&desk) && !open(&phone), "a device with no entry, known by its records alone");
     let _ = std::fs::remove_dir_all(&base);
 }
