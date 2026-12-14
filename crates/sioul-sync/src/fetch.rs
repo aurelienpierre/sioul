@@ -408,8 +408,7 @@ async fn drafts_round(server: &Server, password: &str, account: &Account, say: b
 /// Lists the folders, keeps the list, and fetches every folder but the inbox;
 /// returns the files written, and whether older mail waits for room.
 async fn other_folders(session: &mut Imap, account: &Account) -> Result<(Vec<PathBuf>, bool), SyncError> {
-    let list = mailbox::list(session).await?;
-    mailbox::save(&account.id, &list)?;
+    let list = mailbox::save_marked(account, mailbox::list(session).await?)?;
     let list = mailbox::standard_folders(session, account, list).await?;
     let (mut written, mut held_back) = (Vec::new(), false);
     for folder in list.iter().filter(|f| f.role != Role::Inbox && mailbox::fetched(f, &list, account)) {

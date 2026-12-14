@@ -107,7 +107,7 @@ pub fn create_folder(account: &Account, password: &str, name: &str) -> Result<()
         let listed = list(&mut session).await;
         let _ = session.logout().await;
         made?;
-        save(&account.id, &listed?)
+        save_marked(account, listed?).map(drop)
     })
 }
 
@@ -134,7 +134,7 @@ pub fn delete_folder(account: &Account, password: &str, name: &str) -> Result<()
         let listed = list(&mut session).await;
         let _ = session.logout().await;
         deleted?;
-        save(&account.id, &listed?)
+        save_marked(account, listed?).map(drop)
     })?;
     // Its empty copy here goes too, and where its sync stopped.
     if let Some(dir) = own_dir(account, &folder) {
@@ -177,6 +177,34 @@ pub(crate) fn save(account: &str, list: &[Folder]) -> Result<(), SyncError> {
     }
     let text = toml::to_string(&Saved { folders: list.to_vec() }).map_err(|e| SyncError::Disk(e.to_string()))?;
     crate::files::write(&path, text).map_err(fail)
+}
+
+/// `save`, the folder you chose for forged mail marked as such
+/// (`folders::with_forged`): what every sync keeps. Returns the list marked.
+pub(crate) fn save_marked(account: &Account, listed: Vec<Folder>) -> Result<Vec<Folder>, SyncError> {
+    let listed = folders::with_forged(listed, account.forged_folder.as_deref());
+    save(&account.id, &listed)?;
+    Ok(listed)
+}
+
+/// The folders kept here for `account`, the one chosen for forged mail
+/// (`Account::forged_folder`) marked as such at once, a folder chosen before
+/// back to a folder of yours, without waiting for the next sync to list them.
+pub fn mark_forged(account: &Account) -> Result<(), SyncError> {
+    let saved = folders::saved(&account.id);
+    if saved.is_empty() {
+        return Ok(());
+    }
+    let plain: Vec<Folder> = saved
+        .into_iter()
+        .map(|mut f| {
+            if f.role == Role::Forged {
+                f.role = Role::Other;
+            }
+            f
+        })
+        .collect();
+    save_marked(account, plain).map(drop)
 }
 
 /// The account's folders as last listed: the inbox alone before the first sync.
@@ -274,6 +302,20 @@ pub enum Action {
     Flag(bool),
     /// Into another folder, by its server name.
     Move(String),
+    /// Into the account's folder for forged mail (its server name), on your
+    /// word ("It is forged"): marked `$Phishing` first where the account
+    /// says so (`Account::mark_phishing`), for your other mail apps. The word
+    /// goes into the label log (`labels::Source::Forged`), where it takes
+    /// back an earlier "It is genuine" on every device. Sioul's own moves of
+    /// what it found forged are plain moves (`Move`), and say no word.
+    Forged(String),
+    /// "It is genuine", on a message Sioul took for forged: out of the
+    /// account's folder for forged mail, back into the inbox; anywhere else,
+    /// it stays where it is. No keyword is set (a provider would learn
+    /// `$NotJunk` as "not spam"). The word goes into the label log
+    /// (`labels::Source::Genuine`), which every device reads before any
+    /// forged verdict.
+    Genuine,
     /// To the trash; from the trash, gone for good.
     Trash,
     /// To the junk folder, marked `$Junk` for the server's filter to learn.
@@ -324,6 +366,11 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
     if *action == Action::BroughtBack && folder.role != Role::Junk {
         return Ok(Vec::new());
     }
+    // Genuine outside the forged-mail folder: nothing to do on the server, the word alone.
+    if *action == Action::Genuine && folder.role != Role::Forged {
+        let entry = labels::Entry::of_file(&account.id, &folder.name, file, labels::Source::Genuine).ok_or_else(|| SyncError::Said(said::NOT_FETCHED, String::new()))?;
+        return labels::append_to(&labels::own_log(&labels::state(), &device()), &entry).map(|()| Vec::new()).map_err(SyncError::Disk);
+    }
     // Read here before the message leaves this folder; written once the server took the act.
     let label = said(action).and_then(|source| labels::Entry::of_file(&account.id, &folder.name, file, source));
     let moved = match action {
@@ -331,6 +378,11 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
         _ => None,
     };
     let back = (*action == Action::BroughtBack).then(|| labels::Back::of_file(&account.id, &folder.name, file, labels::BackKind::Brought)).flatten();
+    // "It is forged": noted once moved, so that no device moves it again after you move it back.
+    let forged = match action {
+        Action::Forged(target) => Some((folder.name.clone(), labels::message_id_of(file), target.clone())),
+        _ => None,
+    };
     // Its address, read before it moves: noted as on its way before the command (`Intent`).
     let address = kept_with(action, "", folder.role).is_none().then(|| mailfind::address_of_file(&account.id, file)).flatten();
     let mut intent = Intent::new(&account.id, address.iter().cloned().collect());
@@ -349,7 +401,11 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
         (_, _, Some(back)) => labels::append_to(&labels::own_moved_log(&root, &device()), back),
         _ => Ok(()),
     }
-    .map_err(SyncError::Disk);
+    .map_err(SyncError::Disk)
+    .and_then(|()| match &forged {
+        Some((from, id, into)) => note_forged_moves(account, &[(from.clone(), id.clone())], into),
+        None => Ok(()),
+    });
     // A sync may have renamed the file meanwhile; gone, there is nothing left
     // to do here (moved, its note waits for the copy).
     let Some(file) = maildir::locate(file) else { return logged.map(|()| Vec::new()) };
@@ -369,6 +425,20 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
         }
     }
     logged.map(|()| followed)
+}
+
+/// Notes in this device's log of moves that forged mail of `account` moved,
+/// out of each `(folder, Message-ID)` of `moved`, into `into`, the account's
+/// folder for forged mail (`labels::ForgedMove`): every device reads it, and
+/// never moves such a message again (`forged::Remembered`).
+pub fn note_forged_moves(account: &Account, moved: &[(String, Option<String>)], into: &str) -> Result<(), SyncError> {
+    let path = labels::own_moved_log(&labels::state(), &device());
+    let at = jiff::Timestamp::now().as_second();
+    for (folder, message_id) in moved {
+        let line = labels::ForgedMove { at, account: account.id.clone(), folder: folder.clone(), message_id: message_id.clone(), forged: into.to_string() };
+        labels::append_to(&path, &line).map_err(SyncError::Disk)?;
+    }
+    Ok(())
 }
 
 /// The letters a moved message's file keeps in its new folder, as the act
@@ -427,7 +497,9 @@ fn kept_with(action: &Action, flags: &str, role: Role) -> Option<String> {
         Action::Flag(flag) => Some(if *flag { format!("{flags}F") } else { flags.replace('F', "") }),
         Action::NotSpam => Some(format!("{}{}", flags.replace(maildir::JUNK, ""), maildir::NOT_JUNK)),
         Action::Junk if role == Role::Junk => Some(format!("{}{}", flags.replace(maildir::NOT_JUNK, "").replace(maildir::JUNK, ""), maildir::JUNK)),
-        Action::Move(_) | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,
+        // Genuine: back into the inbox from the forged-mail folder; anywhere else it stays, its letters as they are.
+        Action::Genuine if role != Role::Forged => Some(flags.to_string()),
+        Action::Move(_) | Action::Forged(_) | Action::Genuine | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
 
@@ -474,6 +546,9 @@ fn said(action: &Action) -> Option<labels::Source> {
         Action::Junk => Some(labels::Source::Junk),
         Action::NotJunk => Some(labels::Source::NotJunk),
         Action::NotSpam => Some(labels::Source::NotSpam),
+        Action::Genuine => Some(labels::Source::Genuine),
+        // Your word that it is forged: newer than an earlier "It is genuine", it takes it back on every device (review of the second build, SF2).
+        Action::Forged(_) => Some(labels::Source::Forged),
         Action::Read(_) | Action::Flag(_) | Action::Move(_) | Action::Trash | Action::Archive | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
@@ -755,6 +830,15 @@ async fn act_set(session: &mut Imap, account: &Account, folder: &Folder, validit
         Action::Read(read) => return store(session, uid, if *read { "+FLAGS.SILENT (\\Seen)" } else { "-FLAGS.SILENT (\\Seen)" }).await.map(|()| None),
         Action::Flag(flag) => return store(session, uid, if *flag { "+FLAGS.SILENT (\\Flagged)" } else { "-FLAGS.SILENT (\\Flagged)" }).await.map(|()| None),
         Action::Move(target) => target.clone(),
+        // On your word: the keyword is optional, a server without keywords still takes the move.
+        // Genuine out of the forged-mail folder: back into the inbox, no keyword.
+        Action::Genuine => "INBOX".to_string(),
+        Action::Forged(target) => {
+            if account.mark_phishing {
+                let _ = store(session, uid, "+FLAGS.SILENT ($Phishing)").await;
+            }
+            target.clone()
+        }
         Action::Trash if folder.role == Role::Trash => {
             store(session, uid, "+FLAGS.SILENT (\\Deleted)").await?;
             return expunge(session, uid, uidplus).await.map(|()| None);
@@ -1325,9 +1409,7 @@ pub(crate) async fn standard_folders(session: &mut Imap, account: &Account, list
             Err(e) => eprintln!("{}: the standard folder {name} could not be made: {e:?}", account.id),
         }
     }
-    let listed = list(session).await?;
-    save(&account.id, &listed)?;
-    Ok(listed)
+    save_marked(account, list(session).await?)
 }
 
 /// The server name of the folder for `role`, as this device knows the
@@ -1341,7 +1423,7 @@ pub(crate) async fn existing_role_folder(session: &mut Imap, account: &Account, 
     let listed = list(session).await?;
     let found = standing(&listed, role, &everywhere).map(|f| f.name.clone());
     if found.is_some() {
-        save(&account.id, &listed)?;
+        save_marked(account, listed)?;
     }
     Ok(found)
 }
@@ -1356,8 +1438,7 @@ pub(crate) async fn role_folder(session: &mut Imap, account: &Account, role: Rol
     let under_inbox = listed.iter().any(|f| f.name.to_ascii_uppercase().starts_with("INBOX."));
     let name = if under_inbox { format!("INBOX.{name}") } else { name.to_string() };
     imap::within(COMMAND, session.create(&name)).await?.map_err(imap::server)?;
-    let listed = list(session).await?;
-    save(&account.id, &listed)?;
+    save_marked(account, list(session).await?)?;
     Ok(name)
 }
 
@@ -1436,6 +1517,16 @@ mod tests {
         assert_eq!([&Action::Read(true), &Action::Trash, &Action::Archive, &Action::Filtered(sioul_core::spam::Class::Spam)].map(said), [None, None, None, None]);
         // Nobody said anything of proven mail brought back: no label.
         assert_eq!(said(&Action::BroughtBack), None);
+        // "It is forged": it leaves for the forged-mail folder, its letters as they were, and your word goes into
+        // the label log, which takes back an earlier "It is genuine" on every device; a word about that message,
+        // never a spam label for the training (review of the second build, SF2).
+        let forged = Action::Forged("INBOX.Usurpations".into());
+        assert_eq!((kept_with(&forged, "S", Role::Inbox), moved_flags(&forged, "S"), said(&forged)), (None, "S".to_string(), Some(labels::Source::Forged)));
+        // "It is genuine": out of the forged-mail folder, its letters as they were, no keyword set;
+        // anywhere else it stays; either way the word goes into the label log (review of dde0aba0, B2, S4).
+        assert_eq!((kept_with(&Action::Genuine, "S", Role::Forged), moved_flags(&Action::Genuine, "S")), (None, "S".to_string()));
+        assert_eq!(kept_with(&Action::Genuine, "S", Role::Inbox), Some("S".to_string()));
+        assert_eq!(said(&Action::Genuine), Some(labels::Source::Genuine));
     }
 
     /// The code of an answer, as the server writes it, read by imap-proto.
@@ -1607,6 +1698,100 @@ mod tests {
         assert_eq!(followed[2].1, held_already, "its place held already: the copy there");
         assert!(set.iter().all(|f| !f.exists()) && (8..=10).all(|n| !on_its_way(n)));
         let _ = std::fs::remove_dir_all(account.maildir_path());
+    }
+
+    /// Against GreenMail (docs/building.md), with invented mail only:
+    /// `SIOUL_TEST_INSECURE_TLS=1 cargo test --release -p sioul-sync
+    /// --features insecure-test-tls -- --ignored greenmail_forged`. "It is
+    /// forged" moves a message into the folder for forged mail and marks it
+    /// `$Phishing` only where the account says so; Sioul's own move never
+    /// marks it; "It is genuine" brings it back into the inbox with no
+    /// keyword, its word in the label log; every move into the folder is
+    /// noted for every device (review of dde0aba0, S8).
+    #[cfg(feature = "insecure-test-tls")]
+    #[test]
+    #[ignore]
+    fn greenmail_forged_mail_moves_and_its_words() {
+        use sioul_core::config::Security;
+        let home = crate::dav::stand_in::home();
+        assert!(std::env::var_os("SIOUL_TEST_INSECURE_TLS").is_some(), "GreenMail tests need SIOUL_TEST_INSECURE_TLS=1 and the container sioul-greenmail (docs/building.md)");
+        let (pid, stamp) = (std::process::id(), jiff::Timestamp::now().as_second());
+        let login = format!("forged-{pid}-{stamp}@example.org");
+        let mut a = Account::imap(&format!("forged-a-{pid}"), &login, "localhost", 3993, Security::Tls, None);
+        a.maildir = Some(home.join(format!("mail-forged-{pid}")).display().to_string());
+        a.forged_folder = Some("Usurpations".into());
+        let id = |n: u32| format!("forged-{n}-{pid}-{stamp}@example.org");
+        let raw = |n: u32| format!("Message-ID: <{}>\r\nFrom: Exemple <service@web.example>\r\nTo: {login}\r\nSubject: Votre compte {n}\r\nDate: Mon, 02 Nov 2026 09:00:00 +0100\r\n\r\nRenouvelez.\r\n", id(n)).into_bytes();
+        let server = Server::of(&a).unwrap();
+        crate::fetch::block_on(async {
+            let mut session = imap::open(&server, "x").await?;
+            for n in 1..=3 {
+                imap::within(COMMAND, session.append("INBOX", None, None, raw(n))).await?.map_err(imap::server)?;
+            }
+            let _ = imap::within(COMMAND, session.create("Usurpations")).await?;
+            let listed = list(&mut session).await?;
+            save_marked(&a, listed)?;
+            let _ = session.logout().await;
+            Ok(())
+        })
+        .unwrap();
+        assert!(folders(&a.id).iter().any(|f| f.name == "Usurpations" && f.role == Role::Forged), "the folder chosen takes its role");
+        crate::fetch::sync(&a, "x").unwrap();
+        // Message `n`'s file here, and its folder's server name.
+        let (account_id, root) = (a.id.clone(), a.maildir_path());
+        let here = |n: u32| -> (String, PathBuf) {
+            let wanted = format!("Message-ID: <{}>", id(n));
+            folders(&account_id)
+                .into_iter()
+                .flat_map(|f| ["cur", "new"].map(|sub| (f.name.clone(), root.join(&f.local).join(sub))))
+                .flat_map(|(name, dir)| std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(move |e| (name.clone(), e.path())))
+                .find(|(_, path)| std::fs::read_to_string(path).is_ok_and(|text| text.contains(&wanted)))
+                .unwrap_or_else(|| panic!("message {n} here"))
+        };
+        // Message `n`'s keywords on the server, in `folder`.
+        let keywords = |folder: &str, n: u32| -> String {
+            crate::fetch::block_on(async {
+                let mut session = imap::open(&server, "x").await?;
+                imap::within(COMMAND, session.select(folder)).await?.map_err(imap::server)?;
+                let found = imap::within(COMMAND, session.uid_search(format!("HEADER Message-ID \"{}\"", id(n)))).await?.map_err(imap::server)?;
+                let mut flags = String::new();
+                if let Some(uid) = found.into_iter().next() {
+                    let mut fetches = imap::within(COMMAND, session.uid_fetch(uid.to_string(), "(UID FLAGS)")).await?.map_err(imap::server)?;
+                    while let Some(fetch) = fetches.next().await {
+                        flags.extend(fetch.map_err(imap::server)?.flags().map(|f| format!("{f:?} ")));
+                    }
+                } else {
+                    flags.push_str("absent");
+                }
+                let _ = session.logout().await;
+                Ok(flags)
+            })
+            .unwrap()
+        };
+        // Your word, the switch off: moved, no keyword.
+        act(&a, "x", &here(1).1, &Action::Forged("Usurpations".into())).unwrap();
+        assert!(!keywords("Usurpations", 1).contains("Phishing") && !keywords("Usurpations", 1).contains("absent"));
+        // The switch on: `$Phishing` for your other mail apps.
+        a.mark_phishing = true;
+        act(&a, "x", &here(2).1, &Action::Forged("Usurpations".into())).unwrap();
+        assert!(keywords("Usurpations", 2).contains("$Phishing"), "{}", keywords("Usurpations", 2));
+        // Sioul's own move, the switch on: never.
+        act_many(&a, "x", &[here(3).1], &[], &Action::Move("Usurpations".into())).unwrap();
+        assert!(!keywords("Usurpations", 3).contains("Phishing"));
+        // "It is genuine": back into the inbox, no keyword a provider would learn as "not spam".
+        crate::fetch::sync(&a, "x").unwrap();
+        let (folder, file) = here(2);
+        assert_eq!(folder, "Usurpations");
+        act(&a, "x", &file, &Action::Genuine).unwrap();
+        let back = keywords("INBOX", 2);
+        assert!(!back.contains("absent") && !back.contains("NotJunk"), "{back}");
+        // Every move noted for every device; the word in the label log.
+        let state = labels::state();
+        assert!(labels::read_forged_moves_in(&state).iter().any(|m| m.message_id.as_deref() == Some(id(1).as_str()) && m.forged == "Usurpations"));
+        assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(2).as_str()) && e.source == labels::Source::Genuine));
+        assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(1).as_str()) && e.source == labels::Source::Forged), "your word, forged");
+        assert!(!labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(3).as_str())), "Sioul's own move: no word");
+        let _ = std::fs::remove_dir_all(a.maildir_path());
     }
 
     /// Against GreenMail (docs/building.md), with invented mail only:

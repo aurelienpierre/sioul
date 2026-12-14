@@ -273,7 +273,7 @@ pub fn content_agrees(kind: &str, bytes: &[u8]) -> bool {
 /// from its sender, and what lies in a junk or a trash folder.
 pub fn held(judged: &Triaged) -> bool {
     let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&crate::porch::Reason::NotAuthenticated);
-    matches!(judged.lane, Lane::SetAside | Lane::Hostile | Lane::Review | Lane::Screener | Lane::Public(_)) || unproven || in_junk_or_trash(&judged.card)
+    matches!(judged.lane, Lane::SetAside | Lane::Forged | Lane::Hostile | Lane::Review | Lane::Screener | Lane::Public(_)) || unproven || in_junk_or_trash(&judged.card)
 }
 
 /// Whether the Porch holds a message only because its sender is a stranger
@@ -292,7 +292,7 @@ fn report_in_screener(judged: &Triaged, yours: &[String]) -> bool {
     let unproven = judged.trust == crate::trust::Trust::Forged || judged.reasons.contains(&Reason::NotAuthenticated);
     let domain = judged.card.from_address.as_deref().and_then(|a| a.rsplit_once('@')).map(|(_, d)| d.trim().trim_end_matches('.').to_ascii_lowercase()).unwrap_or_default();
     let your_server = !domain.is_empty() && yours.iter().any(|d| domain == *d || domain.ends_with(&format!(".{d}")));
-    let borrowed_name_only = judged.lane == Lane::SetAside
+    let borrowed_name_only = judged.lane == Lane::Forged
         && judged.reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. }))
         && judged.reasons.iter().all(|r| matches!(r, Reason::Trust(_) | Reason::Impersonation { .. }))
         && message::from_daemon(&judged.card)
@@ -325,7 +325,7 @@ fn report_domains(config: &Config, own: &[String]) -> Vec<String> {
 /// Whether a message's file lies in its account's junk or trash folder.
 fn in_junk_or_trash(card: &Card) -> bool {
     use crate::folders::Role;
-    matches!(folder_role(card), Some(Role::Junk | Role::Trash))
+    matches!(folder_role(card), Some(Role::Junk | Role::Trash | Role::Forged))
 }
 
 /// The role of the folder a message's file lies in: as the folders saved at

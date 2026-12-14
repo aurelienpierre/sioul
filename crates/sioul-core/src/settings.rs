@@ -337,6 +337,12 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             } else if account.shield {
                 b.push(&key("shield_ai"), "account-shield-ai", Kind::Bool, SettingValue::Bool(account.shield_ai));
             }
+            // Forged mail, once a folder for it is chosen (docs/porch.md, "Forged mail"): moving it
+            // by itself, and marking what you say is forged, each its own switch, both off unless said.
+            if account.forged_folder.as_deref().is_some_and(|f| !f.trim().is_empty()) {
+                b.push(&key("forged_move"), "account-forged-move", Kind::Bool, SettingValue::Bool(account.forged_move));
+                b.push(&key("mark_phishing"), "account-mark-phishing", Kind::Bool, SettingValue::Bool(account.mark_phishing));
+            }
         }
         return b.out;
     }
@@ -1147,7 +1153,7 @@ fn named_entries(path: &str, chips: &[String]) -> Result<Vec<(String, Vec<String
 }
 
 /// A named list of a tree of lists (the packs alone, or with your changes).
-fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
+pub(crate) fn names_at(tree: &crate::words::Node, path: &str) -> Vec<(String, Vec<String>)> {
     match tree.get(path) {
         Some(crate::words::Node::Table(entries)) => entries
             .iter()
@@ -1898,6 +1904,11 @@ mod tests {
         // An address's own, on its card in Accounts; what all share, at the top (how often,
         // beside how far back) and under them (the AI's key).
         assert_eq!(keys("account:a"), vec!["account.a.area", "account.a.history_weeks", "account.a.fetch_minutes", "account.a.shield", "account.a.shield_ai"]);
+        // A folder chosen for forged mail: its two switches, off until said, on the address's card alone.
+        let forged: Config = toml::from_str("[[account]]\nid = \"f\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nforged_folder = \"Usurpations\"\n").unwrap();
+        let rows = for_view("account:f", &forged, &tr, &[], None);
+        let switch = |key: &str| rows.iter().find(|s| s.key == key).map(|s| s.value.clone());
+        assert_eq!((switch("account.f.forged_move"), switch("account.f.mark_phishing")), (Some(SettingValue::Bool(false)), Some(SettingValue::Bool(false))));
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
         assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
@@ -1909,8 +1920,8 @@ mod tests {
         // The Porch: its letters and its own sorting; every lane said once, none with another page's settings.
         let porch = for_view("porch", &config, &tr, &[], None);
         let notes = porch.iter().filter(|s| s.kind == Kind::Note).count();
-        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, hostile.
-        assert_eq!(notes, 1 + 9, "{porch:?}");
+        // The order, then public, what you sent yourself, people, filed, screener, less important, the review queue, set aside, forged, hostile.
+        assert_eq!(notes, 1 + 10, "{porch:?}");
         // The letters' folder is on the Letters page, with the letters.
         assert_eq!(keys("porch"), vec!["porch.calls", "porch.voicemail_seconds", "known"]);
         assert_eq!(porch.iter().find(|s| s.key == "known").map(|s| s.group.as_str()), Some(tr.text("lane-people", None).as_str()), "under the people's lane");

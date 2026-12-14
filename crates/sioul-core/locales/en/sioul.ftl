@@ -63,7 +63,7 @@ summary-filed = { $Count } { $n ->
         [one] newsletter or notification was
        *[other] newsletters and notifications were
     } filed.
-summary-set-aside = { $Count } forged or spam { $n ->
+summary-set-aside = { $Count } spam { $n ->
         [one] message was
        *[other] messages were
     } set aside.
@@ -2595,6 +2595,10 @@ set-account-fetch = Fetch every
 set-account-fetch-help = 0 follows the other addresses. A public address can be fetched less often: twice a day is 720.
 set-account-shield = Protected against harassment
 set-account-shield-help = For a public address that may bring insults: its mail is read first; hostile messages are set aside without showing their text, the rest is summarised by topic.
+set-account-forged-move = Move forged mail into its folder as it arrives
+set-account-forged-move-help = Off, forged mail stays where it arrives: marked, with its banner, in the Porch's Forged lane, and it moves only when you say it is forged. On, it moves into its folder as soon as it arrives, on every device that fetches this address and shares the part “Spam filter”, once that device has read what you said on the others; in the window, each move is said with Undo, and the phone's background moves wait in the Porch's Forged lane. Mail that only fails its domain's check, mailing lists and replies to your own messages never move by themselves.
+set-account-mark-phishing = Mark what you say is forged for your other mail apps
+set-account-mark-phishing-help = When you say a message is forged, it is also marked as phishing on the server ($Phishing), so that your other mail apps can see it. Never for what Sioul found by itself.
 set-account-shield-ai = Let the AI read it first
 set-account-shield-ai-help = An AI (Claude, Anthropic's model, with your own key) reads new mail of this address to say its tone and topic, more finely than word lists. The text leaves this device for Anthropic, under its terms for its API, with its codes, sign-in links and account and card numbers hidden, as for an agent.
 set-day-start = The day starts at
@@ -4108,7 +4112,7 @@ lane-about-people = Mail from your address books, from the senders you let in, a
 lane-about-screener = Let each one in, or block them: until then, their mail waits here.
 lane-about-filed = Automatic senders and newsletters, to read when you like.
 lane-about-low = Mail to the addresses you ranked below your others.
-lane-about-set-aside = Forged, borrowing a name, spam, or blocked. Nothing is deleted.
+lane-about-set-aside = Spam your provider found, or blocked senders. Nothing is deleted.
 lane-about-review = What your own spam filter caught waits here, never notified. Sioul learns from it as it is; if one is not spam, “Not spam” puts it back and teaches the filter.
 lane-about-hostile = Insults, harassment or threats to your public address. Their words stay hidden.
 lane-yourself = From yourself
@@ -4785,7 +4789,7 @@ share-part-phone-messages-carries = From the notifications of the apps you choos
 share-part-texts = Texts
 share-part-texts-carries = Your phone's texts, the whole history with the multimedia messages' pictures, sounds and videos, read on the phone and kept on your computers as an archive that only grows; the texts you write on a computer for your phone to send, and what became of each. Sealed, on every device too: a computer's copy opens only with your sharing key. Off until you turn it on: on your phone, and on each computer that should read or write them.
 share-part-spam = Spam filter
-share-part-spam-carries = The table your computer's training makes, so that every device judges mail alike, and what you said is spam or not on each device (which message, where and when; never a word of it), so that no device flags again what you corrected on another: sealed. Never the mail it learned from, nor the words it learned.
+share-part-spam-carries = The table your computer's training makes, so that every device judges mail alike, and what you said is spam or not, genuine or forged, on each device, and the forged mail each moved (which message, where and when; never a word of it), so that no device flags or moves again what you corrected on another: sealed. Never the mail it learned from, nor the words it learned.
 share-part-health = Health
 share-part-health-carries = Medicines, prescriptions and the doses taken.
 share-part-time = Time
@@ -13778,3 +13782,75 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+## Forged mail (forged.rs, porch.rs, view.rs, sioul forged; docs/porch.md, "Forged mail")
+lane-forged = Forged
+lane-about-forged = Not from who it claims to be: its domain says it did not send it, or it uses the name of a brand, a public service, your mail host or your own domain from elsewhere. Nothing is deleted, and nothing here is ever told.
+rule-forged-folder = Once you chose a folder for forged mail on an account, forged mail moves there on the server, apart from Junk, so that your spam filter never learns from it.
+rule-forged-genuine = If a message here is genuine, “It is genuine” moves it back to the inbox, and its sender's domain passes for that name from then on.
+folder-forged = Forged
+forged-folder-name = Forged
+forged-folder-missing = The folder “{ $folder }” is not on the server. Choose one it has, or make one with --create.
+forged-folder-purpose = The folder “{ $folder }” already has a purpose (inbox, Junk, trash, archive, Sent or drafts): forged mail needs a folder of its own.
+forged-folder-typed-empty = Type a name for the new folder.
+forged-folder-chosen = Forged mail goes into the folder “{ $folder }”.
+forged-folder-none = No folder is chosen for forged mail yet: it stays where it arrived. Choose one of the folders below with --use, or make one with --create { $name } (sioul forged folder { $id }).
+forged-genuine-nothing = Nothing in this message names an identity to remember.
+forged-says-it-is = says it is { $brand }; comes from { $domain }
+forged-disowned = { $domain } says it did not send it
+forged-scan-account = { $account }: { $n ->
+    [0] no forged message to move
+    [one] one forged message to move
+   *[other] { $n } forged messages to move
+}
+forged-scan-more = …and { $n } more.
+forged-scan-marked = { $n ->
+    [one] One more is forged but stays where it is, marked: its domain's check alone failed, it came from a mailing list, it replies to one of your messages, it has no Message-ID, or it moved before.
+   *[other] { $n } more are forged but stay where they are, marked: their domain's check alone failed, they came from a mailing list, they reply to one of your messages, they have no Message-ID, or they moved before.
+}
+forged-scan-no-folder = No folder is chosen for forged mail on this account, so nothing moves. Choose or make one with: sioul forged folder { $id }
+forged-scan-would-move = With --move, these would go into “{ $folder }”.
+forged-scan-moved = { $n ->
+    [0] Nothing moved into “{ $folder }”.
+    [one] One message moved into “{ $folder }”.
+   *[other] { $n } messages moved into “{ $folder }”.
+}
+forged-undo-none = Nothing to move back.
+forged-undo-done = { $n ->
+    [0] Nothing was moved back.
+    [one] One message is back where it was.
+   *[other] { $n } messages are back where they were.
+}
+forged-banner-title = This message borrows the name { $brand }.
+forged-banner-name = Its name says it is { $brand }, but it comes from { $domain }.
+forged-banner-subject = Its subject says it comes from { $brand }, but it comes from { $domain }.
+forged-banner-name-domain = Its name shows { $brand }, but it comes from { $domain }.
+forged-banner-theirs = { $brand } writes from { $domains }.
+forged-banner-disowned-title = The check of { $domain } failed for this message.
+forged-banner-disowned = Its domain says it did not send it. Mailing lists, forwards and some sending services cause this too, so it may still be genuine: it stays where it is.
+forged-banner-aside = Sioul set it aside; nothing was deleted.
+forged-banner-in-folder = This message is in your folder for forged mail.
+forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
+forged-genuine = It is genuine
+forged-block = Block { $who }
+forged-mark = It is forged
+forged-move = Move it with forged mail
+forged-folder-choose = Choose where forged mail goes…
+forged-folder-ask = Choosing a folder for this address's forged mail, apart from Junk, lets you move a message there when you say it is forged. It moves nothing by itself: that is a switch of its own on this address's card. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
+forged-folder-use = Use this folder
+forged-folder-create = Make this folder
+forged-folder-made = “{ $folder }” is the folder for forged mail of { $account }: a message goes there when you say it is forged.
+forged-folder-first = Choose where forged mail goes first: open a forged message and press “Choose where forged mail goes…”.
+forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
+undo-forged = Moved into “{ $folder }”.
+undo-genuine = Back in the inbox.
+forged-moved-by-itself = { $n ->
+    [one] One forged message moved into “{ $folder }”.
+   *[other] { $n } forged messages moved into “{ $folder }”.
+}
+forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
+mailbox-forged = forged
+forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
+forged-genuine-back = “{ $subject }” is back in the inbox.
+forged-genuine-said = Said genuine, on all your devices.
+forged-genuine-said-subject = “{ $subject }” is said genuine, on all your devices.
+forged-genuine-vouched = Said genuine. Mail from { $domain } now passes for { $brand }, on every device.

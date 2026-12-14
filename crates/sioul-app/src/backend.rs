@@ -619,9 +619,17 @@ pub mod qobject {
 
         /// Does something to a message: "read", "unread", "flag", "unflag" at once;
         /// "archive", "trash", "junk", "not-junk", "not-spam" (mail set aside as
-        /// spam, back in its lane), "move" (to `target`) after ten seconds to undo.
+        /// spam, back in its lane), "move" (to `target`) after ten seconds to undo;
+        /// "forged" (into its account's folder for forged mail) and "genuine"
+        /// (its sender passes for the name it used, back in the inbox).
         #[qinvokable]
         fn act(self: Pin<&mut Sioul>, key: &QString, action: &QString, target: &QString);
+
+        /// The folder forged mail of `account` goes into: one of its folders
+        /// (`name`), or one made under the name typed (`create`). Never made
+        /// by Sioul by itself (docs/porch.md, "Forged mail").
+        #[qinvokable]
+        fn forged_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString, create: bool);
 
         /// The same act on several messages (a JSON list of keys; a mailbox row's
         /// keys as a list within it, one message), under one "Undo".
@@ -5839,7 +5847,16 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        let moved = crate::spam::after_fetch(&account, &new, false);
+        // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
+        // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
+        // only once an exchange asked now read every device's latest words (review of the second build, SF3).
+        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared));
+        if !forged.is_empty() {
+            let line = crate::mail::forged_moved_line(&account, &forged);
+            let (account, forged) = (account.clone(), forged.clone());
+            crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
+        }
+        let moved = forged.len() + crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);
@@ -6120,7 +6137,7 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
     crate::spawn_named("backend", move || {
         let world = World::load();
         // Set aside, a message's attachments are not opened.
-        let judged = world.judge(&key).filter(|(_, t)| t.lane != porch::Lane::SetAside);
+        let judged = world.judge(&key).filter(|(_, t)| !matches!(t.lane, porch::Lane::SetAside | porch::Lane::Forged));
         let subject = judged.as_ref().map(|(_, t)| sioul_core::subject::shown(&sioul_core::words::current(), &t.card.subject).to_string()).unwrap_or_default();
         let found = judged.and_then(|(path, _)| reading::attachment_from(&crypto::readable(&path)?, u32::try_from(index).ok()?));
         let Some((name, bytes)) = found else {
@@ -6345,11 +6362,12 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // tell its sender that the encrypted message was read (review N3).
         let decrypted = opened.is_some();
         let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection, Some(fetched))?;
-        shown.role = mail::locate(key).and_then(|(account, file)| sioul_sync::mailbox::folder_of(&account, &file)).map(|f| f.role);
+        let located = mail::locate(key);
+        shown.role = located.as_ref().and_then(|(account, file)| sioul_sync::mailbox::folder_of(account, file)).map(|f| f.role);
         // Pictures of the network (docs/client.md, "Pictures"): as Mail's settings say; without
         // asking only for mail that may be trusted with it, never from the junk or the trash.
         shown.images = world.config.mail.images();
-        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash));
+        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash | sioul_core::folders::Role::Forged));
         shown.images_sender = shown.images_sender && shown.images_trusted && shown.sender_judgeable && !shown.from_address.is_empty();
         // Without a click only over the networks Mail's settings allow pictures on
         // (`[mail] pictures_network`, as the faces); "Load them" still brings them.
@@ -6358,6 +6376,19 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
             && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)))
             && crate::faces::network_allows(&world.config);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
+        // Forged: its banner, with its account's folder for forged mail, or the first-time question (docs/porch.md, "Forged mail").
+        let in_folder = shown.role == Some(sioul_core::folders::Role::Forged);
+        shown.forged_folder = located.as_ref().and_then(|(account, _)| account.forged_folder.clone()).unwrap_or_default();
+        shown.forged = view::forged_view(&triaged, &sioul_core::words::Words::of(&world.config), in_folder, tr()).map(|mut banner| {
+            if let Some((account, _)) = &located {
+                let listed = sioul_sync::mailbox::folders(&account.id);
+                banner.account = account.id.clone();
+                banner.folder = account.forged_folder.clone().unwrap_or_default();
+                banner.choices = listed.iter().filter(|f| sioul_core::forged::refused(&listed, &f.name).is_none()).map(|f| (f.name.clone(), f.display.clone())).collect();
+                banner.suggested = sioul_core::forged::suggested(tr());
+            }
+            banner
+        });
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
             shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();
@@ -7379,6 +7410,10 @@ impl qobject::Sioul {
 
     fn act(self: Pin<&mut Self>, key: &QString, action: &QString, target: &QString) {
         mail::act(&self.qt_thread(), &self.shared(), &key.to_string(), &action.to_string(), &target.to_string());
+    }
+
+    fn forged_folder(self: Pin<&mut Self>, account: &QString, name: &QString, create: bool) {
+        mail::forged_folder(&self.qt_thread(), &self.shared(), account.to_string(), name.to_string(), create);
     }
 
     fn act_many(self: Pin<&mut Self>, keys: &QString, action: &QString) {

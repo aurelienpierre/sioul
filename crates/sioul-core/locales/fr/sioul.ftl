@@ -67,8 +67,8 @@ summary-filed = { $Countf } { $n ->
        *[other] infolettres et notifications ont été rangées
     }.
 summary-set-aside = { $Count } { $n ->
-        [one] courriel falsifié ou indésirable a été mis
-       *[other] courriels falsifiés ou indésirables ont été mis
+        [one] courriel indésirable a été mis
+       *[other] courriels indésirables ont été mis
     } de côté.
 
 ## Pourquoi un courriel est là où il est.
@@ -2626,6 +2626,10 @@ set-account-fetch = Relever toutes les
 set-account-fetch-help = 0 suit les autres adresses. Une adresse publique peut être relevée moins souvent : deux fois par jour, c’est 720.
 set-account-shield = Protégée contre le harcèlement
 set-account-shield-help = Pour une adresse publique qui peut amener des insultes : ses courriels sont lus d’abord ; les courriels hostiles sont mis de côté sans montrer leur texte, le reste est résumé par sujet.
+set-account-forged-move = Ranger les usurpations dans leur dossier dès leur arrivée
+set-account-forged-move-help = Désactivé, une usurpation reste là où elle arrive : marquée, avec son bandeau, dans la file Usurpations du Porche, et elle ne bouge que quand vous dites que c’en est une. Activé, elle va dans son dossier dès son arrivée, sur chaque appareil qui relève cette adresse et partage la partie « Filtre à indésirables », une fois que cet appareil a lu ce que vous avez dit sur les autres ; dans la fenêtre, chaque déplacement est dit avec Annuler, et ceux que le téléphone fait en arrière-plan attendent dans la file Usurpations du Porche. Les courriels qui échouent seulement à la vérification de leur domaine, les listes de diffusion et les réponses à vos propres courriels ne bougent jamais d’eux-mêmes.
+set-account-mark-phishing = Signaler à vos autres applications ce que vous dites usurpé
+set-account-mark-phishing-help = Quand vous dites qu’un courriel est une usurpation, il est aussi marqué comme hameçonnage sur le serveur ($Phishing), pour que vos autres applications de courriel le voient. Jamais pour ce que Sioul a trouvé de lui-même.
 set-account-shield-ai = Laisser l’IA le lire d’abord
 set-account-shield-ai-help = Une IA (Claude, le modèle d’Anthropic, avec votre propre clé) lit les nouveaux courriels de cette adresse pour en dire le ton et le sujet, plus finement que des listes de mots. Le texte quitte cet appareil pour Anthropic, selon ses conditions d’utilisation de son API, ses codes, ses liens de connexion et ses numéros de compte et de carte cachés, comme pour un agent.
 set-day-start = La journée commence à
@@ -4138,7 +4142,7 @@ lane-about-people = Les courriels de vos carnets d’adresses, des expéditeurs 
 lane-about-screener = Laissez chacun entrer, ou bloquez-le : d’ici là, son courriel attend ici.
 lane-about-filed = Les expéditeurs automatiques et les infolettres, à lire quand vous voulez.
 lane-about-low = Les courriels reçus aux adresses que vous avez classées sous les autres.
-lane-about-set-aside = Falsifié, empruntant un nom, indésirable ou bloqué. Rien n’est supprimé.
+lane-about-set-aside = Les indésirables que votre fournisseur a trouvés, ou les expéditeurs bloqués. Rien n’est supprimé.
 lane-about-review = Ce que votre filtre à indésirables a retenu attend ici, sans notification. Sioul en apprend tel quel ; si l’un n’est pas indésirable, « Pas indésirable » le remet à sa place et l’apprend au filtre.
 lane-about-hostile = Insultes, harcèlement ou menaces envoyés à votre adresse publique. Leurs mots restent cachés.
 lane-yourself = De vous-même
@@ -4813,7 +4817,7 @@ share-part-phone-messages-carries = Tirés des notifications des applications qu
 share-part-texts = SMS
 share-part-texts-carries = Les SMS de votre téléphone, tout l’historique avec les images, sons et vidéos des messages multimédias, lus sur le téléphone et gardés sur vos ordinateurs comme une archive qui ne fait que grandir ; les SMS que vous écrivez sur un ordinateur pour que votre téléphone les envoie, et ce qu’il est advenu de chacun. Scellés, sur chaque appareil aussi : la copie d’un ordinateur ne s’ouvre qu’avec votre clé de partage. Désactivé tant que vous ne l’activez pas : sur votre téléphone, et sur chaque ordinateur qui doit les lire ou les écrire.
 share-part-spam = Filtre à indésirables
-share-part-spam-carries = La table que fait l’apprentissage sur votre ordinateur, pour que chaque appareil juge les courriels pareil, et ce que vous avez dit indésirable ou pas sur chaque appareil (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
+share-part-spam-carries = La table que fait l’apprentissage sur votre ordinateur, pour que chaque appareil juge les courriels pareil, et ce que vous avez dit indésirable ou pas, authentique ou usurpé, sur chaque appareil, et les usurpations que chacun a rangées (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale ou ne range à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
 share-part-health = Santé
 share-part-health-carries = Les médicaments, les ordonnances et les prises.
 share-part-time = Temps
@@ -10338,6 +10342,11 @@ cli-spam-import--remove = Retire cette source : le prochain entraînement appr
 cli-spam-why = Pourquoi le filtre juge un courriel comme il le fait : les mots et les faits d’en-tête qui ont pesé (pour vous : il montre les mots du courriel)
 cli-topics = Les thèmes des courriels mesurés sur cet ordinateur : les thèmes que proposeraient vos dossiers, vos projets et les catégories de vos contacts, et comment un modèle de ces thèmes trie vos courriels
 cli-topics-train = Entraîne le modèle des thèmes sur chaque courriel gardé ici, vos thèmes et ce que vous en avez dit (ce que fait la tâche de chaque semaine après le filtre à indésirables) : les thèmes qui passent le seuil (20 courriels de 3 expéditeurs, ou 50 d’un seul organisme) appris, la table remplacée seulement si elle n’est pas moins bonne, puis les courriels gardés ici jugés par elle. --no-replace mesure sans rien écrire
+cli-forged = Les courriels usurpés, pas de qui ils disent venir : ce que chaque compte en a, déplacés dans un dossier à eux à l’écart des indésirables, leur dossier choisi ou créé, les déplacements annulés, un courriel dit authentique
+cli-forged-scan = Ce que le Porche trouve usurpé dans la réception, les indésirables, les archives et vos propres dossiers de chaque compte, avec ses premières lignes ; avec --move, déplacé dans le dossier des usurpations du compte (`sioul forged folder`), à l’écart des indésirables. Rien ne bouge sans --move
+cli-forged-folder = Le dossier où vont les usurpations d’un compte : dit avec les dossiers qu’il pourrait être, choisi parmi ceux du serveur (--use), ou créé sous le nom que vous tapez (--create)
+cli-forged-undo = Remet là où ils étaient les courriels que le dernier passage a déplacés (--all : chaque déplacement gardé)
+cli-forged-genuine = Un courriel est authentique : de retour dans la boîte de réception de son compte, et le domaine de son expéditeur passe pour l’identité qu’il nommait, sur chaque appareil
 cli-rules = Vos règles : les anciens réglages (les routes des projets et leurs tâches, les expéditeurs des thèmes, les règles qu’un Sioul plus ancien a enregistrées) convertis en règles de la liste, `migrate --dry-run` disant ce qui change ; les règles qui font ce qu’une autre fait, listées par `twins --dry-run` et retirées par `twins`
 cli-rules-migrate = Les anciens réglages (les routes des projets et leurs tâches, les expéditeurs des thèmes, les règles qu’un Sioul plus ancien a enregistrées) deviennent des règles de la liste, chacune faisant ce qu’il faisait ; ce qui ne le peut pas reste où il est, et dit pourquoi. Rien ne change avec --dry-run
 cli-rules-twins = Les règles qui font exactement ce qu’une autre fait (deux appareils convertissant les mêmes réglages en ont fait) : chacune dite avec celle gardée, puis retirée. Celle gardée est celle qui agit. Rien ne change avec --dry-run
@@ -14232,3 +14241,75 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
+lane-forged = Usurpations
+lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
+rule-forged-folder = Une fois un dossier choisi pour les usurpations d’un compte, elles y sont déplacées sur le serveur, à l’écart des indésirables, pour que votre filtre à indésirables n’en apprenne jamais rien.
+rule-forged-genuine = Si un courriel d’ici est authentique, « C’est authentique » le remet dans la boîte de réception, et le domaine de son expéditeur passe pour ce nom désormais.
+folder-forged = Usurpations
+forged-folder-name = Usurpations
+forged-folder-missing = Le dossier « { $folder } » n’est pas sur le serveur. Choisissez-en un qu’il a, ou créez-en un avec --create.
+forged-folder-purpose = Le dossier « { $folder } » a déjà un rôle (réception, indésirables, corbeille, archives, envoyés ou brouillons) : les usurpations ont besoin d’un dossier à elles.
+forged-folder-typed-empty = Tapez un nom pour le nouveau dossier.
+forged-folder-chosen = Les usurpations vont dans le dossier « { $folder } ».
+forged-folder-none = Aucun dossier n’est encore choisi pour les usurpations : elles restent là où elles sont arrivées. Choisissez un des dossiers ci-dessous avec --use, ou créez-en un avec --create { $name } (sioul forged folder { $id }).
+forged-genuine-nothing = Rien dans ce courriel ne nomme une identité à retenir.
+forged-says-it-is = se dit { $brand } ; vient de { $domain }
+forged-disowned = { $domain } dit ne pas l’avoir envoyé
+forged-scan-account = { $account } : { $n ->
+    [0] aucune usurpation à ranger
+    [one] une usurpation à ranger
+   *[other] { $n } usurpations à ranger
+}
+forged-scan-more = …et { $n } de plus.
+forged-scan-marked = { $n ->
+    [one] Une autre est une usurpation mais reste là où elle est, marquée : seule la vérification de son domaine a échoué, elle vient d’une liste de diffusion, elle répond à l’un de vos courriels, elle n’a pas de Message-ID, ou elle a déjà été rangée.
+   *[other] { $n } autres sont des usurpations mais restent là où elles sont, marquées : seule la vérification de leur domaine a échoué, elles viennent d’une liste de diffusion, elles répondent à l’un de vos courriels, elles n’ont pas de Message-ID, ou elles ont déjà été rangées.
+}
+forged-scan-no-folder = Aucun dossier n’est choisi pour les usurpations de ce compte, donc rien ne bouge. Choisissez-en ou créez-en un avec : sioul forged folder { $id }
+forged-scan-would-move = Avec --move, ils iraient dans « { $folder } ».
+forged-scan-moved = { $n ->
+    [0] Rien n’a été déplacé dans « { $folder } ».
+    [one] Un courriel déplacé dans « { $folder } ».
+   *[other] { $n } courriels déplacés dans « { $folder } ».
+}
+forged-undo-none = Rien à remettre en place.
+forged-undo-done = { $n ->
+    [0] Rien n’a été remis en place.
+    [one] Un courriel est revenu là où il était.
+   *[other] { $n } courriels sont revenus là où ils étaient.
+}
+forged-banner-title = Ce courriel emprunte le nom { $brand }.
+forged-banner-name = Son nom dit { $brand }, mais il vient de { $domain }.
+forged-banner-subject = Son objet dit qu’il vient de { $brand }, mais il vient de { $domain }.
+forged-banner-name-domain = Son nom affiche { $brand }, mais il vient de { $domain }.
+forged-banner-theirs = { $brand } écrit depuis { $domains }.
+forged-banner-disowned-title = La vérification de { $domain } a échoué pour ce courriel.
+forged-banner-disowned = Son domaine dit ne pas l’avoir envoyé. Les listes de diffusion, les transferts et certains services d’envoi le provoquent aussi, il peut donc être authentique : il reste là où il est.
+forged-banner-aside = Sioul l’a mis de côté ; rien n’a été supprimé.
+forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
+forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
+forged-genuine = C’est authentique
+forged-block = Bloquer { $who }
+forged-mark = C’est une usurpation
+forged-move = Le ranger avec les usurpations
+forged-folder-choose = Choisir où vont les usurpations…
+forged-folder-ask = Choisir un dossier pour les usurpations de cette adresse, à l’écart des indésirables, vous permet d’y ranger un courriel quand vous dites que c’en est une. Rien n’y va de soi-même : c’est un réglage à part, sur la fiche de cette adresse. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
+forged-folder-use = Prendre ce dossier
+forged-folder-create = Créer ce dossier
+forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous dites que c’en est une.
+forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez un courriel usurpé et appuyez sur « Choisir où vont les usurpations… ».
+forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
+undo-forged = Déplacé dans « { $folder } ».
+undo-genuine = De retour dans la boîte de réception.
+forged-moved-by-itself = { $n ->
+    [one] Une usurpation rangée dans « { $folder } ».
+   *[other] { $n } usurpations rangées dans « { $folder } ».
+}
+forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
+mailbox-forged = usurpé
+forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
+forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.
+forged-genuine-said = Dit authentique, sur tous vos appareils.
+forged-genuine-said-subject = « { $subject } » est dit authentique, sur tous vos appareils.
+forged-genuine-vouched = Dit authentique. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.

@@ -416,7 +416,7 @@ const EXCHANGE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(60)
 /// (review of phase 2, M3); then what waited and may come now ("The Porch
 /// opens"), and a few hundred messages more read for money, so that From
 /// mail opens on what is found.
-fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
+fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>) {
     crate::mailnote::hold();
     // The accounts fetched beside the exchange; what follows a fetch (your rules first)
     // waits for the exchange, which brings what other devices did and undid (`Exchanged`).
@@ -425,8 +425,9 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
         let done = std::sync::Arc::clone(&done);
         crate::spawn_named("steps", move || fetch_mail(&load_config(), &done))
     };
-    let _ = exchanged.recv_timeout(EXCHANGE_AT_MOST);
-    done.say();
+    // Whether it read the other devices' words: given up waiting for, it did not.
+    let read = exchanged.recv_timeout(EXCHANGE_AT_MOST).unwrap_or(false);
+    done.say(read);
     // The logbook of claims written by your rules' pass: sent now, not at the next step, so
     // that the others hear this phone's claims and acknowledgements within its quarter of an hour.
     if fetching.join().is_ok_and(|fetched| fetched.claims_written) {
@@ -463,31 +464,44 @@ const DRAFTS_AT_MOST: std::time::Duration = std::time::Duration::from_secs(20);
 #[derive(Default)]
 struct Exchanged {
     done: Mutex<bool>,
+    /// The exchange read the other devices' words (`exchange_read`).
+    read: std::sync::atomic::AtomicBool,
     said: std::sync::Condvar,
 }
 
 impl Exchanged {
-    fn say(&self) {
+    fn say(&self, read: bool) {
+        self.read.store(read, Ordering::Relaxed);
         if let Ok(mut done) = self.done.lock() {
             *done = true;
         }
         self.said.notify_all();
     }
 
-    fn wait(&self) {
-        let Ok(mut done) = self.done.lock() else { return };
+    /// Waits for the exchange; whether it read the other devices' words
+    /// (forged mail moves on them alone: review of the second build, SF3).
+    fn wait(&self) -> bool {
+        let Ok(mut done) = self.done.lock() else { return false };
         while !*done {
             match self.said.wait_timeout(done, EXCHANGE_AT_MOST) {
                 Ok((next, timeout)) => {
                     done = next;
-                    if timeout.timed_out() {
-                        return;
+                    if timeout.timed_out() && !*done {
+                        return false;
                     }
                 }
-                Err(_) => return,
+                Err(_) => return false,
             }
         }
+        self.read.load(Ordering::Relaxed)
     }
+}
+
+/// Whether an exchange (`share::exchange_here`'s answer) read the shared
+/// folder, and with it the other devices' words: sharing off, there are none
+/// to read.
+fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>) -> bool {
+    !matches!(exchanged, Some(Err(_)))
 }
 
 /// The inbox of each account fetched, every account at once (each in a
@@ -516,8 +530,12 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                         // Its ties to projects, the tasks routes make of it, your rules, as the
                         // window does them (`arrivals`): once the step's exchange brought what
                         // other devices did and undid, before your spam filter moves anything.
-                        exchanged.wait();
+                        let read = exchanged.wait();
                         crate::arrivals::in_background(&report.new, report.first);
+                        // Forged mail into its folder once chosen (docs/porch.md, "Forged mail"), only on the
+                        // other devices' words this exchange read (review of the second build, SF3); then what
+                        // your spam filter moves.
+                        crate::spam::forged_after_fetch(account, &report.new, report.first, || read);
                         crate::spam::after_fetch(account, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
@@ -717,7 +735,7 @@ fn step(reason: &str) -> serde_json::Value {
     // it on): for ten minutes while it stays in use, a code may be on its way (`code_expected`).
     let unlocked = if config.dnd.code_fetch { unlocked_at() } else { 0 };
     let expecting = code_expected(unlocked, started, unlocked > 0 && phone_in_use());
-    let (exchanged_said, exchanged) = std::sync::mpsc::channel::<()>();
+    let (exchanged_said, exchanged) = std::sync::mpsc::channel::<bool>();
     let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), tells) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
@@ -750,7 +768,9 @@ fn step(reason: &str) -> serde_json::Value {
     let exchanged = crate::share::exchange_here(fetch_first);
     // Notes, papers and letters as plain files on your server, where the sharing runs, when due (`plainsync`).
     let plain = crate::spawn_named("steps", crate::plainsync::background_step);
-    // The exchange done: the mail round may tell what it fetched, what another device told now known.
+    // The exchange done: the mail round may tell what it fetched, what another device told now known,
+    // and move forged mail when it read the other devices' words.
+    let _ = exchanged_said.send(exchange_read(&exchanged));
     drop(exchanged_said);
     // New mail's notification taken away once each message it told is settled on any device, at
     // every step, a mail round or not (review of phase 2, M1): the words this exchange brought.
@@ -765,7 +785,8 @@ fn step(reason: &str) -> serde_json::Value {
         let now = jiff::Timestamp::now().as_second();
         if mail_due(&config, now, MAILED.load(Ordering::Relaxed), tellable(&config)) {
             MAILED.store(now, Ordering::Relaxed);
-            let (done, said) = std::sync::mpsc::channel::<()>();
+            let (done, said) = std::sync::mpsc::channel::<bool>();
+            let _ = done.send(exchange_read(&exchanged));
             drop(done);
             mail = Some(crate::spawn_named("steps", move || mail_round(said)));
         }

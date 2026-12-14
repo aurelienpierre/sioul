@@ -1342,6 +1342,73 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
     let _ = std::fs::remove_file(path);
 }
 
+/// Each mail account's fields for forged mail are read and changed through
+/// `edit_config` (the standing rule of 12 December 2026; review of the
+/// second build, SF8): listed by the account's id, read from config.toml, a
+/// value of the wrong kind, a folder the server lacks or one with another
+/// purpose refused before anything is written; written in the account's own
+/// table, said in the window with Undo. Nothing else of an account reaches
+/// the agent.
+#[test]
+fn an_account_s_forged_mail_fields_are_read_and_written() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    let keys: Vec<String> = listed["structuredContent"]["keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    for key in ["account.home.forged_folder", "account.home.forged_move", "account.home.mark_phishing", "account.public.forged_move"] {
+        assert!(keys.iter().any(|k| k == key), "{key}: {keys:?}");
+        assert!(listed["structuredContent"]["why"][key].is_string(), "{listed}");
+    }
+    assert!(text(&listed).contains("\n- account.home.forged_move: true or false. "), "{}", text(&listed));
+    // Read: the fields as written, unset as null, nothing else of the account.
+    let path = home.root.join("config/sioul/config-forged.toml");
+    let source = std::fs::read_to_string(&home.config).unwrap().replacen("[[account]]\nid = \"home\"\n", "[[account]]\nid = \"home\"\nforged_folder = \"INBOX.Usurpations\"\nforged_move = true\n", 1);
+    assert!(source.contains("forged_move = true"), "{source}");
+    std::fs::write(&path, source).unwrap();
+    let mut reading = Server::new(&path, "en");
+    let read = call(&mut reading, "edit_config", json!({ "action": "read" }));
+    assert_eq!(read["isError"], false, "{read}");
+    let values = &read["structuredContent"]["values"];
+    assert_eq!((values["account.home.forged_folder"].as_str(), values["account.home.forged_move"].as_bool()), (Some("INBOX.Usurpations"), Some(true)), "{read}");
+    assert!(values["account.home.mark_phishing"].is_null() && values["account.public.forged_folder"].is_null(), "unset: null");
+    for kept in ["jane@example.org", "imap.example.org", "maildir", "trusted_authserv_ids"] {
+        assert!(!read.to_string().contains(kept), "{kept} never reaches an agent: {read}");
+    }
+    let _ = std::fs::remove_file(&path);
+    // Set: checked before anything is looked at or written.
+    let before = std::fs::read(&home.config).unwrap();
+    for (key, body, said) in [
+        ("account.home.forged_move", "\"yes\"", "takes true or false"),
+        ("account.home.forged_folder", "12", "takes a text in quotes"),
+        ("account.home.forged_folder", "\"Nowhere\"", "is not on the server"),
+        ("account.home.forged_folder", "\"INBOX\"", "already has a purpose"),
+        ("account.nobody.forged_move", "true", "not a setting an agent may change"),
+        ("account.home.address", "\"x@example.org\"", "not a setting an agent may change"),
+    ] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
+        assert_eq!(refused["isError"], true, "{refused}");
+        assert!(text(&refused).contains(said), "{key} = {body}: {}", text(&refused));
+    }
+    let fits = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "account.home.forged_move", "body": "true" }));
+    assert!(text(&fits).contains("no sealed store"), "it fits, and waits for the sealed store: {}", text(&fits));
+    assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");
+    // Written in the account's own table, said with Undo.
+    let said_path = home.root.join("config/sioul/config-forged-said.toml");
+    let written = "[[account]]\nid = \"said\"\nkind = \"imap\"\naddress = \"noa@example.org\"\nhost = \"imap.example.org\"\n\n[[account]]\nid = \"other\"\nkind = \"imap\"\naddress = \"lou@example.org\"\nhost = \"imap.example.org\"\n";
+    std::fs::write(&said_path, written).unwrap();
+    let config: sioul_core::config::Config = toml::from_str(written).unwrap();
+    let line = format!("An AI agent set “account.said.forged_move” to true ({}).", std::process::id());
+    super::write::set_account_and_say(&said_path, &config.accounts[0], "forged_move", &sioul_core::config::SettingValue::Bool(true), line.clone()).unwrap();
+    let after: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&said_path).unwrap()).unwrap();
+    assert_eq!((after.accounts[0].forged_move, after.accounts[1].forged_move), (true, false), "its own table alone");
+    let (journal, _) = sioul_core::agentwrites::since(0);
+    let change = journal.into_iter().find(|c| c.line == line).expect("said in the window");
+    assert!(change.put_back(), "Undo puts it back");
+    assert_eq!(std::fs::read_to_string(&said_path).unwrap(), written);
+    let _ = std::fs::remove_file(said_path);
+}
+
 /// A message without a Message-ID is read by its address
 /// (`sioul:mail/<account>/<digest>`), which search_mail gives; one whose
 /// Message-ID another sender reused says so; a message not here, its
@@ -2069,6 +2136,11 @@ fn the_mailbox_for_agents() {
     assert_eq!(spam["isError"], true);
     assert!(text(&spam).contains("closed to agents"), "{spam}");
     assert_eq!(call(&mut no_spam, "search_mail", json!({ "kind": "spam" }))["isError"], true);
+    // Forged mail is read under the same switch (docs/porch.md, "Forged mail").
+    let forged = call(&mut no_spam, "search_mail", json!({ "kind": "forged" }));
+    assert_eq!(forged["isError"], true);
+    assert!(text(&forged).contains("closed to agents"), "{forged}");
+    assert!(call(&mut server, "search_mail", json!({ "kind": "forged" }))["isError"] != true, "open with the spam tools");
     // search_mail's kind, each message's address first.
     let sent = call(&mut server, "search_mail", json!({ "kind": "sent", "account": "box-a" }));
     let rows = sent["structuredContent"]["messages"].as_array().unwrap().clone();

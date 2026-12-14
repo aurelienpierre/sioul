@@ -189,6 +189,93 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
 ];
 
+/// The fields of each mail account an agent may read and change, as
+/// `account.<id>.<field>` (the person's standing rule of 12 December 2026:
+/// every field of what they opened ships with MCP; review of the second
+/// build, SF8), each with what it does. None makes anything on a server: a
+/// folder for forged mail is one the server has already (`forged::choose`).
+pub(super) const AGENT_EDITABLE_ACCOUNT: &[(&str, Takes, &str)] = &[
+    ("forged_folder", Takes::Text, "The folder of that address forged mail goes into when the person says a message is forged: one its server has, with no other purpose, by its server name or as it reads; \"\" for none. Never made here: the person makes one in Sioul. Choosing it moves nothing by itself."),
+    ("forged_move", Takes::Bool, "Whether forged mail of that address moves into its folder by itself as it arrives, on the devices that share the part Spam filter (off unless the person turns it on)."),
+    ("mark_phishing", Takes::Bool, "Whether a message the person says is forged is also marked $Phishing on the server, for other mail apps (off unless the person turns it on)."),
+];
+
+/// The account and the field of a key `account.<id>.<field>` of
+/// `AGENT_EDITABLE_ACCOUNT`, among the mail accounts of `config`; what it takes.
+fn account_key<'a>(config: &'a sioul_core::config::Config, key: &str) -> Option<(&'a Account, &'static str, Takes)> {
+    let (id, field) = key.strip_prefix("account.")?.rsplit_once('.')?;
+    let (field, takes, _) = AGENT_EDITABLE_ACCOUNT.iter().find(|(f, _, _)| *f == field)?;
+    Some((config.account(id).filter(|a| a.syncs())?, *field, *takes))
+}
+
+/// The keys `account.<id>.<field>` of each mail account of `config`, the
+/// fields Sioul's catalogue declares (`account[].<field>`), with what each
+/// takes and why.
+fn account_keys(config: &sioul_core::config::Config, declared: &[String]) -> Vec<(String, Takes, &'static str)> {
+    config
+        .accounts
+        .iter()
+        .filter(|a| a.syncs())
+        .flat_map(|a| AGENT_EDITABLE_ACCOUNT.iter().filter(|(field, _, _)| declared.iter().any(|d| *d == format!("account[].{field}"))).map(move |(field, takes, why)| (format!("account.{}.{field}", a.id), *takes, *why)))
+        .collect()
+}
+
+/// The values of the account fields agents read (`AGENT_EDITABLE_ACCOUNT`)
+/// in a configuration's text, by `account.<id>.<field>` (null: unset,
+/// Sioul's default), for the mail accounts of `config`: never anything
+/// else of an account (its address, its server, its folders on disk).
+fn account_values(text: &str, config: &sioul_core::config::Config) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    let table: toml::Table = text.parse().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?;
+    let tables: Vec<&toml::Table> = table.get("account").and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_table).collect();
+    let mut values = serde_json::Map::new();
+    for account in config.accounts.iter().filter(|a| a.syncs()) {
+        let written = tables.iter().find(|t| t.get("id").and_then(toml::Value::as_str) == Some(account.id.as_str()));
+        for (field, _, _) in AGENT_EDITABLE_ACCOUNT {
+            let value = written.and_then(|t| t.get(*field)).and_then(|v| serde_json::to_value(v).ok()).unwrap_or(serde_json::Value::Null);
+            values.insert(format!("account.{}.{field}", account.id), value);
+        }
+    }
+    Ok(values)
+}
+
+/// One field of a mail account written (`config::set_value`, its table
+/// found by its id), said in the window with Undo as every setting an agent
+/// changes (`set_and_say`). A folder for forged mail chosen: the folders kept
+/// here take its role at once, as Sioul's own choice does.
+pub(super) fn set_account_and_say(path: &Path, account: &Account, field: &str, value: &sioul_core::config::SettingValue, line: String) -> Result<(), String> {
+    let key = format!("account.{}.{field}", account.id);
+    super::settings::change_and_say(path, || sioul_core::config::set_value(path, &key, value).map_err(|e| format!("The sealed configuration was not changed: {e}")), |_| line)?;
+    if field == "forged_folder" {
+        let mut marked = account.clone();
+        marked.forged_folder = match value {
+            sioul_core::config::SettingValue::Text(name) if !name.is_empty() => Some(name.clone()),
+            _ => None,
+        };
+        sioul_sync::mailbox::mark_forged(&marked).map_err(|e| format!("{key}: written; the folders kept here keep their roles until the next sync ({e:?})"))?;
+    }
+    Ok(())
+}
+
+/// What a field of an account takes, checked as the window checks it
+/// (`Takes::refusal` first): for the folder for forged mail, one its server
+/// has with no other purpose, by either name (`forged::choose`, nothing
+/// made), written by its server name; "" for none.
+fn account_value(account: &Account, field: &str, takes: Takes, key: &str, literal: &str, s: &Session) -> Result<sioul_core::config::SettingValue, String> {
+    if let Some(refusal) = takes.refusal(key, literal) {
+        return Err(refusal);
+    }
+    let value: toml::Value = format!("value = {literal}").parse::<toml::Table>().ok().and_then(|mut t| t.remove("value")).ok_or_else(|| format!("“{key}” takes {}; nothing was changed.", takes.said()))?;
+    match (field, value) {
+        ("forged_folder", toml::Value::String(typed)) if typed.trim().is_empty() => Ok(sioul_core::config::SettingValue::Text(String::new())),
+        ("forged_folder", toml::Value::String(typed)) => match sioul_core::forged::choose(&sioul_sync::mailbox::folders(&account.id), &typed, false) {
+            Ok(sioul_core::forged::Choice::Use(name) | sioul_core::forged::Choice::Make(name)) => Ok(sioul_core::config::SettingValue::Text(name)),
+            Err(why) => Err(format!("{} Nothing was changed.", s.say(why, &[("folder", one_line(&typed))]))),
+        },
+        (_, toml::Value::Boolean(on)) => Ok(sioul_core::config::SettingValue::Bool(on)),
+        _ => Err(format!("“{key}” takes {}; nothing was changed.", takes.said())),
+    }
+}
+
 /// What a setting an agent may change takes: checked before anything is
 /// written, since one value of the wrong kind would leave the whole
 /// configuration unreadable to the window and to agents.
@@ -273,15 +360,23 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("Only config.toml is supported; other profile files are not settings.".into());
     }
     if action == "list" {
-        let keys = editable_config_keys()?;
-        let why: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, _, w)| ((*k).to_string(), json!(w))).collect();
-        let takes: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, _)| ((*k).to_string(), json!(t.said()))).collect();
+        let declared = declared_config_paths()?;
+        let mut keys = editable_config_keys()?;
+        let mut why: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, _, w)| ((*k).to_string(), json!(w))).collect();
+        let mut takes: serde_json::Map<String, serde_json::Value> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, _)| ((*k).to_string(), json!(t.said()))).collect();
         // Each key on a line of its own, with what it takes and why it is safe: a client that
         // passes on the text alone (Claude Desktop's bridge, issue #3) gives the agent the whole list.
-        let lines: Vec<String> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, w)| format!("- {k}: {}. {w}", t.said())).collect();
+        let mut lines: Vec<String> = AGENT_EDITABLE.iter().filter(|(k, _, _)| keys.iter().any(|key| key == k)).map(|(k, t, w)| format!("- {k}: {}. {w}", t.said())).collect();
+        // Each mail account's fields for forged mail, by its id (SF8).
+        for (key, taken, said) in account_keys(&s.config, &declared) {
+            lines.push(format!("- {key}: {}. {said}", taken.said()));
+            why.insert(key.clone(), json!(said));
+            takes.insert(key.clone(), json!(taken.said()));
+            keys.push(key);
+        }
         return Ok(Answer {
             text: format!(
-                "An agent may read and change these settings of config.toml (the default profile), and no other:\n{}\nUse read for their values, then set one with a TOML literal. The hours, the agendas and the devices have tools of their own (hours, agenda_settings, devices). Everything else (accounts, sites, servers, folders, the sharing, pauses, health, consent) is changed by the person in Sioul's Settings. Each change is said in Sioul's window with Undo.",
+                "An agent may read and change these settings of config.toml (the default profile), and no other:\n{}\nUse read for their values, then set one with a TOML literal. The hours, the agendas and the devices have tools of their own (hours, agenda_settings, devices). Everything else (the rest of the accounts, sites, servers, the sharing, pauses, health, consent) is changed by the person in Sioul's Settings. Each change is said in Sioul's window with Undo.",
                 lines.join("\n")
             ),
             data: json!({ "files": ["config.toml"], "actions": ["list", "read", "set"], "keys": keys, "why": why, "takes": takes }),
@@ -294,7 +389,8 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(e) => return Err(format!("The configuration cannot be read: {e}")),
         };
-        let values = agent_values(&source)?;
+        let mut values = agent_values(&source)?;
+        values.extend(account_values(&source, &s.config)?);
         let lines: Vec<String> = values.iter().map(|(key, value)| if value.is_null() { format!("{key}: unset (Sioul's default)") } else { format!("{key} = {value}") }).collect();
         return Ok(Answer {
             text: format!("The settings an agent may change, as config.toml says them now:\n{}\nOther settings are not given to agents.", lines.join("\n")),
@@ -305,6 +401,18 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
     let key = args.needed("key")?;
     if key == "mcp" || key.starts_with("mcp.") {
         return Err("MCP access and consent settings cannot be changed through edit_config; change them in Sioul's Settings.".into());
+    }
+    // A mail account's field for forged mail (SF8): checked as the window checks it, then written in its account's table.
+    if let Some((account, field, takes)) = account_key(&s.config, &key) {
+        let literal = args.body("body")?;
+        let value = account_value(account, field, takes, &key, &literal, s)?;
+        let path = super::settings::writable_config(s)?;
+        let line = s.say("agent-setting-changed", &[("key", key.clone()), ("value", one_line(&literal.chars().take(80).collect::<String>()))]);
+        set_account_and_say(&path, account, field, &value, line.clone())?;
+        return Ok(Answer {
+            text: format!("{line} Sioul's window says so, with Undo."),
+            data: json!({ "file": "config.toml", "key": key, "updated": true, "sealed": true }),
+        });
     }
     let Some(takes) = agent_may_set(&key) else {
         return Err(format!("“{}” is not a setting an agent may change; list says which are. The person changes it in Sioul's Settings.", one_line(&key)));
@@ -336,12 +444,18 @@ pub(super) fn set_and_say(path: &Path, key: &str, literal: &str, line: String) -
 /// The keys an agent may change (`AGENT_EDITABLE`) that Sioul's configuration
 /// catalogue declares: one renamed in the catalogue stops being offered.
 fn editable_config_keys() -> Result<Vec<String>, String> {
+    let declared = declared_config_paths()?;
+    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.iter().any(|d| d == key)).map(str::to_owned).collect())
+}
+
+/// The paths Sioul's configuration catalogue declares (`account[].forged_move`
+/// for a field of each account).
+fn declared_config_paths() -> Result<Vec<String>, String> {
     let catalogue: serde_json::Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON)
         .map_err(|e| format!("Sioul's configuration key catalogue cannot be read: {e}"))?;
     let fields = catalogue.get("fields").and_then(serde_json::Value::as_array)
         .ok_or_else(|| "Sioul's configuration key catalogue has no fields list.".to_string())?;
-    let declared: Vec<&str> = fields.iter().filter_map(|field| field.get("path").and_then(serde_json::Value::as_str)).collect();
-    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.contains(key)).map(str::to_owned).collect())
+    Ok(fields.iter().filter_map(|field| field.get("path").and_then(serde_json::Value::as_str)).map(str::to_owned).collect())
 }
 
 /// The longest address taken: a link, not a document.

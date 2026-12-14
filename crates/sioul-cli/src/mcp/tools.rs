@@ -401,7 +401,7 @@ pub const TOOLS: &[Tool] = &[
                     "account": { "type": "string", "description": "Only this account's mail, by its id." },
                     "since": { "type": "string", "format": "date", "description": DAY },
                     "in_text": { "type": "boolean", "description": "Also look in the messages' text." },
-                    "kind": { "type": "string", "enum": ["received", "sent", "spam"], "description": "Only mail received, sent or spam, by the folder of the copy that ranks first; spam only where the spam tools are allowed." },
+                    "kind": { "type": "string", "enum": ["received", "sent", "spam", "forged"], "description": "Only mail received, sent, spam, or forged (in an account's folder for forged mail), by the folder of the copy that ranks first; spam and forged mail only where the spam tools are allowed." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 200, "description": "20 by default." },
                 }),
                 &[],
@@ -961,7 +961,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_config",
         title: "Read or edit Sioul settings",
-        description: "Reads or changes the few settings an agent may change in the default profile's config.toml: how Sioul looks (language, theme, reading), and how it counts a day (task estimate, planning window, the agenda's hours and gaps). `list` gives those keys and why each is safe; `read` gives their values, never the file; `set` changes one with one TOML literal. Every other setting (accounts, sites, servers, folders, sharing, what reaches the person, pauses, health, consent) is refused: the person changes those in Sioul's Settings. Writes require config.toml to be in the sealed store. Each change is said in Sioul's window with Undo. Only set a value when the person explicitly asked for that change; describe the change before applying it.",
+        description: "Reads or changes the few settings an agent may change in the default profile's config.toml: how Sioul looks (language, theme, reading), how it counts a day (task estimate, planning window, the agenda's hours and gaps), and each mail account's fields for forged mail (`account.<id>.forged_folder`, `forged_move`, `mark_phishing`). `list` gives those keys and why each is safe; `read` gives their values, never the file; `set` changes one with one TOML literal. Every other setting (the rest of the accounts, sites, servers, sharing, what reaches the person, pauses, health, consent) is refused: the person changes those in Sioul's Settings. Writes require config.toml to be in the sealed store. Each change is said in Sioul's window with Undo. Only set a value when the person explicitly asked for that change; describe the change before applying it.",
         writes: true,
         idempotent: true,
         open_world: false,
