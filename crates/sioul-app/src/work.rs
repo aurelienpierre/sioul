@@ -3559,7 +3559,7 @@ pub(crate) fn add_fill(shared: &Shared, kind: &str, source: &str) -> String {
             fill.task = uid;
         }
         Uses::Project => fill.project = links::id_of(&uri),
-        Uses::Title | Uses::Event | Uses::Note => {}
+        Uses::Title | Uses::Event | Uses::Note | Uses::Text | Uses::Number => {}
     }
     crate::backend::json(&fill)
 }
@@ -4528,7 +4528,7 @@ mod tests {
         vdir::write_item(&agenda.dir.join(format!("{event}.ics")), &text).unwrap();
         let named = |kind: &str| format!("every-kind-{kind}-{pid}");
         // Everything the menu offers on a message: a sender not in your contacts, an attachment.
-        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, address: false };
+        let facts = sioul_core::adding::Facts { sender: true, sender_known: false, attachment: true, ..sioul_core::adding::Facts::default() };
         let mut tied: Vec<(&str, String)> = Vec::new();
         for offer in sioul_core::adding::offers(LinkKind::Mail, &facts) {
             let made = match offer.kind {

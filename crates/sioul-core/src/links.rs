@@ -73,7 +73,9 @@ pub enum Kind {
     Bookmark,
     /// A supply (`supplies`): something you keep a stock of, `sioul:supply/<id>`.
     Supply,
-    /// A text of one of your phones (`texts`): `sioul:text/<phone>:<ms>-<in|out>`, no number in it.
+    /// A text of one of your phones (`texts::Text`): `sioul:text/<fingerprint>`
+    /// (`text_uri`), the same on every phone and computer, no number and no
+    /// words in it.
     Text,
     Web,
     File,

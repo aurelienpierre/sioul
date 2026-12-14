@@ -108,7 +108,9 @@ fn number_forms(key: &str, region: Option<&crate::phones::Region>) -> Vec<String
 /// (`call::circle_of`); `phone`: the phone's name and its id. A sender
 /// that is no whole number reads as nobody: no card, no number, no circle.
 pub fn of_text(text: &crate::texts::Text, who: &str, card: Option<(&str, &str)>, circle: &str, phone: &str, region: Option<&crate::phones::Region>, zone: &jiff::tz::TimeZone) -> Item {
-    let key = crate::texts::Print::of(text).key(region);
+    // Its fingerprint as `one_each` made it from the whole line (the window's texts keep no raw
+    // columns, which a group's picture message's people come from), else made here.
+    let key = if text.print.is_empty() { crate::texts::Print::of(text).key(region) } else { text.print.clone() };
     let out = text.direction == "out";
     let mut fields: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     let mut contacts = Vec::new();
