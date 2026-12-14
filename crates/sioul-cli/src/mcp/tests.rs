@@ -4823,3 +4823,22 @@ fn settings_keys_in_the_text_and_resources_as_mcp_asks() {
         assert!(resources.iter().any(|r| r["uri"] == "sioul:settings/config-keys.json") && resources.iter().any(|r| r["uri"] == "sioul:documentation/index"), "{answer}");
     }
 }
+
+/// The `now` tool's do-not-disturb (14 December 2026): every reason that
+/// holds, with the device a press of the switch came from and whether that
+/// device's own do-not-disturb made it, so that an agent sees where it comes
+/// from instead of a bare "manual".
+#[test]
+fn now_says_where_do_not_disturb_comes_from() {
+    use sioul_core::everywhere::{self, DndSettings, Press, Sources, State};
+    let press = Press { at: 1_000_000, on: true, until: 0, from: "phone-1".into(), via: everywhere::VIA_SYSTEM.into(), state: State::Dnd, open: false, held_off: 0, gone: false };
+    let said = super::records::dnd_json(&everywhere::now(&DndSettings::default(), &Sources::default(), Some(&press), 2_000));
+    assert_eq!((said["on"].as_bool(), said["why"].as_str()), (Some(true), Some("manual")), "{said}");
+    assert_eq!((said["holds"][0]["why"].as_str(), said["holds"][0]["from"].as_str(), said["holds"][0]["via"].as_str()), (Some("manual"), Some("phone-1"), Some("system")), "{said}");
+    assert!(said["holds"][0]["until"].is_null() && said["until"].is_null() && !said["holds"][0]["since"].as_str().unwrap_or_default().is_empty(), "{said}");
+    // The switch's own press says no "system"; nothing holding, no reason.
+    let switched = super::records::dnd_json(&everywhere::now(&DndSettings::default(), &Sources::default(), Some(&Press { via: String::new(), ..press }), 2_000));
+    assert_eq!(switched["holds"][0]["via"], "", "{switched}");
+    let off = super::records::dnd_json(&everywhere::now(&DndSettings::default(), &Sources::default(), None, 2_000));
+    assert_eq!((off["on"].as_bool(), off["holds"].as_array().map(Vec::len)), (Some(false), Some(0)), "{off}");
+}
