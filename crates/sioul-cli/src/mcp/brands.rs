@@ -33,6 +33,8 @@ pub const TOOLS: &[Tool] = &[Tool {
                 "domains": { "type": "array", "items": { "type": "string" }, "description": "For set: every domain the brand sends mail from, as it should be (exemple.fr, mail.exemple.fr, or a top-level domain of its own); a sender in one of them, or below, is genuine." },
                 "everyday": { "type": "boolean", "description": "For set: whether the name is also an everyday word or a place, which counts only alone or beside the words of a service." },
                 "moves": { "type": "boolean", "description": "For set: whether a message borrowing it moves into the folder for forged mail (true), or is only marked where it arrived (false)." },
+                "first_name": { "type": "boolean", "description": "For set: whether the name is also a first name people sign with, which never counts standing alone." },
+                "genuine": { "type": "array", "items": { "type": "string" }, "description": "For set: the domains the person said genuine for this name (“It is genuine”), as they should be; an empty list takes them all back. Kept apart from the brand's own domains." },
                 "limit": { "type": "integer", "description": "For list: how many brands at most (100 by default)." }
             }),
             &["action"],
@@ -51,8 +53,10 @@ pub(super) fn brands(s: &Session, args: &Args) -> Result<Answer, String> {
             let domains = if args.has("domains") { Some(args.list("domains")?) } else { None };
             let everyday = if args.has("everyday") { Some(args.flag("everyday")?) } else { None };
             let moves = if args.has("moves") { Some(args.flag("moves")?) } else { None };
+            let first_name = if args.has("first_name") { Some(args.flag("first_name")?) } else { None };
+            let genuine = if args.has("genuine") { Some(args.list("genuine")?) } else { None };
             let change = match action.as_str() {
-                "set" => Change::Set { name: name.ok_or("set needs the brand's “name”.")?, domains, everyday, moves },
+                "set" => Change::Set { name: name.ok_or("set needs the brand's “name”.")?, domains, everyday, moves, first_name, genuine },
                 "remove" => Change::Remove { name: name.ok_or("remove needs the brand's “name”.")? },
                 _ => Change::Reset { name },
             };
@@ -66,7 +70,7 @@ pub(super) fn brands(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// One change of the person's brands.
 pub(super) enum Change {
-    Set { name: String, domains: Option<Vec<String>>, everyday: Option<bool>, moves: Option<bool> },
+    Set { name: String, domains: Option<Vec<String>>, everyday: Option<bool>, moves: Option<bool>, first_name: Option<bool>, genuine: Option<Vec<String>> },
     Remove { name: String },
     Reset { name: Option<String> },
 }
@@ -89,7 +93,14 @@ pub(super) fn written(path: &Path, change: &Change, line: String) -> Result<Opti
     super::settings::change_and_say(
         path,
         || match change {
-            Change::Set { name, domains, everyday, moves } => sioul_core::words::set_brand(path, name, domains.as_deref(), *everyday, *moves),
+            Change::Set { name, domains, everyday, moves, first_name, genuine } => {
+                // What the person said genuine first: a name it alone names is then a brand to set.
+                if let Some(genuine) = genuine {
+                    sioul_core::words::set_genuine(path, name, genuine)?;
+                }
+                let more = domains.is_some() || everyday.is_some() || moves.is_some() || first_name.is_some();
+                if more || genuine.is_none() { sioul_core::words::set_brand(path, name, domains.as_deref(), *everyday, *moves, *first_name) } else { Ok(()) }
+            }
             Change::Remove { name } => sioul_core::words::remove_brand(path, name),
             Change::Reset { name } => sioul_core::words::reset_brand(path, name.as_deref()),
         },
@@ -134,6 +145,8 @@ fn list(s: &Session, args: &Args) -> Result<Answer, String> {
                 "domains": domains,
                 "everyday": is_in(&words.brands.everyday, name),
                 "moves": !is_in(&words.brands.marks_only, name),
+                "first_name": is_in(&words.brands.first_names, name),
+                "genuine": words.brands.genuine.iter().filter(|(n, _)| sioul_core::words::folded(n) == sioul_core::words::folded(name)).flat_map(|(_, d)| d.clone()).collect::<Vec<_>>(),
                 "from": from,
             });
             if let Some(found) = data.claiming(name)
@@ -150,7 +163,7 @@ fn list(s: &Session, args: &Args) -> Result<Answer, String> {
         .iter()
         .map(|b| {
             let domains: Vec<&str> = b["domains"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-            let how = [(b["everyday"] == true).then_some("everyday word"), (b["moves"] == false).then_some("only marked")].into_iter().flatten().collect::<Vec<_>>();
+            let how = [(b["everyday"] == true).then_some("everyday word"), (b["first_name"] == true).then_some("a first name"), (b["moves"] == false).then_some("only marked")].into_iter().flatten().collect::<Vec<_>>();
             format!("- {}: {} ({}{})", b["name"].as_str().unwrap_or_default(), domains.join(", "), b["from"].as_str().unwrap_or_default(), if how.is_empty() { String::new() } else { format!("; {}", how.join(", ")) })
         })
         .collect();

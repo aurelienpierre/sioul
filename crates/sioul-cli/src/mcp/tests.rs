@@ -5115,7 +5115,7 @@ fn an_agent_reads_and_changes_the_brands() {
     let mut domains = words().brands.brands.iter().find(|(n, _)| n == "Leclerc").unwrap().1.clone();
     domains.push("leclerc-voyages.example".into());
     let line = format!("An AI agent changed the brand “Leclerc” ({}).", std::process::id());
-    let said = written(&path, &Change::Set { name: "Leclerc".into(), domains: Some(domains), everyday: None, moves: Some(false) }, line.clone()).unwrap();
+    let said = written(&path, &Change::Set { name: "Leclerc".into(), domains: Some(domains), everyday: None, moves: Some(false), first_name: None, genuine: None }, line.clone()).unwrap();
     assert_eq!(said.as_deref(), Some(line.as_str()));
     assert!(words().brands.marks_only.iter().any(|n| n == "Leclerc"));
     assert!(words().brands.brands.iter().any(|(n, d)| n == "Leclerc" && d.contains(&"leclerc-voyages.example".to_string())));
@@ -5124,12 +5124,19 @@ fn an_agent_reads_and_changes_the_brands() {
     assert!(entry.put_back(), "Undo puts it back");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), start);
     // A brand of the person's, one taken away, then back as shipped; a set that changes nothing says so.
-    written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None }, "added".into()).unwrap();
+    written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None, first_name: None, genuine: None }, "added".into()).unwrap();
     written(&path, &Change::Remove { name: "Temu".into() }, "removed".into()).unwrap();
     let now = words();
     assert!(now.brands.brands.iter().any(|(n, _)| n == "Studio Exemple") && !now.brands.brands.iter().any(|(n, _)| n == "Temu"));
-    assert_eq!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None }, "again".into()).unwrap(), None);
-    assert!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["gmail.com".into()]), everyday: None, moves: None }, "shared".into()).unwrap_err().contains("millions share"));
+    assert_eq!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["studio.example".into()]), everyday: Some(true), moves: None, first_name: None, genuine: None }, "again".into()).unwrap(), None);
+    assert!(written(&path, &Change::Set { name: "Studio Exemple".into(), domains: Some(vec!["gmail.com".into()]), everyday: None, moves: None, first_name: None, genuine: None }, "shared".into()).unwrap_err().contains("millions share"));
+    // What the person said genuine, through `set`'s `genuine`: kept apart from the brand's own domains, listed with it.
+    written(&path, &Change::Set { name: "Temu".into(), domains: None, everyday: None, moves: None, first_name: None, genuine: Some(vec!["partner.example".into()]) }, "genuine".into()).unwrap();
+    let now = words();
+    assert_eq!(now.brands.genuine, vec![("Temu".to_string(), vec!["partner.example".to_string()])]);
+    assert!(std::fs::read_to_string(&path).unwrap().contains("[words.brands.genuine]"));
+    written(&path, &Change::Set { name: "Temu".into(), domains: None, everyday: None, moves: None, first_name: None, genuine: Some(Vec::new()) }, "genuine taken back".into()).unwrap();
+    assert!(words().brands.genuine.is_empty());
     written(&path, &Change::Reset { name: None }, "reset".into()).unwrap();
     assert!(!std::fs::read_to_string(&path).unwrap().contains("brands"));
     let _ = std::fs::remove_file(path);

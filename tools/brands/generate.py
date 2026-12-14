@@ -364,6 +364,37 @@ def items(cache: Cache, qids: list[str]) -> dict[str, dict]:
     return out
 
 
+# Wikidata's classes of given names: a given name, a male, a female and a unisex one.
+GIVEN_NAMES = ("Q202444", "Q12308941", "Q11879590", "Q3409032")
+# How many people Wikidata must know by a given name (P735) for it to be a
+# first name people sign with: Alan 10,390, Lydia 2,668, Meta 521; Eni 38,
+# Visa 19, Temu 5, Free 1 (read 14 December 2026). Wikidata holds a given-name
+# item for nearly every word; the count tells the names people bear.
+FIRST_NAME_PEOPLE = 200
+
+
+def given_names(cache: Cache, names: list[str]) -> set[str]:
+    """Which of these one-word names are first names people sign with, folded:
+    a given name in Wikidata (an item of a given name's class labelled so in
+    English, French or every language) borne by `FIRST_NAME_PEOPLE` people or
+    more. A stranger signing "Lydia" or "Alan" is a person, no brand."""
+    words = sorted({n for n in names if re.fullmatch(r"[^\W\d_]+", n)})
+    classes = " ".join("wd:" + q for q in GIVEN_NAMES)
+    candidates: set[str] = set()
+    for at in range(0, len(words), 150):
+        labels = " ".join(json.dumps(w) + "@" + language for w in words[at:at + 150] for language in ("en", "fr", "mul"))
+        query = f"SELECT DISTINCT ?l WHERE {{ VALUES ?l {{ {labels} }} VALUES ?class {{ {classes} }} ?item rdfs:label ?l ; wdt:P31 ?class . }}"
+        candidates |= {row["l"]["value"] for row in sparql(cache, query)}
+    found: set[str] = set()
+    for name in sorted(candidates):
+        labels = " ".join(json.dumps(name) + "@" + language for language in ("en", "fr", "mul"))
+        query = f"SELECT (COUNT(DISTINCT ?person) AS ?people) WHERE {{ VALUES ?l {{ {labels} }} VALUES ?class {{ {classes} }} ?item rdfs:label ?l ; wdt:P31 ?class . ?person wdt:P735 ?item . }}"
+        rows = sparql(cache, query)
+        if rows and int(rows[0]["people"]["value"]) >= FIRST_NAME_PEOPLE:
+            found.add(fold(name))
+    return found
+
+
 def operated_tlds(cache: Cache, qids: list[str]) -> dict[str, set[str]]:
     """The top-level domains each item operates (P137) or owns (P127), by their label (".leclerc")."""
     out: dict[str, set[str]] = {}
@@ -617,9 +648,13 @@ def join(packs: dict, seeds: list, targets: dict[str, dict[str, list[str]]]) -> 
             identity.everyday.add(name)
         joined.attach(identity, domains, "sioul")
     for names, hints, kind, country in seeds:
-        # A seed joins the identity of its first domain only: its other hints
-        # may be a partner's (a bank's card service), never a reason to merge.
-        identity = joined.for_domains(hints[:1])
+        # A seed joins the identity of its first domain, or of a domain a pack
+        # gives a brand: a sub-brand writing from its parent's domain is that
+        # brand ("RED by SFR" with sfr.fr, "Sosh" with orange.fr), so that its
+        # names travel with all the brand's domains. Its other hints may be a
+        # partner's (a bank's card service), never a reason to merge.
+        packs_say = [h for h in hints[1:] if any("sioul" in i.domains.get(h, set()) for i in joined.by_domain.get(h, []))]
+        identity = joined.for_domains(hints[:1] + packs_say)
         for name in names:
             identity.add_name(name)
         identity.sources.add("seed")
@@ -693,7 +728,7 @@ def enrich_with_wikidata(cache: Cache, joined: Identities) -> None:
 
 # ---------------------------------------------------------------- the file
 
-def emit(joined: Identities, dns_info: dict, esps: dict, words: set[str], shared: set[str], read: dict[str, str], versions: dict) -> dict:
+def emit(joined: Identities, dns_info: dict, esps: dict, words: set[str], shared: set[str], read: dict[str, str], versions: dict, first_names: frozenset[str] = frozenset()) -> dict:
     brands = []
     used: set[str] = set()
     for identity in joined.all:
@@ -755,6 +790,8 @@ def emit(joined: Identities, dns_info: dict, esps: dict, words: set[str], shared
             "id": re.sub(r"[^a-z0-9]+", "-", fold(names[0])).strip("-"),
             "claim_names": names,
             "everyday_names": [n for n in names if everyday(n)],
+            # A given name too ("Alan", "Lydia"): never claimed standing alone, a person signs so.
+            "first_names": [n for n in names if n not in identity.pack_names and fold(n) in first_names],
             "names": {language: sorted(identity.labels[language])[:8] for language in ("en", "fr") if identity.labels.get(language)},
             "kind": identity.kind,
             "countries": sorted(c for c in identity.countries if c != "*"),
@@ -845,6 +882,8 @@ def main() -> int:
 
     def four() -> None:
         enrich_with_wikidata(cache, state["joined"])
+        state["first_names"] = frozenset(given_names(cache, [n for i in state["joined"].all for n in i.names]))
+        log(f"  {len(state['first_names'])} names of brands are given names too")
         state["read"]["wikidata"] = today if not cache.offline else state["read"]["sioul"]
         for identity in state["joined"].all:
             for domain, given in identity.domains.items():
@@ -866,7 +905,7 @@ def main() -> int:
 
     def six() -> None:
         shared = state["packs"]["shared"] | {d for d in state["personal"] if "." in d}
-        data = emit(state["joined"], state["dns"], state["esps"], state["words"], shared, state["read"], state["versions"])
+        data = emit(state["joined"], state["dns"], state["esps"], state["words"], shared, state["read"], state["versions"], state["first_names"])
         args.out.parent.mkdir(parents=True, exist_ok=True)
         write(data, args.out)
         high = sum(1 for b in data["brands"] if b["confidence"] == "high")

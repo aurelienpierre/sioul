@@ -98,6 +98,10 @@ pub struct Brand {
     pub claim_names: Vec<String>,
     /// Those that are everyday words too: borrowed alone or beside a service's words only.
     pub everyday_names: Vec<String>,
+    /// Those that are first names people sign with too ("Alan", "Lydia"):
+    /// borrowed beside a service's words or the brand's domain only, never
+    /// standing alone (review 2, SF5).
+    pub first_names: Vec<String>,
     /// Its other names by language, kept, never matched.
     pub names: BTreeMap<String, Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]

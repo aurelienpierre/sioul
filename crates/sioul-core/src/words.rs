@@ -70,7 +70,7 @@ const SHIPPED: &[(&str, &str)] = &[
 ];
 
 /// The lists that are named lists (`Named`): their entries are names, not words.
-pub const MAPS: &[&str] = &["brands.brands", "letters.senders", "letters.months", "letters.numbers", "letters.fixed_delays", "capture.months"];
+pub const MAPS: &[&str] = &["brands.brands", "brands.genuine", "letters.senders", "letters.months", "letters.numbers", "letters.fixed_delays", "capture.months"];
 
 /// The languages read before the configuration says: Sioul's first two, as every list was until 8 October 2026.
 pub const FIRST_LANGUAGES: [&str; 2] = ["fr", "en"];
@@ -433,6 +433,18 @@ pub struct BrandWords {
     /// brand data is not sure of (`brands::Confidence` below high), and those
     /// you add; take one away and its fakes move too (`forged::plan`).
     pub marks_only: Vec<String>,
+    /// The brands whose name is also a first name people sign with ("Alan",
+    /// "Lydia"), by name: borrowed beside the words of a service or a label
+    /// of the brand's domains only, never standing alone, where a person signs
+    /// so (`lookalike::impersonation`; review 2, SF5).
+    pub first_names: Vec<String>,
+    /// What you said genuine ("It is genuine", `forged::vouch_for`), by name:
+    /// domains that are that name's own. Your own facts, apart from the
+    /// brands Sioul ships: each joins the identity of that name wherever one
+    /// is (`vouched`), and is nothing where none is, so that a brand data that
+    /// drops or renames a name never turns your word into an identity that
+    /// claims the brand's own mail (review 2, SF6).
+    pub genuine: Named,
 }
 
 /// A site's notification that someone calls (`sites`).
@@ -987,37 +999,62 @@ fn child<'a>(node: &'a mut Node, key: &str, empty: impl FnOnce() -> Node) -> Opt
     entries.iter_mut().find(|(k, _)| k == key).map(|(_, n)| n)
 }
 
+/// `domain` added at the end of `domains` unless it is there, capitals aside.
+fn push_new(domains: &mut Vec<String>, domain: &str) {
+    if !domains.iter().any(|d| d.eq_ignore_ascii_case(domain)) {
+        domains.push(domain.to_string());
+    }
+}
+
 /// The brand data's brands (`brands::Data::in_use`: those of `countries` and
-/// the worldwide ones) after the packs' (docs/words.md, "Brands"). A name a
-/// pack lists keeps the pack's entry, its domains and its everyday choice: the
-/// packs override the sources. Every other name comes with its brand's
-/// domains; an everyday one joins `brands.everyday`, and a brand below high
-/// confidence `brands.marks_only` (it marks, never moves). Your changes come
-/// after, so that you may take any of them away or add your own.
+/// the worldwide ones) after the packs' (docs/words.md, "Brands"), merged
+/// brand by brand: every name of one brand, the packs' entries among them,
+/// holds all of that brand's domains, so that a brand's own mail never claims
+/// another of its names ("RED by SFR" from red-by-sfr.fr is SFR's own; review
+/// 2, SF4). A pack's entry keeps its own domains first and its everyday
+/// choice: the packs override the sources. Every other name comes with the
+/// brand's domains; an everyday one joins `brands.everyday`, a first name
+/// `brands.first_names`, and a brand below high confidence `brands.marks_only`
+/// (it marks, never moves). Your changes come after, so that you may take any
+/// of them away or add your own.
 fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[String]) {
     let Some(brands) = child(tree, "brands", Node::table) else { return };
-    let (mut everyday, mut marks) = (Vec::new(), Vec::new());
+    let (mut everyday, mut first, mut marks) = (Vec::new(), Vec::new(), Vec::new());
     {
         let Some(Node::Table(named)) = child(brands, "brands", Node::table) else { return };
-        let packs: Vec<String> = named.iter().map(|(n, _)| folded(n)).collect();
         for brand in data.in_use(countries) {
-            let domains: Vec<String> = brand.domains.iter().map(|d| d.domain.clone()).collect();
-            for name in brand.claim_names.iter().filter(|n| !packs.contains(&folded(n))) {
-                named.push((name.clone(), Node::List(domains.clone())));
-                if brand.everyday_names.contains(name) {
-                    everyday.push(name.clone());
+            // The brand's domains: those of the packs' entries of its names, then its own.
+            let mut domains: Vec<String> = Vec::new();
+            for name in &brand.claim_names {
+                if let Some((_, Node::List(theirs))) = named.iter().find(|(n, _)| folded(n) == folded(name)) {
+                    theirs.iter().for_each(|d| push_new(&mut domains, d));
                 }
-                if !brand.moves() {
-                    marks.push(name.clone());
+            }
+            brand.domains.iter().for_each(|d| push_new(&mut domains, &d.domain));
+            for name in &brand.claim_names {
+                match named.iter_mut().find(|(n, _)| folded(n) == folded(name)) {
+                    Some((_, Node::List(theirs))) => domains.iter().for_each(|d| push_new(theirs, d)),
+                    Some(_) => {}
+                    None => {
+                        named.push((name.clone(), Node::List(domains.clone())));
+                        if brand.everyday_names.contains(name) {
+                            everyday.push(name.clone());
+                        }
+                        if brand.first_names.contains(name) {
+                            first.push(name.clone());
+                        }
+                        if !brand.moves() {
+                            marks.push(name.clone());
+                        }
+                    }
                 }
             }
         }
     }
-    if let Some(Node::List(list)) = child(brands, "everyday", || Node::List(Vec::new())) {
-        list.extend(everyday);
-    }
-    if let Some(Node::List(list)) = child(brands, "marks_only", || Node::List(Vec::new())) {
-        list.extend(marks);
+    for (key, names) in [("everyday", everyday), ("first_names", first), ("marks_only", marks)] {
+        if let Some(Node::List(list)) = child(brands, key, || Node::List(Vec::new())) {
+            list.extend(names);
+        }
     }
 }
 
@@ -1125,6 +1162,7 @@ impl Words {
         older_settings(config, &mut words);
         mail_hosts(config, &mut words);
         own_domains_are_no_brand(config, &mut words);
+        vouched(&mut words);
         let words = Arc::new(words);
         if let Ok(mut cache) = CACHE.lock() {
             cache.retain(|(k, _)| *k != key);
@@ -1187,6 +1225,23 @@ fn own_domains_are_no_brand(config: &Config, words: &mut Words) {
     let yours: Vec<String> = config.words.get("brands").and_then(|b| b.get("brands")).and_then(|b| b.get("add")).and_then(toml::Value::as_table).map(|added| added.keys().map(|k| folded(k)).collect()).unwrap_or_default();
     let mine = |domain: &String| crate::trust::organisational(domain).is_some_and(|d| own.contains(&d));
     words.brands.brands.retain(|(name, domains)| yours.contains(&folded(name)) || !domains.iter().any(mine));
+}
+
+/// What you said genuine (`brands.genuine`) joins the identities it names:
+/// each domain you vouched for a name is added to the entry of that name,
+/// your mail host's included, compared folded; a name no entry has is left
+/// as it is, never made an identity (review 2, SF6).
+fn vouched(words: &mut Words) {
+    let genuine = words.brands.genuine.clone();
+    for (name, domains) in &genuine {
+        if let Some((_, theirs)) = words.brands.brands.iter_mut().find(|(n, _)| folded(n) == folded(name)) {
+            for domain in domains {
+                if !theirs.iter().any(|d| d.trim().eq_ignore_ascii_case(domain.trim())) {
+                    theirs.push(domain.trim().to_ascii_lowercase());
+                }
+            }
+        }
+    }
 }
 
 /// The settings that held whole lists before `[words]` (`filed_words`,
@@ -1474,14 +1529,14 @@ fn same_words(a: &[String], b: &[String]) -> bool {
 /// One brand made as you want it in your words (the MCP's `brands`, docs/words.md,
 /// "Brands"): its domains become `domains` when given (a brand you do not
 /// have yet is added with them), it is an everyday name or not (`everyday`),
-/// its fakes move or are only marked (`moves`: out of `brands.marks_only`,
-/// or in it). Each list is written as its differences from the packs and the
+/// a first name people sign with or not (`first_name`), its fakes move or are
+/// only marked (`moves`: out of `brands.marks_only`, or in it). Each list is written as its differences from the packs and the
 /// brand data (`write_names`, `write_list`): wanting what they ship takes
 /// your change out. Refused, nothing written: no name, a brand unknown
 /// without domains, an empty list of domains, a domain that does not read,
 /// or one of the providers millions share (every sender there would pass).
 /// A list it would not change is not written (`same_names`, `same_words`).
-pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, everyday: Option<bool>, moves: Option<bool>) -> Result<(), String> {
+pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, everyday: Option<bool>, moves: Option<bool>, first_name: Option<bool>) -> Result<(), String> {
     let config = Config::load(config_path)?;
     let name = name.trim();
     if name.is_empty() {
@@ -1513,7 +1568,7 @@ pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, eve
     if !same_names(&wanted, &yours) {
         write_names(config_path, "brands.brands", &wanted, &shipped)?;
     }
-    for (path, member) in [("brands.everyday", everyday), ("brands.marks_only", moves.map(|m| !m))] {
+    for (path, member) in [("brands.everyday", everyday), ("brands.first_names", first_name), ("brands.marks_only", moves.map(|m| !m))] {
         let Some(member) = member else { continue };
         let now = compared.yours.list(path);
         let mut list: Vec<String> = now.iter().filter(|w| folded(w) != folded(name)).cloned().collect();
@@ -1525,6 +1580,37 @@ pub fn set_brand(config_path: &Path, name: &str, domains: Option<&[String]>, eve
         }
     }
     Ok(())
+}
+
+/// The domains you said genuine for `name` (`brands.genuine`, as "It is
+/// genuine" writes them: `forged::vouch_for`) made `domains`: none takes
+/// the name out of what you said genuine. Your own facts, never an identity
+/// (review 2, SF6). Refused, nothing written: a domain that does not read,
+/// or a provider millions share. Not written when nothing changes.
+pub fn set_genuine(config_path: &Path, name: &str, domains: &[String]) -> Result<(), String> {
+    let config = Config::load(config_path)?;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("A brand needs a name; nothing was changed.".into());
+    }
+    let domains: Vec<String> = deduplicated(domains.iter().map(|x| x.trim().trim_end_matches('.').to_ascii_lowercase()).filter(|x| !x.is_empty()).collect());
+    if let Some(wrong) = domains.iter().find(|d| !is_brand_domain(d)) {
+        return Err(format!("{name}: “{wrong}” is no domain; nothing was changed."));
+    }
+    let shared = Words::of(&config).brands.shared.clone();
+    if let Some(common) = domains.iter().find(|d| shared.iter().any(|s| s.trim().eq_ignore_ascii_case(d))) {
+        return Err(format!("{name}: {common} is a provider millions share, and every sender there would pass for {name}; nothing was changed."));
+    }
+    let compared = compared(&config);
+    let yours = crate::settings::names_at(&compared.yours, "brands.genuine");
+    let mut wanted: Vec<(String, Vec<String>)> = yours.iter().filter(|(n, _)| folded(n) != folded(name)).cloned().collect();
+    if !domains.is_empty() {
+        wanted.push((name.to_string(), domains));
+    }
+    if same_names(&wanted, &yours) {
+        return Ok(());
+    }
+    write_names(config_path, "brands.genuine", &wanted, &crate::settings::names_at(&compared.shipped, "brands.genuine"))
 }
 
 /// A brand taken out of your words (the MCP's `brands`): its claims count no
@@ -1546,7 +1632,7 @@ pub fn remove_brand(config_path: &Path, name: &str) -> Result<(), String> {
 /// tab's line reset). A list it would not change is not written.
 pub fn reset_brand(config_path: &Path, name: Option<&str>) -> Result<(), String> {
     let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) else {
-        return reset_lists(config_path, &["brands.brands", "brands.everyday", "brands.marks_only"]);
+        return reset_lists(config_path, &["brands.brands", "brands.everyday", "brands.first_names", "brands.marks_only"]);
     };
     let config = Config::load(config_path)?;
     let compared = compared(&config);
@@ -1559,7 +1645,7 @@ pub fn reset_brand(config_path: &Path, name: Option<&str>) -> Result<(), String>
     if !same_names(&wanted, &yours) {
         write_names(config_path, "brands.brands", &wanted, &shipped)?;
     }
-    for path in ["brands.everyday", "brands.marks_only"] {
+    for path in ["brands.everyday", "brands.first_names", "brands.marks_only"] {
         let shipped_list = compared.shipped.list(path);
         let now = compared.yours.list(path);
         let mut list: Vec<String> = now.iter().filter(|w| folded(w) != folded(name)).cloned().collect();
@@ -1703,8 +1789,14 @@ mod tests {
         let france = Words::builtin();
         let brand = |words: &Words, name: &str| words.brands.brands.iter().find(|(n, _)| n == name).map(|(_, d)| d.clone());
         let at = |words: &Words, name: &str| words.brands.brands.iter().position(|(n, _)| n == name).unwrap_or_else(|| panic!("{name}"));
-        // The pack's own entry stands, whatever the data adds (Amazon's own top-level domain, its other countries).
-        assert_eq!(brand(&france, "Amazon").unwrap(), ["amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es", "primevideo.com"]);
+        // The pack's own entry keeps its domains first, and gains the brand's others (its own top-level domain, its other countries).
+        let amazon = brand(&france, "Amazon").unwrap();
+        assert_eq!(amazon[..7], ["amazon.fr", "amazon.com", "amazon.de", "amazon.co.uk", "amazon.it", "amazon.es", "primevideo.com"]);
+        assert!(amazon.contains(&"amazon".to_string()), "{amazon:?}");
+        // Brand by brand: every name of one brand holds all its domains (review 2, SF4).
+        assert!(brand(&france, "SFR").unwrap().contains(&"red-by-sfr.fr".to_string()));
+        assert!(brand(&france, "Banque Postale").unwrap().contains(&"laposte.fr".to_string()));
+        assert!(france.brands.first_names.iter().any(|n| n == "Lydia") && france.brands.first_names.iter().any(|n| n == "Alan"));
         // A name only the data has, with its brand's domains, after every pack's name.
         assert!(brand(&france, "Leclerc").unwrap().contains(&"leclerc".to_string()), "its own top-level domain");
         assert!(at(&france, "Leclerc") > at(&france, "Ameli") && at(&france, "Leclerc") > at(&france, "FedEx"));
@@ -1912,27 +2004,27 @@ mod tests {
         let words = || Words::of(&Config::load(&path).unwrap());
         let domains = |list: &[&str]| list.iter().map(|d| d.to_string()).collect::<Vec<_>>();
         for (name, given, said) in [("Leclerc", Some(domains(&["not a domain"])), "is no domain"), ("Leclerc", Some(domains(&["gmail.com"])), "millions share"), ("Inconnue Exemple", None, "no such brand"), ("Leclerc", Some(Vec::new()), "needs its domains")] {
-            let refused = set_brand(&path, name, given.as_deref(), None, None).unwrap_err();
+            let refused = set_brand(&path, name, given.as_deref(), None, None, None).unwrap_err();
             assert!(refused.contains(said), "{refused}");
         }
         assert_eq!(std::fs::read_to_string(&path).unwrap(), start, "nothing written");
         // A brand of the data: a domain more, everyday no more, marks only.
         let mut leclerc = words().brands.brands.iter().find(|(n, _)| n == "Leclerc").unwrap().1.clone();
         leclerc.push("leclerc-voyages.example".into());
-        set_brand(&path, "Leclerc", Some(&leclerc), Some(false), Some(false)).unwrap();
+        set_brand(&path, "Leclerc", Some(&leclerc), Some(false), Some(false), None).unwrap();
         let now = words();
         assert!(now.brands.brands.iter().any(|(n, d)| n == "Leclerc" && d.contains(&"leclerc-voyages.example".to_string()) && d.contains(&"leclerc".to_string())));
         assert!(!now.brands.everyday.iter().any(|n| n == "Leclerc") && now.brands.marks_only.iter().any(|n| n == "Leclerc"));
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("leclerc-voyages.example") && !text.contains("\"leclerc\","), "only the difference is written: {text}");
         // A brand of yours, everyday; one of the data taken away.
-        set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example", "STUDIO.example."])), Some(true), None).unwrap();
+        set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example", "STUDIO.example."])), Some(true), None, None).unwrap();
         remove_brand(&path, "temu").unwrap();
         assert!(remove_brand(&path, "Inconnue Exemple").unwrap_err().contains("no such brand"));
         // The same again changes nothing, and leaves the file as it is (CI run 49101676903: the
         // lists were written again, their tables moved, and the window said a change that was none).
         let before = std::fs::read_to_string(&path).unwrap();
-        set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example"])), Some(true), None).unwrap();
+        set_brand(&path, "Studio Exemple", Some(&domains(&["studio.example"])), Some(true), None, None).unwrap();
         reset_brand(&path, Some("Inconnue Exemple")).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
         let now = words();

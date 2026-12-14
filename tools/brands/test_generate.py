@@ -37,10 +37,10 @@ def identity(names, domains, sources=("seed",), pack=False, everyday=()):
     return i
 
 
-def emitted(identities, dns, words=frozenset()):
+def emitted(identities, dns, words=frozenset(), first_names=frozenset()):
     joined = G.Identities()
     joined.all = list(identities)
-    return G.emit(joined, dns, {}, set(words), set(), {}, {})["brands"]
+    return G.emit(joined, dns, {}, set(words), set(), {}, {}, frozenset(first_names))["brands"]
 
 
 SENDS = {"mx": ["mx.example"], "spf": "v=spf1 mx -all", "dmarc": "reject"}
@@ -121,6 +121,15 @@ class Emit(unittest.TestCase):
         everyday = {b["claim_names"][0]: bool(b["everyday_names"]) for b in brands}
         self.assertEqual(everyday, {"Orange": True, "Action": True, "Exemplor": False, "MMA": True, "Banque Exemple": False})
 
+    def test_first_names_are_said_but_never_a_pack_s(self):
+        brands = emitted(
+            [identity(["Lydia"], {"lydia.example": {"seed"}}), identity(["Alan"], {"alan.example": {"sioul"}}, ("sioul",), pack=True)],
+            {"lydia.example": SENDS, "alan.example": SENDS},
+            first_names={"lydia", "alan"},
+        )
+        said = {b["claim_names"][0]: b["first_names"] for b in brands}
+        self.assertEqual(said, {"Lydia": ["Lydia"], "Alan": []}, "a pack's name keeps the pack's choice")
+
     def test_a_name_claims_one_brand(self):
         brands = emitted([identity(["Exemple"], {"a.example": {"seed"}}), identity(["EXEMPLE", "Autre"], {"b.example": {"seed"}})], {"a.example": SENDS, "b.example": SENDS})
         self.assertEqual([b["claim_names"] for b in brands], [["Autre"], ["Exemple"]])
@@ -135,6 +144,12 @@ class Join(unittest.TestCase):
         }
         joined = G.join(packs, [], targets)
         shop = [i for i in joined.all if getattr(i, "raw_name", "") == "Shop Exemple"]
+        # A sub-brand's seed naming its parent's pack domain joins the parent (review 2, SF4).
+        sub = G.join(packs, [(["Exemple Mobile"], ["exemple-mobile.example", "exemple.example"], "telecom", "FR"), (["Partenaire"], ["partenaire.example", "cartes.example"], "bank", "FR")], {})
+        parent = [i for i in sub.all if "Exemple" in i.names][0]
+        self.assertIn("Exemple Mobile", parent.names)
+        self.assertIn("exemple-mobile.example", parent.domains)
+        self.assertEqual(len([i for i in sub.all if "Partenaire" in i.names]), 1, "a hint no pack gives merges nothing")
         self.assertEqual(len(shop), 1)
         self.assertEqual(set(shop[0].domains), {"mail.newspaper.example", "shop.example"})
         newspaper = [i for i in joined.all if getattr(i, "raw_name", "") == "Newspaper"]
@@ -158,6 +173,9 @@ class Shipped(unittest.TestCase):
             self.assertTrue(brand["claim_names"] and brand["domains"], brand["id"])
             self.assertIn(brand["confidence"], ("high", "medium", "low"))
             self.assertTrue(set(brand["everyday_names"]) <= set(brand["claim_names"]), brand["id"])
+            self.assertTrue(set(brand["first_names"]) <= set(brand["claim_names"]), brand["id"])
+            for name in brand["claim_names"]:
+                self.assertFalse(":" in name or "," in name, f"{name}: the Words tab reads a colon and commas in a chip")
             for domain in brand["domains"]:
                 self.assertEqual(domain["domain"], domain["domain"].strip().lower())
         names = [G.compact(n) for b in self.data["brands"] for n in b["claim_names"]]
@@ -184,6 +202,14 @@ class Shipped(unittest.TestCase):
                 brand = claimed.get(G.compact(name))
                 self.assertIsNotNone(brand, name)
                 self.assertEqual(brand["confidence"], "high", name)
+
+    def test_sub_brands_and_first_names(self):
+        sfr = [b for b in self.data["brands"] if "SFR" in b["claim_names"]][0]
+        self.assertIn("RED by SFR", sfr["claim_names"])
+        self.assertIn("red-by-sfr.fr", [d["domain"] for d in sfr["domains"]])
+        first = {n for b in self.data["brands"] for n in b["first_names"]}
+        self.assertTrue({"Alan", "Lydia"} <= first, first)
+        self.assertFalse(first & {"Temu", "Free", "Visa"}, "a word Wikidata knows as a given name of a few people is no first name")
 
     def test_a_brand_top_level_domain_is_there(self):
         leclerc = [b for b in self.data["brands"] if "Leclerc" in b["claim_names"]]
