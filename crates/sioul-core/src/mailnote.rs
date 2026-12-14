@@ -694,9 +694,11 @@ mod tests {
         let attention = Attention::usual();
         let (night, waking) = (mode(Time::Sleep, Why::Sleep), mode(Time::Work, Why::Working));
         for winding in [Why::Sleep, Why::WindingDown, Why::Nap] {
-            let sorted = sort(&night_mail, &Ledger::default(), false, |t| fate_of(decided(&attention, t, false, &mode(Time::Sleep, winding))));
-            assert!(sorted.now.is_empty(), "{winding:?}: nothing told at night");
-            assert_eq!(sorted.later.len(), 3, "{winding:?}: each waits for its time");
+            // The moment made once, outside the closure: `quiet::Reason` is not Copy.
+            let at = mode(Time::Sleep, winding);
+            let sorted = sort(&night_mail, &Ledger::default(), false, |t| fate_of(decided(&attention, t, false, &at)));
+            assert!(sorted.now.is_empty(), "{:?}: nothing told at night", at.reason);
+            assert_eq!(sorted.later.len(), 3, "{:?}: each waits for its time", at.reason);
         }
         // The night's rounds: each message waits once; the next round finds it known, and tells nothing either.
         let mut ledger = Ledger::default();
