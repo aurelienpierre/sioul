@@ -192,6 +192,9 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld
 
@@ -443,6 +446,9 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev lld
 
@@ -567,6 +573,9 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld
           sudo apt-get install -y --no-install-recommends libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
@@ -655,6 +664,9 @@ jobs:
       # the libraries Qt WebEngine and Qt Multimedia load with, for the pages that import them.
       - name: Linux packages
         run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends weston dbus libxkbcommon0 libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
 

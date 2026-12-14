@@ -301,6 +301,9 @@ jobs:
       # meson, ninja and flex: pcsc-lite's client, below.
       - name: Linux packages
         run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libvulkan-dev libxkbcommon-dev lld file desktop-file-utils libxcb-cursor0 libfuse2 meson ninja-build flex
       # Security keys reach pcscd through pcsc-lite's client. Ubuntu 22.04's

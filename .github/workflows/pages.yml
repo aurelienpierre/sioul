@@ -207,6 +207,9 @@ jobs:
       - name: The translations, checked
         run: |
           if ! command -v msgmerge > /dev/null; then
+            # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+            # and failed the update; nothing installed here comes from it.
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends gettext
           fi
@@ -244,6 +247,9 @@ jobs:
       - name: Linux packages
         continue-on-error: true
         run: |
+          # GitHub's image lists packages.microsoft.com, which answered 403 on 14 Dec 2026
+          # and failed the update; nothing installed here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld
 
