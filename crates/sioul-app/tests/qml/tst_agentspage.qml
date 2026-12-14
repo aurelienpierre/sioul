@@ -246,8 +246,10 @@ Item {
             const holder = data.page === "wide" ? computer : phone
             page.reload()
             tryVerify(() => walk(page, i => i.objectName === "setting:mcp.reach" && i.visible, []).length === 1, 3000, "the grid of types")
-            const headings = walk(page, i => i.visible && i.Accessible.role === Accessible.Heading, []).map(h => h.text)
-            compare(headings.join(" | "), ["group-agents", "group-reach", "group-where", "group-protect", "group-limits"].map(k => mock.text(k)).join(" | "), "its parts, in order")
+            // Its rows read again in the language now (ListPlace.qml settles them).
+            const headings = () => walk(page, i => i.visible && i.Accessible.role === Accessible.Heading, []).map(h => h.text).join(" | ")
+            const expected = ["group-agents", "group-reach", "group-where", "group-protect", "group-limits"].map(k => mock.text(k)).join(" | ")
+            tryVerify(() => headings() === expected, 3000, "its parts, in order: " + headings())
             const at = key => one(page, "setting:" + key).mapToItem(holder, 0, 0).y
             const order = ["mcp.reach", "mcp.outside_projects", "project", "person", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"]
             for (let i = 1; i < order.length; ++i)
@@ -262,10 +264,11 @@ Item {
             compare(past(page, holder).join("; "), "", "nothing past " + holder.width + " points")
         }
 
+        // Run last (Qt runs them by name): its clicks leave radio buttons ticked by hand.
         // Each choice saved as the core takes it: a type's row by `mcp.reach.<type>`, a project's
         // by `project.<id>.ai`, a person's by `person.<id>`, each over the grid it showed; a
         // protection's switch by its key.
-        function test_each_choice_is_saved_by_its_key() {
+        function test_where_each_choice_is_saved() {
             mock.language = "en"
             for (const page of [wide, narrow]) {
                 mock.saved = []
