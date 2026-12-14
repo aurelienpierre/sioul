@@ -6289,7 +6289,6 @@ letter-appointment = An appointment: { $when }.
 letter-registered = Sent registered, with acknowledgment of receipt.
 letter-dated = Dated { $date }.
 letter-reference = Your number: { $reference }.
-letter-task-done = Its task is done: it has left the Porch.
 letter-unknown-sender = A letter
 letter-scan = The scan
 letter-event = Appointment: { $sender }

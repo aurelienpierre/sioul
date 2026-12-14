@@ -385,8 +385,8 @@ struct LetterView {
     written: bool,
     /// The person's number with the sender, as read: a reply's "your reference".
     reference: String,
-    /// Whether it waits on the Porch (`Letter::waits_on_porch`): received, not
-    /// done with, its task not done. One dealt with stays on this page.
+    /// Whether it waits on the Porch (`Letter::waits_on_porch`): received and
+    /// not done, its own state alone; one dealt with stays on this page, filed.
     porch: bool,
 }
 
@@ -507,8 +507,7 @@ pub(crate) fn untie_removed(root: &Path, text: &str) -> bool {
 
 /// The letters not done with, then those filed by year, as JSON; each
 /// letter's task as the tasks known here say it (`task_shown`, the plan's
-/// while current: nothing read here), and whether it waits on the Porch as
-/// the last plan's tasks say it (`fill`'s `last`).
+/// while current: nothing read here).
 pub(crate) fn view() -> String {
     let mut view = View {
         inbox: inbox().map(|p| p.display().to_string()).unwrap_or_default(),
@@ -517,11 +516,7 @@ pub(crate) fn view() -> String {
         ..View::default()
     };
     match load_config().places() {
-        Some(places) => {
-            let plan = crate::work::plan_shown();
-            let last = plan.as_ref().map(|p| Arc::clone(p.loaded()));
-            fill(&mut view, &places, tasks_trusted(plan), last.as_ref().map(|l| l.tasks.as_slice()));
-        }
+        Some(places) => fill(&mut view, &places, tasks_trusted(crate::work::plan_shown())),
         None => view.states = states(None),
     }
     json(&view)
@@ -541,12 +536,8 @@ fn states(letters: Option<&Letters>) -> Vec<serde_json::Value> {
 }
 
 /// The letters of the notes folder `root` into `view`: waiting, then filed by
-/// year; each one's task as `known` says it (`task_shown`). Whether one waits
-/// on the Porch, and whether its task is done, as `last` says it: the tasks
-/// of the last plan made here, even one older than a write since, so that a
-/// row does not come back for a moment after each write (none before the
-/// first plan: on doubt a letter waits).
-fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>, last: Option<&[sioul_core::tasks::Task]>) {
+/// year; each one's task as `known` says it (`task_shown`).
+fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>) {
     view.states = states(None);
     let Ok(letters) = Letters::load_at(places) else { return };
     view.read = true;
@@ -573,10 +564,6 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
         }
         if let Some(deadline) = r.deadline {
             lines.push(say("letter-deadline", &[("date", day(deadline)), ("why", r.why.clone())]));
-        }
-        // Its task done: why it left the Porch, said on its card (not filed: that stays the person's act).
-        if letter.status != "done" && last.is_some_and(|tasks| letter.task_done_in(tasks)) {
-            lines.push(tr().text("letter-task-done", None));
         }
         if let Some((date, time)) = r.appointment {
             let when = match time {
@@ -617,7 +604,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             folder: letters.folder_of(letter),
             written: !letter.markdown.is_empty(),
             reference: r.reference.clone(),
-            porch: letter.waits_on_porch(last),
+            porch: letter.waits_on_porch(),
         };
         if letter.status == "done" {
             let date = r.dated.or(letter.received).unwrap_or(today);
@@ -898,7 +885,7 @@ mod tests {
             Ok("Caisse d'allocations familiales\nFacture\nMontant à payer : 86,40 €\nÀ payer avant le 30 novembre 2026".into())
         };
         let mut shown = super::View::default();
-        super::fill(&mut shown, &Places::under(&root), None, None);
+        super::fill(&mut shown, &Places::under(&root), None);
         assert_eq!((shown.letters.len(), shown.letters[0].linked, shown.letters[0].waiting, shown.letters[0].gone), (1, true, true, false), "waiting to be read");
         assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 1);
         let read_back = Letters::load(&root).unwrap();
@@ -916,14 +903,14 @@ mod tests {
         .unwrap();
         assert_eq!(Letters::load(&root).unwrap().file_path(&Letters::load(&root).unwrap().list[0]), kept);
         let mut shown = super::View::default();
-        super::fill(&mut shown, &Places::under(&root), None, None);
+        super::fill(&mut shown, &Places::under(&root), None);
         assert!(shown.letters.is_empty());
         assert_eq!(shown.filed.iter().map(|y| (y.year.as_str(), y.letters.len())).collect::<Vec<_>>(), [(letter.received.unwrap().year().to_string().as_str(), 1)]);
         assert!(!shown.filed[0].letters[0].gone && !shown.filed[0].letters[0].waiting);
         // Moved away since: its card says so, calmly.
         std::fs::rename(&scan, elsewhere.join("moved.pdf")).unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &Places::under(&root), None, None);
+        super::fill(&mut shown, &Places::under(&root), None);
         assert!(shown.filed[0].letters[0].gone);
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -944,7 +931,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let places = Places::under(&root);
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None, None);
+        super::fill(&mut shown, &places, None);
         assert!(shown.read, "no list yet reads as none");
         let words = |id: &str| crate::backend::tr().text(&format!("letters-state-{id}"), None);
         let ids: Vec<(String, String, usize)> = shown.states.iter().map(|st| (st["id"].as_str().unwrap().to_string(), st["label"].as_str().unwrap().to_string(), st["folders"].as_array().unwrap().len())).collect();
@@ -964,7 +951,7 @@ mod tests {
         })
         .unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None, None);
+        super::fill(&mut shown, &places, None);
         let folders = |i: usize| shown.states[i]["folders"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect::<Vec<_>>();
         assert_eq!(folders(0), ["Bank", "Health", "Health/Insurer"]);
         assert_eq!(folders(1), ["Civic"]);
@@ -974,30 +961,29 @@ mod tests {
         assert_eq!((filed.state, filed.folder.as_str()), ("sent", "Civic"), "the tree counts it under Sent, in Civic");
         std::fs::remove_dir_all(letters.docs.folder.join("received").join("Health")).unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None, None);
+        super::fill(&mut shown, &places, None);
         assert_eq!(shown.states[0]["folders"], serde_json::json!(["Bank"]), "removed in a file manager: gone");
         // A list that does not read this minute: the states alone, said not read, so that
         // the page keeps the line it was left on.
         let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
         std::fs::write(&manifest, "not [ a list").unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None, None);
+        super::fill(&mut shown, &places, None);
         assert!(!shown.read);
         assert_eq!(shown.states.len(), 3);
         assert!(shown.states.iter().all(|st| st["folders"].as_array().is_some_and(Vec::is_empty)));
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// A letter dealt with leaves the Porch and stays on the Letters page
-    /// (14 December 2026: a request whose task was done stayed on the
-    /// Porch). Its task done, as the last plan's tasks say it: no Porch row,
-    /// still among the letters waiting here, its card saying why. Its task
-    /// reopened: the row is back. No plan read yet: it waits. A draft and a
-    /// letter sent are the person's own: never a Porch row.
+    /// The Porch's rows of letters read the letter's own state (14 December
+    /// 2026): a letter received and not done is a row; done, as preset G.4
+    /// writes it once the task made for it is done, it leaves the Porch and
+    /// stays on the Letters page among those filed; waiting again (the rule's
+    /// Undo), it is a row again. A draft and a letter sent are the person's
+    /// own: never a row, whatever their task.
     #[test]
-    fn a_letter_whose_task_is_done_leaves_the_porch_and_stays_here() {
+    fn a_letter_done_leaves_the_porch_and_stays_here() {
         use sioul_core::letters::{Letter, Letters, Reading, State};
-        use sioul_core::tasks::{Status, Task};
         sioul_core::config::stand_ins_only();
         let base = sioul_core::config::data_dir().join(format!("letters-porch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
@@ -1007,15 +993,13 @@ mod tests {
         let reading = |sender: &str| Reading { sender: sender.into(), deadline: Some(jiff::civil::date(2030, 1, 16)), ..Reading::default() };
         Letters::change_at(&places, |letters| {
             letters.put(Letter { id: "request".into(), status: "new".into(), task: "sioul-1".into(), received: Some(jiff::civil::date(2029, 12, 1)), reading: reading("Health insurer"), ..Letter::default() });
-            letters.put(Letter { id: "reply".into(), status: "done".into(), task: "sioul-1".into(), state: State::Sent, received: Some(jiff::civil::date(2029, 12, 12)), reading: reading("Health insurer"), ..Letter::default() });
+            letters.put(Letter { id: "reply".into(), status: "new".into(), task: "sioul-1".into(), state: State::Sent, received: Some(jiff::civil::date(2029, 12, 12)), reading: reading("Health insurer"), ..Letter::default() });
             letters.put(Letter { id: "draft".into(), status: "new".into(), state: State::Draft, received: Some(jiff::civil::date(2029, 12, 13)), reading: reading("Town hall"), ..Letter::default() });
         })
         .unwrap();
-        let task = |status: Status| Task { uid: "sioul-1".into(), status, ..Task::default() };
-        let done_line = crate::backend::tr().text("letter-task-done", None);
-        let view = |last: Option<&[Task]>| {
+        let view = || {
             let mut shown = super::View::default();
-            super::fill(&mut shown, &places, None, last);
+            super::fill(&mut shown, &places, None);
             shown
         };
         let porch = |shown: &super::View| -> Vec<String> {
@@ -1023,23 +1007,20 @@ mod tests {
             crate::notices::letter_rows(&value).into_iter().map(|(row, _)| row["letter"]["id"].as_str().unwrap().to_string()).collect()
         };
         let waiting = |shown: &super::View| -> Vec<String> { shown.letters.iter().map(|l| l.id.clone()).collect() };
-        // Its task open: on the Porch; the draft waits on the Letters page alone.
-        let open = view(Some(&[task(Status::NeedsAction)]));
+        let filed = |shown: &super::View| -> Vec<String> { shown.filed.iter().flat_map(|y| y.letters.iter().map(|l| l.id.clone())).collect() };
+        let set = |status: &str| Letters::change_at(&places, |letters| letters.list.iter_mut().filter(|l| l.id == "request").for_each(|l| l.status = status.into())).unwrap();
+        // Received and not done: a row; the reply sent and the draft wait on this page alone.
+        let open = view();
         assert_eq!(porch(&open), ["request"]);
-        assert_eq!(waiting(&open), ["request", "draft"]);
-        assert!(!open.letters[0].lines.contains(&done_line));
-        // Its task done: gone from the Porch, still here, its card saying why.
-        let done = view(Some(&[task(Status::Completed)]));
+        assert_eq!(waiting(&open), ["request", "reply", "draft"]);
+        // Done (the rule's act, or "Done, filed"): off the Porch, filed here.
+        set("done");
+        let done = view();
         assert!(porch(&done).is_empty(), "dealt with: off the Porch");
-        assert_eq!(waiting(&done), ["request", "draft"], "the letter stays on the Letters page");
-        assert!(done.letters[0].lines.contains(&done_line), "{:?}", done.letters[0].lines);
-        assert_eq!(done.filed.iter().map(|y| y.letters.len()).sum::<usize>(), 1, "the reply, filed");
-        // Cancelled: nothing settled.
-        assert_eq!(porch(&view(Some(&[task(Status::Cancelled)]))), ["request"]);
-        // Reopened (Undo): back.
-        assert_eq!(porch(&view(Some(&[task(Status::NeedsAction)]))), ["request"]);
-        // No plan read yet: on doubt it waits.
-        assert_eq!(porch(&view(None)), ["request"]);
+        assert_eq!(filed(&done), ["request"], "the letter stays on the Letters page");
+        // Waiting again (the rule's Undo): a row again.
+        set("new");
+        assert_eq!(porch(&view()), ["request"]);
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1125,7 +1106,7 @@ mod tests {
         let read = |_: &std::path::Path, _: &str| -> Result<String, sioul_sync::ocr::Unread> { Ok("Caisse d'allocations familiales\nVotre dossier : il manque une pièce.".into()) };
         let waiting = || {
             let mut shown = super::View::default();
-            super::fill(&mut shown, &places, None, None);
+            super::fill(&mut shown, &places, None);
             shown.letters.iter().map(|l| l.sender.clone()).collect::<Vec<_>>()
         };
         // The scan waiting in the inbox and its letter written beside it, without its trace.
