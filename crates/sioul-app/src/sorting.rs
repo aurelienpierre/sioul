@@ -124,8 +124,6 @@ pub(crate) struct Sorted {
     pub(crate) moved: usize,
     /// What your mail filters did, could not do, and what is to be told all the same.
     pub(crate) filtered: crate::filters::Filtered,
-    /// This device sorted this account's new mail.
-    pub(crate) here: bool,
 }
 
 /// After a fetch of `account` (`new`: its inbox's arrivals, maybe none;
@@ -136,7 +134,7 @@ pub(crate) struct Sorted {
 /// and your filters passed with nothing new.
 pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf], first: bool, active: i64) -> Sorted {
     if first {
-        return Sorted { filtered: crate::filters::after_fetch(account, new, true), here: true, ..Sorted::default() };
+        return Sorted { filtered: crate::filters::after_fetch(account, new, true), ..Sorted::default() };
     }
     let config = load_config();
     let now = jiff::Timestamp::now().as_second();
@@ -144,7 +142,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
         let files = with_left(here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).left.take(&account.id, now), new, |file| crate::files::metadata(file).is_ok());
         let moved = crate::spam::after_fetch(account, &files, false);
         let filtered = crate::filters::after_fetch(account, &files, false);
-        return Sorted { moved, filtered, here: true };
+        return Sorted { moved, filtered };
     }
     here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).left.keep(&account.id, new, now);
     // Never the new arrivals: the device that sorts them does. What this device owes or retries goes on.
