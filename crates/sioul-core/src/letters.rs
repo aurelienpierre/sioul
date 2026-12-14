@@ -138,13 +138,17 @@ fn has(text: &str, phrases: &[String]) -> bool {
 /// What a letter says, by rules.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reading {
+    /// Who sent it; for a letter the person sent, to whom.
     pub sender: String,
+    /// What it is: a formal notice, a decision, a tax notice, a reminder, a bill, an appointment… (`Kind`).
     pub kind: Kind,
+    /// An amount it asks or gives, in the books' currency.
     pub amount: Option<Money>,
     /// The letter's own date ("Paris, le 3 octobre 2026").
     pub dated: Option<Date>,
     /// The date by which something is asked, and the words that set it.
     pub deadline: Option<Date>,
+    /// What it asks, or a line about it: the words that set its date, or the person's own.
     pub why: String,
     /// An appointment: its day, and its time when written.
     pub appointment: Option<(Date, Option<(i8, i8)>)>,
@@ -439,12 +443,15 @@ pub fn scan_id(path: &Path) -> (String, Date) {
 /// One letter kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Letter {
+    /// Its id, made once from its scan: its address is `sioul:letter/<id>`.
     pub id: String,
     /// Its scan: from the notes folder, or anywhere.
     pub file: String,
     /// The scan as it was when read: its name, size and time, to read it once.
     pub source: String,
+    /// The day it came.
     pub received: Option<Date>,
+    /// What it says, as read from its scan and put right by the person.
     pub reading: Reading,
     /// The project it belongs with: `case` in the file, the key every
     /// version of Sioul reads (`project` reads too).

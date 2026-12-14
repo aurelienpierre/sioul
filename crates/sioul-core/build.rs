@@ -311,6 +311,18 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
     })
 }
 
+/// The records Sioul files in its own lists (step 5 of the plan of 12
+/// December 2026), as `RECORDS`: a paper of the wallet, a letter (what it
+/// says, `letters::Reading`, the person puts right; the letter beside it),
+/// a contract, a supply (its lots and stock beside it). A struct the window
+/// writes whole is its own form.
+const FILED_RECORDS: &[(&str, &str, &str)] = &[
+    ("paper", "papers::Paper", "papers::Paper"),
+    ("letter", "letters::Reading", "letters::Letter"),
+    ("contract", "contracts::Contract", "contracts::Contract"),
+    ("supply", "supplies::Supply", "supplies::Supply"),
+];
+
 /// The data types agents read and write field by field (`fields`, the
 /// standing rule of 12 December 2026): each by the struct the window's form
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
@@ -321,7 +333,7 @@ const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Tas
 /// writes it, its type and its documentation.
 fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let mut types = serde_json::Map::new();
-    for (kind, form, read) in RECORDS {
+    for (kind, form, read) in RECORDS.iter().chain(FILED_RECORDS) {
         let part = |key: &str| {
             let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
             let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();
