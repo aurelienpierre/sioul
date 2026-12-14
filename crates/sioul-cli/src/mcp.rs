@@ -43,6 +43,11 @@
 //! servers (the training corpus, read-only) or trains; none moves mail.
 
 mod access;
+// Money's records, invoices, clients and the settings by section, every field (step 6 of the plan of 12 December 2026).
+mod clients;
+mod invoices;
+mod ledger;
+mod sections;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).
 mod fields;
 pub(crate) mod docs;

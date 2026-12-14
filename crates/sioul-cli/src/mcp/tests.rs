@@ -619,14 +619,16 @@ pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 23] = [
+    const TOOLS: [&str; 30] = [
         "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
+        // Money's records, invoices, clients (step 6 of the plan of 12 December 2026).
+        "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
     let mut unlocked = Vec::new();
-    for file in [src.join("tests.rs"), src.join("tests/fields.rs")] {
+    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_money.rs")] {
         let text = std::fs::read_to_string(&file).unwrap();
         for test in text.split("#[test]\n").skip(1) {
             let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
@@ -837,7 +839,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "time", "invoices", "books", "reminders", "now", "docs", "check_address",
+    "letters", "time", "invoices", "books", "get_invoice", "money_records", "clients", "reminders", "now", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -888,7 +890,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "set_project_state", "update_profile"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -1208,56 +1210,51 @@ fn config_editor_refuses_to_write_an_unsealed_profile() {
     let mut server = server();
     let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
     assert!(text(&listed).contains("config.toml"), "{}", text(&listed));
-    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|key| key == "language"));
-    assert!(!listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|key| key.as_str().unwrap().starts_with("mcp.")));
-    assert!(listed["structuredContent"]["why"]["language"].is_string(), "{listed}");
+    let sections = listed["structuredContent"]["sections"].as_array().unwrap();
+    assert!(sections.iter().any(|s| s["section"] == "reading" && s["holds_access_switches"] == false), "{listed}");
+    assert!(sections.iter().any(|s| s["section"] == "mcp" && s["holds_access_switches"] == true), "{listed}");
 
     let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "mcp.texts", "body": "true" }));
     assert_eq!(refused["isError"], true, "{refused}");
-    assert!(text(&refused).contains("MCP access and consent settings cannot be changed"), "{}", text(&refused));
+    assert!(text(&refused).contains("own switches for agents"), "{}", text(&refused));
     let unknown = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "not_a_real_setting", "body": "true" }));
     assert_eq!(unknown["isError"], true, "{unknown}");
-    assert!(text(&unknown).contains("not a setting an agent may change"), "{}", text(&unknown));
+    assert!(text(&unknown).contains("no setting of Sioul's"), "{}", text(&unknown));
     let supported = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "language", "body": "\"fr\"" }));
     assert_eq!(supported["isError"], true, "{supported}");
     assert!(text(&supported).contains("no sealed store"), "{}", text(&supported));
     assert_eq!(std::fs::read(&path).unwrap(), before, "a refused change must leave the profile untouched");
 }
 
-/// The settings an agent may change are an allow-list (review of 8
-/// December 2026, B1): `list` offers none that reaches a server, a secret, a
-/// path, the sharing, a format, what reaches the person, a pause or consent,
-/// and `set` refuses them before anything else is looked at.
+/// Every setting is an agent's to read and change (the standing rule of 12
+/// December 2026, step 6 of the plan: the allow-list of twelve keys of the
+/// review of 8 December is gone), but the person's own switches for agents:
+/// `list` says each section, and in a section each key with its type and
+/// whether an agent writes it; `set` refuses a switch, and a value of the
+/// wrong kind, before anything is looked at or written.
 #[test]
-fn an_agent_changes_only_the_settings_meant_for_agents() {
+fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     let _home = home_lock();
     let mut server = server();
-    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    let keys: Vec<String> = listed["structuredContent"]["keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
-    for kept in ["bitwarden.server", "plain.carry", "plain.account", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_projects", "history_weeks", "format", "pause", "pause.doses", "pause.helps", "reminders.doses_in_sleep", "reading", "spam", "bitwarden", "device_kind", "extensions", "dnd", "reach", "quiet", "screening", "attention", "notify", "calls"] {
-        assert!(!keys.iter().any(|k| k == kept), "{kept} is not offered to agents: {keys:?}");
-        let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": kept, "body": "\"x\"" }));
+    for section in ["bitwarden", "plain", "pause", "reminders", "spam", "dnd", "invoice", "account", "site", "words"] {
+        let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": section }));
+        let keys = listed["structuredContent"]["keys"].as_array().cloned().unwrap_or_default();
+        assert!(!keys.is_empty() && keys.iter().all(|k| k["access"] == "read and written"), "{section}: every key written by agents: {listed}");
+    }
+    let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "mcp" }));
+    let keys = listed["structuredContent"]["keys"].as_array().unwrap();
+    assert!(keys.iter().any(|k| k["key"] == "mcp.outside_projects") && keys.iter().all(|k| k["access"].as_str().unwrap().starts_with("read only")), "{listed}");
+    for (key, value) in [("mcp.outside_projects", json!(false)), ("mcp.spam", json!(false)), ("mcp.work_accounts", json!(true)), ("clients.protect.keep_tied", json!(false)), ("clients.protect.agents_files", json!(true))] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "key": key, "value": value }));
         assert_eq!(refused["isError"], true, "{refused}");
-        assert!(text(&refused).contains("not a setting an agent may change"), "{kept}: {}", text(&refused));
+        assert!(text(&refused).contains("own switches for agents") && text(&refused).contains("Nothing was changed"), "{key}: {}", text(&refused));
     }
-    // Each key of the list a leaf Sioul declares, none of a kind kept from agents.
-    let catalogue: Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON).unwrap();
-    let declared: Vec<&str> = catalogue["fields"].as_array().unwrap().iter().filter_map(|f| f["path"].as_str()).collect();
-    let refused_prefixes = ["mcp", "bitwarden", "plain", "extensions", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_", "format", "pause", "attention", "reach", "dnd", "screening", "quiet", "reminders", "notify", "calls", "device", "account", "site", "invoice", "github", "storage", "health", "free_time", "time_off", "routine", "map", "weather", "words", "porch"];
-    for (key, _, why) in super::write::AGENT_EDITABLE {
-        assert!(declared.contains(key), "{key} is declared by Sioul's catalogue");
-        assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
-        assert!(!refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
-        assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
-        assert!(keys.iter().any(|k| k == key), "{key} is listed");
-    }
-    // A value of the wrong kind, or out of its range, is refused before anything is looked at or written (mcp-ux, 3).
-    for (key, body) in [("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("mail.threads", "\"yes\""), ("reading.family", "\"a\\nb\""), ("theme", "dark")] {
+    // A value of the wrong kind, or a TOML literal that is none, refused before anything is written.
+    for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml")] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "body": body }));
         assert_eq!(refused["isError"], true, "{refused}");
-        assert!(text(&refused).contains(&format!("“{key}” takes")), "{key} = {body}: {}", text(&refused));
+        assert!(text(&refused).contains("Nothing was changed") || text(&refused).contains("nothing was changed"), "{key} = {body}: {}", text(&refused));
     }
-    assert_eq!(listed["structuredContent"]["takes"]["reading.size"], "a whole number from 8 to 40");
 }
 
 /// The rules' input schemas can be satisfied (mcp-ux, 2a): every object that
@@ -1292,17 +1289,16 @@ fn every_tool_schema_declares_what_it_requires() {
     assert!(rule["properties"]["then"]["properties"]["with"].is_object(), "{rule}");
 }
 
-/// `edit_config read` gives the values of the settings an agent may change,
-/// parsed, and nothing else of config.toml (review of 8 December 2026, B2):
-/// no bank detail, no site (a health portal among them), no account, no
-/// words of the person's own; the file needs no sealed store to be read so.
+/// `edit_config read` gives every value of config.toml as written (the
+/// standing rule of 12 December 2026: every field readable), a section's or
+/// a key's, masked as every answer is: an IBAN by its last four, never whole.
 #[test]
-fn reading_the_settings_gives_only_what_agents_may_change() {
+fn reading_the_settings_gives_every_value_masked_as_any_answer() {
     let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/config-read.toml");
     let source = format!(
-        "theme = \"dark\"\n{}\n[reading]\nsize = 19\n\n[pause]\nhelps = [\"Quillaine breathing words\"]\ngrounding = \"Quillaine grounding words\"\n\n[invoice]\nname = \"Quillaine Studio\"\n\n[[invoice.bank]]\nholder = \"Quillaine\"\niban = \"FR7630006000011234567890189\"\n\n[[site]]\nid = \"doctor\"\nurl = \"https://portal.ferngale-health.example\"\ncategories = [\"Santé\"]\n",
+        "theme = \"dark\"\n{}\n[reading]\nsize = 19\n\n[pause]\nhelps = [\"Quillaine breathing words\"]\n\n[invoice]\nname = \"Quillaine Studio\"\n\n[[invoice.bank]]\nholder = \"Quillaine\"\niban = \"FR7630006000011234567890189\"\n",
         std::fs::read_to_string(&home.config).unwrap()
     );
     std::fs::write(&path, source).unwrap();
@@ -1310,14 +1306,17 @@ fn reading_the_settings_gives_only_what_agents_may_change() {
     let read = call(&mut server, "edit_config", json!({ "action": "read" }));
     assert_eq!(read["isError"], false, "{read}");
     let values = &read["structuredContent"]["values"];
-    assert_eq!(values["language"], "en", "{read}");
-    assert_eq!(values["theme"], "dark", "{read}");
-    assert_eq!(values["reading.size"], 19, "{read}");
-    assert!(values["agenda.between"].is_null(), "unset: null");
+    assert_eq!((values["language"].clone(), values["theme"].clone(), values["reading"]["size"].clone()), (json!("en"), json!("dark"), json!(19)), "{read}");
+    assert_eq!(values["pause"]["helps"], json!(["Quillaine breathing words"]), "{read}");
+    assert_eq!(values["mcp"]["outside_projects"], true, "the person's switches are read: {read}");
     let all = read.to_string();
-    for kept in ["FR76", "3000 6000", "Quillaine", "ferngale", "Santé", "jane@example.org", "imap.example.org", "outside_projects", "case_store", "maildir"] {
-        assert!(!all.contains(kept), "{kept} never reaches an agent: {all}");
-    }
+    assert!(!all.contains("FR7630006000011234567890189") && !all.contains("3000 6000 0112"), "an IBAN masked: {all}");
+    let one = call(&mut server, "edit_config", json!({ "action": "read", "key": "reading.size" }));
+    assert_eq!(one["structuredContent"]["values"], 19, "{one}");
+    let unset = call(&mut server, "edit_config", json!({ "action": "read", "key": "agenda.between" }));
+    assert!(unset["structuredContent"]["values"].is_null() && text(&unset).contains("unset"), "{unset}");
+    let section = call(&mut server, "edit_config", json!({ "action": "read", "section": "invoice" }));
+    assert_eq!(section["structuredContent"]["values"]["name"], "Quillaine Studio", "{section}");
     let _ = std::fs::remove_file(path);
 }
 
@@ -2326,6 +2325,18 @@ fn health_never_reaches_an_agent() {
         ("delete_movement", json!({ "movement": "sioul:movement/line:none-such" }), Refused),
         ("same_movement", json!({ "movement": "sioul:movement/line:none-such", "other": "sioul:movement/line:none-either" }), Refused),
         ("set_project_state", json!({ "project": "none-such", "state": "closed" }), Refused),
+        // Money's records, invoices and clients, every field (step 6 of the plan of 12 December 2026).
+        ("money_records", json!({}), Answers),
+        ("update_money_record", json!({ "kind": "budget", "id": "none-such", "fields": { "title": "Nothing" } }), Refused),
+        ("add_money_record", json!({ "kind": "budget", "fields": { "title": "" } }), Refused),
+        ("get_invoice", json!({ "invoice": "2026-097" }), Kept),
+        ("update_invoice", json!({ "invoice": "2026-097", "fields": { "order": "PO-1" } }), Kept),
+        ("invoice_paid", json!({ "invoice": "2026-097", "action": "sent" }), Kept),
+        // Clients live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/fields_money.rs).
+        ("clients", json!({}), Refused),
+        ("update_client", json!({ "client": "none-such", "fields": { "name": "Nothing" } }), Refused),
+        ("add_client", json!({ "fields": { "name": "Nobody" } }), Refused),
+        ("client_template", json!({ "action": "list" }), Answers),
         ("unlink", json!({ "from": "sioul:task/none-such", "to": "sioul:project/none-such" }), Refused),
         // Bookmarks live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/bookmarks.rs).
         ("bookmarks", json!({}), Refused),
@@ -5659,3 +5670,5 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
+// Money, clients, rules and the settings, every field (step 6 of the plan).
+mod fields_money;

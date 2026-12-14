@@ -108,11 +108,11 @@ impl Opened {
 
 /// A kind's words ("bank account").
 fn words_of(kind: &str) -> &'static str {
-    KINDS.iter().find(|(k, _, _)| *k == kind).map_or("record", |(_, _, words)| words)
+    KINDS.iter().find(|(k, _, _)| *k == kind).map_or("record", |(_, _, words)| *words)
 }
 
 /// A value of the TOML file as JSON: a date as "2026-10-01", a moment as written.
-fn json_of(value: &toml::Value) -> Value {
+pub(super) fn json_of(value: &toml::Value) -> Value {
     match value {
         toml::Value::String(s) => json!(s),
         toml::Value::Integer(n) => json!(n),
@@ -146,7 +146,7 @@ fn units(m: sioul_core::money::Money) -> f64 {
 /// facts beside them; masked as every answer goes out, so that a record
 /// given back changes nothing.
 fn record(o: &Opened, kind: &str, at: usize, bank: &sioul_core::bank::Bank) -> Map<String, Value> {
-    let list = KINDS.iter().find(|(k, _, _)| *k == kind).map_or("", |(_, list, _)| list);
+    let list = KINDS.iter().find(|(k, _, _)| *k == kind).map_or("", |(_, list, _)| *list);
     let tables = o.tables(list);
     let written = tables.get(at).cloned().unwrap_or_default();
     let mut out = Map::new();
@@ -297,14 +297,17 @@ fn write(s: &Session, o: &Opened, kind: &str, key: &str, merged: &Map<String, Va
             if !matches!(period.as_str(), "month" | "year") {
                 return Err("“period” is month or year.".into());
             }
-            let person = changed.get("person").map(|v| v.as_str().unwrap_or_default().trim().to_string());
-            if let Some(person) = person.as_deref().filter(|p| !p.is_empty()) {
+            // Whom it is for, by id (an address given, its id): a person open to agents, or the person.
+            let person = changed.get("person").map(|v| {
+                let text = v.as_str().unwrap_or_default().trim();
+                text.strip_prefix("sioul:person/").unwrap_or(text).to_string()
+            });
+            if let Some(id) = person.as_deref().filter(|p| !p.is_empty() && *p != sioul_core::persons::ME) {
                 let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
-                let id = person.strip_prefix("sioul:person/").unwrap_or(person);
                 match persons.get(id) {
-                    Some(p) if p.agents || id == sioul_core::persons::ME => {}
+                    Some(p) if p.agents => {}
                     Some(_) => return Err(access::kept("This person")),
-                    None => return Err(format!("No person “{}”: persons gives those open to agents.", one_line(person))),
+                    None => return Err(format!("No person “{}”: persons gives those open to agents.", one_line(id))),
                 }
             }
             let links = texts_at(merged, "links")?;
@@ -524,7 +527,8 @@ pub(super) fn schema() -> Value {
             let about: String = table::described(&field).chars().take(200).collect();
             let entry = properties.entry(field.name.clone()).or_insert_with(|| json!({ "description": "" }));
             let said = entry["description"].as_str().unwrap_or_default().to_string();
-            entry["description"] = json!(if said.is_empty() { format!("({words}) {about}") } else { format!("{said} ({words}) {about}") });
+            let words = if said.is_empty() { format!("({words}) {about}") } else { format!("{said} ({words}) {about}") };
+            entry["description"] = json!(words);
         }
     }
     json!({

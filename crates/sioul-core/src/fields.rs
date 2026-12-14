@@ -655,6 +655,118 @@ mod tests {
         }
     }
 
+    /// Money's records, clients and rules (step 6 of the plan of 12 December 2026).
+    const STEP_6: [&str; 7] = ["budget", "recurring", "reserve", "money-account", "invoice", "client", "rule"];
+
+    /// Each step-6 record's table holds every field of its structs once; no
+    /// rule names a field gone; each field read only or internal says why;
+    /// none is still a known gap.
+    #[test]
+    fn every_field_of_the_money_records_has_its_place() {
+        for kind in STEP_6.iter().chain(&["movement", "setting"]) {
+            let table = table(kind).unwrap_or_else(|| panic!("{kind}: a table"));
+            let names: Vec<&str> = table.iter().map(|f| f.name.as_str()).collect();
+            let mut unique = names.clone();
+            unique.sort_unstable();
+            unique.dedup();
+            assert_eq!(unique.len(), names.len(), "{kind}: a field twice");
+            assert!(stale_rules(kind).is_empty(), "{kind}: rules for fields gone: {:?}", stale_rules(kind));
+            for field in &table {
+                assert!(field.access == ReadWrite || !field.reason.is_empty(), "{kind}: {} is {:?} with no reason", field.name, field.access);
+                assert!(!field.about.is_empty(), "{kind}: {} says nothing of what it holds", field.name);
+            }
+            assert!(!KNOWN_GAPS.iter().any(|(gap, _)| gap == kind), "{kind}: tabled, no longer a known gap");
+        }
+        for kind in STEP_6 {
+            assert!(!form_fields(kind).is_empty() && !read_fields(kind).is_empty(), "{kind}: the build's catalogue has its structs");
+            let names = readable(kind);
+            for form in form_fields(kind) {
+                assert!(table(kind).unwrap().iter().any(|f| f.name == form), "{kind}: the form's {form} has no place");
+            }
+            for (read, record) in read_fields(kind) {
+                assert!(names.contains(&record) || table(kind).unwrap().iter().any(|f| f.name == record), "{kind}: the file's {read} has no place in the record");
+            }
+        }
+    }
+
+    /// The forms as serde writes them are in their tables, and what agents
+    /// never write is read only: an invoice's number and its issue, a
+    /// client's “Kept from AI agents”, a rule's switch, the person's switches
+    /// for agents among the settings.
+    #[test]
+    fn what_agents_never_write_of_money_and_settings_is_read_only() {
+        let names = |kind: &str| -> Vec<String> { table(kind).unwrap_or_default().into_iter().map(|f| f.name).collect() };
+        let preset = crate::budget::PresetEdit { budget: "home".into(), label: "Rent".into(), amount: -650.0, every: "month".into(), day: 5, low: Some(600.0), links: vec!["sioul:project/home".into()], ..Default::default() };
+        for key in serde_json::to_value(&preset).unwrap().as_object().unwrap().keys() {
+            assert!(names("recurring").contains(key), "recurring: {key}");
+        }
+        let invoice = crate::invoice::Invoice { number: "2030-001".into(), health: true, period_default: true, contact: "c-1".into(), deposit_of: "d-1".into(), set_aside: vec!["s".into()], ..Default::default() };
+        for key in serde_json::to_value(&invoice).unwrap().as_object().unwrap().keys() {
+            assert!(names("invoice").contains(key), "invoice: {key}");
+        }
+        for read_only in ["number", "date", "series", "totals", "issuer", "client", "health", "file"] {
+            assert!(!writable("invoice").contains(&read_only.to_string()), "invoice: {read_only} is never an agent's to write");
+        }
+        for written in ["lines", "client_ref", "terms", "notes", "deposits", "payments", "sent"] {
+            assert!(writable("invoice").contains(&written.to_string()), "invoice: {written}");
+        }
+        assert!(!writable("client").contains(&"kept_from_agents".to_string()) && readable("client").contains(&"kept_from_agents".to_string()));
+        assert!(!readable("client").contains(&"generation".to_string()), "the store's handle: internal");
+        assert!(!writable("rule").contains(&"on".to_string()), "a rule's switch: the person's until step 9 opens it");
+        for kind in ["budget", "recurring", "reserve", "money-account", "movement"] {
+            assert!(!writable(kind).is_empty(), "{kind}");
+        }
+        assert!(!writable("budget").contains(&"id".to_string()) && writable("budget").contains(&"since".to_string()) && writable("budget").contains(&"links".to_string()));
+        assert!(writable("money-account").contains(&"exports".to_string()) && writable("reserve").contains(&"links".to_string()));
+        // The settings: every key of the catalogue, the person's switches read only.
+        let settings = table("setting").unwrap();
+        assert!(settings.len() > 100, "every key of config.toml: {}", settings.len());
+        for field in &settings {
+            let switch = is_access_switch(&field.name);
+            assert_eq!(field.access == ReadOnly, switch, "{}: read only exactly when it is one of the person's switches for agents", field.name);
+        }
+        for switch in ["mcp.texts", "mcp.outside_projects", "mcp.spam", "mcp.work_accounts"] {
+            assert!(settings.iter().any(|f| f.name == switch && f.access == ReadOnly), "{switch}");
+        }
+        for key in ["reading.size", "language", "invoice.terms_days", "dnd.code_fetch"] {
+            assert!(settings.iter().any(|f| f.name == key && f.access == ReadWrite), "{key}");
+        }
+        assert!(is_access_switch("clients.protect.agents_files") && !is_access_switch("clients.protect.rules_files") && holds_access_switch("clients.protect") && holds_access_switch("clients") && !holds_access_switch("reading"));
+        assert!(is_access_switch("mcp") && is_access_switch("mcp.texts") && !is_access_switch("mcpx"));
+    }
+
+    /// The developers' note lists each field of each step-6 table with its access, and the person's switches for agents.
+    #[test]
+    fn the_developers_note_lists_every_money_field() {
+        let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
+        let headings = [
+            ("budget", "#### A budget's fields"),
+            ("recurring", "#### A recurring payment's fields"),
+            ("reserve", "#### A reserve's fields"),
+            ("money-account", "#### A bank account's fields"),
+            ("movement", "#### A movement's fields"),
+            ("invoice", "#### An invoice's fields"),
+            ("client", "#### A client's fields"),
+            ("rule", "#### A rule's fields"),
+        ];
+        for (kind, heading) in headings {
+            let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
+            for field in table(kind).unwrap() {
+                let access = match field.access {
+                    ReadWrite => "read and written",
+                    ReadOnly => "read only",
+                    Internal => "internal",
+                };
+                let row = format!("| `{}` | {access} |", field.name);
+                assert!(section.contains(&row), "docs/mcp.md, “{heading}”: no row “{row}”");
+            }
+        }
+        let settings = note.split("#### The settings' fields").nth(1).expect("docs/mcp.md has no “#### The settings' fields”").split("\n#").next().unwrap_or_default();
+        for switch in ACCESS_SWITCHES {
+            assert!(settings.contains(&format!("`{switch}`")), "docs/mcp.md, “The settings' fields”: the switch {switch}");
+        }
+    }
+
     #[test]
     fn a_patch_merges_as_json_merge_patch() {
         let base = serde_json::json!({ "title": "A", "margins": { "before": 5, "after": 10 }, "billable": true, "tags": ["x"] });
