@@ -4643,6 +4643,20 @@ task-assigned-add = someone
 task-assigned-remove = Take { $name } off this task
 task-filter-assignee = Assigned to
 task-filter-assignee-any = Anyone
+# Said once above the full task views while tasks assigned to others alone are left out of them (docs/tasks.md, "Assigned to"): $people is 1 when one person is named ($name), 2 for several.
+task-others-left = { $people ->
+        [one] { $n ->
+            [one] One task given to { $name } is not in your plan.
+           *[other] { $Count } tasks given to { $name } are not in your plan.
+        }
+       *[other] { $n ->
+            [one] One task given to others is not in your plan.
+           *[other] { $Count } tasks given to others are not in your plan.
+        }
+    }
+task-others-show = Show them
+task-others-shown = Tasks given to others. They are not in your plan.
+task-others-back = Back to your tasks
 note-folder-new = New folder
 note-folder-new-inside = New folder inside…
 note-new-here = New note here…

@@ -93,6 +93,24 @@ pub struct Filter {
     /// hand): their tasks are in no view, the plan whole as ever.
     #[serde(skip)]
     pub lists_off: std::collections::BTreeSet<String>,
+    /// The tasks assigned to others alone (`Task::for_others`) shown or not:
+    /// the page's own choice while it shows, never kept (`Others`).
+    #[serde(skip)]
+    pub others: Others,
+}
+
+/// Which tasks assigned to others alone (`Task::for_others`) a view shows
+/// (docs/tasks.md, "Assigned to"). They are never in the plan, whatever is shown.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Others {
+    /// Yours: theirs only while the person filter names one of them (the pages' default).
+    #[default]
+    Left,
+    /// Theirs alone: « Confiées à d'autres », asked on the page.
+    Only,
+    /// Every task: what agents' `list` reads.
+    Too,
 }
 
 impl Filter {
@@ -103,6 +121,12 @@ impl Filter {
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project))
             && !self.lists_off.contains(&task.list_id)
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
+            && match self.others {
+                // Named by the person filter: shown as it asks (it matched above).
+                Others::Left => !task.for_others || !self.assignee.is_empty(),
+                Others::Only => task.for_others,
+                Others::Too => true,
+            }
     }
 
     /// The line a task made on the page says while the hours would hide it; "" otherwise.
@@ -112,7 +136,7 @@ impl Filter {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty()
+        self.kind.is_empty() && self.category.is_empty() && self.assignee.is_empty() && self.project.is_empty() && self.quiet.is_none() && self.lists_off.is_empty() && self.others != Others::Only
     }
 
     /// Drops the kept choices that no longer match anything: a category no
@@ -172,6 +196,75 @@ pub fn assignees_of(tasks: &[Task]) -> Vec<(String, String)> {
     let mut out: Vec<(String, usize, String)> = counted.into_iter().map(|(id, (n, name))| (id, n, name)).collect();
     out.sort_by(|a, b| b.1.cmp(&a.1).then(a.2.to_lowercase().cmp(&b.2.to_lowercase())));
     out.into_iter().map(|(id, _, name)| (id, name)).collect()
+}
+
+/// The tasks in the order the views list them: the plan's, then the open
+/// tasks assigned to others alone, which the plan never takes
+/// (`Task::for_others`), the oldest first; each once.
+fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    let mut ordered: Vec<&Task> = cx.plan.order.iter().filter_map(|u| cx.task(u)).filter(|t| seen.insert(t.uid.as_str())).collect();
+    let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.for_others && t.status.is_open()).collect();
+    theirs.sort_by(|a, b| (a.created, &a.title).cmp(&(b.created, &b.title)));
+    ordered.extend(theirs.into_iter().filter(|t| seen.insert(t.uid.as_str())));
+    ordered
+}
+
+/// The people a task is assigned to, or those of its nearest bigger task
+/// that names some (`tasks::mark_given`): none when nobody is named.
+fn people_of<'t>(tasks: &'t [Task], task: &'t Task) -> &'t [crate::tasks::Assignee] {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut at = Some(task);
+    while let Some(t) = at {
+        if !t.assigned_to.is_empty() {
+            return &t.assigned_to;
+        }
+        if !seen.insert(t.uid.as_str()) {
+            break;
+        }
+        at = t.parent().and_then(|p| tasks.iter().find(|x| x.uid == p));
+    }
+    &[]
+}
+
+/// The open tasks assigned to others alone that your views leave out
+/// (`Others::Left`), in the lists shown (`lists_off` aside): how many, whom
+/// they are given to (each once, the most given first, as `name_of` names
+/// them), and the line the Tasks page says once above its views.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct LeftToOthers {
+    pub count: usize,
+    pub people: Vec<String>,
+    /// "20 tasks given to Alex are not in your plan."; "" when none.
+    pub line: String,
+}
+
+pub fn left_to_others(tasks: &[Task], lists_off: &std::collections::BTreeSet<String>, tr: &Translator, name_of: impl Fn(&crate::tasks::Assignee) -> String) -> LeftToOthers {
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    let theirs: Vec<&Task> = tasks.iter().filter(|t| t.for_others && t.status.is_open() && !lists_off.contains(&t.list_id) && seen.insert(t.uid.as_str())).collect();
+    if theirs.is_empty() {
+        return LeftToOthers::default();
+    }
+    let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for task in &theirs {
+        for who in people_of(tasks, task) {
+            let id = assignee_id(who);
+            if id.is_empty() {
+                continue;
+            }
+            let name = name_of(who);
+            let name = if name.trim().is_empty() { id.clone() } else { name.trim().to_string() };
+            counted.entry(id).or_insert((0, name)).0 += 1;
+        }
+    }
+    let mut people: Vec<(usize, String)> = counted.into_values().collect();
+    people.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+    let people: Vec<String> = people.into_iter().map(|(_, name)| name).collect();
+    let mut args = tr.counted(theirs.len());
+    // One person named; several, or none known, "others".
+    args.set("people", if people.len() == 1 { 1usize } else { 2usize });
+    args.set("name", people.first().cloned().unwrap_or_default());
+    LeftToOthers { count: theirs.len(), line: tr.text("task-others-left", Some(&args)), people }
 }
 
 /// Whether offices are open now, for tasks that need one.
@@ -841,7 +934,7 @@ pub fn board(cx: &Context, project: Option<&str>, folded: Fold) -> BoardView {
         }
         found
     };
-    let ordered: Vec<&Task> = cx.plan.order.iter().filter_map(|u| cx.task(u)).filter(acted_on).collect();
+    let ordered: Vec<&Task> = in_order(cx).into_iter().filter(acted_on).collect();
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     let mut done: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)).filter(acted_on).filter(|t| shut(t).is_none()).collect();
     done.sort_by_key(|t| std::cmp::Reverse(t.completed));
@@ -922,7 +1015,8 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     // needs no card, the appointment deleted since (review of 4d7bab4, later 8).
     let shown = |t: &Task| (t.status.is_open() || (done && t.status == Status::Completed && t.completed.is_some_and(|c| c >= fortnight)) || (done && set_aside(t))) && matches(t) && cx.filter.wants(t);
     // Open tasks in the plan's order, then done and set aside ones, newest first.
-    let mut ordered: Vec<&Task> = cx.plan.order.iter().filter_map(|u| cx.task(u)).collect();
+    // Theirs after the plan's (`in_order`): shown when the filter asks for them.
+    let mut ordered: Vec<&Task> = in_order(cx);
     let mut finished: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::Completed || set_aside(t)).collect();
     finished.sort_by_key(|t| std::cmp::Reverse(if t.status == Status::Completed { t.completed.unwrap_or(0) } else { t.set_aside_end }));
     ordered.extend(finished);
@@ -1422,6 +1516,80 @@ mod tests {
         assert!(!by("alex@example.org").is_empty());
         let done = Task { status: crate::tasks::Status::Completed, assigned_to: vec![Assignee { name: "Old".into(), address: "old@example.org".into(), contact: String::new() }], ..task("done", "Done") };
         assert_eq!(assignees_of(&[both.clone(), only_alex.clone(), nobody.clone(), done]), vec![("alex@example.org".to_string(), "Alex".to_string()), ("urn:uuid:sam-2".to_string(), "Sam".to_string())]);
+    }
+
+    /// Regression (14 December 2026): tasks assigned to the other person
+    /// alone filled the owner's views. They leave the default views now; the
+    /// person filter naming one of them shows them; « Confiées à d'autres »
+    /// shows them alone; agents' list reads every task. The list and the
+    /// board find them though the plan never takes them; a step of yours
+    /// under one of theirs shows, theirs not. The line says how many, to whom.
+    #[test]
+    fn tasks_assigned_to_others_alone_leave_your_views_until_asked() {
+        use crate::tasks::Assignee;
+        let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+        let sam = Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() };
+        let me = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
+        let theirs = |t: Task, who: &Assignee| Task { for_others: true, assigned_to: vec![who.clone()], ..t };
+        let mut my_step = task("my-step", "Read the draft");
+        my_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
+        my_step.assigned_to = vec![me.clone()];
+        let mut their_step = task("their-step", "Print the flyers");
+        their_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
+        their_step.for_others = true;
+        let tasks = vec![
+            theirs(task("offer", "Publish the offer"), &alex),
+            theirs(task("photos", "Sort the photos"), &alex),
+            Task { assigned_to: vec![alex.clone(), me.clone()], ..task("together", "Plan the stand") },
+            task("mine", "Answer the bank"),
+            theirs(task("their-big", "The fair"), &alex),
+            my_step,
+            their_step,
+            theirs(task("sams", "Call the printer"), &sam),
+        ];
+        let today: Date = "2026-10-05".parse().unwrap();
+        let plan = plan(&tasks, today, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let rows = |filter: &Filter| {
+            let cx = Context { filter, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let listed: Vec<String> = list(&cx, "project", false, "", Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| r.uid.clone())).collect();
+            let mut boarded: Vec<String> = board(&cx, None, Fold::Open).columns.iter().flat_map(|c| c.cards.iter().map(|r| r.uid.clone())).collect();
+            boarded.sort();
+            (listed.into_iter().collect::<BTreeSet<String>>(), boarded)
+        };
+        let set = |uids: &[&str]| uids.iter().map(|u| u.to_string()).collect::<BTreeSet<String>>();
+        // Yours: what names you, both of you, or nobody; your step under their task.
+        let (listed, boarded) = rows(&Filter::default());
+        assert_eq!(listed, set(&["together", "mine", "my-step"]));
+        assert_eq!(boarded, ["mine", "my-step", "together"]);
+        // Filtered by one of them: every task naming them, theirs alone too.
+        let (listed, _) = rows(&Filter { assignee: "alex@example.org".into(), ..Filter::default() });
+        assert_eq!(listed, set(&["offer", "photos", "together", "their-big"]));
+        // « Confiées à d'autres »: theirs alone, the board too; narrowed by the person filter.
+        let (listed, boarded) = rows(&Filter { others: Others::Only, ..Filter::default() });
+        assert_eq!(listed, set(&["offer", "photos", "their-big", "their-step", "sams"]));
+        assert_eq!(boarded, ["offer", "photos", "sams", "their-step"], "a bigger task with an open step stands for its steps");
+        let (listed, _) = rows(&Filter { others: Others::Only, assignee: "sam@example.org".into(), ..Filter::default() });
+        assert_eq!(listed, set(&["sams"]));
+        // Agents' list: every task.
+        let (listed, _) = rows(&Filter { others: Others::Too, ..Filter::default() });
+        assert_eq!(listed.len(), tasks.len());
+        assert!(Filter::default().is_empty() && !Filter { others: Others::Only, ..Filter::default() }.is_empty());
+        // The line: how many, to whom; a step naming nobody counts its bigger task's people.
+        let left = left_to_others(&tasks, &BTreeSet::new(), &tr, |a| a.name.clone());
+        assert_eq!((left.count, left.people.clone()), (5, vec!["Alex".to_string(), "Sam".to_string()]));
+        assert_eq!(left.line, "Five tasks given to others are not in your plan.");
+        let alexs: Vec<Task> = tasks.iter().filter(|t| t.uid != "sams").cloned().collect();
+        let one = left_to_others(&alexs, &BTreeSet::new(), &tr, |a| a.name.clone());
+        assert_eq!(one.line, "Four tasks given to Alex are not in your plan.");
+        let fr = left_to_others(&alexs, &BTreeSet::new(), &Translator::new("fr"), |a| a.name.clone());
+        assert_eq!(fr.line, "Quatre tâches confiées à Alex ne sont pas dans votre plan.");
+        let single = left_to_others(&alexs[..1], &BTreeSet::new(), &tr, |a| a.name.clone());
+        assert_eq!(single.line, "One task given to Alex is not in your plan.");
+        // A list turned off: its tasks are in no view, nor in the line.
+        let off: BTreeSet<String> = [String::new()].into();
+        assert_eq!(left_to_others(&tasks, &off, &tr, |a| a.name.clone()), LeftToOthers::default(), "every test task is in the list \"\"");
+        assert_eq!(left_to_others(&[task("mine", "Mine")], &BTreeSet::new(), &tr, |a| a.name.clone()).line, "");
     }
 
     /// A kept filter on a category removed from every task (12 December 2026): dropped when
