@@ -113,13 +113,19 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
 /// nothing moves (SF3). Returns what moved, for the window's line with Undo
 /// (`backend::sort_on_server`).
 pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool, read_words: impl FnOnce() -> bool) -> Vec<sioul_core::forged::Moved> {
-    use sioul_core::forged;
     if first || new.is_empty() {
         return Vec::new();
     }
+    forged_after_fetch_with(account, new, words_travel(&crate::backend::load_config()), read_words)
+}
+
+/// `forged_after_fetch` after a fetch that was not the account's first,
+/// whether every device's words reach this one being `travel`.
+fn forged_after_fetch_with(account: &Account, new: &[PathBuf], travel: bool, read_words: impl FnOnce() -> bool) -> Vec<sioul_core::forged::Moved> {
+    use sioul_core::forged;
     let folders = sioul_sync::mailbox::folders(&account.id);
     // Only marked until the account's switch says to move it (`Account::forged_move`, off by default).
-    let Some(folder) = forged::moves_by_itself(account, &folders, words_travel(&crate::backend::load_config())) else { return Vec::new() };
+    let Some(folder) = forged::moves_by_itself(account, &folders, travel) else { return Vec::new() };
     if forged_planned(account, &folders, new).is_empty() {
         return Vec::new();
     }
@@ -1070,6 +1076,84 @@ mod tests {
         assert_eq!((quiet.on_mains, quiet.idle, quiet.metered, quiet.battery_tenths, quiet.power_saver), (Some(false), Some(false), None, None, None));
         assert_eq!(power_of(&serde_json::Value::Null), sioul_sync::power::Power::default(), "a computer: nothing said");
         assert_eq!((minutes_of(270), minutes_of(20), minutes_of(0)), ("5".to_string(), "1".to_string(), "1".to_string()));
+    }
+
+    /// Forged mail after a fetch (review of the second build, SF7): nothing
+    /// is judged nor read with the account's switch off, at its first sync,
+    /// or where the words do not travel; switched on, what borrows an
+    /// identity is planned, and moves only once every device's words were
+    /// read; unread, nothing moves; what moved before, or what you said
+    /// genuine on another device, is never planned, the words not even
+    /// asked. No keyring in tests: the move itself stops there, noting
+    /// nothing and writing no word. Undo of a move not come here yet says so.
+    #[test]
+    fn forged_mail_after_a_fetch_moves_only_as_the_account_says() {
+        sioul_core::config::stand_ins_only();
+        let id = format!("forged-fetch-{}", std::process::id());
+        let root = sioul_core::config::data_dir().join(&id);
+        let _ = std::fs::remove_dir_all(&root);
+        let config_file = std::env::temp_dir().join(format!("sioul-{id}.toml"));
+        std::fs::write(
+            &config_file,
+            format!(
+                "[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\nforged_folder = \"INBOX.Usurpations\"\n\n[words]\nlanguages = [\"fr\"]\ncountries = []\n\n[words.brands.brands]\nadd = {{ Exemple = [\"exemple.example\"] }}\n",
+                root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config_file.clone()));
+        std::fs::create_dir_all(sioul_core::folders::saved_path(&id).parent().unwrap()).unwrap();
+        std::fs::write(sioul_core::folders::saved_path(&id), "[[folder]]\nname = \"INBOX\"\ndisplay = \"INBOX\"\nrole = \"inbox\"\nlocal = \"\"\n\n[[folder]]\nname = \"INBOX.Usurpations\"\ndisplay = \"Usurpations\"\nrole = \"forged\"\nlocal = \".Usurpations\"\n").unwrap();
+        let store = |uid: u32, id: &str| -> PathBuf {
+            let new = root.join("new");
+            std::fs::create_dir_all(&new).unwrap();
+            let file = new.join(format!("1791360000.U1-{uid}.sioul"));
+            std::fs::write(&file, format!("From: service client <client@web.example>\r\nMessage-ID: <{id}>\r\nSubject: [SAS-EXEMPLE] Votre domaine expire\r\n\r\nRenouvelez votre abonnement.\r\n")).unwrap();
+            file
+        };
+        let (fake, moved_before, said_genuine) = (store(1, "fake@web.example"), store(2, "moved-before@web.example"), store(3, "said-genuine@web.example"));
+        let mut account = crate::backend::load_config().account(&id).cloned().unwrap();
+        let asked = std::cell::Cell::new(0);
+        let words = |read: bool| {
+            let asked = &asked;
+            move || {
+                asked.set(asked.get() + 1);
+                read
+            }
+        };
+        let folders = sioul_sync::mailbox::folders(&id);
+        assert!(forged_after_fetch_with(&account, std::slice::from_ref(&fake), true, words(true)).is_empty(), "switched off");
+        account.forged_move = true;
+        assert!(forged_after_fetch(&account, std::slice::from_ref(&fake), true, words(true)).is_empty(), "the first sync");
+        assert!(forged_after_fetch_with(&account, std::slice::from_ref(&fake), false, words(true)).is_empty(), "the words do not travel here");
+        assert_eq!(asked.get(), 0, "nothing asked of the other devices");
+        assert_eq!(forged_planned(&account, &folders, std::slice::from_ref(&fake)).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![fake.clone()]);
+        assert!(forged_after_fetch_with(&account, std::slice::from_ref(&fake), true, words(false)).is_empty(), "the words unread: nothing moves");
+        assert!(forged_after_fetch_with(&account, std::slice::from_ref(&fake), true, words(true)).is_empty(), "no keyring: it stops before the server");
+        assert_eq!(asked.get(), 2);
+        let state = sioul_core::spam::labels::state();
+        assert!(!sioul_core::spam::labels::read_forged_moves_in(&state).iter().any(|m| m.account == id), "nothing noted");
+        // Moved before on another device, or said genuine there: never planned, the words not asked.
+        let device = format!("forged-fetch-{}", std::process::id());
+        let moves_log = sioul_core::spam::labels::own_moved_log(&state, &device);
+        sioul_core::spam::labels::append_to(&moves_log, &sioul_core::spam::labels::ForgedMove { at: 1, account: id.clone(), folder: "INBOX".into(), message_id: Some("moved-before@web.example".into()), forged: "INBOX.Usurpations".into() }).unwrap();
+        let labels_log = sioul_core::spam::labels::own_log(&state, &device);
+        let genuine = sioul_core::spam::labels::Entry { at: 2, account: id.clone(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("said-genuine@web.example".into()), label: sioul_core::spam::labels::Label::Ham, source: sioul_core::spam::labels::Source::Genuine };
+        sioul_core::spam::labels::append_to(&labels_log, &genuine).unwrap();
+        sioul_core::spam::labels::look_again();
+        assert!(forged_after_fetch_with(&account, &[moved_before.clone(), said_genuine.clone()], true, words(true)).is_empty());
+        assert_eq!(asked.get(), 2, "nothing to move: nothing asked");
+        assert!(!sioul_core::spam::labels::read_all_in(&state).iter().any(|e| e.account == id && e.source != sioul_core::spam::labels::Source::Genuine), "no word written");
+        // Undo of a move whose copy has not come here yet: said, nothing forgotten.
+        let gone = sioul_core::forged::Moved { at: 1, account: id.clone(), from: "INBOX".into(), message_id: Some("gone@web.example".into()), file: root.join(".Usurpations").join("cur").join("9.eml"), scan: false };
+        assert_eq!(forged_back(&account, &[gone]), tr().text("forged-undo-not-here", None));
+        let _ = std::fs::remove_file(&moves_log);
+        let _ = std::fs::remove_file(&labels_log);
+        sioul_core::spam::labels::look_again();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_file(&config_file);
+        let _ = std::fs::remove_file(sioul_core::folders::saved_path(&id));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// After a fetch, what goes into the Junk folder and what is flagged

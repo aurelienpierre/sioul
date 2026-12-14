@@ -165,32 +165,16 @@ fn folder(s: &Session, id: &str, chosen: Option<&str>, create: Option<&str>) -> 
     let account = mail_account(s, id)?;
     let listed = mailbox::folders(&account.id);
     let name = match (chosen, create) {
-        (Some(chosen), _) => {
-            let found = forged::named(&listed, chosen).ok_or_else(|| s.say("forged-folder-missing", &[("folder", crate::one_line(chosen))]))?;
-            if let Some(why) = forged::refused(&listed, &found.name) {
-                return Err(s.say(why, &[("folder", crate::one_line(chosen))]));
-            }
-            found.name.clone()
-        }
-        (None, Some(typed)) => {
-            let typed = typed.trim();
-            if typed.is_empty() {
-                return Err(s.tr.text("forged-folder-typed-empty", None));
-            }
-            if let Some(there) = forged::named(&listed, typed) {
-                // Already there: chosen, as long as it has no other purpose.
-                if let Some(why) = forged::refused(&listed, &there.name) {
-                    return Err(s.say(why, &[("folder", crate::one_line(typed))]));
+        (Some(typed), _) | (None, Some(typed)) => {
+            // As the window chooses it (`forged::choose`): nothing made only to be refused.
+            match forged::choose(&listed, typed, create.is_some()) {
+                Ok(forged::Choice::Use(name)) => name,
+                Ok(forged::Choice::Make(on_server)) => {
+                    let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
+                    mailbox::create_folder(account, &password, &on_server).map_err(|e| e.sentence(&s.tr, &account.id))?;
+                    on_server
                 }
-                there.name.clone()
-            } else {
-                if let Some(why) = forged::refused_name(typed) {
-                    return Err(s.say(why, &[("folder", crate::one_line(typed))]));
-                }
-                let on_server = forged::server_name(&listed, typed);
-                let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
-                mailbox::create_folder(account, &password, &on_server).map_err(|e| e.sentence(&s.tr, &account.id))?;
-                on_server
+                Err(why) => return Err(s.say(why, &[("folder", crate::one_line(typed))])),
             }
         }
         (None, None) => {
@@ -273,9 +257,15 @@ fn genuine(s: &Session, file: &Path) -> Result<(), String> {
     if let Some((brand, domain)) = claimed.as_ref().filter(|(brand, domain)| forged::vouches(brand, domain, trust, &shared)) {
         forged::vouch_for(&s.config_path, &s.config, brand, domain).map_err(|e| if e.starts_with("forged-") { s.tr.text(&e, None) } else { e })?;
     }
-    // Your word, on every device (the label log), and back into the inbox from the folder for forged mail.
-    let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
-    mailbox::act(account, &password, file, &Action::Genuine).map_err(|e| e.sentence(&s.tr, &account.id))?;
+    // Your word, on every device (the label log), and back into the inbox from the folder for forged mail;
+    // anywhere else nothing moves, and no server nor keyring is asked (`mailbox::label`).
+    let in_folder = mailbox::folder_of(account, file).is_some_and(|f| f.role == sioul_core::folders::Role::Forged);
+    if in_folder {
+        let password = secret::password(account).map_err(|e| e.sentence(&s.tr, &account.id))?;
+        mailbox::act(account, &password, file, &Action::Genuine).map_err(|e| e.sentence(&s.tr, &account.id))?;
+    } else {
+        mailbox::label(account, file, sioul_core::spam::labels::Source::Genuine).map_err(|e| e.sentence(&s.tr, &account.id))?;
+    }
     let moves = Moves { path: Moves::default_path() };
     moves.forget(&[file.to_path_buf()]).map_err(|e| format!("{}: {e}", moves.path.display()))?;
     let said = match claimed {

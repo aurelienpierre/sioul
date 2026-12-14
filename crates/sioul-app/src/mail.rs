@@ -1191,18 +1191,10 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
         let Some(account) = config.account(&id).filter(|a| a.syncs()).cloned() else { return };
         let listed = mailbox::folders(&account.id);
         let typed = name.trim().to_string();
-        if typed.is_empty() {
-            set_status(&qt, tr().text("forged-folder-typed-empty", None));
-            return;
-        }
-        let chosen = match sioul_core::forged::named(&listed, &typed) {
-            Some(there) => there.name.clone(),
-            None if create => {
-                if let Some(why) = sioul_core::forged::refused_name(&typed) {
-                    set_status(&qt, say(why, &[("folder", typed.clone())]));
-                    return;
-                }
-                let on_server = sioul_core::forged::server_name(&listed, &typed);
+        // As the command line chooses it (`forged::choose`): nothing made only to be refused.
+        let chosen = match sioul_core::forged::choose(&listed, &typed, create) {
+            Ok(sioul_core::forged::Choice::Use(name)) => name,
+            Ok(sioul_core::forged::Choice::Make(on_server)) => {
                 let made = secret::password(&account).and_then(|password| mailbox::create_folder(&account, &password, &on_server));
                 if let Err(e) = made {
                     set_status(&qt, e.sentence(tr(), &account.id));
@@ -1210,8 +1202,8 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
                 }
                 on_server
             }
-            None => {
-                set_status(&qt, say("forged-folder-missing", &[("folder", typed.clone())]));
+            Err(why) => {
+                set_status(&qt, say(why, &[("folder", typed.clone())]));
                 return;
             }
         };
@@ -2851,6 +2843,48 @@ mod tests {
         forget_topic_in(&path, "tax");
         assert_eq!(kept_view(&path).topic, "", "gone: forgotten");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What "It is forged" and "It is genuine" read of a message before they
+    /// say anything (review of the second build, SF7): how far its sender is
+    /// proven, the identity it borrows, its domain; a sender whose own
+    /// domain proved it lets that domain pass on "It is genuine" and takes
+    /// it out on "It is forged"; an address anyone may write does neither.
+    #[test]
+    fn what_your_word_on_forged_mail_reads_of_its_sender() {
+        sioul_core::config::stand_ins_only();
+        let id = format!("forged-sender-{}", std::process::id());
+        let root = sioul_core::config::data_dir().join(&id);
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("new")).unwrap();
+        let config_file = std::env::temp_dir().join(format!("sioul-{id}.toml"));
+        std::fs::write(
+            &config_file,
+            format!(
+                "[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"me@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[words]\nlanguages = [\"fr\"]\ncountries = []\n\n[words.brands.brands]\nadd = {{ Exemple = [\"exemple.example\"] }}\n",
+                root.display().to_string().replace('\\', "\\\\")
+            ),
+        )
+        .unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config_file.clone()));
+        let store = |uid: u32, proof: &str| -> PathBuf {
+            let file = root.join("new").join(format!("1791360000.U1-{uid}.sioul"));
+            std::fs::write(&file, format!("Authentication-Results: mx.example.org; spf={proof} smtp.mailfrom=survey.example; dkim={proof} header.d=survey.example; dmarc={proof} header.from=survey.example\r\nFrom: service client <client@survey.example>\r\nMessage-ID: <m{uid}@survey.example>\r\nSubject: [SAS-EXEMPLE] Votre avis\r\n\r\nx\r\n")).unwrap();
+            file
+        };
+        let config = load_config();
+        let shared = sioul_core::words::Words::of(&config).brands.shared.clone();
+        let (trust, claimed, domain) = forged_sender(&config, &store(1, "pass"));
+        assert_eq!((trust, claimed.clone(), domain.as_str()), (sioul_core::trust::Trust::Verified, Some(("Exemple".to_string(), "survey.example".to_string())), "survey.example"));
+        let (brand, from) = claimed.unwrap();
+        assert!(sioul_core::forged::vouches(&brand, &from, trust, &shared) && sioul_core::forged::unvouches(&domain, trust));
+        let (trust, claimed, domain) = forged_sender(&config, &store(2, "none"));
+        assert_ne!(trust, sioul_core::trust::Trust::Verified);
+        let (brand, from) = claimed.unwrap();
+        assert!(!sioul_core::forged::vouches(&brand, &from, trust, &shared) && !sioul_core::forged::unvouches(&domain, trust), "an address anyone may write");
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_file(&config_file);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// New mail's notice on a computer (the notifications' phase 2): a click

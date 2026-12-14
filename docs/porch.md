@@ -251,7 +251,9 @@ The reader also offers **It is forged** on any message once its address's folder
 - `sioul forged scan [ACCOUNT] [--move]`: account by account, what would move (as above) and the first twenty lines (date · sender · subject · "says it is Exemple; comes from web.example" · folder). Nothing moves without `--move`, nor on an account without its folder chosen; nothing it finds is ever taken for your word.
 - `sioul forged folder ACCOUNT [--use NAME | --create NAME]`: the folder chosen, or the folders that could be, and the name offered.
 - `sioul forged undo [--all]`: the latest scan's moves (or all those kept) moved back where they were.
-- `sioul forged genuine FILE`: as **It is genuine**.
+- `sioul forged genuine FILE`: as **It is genuine**; outside the folder for forged mail, the word alone, with no server nor keyring asked.
+
+The window and the command line choose the folder alike (`forged::choose`). Tested by the real program in a home of its own (`crates/sioul-cli/tests/forged.rs`: the dry run, no folder chosen, a move that cannot happen noting nothing, `undo`, `folder`, `genuine`, a copy found again never taken for your word), and in the window's glue (`spam::tests::forged_mail_after_a_fetch_moves_only_as_the_account_says`, `mail::tests::what_your_word_on_forged_mail_reads_of_its_sender`).
 
 ### Agents
 

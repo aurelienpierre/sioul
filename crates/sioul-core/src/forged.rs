@@ -168,6 +168,32 @@ pub fn refused_name(typed: &str) -> Option<&'static str> {
     (crate::folders::role_of(typed, None) != Role::Other).then_some("forged-folder-purpose")
 }
 
+/// What choosing the folder for forged mail comes to, the window's and the
+/// command line's alike: a folder the server has, used; or one to make
+/// under its server name (`server_name`), when `create` says to make it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Choice {
+    Use(String),
+    Make(String),
+}
+
+/// The folder for forged mail, among `listed`, typed as `typed`: one there,
+/// by its server name or as you read it, unless it has another purpose
+/// (`refused`); else, with `create`, one to make under that name, unless
+/// the name would give it another purpose (`refused_name`). Otherwise why
+/// not, as a message id: nothing is made on the server only to be refused.
+pub fn choose(listed: &[Folder], typed: &str, create: bool) -> Result<Choice, &'static str> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Err("forged-folder-typed-empty");
+    }
+    match named(listed, typed) {
+        Some(there) => refused(listed, &there.name).map_or_else(|| Ok(Choice::Use(there.name.clone())), Err),
+        None if create => refused_name(typed).map_or_else(|| Ok(Choice::Make(server_name(listed, typed))), Err),
+        None => Err("forged-folder-missing"),
+    }
+}
+
 /// The folder of `listed` named `typed`, by its server name or as you read it.
 pub fn named<'a>(listed: &'a [Folder], typed: &str) -> Option<&'a Folder> {
     let typed = typed.trim();
@@ -408,9 +434,14 @@ impl Moves {
         all.into_iter().filter(|m| m.scan && Some(m.at) == latest).collect()
     }
 
-    /// Forgets the moves of `files` (undone, or said genuine).
+    /// Forgets the moves of `files` (undone, or said genuine); none of them
+    /// kept, nothing is written (a device that never moved any has no list).
     pub fn forget(&self, files: &[PathBuf]) -> std::io::Result<()> {
-        let kept: Vec<Moved> = self.all().into_iter().filter(|m| !files.contains(&m.file)).collect();
+        let all = self.all();
+        if !all.iter().any(|m| files.contains(&m.file)) {
+            return Ok(());
+        }
+        let kept: Vec<Moved> = all.into_iter().filter(|m| !files.contains(&m.file)).collect();
         let mut text = String::new();
         for one in &kept {
             text.push_str(&serde_json::to_string(one).map_err(std::io::Error::other)?);
@@ -488,6 +519,22 @@ mod tests {
         }
         assert_eq!(suggested(&crate::i18n::Translator::new("fr")), "Usurpations");
         assert_eq!(suggested(&crate::i18n::Translator::new("en")), "Forged");
+    }
+
+    /// Choosing the folder, in the window and on the command line alike
+    /// (review of the second build, SF7): one the server has, by either
+    /// name; one to make under the inbox, only when asked; never one with
+    /// another purpose, never an empty name, nothing made to be refused.
+    #[test]
+    fn the_folder_chosen_or_made() {
+        let listed = listed();
+        assert_eq!(choose(&listed, " Usurpations ", false), Ok(Choice::Use("INBOX.Usurpations".into())));
+        assert_eq!(choose(&listed, "INBOX.Club", true), Ok(Choice::Use("INBOX.Club".into())), "there already: used, not made");
+        assert_eq!(choose(&listed, "Faux", false), Err("forged-folder-missing"));
+        assert_eq!(choose(&listed, "Faux", true), Ok(Choice::Make("INBOX.Faux".into())));
+        assert_eq!(choose(&listed, "Junk", false), Err("forged-folder-purpose"), "the server's Junk");
+        assert_eq!(choose(&listed, "Spam", true), Err("forged-folder-purpose"), "a name that would be Junk");
+        assert_eq!(choose(&listed, "  ", true), Err("forged-folder-typed-empty"));
     }
 
     /// Forged mail moves by itself only when the account says so, apart from
@@ -739,6 +786,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-forged-moves-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let moves = Moves { path: dir.join("moved.jsonl") };
+        // No list yet ("It is genuine" on a device that never moved any): nothing to forget, nothing written.
+        moves.forget(&[PathBuf::from("/a")]).unwrap();
+        assert!(!dir.exists());
         let one = |at: i64, file: &str| Moved { at, account: "home".into(), from: "INBOX".into(), message_id: Some(format!("{file}@web.example")), file: PathBuf::from(file), scan: true };
         moves.note(&[one(10, "/a"), one(20, "/b")]).unwrap();
         moves.note(&[one(30, "/c")]).unwrap();
