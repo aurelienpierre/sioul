@@ -321,7 +321,7 @@ fn a_field_is_drawn_as_its_form_asks() {
     assert_eq!(draw::look_of("/F1 9 Tf 0 0 1 rg", 1), draw::Look { size: 9.0, colour: "0 0 1 rg".into(), quadding: 1 });
     assert_eq!((draw::win_ansi('é'), draw::win_ansi('€'), draw::win_ansi('œ'), draw::win_ansi('ж')), (0xe9, 0x80, 0x9c, b'?'));
     assert_eq!((draw::width(b'A'), draw::width(b'i'), draw::width(0xe9), draw::width(0xc9)), (667, 222, 556, 667));
-    // At size 10, "one two" is 31.14 points wide: two lines in 30 points, one in 40.
+    // At size 10, "one two" is 35.02 points wide: two lines in 30 points, one in 40.
     assert_eq!(draw::wrap(b"one two", 30.0, 10.0), vec![b"one".to_vec(), b"two".to_vec()]);
     assert_eq!(draw::wrap(b"one two", 40.0, 10.0), vec![b"one two".to_vec()]);
     assert_eq!(draw::wrap(b"abc\n\nd", 100.0, 10.0).len(), 3, "its own lines kept, an empty one too");
