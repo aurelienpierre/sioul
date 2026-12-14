@@ -482,13 +482,13 @@ fn a_child_s_task_says_who_takes_it() {
     assert_eq!((read["holder"]["address"].as_str(), read["holder"]["answer"].as_str(), read["holder"]["since"].is_i64()), (Some("jane@example.org"), Some("accepted"), true), "{read:?}");
     // Its lines unfolded: a holder line is longer than a line of the file.
     let unfolded = |path: &std::path::Path| sioul_core::lines::unfold(&std::fs::read_to_string(path).unwrap()).join("\n");
-    let line = unfolded(&file);
+    let line = unfolded(file.as_path());
     assert!(line.contains("X-SIOUL-TAKEN-BY;CN=Jane;PARTSTAT=ACCEPTED;SINCE=") && line.contains(":mailto:jane@example.org"), "{line}");
     // The other parent asked, the merge over the holder read; then a stranger refused, nothing written.
     let asked = call(&mut server, "update_task", json!({ "task": uid, "fields": { "holder": { "name": "Sam", "address": "sam.parent@example.net", "answer": "needs-action" } } }));
     assert_eq!(asked["isError"], false, "{asked}");
     let asked_text = std::fs::read_to_string(&file).unwrap();
-    let line = unfolded(&file);
+    let line = unfolded(file.as_path());
     assert!(line.contains("CN=Sam;PARTSTAT=NEEDS-ACTION") && line.contains("mailto:sam.parent@example.net") && !line.contains("mailto:jane@example.org"), "{line}");
     let stranger = call(&mut server, "update_task", json!({ "task": uid, "fields": { "holder": { "address": "someone@example.com" } } }));
     assert!(stranger["isError"] == true && text(&stranger).contains("the child's other parent"), "{stranger}");
@@ -514,11 +514,12 @@ fn a_child_s_task_says_who_takes_it() {
 /// does not: vCard 3.0, Apple's grouped label, another program's lines,
 /// a picture, office hours of Sioul's own, its stamp.
 fn sample_card(uid: &str) -> String {
+    let uid_line = format!("UID:{uid}");
     [
         "BEGIN:VCARD",
         "VERSION:3.0",
         "PRODID:-//Example//Phone 1.0//EN",
-        &format!("UID:{uid}"),
+        uid_line.as_str(),
         "FN:Zz Fields Camille",
         "N:Fields;Zz;Camille;Dr;Jr",
         "ORG:Exemple Studio",
@@ -535,7 +536,7 @@ fn sample_card(uid: &str) -> String {
         "NICKNAME:Cam",
         "X-OTHER-APP;X-PARAM=1:keep me",
         "PHOTO;ENCODING=b;TYPE=PNG:aGVsbG8=",
-        "X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-20:Mo-Fr 09:00-12:00\; PH off",
+        "X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-20:Mo-Fr 09:00-12:00\\; PH off",
         "REV:20261001T120000Z",
         "END:VCARD",
     ]
@@ -657,7 +658,7 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     assert!(made_said.line.contains("added the contact"), "{}", made_said.line);
     let path = made_said.files[0].path.clone();
     let text_before = std::fs::read_to_string(&path).unwrap();
-    for (fields, said) in [
+    for (asked, said) in [
         (json!({ "uid": "another" }), "is read only"),
         (json!({ "photo": "file:///elsewhere.png" }), "never writes a card's picture"),
         (json!({ "other_lines": ["X-NEW:1"] }), "is read only"),
@@ -668,9 +669,9 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "colour": "red" }), "takes no field “colour”"),
         (json!({ "notes": "The code is [code hidden]" }), "what Sioul hides from agents"),
     ] {
-        let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": fields }));
-        assert_eq!(refused["isError"], true, "{fields}: {refused}");
-        assert!(text(&refused).contains(said), "{fields}: {}", text(&refused));
+        let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": asked }));
+        assert_eq!(refused["isError"], true, "{asked}: {refused}");
+        assert!(text(&refused).contains(said), "{asked}: {}", text(&refused));
     }
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "nothing written");
     // Hours it gets for the first time: its open call tied to it ticked "Needs an open office", one Undo for both.
@@ -819,7 +820,7 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
     assert_eq!(Persons::load(&path).get("p-zz-other").map(|p| p.cards.clone()), Some(vec!["zeugma-ltd".to_string()]), "what the agent cannot see stays");
     // Refused, nothing written: their switches and every other read-only field, what is kept from agents, a word Sioul does not know.
     let kept_now = std::fs::read(&path).unwrap();
-    for (person, fields, said) in [
+    for (person, asked, said) in [
         ("p-zz-fields", json!({ "agents": false }), "agents never change their own access"),
         ("p-zz-fields", json!({ "agents_health": true }), "agents never change their own access"),
         ("p-zz-fields", json!({ "handed": 18 }), "is read only"),
@@ -832,9 +833,9 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
         ("p-zz-fields", json!({ "born": "someday" }), "“born” is a day"),
         ("me", json!({ "relation": "kin" }), "never changed"),
     ] {
-        let refused = call(&mut server, "update_profile", json!({ "person": format!("sioul:person/{person}"), "fields": fields }));
-        assert_eq!(refused["isError"], true, "{fields}: {refused}");
-        assert!(text(&refused).contains(said), "{fields}: {}", text(&refused));
+        let refused = call(&mut server, "update_profile", json!({ "person": format!("sioul:person/{person}"), "fields": asked }));
+        assert_eq!(refused["isError"], true, "{asked}: {refused}");
+        assert!(text(&refused).contains(said), "{asked}: {}", text(&refused));
     }
     let twice = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "born": "1972-01-01", "fields": { "born": "1973-01-01" } }));
     assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
