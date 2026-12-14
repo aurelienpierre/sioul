@@ -13778,3 +13778,33 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+letter-remark-attachment-missing = The attachment { $file } is not beside the letter any more: attach it again.
+letter-remark-attachment-unread = The attachment { $file } does not open as a PDF or a picture: it is left out.
+letter-remark-attachment-size = In { $file }, { $count ->
+        [one] page { $pages } is
+       *[other] pages { $pages } are
+    } { $size }, not { $paper }: { $count ->
+        [one] it keeps its
+       *[other] they keep their
+    } own size.
+letter-remark-attachment-pages-beyond = { $file } has { $last } pages: the pages chosen beyond them are left out.
+letter-remark-attachment-annotations = { $file } has filled fields or notes that will not print: flatten it first (print it to a PDF).
+letter-remark-attachment-tiff = { $file } is a TIFF picture, which Sioul does not print: save it as a PDF or a PNG.
+letter-paper-a4 = A4
+letter-paper-letter = US Letter
+letter-paper-legal = US Legal
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] one page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } of { $pages }
+letter-attached-resized = resized to { $paper }
+letter-attached-picture-page = Picture, one per page
+letter-attached-picture-packed = Picture, on the fewest pages
+letter-attached-turn-90 = turned a quarter right
+letter-attached-turn-180 = turned upside down
+letter-attached-turn-270 = turned a quarter left
+letter-attached-missing = Not beside the letter any more
+letter-attached-unread = Does not open as a PDF or a picture

@@ -945,10 +945,11 @@ pub fn folder_path(text: &str) -> Result<String, String> {
     Ok(parts.join("/"))
 }
 
-/// The files beside a letter's file that belong to it: its editable source
-/// and its signatures (`x.md`, `x.pdf.sig` beside `x.pdf`), each with what
-/// follows the stem (`.md`, `.pdf.sig`), so that they move and are renamed
-/// with it. Another letter's file (`x 2.pdf`, or `x.jpg` in the inbox) is not one.
+/// The files beside a letter's file that belong to it: its editable source,
+/// its signatures and its attachments (`x.md`, `x.pdf.sig`,
+/// `x.attached.form.pdf` beside `x.pdf`), each with what follows the stem
+/// (`.md`, `.pdf.sig`, `.attached.form.pdf`), so that they move and are
+/// renamed with it. Another letter's file (`x 2.pdf`, or `x.jpg` in the inbox) is not one.
 fn siblings_of(file: &Path) -> Vec<(PathBuf, String)> {
     let (Some(dir), Some(name), Some(stem)) = (file.parent(), file.file_name().map(|n| n.to_string_lossy().to_string()), file.file_stem().map(|n| n.to_string_lossy().to_string())) else { return Vec::new() };
     let Ok(entries) = crate::files::read_dir(dir) else { return Vec::new() };
@@ -957,8 +958,9 @@ fn siblings_of(file: &Path) -> Vec<(PathBuf, String)> {
         .filter_map(|e| {
             let other = e.file_name().to_string_lossy().to_string();
             let rest = other.strip_prefix(&stem)?.to_string();
-            // Its source and its signatures only: a scan of the same name in another format is another letter.
-            (other != name && (rest == ".md" || (rest.starts_with('.') && rest.ends_with(".sig"))) && crate::files::is_file(e.path())).then(|| (e.path(), rest))
+            // Its source, its signatures and its attachments only: a scan of the same name in another format is another letter.
+            let attached = rest.strip_prefix(crate::letter::attach::INFIX).is_some_and(crate::letter::attach::plain_name);
+            (other != name && (rest == ".md" || (rest.starts_with('.') && rest.ends_with(".sig")) || attached) && crate::files::is_file(e.path())).then(|| (e.path(), rest))
         })
         .collect();
     out.sort();

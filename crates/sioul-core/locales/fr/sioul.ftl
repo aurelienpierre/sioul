@@ -14232,3 +14232,33 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+letter-remark-attachment-missing = La pièce jointe { $file } n’est plus à côté de la lettre : joignez-la de nouveau.
+letter-remark-attachment-unread = La pièce jointe { $file } ne s’ouvre ni comme un PDF ni comme une image : elle est laissée de côté.
+letter-remark-attachment-size = Dans { $file }, { $count ->
+        [one] la page { $pages } est
+       *[other] les pages { $pages } sont
+    } au format { $size }, pas { $paper } : { $count ->
+        [one] elle garde sa
+       *[other] elles gardent leur
+    } propre taille.
+letter-remark-attachment-pages-beyond = { $file } a { $last } pages : les pages choisies au-delà sont laissées de côté.
+letter-remark-attachment-annotations = { $file } contient des champs remplis ou des notes qui ne s’imprimeront pas : aplatissez-le d’abord (imprimez-le en PDF).
+letter-remark-attachment-tiff = { $file } est une image TIFF, que Sioul n’imprime pas : enregistrez-la en PDF ou en PNG.
+letter-paper-a4 = A4
+letter-paper-letter = Letter US
+letter-paper-legal = Legal US
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] une page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } sur { $pages }
+letter-attached-resized = mises au format { $paper }
+letter-attached-picture-page = Image, une par page
+letter-attached-picture-packed = Image, sur le moins de pages possible
+letter-attached-turn-90 = tournée d’un quart vers la droite
+letter-attached-turn-180 = tournée tête en bas
+letter-attached-turn-270 = tournée d’un quart vers la gauche
+letter-attached-missing = N’est plus à côté de la lettre
+letter-attached-unread = Ne s’ouvre ni comme un PDF ni comme une image
