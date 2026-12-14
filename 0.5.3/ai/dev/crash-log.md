@@ -1,0 +1,60 @@
+# The crash log
+
+When Sioul stops on an error, it leaves a plain text report on the device, and the next start names it on the Porch: "Sioul stopped last time. The report is here: …", with **Copy** (the whole report, for a bug report), **Open** and a close. Nobody needs the system's event viewer, a crash collector or logcat to say what happened. The same on Linux, Windows, macOS and Android (13 December 2026, from the field reports of 0.2.0, 7–8 December).
+
+## What a report holds
+
+- Sioul's version and commit, the system and its processor.
+- When this Sioul started and when it stopped (UTC).
+- **The page** in view, by its id (`ui-mail`, main.qml's `pageNames`), and **the step** of the start or of the work: `start`, `store` (what Sioul keeps being opened), `gate` (the screen before the window), `application`, `window` (the window loading), `running`, `closing`.
+- **Qt's last messages**, twenty at most, the newest last: Qt's own words and the QML engine's errors with their file and line (`qrc:/qt/qml/com/aurelienpierre/sioul/qml/MailPage.qml:120: TypeError: …`), the graphics backend's lines among them.
+- **The error**: a Rust panic (its thread, its place in the code, its words, then where in the code it was, the panic machinery left out), Qt's fatal message, a signal on Linux, macOS and Android (SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT), Windows' unhandled exception (its code in words and the module it lay in, `Qt6Quick.dll+0x1a2b3c`) or the C runtime's abort.
+
+## What it never holds
+
+No message, address or name. Each line is cleared before it reaches the disk (`crashlog::Scrubber`):
+
+- Sioul's folders become their place and the next folder alone (`<data>/notes/…`), the home `~/…` (a hidden folder of it kept: `~/.local/…`), any other folder its first one (`/media/…`, `C:\Users\…`); the system's folders stay whole (`/usr/…`, `C:\Program Files\…`), and so do Sioul's own sources (`crates/sioul-app/src/mail.rs:120:5`) and a crate's (`<crates>/tokio-1.48.0/src/lib.rs:12:5`).
+- Mail addresses become `<address>`, links their scheme alone (`https:…`, `file:…`, `tel:…`), but Sioul's own resources (`qrc:/…`).
+- Whatever lies between quotes of any kind becomes `…` (a subject, a name, a file's name in Rust's `{:?}` or in Qt's messages), but Rust's own words in backquotes (`` `Option::unwrap()` ``, `` `None` ``).
+- Runs of six digits or more, spaces, dots and dashes between them allowed (a phone number, an account number, a date), become `<number>`; a hexadecimal address stays.
+- The account's name becomes `<user>`.
+- Each line is one line, 300 characters at most.
+
+A name written between nothing cannot be told from other words. So two kinds of lines never enter the log at all: the window's own `console.log` lines (Qt's category `qml`), which may name what a page shows, and web pages' (`js`). Rust's own lines on the error output are not kept either. What remains is code's words: Qt's, the QML engine's, Rust's.
+
+## How it works
+
+`sioul_core::crashlog` (the recorder, the clearing, the journal and the report) and `sioul_app::crash` (the window's side):
+
+1. **At the window's start**, after the hand-over to a Sioul already open (a second start leaves at once and keeps nothing), `crash::begin` takes the journal the last Sioul left, `log/running.txt` in the state folder, plain text by rule (`sealed::files::stays_plain`: `log/`):
+    - with an error in it, it becomes a report, `log/crash-<when>.txt` (when it stopped: the journal's last write), and the window names it once;
+    - without one (the system ended Sioul, a phone's app swiped away, the power went), it goes silently: no "Sioul stopped" at every start of a phone.
+        Then it keeps the five newest reports, and begins this Sioul's journal.
+2. **While Sioul runs**, the journal is written again whole at each change (a few kilobytes): the page and the step at once, Qt's messages at most every 100 ms, the error at once. Rust's panics come through a hook (`crashlog::hook_panics`, then the hook that was there), Qt's messages through a handler (`cpp/crashlog.cpp`, then the handler that was there: Qt's own, or the Windows log file's).
+3. **At a crash**, a signal's or an exception's handler (`crashlog::arm`) only appends one line, written beforehand, at the journal's end, through its descriptor or handle (`pwrite`, `WriteFile` at an offset): nothing that allocates or locks. Then the action that was there before takes over: the system's crash report, Android's tombstone, Rust's word on a stack overflow, Windows Error Reporting.
+4. **At a clean close**, the journal goes; when Sioul met an error and went on (a worker thread's panic), its report is kept too, never named.
+
+Five reports at most, 64 KB each; the journal holds twenty Qt lines, eighty error lines and sixty places in the code at most.
+
+The one process-wide state is the recorder these handlers reach: the system and Qt call them with no way to hand them anything.
+
+## Where the reports are
+
+| System | Folder |
+| --- | --- |
+| Linux | `~/.local/state/sioul/log/` (the Flatpak: `~/.var/app/com.aurelienpierre.Sioul/.local/state/sioul/log/`) |
+| Windows | `%LOCALAPPDATA%\state\sioul\log` |
+| macOS | `~/Library/Application Support/state/sioul/log/` |
+| Android | the app's own storage, `files/state/sioul/log/`: read through the Porch's card (Copy, Open), or with Settings ▸ Devices ▸ Diagnosis over USB |
+
+## Not covered
+
+- The screen before the window (`sioul-app --store-gate`, a process of its own), the phone's background step (`:steps`), the command line and the agents' server: they keep no crash log yet.
+- A hang is no crash: a window that stops answering and is ended by hand leaves a journal without an error, removed at the next start. On Windows, the log file and a dump stay the way ([the guide](https://github.com/aurelienpierre/sioul/blob/main/website/docs/guide/compatibility.md#windows-log)).
+- A crash before the hand-over, or Rust's own abort on Windows (`__fastfail`, which no handler sees: a panic is recorded before it).
+- A stack overflow on a thread with no signal stack of its own (Qt's), where no handler can run.
+
+## Tests
+
+`crashlog::scrub::tests` (each kind of personal string cleared, the line bounded), `crashlog::report::tests` (the journal read back with a handler's line, the bounds, the report's words, the backtrace from the panic's place), `crashlog::tests` (a stop named once, a stop without an error and a clean close naming nothing, five reports at most each bounded, a forced panic and an abort in a process of their own, an access violation on Windows, and a grep of every log file for the strings of a seeded profile), `crash::tests` (the card's report; Qt's handler read in the sources), `tst_crashcard.qml`.

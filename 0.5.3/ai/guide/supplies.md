@@ -1,0 +1,136 @@
+
+# Supplies
+
+## In short {#in-short}
+
+**Supplies** keeps what you use up or sell: stamps, envelopes, cards printed by hand, cat food. Each one says how many are left, counted from what came in and what your tasks used. A task can say what it will use ("1 stamp, 1 envelope, 1 card"); ticking it done takes that out of the stock, with no question, and one press changes it when a second envelope went into it. When what is left runs low, a task to resupply is made, once, in the list you choose. Nothing turns red, nothing counts what is low.
+
+## Protected by default {#what-is-protected}
+
+- Your supplies are one plain file on your device, among Sioul's own lists, and what came in and went out is a file per device beside it (until you move Sioul's lists, both are in your notes folder: [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). There is no server of Sioul's.
+- Between your devices they travel sealed through Sioul's sharing, in **Projects and money**: the folder and its server see that something changed, never what ([Sharing](sharing.md)). Each device writes only its own file of movements, so two devices never write over each other.
+- What a task plans to use and what it used are written in the task itself, so they travel with it to your calendar server: other programs keep those lines, Google Tasks does not.
+- The tasks to resupply go to the list you choose: if that list is on your calendar server, their titles ("Resupply: Stamps") are there too.
+
+## The page {#the-page}
+
+**Supplies** is among the places, after Projects.
+
+- **For now**, first: the supplies of what now is for (work in working hours, your admin in its hours, leisure the rest of the time: [Hours](hours.md)), by category, one line each: its name, how many are left once the open tasks have what they plan ("9 left"), "4 planned" when some is, and a quiet "low" or "none left". How many are kept for other times is one line under them.
+- **All supplies**, one tab away: every supply whatever the hour, with what is in stock, when it is low and its prices; the archived folded at the end.
+- **⚙**: **Tasks to resupply go to**: a task list, else where Health's errands go; **Compare prices with**: the address **Compare prices** opens; **Categories' icons and colours**: each category in use, with **Icon and colour…**. A category's icon shows before its name, at the head of its group, and its colour if you gave it one.
+- **Read a code**: a product found or made from its barcode ([Codes](#codes)).
+
+## A supply {#a-supply}
+
+A supply is a **product**, what is the same for every box of it, and its **items**, each lot or box that came in, with its own count and dates.
+
+**New supply**, then, first:
+
+- **Name**: "Stamps", "Gift cards".
+- **EAN or UPC**: the digits under its barcode, with **Read a code**, **Look it up** and **Compare prices** under it ([below](#codes)).
+- **Category**: a word of yours ("Post", "Shop"); the ones in use are offered under the field.
+- **Packaging**: "box of 10", "500 g".
+- **Unit**: nothing for a piece, "g", "m", "sheets".
+- **Low at**: under how many it is low, of what is left once planned tasks have theirs; empty, never low.
+- **What it is for**: work, your admin, leisure, as a task's; nothing ticked, it shows at every time.
+- **How many there are now**: the first count, its first item.
+
+Behind **More**: the **buying price** before VAT and with VAT and the **reselling price**, a unit, as you write them; **Usually bought by** (how many come in an order: what a task to resupply brings when it is done); the **supplier's reference**; **your own code** (SKU); a **link** (the supplier's page); a **note**; **Its tasks to resupply go to the project**; and **your own fields**: **Add a field to every supply…** gives every supply a field of yours (a line, a text, a number, an amount, a day, a choice, yes or no), as clients' records have theirs. Taken off, a field hides; what was written in it stays.
+
+A press on a supply opens its card:
+
+- **What it is**: the product's fields, each saved as you change it.
+- **In stock**: the product's total, with **Received…** (so many came in: a new item, with its expiry and batch when you know them) and **Count again…** (there are so many now). Counting again is how a number is put right, at any time; nothing ever asks you to check one. A stock under zero is shown as it is, with that word. The nearest expiry shows on the page's line: "9 left · use by 31 January".
+- **Items**: each lot or box that came in, the one that expires first at the top: how many are left in it, when it came in, its expiry, its batch. **Details** opens its day in, its expiry, its batch, its order (a number or a page), the order's mail (**Choose a mail…** among yours) and **Count** for that item alone. What a task uses is taken from the item that expires first. The used up are folded under the list.
+- **Planned**: the open tasks that will use it, each opening its task.
+- **History**: what came in and went out, newest first, each saying why and what was left after it ("Used: 1 → 11", with its task); **The whole history** shows past the last ten.
+- **Archive**: a supply with a history is never deleted; archived, it leaves the lists, and **Bring it back** returns it.
+
+  [![A supply's card at a phone's width, Cat food, chicken: In stock, 15, "15 left · use by Saturday 30 January 2027", Received… and Count again…; Items: "3 · in on Tuesday 1 September · use by Saturday 30 January 2027 · batch L0912" first, then "12 · in on Wednesday 2 December · use by Tuesday 29 June 2027 · batch L1203", each with Details; Planned; History: Received 12, Used 9, Received 12.](../assets/screens/supply-items.png){ loading=lazy }](../assets/screens/supply-items.png "Open the picture at full size")
+
+## Codes {#codes}
+
+**Read a code**, on the page or beside a supply's EAN, reads a barcode or a QR code, then waits for you:
+
+- **On a phone**: the camera opens in a card, with the **torch** when your phone has one and the **zoom**. It opens zoomed in: hold a small code 15 to 20 cm away, where it is sharp. Android asks you once whether Sioul may use the camera; refused, the card says so in one line and offers **Open an image** (a photo of the code). The camera is listed with Sioul's other permissions in Settings ▸ Devices.
+- **On a computer**: **Open an image**, drop one on the card, or paste one (Ctrl+V): a photo, or a screenshot of a supplier's page with its code.
+
+**Nothing is taken without you.** On a phone, only a code inside the frame in the middle of the view counts, so a label lying at the edge of the table is never taken; each code found there is outlined where it is. Under the view, a line says what each one is, in words: "A barcode (EAN-13): 3 760 123 456 784, a number only", "A medicine's code: use by 31 March 2028, batch AB12 (and its product number)", "A code (QRCode): a web address, example.org". Several codes: tap one, or choose with the arrows. **Use it** (Enter) fills the product's card, which then says what it filled, with **Undo**. **Use it and look it up**, for a plain barcode, also asks the public bases about it, on that press only. **Read again** goes on looking. No sound, no vibration, no flash. Why it works this way: a card that closed at its first read took whatever came first into the camera, and said nothing of what it found.
+
+What it fills:
+
+- **An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new product's form with the EAN filled. On a product without an EAN, the EAN is filled.
+- **A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: read from a product's card, it offers **Add an item with this expiry and batch**.
+- **Any other QR code**: a web address offered as the product's link, a text as its note.
+
+A code never holds a name or a price. Codes a shop prints itself (starting with 2) and books are kept as they are.
+
+  [![The card "Read a code" on a phone: the camera's view with a frame in its middle and "Hold the code inside the frame."; under it the zoom (and the torch, on a phone that has one), then Open an image and Close.](../assets/screens/supply-camera.png){ loading=lazy }](../assets/screens/supply-camera.png "Open the picture at full size")
+
+## Look it up and compare prices {#look-it-up}
+
+- **Look it up**, only when you press it: asks Open Food Facts and its sister bases (beauty, pet food, other products) for this EAN, and fills what is empty: the name, the packaging and a small picture. What you typed is never replaced. They receive the EAN alone, with your device's internet address (IP), which Open Food Facts keeps 3 years. Outside food, they know few products; when none knows it, Sioul says "No public base knows this product."
+- **Compare prices**, only when you press it: your browser opens a web search for the EAN, Google Shopping by default. **⚙** ▸ **Compare prices with** takes any other address, `{ean}` standing for the EAN.
+
+## Tasks that use supplies {#tasks-that-use-supplies}
+
+- **In the task's form**, the section **Supplies** (once you keep some): a supply and how many, a line each, **Add a supply**. That is what it plans to use: the page counts it as planned at once, so ten sales coming in with eight cards in stock make the cards "none left" when they come in, not when the eighth card goes.
+- **Ticked done**, wherever you tick it (a list, Now, its card, the focus window, an agent, the command line, your phone, another program), what it planned is taken out of the stock, with no question. The status line says it: "Done. Used 1 Stamps, 1 Envelopes, 1 Gift cards.", with **Change…** beside **How was it?**, for a second envelope or a supply nobody planned; for a task that planned nothing, **Supplies used…**.
+- **On a task done**, its card keeps the section **Supplies used**, each line changeable, **Add a supply**: put right days later if you like.
+- **Open again**, its supplies come back.
+- **A task that comes back** (every week) takes what it plans at each turn done; **Change…** puts that turn right.
+
+## When one runs low {#when-one-runs-low}
+
+When what is left of a supply is at or under its **Low at**, and no task to resupply it is open, one is made, once: "Resupply: Stamps", tagged `supplies`, for what the supply is for, in its project when it has one, in the list of **Tasks to resupply go to**. The status line says where it went. The plan lays it in the hours of its kind, as any task. Deleted, it is not made again until the next count or arrival.
+
+Ticked done here, it asks **How many came in?**, filled with **Usually bought by**. Done in another program, what it is usually bought by comes in by itself; when it says none, the supply's card asks once.
+
+## Going further {#going-further}
+
+- **By hand, if you like**: the list is a readable file, `sioul-supplies.toml`; its form is [below](#for-technical-readers).
+- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) reads what a task plans to use and what it used, where it reads the task; marking a task done there takes its supplies out as here. It has no tool of its own for supplies.
+- **On a device not updated yet**: the supplies travel only once every one of your devices has a Sioul that knows them; until then each device keeps its own. A Sioul older than items (0.1) shows each product with its right total and no items, EAN or new fields, and keeps them as they are; what it receives becomes an item of its own on the updated devices.
+
+## Why it works this way {#why-it-works-this-way}
+
+A number kept by hand goes wrong in silence, and checking it becomes one more chore. So Sioul keeps what happened (what came in, what each task used, each count) and works the number out of it: every number is explained by its history, one task set back to open gives its supplies back, and two devices that each use some never write over each other. Low is said of what is left once planned tasks have theirs, so that the warning comes when the orders come in, not when the last card is gone. And it is said as a word, never a red number to fight: the task to resupply goes into the plan, where it is done in its time.
+
+A product and its items are apart because a box bought in March and one bought in June are the same product with two expiry dates: the product holds what never changes (its EAN, its prices, when it is low), each item what came in that day. What a task uses is taken from the item that expires first, as a careful shelf would be. Your supplies kept before items each became one item, which holds their count.
+
+A code is read on your device, and fills only what it holds: a barcode is a number, so it finds the product, never its name; a GS1 code adds the dates and the batch, which belong to that item. A name comes only from a base of products, which learns what you hold and from where: so Sioul asks one only when you press **Look it up**, says what it sends, and asks the open bases first, whose data anyone may reuse. Comparing prices is a search in your browser, which you can point anywhere: no shop is wired in.
+
+No other application was compared for this page.
+
+## For technical readers {#for-technical-readers}
+
+`sioul-supplies.toml`, beside `sioul-projects.toml`:
+
+```toml
+[[supply]]
+id = "stamps"          # made once from its name; never changed
+name = "Stamps"
+category = "Post"
+area = "work"          # work, admin, leisure, joined by "+"; unsaid: every time
+unit = ""              # unsaid: a piece
+buy = "1.39"
+sell = ""
+low_at = 10            # unsaid: never low
+bought_by = 50
+project = ""
+archived = false
+ean = "4006381333931"  # 8, 12, 13 or 14 digits, its check digit right
+packaging = "Book of 12"
+buy_vat = "1.67"
+
+[[supply.item]]        # one item: what is known of it; how many it holds comes from the movements
+id = "…"
+in = "2026-12-05"
+expiry = "2027-06-30"
+batch = "L2412"
+```
+
+The file starts with `version = 2` since items.
+
+What came in and went out is in `sioul-supplies-moves/`, a file per device, each written by its own device alone; a task's supplies are lines of the task (`X-SIOUL-SUPPLY`, `X-SIOUL-SUPPLY-USED`). The rules, the files' forms and how they travel: [Supplies, for developers](../dev/supplies.md).
