@@ -316,6 +316,34 @@ fn due_words(cx: &Context, task: &Task, due: Date) -> String {
     }
 }
 
+/// The hour a task that is not negotiable is kept before, as written on it or
+/// up its chain, the nearest date asked ("08:10"); "" for a day alone.
+fn firm_hour(cx: &Context, task: &Task) -> String {
+    let mut at = Some(task);
+    // A step of itself further up (a loop the plan drops): as far as 32 tasks up.
+    for _ in 0..32 {
+        let Some(t) = at else { break };
+        if t.due_date().is_some() {
+            return t.due.get(11..16).unwrap_or_default().to_string();
+        }
+        at = t.parent().and_then(|p| cx.task(p));
+    }
+    String::new()
+}
+
+/// Now's line on what cannot wait today (`Plan::firm`): its earliest hour, and,
+/// when it took room that other steps had, that the plan moved them to later
+/// days. Never a count, never "late". Empty when nothing today is not negotiable.
+fn firm_note(cx: &Context) -> String {
+    let today: Vec<&Task> = cx.plan.firm.iter().filter(|(_, f)| f.date == cx.today).filter_map(|(uid, _)| cx.task(uid)).filter(|t| t.status.is_open() && cx.filter.wants(t)).collect();
+    if today.is_empty() {
+        return String::new();
+    }
+    let hour = today.iter().map(|t| firm_hour(cx, t)).filter(|h| !h.is_empty()).min().unwrap_or_default();
+    let first = if hour.is_empty() { cx.tr.text("task-firm-note-day", None) } else { cx.say("task-firm-note", &[("time", hour)]) };
+    if cx.plan.eased.contains(&cx.today) { format!("{first} {}", cx.tr.text("task-firm-eased", None)) } else { first }
+}
+
 /// Now as the views read it: the moment asked (`Offices::now`), else the clock.
 fn moment(cx: &Context) -> (TimeZone, i64) {
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
@@ -579,6 +607,10 @@ pub struct NowView {
     pub tied_note: String,
     /// What the day's weather changes, in a sentence; empty when clear.
     pub weather_note: String,
+    /// What cannot wait today comes first (`Plan::firm`, docs/tasks.md, "Not
+    /// negotiable"), and, when it took room, that the plan moved other steps
+    /// to later days; empty when nothing today is not negotiable.
+    pub firm_note: String,
     pub now: Option<CardView>,
     /// Why this one: short sentences.
     pub why: Vec<String>,
@@ -691,13 +723,23 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
     let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).is_some_and(|at| at > stamp + 15 * 60));
     let free: Vec<&Task> = sooner.into_iter().chain(later).collect();
-    // Fog: only small steps; if none is small, the smallest.
+    // Not negotiable and kept today (`Plan::firm`): first, in order, whatever the weather.
+    let firm_today = |t: &Task| cx.plan.firm.get(&t.uid).is_some_and(|f| f.date == cx.today);
+    // Fog: only small steps; if none is small, the smallest; what cannot wait, all the same.
     let candidates: Vec<&Task> = if weather == Weather::Fog {
+        let held: Vec<&Task> = free.iter().copied().filter(|t| firm_today(*t)).collect();
         let small: Vec<&Task> = free.iter().copied().filter(|t| cx.planned(&t.uid).is_some_and(|p| p.left <= FOG_MINUTES)).collect();
-        if small.is_empty() { free.iter().copied().min_by_key(|t| cx.planned(&t.uid).map_or(u32::MAX, |p| p.left)).into_iter().collect() } else { small }
+        if !held.is_empty() {
+            held
+        } else if small.is_empty() {
+            free.iter().copied().min_by_key(|t| cx.planned(&t.uid).map_or(u32::MAX, |p| p.left)).into_iter().collect()
+        } else {
+            small
+        }
     } else {
         free.clone()
     };
+    view.firm_note = firm_note(cx);
     view.weather_note = match weather {
         Weather::Clear => String::new(),
         Weather::Haze => cx.tr.text("task-weather-haze-note", None),
@@ -706,6 +748,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     if let Some(first) = candidates.first() {
         let planned = cx.planned(&first.uid).cloned().unwrap_or_default();
         let mut why = Vec::new();
+        let firm = firm_today(*first);
         if first.status == Status::InProcess {
             why.push(cx.tr.text("task-why-started", None));
         }
@@ -728,12 +771,17 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             why.push(cx.counted("task-why-unblocks", planned.unblocks, &[]));
         }
         // Heavy on a foggy day: only because nothing else is free.
-        if crate::capacity::level_of(first) == crate::demands::Level::Heavy && weather == Weather::Fog {
+        if crate::capacity::level_of(first) == crate::demands::Level::Heavy && weather == Weather::Fog && !firm {
             why.push(cx.tr.text("task-why-heavy-fog", None));
         }
         // A step of a composed task (§7.2): which step of what, and what it comes before; never
         // a count of what is left.
         why.splice(0..0, step_reason(cx, first, stamp, &zone));
+        // What cannot wait comes first, and says so first.
+        if firm {
+            let hour = firm_hour(cx, first);
+            why.insert(0, if hour.is_empty() { cx.tr.text("task-why-firm-day", None) } else { cx.say("task-why-firm", &[("time", hour)]) });
+        }
         if why.is_empty() {
             why.push(cx.tr.text("task-why-free", None));
         }
@@ -1775,5 +1823,48 @@ mod tests {
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &Translator::new("en"), projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440)), "a day after it");
         assert_eq!(gap_words(&cx, crate::tasks::Gap::months(2)), "two months after it");
+    }
+
+    /// Not negotiable on Now (docs/tasks.md, "Not negotiable"): on a foggy day,
+    /// what cannot wait before 8:10 comes first, heavy or not, longer than fog's
+    /// small steps, and says why; the page says once that it comes first and
+    /// that the plan moved other steps to make room; in French too. Nothing
+    /// held today: no line.
+    #[test]
+    fn what_cannot_wait_comes_first_on_now() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let step = |uid: &str, title: &str, place: i64, minutes: u32| Task {
+            relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }],
+            sort_order: Some(place),
+            estimate: minutes,
+            demands: crate::demands::Demands { cognitive: Some(8), ..crate::demands::Demands::default() },
+            ..task(uid, title)
+        };
+        let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", "Before leaving") };
+        let small = Task { estimate: 5, demands: crate::demands::Demands { cognitive: Some(2), ..crate::demands::Demands::default() }, ..task("small", "Water the plant") };
+        let tasks = vec![leave, step("dress", "Dress the children", 1, 20), step("bags", "Pack the school bags", 2, 15), small];
+        let mut fog = Settings { heavy_today: 0, today_percent: 30, ..Settings::default() };
+        fog.capacity.limit = Some([4.0; 5]);
+        let plan = plan(&tasks, today, &fog, &BTreeMap::new(), &BTreeSet::new());
+        assert!(plan.eased.contains(&today), "{:?}", plan.days);
+        let tr = Translator::new("en");
+        let everything = Filter::default();
+        let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let view = now(&cx, Weather::Fog, &BTreeSet::new());
+        assert_eq!(view.now.as_ref().map(|c| c.title.as_str()), Some("Dress the children"));
+        assert_eq!(view.why.first().map(String::as_str), Some("It cannot wait: before 08:10."));
+        assert_eq!(view.firm_note, "Before 08:10, what cannot wait comes first. To make room, the plan moved some of today's other steps to later days.");
+        assert_eq!(view.then.as_ref().map(|c| c.title.as_str()), Some("Pack the school bags"), "then its next step, in its order");
+        let fr = Translator::new("fr");
+        let cx = Context { tr: &fr, ..cx };
+        let view = now(&cx, Weather::Fog, &BTreeSet::new());
+        assert_eq!(view.why.first().map(String::as_str), Some("Elle ne peut pas attendre\u{202f}: avant 08:10."));
+        assert!(view.firm_note.starts_with("Avant 08:10, ce qui ne peut pas attendre passe en premier."), "{}", view.firm_note);
+        // The mark off: no line, and fog shows its small step.
+        let loose: Vec<Task> = tasks.iter().cloned().map(|t| Task { non_negotiable: false, ..t }).collect();
+        let plan = crate::plan::plan(&loose, today, &fog, &BTreeMap::new(), &BTreeSet::new());
+        let cx = Context { tasks: &loose, plan: &plan, tr: &tr, ..cx };
+        let view = now(&cx, Weather::Fog, &BTreeSet::new());
+        assert_eq!((view.firm_note.as_str(), view.now.as_ref().map(|c| c.title.as_str())), ("", Some("Water the plant")));
     }
 }
