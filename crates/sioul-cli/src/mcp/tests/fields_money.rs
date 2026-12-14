@@ -170,6 +170,16 @@ fn every_field_of_a_movement_is_read() {
     }
     let changed = call(&mut server, "update_movement", json!({ "movement": address, "who": "Zz guard lessons, renamed", "net": -32, "on": "2026-10-04", "note": "Moved", "paid_on": "2026-10-04", "gross": -33, "fees": [{ "kind": "processor", "amount": 1 }], "planned": false }));
     assert_eq!(changed["isError"], false, "{changed}");
+    // Its parts between two budgets open to agents, as the money page's split writes them.
+    let other = call(&mut server, "add_money_record", json!({ "kind": "budget", "fields": { "title": "Zz guard parts", "period": "month" } }));
+    let other = other["structuredContent"]["id"].as_str().unwrap_or_else(|| panic!("{other}")).to_string();
+    let split = call(&mut server, "update_movement", json!({ "movement": address, "parts": [{ "budget": "home", "amount": -20 }, { "budget": other, "amount": -12 }] }));
+    assert_eq!(split["isError"], false, "{split}");
+    let read = call(&mut server, "get_movement", json!({ "movement": address }));
+    let budgets: Vec<String> = read["structuredContent"]["budgets"].as_array().unwrap().iter().filter_map(|b| b["id"].as_str().map(str::to_string)).collect();
+    assert_eq!(budgets, ["home".to_string(), other.clone()], "{read}");
+    let kept = call(&mut server, "update_movement", json!({ "movement": address, "parts": [{ "budget": "home", "amount": -20 }, { "budget": "zeugma", "amount": -12 }] }));
+    assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{kept}");
     assert!(said_about("Zz guard lessons").put_back());
     // The home's money as it was, for the other tests.
     for (file, text) in files.iter().zip(kept) {

@@ -252,12 +252,42 @@ pub fn update_movement(s: &Session, args: &Args) -> Result<Answer, String> {
         planned: if args.has("planned") { Some(args.flag("planned")?) } else { None },
         account: args.text("account")?,
     };
+    // Its parts between budgets, as the money page's split writes them (`acts::move_to`): each budget open to agents.
+    let parts = parts_of(args)?;
+    if let Some(parts) = &parts {
+        if let Some((budget, _)) = parts.iter().find(|(b, _)| !o.open.contains(b)) {
+            return Err(if o.books.ledger.budgets.iter().any(|b| &b.id == budget) { access::kept("This budget") } else { s.tr.text("movement-no-budget", None) });
+        }
+        if change.budget.is_some() {
+            return Err("Give “budget” (one budget) or “parts” (several), not both.".into());
+        }
+    }
     let today = sioul_core::zone::now().date();
     let files = before(&o.root);
     let origin = s.say("movement-origin-agent", &[("date", today.to_string())]);
-    let act = acts::change(&o.root, &sioul_core::words::Words::of(&s.config), &s.tr, &address, &change, &origin, today)?;
+    let words = sioul_core::words::Words::of(&s.config);
+    if let Some(parts) = parts {
+        acts::move_to(&o.root, &words, &m, &movements::Place::Parts(parts))?;
+    }
+    let act = if change == acts::Change::default() { acts::Act { address: address.clone(), said: String::new() } } else { acts::change(&o.root, &words, &s.tr, &address, &change, &origin, today)? };
     say_in_window(window_line(s, "agent-movement-changed", &[("who", mask::text(&m.label))], &act.said), changed(files));
     Ok(Answer { text: act.said.clone(), data: json!({ "movement": act.address, "said": act.said }) })
+}
+
+/// The parts an agent gives a movement: [{budget, amount}], two at least, each signed as the movement.
+fn parts_of(args: &Args) -> Result<Option<Vec<(String, Money)>>, String> {
+    let Some(raw) = args.raw("parts") else { return Ok(None) };
+    let wrong = || "“parts” is a list of {budget, amount}, two at least, each amount signed as the movement.".to_string();
+    let items = raw.as_array().filter(|a| a.len() >= 2).ok_or_else(wrong)?;
+    items
+        .iter()
+        .map(|item| {
+            let budget = item["budget"].as_str().map(str::trim).filter(|b| !b.is_empty()).ok_or_else(wrong)?;
+            let amount = item["amount"].as_f64().filter(|a| a.is_finite()).ok_or_else(wrong)?;
+            Ok((budget.to_string(), Money::from_units(amount)))
+        })
+        .collect::<Result<Vec<_>, String>>()
+        .map(Some)
 }
 
 pub fn delete_movement(s: &Session, args: &Args) -> Result<Answer, String> {

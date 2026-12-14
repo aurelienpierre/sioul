@@ -1824,7 +1824,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_movement",
         title: "Change a money movement",
-        description: "Changes what is given of one money movement, as its kind allows, the rest kept: the person's own line in every field; a recurring payment's this time (its amount and day, as a line standing for it), budget and note; the bank's line in its budget, what was paid and its fees, the day paid, note and who, never its amount nor its day (the bank's facts); a mail's or a letter's in its budget and note. An invoice and a share set aside are refused, with why. It changes nothing else and moves no money. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Changes what is given of one money movement, as its kind allows, the rest kept: the person's own line in every field; a recurring payment's this time (its amount and day, as a line standing for it), budget and note; the bank's line in its budget, what was paid and its fees, the day paid, note and who, never its amount nor its day (the bank's facts); a mail's or a letter's in its budget and note; any movement split between budgets (`parts`), as the money page's split does. An invoice and a share set aside are refused, with why. It changes nothing else and moves no money. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1834,6 +1834,7 @@ pub const TOOLS: &[Tool] = &[
                     "movement": { "type": "string", "description": "Its address, sioul:movement/…" },
                     "who": { "type": "string" },
                     "budget": { "type": "string", "description": "Another budget, by its id." },
+                    "parts": { "type": "array", "description": "Instead of budget: its parts between budgets, two at least, each {budget, amount}, the amounts signed as the movement and adding up to it.", "items": { "type": "object", "properties": { "budget": { "type": "string" }, "amount": { "type": "number" } }, "required": ["budget", "amount"] } },
                     "gross": { "type": ["number", "string"], "description": "What the payer paid, signed; \"none\": not known." },
                     "net": { "type": "number", "description": "What moved the account, signed (never the bank's line's)." },
                     "fees": { "type": "array", "items": { "type": "object", "properties": { "kind": { "type": "string", "enum": ["processor", "commission", "conversion", "contributions", "bank"] }, "amount": { "type": "number" } }, "required": ["amount"], "additionalProperties": false }, "description": "Its fees, in place of those said; empty: none." },

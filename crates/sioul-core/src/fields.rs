@@ -467,7 +467,7 @@ const MOVEMENT_FACTS: &[Fact] = &[
     ("fees", ReadWrite, "Vec<Fee>", "Its fees, each {kind, amount, from, about}: kind processor, commission, conversion, contributions or bank.", "", "As its card (acts::change's fees): each {kind, amount}, said by hand; from and about are Sioul's."),
     ("fees_unknown", ReadOnly, "bool", "Its fees are not known yet.", "Computed from its sources.", ""),
     ("paid_on", ReadWrite, "Option<String>", "The day it was paid at the processor, which a declaration counts; null: its day.", "", "As its card (acts::change's paid_on)."),
-    ("budgets", ReadWrite, "Vec<Share>", "Its budgets, each {id, title, amount}: one, or its parts.", "", "One budget, as its card moves it (acts::change's budget); parts, as the bank's line is split between budgets (accounts::set_parts), on a bank's line only. Each budget open to agents."),
+    ("budgets", ReadWrite, "Vec<Share>", "Its budgets, each {id, title, amount}: one, or its parts.", "", "One budget, as its card moves it (acts::change's budget), or its parts between budgets, as the money page's split writes them (update_movement's parts, acts::move_to). Each budget open to agents."),
     ("account", ReadWrite, "Option<String>", "The bank account, by its id.", "", "As its card (acts::change's account)."),
     ("area", ReadOnly, "String", "What it is for (docs/areas.md).", "Its budgets', else its account's: budgets writes it.", ""),
     ("state", ReadWrite, "String", "planned, announced, not-final, done…", "", "planned or not, as its card's “Planned” (acts::change's planned); the other states come from its sources."),
