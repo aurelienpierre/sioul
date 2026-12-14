@@ -379,13 +379,15 @@ static FOLDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// What a fold of the budgets' mail rules did, for its Undo
 /// (`unfold_mail_rules`): every rule that stands for a mail rule it took, as
 /// the list holds it (added now, or by another device's fold before:
-/// the same ids), how many it added, and each table it took out of the
-/// budgets' file, by its origin, as its text (`budget::take_mail_rules`).
+/// the same ids), how many it added, each table it took out of the
+/// budgets' file, with its place and its text (`budget::take_mail_rules`),
+/// and the sharing's ids of every table it folded, taken out or not.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FoldedMail {
     pub rules: Vec<Rule>,
     pub added: usize,
-    pub taken: Vec<(String, String)>,
+    pub taken: Vec<crate::budget::TakenMailRule>,
+    pub ids: Vec<String>,
 }
 
 /// The budgets' mail rules folded into the list, once every device that
@@ -399,12 +401,21 @@ pub struct FoldedMail {
 /// file again and finds nothing left. What it did, for its Undo; none when
 /// there is nothing to fold or it is not time yet.
 pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64) -> Result<Option<FoldedMail>, String> {
+    fold_mail_rules_of(records, rules_path, open, now, None)
+}
+
+/// `fold_mail_rules` for one budget's mail rules alone (`only`), as its
+/// card's « Make them rules » asks: another budget's are left where they
+/// are, and so is the Undo's reach. None: every budget's.
+pub fn fold_mail_rules_of(records: &std::path::Path, rules_path: &std::path::Path, open: bool, now: i64, only: Option<&str>) -> Result<Option<FoldedMail>, String> {
     if !open {
         return Ok(None);
     }
     let _one = FOLDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Ok(ledger) = crate::budget::Ledger::load(records) else { return Ok(None) };
-    let folded = mail_rules_folded(&ledger, now);
+    let placed: Vec<(usize, Rule)> = mail_rules_placed(&ledger).into_iter().filter(|(_, rule)| only.is_none_or(|b| rule.then.with.get("budget").and_then(crate::wiring::store::Param::text).as_deref() == Some(b))).collect();
+    let ids: Vec<String> = placed.iter().map(|(at, _)| ledger.mail_rules[*at].route.id.trim().to_string()).filter(|id| !id.is_empty()).collect();
+    let folded: Vec<Rule> = placed.into_iter().map(|(_, rule)| Rule { since: now, ..rule }).collect();
     if folded.is_empty() {
         return Ok(None);
     }
@@ -421,9 +432,9 @@ pub fn fold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path, 
         Ok::<(usize, Vec<Rule>), String>((added, standing))
     })
     .and_then(|r| r)?;
-    let ids: std::collections::BTreeSet<String> = folded.into_iter().map(|rule| rule.id).collect();
-    let taken = crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &ids)?;
-    Ok(Some(FoldedMail { rules, added, taken }))
+    let folded_ids: std::collections::BTreeSet<String> = folded.into_iter().map(|rule| rule.id).collect();
+    let taken = crate::budget::take_mail_rules(&records.join(crate::budget::LEDGER), &folded_ids)?;
+    Ok(Some(FoldedMail { rules, added, taken, ids }))
 }
 
 /// A fold of the budgets' mail rules taken back (`fold_mail_rules`'s
@@ -442,10 +453,14 @@ pub fn unfold_mail_rules(records: &std::path::Path, rules_path: &std::path::Path
         if !folded.rules.iter().all(|rule| rules.get(&rule.id).is_some_and(|now| same(now, rule))) {
             return Err("undo-too-late".to_string());
         }
+        // The budgets' file gone meanwhile: nothing to put them back into.
+        if !matches!(crate::files::read_list(&ledger_path), Ok(Some(_))) {
+            return Err("undo-too-late".to_string());
+        }
         let given = crate::budget::give_back_mail_rules(&ledger_path, &folded.taken)?;
-        // A table the fold could not take (the sharing rewrote the file meanwhile) is still there: kept too.
-        let origins: Vec<String> = folded.rules.iter().map(|rule| rule.origin.clone()).collect();
-        let kept = crate::budget::keep_mail_rules(&ledger_path, &origins)?;
+        // A table the fold could not take (the sharing rewrote the file meanwhile) is still there:
+        // kept too, found by its sharing id alone, never by a place another table may hold now.
+        let kept = crate::budget::keep_mail_rules_of_ids(&ledger_path, &folded.ids)?;
         for rule in &folded.rules {
             rules.remove(&rule.id);
         }

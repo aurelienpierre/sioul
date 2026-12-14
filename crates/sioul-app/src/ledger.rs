@@ -854,10 +854,11 @@ pub(crate) fn unfold_mail_rules(folded: &sioul_core::wiring::migrate::FoldedMail
 
 /// A budget's mail rules kept in its file by your choice (the fold's Undo)
 /// made rules again, from its card: the mark taken off them
-/// (`budget::let_mail_rules_fold`), then folded at once when every device
-/// that shares your rules runs phase 10, else at a fetch once they do. What
-/// it did, said, and its Undo (the mark put back, and the rules made taken
-/// back). Words to say; "" when the budget keeps none.
+/// (`budget::let_mail_rules_fold`), then this budget's alone folded at once
+/// when every device that shares your rules runs phase 10
+/// (`migrate::fold_mail_rules_of`), else at a fetch once they do. What it
+/// did, said, and its Undo (the rules made taken back and the mark put back,
+/// this budget's alone). Words to say; "" when the budget keeps none.
 pub(crate) fn fold_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str) -> String {
     let Some(root) = load_config().records_root() else { return String::new() };
     let ledger_path = root.join(sioul_core::budget::LEDGER);
@@ -867,7 +868,7 @@ pub(crate) fn fold_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str
         Err(e) => return e,
     };
     let open = crate::share::mail_rules_as_rules();
-    let folded = match sioul_core::wiring::migrate::fold_mail_rules(&root, &sioul_core::wiring::store::path(), open, jiff::Timestamp::now().as_second()) {
+    let folded = match sioul_core::wiring::migrate::fold_mail_rules_of(&root, &sioul_core::wiring::store::path(), open, jiff::Timestamp::now().as_second(), Some(budget)) {
         Ok(folded) => folded,
         Err(e) => {
             eprintln!("sioul: budgets' mail rules into rules: {e}");

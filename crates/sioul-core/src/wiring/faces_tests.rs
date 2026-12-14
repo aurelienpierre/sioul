@@ -239,11 +239,8 @@ fn a_fold_of_budget_mail_rules_is_undone_and_stays_undone() {
     std::fs::write(&ledger_path, SHARED_MAIL_RULES).unwrap();
     let rules_path = dir.join(FILE);
     let shape = |r: &crate::budget::MailRule| format!("{} {:?} {:?} {:?} {:?} {:?}", r.budget, r.direction, r.route.from_domains, r.route.subject_contains, r.route.text_contains, r.preset);
-    let proposed = || {
-        let mut all: Vec<String> = crate::budget::mail_rules_at(&crate::budget::Ledger::load(&records).unwrap(), &rules_path).0.iter().filter(|r| !r.route.from_domains.is_empty() || !r.route.text_contains.is_empty()).map(shape).collect();
-        all.sort();
-        all
-    };
+    // In the order the money mail asks them, which the first that matches wins: never sorted.
+    let proposed = || crate::budget::mail_rules_at(&crate::budget::Ledger::load(&records).unwrap(), &rules_path).0.iter().filter(|r| !r.route.from_domains.is_empty() || !r.route.text_contains.is_empty()).map(shape).collect::<Vec<String>>();
     let before = proposed();
     assert_eq!(before.len(), 2);
     let folded = crate::wiring::migrate::fold_mail_rules(&records, &rules_path, true, 1_000).unwrap().expect("a fold");
@@ -254,8 +251,7 @@ fn a_fold_of_budget_mail_rules_is_undone_and_stays_undone() {
     assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded).unwrap(), 2);
     assert!(Rules::load(&rules_path).unwrap().rules.is_empty());
     let back = crate::budget::Ledger::load(&records).unwrap();
-    assert_eq!(back.mail_rules.len(), 3);
-    assert_eq!(back.mail_rules.iter().filter(|r| r.stays).map(|r| r.route.id.as_str()).collect::<Vec<_>>(), ["mr-1", "mr-2"]);
+    assert_eq!(back.mail_rules.iter().map(|r| (r.route.id.as_str(), r.stays)).collect::<Vec<_>>(), [("mr-1", true), ("mr-2", true), ("mr-3", false)], "each in its place");
     let text = std::fs::read_to_string(&ledger_path).unwrap();
     assert!(text.contains("# The phone's bill, each month.") && text.contains("[[budget]]"), "each table as it was, the rest of the file too: {text}");
     assert_eq!(proposed(), before, "proposing from the file as before the fold");
@@ -290,7 +286,104 @@ fn a_fold_of_budget_mail_rules_is_undone_and_stays_undone() {
     std::fs::write(&ledger_path, changed).unwrap();
     assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &again).unwrap(), 2);
     let ids: Vec<(String, bool)> = crate::budget::Ledger::load(&records).unwrap().mail_rules.iter().map(|r| (r.route.id.clone(), r.stays)).collect();
-    assert_eq!(ids, [("mr-3".to_string(), false), ("mr-2".to_string(), true), ("mr-1".to_string(), true)]);
+    assert_eq!(ids, [("mr-1".to_string(), true), ("mr-3".to_string(), false), ("mr-2".to_string(), true)]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The fold's Undo puts each table back in the place it was taken from,
+/// so that the money mail, which takes the first mail rule that matches,
+/// reads them in the same order: behind a table kept in front of them, and
+/// in a file never shared, whose tables have no id, without marking a table
+/// added there since, which now holds one of their old places
+/// (review of rules-leftovers, 3 and 4).
+#[test]
+fn an_undone_fold_puts_each_mail_rule_back_in_its_place() {
+    let dir = scratch("budget-unfold-places");
+    let records = dir.join("records");
+    std::fs::create_dir_all(&records).unwrap();
+    let ledger_path = records.join(crate::budget::LEDGER);
+    let rules_path = dir.join(FILE);
+    let table = |id: &str, domain: &str, stays: bool| format!("[[mail_rule]]\n{}budget = 'home'\ndirection = 'debit'\nfrom_domains = ['{domain}']\n{}\n", if id.is_empty() { String::new() } else { format!("id = '{id}'\n") }, if stays { "stays = true\n" } else { "" });
+    let order = || crate::budget::Ledger::load(&records).unwrap().mail_rules.iter().map(|r| (r.route.from_domains.join(","), r.stays)).collect::<Vec<_>>();
+    let proposed = || crate::budget::mail_rules_at(&crate::budget::Ledger::load(&records).unwrap(), &rules_path).0.iter().map(|r| r.route.from_domains.join(",")).collect::<Vec<_>>();
+    // A table kept in the file in front of two that fold.
+    std::fs::write(&ledger_path, format!("[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n\n{}{}{}", table("k-0", "shop.example", true), table("f-1", "phone.example", false), table("f-2", "power.example", false))).unwrap();
+    let before = proposed();
+    assert_eq!(before, ["shop.example", "phone.example", "power.example"]);
+    let folded = crate::wiring::migrate::fold_mail_rules(&records, &rules_path, true, 1_000).unwrap().expect("a fold");
+    assert_eq!(folded.taken.iter().map(|t| (t.at, t.id.as_str())).collect::<Vec<_>>(), [(1, "f-1"), (2, "f-2")]);
+    assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded).unwrap(), 2);
+    assert_eq!(order(), [("shop.example".to_string(), true), ("phone.example".to_string(), true), ("power.example".to_string(), true)]);
+    assert_eq!(proposed(), before, "read in the same order, the first that matches still the first");
+    // A file never shared: no ids, each table named by its place.
+    std::fs::write(&ledger_path, format!("[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n\n{}{}[[mail_rule]]\nbudget = 'home'\ndirection = 'debit'\n", table("", "phone.example", false), table("", "power.example", false))).unwrap();
+    let _ = std::fs::remove_file(&rules_path);
+    let folded = crate::wiring::migrate::fold_mail_rules(&records, &rules_path, true, 2_000).unwrap().expect("a fold");
+    assert_eq!(folded.rules.iter().map(|r| r.origin.as_str()).collect::<Vec<_>>(), ["budget/mail-rule/0", "budget/mail-rule/1"]);
+    assert!(folded.ids.is_empty());
+    // A table added by hand in front since: it holds place 0 now.
+    let text = std::fs::read_to_string(&ledger_path).unwrap();
+    std::fs::write(&ledger_path, text.replacen("[[mail_rule]]", &format!("{}[[mail_rule]]", table("", "bakery.example", false)), 1)).unwrap();
+    crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded).unwrap();
+    assert_eq!(order(), [("phone.example".to_string(), true), ("power.example".to_string(), true), ("bakery.example".to_string(), false), (String::new(), false)], "back in their places; the one added since never marked");
+    // Marking by id never reaches a table without one.
+    assert!(crate::budget::keep_mail_rules_of_ids(&ledger_path, &[String::new(), "0".to_string()]).unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The fold's Undo is « too late », and changes nothing, when the budgets'
+/// file is gone (never a new file holding mail rules alone) or when the
+/// rules' list was written meanwhile by a newer Sioul (read-only here)
+/// (review of rules-leftovers, 6 and 7).
+#[test]
+fn the_fold_s_undo_is_too_late_without_the_file_or_with_a_newer_list() {
+    let dir = scratch("budget-unfold-late");
+    let records = dir.join("records");
+    std::fs::create_dir_all(&records).unwrap();
+    let ledger_path = records.join(crate::budget::LEDGER);
+    let rules_path = dir.join(FILE);
+    std::fs::write(&ledger_path, SHARED_MAIL_RULES).unwrap();
+    let folded = crate::wiring::migrate::fold_mail_rules(&records, &rules_path, true, 1_000).unwrap().expect("a fold");
+    let (list, file) = (std::fs::read_to_string(&rules_path).unwrap(), std::fs::read_to_string(&ledger_path).unwrap());
+    std::fs::remove_file(&ledger_path).unwrap();
+    assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded), Err("undo-too-late".to_string()));
+    assert!(!ledger_path.exists(), "no file holding mail rules alone");
+    assert_eq!(std::fs::read_to_string(&rules_path).unwrap(), list, "the rules as they were");
+    assert_eq!(crate::budget::give_back_mail_rules(&ledger_path, &folded.taken), Err("undo-too-late".to_string()));
+    assert!(!ledger_path.exists());
+    // A newer Sioul's list: read-only here, nothing written anywhere.
+    std::fs::write(&ledger_path, &file).unwrap();
+    assert!(list.contains("version = 1"), "{list}");
+    std::fs::write(&rules_path, list.replacen("version = 1", "version = 99", 1)).unwrap();
+    assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded), Err("rules-newer-format".to_string()));
+    assert_eq!(std::fs::read_to_string(&ledger_path).unwrap(), file, "the budgets' file as it was");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A budget's card makes its own kept mail rules rules (`fold_mail_rules_of`):
+/// another budget's, kept or waiting, stay where they are, and the Undo
+/// takes back that budget's alone (review of rules-leftovers, 5).
+#[test]
+fn make_them_rules_folds_its_own_budget_alone() {
+    let dir = scratch("budget-fold-one");
+    let records = dir.join("records");
+    std::fs::create_dir_all(&records).unwrap();
+    let ledger_path = records.join(crate::budget::LEDGER);
+    let rules_path = dir.join(FILE);
+    let table = |id: &str, budget: &str, domain: &str, stays: bool| format!("[[mail_rule]]\nid = '{id}'\nbudget = '{budget}'\ndirection = 'debit'\nfrom_domains = ['{domain}']\n{}\n", if stays { "stays = true\n" } else { "" });
+    std::fs::write(&ledger_path, format!("{}{}{}", table("h-1", "home", "phone.example", true), table("l-1", "leisure", "cinema.example", true), table("l-2", "leisure", "theatre.example", false))).unwrap();
+    assert_eq!(crate::budget::let_mail_rules_fold(&ledger_path, "home").unwrap(), ["budget/mail-rule/h-1"]);
+    let folded = crate::wiring::migrate::fold_mail_rules_of(&records, &rules_path, true, 1_000, Some("home")).unwrap().expect("a fold");
+    assert_eq!((folded.rules.len(), folded.ids.as_slice()), (1, ["h-1".to_string()].as_slice()));
+    let state = || crate::budget::Ledger::load(&records).unwrap().mail_rules.iter().map(|r| (r.route.id.clone(), r.stays)).collect::<Vec<_>>();
+    assert_eq!(state(), [("l-1".to_string(), true), ("l-2".to_string(), false)], "the other budget's, kept or waiting, where they were");
+    assert_eq!(crate::wiring::migrate::unfold_mail_rules(&records, &rules_path, &folded).unwrap(), 1);
+    assert_eq!(state(), [("h-1".to_string(), true), ("l-1".to_string(), true), ("l-2".to_string(), false)]);
+    assert!(Rules::load(&rules_path).unwrap().rules.is_empty());
+    // One table at a time too (`set_mail_rules_stay`), each only when its mark differs.
+    assert_eq!(crate::budget::set_mail_rules_stay(&ledger_path, &["budget/mail-rule/l-1".to_string()], false).unwrap(), ["budget/mail-rule/l-1"]);
+    assert!(crate::budget::set_mail_rules_stay(&ledger_path, &["budget/mail-rule/l-1".to_string()], false).unwrap().is_empty());
+    assert_eq!(state(), [("h-1".to_string(), true), ("l-1".to_string(), false), ("l-2".to_string(), false)]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

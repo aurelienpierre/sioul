@@ -1227,16 +1227,28 @@ fn write_ledger(path: &Path, doc: &DocumentMut) -> Result<(), String> {
     Ok(())
 }
 
+/// A budget's mail rule taken out of the budgets' file by the fold
+/// (`take_mail_rules`), for its Undo (`give_back_mail_rules`): its place in
+/// the file's mail rules when it was taken, the origin its rule says
+/// (`mail_rule_origin`), the id the sharing gave it ("" for none), and its
+/// own text, comments included.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TakenMailRule {
+    pub at: usize,
+    pub origin: String,
+    pub id: String,
+    pub text: String,
+}
+
 /// The budgets' mail rules folded into the rules `folded` (their ids) taken
 /// out of the file, every other table, comment and line as it was: once they
 /// are rules of the list (`wiring::migrate::fold_mail_rules`). Each table is
 /// read again under the file's lock and taken only if it still folds into
 /// one of those rules, its place and its words alike: a table the sharing
 /// moved, changed or added since is left where it is. Nothing to take,
-/// nothing written. Each table taken, for the fold's Undo
-/// (`give_back_mail_rules`): the origin its rule says (`mail_rule_origin`)
-/// and its own text, comments included, in the file's order.
-pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<Vec<(String, String)>, String> {
+/// nothing written. Each table taken, in the file's order, for the fold's
+/// Undo (`give_back_mail_rules`).
+pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<Vec<TakenMailRule>, String> {
     crate::filelock::with_lock(path, || {
         let fail = |e: String| format!("{}: {e}", path.display());
         let text = match crate::files::read_list(path) {
@@ -1254,7 +1266,10 @@ pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<Vec<(St
         if rules.len() != now.mail_rules.len() {
             return Ok(Vec::new());
         }
-        let taken: Vec<(String, String)> = places.iter().filter_map(|(at, origin)| rules.get(*at).map(|table| (origin.clone(), table_text(table)))).collect();
+        let taken: Vec<TakenMailRule> = places
+            .iter()
+            .filter_map(|(at, origin)| rules.get(*at).map(|table| TakenMailRule { at: *at, origin: origin.clone(), id: now.mail_rules[*at].route.id.trim().to_string(), text: table_text(table) }))
+            .collect();
         for (place, _) in places.into_iter().rev() {
             rules.remove(place);
         }
@@ -1268,8 +1283,8 @@ pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<Vec<(St
 
 /// One `[[mail_rule]]` table as a file of its own would hold it, comments
 /// and the order of its keys kept (`take_mail_rules`, `give_back_mail_rules`).
-fn table_text(table: &toml_edit::Table) -> String {
-    let mut one = toml_edit::ArrayOfTables::new();
+fn table_text(table: &Table) -> String {
+    let mut one = ArrayOfTables::new();
     one.push(table.clone());
     let mut doc = DocumentMut::new();
     doc.insert("mail_rule", Item::ArrayOfTables(one));
@@ -1277,27 +1292,31 @@ fn table_text(table: &toml_edit::Table) -> String {
 }
 
 /// The fold's Undo, in the budgets' file (`wiring::migrate::unfold_mail_rules`):
-/// each table it took (`take_mail_rules`) put back at the end of the
-/// file's mail rules as it was, marked `stays` so that it is never folded
-/// again by itself, unless a table of the same id is there already (the
-/// sharing brought it back meanwhile: that one is marked). Every other
-/// table, comment and line as it was. How many tables were put back or marked.
-pub fn give_back_mail_rules(path: &Path, taken: &[(String, String)]) -> Result<usize, String> {
+/// each table it took (`take_mail_rules`) put back at the place it was
+/// taken from, in the file's order, as it was, marked `stays` so that it is
+/// never folded again by itself; a table of the same id there already (the
+/// sharing brought it back meanwhile) is marked where it is, never doubled.
+/// Every other table, comment and line as it was. A budgets' file gone
+/// meanwhile is "too late" (`undo-too-late`): the Undo never writes a file
+/// holding mail rules alone. How many tables were put back or marked.
+pub fn give_back_mail_rules(path: &Path, taken: &[TakenMailRule]) -> Result<usize, String> {
     if taken.is_empty() {
         return Ok(0);
     }
     crate::filelock::with_lock(path, || {
         let fail = |e: String| format!("{}: {e}", path.display());
-        let text = crate::files::read_list(path).map_err(|e| fail(e.to_string()))?.unwrap_or_default();
+        let Some(text) = crate::files::read_list(path).map_err(|e| fail(e.to_string()))? else { return Err("undo-too-late".to_string()) };
         let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
         if doc.get("mail_rule").is_none() {
-            doc.insert("mail_rule", Item::ArrayOfTables(toml_edit::ArrayOfTables::new()));
+            doc.insert("mail_rule", Item::ArrayOfTables(ArrayOfTables::new()));
         }
         let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Err(fail("its mail rules are not a list of tables".to_string())) };
-        let id_of = |table: &toml_edit::Table| table.get("id").and_then(Item::as_str).map(str::trim).unwrap_or_default().to_string();
+        let id_of = |table: &Table| table.get("id").and_then(Item::as_str).map(str::trim).unwrap_or_default().to_string();
+        let mut sorted: Vec<&TakenMailRule> = taken.iter().collect();
+        sorted.sort_by_key(|t| t.at);
         let mut given = 0;
-        for (_, one) in taken {
-            let parsed: DocumentMut = one.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        for one in sorted {
+            let parsed: DocumentMut = one.text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
             let Some(mut table) = parsed.get("mail_rule").and_then(Item::as_array_of_tables).and_then(|t| t.get(0)).cloned() else { continue };
             let id = id_of(&table);
             let there = rules.iter().position(|t| !id.is_empty() && id_of(t) == id);
@@ -1305,9 +1324,10 @@ pub fn give_back_mail_rules(path: &Path, taken: &[(String, String)]) -> Result<u
                 Some(there) => there["stays"] = value(true),
                 None => {
                     table["stays"] = value(true);
-                    // Placed after the file's last mail rule, not where it stood in its own text.
-                    table.set_position(None);
-                    rules.push(table);
+                    // Drawn where it is put back: just before the table that now holds its place, else after the last.
+                    let at = one.at.min(rules.len());
+                    table.set_position(rules.get(at).and_then(Table::position));
+                    rules.insert(at, table);
                 }
             }
             given += 1;
@@ -1328,9 +1348,24 @@ pub fn let_mail_rules_fold(path: &Path, budget: &str) -> Result<Vec<String>, Str
     mark_mail_rules(path, |at, rule| (rule.budget == budget && rule.stays).then(|| mail_rule_origin(at, rule)), false)
 }
 
+/// The tables of `origins` (`mail_rule_origin`) marked to stay in the file
+/// (`stays` true) or let go (false), each one whose mark differs: one
+/// table, or a budget's. The origins of those changed.
+pub fn set_mail_rules_stay(path: &Path, origins: &[String], stays: bool) -> Result<Vec<String>, String> {
+    mark_mail_rules(path, |at, rule| Some(mail_rule_origin(at, rule)).filter(|o| origins.contains(o) && rule.stays != stays), stays)
+}
+
 /// The tables of `origins` marked `stays` again: `let_mail_rules_fold`'s Undo.
 pub fn keep_mail_rules(path: &Path, origins: &[String]) -> Result<Vec<String>, String> {
-    mark_mail_rules(path, |at, rule| Some(mail_rule_origin(at, rule)).filter(|o| origins.contains(o) && !rule.stays), true)
+    set_mail_rules_stay(path, origins, true)
+}
+
+/// The tables whose sharing id is among `ids` marked `stays`, never a
+/// table without an id (one named by its place, which another table may
+/// hold by then): the fold's Undo, for a table the fold could not take
+/// out (`wiring::migrate::unfold_mail_rules`). The origins of those changed.
+pub fn keep_mail_rules_of_ids(path: &Path, ids: &[String]) -> Result<Vec<String>, String> {
+    mark_mail_rules(path, |at, rule| (!rule.stays && !rule.route.id.trim().is_empty() && ids.iter().any(|id| id == rule.route.id.trim())).then(|| mail_rule_origin(at, rule)), true)
 }
 
 /// Each table `chosen` names (by its place and its rule) given `stays = on`
