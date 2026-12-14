@@ -3340,9 +3340,10 @@ fn an_event_keeps_the_clock_it_is_given() {
 
 /// Counting as time for you (the owner's decision of 13 December 2026),
 /// read and written through MCP: `add_event` and `update_event` set it,
-/// `get_event` and `agenda` give it; on a meeting with others it is the one
-/// field `update_event` sets, in the person's own file (`own_time`), never in
-/// the meeting, said in the window with Undo; with another field, refused.
+/// `get_event` and `agenda` give it; on a meeting with others `update_event`
+/// sets it in the person's own file (`own_time`), never in the meeting, said
+/// in the window with Undo, alone or through `fields`; with a field of the
+/// meeting's own, refused.
 #[test]
 fn an_event_counts_as_time_for_you_through_mcp() {
     home();
@@ -3378,6 +3379,13 @@ fn an_event_counts_as_time_for_you_through_mcp() {
     assert!(said_about("Piano lesson").files.iter().any(|f| f.path == own_path), "said in the window with Undo");
     let again = call(&mut server, "update_event", json!({ "event": "lesson-1", "for_you": true }));
     assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    // Through `fields`, as get_event's record gives it: the mark taken off, the rest kept.
+    let off = call(&mut server, "update_event", json!({ "event": "lesson-1", "fields": { "for_you": false } }));
+    assert_eq!((off["isError"].as_bool(), off["structuredContent"]["for_you"].as_bool()), (Some(false), Some(false)), "{off}");
+    assert!(text(&off).contains("no longer counts as time for you"), "{}", text(&off));
+    let own = sioul_core::own_time::load(&own_path).events.get("lesson-1").cloned().unwrap();
+    assert!(!own.for_you && own.before == 10, "{own:?}");
+    assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
     let _ = sioul_core::own_time::set(&own_path, "lesson-1", None);
 }
 

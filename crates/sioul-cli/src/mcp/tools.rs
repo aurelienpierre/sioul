@@ -1265,7 +1265,7 @@ pub const TOOLS: &[Tool] = &[
                     "clock": { "type": "string", "description": "The clock the event keeps from now on: UTC, a time zone's name (America/New_York), or local, the person's own; its own kept when unsaid. Its times stay the same instants; those given are in the person's time zone." },
                     "legs": { "type": "string", "enum": ["follow", "stay"], "description": "Its legs when its times change: they move with it (follow, the default; the answer lists them), or stay where they are." },
                     "fields": super::fields::schema("event"),
-                    "for_you": { "type": "boolean", "description": "Whether it counts as time for you: an appointment all the same; while it lasts, work and admin wait. On a meeting with others it is the one field that may be given: kept in the person's own file, never in the meeting. Only when the person said so." },
+                    "for_you": { "type": "boolean", "description": "Whether it counts as time for you: an appointment all the same; while it lasts, work and admin wait. On a meeting with others it is the person's own, as before, after and remind: kept in the person's own file, never in the meeting. Only when the person said so." },
                 }),
                 &["event"],
             )

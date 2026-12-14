@@ -1271,7 +1271,7 @@ mod tests {
             ("sioul-core/src/sealed/bench.rs", 0, 0, 1, 0, "the store's bench times the window's minute on a copy of a profile: nothing shown nor told"),
             ("sioul-cli/src/accounts.rs", 0, 0, 1, 0, "the codes' watch of the command line: no area"),
             ("sioul-cli/src/mcp/read.rs", 0, 0, 1, 0, "agents read the hours alone"),
-            ("sioul-cli/src/mcp/records.rs", 0, 0, 1, 0, "agents read the hours alone"),
+            ("sioul-cli/src/mcp/records.rs", 0, 0, 2, 0, "agents read the hours alone; at a time for you, the hours at its end too, to say its end only when something else begins then (`quiet::for_you_line`)"),
             ("sioul-app/src/pauses.rs", 0, 0, 1, 1, "`work_now`: the moment on this device once Free time ended, as `mode_at` makes it, for how long \"Work now\" lasts"),
             ("sioul-app/src/hours.rs", 0, 0, 2, 0, "`hours_mode_at`, by the hours alone: the doses, Health, calls and texts; `mode_at` gives it this device's lines; `time_without_breaks`, the person's week without meals and sleep, presets a new task's domain"),
             ("sioul-app/src/work.rs", 0, 0, 1, 1, "the task pages' situation on this device: what Now and What comes keep; the full views and today's layout read none"),

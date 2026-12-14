@@ -480,20 +480,22 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     if args.has("for_you") {
         own.for_you = args.flag("for_you")?;
     }
+    // Its mark alone changed: said as such (docs/areas.md, "Time for you").
+    let for_you = own.for_you;
+    let mark_alone = sioul_core::own_time::Own { for_you: first.for_you, ..own.clone() } == first;
+    let words = match (mark_alone, for_you) {
+        (true, true) => "agent-event-for-you",
+        (true, false) => "agent-event-not-for-you",
+        (false, _) => "agent-own-time-changed",
+    };
     let path = sioul_core::own_time::default_path();
     let was = crate::files::read_to_string(&path).ok();
     if !sioul_core::own_time::set(&path, &found.uid, Some(own))? {
         return Ok(Answer { text: "Nothing changed: the person's own time around this meeting says so already.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": false }) });
     }
-    // Its mark alone changed: said as such (docs/areas.md, "Time for you").
-    let words = match (sioul_core::own_time::Own { for_you: first.for_you, ..own.clone() } == first, own.for_you) {
-        (true, true) => "agent-event-for-you",
-        (true, false) => "agent-event-not-for-you",
-        (false, _) => "agent-own-time-changed",
-    };
     let line = s.say(words, &[("title", one_line(&file.title))]);
     say_in_window(line.clone(), vec![FileChange::of(&path, was)]);
-    Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "for_you": own.for_you, "sent": false }) })
+    Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "for_you": for_you, "sent": false }) })
 }
 
 /// The line said once when an event's times (a form's, on `clock`: "" the
