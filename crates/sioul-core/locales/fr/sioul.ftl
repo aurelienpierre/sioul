@@ -12228,6 +12228,7 @@ rule-preset-name-contract-notice-told = Le jour de préavis d’un contrat, dit
 rule-preset-name-site-file-kept = Le fichier d’un site, gardé comme papier
 rule-preset-name-invoice-due-told = L’échéance d’une facture impayée, dite
 rule-preset-name-supplies-used = Ce qu’une tâche finie a utilisé, retiré
+rule-preset-name-letter-task-done = Une lettre traitée une fois sa tâche faite
 rule-preset-name-resupply-task = Une fourniture qui s’épuise, rachetée
 rules-presets-fold = Partir d’un préréglage · { $n }
 rules-presets-fold-under = Préréglages sous « { $name } » · { $n }
@@ -12639,6 +12640,14 @@ rule-do-letter-read = { $same ->
         [no] lire sa lettre
        *[yes] la lire
     }
+rule-do-letter-mark-done = { $same ->
+        [no] marquer la lettre pour laquelle elle a été faite comme traitée
+       *[yes] la marquer comme traitée
+    }
+rule-if-task-letter = { $test ->
+        [missing] sans lettre
+       *[exists] pour une lettre
+    }
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
 rule-a-paper = sa pièce jointe
@@ -12883,6 +12892,7 @@ rule-preset-budget-presets-counted = Quand vient le jour d’un paiement réguli
 rule-preset-contract-notice-told = Quand le jour de préavis d’un contrat approche, un rappel vient.
 rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être encore payée, vous le savez le jour de son échéance.
 rule-preset-letter-read = Quand un scan arrive dans la boîte des lettres, il est lu et montré comme une lettre.
+rule-preset-letter-task-done = Quand la tâche faite pour une lettre est faite, la lettre est traitée : elle quitte le Porche et reste dans le Courrier, parmi les lettres classées.
 rule-preset-paper-renewal-told = Quand un papier est bientôt à renouveler, un rappel vient.
 rule-preset-away-reply = Pendant vos jours de congé, tout courriel qui vous est adressé et qui n’est ni une lettre d’information, ni un pourriel, ni celui d’une liste ou d’un robot reçoit une réponse automatique, une fois par expéditeur tous les 7 jours. Elle reste éteinte tant que vous ne l’allumez pas ; une réponse envoyée ne se reprend pas.
 rule-preset-site-file-kept = Quand un site propose un fichier, il est gardé là où vous l’avez demandé, et tout de suite comme papier.
@@ -13606,6 +13616,7 @@ rules-field-task-place = son lieu
 rules-field-task-billable = son temps facturé
 rules-field-task-notes = ses notes
 rules-field-task-supplies = des fournitures prévues
+rules-field-task-letter = une lettre pour laquelle elle a été faite
 rules-field-event-place = son lieu
 rules-field-event-category = sa catégorie
 rules-field-event-all-day = qu’il dure toute la journée
@@ -13773,9 +13784,11 @@ rules-choice-file-type-video = une vidéo
 rules-choice-file-type-text = un texte
 rules-action-paper-set-for = dire pour qui il est
 rules-action-letter-tie-to-project = la relier à un projet
+rules-action-letter-mark-done = la marquer comme traitée
 rules-once-paper-kept = Chaque fichier gardé une fois, selon la règle, ce qui l’a proposé et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
 rules-refused-no-file = Il n’a pas de fichier à garder.
 rules-refused-letter-gone = La lettre n’est plus là.
+rules-refused-no-letter = Aucune lettre ne lui est liée.
 rules-refused-paper-gone = Le papier n’est plus là.
 rules-refused-infected-file = L’antivirus a refusé son fichier : il n’est pas gardé.
 rules-tell-title-item = Pour l’une de vos règles
@@ -13790,6 +13803,10 @@ rule-act-paper-for = { $wrote ->
 rule-act-letter-project = { $wrote ->
         [no] { $Subject } était déjà dans le projet { $project }.
        *[yes] { $Subject } : reliée au projet { $project }.
+    }
+rule-act-letter-done = { $wrote ->
+        [no] { $Subject } : sa lettre était déjà traitée.
+       *[yes] { $Subject } : sa lettre est traitée, hors du Porche.
     }
 
 # Règles, phase 5 : argent, factures, contrats, fournitures (wiring::money).

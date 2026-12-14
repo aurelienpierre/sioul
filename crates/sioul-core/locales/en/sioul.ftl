@@ -11774,6 +11774,7 @@ rule-preset-name-contract-notice-told = A contract's notice day, told
 rule-preset-name-site-file-kept = A site's file, kept as a paper
 rule-preset-name-invoice-due-told = An unpaid invoice's due day, told
 rule-preset-name-supplies-used = What a finished task used, taken out
+rule-preset-name-letter-task-done = A letter dealt with once its task is done
 rule-preset-name-resupply-task = A supply running low, bought again
 rules-presets-fold = Start from a preset · { $n }
 rules-presets-fold-under = Presets under { $name } · { $n }
@@ -12185,6 +12186,14 @@ rule-do-letter-read = { $same ->
         [no] read its letter
        *[yes] read it
     }
+rule-do-letter-mark-done = { $same ->
+        [no] mark the letter it was made for as dealt with
+       *[yes] mark it as dealt with
+    }
+rule-if-task-letter = { $test ->
+        [missing] for no letter
+       *[exists] for a letter
+    }
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
 rule-a-paper = its attachment
@@ -12429,6 +12438,7 @@ rule-preset-budget-presets-counted = When the day of a regular payment comes, it
 rule-preset-contract-notice-told = When a contract's notice day comes near, you are reminded.
 rule-preset-invoice-due-told = When an invoice you issued comes due and is not paid yet, you are told on its due day.
 rule-preset-letter-read = When a scan arrives in your letters' inbox, it is read and shown as a letter.
+rule-preset-letter-task-done = When the task made for a letter is done, the letter is dealt with: it leaves the Porch and stays on the Letters page, among the letters filed.
 rule-preset-paper-renewal-told = When a paper is soon to renew, you are reminded.
 rule-preset-away-reply = While you are on days off, any message addressed to you that is not a newsletter, spam, a list's or a robot's gets an automatic reply, once per sender every 7 days. It is off until you turn it on; a sent reply cannot be taken back.
 rule-preset-site-file-kept = When a site offers a file, it is kept where you asked, and as a paper at once.
@@ -13156,6 +13166,7 @@ rules-field-task-place = its place
 rules-field-task-billable = its time billed
 rules-field-task-notes = its notes
 rules-field-task-supplies = supplies it plans
+rules-field-task-letter = a letter it was made for
 rules-field-event-place = its place
 rules-field-event-category = its category
 rules-field-event-all-day = lasting the whole day
@@ -13323,9 +13334,11 @@ rules-choice-file-type-video = a video
 rules-choice-file-type-text = a text
 rules-action-paper-set-for = say whom it is for
 rules-action-letter-tie-to-project = tie it to a project
+rules-action-letter-mark-done = mark it as dealt with
 rules-once-paper-kept = Each file kept once, by the rule, what offered it and the file's content; a file kept already gets the tie.
 rules-refused-no-file = It holds no file to keep.
 rules-refused-letter-gone = The letter is no longer there.
+rules-refused-no-letter = No letter is tied to it.
 rules-refused-paper-gone = The paper is no longer there.
 rules-refused-infected-file = The antivirus refused its file: it is not kept.
 rules-tell-title-item = For one of your rules
@@ -13340,6 +13353,10 @@ rule-act-paper-for = { $wrote ->
 rule-act-letter-project = { $wrote ->
         [no] { $Subject } was in the project { $project } already.
        *[yes] { $Subject } tied to the project { $project }.
+    }
+rule-act-letter-done = { $wrote ->
+        [no] { $Subject }: its letter was dealt with already.
+       *[yes] { $Subject }: its letter is dealt with, off the Porch.
     }
 
 # Rules, phase 5: money, invoices, contracts, supplies (wiring::money).

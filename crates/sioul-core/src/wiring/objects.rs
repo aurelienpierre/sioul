@@ -257,7 +257,18 @@ pub fn tasks_here() -> Vec<Item> {
     let tasks = crate::tasks::all(&zone);
     let health = errands(&tasks, &recorded_errands());
     let tasks: Vec<Task> = tasks.into_iter().filter(|t| !health.contains(&t.uid)).collect();
-    steps_counted(&tasks)
+    let mut items = steps_counted(&tasks);
+    made_for_letters(&mut items, &super::filed::letters_tasks());
+    items
+}
+
+/// The tasks made for a letter, by UID (`filed::tasks_of_letters`), marked
+/// with their field "letter" (preset G.4: the letter is dealt with once its
+/// task is done). A letter's list, not the task, holds that tie.
+pub fn made_for_letters(items: &mut [Item], uids: &BTreeSet<String>) {
+    for item in items.iter_mut().filter(|i| i.kind == "task" && uids.contains(&crate::links::id_of(&i.address))) {
+        item.fields.insert("letter", vec!["yes".to_string()]);
+    }
 }
 
 /// The UIDs of the errands' tasks health's record keeps (none when it does not read: Sioul's mark on each still tells).

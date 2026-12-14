@@ -691,6 +691,101 @@ pub fn back_letter_project(act: &Act, u: &Undoing) -> Result<bool, String> {
     })
 }
 
+// ---------------------------------------------------------------- a letter dealt with
+
+/// The UIDs of the tasks made for a letter among `letters` (`Letter::task`,
+/// and the id a list without UIDs gave it): what the task's field "letter"
+/// says (`objects::made_for_letters`).
+pub fn tasks_of_letters(letters: &[crate::letters::Letter]) -> std::collections::BTreeSet<String> {
+    letters.iter().flat_map(|l| [l.task.clone(), l.task_elsewhere.clone()]).filter(|uid| !uid.is_empty()).collect()
+}
+
+/// The tasks made for a letter on this device (`tasks_of_letters` of its letters' list).
+pub fn letters_tasks() -> std::collections::BTreeSet<String> {
+    let Some(places) = config_here().and_then(|c| c.places()) else { return Default::default() };
+    crate::letters::Letters::load_at(&places).map(|l| tasks_of_letters(&l.list)).unwrap_or_default()
+}
+
+/// A letter dealt with (`letter/mark-done`, preset G.4 "letter-task-done"):
+/// after a task done, each letter it was made for (`Letter::made_for`) or
+/// is tied to (`links.toml`), its status "done" as "Done, filed" writes it,
+/// its scan left where it is (filing it stays the person's act). Only a
+/// letter that came to you, received: a draft or a letter sent is left as
+/// it is; one done already is said so. A task opened again before the act
+/// acts on nothing; none tied: refused, once.
+pub fn run_letter_done(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    use crate::letters::{Letters, State};
+    let places = e.places.as_ref().ok_or("rules-refused-no-papers")?;
+    let object = crate::wiring::objects::base_of(&c.base.object).to_string();
+    let untouched = Doing { act: Act { act: "letter-done".into(), result: object.clone(), ..c.base.clone() }, ..Doing::default() };
+    if c.subject.item().is_some_and(|i| i.kind == "task" && i.done.is_none()) {
+        return Ok(vec![untouched]);
+    }
+    let letters = Letters::load_at(places).map_err(|_| "rules-refused-letter-gone")?;
+    let uid = links::id_of(&object);
+    let mut ids: Vec<String> = if links::kind_of(&object) == links::Kind::Task { letters.list.iter().filter(|l| l.made_for(&uid)).map(|l| l.id.clone()).collect() } else { Vec::new() };
+    for tied in c.work.tied_of(&object, links::Kind::Letter) {
+        let id = links::id_of(&tied);
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids.retain(|id| letters.get(id).is_some());
+    if ids.is_empty() {
+        return Err("rules-refused-no-letter");
+    }
+    // Those that came to you: a draft or a letter sent is the person's own, left as it is.
+    ids.retain(|id| letters.get(id).is_some_and(|l| l.state == State::Received));
+    if ids.is_empty() {
+        return Ok(vec![untouched]);
+    }
+    // Each letter: whether it is written done now, what its status was, its scan's place then.
+    let decide = |letter: &crate::letters::Letter| (letter.status != "done", letter.status.clone(), letter.file.clone());
+    let changed: Vec<(String, bool, String, String)> = if c.mode == Mode::Preview {
+        ids.iter().filter_map(|id| letters.get(id).map(|l| (id.clone(), decide(l)))).map(|(id, (wrote, was, file))| (id, wrote, was, file)).collect()
+    } else {
+        Letters::try_change_at(places, |letters| {
+            let mut out = Vec::new();
+            for id in &ids {
+                let Some(letter) = letters.list.iter_mut().find(|l| &l.id == id && l.state == State::Received) else { continue };
+                let (wrote, was, file) = decide(letter);
+                if wrote {
+                    letter.status = "done".into();
+                }
+                out.push((id.clone(), wrote, was, file));
+            }
+            Ok(out)
+        })
+        .map_err(|_| "rules-refused-write")?
+    };
+    Ok(changed
+        .into_iter()
+        .map(|(id, wrote, was, file)| {
+            let act = if wrote { Act { act: "letter-done".into(), result: links::letter_uri(&id), wrote: true, was, digest: digest(file.as_bytes()), ..c.base.clone() } } else { Act { act: "letter-done".into(), result: links::letter_uri(&id), ..c.base.clone() } };
+            Doing { act, ..Doing::default() }
+        })
+        .collect())
+}
+
+/// A letter a rule said dealt with, waiting again (its status as it was)
+/// while it is still as the rule left it: done, its scan where it was. One
+/// filed since ("Done, filed" moved its scan) or opened again by hand is
+/// left as it is.
+pub fn back_letter_done(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let Some(places) = u.places else { return Ok(false) };
+    let id = links::id_of(&act.result);
+    crate::letters::Letters::try_change_at(places, |letters| {
+        Ok(match letters.list.iter_mut().find(|l| l.id == id) {
+            None => true,
+            Some(letter) if letter.status == "done" && digest(letter.file.as_bytes()) == act.digest => {
+                letter.status = if act.was.trim().is_empty() || act.was == "done" { "new".into() } else { act.was.clone() };
+                true
+            }
+            Some(_) => false,
+        })
+    })
+}
+
 #[cfg(test)]
 #[path = "filed_tests.rs"]
 mod tests;
