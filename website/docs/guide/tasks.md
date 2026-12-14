@@ -414,7 +414,7 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 
 ### Tasks given to others {#tasks-given-to-others}
 
-On a list you share, a task assigned to other people and not to you is theirs: Sioul never puts it in your plan. It is never Now's step, never in The day nor in the agenda's day, and it asks for no reminder of its date. A task that names you, names you and someone else, or names nobody is yours, as before. A step that names nobody belongs to whoever its bigger task is assigned to; a step that names you is yours, even in a task given to someone else, and it is planned for you.
+On a list you share, a task assigned to other people and not to you is theirs: Sioul never puts it in your plan. It is never Now's step, never in The day nor in the agenda's day; its date asked is not in your agenda, and it asks for no reminder of it. A task that names you, names you and someone else, or names nobody is yours, as before. A step that names nobody belongs to whoever its bigger task is assigned to; a step that names you is yours, even in a task given to someone else, and it is planned for you.
 
 List, Board and Gantt show your tasks. One quiet line above them says what is left out: "20 tasks given to Alex are not in your plan." **Show them** shows those tasks alone; **Back to your tasks** shows yours again, and so does leaving the page. **Anyone** set to one person shows every task assigned to them, theirs alone included. Their tasks stay tasks like any other: you can open, change or finish them, and a task of yours that waits for one of them waits until it is done.
 
