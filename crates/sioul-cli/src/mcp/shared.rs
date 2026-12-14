@@ -74,7 +74,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_text",
         title: "Mark a text",
-        description: "Changes what Sioul keeps of one text of the person's phones, by its address (sioul:text/…, in the `fields` of each message `texts` gives): `fields` read (true: its conversation read up to it, on every device), archived (its conversation out of the Texts list until a newer text comes, or back), mark (the Porch's word: dismissed, read or done). The text itself is the phone's: never changed, and nothing sends a text. Only when the person asked; said in Sioul's window with Undo.",
+        description: "Marks one text of the person's phones; it changes what Sioul keeps of it, by its address (sioul:text/…, in the `fields` of each message `texts` gives): `fields` read (true: its conversation read up to it, on every device), archived (its conversation out of the Texts list until a newer text comes, or back), mark (the Porch's word: dismissed, read or done). The text itself is the phone's: never changed, and nothing sends a text. Only when the person asked; said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -84,7 +84,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_text_draft",
         title: "Change a draft text",
-        description: "Changes one draft an agent left in the Texts page, by its id (`texts` gives a conversation's drafts): `fields` to (one person's number: the draft goes into that conversation) and body (its words). It stays a draft, NEVER sent: the person reads it in the Texts page, then sends it or discards it. Said in Sioul's window with Undo.",
+        description: "Rewrites one draft an agent left in the Texts page; it changes the draft alone, by its id (`texts` gives a conversation's drafts): `fields` to (one person's number: the draft goes into that conversation) and body (its words). It stays a draft, NEVER sent: the person reads it in the Texts page, then sends it or discards it. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -94,7 +94,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_call",
         title: "Mark a call",
-        description: "Changes the Porch's word on one call of the person's phones, by its address (sioul:call/…, as `calls` gives it): `fields` mark, dismissed (gone from the Porch of every device, as its Dismiss does) or done (settled). A call has no read state, and its own facts are the phone's: never changed. Only when the person asked; said in Sioul's window with Undo.",
+        description: "Marks one call of the person's phones; it changes the Porch's word on it, by its address (sioul:call/…, as `calls` gives it): `fields` mark, dismissed (gone from the Porch of every device, as its Dismiss does) or done (settled). A call has no read state, and its own facts are the phone's: never changed. Only when the person asked; said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -104,7 +104,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_phone_message",
         title: "Mark a message from the phone",
-        description: "Changes the Porch's word on one message another app of the person's phone notified, by its id (in the `fields` `phone_messages` gives): `fields` mark, dismissed, read or done, as the Porch's buttons say it on every device. The message is the phone's, never changed, and nothing answers it. Only when the person asked; said in Sioul's window with Undo.",
+        description: "Marks one message another app of the person's phone notified; it changes the Porch's word on it, by its id (in the `fields` `phone_messages` gives): `fields` mark, dismissed, read or done, as the Porch's buttons say it on every device. The message is the phone's, never changed, and nothing answers it. Only when the person asked; said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -114,7 +114,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_note",
         title: "Change a note",
-        description: "Changes one note of the notes folder, by its address (sioul:note/…) or path, as the Notes page does: `fields` front (its front matter key by key, each a list of texts; null takes a key out; the other keys and their comments kept), body (its text after the front matter, written whole) and path (a new name in its own folder: the notes, tasks and ties that name it follow). The fields as `read_note` gives them in its `fields`. Under the notes' lock, never over a change made meanwhile; said in Sioul's window with Undo.",
+        description: "Writes one note of the notes folder; it changes the note, by its address (sioul:note/…) or path, as the Notes page does: `fields` front (its front matter key by key, each a list of texts; null takes a key out; the other keys and their comments kept), body (its text after the front matter, written whole) and path (a new name in its own folder: the notes, tasks and ties that name it follow). The fields as `read_note` gives them in its `fields`. Under the notes' lock, never over a change made meanwhile; said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
