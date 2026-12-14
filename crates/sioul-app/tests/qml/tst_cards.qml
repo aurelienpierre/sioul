@@ -1398,6 +1398,40 @@ Item {
             verify(line !== null && line.visible && line.text === "Its time is not known yet.")
         }
 
+        // Not negotiable (docs/tasks.md, "Not negotiable"): the switch in a task's details, off
+        // unless said; toggled, saved; its line says what it holds, or, set on a task without a
+        // date asked, that it needs one; a list that keeps no such mark (Google Tasks) greys it.
+        function test_not_negotiable_on_a_task() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const firm = root.find(panel, "taskNonNegotiable")
+            verify(firm !== null && firm.visible && firm.enabled && !firm.checked, "off unless said")
+            const help = root.find(panel, "taskNonNegotiableHelp")
+            verify(help !== null && help.visible)
+            compare(help.text, "task-non-negotiable-help")
+            mock.calls = []
+            firm.toggle()
+            firm.toggled()
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare(saved[0].uid + " " + saved[0].edit.non_negotiable, "t1 true")
+            // Set, the task without a date asked: its line says it needs one.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { non_negotiable: true, due: "" }) })
+            wait(10)
+            verify(firm.checked)
+            compare(help.text, "task-non-negotiable-no-date")
+            // With a date asked: what it holds.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { due: "2096-11-10T08:10" }) })
+            wait(10)
+            compare(help.text, "task-non-negotiable-help")
+            // A list on Google Tasks: greyed, as its other fields.
+            panel.detail = Object.assign({}, panel.detail, { limited: ["non_negotiable"] })
+            wait(10)
+            verify(!firm.enabled)
+        }
+
         // A task's supplies (docs/supplies.md): its form's section, a line changed or added
         // saved with the form; a task with none of them, and nothing kept, shows no section.
         function test_a_task_s_supplies_in_its_form() {

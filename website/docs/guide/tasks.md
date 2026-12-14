@@ -412,6 +412,20 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - A list on Google Tasks keeps no tie, so its form offers none.
 - There is no "each time": a task tied to one time of a series stays with that time until you move it.
 
+### Not negotiable {#not-negotiable}
+
+Some things must be done before a time, however the day goes: before leaving home at 8:10, the children dressed, the bags packed, the windows closed. In a task's details, the switch **Not negotiable** keeps it on its date asked and before its hour. It does not become an appointment: nothing is written in your calendars, and its hour stays "done by".
+
+- Give the task a date asked, with an hour when it must be done by one. Without a date, nothing holds it, and the switch says so.
+- A list of things to do before leaving is a task with steps: the switch on the task holds every step, in their order.
+- The plan keeps it on that day whatever the day holds: a full day, a hazy or foggy one, more heavy steps than the day takes, a day off. Its time is taken from that day, so the rest of the day gets lighter, and other steps go to later days when they must. Now says it once: "Before 08:10, what cannot wait comes first. To make room, the plan moved some of today's other steps to later days."
+- The day lays its steps one after the other, the last ending at its hour, even before your hours begin. When something is in the way, a meal or an event, they go one after the other in the free time before it. Nothing of it is left out.
+- On Now, its steps come first, in order, in fog too, with the reason "It cannot wait: before 08:10." **Not now** still sets it aside when you choose.
+- Before an appointment: a task tied to an event ([A task before an event](#a-task-before-an-event)) and marked so ends when you leave, its rides and walks counted.
+- Once its hour has passed, the switch holds nothing more: the task, if it is not done, is an ordinary task again. Nothing marks it, nothing counts it.
+- A list on Google Tasks keeps no such mark, so the switch is greyed there.
+- An AI agent you connect reads and writes it as `non_negotiable`.
+
 ### Elsewhere in Sioul {#elsewhere-in-sioul}
 
 - **An AI agent you connect** ([Using an AI agent](ai-agent.md)) can read your tasks, add some and mark them done, on this device's files; when you ask, it also changes, deletes or moves them, their steps and their list to tick, each change said in the window with **Undo**. It sees a project's tasks only once you open that project to agents. What it does with what it reads is up to the agent.
@@ -431,6 +445,7 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - A task before an event writes nothing into the event, because a server tells every guest of any change to a meeting (RFC 6638). No standard names one time of a repeating event in a tie (RFC 5545, RFC 9253), so the task carries it, on a line of Sioul's own, and writes its date out where every CalDAV program can read it. That no program loses that line, or what it does if it does, was not tested.
 - A time passed moves nothing by itself: a task is about that meeting, and which one comes next is yours to say. This is a design rule of Sioul's, not a finding: no study of it turned up.
 - A full view is for managing, so it hides nothing; only the calm tab, Now, follows your hours. A design rule of Sioul's too: fighting a page for the whole picture weighs more than seeing it.
+- Not negotiable is an exception you make, never one Sioul makes for you. The plan judges a day by what you can do, and some things, a child's bag before school, cannot wait for a better day. Its time is taken from that day rather than added to it, so that the day stays as light as it can. A design rule of Sioul's, not a finding.
 
 More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72 and 73.
 
