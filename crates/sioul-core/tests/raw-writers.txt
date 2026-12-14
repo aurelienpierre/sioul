@@ -48,14 +48,16 @@ sioul-app/src/attachments.rs	open	1	sioul_core::filelock::remove_wiping(file)
 sioul-app/src/attachments.rs	save	1	sioul_core::filelock::remove_wiping(file)
 sioul-app/src/attachments.rs	saved	1	sioul_core::filelock::remove_wiping(path)
 
-# sioul-app/src/backend.rs: the weather's cache, attachments opened or checked (a temporary file of their own, then copied where you choose), Windows' mark of a file from mail: no item.
-sioul-app/src/backend.rs	update_weather	1	crate::files::write(weather_cache(), text)
+# sioul-app/src/backend.rs: the weather's and the air's caches (state: what Open-Meteo answered, removed with a new place or the air switched off), attachments opened or checked (a temporary file of their own, then copied where you choose), Windows' mark of a file from mail: no item.
+sioul-app/src/backend.rs	update_weather	1	crate::files::write(path, text)
 sioul-app/src/backend.rs	forget_opened_attachments	1	sioul_core::filelock::remove_dir_wiping(&entry.path())
 sioul-app/src/backend.rs	mark_from_outside	1	crate::files::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n")
 sioul-app/src/backend.rs	checked_attachment	1	crate::files::write(&file, &bytes)
 sioul-app/src/backend.rs	checked_attachment	4	sioul_core::filelock::remove_wiping(&file)
 sioul-app/src/backend.rs	checked_attachment	1	crate::files::copy(&file, &target)
 sioul-app/src/backend.rs	set_weather_place	1	crate::files::remove_file(weather_cache())
+sioul-app/src/backend.rs	set_weather_place	1	crate::files::remove_file(air_cache())
+sioul-app/src/backend.rs	set_weather_air	1	crate::files::remove_file(air_cache())
 
 # sioul-app/src/chosen.rs: a file chosen in a dialog on a phone, copied into Sioul's cache while what asked for it takes it (its held folder taken away once taken, and the whole held folder at start), then placed in the folder it was chosen for; and a file saved where Android made its document: no item.
 sioul-app/src/chosen.rs	gone	1	sioul_core::filelock::remove_wiping(&entry.path())
