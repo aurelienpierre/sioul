@@ -323,13 +323,13 @@ fn the_command_line_reads_and_exports() {
 #[test]
 fn every_field_of_a_bookmark_and_a_capture_is_read_and_written_through_mcp() {
     let root = home("fields");
-    let door = door(&root);
-    let mark = bookmarks::add(door.as_ref(), New { title: "Hosts".into(), address: Some("https://hosts.example/list".into()), folder: "Health".into(), categories: vec!["HDS".into()], note: "The list.".into(), ..New::default() }).unwrap();
+    let store = door(&root);
+    let mark = bookmarks::add(store.as_ref(), New { title: "Hosts".into(), address: Some("https://hosts.example/list".into()), folder: "Health".into(), categories: vec!["HDS".into()], note: "The list.".into(), ..New::default() }).unwrap();
     let page = mhtml::make("https://hosts.example/list", "<title>Hosts</title><main><p>Public list.</p></main>", &[]);
-    let mut run = capture::Run::start(door.clone(), &mark.id, capture::How::Page, None, "test").unwrap();
+    let mut run = capture::Run::start(store.clone(), &mark.id, capture::How::Page, None, "test").unwrap();
     run.page(&page, "https://hosts.example/list").unwrap();
     let capture_id = run.record().id.clone();
-    drop((run, door));
+    drop((run, store));
 
     let whole = |fields: &Value, kind: &str| {
         let fields = fields.as_object().unwrap_or_else(|| panic!("{kind}: no fields"));
@@ -392,7 +392,7 @@ fn every_field_of_a_bookmark_and_a_capture_is_read_and_written_through_mcp() {
     let said: Vec<sioul_core::agentwrites::Said> = journal.lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
     assert_eq!(said.len(), 3, "{journal}");
     assert!(said.iter().all(|s| s.files.iter().all(|f| bookmarks::store_path(&f.path).is_some())), "named in the store: {journal}");
-    let door = door(&root);
+    let door = self::door(&root);
     bookmarks::install(door.clone());
     let undone: Vec<bool> = said.iter().rev().map(sioul_core::agentwrites::Said::put_back).collect();
     bookmarks::uninstall();

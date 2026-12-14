@@ -207,7 +207,8 @@ fn every_field_of_a_call_is_read_and_written_through_mcp() {
     assert_eq!(answer["isError"], false, "{answer}");
     assert_eq!(read(&mut server)["mark"].as_str(), Some("dismissed"));
     assert!(std::fs::read_to_string(&seen).unwrap().contains("+33199001234"), "in the older Seen log too, for an older Sioul");
-    let same = call(&mut server, "update_call", json!({ "call": address, "fields": read(&mut server) }));
+    let record = read(&mut server);
+    let same = call(&mut server, "update_call", json!({ "call": address, "fields": record }));
     assert_eq!(same["structuredContent"]["changed"], false, "{same}");
     assert!(said_about("marked a call with").put_back(), "Undo");
     assert_eq!((std::fs::read(&log).ok(), std::fs::read(&seen).ok()), (log_before.clone(), seen_before.clone()), "both logs as they were");
