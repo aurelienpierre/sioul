@@ -484,7 +484,7 @@ pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], pla
             let detail = if item.in_loop {
                 tr.text("project-blocker-loop", None)
             } else if let Some(other) = item.waits_for.iter().find(|w| next_task.is_none_or(|n| &n.uid != *w)) {
-                args.set("task", title_of(other));
+                args.set("task", title_of(other.as_str()));
                 about = links::task_uri(other);
                 tr.text("project-blocker-task", Some(&args))
             } else if !item.waits_for.is_empty() {
@@ -522,7 +522,7 @@ pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], pla
     });
     // The next date set from outside: a date asked of one of its open tasks, today on; one of its events to come.
     let mut dates: Vec<Named> = Vec::new();
-    for task in &mine {
+    for task in mine.iter().copied() {
         if let Some(due) = task.due_date().filter(|d| *d >= today) {
             let when = due.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
             dates.push(Named { date: tr.day(due), when, ..task_named(task, tr.text("project-asked", None)) });
