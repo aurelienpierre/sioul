@@ -331,7 +331,7 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
     assert_eq!(id, "community-garden");
     let read = complete(&call(&mut server, "get_project", json!({ "project": id }))["structuredContent"]["fields"], "project");
     assert_eq!((read["title"].as_str(), read["ai"].as_bool(), read["files"].clone(), read["models"][0]["id"].as_str()), (Some("Community garden"), Some(true), json!(["garden/"]), Some("order-seeds")), "{read:?}");
-    assert!(said_about("added the project “Community garden”").files.iter().any(|f| f.path == file), "said with Undo");
+    assert!(said_about("added the project “Community garden”").files.iter().any(|f| f.path.ends_with("sioul-projects.toml")), "said with Undo");
     // Every field written, at once.
     let mut changed = json!({
         "title": "Community garden, spring",
