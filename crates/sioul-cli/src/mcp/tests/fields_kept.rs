@@ -433,10 +433,13 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
         let owned = path.to_path_buf();
         update_calendar_with(&session_on(path), &Args::of(arguments.as_object().unwrap()), move |_| Ok(owned))
     };
-    let own = json!({ "whose": "child", "area": "admin", "reaches": "outside-work", "access": "read", "titles": "shown", "plan": "no", "busy_time": "no" });
+    // A child's agenda names the child, in the same change: one that names nobody would be kept from agents.
+    let nobody = update(&path, &json!({ "whose": "child" }));
+    assert!(nobody.as_ref().is_err_and(|e| e.contains("names that person")), "{:?}", nobody.as_ref().err());
+    let own = json!({ "whose": "child", "person": "sioul:person/p-tilda", "area": "admin", "reaches": "outside-work", "access": "read", "titles": "shown", "plan": "no", "busy_time": "no" });
     update(&path, &own).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();
-    let child = json!({ "person": "sioul:person/p-tilda", "parent": "Sam Example", "parent_address": "sam@example.net", "parent_answers": "mail", "holders": { "dentist": "other", "school": "me" } });
+    let child = json!({ "parent": "Sam Example", "parent_address": "sam@example.net", "parent_answers": "mail", "holders": { "dentist": "other", "school": "me" } });
     update(&path, &child).unwrap();
     let read = |path: &std::path::Path| {
         let session = session_on(path);

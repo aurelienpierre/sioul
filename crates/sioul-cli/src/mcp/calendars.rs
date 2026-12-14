@@ -90,8 +90,15 @@ struct Asked {
 fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<String, Value>) -> Result<Asked, String> {
     use sioul_core::holders::{Kind as Of, Who};
     let mut asked = Asked::default();
+    // The agenda as it will be once `whose` is written: its person and a child's fields are
+    // checked against it, so that one change says whose it is and who, as Agenda ⚙'s card does.
+    let mut will_be = agenda.clone();
+    if let Some(whose) = changed.get("whose").map(|v| text_of("whose", v)).transpose()?.as_deref().and_then(Whose::parse) {
+        will_be.whose = whose;
+    }
+    let mut person = agenda.person_id.clone();
     let child_only = |key: &str| -> Result<(), String> {
-        if agenda.whose == Whose::Child { Ok(()) } else { Err(format!("“{key}” is a child's agenda's: this one is not (whose).")) }
+        if will_be.whose == Whose::Child { Ok(()) } else { Err(format!("“{key}” is a child's agenda's: this one is not (whose).")) }
     };
     for (key, value) in changed {
         match key.as_str() {
@@ -103,7 +110,14 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
                 asked.name = Some(name);
             }
             "colour" => asked.colour = Some(colour_of(&text_of(key, value)?)?),
-            "whose" | "area" | "busy_time" | "person" => asked.said.push(agenda_change(agenda, persons, key, &text_of(key, value)?)?),
+            "whose" | "area" | "busy_time" => asked.said.push(agenda_change(agenda, persons, key, &text_of(key, value)?)?),
+            "person" => {
+                let change = agenda_change(&will_be, persons, key, &text_of(key, value)?)?;
+                if let AgendaChange::Person(id, _) = &change {
+                    person.clone_from(id);
+                }
+                asked.said.push(change);
+            }
             "reaches" => {
                 let text = text_of(key, value)?;
                 let word = if text.is_empty() { String::new() } else { agendas::Reaches::parse(&text).map(|r| r.id().to_string()).ok_or("“reaches” is all-day or outside-work, or null.")? };
@@ -172,6 +186,12 @@ fn asked(agenda: &Agenda, persons: &sioul_core::persons::Persons, changed: &Map<
             }
             other => return Err(format!("“{}” is not written here.", one_line(other))),
         }
+    }
+    // A child's, a partner's, a parent's or someone's agenda names that person, one open to
+    // agents: without one it is kept from agents (`persons::Persons::closed_agendas`), and an
+    // agent never takes a thing out of its own reach, as it never opens one.
+    if matches!(will_be.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone) && person.is_empty() {
+        return Err(format!("An agenda that is a {}'s names that person (`person`, one of the household open to agents; persons lists them), given with `whose`: one that names nobody is kept from agents. Nothing was changed.", will_be.whose.id()));
     }
     Ok(asked)
 }
