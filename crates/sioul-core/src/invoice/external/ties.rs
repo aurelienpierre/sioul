@@ -267,6 +267,75 @@ pub fn ties(record: &Record, world: &World, others: &[Record], pdf: Option<&[u8]
     out
 }
 
+/// The world as Sioul's stores say it now, for the external invoices
+/// `records` of the invoices' folder `dir`: the clients (through their door;
+/// none while the store is not open here), the cards each customer is bound
+/// to, each client's open projects and appointments (the clients' tie
+/// index), the person's ties to each invoice (the clients' tie files, the
+/// local links, a task's or an event's own link) and refusals (the life
+/// files), Sioul's own numbers and whether `pattern` gives numbers of the
+/// service's shape.
+pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Record], pattern: Option<&crate::invoice::series::Pattern>) -> World {
+    use crate::clients::ties::{Index, Sources, TieHow};
+    let mut world = World::default();
+    let addresses: BTreeSet<String> = records.iter().map(Record::address).collect();
+    if let Ok(door) = crate::clients::door::opened()
+        && let Ok(read) = crate::clients::record::list(door.as_ref())
+    {
+        let clients: Vec<&crate::clients::record::Client> = read.items.iter().filter(|c| c.listed()).collect();
+        world.clients = clients.iter().map(|c| Client { id: c.id.clone(), name: c.shown_name(&loaded.contacts), cards: c.cards.clone(), mark: c.mark.clone() }).collect();
+        let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, projects: &loaded.projects, ..Sources::default() };
+        let index = Index::build(door.as_ref(), &read.items, &sources);
+        let open: BTreeSet<String> = loaded.projects.iter().filter(|p| p.is_current()).map(|p| crate::links::project_uri(&p.id)).collect();
+        for client in &clients {
+            for tie in index.of_client(&client.id) {
+                match tie.how {
+                    TieHow::Project => world.projects.push(Project { address: tie.other.clone(), client: client.id.clone(), open: open.contains(&tie.other) }),
+                    TieHow::Appointment => {
+                        if let Some(day) = tie.day {
+                            world.appointments.push(Appointment { address: tie.other.clone(), client: client.id.clone(), day });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for address in &addresses {
+            if let Some((client, _)) = index.clients_of(address).into_iter().next() {
+                world.hand_client.insert(address.clone(), client);
+            }
+        }
+    }
+    for extension in records.iter().map(|r| r.extension.as_str()).collect::<BTreeSet<&str>>() {
+        world.cards.extend(crate::extensions::cards::uids_by_mark(extension, true));
+    }
+    // The person's own ties: the local links, both ways; a task's or an event's link to the invoice.
+    let mut hand: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for edge in &loaded.local.links {
+        if addresses.contains(&edge.from) {
+            hand.entry(edge.from.clone()).or_default().insert(edge.to.clone());
+        }
+        if addresses.contains(&edge.to) {
+            hand.entry(edge.to.clone()).or_default().insert(edge.from.clone());
+        }
+    }
+    for task in &loaded.tasks {
+        for link in task.links.iter().filter(|l| addresses.contains(&l.uri)) {
+            hand.entry(link.uri.clone()).or_default().insert(crate::links::task_uri(&task.uid));
+        }
+    }
+    for event in &loaded.events {
+        for link in event.links.iter().filter(|l| addresses.contains(&l.uri)) {
+            hand.entry(link.uri.clone()).or_default().insert(crate::links::event_uri(&event.uid));
+        }
+    }
+    world.hand = hand.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
+    world.refused = crate::invoice::lives::Lives::load(dir).refused;
+    world.own_numbers = crate::invoice::records_in(dir).into_iter().map(|i| i.number).filter(|n| !n.is_empty()).collect();
+    world.same_shape = pattern.is_some_and(|p| super::overlaps(p, records).is_some());
+    world
+}
+
 /// Whether a PDF carries an e-invoice's XML: Factur-X's, ZUGFeRD's or XRechnung's file name in it.
 pub fn holds_factur_x(pdf: &[u8]) -> bool {
     ["factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml"].iter().any(|name| pdf.windows(name.len()).any(|w| w.eq_ignore_ascii_case(name.as_bytes())))

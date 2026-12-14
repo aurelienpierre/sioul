@@ -545,5 +545,43 @@ pub fn overlaps(pattern: &super::series::Pattern, records: &[Record]) -> Option<
 
 pub mod ties;
 
+/// The person's note on an external invoice, said now on `device`: kept in
+/// this device's life file (`lives::Book::notes`), the latest said winning
+/// on every device; "" takes it away. Never in the record.
+pub fn set_note(dir: &Path, device: &str, address: &str, text: &str, at_ms: i64) -> Result<(), String> {
+    let text: String = text.chars().filter(|c| !c.is_control() || *c == '\n').collect::<String>().trim().chars().take(4_000).collect();
+    super::lives::change_own(dir, device, |book| {
+        book.notes.push(super::lives::Noted { id: super::lives::word_id("note", address, device, at_ms), invoice: address.to_string(), text, at: at_ms });
+    })
+}
+
+/// "Not this one" (`on`), or that refusal taken back, on a tie Sioul found
+/// or offered for an external invoice (a client's, a project's, an
+/// appointment's address), said now on `device`; the latest said wins.
+pub fn set_refused(dir: &Path, device: &str, address: &str, other: &str, on: bool, at_ms: i64) -> Result<(), String> {
+    super::lives::change_own(dir, device, |book| {
+        book.refused.push(super::lives::NotThis { id: super::lives::word_id("refused", address, device, at_ms), invoice: address.to_string(), other: other.to_string(), on, at: at_ms });
+    })
+}
+
+/// A client tied to an external invoice by the person, in the client's tie
+/// files (`clients::ties::tie`), with its day and what it is; every other
+/// client tied to it by hand untied first: one client an invoice. Through
+/// `door`.
+pub fn tie_client(door: &dyn crate::clients::door::Door, record: &Record, client: &str, others: &[String]) -> Result<(), String> {
+    use crate::clients::address::Address;
+    let address = record.address();
+    for other in others.iter().filter(|o| o.as_str() != client) {
+        crate::clients::ties::untie(door, &Address::Client { id: other.clone() }, &address).map_err(|e| e.to_string())?;
+    }
+    let title = if record.number.is_empty() { crate::extensions::category(&record.extension) } else { format!("{} {}", crate::extensions::category(&record.extension), record.number) };
+    crate::clients::ties::tie(door, &Address::Client { id: client.to_string() }, &address, &crate::clients::ties::Said { day: record.day(), title }).map_err(|e| e.to_string())
+}
+
+/// The person's client untied from an external invoice: whether a tie was there.
+pub fn untie_client(door: &dyn crate::clients::door::Door, record: &Record, client: &str) -> Result<bool, String> {
+    crate::clients::ties::untie(door, &crate::clients::address::Address::Client { id: client.to_string() }, &record.address()).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests;
