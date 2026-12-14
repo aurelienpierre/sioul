@@ -587,7 +587,7 @@ fn file_named(vault: Option<&notes::Vault>, path: &str, tr: &Translator) -> Name
     if !given.is_absolute() && vault.is_none() {
         return Named { title: name, detail: tr.text("project-record-missing", None), kind: "missing".into(), key: path.to_string(), ..Named::default() };
     }
-    if whole.is_dir() {
+    if whole.present_dir() {
         Named { title: name, kind: "folder".into(), key, ..Named::default() }
     } else if whole.present() {
         Named { title: name, kind: "file".into(), key, ..Named::default() }
