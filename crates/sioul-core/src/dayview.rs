@@ -1663,6 +1663,26 @@ mod tests {
         assert_eq!(["papers", "card"].map(|u| block(&view, u)), [Some((t("2026-10-05T08:55"), t("2026-10-05T09:15"))), Some((t("2026-10-05T09:15"), t("2026-10-05T09:30")))], "{:?}", laid(&view));
     }
 
+    /// A queue that is not negotiable holding the day's costliest step: the slot
+    /// of time for you comes right after it, its pause between, as after any step.
+    #[test]
+    fn time_for_you_follows_a_heavy_queue_that_cannot_wait() {
+        let now = at("2026-10-05T06:30");
+        let hours = vec![window("monday", "09:00", "13:00", "work")];
+        let mut settings = Settings::of_hours(&hours, TaskAreas::usual()).with_events(&now, &[]);
+        settings.capacity.gain_slot = 30;
+        let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0, "") };
+        let heavy = Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }], sort_order: Some(1), ..rated("bags", 40, 8, 2) };
+        let tasks = vec![leave, heavy, rated("light", 20, 1, 1)];
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let view = day(&now, &[], &made, &tasks, &settings);
+        let t = |text: &str| at(text).timestamp().as_second();
+        let bags = view.blocks.iter().find(|b| b.kind == "task" && b.key == "bags").map(|b| (b.start, b.end));
+        assert_eq!(bags, Some((t("2026-10-05T07:30"), t("2026-10-05T08:10"))), "{:?}", laid(&view));
+        let after = view.blocks.iter().find(|b| b.kind == "gain" && b.key == "gain:after").map(|b| (b.start, b.end));
+        assert_eq!(after, Some((t("2026-10-05T08:15"), t("2026-10-05T08:45"))), "{:?}", laid(&view));
+    }
+
     /// The places of a queue: back to back before its edge when clear; else one
     /// after the other in the first free time; with none left, right after the
     /// one before, never dropped.
