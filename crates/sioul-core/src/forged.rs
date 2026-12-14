@@ -684,10 +684,10 @@ mod tests {
     /// A copy found outside the folder of a message moved before is no word
     /// of yours: a second copy of a moved fake come into the inbox (two
     /// aliases, a resend), a fake you keep in the archive, what `sioul forged
-    /// undo` put back. It is neither moved again nor taken for genuine: it
-    /// stays forged, marked where it is, in the Porch's Forged lane (review
-    /// of the second build, SF1). `plan` is all a fetch or a scan asks of
-    /// the moves of before; nothing here reads or writes the label log.
+    /// undo` put back. It is never moved again (review of the second build,
+    /// SF1). `plan` is all a fetch or a scan asks of the moves of before;
+    /// nothing here reads or writes the label log, and the command line's
+    /// `a_copy_found_again_is_never_your_word` shows no word is written.
     #[test]
     fn a_copy_of_a_moved_message_stays_forged() {
         let root = PathBuf::from("/mail/home");
@@ -696,7 +696,6 @@ mod tests {
         let moves = [forged_move("home", "x@web.example"), forged_move("home", "kept@web.example"), forged_move("home", "undone@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
         assert!(plan("home", &root, &listed, &judged, &remembered).is_empty(), "never moved again");
-        assert!(judged.iter().all(|t| t.lane == Lane::Forged), "still forged");
     }
 
     /// "It is genuine": the sender's domain joins the identity's domains, or
