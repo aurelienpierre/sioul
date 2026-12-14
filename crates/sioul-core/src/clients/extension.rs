@@ -12,6 +12,12 @@
 //! person's mark (the same on every device), `from` the set. "Not a client"
 //! for one keeps a small mark so that no refresh makes them again.
 //!
+//! **A client's billing identity** is filled from the person the extension
+//! gives, where the client's is empty, never over what the person set
+//! (`fill_billing`): the first postal address the service keeps as its
+//! billing address, and its identifiers (a SIREN, a VAT number). Since 14
+//! December 2026 (an accounting service's customers).
+//!
 //! **Whom an appointment is with** is the extension door's own: the event
 //! names the person (`X-SIOUL-PERSON`) and the door writes the person's card
 //! into it (`CONTACT;ALTREP="urn:uuid:<UID>"`, `extensions::door`), which the
@@ -20,7 +26,7 @@
 use super::door::{Door, Expect};
 use super::record::{self, Client};
 use super::{Error, Read};
-use crate::extensions::reply::ContactSet;
+use crate::extensions::reply::{ContactSet, Person};
 use std::path::{Path, PathBuf};
 
 /// The id of the client an extension's person becomes: the same on every device.
@@ -66,6 +72,31 @@ fn card_uid(path: &Path) -> Option<String> {
     crate::lines::unfold(&text).iter().find(|l| crate::lines::name(l) == "UID").map(|l| crate::lines::value(l).trim().to_string()).filter(|u| !u.is_empty())
 }
 
+/// A client's billing identity filled from `person`, where it is empty: its
+/// address from the person's first postal address when the client has no
+/// billing address, its identifiers from the person's when it has none;
+/// never over what the person set, never removed. Whether it changed.
+pub fn fill_billing(door: &dyn Door, client: &Client, person: &Person) -> Result<bool, Error> {
+    let billing = &client.billing;
+    let mut change = super::ProfileChange::default();
+    if billing.address.is_empty()
+        && let Some(address) = person.addresses.first()
+    {
+        change.lines = Some(address.lines.clone());
+        change.postcode = Some(address.postcode.clone());
+        change.city = Some(address.city.clone());
+        change.country = Some(address.country.clone());
+    }
+    if billing.ids.is_empty() && !person.ids.is_empty() {
+        change.ids = Some(person.ids.iter().map(|id| crate::invoice::Identifier { kind: id.kind.clone(), value: id.value.clone(), printed: true }).collect());
+    }
+    if change == super::ProfileChange::default() {
+        return Ok(false);
+    }
+    record::change(door, &client.id, &record::Change { billing: Some(change), ..record::Change::default() })?;
+    Ok(true)
+}
+
 /// A set's people made clients, each with the card that is theirs now
 /// (`cards::Done::cards`: mark → card file). Only while `set_says`; a person
 /// declined is left; a client already holding the card keeps its record
@@ -77,6 +108,14 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
     }
     let clients = record::every(door)?.items;
     let from = set_key(extension, &set.id);
+    // Each person by their mark, for their billing identity.
+    let people: std::collections::BTreeMap<String, &Person> = set.people.iter().map(|p| (crate::extensions::person_mark(extension, &set.id, &p.id), p)).collect();
+    let fill = |client: &Client, mark: &str| -> Result<(), Error> {
+        if let Some(person) = people.get(mark) {
+            fill_billing(door, client, person)?;
+        }
+        Ok(())
+    };
     for (mark, path) in cards {
         if is_declined(door, mark)? {
             taken.declined += 1;
@@ -86,6 +125,7 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
             if found.declined.is_some() {
                 taken.declined += 1;
             } else {
+                fill(found, mark)?;
                 taken.known += 1;
             }
             continue;
@@ -95,6 +135,7 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
             if found.mark.is_empty() {
                 record::change(door, &found.id, &record::Change { mark: Some(mark.clone()), ..record::Change::default() })?;
             }
+            fill(found, mark)?;
             taken.known += 1;
             continue;
         }
@@ -110,6 +151,9 @@ pub fn take(door: &dyn Door, extension: &str, set: &ContactSet, cards: &[(String
         }
         let was = record::read(door, &client.id)?.is_some();
         record::make_as(door, &client)?;
+        if let Some(made) = record::read(door, &client.id)? {
+            fill(&made, mark)?;
+        }
         if was { taken.known += 1 } else { taken.made += 1 }
     }
     Ok(taken)
@@ -277,6 +321,38 @@ mod tests {
         assert_eq!((t.made, t.declined), (1, 2), "C made, A and B left erased");
         assert!(record::read(&door, &other).unwrap().is_none() && record::read(&door, &keep).unwrap().is_none());
         assert!(is_declined(&door, &mark("p-2")).unwrap(), "declined again");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An extension's person fills a client's billing identity where it is
+    /// empty: the address and the identifiers; never over what the person set.
+    #[test]
+    fn a_person_s_address_and_ids_fill_an_empty_billing_identity() {
+        let dir = std::env::temp_dir().join(format!("sioul-clients-ext-billing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let reply = refresh_reply(
+            &serde_json::json!({ "contacts": [{ "id": "customers", "name": "Customers", "clients": true, "people": [
+                { "id": "7", "name": "Exemple SARL", "addresses": [{ "lines": ["1 rue de l'Exemple"], "postcode": "75001", "city": "Paris", "country": "FR" }], "ids": [{ "kind": "siren", "value": "123456789" }] },
+                { "id": "8", "name": "Jean Exemple", "addresses": [{ "lines": ["2 avenue Exemple"], "postcode": "69001", "city": "Lyon", "country": "FR" }] }
+            ] }] })
+            .to_string(),
+        )
+        .unwrap();
+        let mark = |person: &str| crate::extensions::person_mark("ledger", "customers", person);
+        let cards = vec![(mark("7"), card(&dir, "a.vcf", "card-7")), (mark("8"), card(&dir, "b.vcf", "card-8"))];
+        let door = Memory::new();
+        // Jean's own billing address, set by the person before: kept.
+        let jean = record::make_from_card(&door, "card-8", record::Billing { address: crate::invoice::Address { lines: vec!["Own street".into()], postcode: "13001".into(), city: "Marseille".into(), country: "FR".into() }, ..record::Billing::default() }).unwrap();
+        take(&door, "ledger", &reply.contacts[0], &cards, true).unwrap();
+        let clients = record::list(&door).unwrap().items;
+        let sarl = clients.iter().find(|c| c.cards == vec!["card-7".to_string()]).unwrap();
+        assert_eq!((sarl.billing.address.postcode.as_str(), sarl.billing.address.city.as_str()), ("75001", "Paris"));
+        assert_eq!(sarl.billing.ids.iter().map(|i| (i.kind.as_str(), i.value.as_str())).collect::<Vec<_>>(), [("siren", "123456789")]);
+        let jean = clients.iter().find(|c| c.id == jean.id).unwrap();
+        assert_eq!(jean.billing.address.city, "Marseille", "never over what the person set");
+        // A later refresh changes nothing set since.
+        assert!(!fill_billing(&door, sarl, &reply.contacts[0].people[0]).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

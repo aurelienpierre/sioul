@@ -101,6 +101,8 @@ For such a set, the door writes no category on the cards it makes and takes the 
 
 Whom an extension's appointment is with is the door's own `CONTACT` (above): no map of the clients' is kept.
 
+**A client's billing identity is filled from the person the extension gives, where it is empty** (`extension::fill_billing`, since 14 December 2026): the first of the person's postal addresses (`addresses`) as the client's billing address when it has none, and the person's identifiers (`ids`: a SIREN, a SIRET, a VAT number) when the client has none; never over what the person set, never removed. An accounting service's customers bring them; a salon's clients bring neither.
+
 ## What protects
 
 `[clients.protect]`, every option off but "Rules may act on clients' files": **nothing that reaches agents or rules today closes because someone is a client.**
