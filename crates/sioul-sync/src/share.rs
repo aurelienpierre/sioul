@@ -13033,11 +13033,14 @@ mod tests {
 
     /// Where things stand, said by hand (B48, 3 December 2026): what should
     /// be true when it is done, what it waits for, the day to look again and
-    /// its main note travel with the project's record, field by field: said
-    /// on one device, read on the other; a device that knows none of them
-    /// (an older Sioul, which writes the record in place and keeps the keys
-    /// it does not know) changes another field meanwhile, and both changes
-    /// hold on both devices. No format changes: plain keys of the record.
+    /// its main note travel with the project's record, plain keys of it: said
+    /// on one device, read on the other. A device that knows none of them (an
+    /// older Sioul, which writes the record in place and keeps the keys it
+    /// does not know) renames the project: its record, sent whole, still
+    /// holds them, and a change made after it on the other device travels
+    /// back. No format changes. A project is one record of the part
+    /// "projects": changed on two devices between two exchanges, the later
+    /// change holds whole (docs/database.md, "The format of what travels").
     #[test]
     fn where_things_stand_travels_with_the_project_s_record() {
         use sioul_core::projects::{ProjectEdit, ProjectStore, file_in, save_project};
@@ -13062,15 +13065,18 @@ mod tests {
         phone.exchange_notes(&folder, &key, NOW + 3 * MINUTE, &phone_notes);
         let some = |text: &str| Some(text.to_string());
         assert_eq!(standing(&phone_notes), ("Lease".to_string(), some("Signed."), some("The landlord's answer"), some("2027-01-15"), some("Housing/lease.md")));
-        // An older Sioul on the phone renames it in place, as its form writes; the desk changes the day to look again.
+        // An older Sioul on the phone renames it in place, as its form writes: the keys it does not know stay, and travel.
         let phone_file = file_in(&phone_notes);
         let text = std::fs::read_to_string(&phone_file).unwrap();
         assert!(text.contains("title = \"Lease\""), "{text}");
         std::fs::write(&phone_file, text.replace("title = \"Lease\"", "title = \"New lease\"")).unwrap();
-        save_project(&file_in(&desk_notes), "lease", &ProjectEdit { look_again: Some("2027-02-01".into()), ..ProjectEdit::of(&on(&desk_notes)) }).unwrap();
         phone.exchange_notes(&folder, &key, NOW + 4 * MINUTE, &phone_notes);
         desk.exchange_notes(&folder, &key, NOW + 5 * MINUTE, &desk_notes);
-        phone.exchange_notes(&folder, &key, NOW + 6 * MINUTE, &phone_notes);
+        assert_eq!(standing(&desk_notes), ("New lease".to_string(), some("Signed."), some("The landlord's answer"), some("2027-01-15"), some("Housing/lease.md")), "the older device's rename, the keys it kept");
+        // Then the desk changes the day to look again: back on the phone, the name kept.
+        save_project(&file_in(&desk_notes), "lease", &ProjectEdit { look_again: Some("2027-02-01".into()), ..ProjectEdit::of(&on(&desk_notes)) }).unwrap();
+        desk.exchange_notes(&folder, &key, NOW + 6 * MINUTE, &desk_notes);
+        phone.exchange_notes(&folder, &key, NOW + 7 * MINUTE, &phone_notes);
         for notes in [&desk_notes, &phone_notes] {
             assert_eq!(standing(notes), ("New lease".to_string(), some("Signed."), some("The landlord's answer"), some("2027-02-01"), some("Housing/lease.md")), "{}", notes.display());
         }
