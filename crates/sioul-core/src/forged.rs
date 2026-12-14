@@ -865,6 +865,9 @@ mod tests {
         let shipped = vec![("Exemple".to_string(), vec!["exemple.example".to_string()])];
         let (kept, left) = without_vouched(vec![("Exemple".to_string(), vec!["exemple.example".to_string()])], &shipped, "exemple.example");
         assert_eq!((kept, left), (shipped.clone(), Vec::<String>::new()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// What you said genuine outlives the brand data it was said over: a name
     /// the data no longer has makes no identity of your word, so the brand's
     /// own mail never claims it; where the name is, the domain joins it
