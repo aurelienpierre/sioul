@@ -53,7 +53,7 @@
                 android:textSize="12sp"
                 android:visibility="gone" />
         </LinearLayout>
-        <!-- No place chosen for the weather yet: where to choose one; or no forecast yet. -->
+        <!-- No place chosen for the weather yet: where to choose one; or no forecast yet. With the weather: the air over the next hours, when it asks for an easy ride (homecard.rs, "air"). -->
         <TextView
             android:id="@+id/sioul_home_card_weather_line"
             android:layout_width="match_parent"

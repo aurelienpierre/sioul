@@ -1566,6 +1566,18 @@ pub struct WeatherSettings {
     /// Longitude of the chosen place, paired with `latitude` when a name cannot identify it.
     #[serde(default)]
     pub longitude: Option<f64>,
+    /// The air quality beside the weather, for cycling (docs/weather.md): on
+    /// unless false; off, Open-Meteo's air quality service is not asked. An
+    /// older Sioul skips the line.
+    #[serde(default)]
+    pub air_quality: Option<bool>,
+}
+
+impl WeatherSettings {
+    /// Whether the air quality is shown, and asked for: on unless said off.
+    pub fn air(&self) -> bool {
+        self.air_quality != Some(false)
+    }
 }
 
 /// Settings ▸ Invoices: who issues invoices and how (docs/projects.md,
