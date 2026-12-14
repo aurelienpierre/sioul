@@ -1920,6 +1920,13 @@ fn read_since(last: Option<(i64, bool)>, asked: i64) -> Option<bool> {
     (at >= asked).then_some(read)
 }
 
+/// Whether an exchange brought what settles your words on forged mail: the
+/// label logs (what "It is genuine" and "It is forged" did, `labels::Vouch`)
+/// or the settings (your words themselves).
+fn brought_words(outcome: &share::Outcome) -> bool {
+    outcome.written.iter().any(|w| w.starts_with(sioul_sync::share::SPAM_LABELS) || w == "config/config.toml")
+}
+
 /// Whether an exchange's answer (`share::exchange`; none: sharing off, no
 /// words to read) read every other device's words: one rule for the
 /// window's exchanges and the phone's step alike (third review, 3).
@@ -2759,6 +2766,10 @@ pub(crate) fn exchange_here(fetch_first: bool) -> Option<Result<share::Outcome, 
     let outcome = share::exchange(&sharing, &stores, began);
     if let Ok(outcome) = &outcome {
         exchanged(outcome, began);
+        // Your words on forged mail, settled by what every device said last (third review, 2).
+        if brought_words(outcome) {
+            crate::spam::settle_vouches();
+        }
         // Sioul keeping the folder itself: what it wrote goes up now; off this
         // thread for a quick exchange ("Taken" pressed: Android waits eight
         // seconds for its answer), the background step waiting for it.
@@ -2896,6 +2907,10 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             Ok(outcome) => {
                 // What it read and wrote, said in this device's entry (docs/database.md, "Devices"); the doses handed.
                 exchanged(&outcome, now.as_millisecond());
+                // Your words on forged mail, settled by what every device said last (third review, 2).
+                if brought_words(&outcome) {
+                    crate::spam::settle_vouches();
+                }
                 // Clients' files: one copy or two, and the move when one is due (`clientfiles`).
                 crate::clientfiles::after_exchange(&qt, &shared, &outcome);
                 // A draft changed here and replaced whole by another device's later version is said.
@@ -4275,6 +4290,18 @@ mod tests {
         assert_eq!(read_since(Some((asked - 1, true)), asked), None, "begun before: waited for");
         assert_eq!(read_since(Some((asked, true)), asked), Some(true));
         assert_eq!(read_since(Some((asked + 5, false)), asked), Some(false), "the words unread: nothing moves");
+    }
+
+    /// Your words on forged mail are settled after an exchange that brought
+    /// label logs or settings, not after one that brought neither (third
+    /// review, 2).
+    #[test]
+    fn words_are_settled_after_an_exchange_that_brought_them() {
+        let brought = |written: &[&str]| brought_words(&share::Outcome { written: written.iter().map(|w| w.to_string()).collect(), ..share::Outcome::default() });
+        assert!(brought(&[sioul_sync::share::SPAM_LABELS]));
+        assert!(brought(&["data/invoices/", "config/config.toml"]));
+        assert!(!brought(&["data/invoices/", sioul_sync::share::SPAM_MOVED]));
+        assert!(!brought(&[]));
     }
 
     /// One rule, the window's and the phone's, for whether an exchange read

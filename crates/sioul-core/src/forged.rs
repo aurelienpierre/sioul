@@ -337,6 +337,52 @@ fn without_vouched(named: Vec<(String, Vec<String>)>, shipped: &[(String, Vec<St
     (kept, left)
 }
 
+/// The identities and domains of your words (`yours`, beyond the identities'
+/// own, `shipped`) that "It is genuine" let pass (a `Vouch` line that
+/// `passes` for that identity and domain) and that the newest line naming
+/// that domain, for that identity or for every one, takes out again: "It is
+/// forged" said on one device while "It is genuine" was said on another, or
+/// before its words came, ends as the newest says (third review, 2). A
+/// domain no line let pass (one you added in the Words tab) is left as it
+/// is. Settled again, nothing more comes out.
+pub fn crossed(vouches: &[crate::spam::labels::Vouch], yours: &[(String, Vec<String>)], shipped: &[(String, Vec<String>)]) -> Vec<(String, String)> {
+    let same_brand = |a: &str, b: &str| crate::words::folded(a) == crate::words::folded(b);
+    let same_domain = |a: &str, b: &str| a.trim().trim_end_matches('.').eq_ignore_ascii_case(b.trim().trim_end_matches('.'));
+    let mut out = Vec::new();
+    for (name, domains) in yours {
+        let own: &[String] = shipped.iter().find(|(n, _)| same_brand(n, name)).map_or(&[], |(_, d)| d.as_slice());
+        for domain in domains.iter().filter(|d| !own.iter().any(|o| same_domain(o, d))) {
+            let about = |v: &&crate::spam::labels::Vouch| same_domain(&v.domain, domain) && v.brand.as_deref().is_none_or(|b| same_brand(b, name));
+            let let_in = vouches.iter().filter(about).any(|v| v.passes && v.brand.is_some());
+            let newest = vouches.iter().filter(about).max_by_key(|v| v.at);
+            if let_in && newest.is_some_and(|v| !v.passes) {
+                out.push((name.clone(), domain.trim().trim_end_matches('.').to_ascii_lowercase()));
+            }
+        }
+    }
+    out
+}
+
+/// Your words settled by every device's `Vouch` lines (`crossed`), after an
+/// exchange: what the newest line takes out is taken out of your words, as
+/// `[words.brands.brands]` writes it. Returns what was taken out; nothing
+/// written when nothing is.
+pub fn settle_vouches(config_path: &Path, config: &crate::config::Config, vouches: &[crate::spam::labels::Vouch]) -> Result<Vec<(String, String)>, String> {
+    if !vouches.iter().any(|v| !v.passes) {
+        return Ok(Vec::new());
+    }
+    let compared = crate::words::compared(config);
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let yours = crate::settings::names_at(&compared.yours, "brands.brands");
+    let out = crossed(vouches, &yours, &shipped);
+    if out.is_empty() {
+        return Ok(out);
+    }
+    let wanted = out.iter().fold(yours, |named, (brand, domain)| without_domain(named, brand, domain));
+    crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    Ok(out)
+}
+
 /// `named` without `domain` among the domains of `claimed`; an identity left with none is taken out.
 fn without_domain(named: Vec<(String, Vec<String>)>, claimed: &str, domain: &str) -> Vec<(String, Vec<String>)> {
     named
@@ -831,6 +877,43 @@ mod tests {
         let shipped = vec![("Exemple".to_string(), vec!["exemple.example".to_string()])];
         let (kept, left) = without_vouched(vec![("Exemple".to_string(), vec!["exemple.example".to_string()])], &shipped, "exemple.example");
         assert_eq!((kept, left), (shipped.clone(), Vec::<String>::new()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Words crossing between two devices (third review, 2): the phone,
+    /// offline, said "It is genuine" (the domain let pass for the identity),
+    /// the computer then said "It is forged" of a message from that domain
+    /// before the phone's words came. Once both devices' lines and words are
+    /// in one place (an exchange), the newest line settles it: taken out,
+    /// once; said the other way round, kept; a domain you added in the Words
+    /// tab, which no line let pass, kept.
+    #[test]
+    fn crossing_words_end_as_the_newest_says() {
+        use crate::spam::labels::{Vouch, append_to, own_log, read_vouches_in};
+        let dir = std::env::temp_dir().join(format!("sioul-forged-crossed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        // The settings as the exchange merged them: the phone's vouch, and a domain added by hand.
+        std::fs::write(&path, "[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { \"Banque Exemple\" = [\"banque-exemple.example\", \"survey.example\", \"partner.example\"] }\n").unwrap();
+        let state = dir.join("state");
+        let line = |at: i64, brand: Option<&str>, domain: &str, passes: bool| Vouch { at, brand: brand.map(str::to_string), domain: domain.into(), passes };
+        append_to(&own_log(&state, "phone"), &line(10, Some("Banque Exemple"), "survey.example", true)).unwrap();
+        append_to(&own_log(&state, "desk"), &line(20, None, "survey.example", false)).unwrap();
+        append_to(&own_log(&state, "desk"), &line(20, None, "partner.example", false)).unwrap();
+        let vouches = read_vouches_in(&state);
+        let config = crate::config::Config::load(&path).unwrap();
+        assert_eq!(settle_vouches(&path, &config, &vouches).unwrap(), vec![("Banque Exemple".to_string(), "survey.example".to_string())]);
+        let config = crate::config::Config::load(&path).unwrap();
+        let words = crate::words::Words::of(&config);
+        assert!(crate::lookalike::impersonation(&words.brands, Some("Banque Exemple"), Some("survey.example"), &[]).is_some(), "caught again on every device");
+        assert_eq!(crate::lookalike::impersonation(&words.brands, Some("Banque Exemple"), Some("partner.example"), &[]), None, "added by hand: kept");
+        assert!(settle_vouches(&path, &config, &vouches).unwrap().is_empty(), "settled again: nothing more");
+        // The other way round: "It is genuine" said last wins.
+        let yours = vec![("Banque Exemple".to_string(), vec!["survey.example".to_string()])];
+        assert!(crossed(&[line(10, None, "survey.example", false), line(20, Some("Banque Exemple"), "survey.example", true)], &yours, &[]).is_empty());
+        // Another identity's line says nothing of this one.
+        assert!(crossed(&[line(10, Some("Banque Exemple"), "survey.example", true), line(20, Some("Autre"), "survey.example", false)], &yours, &[]).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

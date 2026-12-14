@@ -1105,8 +1105,11 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         crate::spawn_named("forged", move || {
             let config = load_config();
             let (trust, _, domain) = forged_sender(&config, &file);
-            // The domain proved the message: no identity lets it pass on your word any more; Undo puts it back.
-            let left = if sioul_core::forged::unvouches(&domain, trust) {
+            // The domain proved the message: no identity lets it pass on your word any more, on any
+            // device, even one whose "It is genuine" has not come here yet (a line every device
+            // settles its words by: third review, 2); Undo puts it back.
+            let unvouched = sioul_core::forged::unvouches(&domain, trust);
+            let left = if unvouched {
                 match sioul_core::forged::unvouch_domain(&config_path(), &config, &domain) {
                     Ok(left) => left,
                     Err(e) => {
@@ -1117,7 +1120,15 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             } else {
                 Vec::new()
             };
-            let back = move |_: &QtThread, _: &Arc<Shared>| -> String { left.iter().find_map(|name| sioul_core::forged::vouch_for(&config_path(), &load_config(), name, &domain).err()).unwrap_or_default() };
+            if unvouched {
+                note_vouch(None, &domain, false);
+            }
+            let back = move |_: &QtThread, _: &Arc<Shared>| -> String {
+                if unvouched {
+                    note_vouch(None, &domain, true);
+                }
+                left.iter().find_map(|name| sioul_core::forged::vouch_for(&config_path(), &load_config(), name, &domain).err()).unwrap_or_default()
+            };
             schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Forged(folder) }, Work::Back { back: Box::new(back) }]), say("undo-forged", &[("folder", title)]));
         });
         return;
@@ -1131,7 +1142,13 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         let shared_domains = sioul_core::words::Words::of(&config).brands.shared.clone();
         let vouched = match claimed.as_ref().filter(|(brand, domain)| sioul_core::forged::vouches(brand, domain, trust, &shared_domains)) {
             Some((brand, domain)) => match sioul_core::forged::vouch_for(&config_path(), &config, brand, domain) {
-                Ok(added) => added.then(|| (brand.clone(), domain.clone())),
+                Ok(added) => {
+                    // Said for every device to settle its words by (third review, 2).
+                    if added {
+                        note_vouch(Some(brand.as_str()), domain, true);
+                    }
+                    added.then(|| (brand.clone(), domain.clone()))
+                }
                 Err(e) => {
                     set_status(&qt, if e.starts_with("forged-") { tr().text(&e, None) } else { e });
                     return;
@@ -1147,7 +1164,10 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         // the identity's new domain out too (review of dde0aba0, B2, S2).
         let back = move |_: &QtThread, _: &Arc<Shared>| -> String {
             match &vouched {
-                Some((brand, domain)) => sioul_core::forged::unvouch(&config_path(), &load_config(), brand, domain).err().unwrap_or_default(),
+                Some((brand, domain)) => {
+                    note_vouch(Some(brand.as_str()), domain, false);
+                    sioul_core::forged::unvouch(&config_path(), &load_config(), brand, domain).err().unwrap_or_default()
+                }
                 None => String::new(),
             }
         };
@@ -1164,6 +1184,16 @@ fn genuine_line(in_folder: bool, vouched: Option<&(String, String)>) -> String {
         (false, Some((brand, domain))) => say("forged-genuine-vouched", &[("brand", brand.clone()), ("domain", domain.clone())]),
         (true, None) => tr().text("undo-genuine", None),
         (false, None) => tr().text("forged-genuine-said", None),
+    }
+}
+
+/// What "It is genuine" or "It is forged" did to your words, in this
+/// device's label log for every device to settle its words by
+/// (`labels::Vouch`; third review, 2). A log that cannot be written is said
+/// on standard error: the words here are changed all the same.
+fn note_vouch(brand: Option<&str>, domain: &str, passes: bool) {
+    if let Err(e) = mailbox::note_vouch(&sioul_core::spam::labels::Vouch::now(brand, domain, passes)) {
+        eprintln!("sioul: forged mail: {e:?}");
     }
 }
 

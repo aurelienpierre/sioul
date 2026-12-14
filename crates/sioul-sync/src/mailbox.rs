@@ -441,6 +441,13 @@ pub fn note_forged_moves(account: &Account, moved: &[(String, Option<String>)], 
     Ok(())
 }
 
+/// Notes in this device's label log what "It is genuine" or "It is forged"
+/// did to your words (`labels::Vouch`), which every device reads and settles
+/// its words by after each exchange (`forged::settle_vouches`; third review, 2).
+pub fn note_vouch(vouch: &labels::Vouch) -> Result<(), SyncError> {
+    labels::append_to(&labels::own_log(&labels::state(), &device()), vouch).map_err(SyncError::Disk)
+}
+
 /// The forged mail of `account` this device moved into its folder for forged
 /// mail (`labels::ForgedMove`, in this device's own log of moves), oldest
 /// first: this device alone moves it back on your word (third review, 6).

@@ -313,6 +313,45 @@ fn said_as(entries: &[Entry], account: &str, card: &Card) -> Option<Label> {
         .map(|e| e.label)
 }
 
+/// What "It is genuine" and "It is forged" did to your words (docs/porch.md,
+/// "Forged mail"): a sender's domain let pass for an identity (`passes`,
+/// "It is genuine", or Undo of "It is forged"), or taken out again (not
+/// `passes`: "It is forged", every identity when `brand` is none, or Undo of
+/// "It is genuine"). One line in this device's label log, beside the words
+/// (`Entry`), which every device reads: an `Entry` reader leaves it out, as
+/// a line it cannot read, and so does an older Sioul. Every device settles
+/// your words by the newest of these lines after each exchange
+/// (`forged::crossed`), so that words said on two devices before either
+/// heard of the other end as the newest says (third review, 2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Vouch {
+    /// When, as Unix seconds.
+    pub at: i64,
+    /// The identity, as your words name it; none: every identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand: Option<String>,
+    /// The sender's domain, lower case.
+    pub domain: String,
+    /// Let pass, or taken out.
+    pub passes: bool,
+}
+
+impl Vouch {
+    /// `brand` (none: every identity) and `domain`, let pass or not, now.
+    pub fn now(brand: Option<&str>, domain: &str, passes: bool) -> Vouch {
+        Vouch { at: jiff::Timestamp::now().as_second(), brand: brand.map(str::to_string), domain: domain.trim().trim_end_matches('.').to_ascii_lowercase(), passes }
+    }
+}
+
+/// Every device's lines of what "It is genuine" and "It is forged" did to
+/// your words (`Vouch`), under `root` (the spam filter's state folder),
+/// oldest first.
+pub fn read_vouches_in(root: &Path) -> Vec<Vouch> {
+    let mut lines: Vec<Vouch> = logs_in(&root.join(FOLDER), Some(&root.join(FILE))).iter().flat_map(|p| read_from::<Vouch>(p)).collect();
+    lines.sort_by_key(|v| v.at);
+    lines
+}
+
 /// One message your own filter moved into its account's Junk folder (the
 /// matrix's "Move to spam"), from where it was; in the log of what it
 /// flagged (`Flagged`), one it flagged where it is. No word of yours: the
@@ -575,6 +614,26 @@ mod tests {
         let entry = Entry { at: 30, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("fake@web.example".into()), label: Label::Ham, source: Source::Genuine };
         let line = serde_json::to_string(&entry).unwrap();
         assert!(line.contains("\"source\":\"genuine\""), "{line}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What "It is genuine" and "It is forged" did to your words is a line of
+    /// its own in the label log: read by its own reader, every device's,
+    /// oldest first, and never by the words' (third review, 2).
+    #[test]
+    fn vouches_are_lines_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("sioul-labels-vouch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let phone = own_log(&dir, "phone");
+        let desk = own_log(&dir, "desk");
+        append_to(&phone, &Vouch { at: 20, brand: Some("Banque Exemple".into()), domain: "survey.example".into(), passes: true }).unwrap();
+        append_to(&desk, &Vouch { at: 30, brand: None, domain: "survey.example".into(), passes: false }).unwrap();
+        append_to(&desk, &Entry { at: 25, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("fake@survey.example".into()), label: Label::Spam, source: Source::Forged }).unwrap();
+        let read = read_vouches_in(&dir);
+        assert_eq!(read.iter().map(|v| (v.at, v.passes)).collect::<Vec<_>>(), vec![(20, true), (30, false)]);
+        assert_eq!(read_all_in(&dir).len(), 1, "the words' reader reads the word alone");
+        let line = serde_json::to_string(&Vouch::now(None, "Survey.Example.", false)).unwrap();
+        assert!(line.contains("\"domain\":\"survey.example\"") && !line.contains("brand"), "{line}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -214,6 +214,21 @@ fn forged_plan_after_words(account: &Account, new: &[PathBuf], travel: bool, rea
     if planned.is_empty() { AfterWords::Nothing } else { AfterWords::Moves { account, folder, planned } }
 }
 
+/// Your words settled by every device's lines of what "It is genuine" and
+/// "It is forged" did (`forged::settle_vouches`; third review, 2), after an
+/// exchange that brought label logs or settings: a domain one device let
+/// pass and another said forged since, before either heard of the other,
+/// leaves your words on every device. Quiet: said on standard error.
+pub(crate) fn settle_vouches() {
+    let config = crate::backend::load_config();
+    let vouches = sioul_core::spam::labels::read_vouches_in(&sioul_core::spam::labels::state());
+    match sioul_core::forged::settle_vouches(&crate::backend::config_path(), &config, &vouches) {
+        Ok(out) if !out.is_empty() => eprintln!("sioul: forged mail: {} domain(s) no longer pass for an identity, as said last on another device", out.len()),
+        Ok(_) => {}
+        Err(e) => eprintln!("sioul: forged mail: {e}"),
+    }
+}
+
 /// Forged mail this device moved into the folder for forged mail of
 /// `account` that you said since is genuine, on another device: moved back
 /// where it came from (`forged::back_on_your_word`; third review, 6), your
