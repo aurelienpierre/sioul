@@ -91,7 +91,8 @@ fn every_field_of_a_text_is_read_and_written_through_mcp() {
     let address = first["address"].as_str().unwrap().to_string();
     assert!(address.starts_with("sioul:text/") && !address.contains("+33"), "{first:?}");
     assert_eq!((first["box"].as_str(), first["conversation"].as_str(), first["phone"].as_str()), (Some("in"), Some("+33536490042"), Some("phone-1")), "{first:?}");
-    assert_eq!(first["fields"]["address"].as_str(), Some("05 36 49 00 42"), "the provider's columns, as it gave them: {first:?}");
+    assert_eq!((first["fields"]["_id"].as_i64(), first["fields"]["type"].as_i64()), (Some(31), Some(1)), "the provider's columns, as it gave them: {first:?}");
+    assert!(first["fields"]["body"].as_str().is_some_and(|b| b.contains("See you at ten tomorrow")), "its body column, masked as its words: {first:?}");
     assert_eq!((first["read"].as_bool(), first["archived"].as_bool(), first["mark"].as_str()), (Some(false), Some(false), Some("new")), "{first:?}");
     // What Sioul keeps of it, changed at once; every field the table writes among them.
     // Done: a word further on than the read its conversation's mark says (a word below it reads as read).

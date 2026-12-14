@@ -692,6 +692,8 @@ mod tests {
             moved: "sms-1@4".into(),
             device: "phone-1".into(),
             also: vec!["phone-2/sms-9".into()],
+            // Fields a later branch adds (text-objects' fingerprint) as their default.
+            ..Default::default()
         };
         check("text", serde_json::to_value(&text).unwrap());
         check("text-draft", serde_json::to_value(crate::textdraft::TextDraft { id: "a".repeat(32), to: "01 99 00 12 34".into(), conversation: "+33199001234".into(), body: "See you.".into(), written: 1, by: "an agent".into() }).unwrap());
@@ -721,6 +723,7 @@ mod tests {
             shows: 2,
             pad: "  ".into(),
             device: "phone-1".into(),
+            ..Default::default()
         };
         check("phone-message", serde_json::to_value(&line).unwrap());
         let note = crate::notes::Note {
