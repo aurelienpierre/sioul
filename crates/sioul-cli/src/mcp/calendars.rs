@@ -280,7 +280,7 @@ pub fn add_calendar(s: &Session, args: &Args) -> Result<Answer, String> {
     let line = s.say("agent-calendar-made", &[("name", one_line(&name))]);
     // Said, with no Undo: a calendar made is taken out in Agenda ⚙, as one the person made.
     super::items::say_in_window(line.clone(), Vec::new());
-    let where_kept = if account == vdir::LOCAL { "It is kept on this device only.".to_string() } else { "Its account's next sync makes it on its server.".to_string() };
+    let where_kept = if account == vdir::LOCAL { "It is kept on this computer only.".to_string() } else { "Its account's next sync makes it on its server.".to_string() };
     let fields = calendar_fields(s, &agendas::agenda_of(&made, &s.config));
     Ok(Answer { text: format!("{line} {where_kept}"), data: json!({ "calendar": place, "changed": true, "fields": fields }) })
 }

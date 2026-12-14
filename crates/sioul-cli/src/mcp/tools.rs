@@ -2014,7 +2014,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_calendar",
         title: "Make a calendar or a task list",
-        description: "Only when the person asked for it, with the name the person gave: changes the agendas by making a calendar or a task list, as Agenda ⚙'s “New agenda” does: on this device only (account \"local\"), or on an account's server, which the next sync makes it on. Sioul never makes one on a server without a name the person typed: `name` is that name, never one an agent chose. Said in Sioul's window.",
+        description: "Only when the person asked for it, with the name the person gave: changes the agendas by making a calendar or a task list, as Agenda ⚙'s “New agenda” does: on this computer only (account \"local\"), or on an account's server, which the next sync makes it on. Sioul never makes one on a server without a name the person typed: `name` is that name, never one an agent chose. Said in Sioul's window.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2022,7 +2022,7 @@ pub const TOOLS: &[Tool] = &[
             object(
                 json!({
                     "name": { "type": "string", "description": "Its name, as the person gave it." },
-                    "account": { "type": "string", "description": "\"local\" to keep it on this device only, or a calendars account's id (agenda_settings gives each agenda's account)." },
+                    "account": { "type": "string", "description": "\"local\" to keep it on this computer only, or a calendars account's id (agenda_settings gives each agenda's account)." },
                     "colour": { "type": "string", "description": "#rrggbb; none unsaid." },
                     "events": { "type": "boolean", "description": "It takes events (true unsaid)." },
                     "tasks": { "type": "boolean", "description": "It takes tasks: a task list (false unsaid)." },

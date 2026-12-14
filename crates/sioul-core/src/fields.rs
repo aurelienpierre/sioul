@@ -277,13 +277,13 @@ const CALENDAR_FORM: &[FormRule] = &[
 ];
 
 const CALENDAR_FACTS: &[Fact] = &[
-    ("place", ReadOnly, "String", "Its place, account/id: the tools name it by it (local/… on this device only).", "Made once with it.", ""),
+    ("place", ReadOnly, "String", "Its place, account/id: the tools name it by it (local/… kept here only).", "Made once with it.", ""),
     ("file", Internal, "String", "Its folder on this computer.", "Sioul's own handle on it: its place names it.", ""),
     ("display_name", ReadWrite, "String", "Its name.", "", "As Agenda ⚙'s card renames it (vdir::rename_collection): the next sync tells its server."),
     ("colour", ReadWrite, "Option<String>", "Its colour, #rrggbb; null without one.", "", "As Agenda ⚙'s card recolours it (vdir::recolour_collection): the next sync tells its server."),
     ("read_only", ReadOnly, "bool", "Its server lets it be read only.", "Its server's: a calendar that can only be read is never written.", ""),
     ("components", ReadOnly, "Vec<String>", "What it takes: VEVENT (events), VTODO (tasks); [] when its server does not say.", "Said when it is made (add_calendar's events and tasks), then its server's.", ""),
-    ("kept", ReadOnly, "String", "Where it is kept: \"\" on this device only, else its server's domain (example.org).", "Its account's: chosen when it is made (add_calendar's account).", ""),
+    ("kept", ReadOnly, "String", "Where it is kept: \"\" kept here only, else its server's domain (example.org).", "Its account's: chosen when it is made (add_calendar's account).", ""),
 ];
 
 /// The calendar's read fields (`vdir::Collection`) under another name in the record.
