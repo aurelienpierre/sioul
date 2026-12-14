@@ -2262,7 +2262,10 @@ fn moved_items(src: &Source, ctx: &Context, folders: &[crate::folders::Folder], 
 /// Sioul or on your word, stored here in the last two weeks: still in the
 /// Forged lane, where "It is genuine" brings it back, never told nor
 /// counted (review of dde0aba0, B1). A message put there by hand has no
-/// forged verdict of its own: the folder says it.
+/// forged verdict of its own: the folder says it. One whose newest word of
+/// yours is "It is genuine", said on a device before another moved it, is
+/// in its own lane instead, where its reader offers to bring it back
+/// (review of the second build, SF3).
 fn forged_folder_items(src: &Source, ctx: &Context, folders: &[crate::folders::Folder], now: i64) -> Vec<Triaged> {
     let since = now - REVIEW_DAYS * 86_400;
     folders
@@ -2274,7 +2277,9 @@ fn forged_folder_items(src: &Source, ctx: &Context, folders: &[crate::folders::F
         .map(|mut card| {
             card.account = src.account.clone();
             let mut judged = triage(card, ctx);
-            judged.lane = Lane::Forged;
+            if !crate::spam::labels::said_ham(&judged.card) {
+                judged.lane = Lane::Forged;
+            }
             judged
         })
         .collect()
@@ -3654,6 +3659,44 @@ mod tests {
         assert!(found[0].reasons.iter().any(|r| matches!(r, Reason::Impersonation { .. })), "its reason kept");
         assert_eq!(summarise(&found).total, 0, "never counted");
         assert!(forged_folder_items(&src, &ctx, &[crate::folders::folder("Club", Some("."), None)], at).is_empty(), "no folder for forged mail, nothing");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A message you said genuine on one device, moved into the folder for
+    /// forged mail by another before your word reached it, leaves the Forged
+    /// lane once your word comes: in its own lane, where its reader brings
+    /// it back; "It is forged" said later puts it back in the Forged lane
+    /// (review of the second build, SF3).
+    #[test]
+    fn your_word_come_later_takes_it_out_of_the_forged_lane() {
+        use crate::spam::labels::{Entry, Source as Said};
+        let root = std::env::temp_dir().join(format!("sioul-porch-forged-word-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let forged = crate::folders::with_forged(vec![crate::folders::folder("Usurpations", Some("."), None)], Some("Usurpations")).remove(0);
+        let at = 1_791_360_000;
+        let folder = root.join(&forged.local).join("new");
+        std::fs::create_dir_all(&folder).unwrap();
+        for (uid, id) in [(1, "said-genuine@web.example"), (2, "said-twice@web.example"), (3, "said-nothing@web.example")] {
+            std::fs::write(folder.join(format!("{}.U3-{uid}.sioul", at - 60)), format!("From: PayPal <service@web.example>\r\nMessage-ID: <{id}>\r\nSubject: Votre compte\r\n\r\nRenouvelez.\r\n")).unwrap();
+        }
+        // Your words, written on another device and brought by the exchange.
+        let log = crate::spam::labels::own_log(&crate::spam::labels::state(), "porch-forged-word");
+        let said = |at: i64, uid: u32, id: &str, source: Said| Entry { at, account: "home-forged-word".into(), folder: "INBOX".into(), uidvalidity: 1, uid, message_id: Some(id.into()), label: source.label(), source };
+        for entry in [said(at - 120, 1, "said-genuine@web.example", Said::Genuine), said(at - 120, 2, "said-twice@web.example", Said::Genuine), said(at - 30, 2, "said-twice@web.example", Said::Forged)] {
+            crate::spam::labels::append_to(&log, &entry).unwrap();
+        }
+        crate::spam::labels::look_again();
+        let src = Source { account: Some("home-forged-word".into()), address: None, folder: root.clone(), trusted_ids: Vec::new(), priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
+        let none = SenderList::default();
+        let senders = Senders::default();
+        let ctx = Context { projects: None, known: &none, senders: &senders, trusted_ids: &[], now: None, priority: Priority::Average, own_domains: &[], shielded: false, assessments: None, words: None, own_addresses: &[], spam: None };
+        let found = forged_folder_items(&src, &ctx, std::slice::from_ref(&forged), at);
+        let _ = std::fs::remove_file(&log);
+        crate::spam::labels::look_again();
+        let lane_of = |id: &str| found.iter().find(|t| t.card.message_id.as_deref() == Some(id)).map(|t| t.lane.clone());
+        assert!(lane_of("said-genuine@web.example").is_some_and(|lane| lane != Lane::Forged), "your word came: out of the Forged lane");
+        assert_eq!(lane_of("said-twice@web.example"), Some(Lane::Forged), "then forged: back in it");
+        assert_eq!(lane_of("said-nothing@web.example"), Some(Lane::Forged));
         let _ = std::fs::remove_dir_all(&root);
     }
 

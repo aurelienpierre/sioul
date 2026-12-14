@@ -525,12 +525,22 @@ fn seal_of(files: &[PathBuf]) -> Seal {
     files.iter().map(|p| crate::files::metadata(p).map_or((p.clone(), 0, None), |m| (p.clone(), m.len(), m.modified().ok()))).collect()
 }
 
+/// The label logs as `kept` read them last: where, when, their seal, their lines.
+type KeptLabels = Option<(PathBuf, std::time::Instant, Seal, Vec<Entry>)>;
+static KEPT: std::sync::Mutex<KeptLabels> = std::sync::Mutex::new(None);
+
+/// The label logs read again at the next look (`said_ham`), without waiting
+/// the two seconds `kept` lets pass: what an exchange just brought counts at
+/// once (forged mail judged again before it moves, review of the second
+/// build, SF3).
+pub fn look_again() {
+    *KEPT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// `f` on every device's label log, read again when one of the files
 /// changed (its size or its time) or came: the folder is looked at again
-/// after two seconds at most.
+/// after two seconds at most, or at once after `look_again`.
 fn kept<T>(f: impl FnOnce(&[Entry]) -> T) -> T {
-    type Kept = Option<(PathBuf, std::time::Instant, Seal, Vec<Entry>)>;
-    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(None);
     let root = state();
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     let fresh = kept.as_ref().is_some_and(|(at, looked, _, _)| *at == root && looked.elapsed() < LOOKED);

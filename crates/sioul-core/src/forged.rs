@@ -49,11 +49,14 @@ pub fn replies_to_yours(card: &crate::card::Card, sent: &std::collections::BTree
 
 /// The folder forged mail of `account` moves into by itself as it arrives,
 /// its folders being `listed`: only when the account says so
-/// (`Account::forged_move`, off by default) and a folder is chosen that may
-/// hold it (`refused`). None otherwise: forged mail is then only marked.
-pub fn moves_by_itself<'a>(account: &'a crate::config::Account, listed: &[Folder]) -> Option<&'a str> {
+/// (`Account::forged_move`, off by default), a folder is chosen that may
+/// hold it (`refused`), and every device's words reach this one
+/// (`words_travel`: sharing off, or on with its part "Spam filter", whose
+/// logs carry what you said and what moved; review of the second build,
+/// SF3). None otherwise: forged mail is then only marked.
+pub fn moves_by_itself<'a>(account: &'a crate::config::Account, listed: &[Folder], words_travel: bool) -> Option<&'a str> {
     let folder = account.forged_folder.as_deref().map(str::trim).filter(|f| !f.is_empty())?;
-    (account.forged_move && refused(listed, folder).is_none()).then_some(folder)
+    (account.forged_move && words_travel && refused(listed, folder).is_none()).then_some(folder)
 }
 
 /// One message that moves into its account's forged-mail folder.
@@ -128,6 +131,16 @@ pub fn plan(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], 
             Some(Planned { account: account.to_string(), file: path.to_path_buf(), from: folder.name.clone(), claims: Some(claims), domain })
         })
         .collect()
+}
+
+/// `plan`, what it remembers (`remembered`: your Sent folders' ids, every
+/// device's moves) read only when `judged` holds forged mail: a fetch with
+/// none reads neither (review of the second build, N3).
+pub fn plan_lazily(account: &str, root: &Path, folders: &[Folder], judged: &[Triaged], remembered: impl FnOnce() -> Remembered) -> Vec<Planned> {
+    if !judged.iter().any(|t| t.lane == Lane::Forged) {
+        return Vec::new();
+    }
+    plan(account, root, folders, judged, &remembered())
 }
 
 /// Why `folder` cannot hold forged mail on an account whose folders are
@@ -484,13 +497,15 @@ mod tests {
     fn forged_mail_moves_by_itself_only_when_switched_on() {
         let listed = listed();
         let mut account = crate::config::Account::imap("home", "me@example.org", "imap.example.org", 993, crate::config::Security::Tls, None);
-        assert_eq!(moves_by_itself(&account, &listed), None, "no folder chosen");
+        assert_eq!(moves_by_itself(&account, &listed, true), None, "no folder chosen");
         account.forged_folder = Some("INBOX.Usurpations".into());
-        assert_eq!(moves_by_itself(&account, &listed), None, "a folder chosen, the switch off: only marked");
+        assert_eq!(moves_by_itself(&account, &listed, true), None, "a folder chosen, the switch off: only marked");
         account.forged_move = true;
-        assert_eq!(moves_by_itself(&account, &listed), Some("INBOX.Usurpations"));
+        assert_eq!(moves_by_itself(&account, &listed, true), Some("INBOX.Usurpations"));
+        // A device that shares settings but not the spam filter's logs: your words do not reach it (SF3).
+        assert_eq!(moves_by_itself(&account, &listed, false), None, "your words do not reach this device: only marked");
         account.forged_folder = Some("INBOX.Junk".into());
-        assert_eq!(moves_by_itself(&account, &listed), None, "never into Junk");
+        assert_eq!(moves_by_itself(&account, &listed, true), None, "never into Junk");
         let config: crate::config::Config = toml::from_str("[[account]]\nid = \"a\"\naddress = \"me@example.org\"\nforged_folder = \"INBOX.Usurpations\"\n").unwrap();
         assert!(!config.accounts[0].forged_move, "off unless written");
     }
@@ -579,6 +594,27 @@ mod tests {
         let moves = [forged_move("home", "back@web.example"), forged_move("home", "there@web.example"), forged_move("work", "new@web.example")];
         let remembered = Remembered::of(Default::default(), &moves, "home");
         assert_eq!(plan("home", &root, &listed, &judged, &remembered).iter().map(|p| p.file.clone()).collect::<Vec<_>>(), vec![root.join("cur").join("new@web.example.eml")]);
+    }
+
+    /// What a fetch remembers is read only when it fetched forged mail (N3),
+    /// and then planned as `plan` plans it.
+    #[test]
+    fn a_fetch_without_forged_mail_reads_nothing_more() {
+        let root = PathBuf::from("/mail/home");
+        let listed = listed();
+        let mut plain = forged_item(&root, "", "plain@web.example");
+        plain.lane = Lane::Screener;
+        let read = std::cell::Cell::new(0);
+        let remember = || {
+            read.set(read.get() + 1);
+            Remembered::default()
+        };
+        assert!(plan_lazily("home", &root, &listed, std::slice::from_ref(&plain), remember).is_empty());
+        assert_eq!(read.get(), 0, "nothing forged: nothing read");
+        let judged = vec![plain, forged_item(&root, "", "fake@web.example")];
+        let planned = plan_lazily("home", &root, &listed, &judged, remember);
+        assert_eq!((planned.len(), read.get()), (1, 1));
+        assert_eq!(planned, plan("home", &root, &listed, &judged, &Remembered::default()));
     }
 
     /// A copy found outside the folder of a message moved before is no word

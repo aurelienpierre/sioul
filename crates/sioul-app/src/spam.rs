@@ -99,31 +99,37 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
 /// the account's folder for it when the account says so
 /// (`forged::moves_by_itself`: `Account::forged_move`, off by default;
 /// docs/porch.md, "Forged mail"), as your filter's moves go, through the move
-/// journal; never at an account's first sync. What it moves is planned by
-/// `forged::plan` (a borrowed identity only, never a list's mail, a reply to
-/// yours, nor what you moved back), noted in this device's list of moves
-/// (`forged::Moves`) and in the log every device reads
-/// (`mailbox::note_forged_moves`). What was moved before, here or
-/// elsewhere, never moves again, and its copies found outside the folder say
-/// nothing of it: only your own act says genuine (review of the second
-/// build, SF1). Returns what moved, for the window's line with Undo
+/// journal; never at an account's first sync, nor on a device your words do
+/// not reach (`words_travel`). What it moves is planned by `forged::plan` (a
+/// borrowed identity only, never a list's mail, a reply to yours, nor what
+/// moved before), noted in this device's list of moves (`forged::Moves`) and
+/// in the log every device reads (`mailbox::note_forged_moves`). What was
+/// moved before, here or elsewhere, never moves again, and its copies found
+/// outside the folder say nothing of it: only your own act says genuine
+/// (review of the second build, SF1). Before anything moves, every device's
+/// latest words are read (`read_words`: the window asks an exchange and
+/// waits for it, the background step's was waited for), and the mail judged
+/// again on them: what you said genuine elsewhere never moves; unread,
+/// nothing moves (SF3). Returns what moved, for the window's line with Undo
 /// (`backend::sort_on_server`).
-pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Vec<sioul_core::forged::Moved> {
+pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool, read_words: impl FnOnce() -> bool) -> Vec<sioul_core::forged::Moved> {
     use sioul_core::forged;
     if first || new.is_empty() {
         return Vec::new();
     }
     let folders = sioul_sync::mailbox::folders(&account.id);
     // Only marked until the account's switch says to move it (`Account::forged_move`, off by default).
-    let Some(folder) = forged::moves_by_itself(account, &folders) else { return Vec::new() };
-    let config = crate::backend::load_config();
-    let sources = config.mail_sources();
-    let known = porch::KnownSenders::load(&config.known_senders_path());
-    let senders = porch::Senders::load(&config);
-    let judged = porch::judge(new, &sources, None, &known, &senders, jiff::Timestamp::now().as_second());
-    let root = account.maildir_path();
-    let remembered = forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id);
-    let planned = forged::plan(&account.id, &root, &folders, &judged, &remembered);
+    let Some(folder) = forged::moves_by_itself(account, &folders, words_travel(&crate::backend::load_config())) else { return Vec::new() };
+    if forged_planned(account, &folders, new).is_empty() {
+        return Vec::new();
+    }
+    // The other devices' latest words first, then judged again on them (review of the second build, SF3).
+    if !read_words() {
+        eprintln!("sioul: forged mail: {}: the other devices' words could not be read now; nothing moves", account.id);
+        return Vec::new();
+    }
+    sioul_core::spam::labels::look_again();
+    let planned = forged_planned(account, &folders, new);
     if planned.is_empty() {
         return Vec::new();
     }
@@ -148,6 +154,32 @@ pub(crate) fn forged_after_fetch(account: &Account, new: &[PathBuf], first: bool
             Vec::new()
         }
     }
+}
+
+/// What of `new`, among the inbox of `account` whose folders are `folders`,
+/// moves into its folder for forged mail as the Porch judges it now
+/// (`forged::plan`); your Sent folders and every device's moves read only
+/// when some of it is forged (`forged::plan_lazily`).
+fn forged_planned(account: &Account, folders: &[sioul_core::folders::Folder], new: &[PathBuf]) -> Vec<sioul_core::forged::Planned> {
+    use sioul_core::forged;
+    let config = crate::backend::load_config();
+    let sources = config.mail_sources();
+    let known = porch::KnownSenders::load(&config.known_senders_path());
+    let senders = porch::Senders::load(&config);
+    let judged = porch::judge(new, &sources, None, &known, &senders, jiff::Timestamp::now().as_second());
+    forged::plan_lazily(&account.id, &account.maildir_path(), folders, &judged, || {
+        forged::Remembered::of(porch::sent_ids(&sources), &sioul_core::spam::labels::read_forged_moves_in(&sioul_core::spam::labels::state()), &account.id)
+    })
+}
+
+/// Whether every device's words reach this one, so that forged mail may
+/// move here by itself (`forged::moves_by_itself`): sharing off (this
+/// device alone), or on, its key read, with the part "Spam filter", whose
+/// logs carry what you said and what moved (review of the second build,
+/// SF3). A device that shares the settings, the switch among them, but not
+/// that part only marks forged mail.
+pub(crate) fn words_travel(config: &sioul_core::config::Config) -> bool {
+    !crate::share::configured() || (crate::share::on() && crate::share::here().shares("spam", config))
 }
 
 /// Undo of what a fetch moved into the folder for forged mail (`moved`, of

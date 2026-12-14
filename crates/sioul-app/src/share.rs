@@ -1888,6 +1888,35 @@ pub(crate) fn last_exchange() -> Option<(i64, bool)> {
     LAST.lock().ok().and_then(|l| l.as_ref().map(|(at, problems)| (*at, problems.is_empty())))
 }
 
+/// The other devices' newest words read here before Sioul acts on them by
+/// itself, in the window (forged mail moving: review of the second build,
+/// SF3): an exchange asked now, and one begun since waited for, a minute at
+/// most; whether it read the shared folder. Sharing off: nothing to read.
+pub(crate) fn words_read_now(qt: &QtThread, shared: &Arc<Shared>) -> bool {
+    if !configured() {
+        return true;
+    }
+    let asked = jiff::Timestamp::now().as_second();
+    exchange(qt, shared);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while std::time::Instant::now() < until {
+        if let Some(read) = LAST.lock().ok().and_then(|l| read_since(l.as_ref(), asked)) {
+            return read;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    false
+}
+
+/// Whether the exchange `last` (when it read the folder, what it could not
+/// do) began at or after `asked` and read the shared folder; none while none
+/// has begun since. Notes and papers left unread (Android's "All files
+/// access") say nothing of the other devices' words.
+fn read_since(last: Option<&(i64, Vec<String>)>, asked: i64) -> Option<bool> {
+    let (at, problems) = last?;
+    (*at >= asked).then(|| problems.iter().all(|p| p == "share-files-unreadable"))
+}
+
 /// Who keeps a part of the work among your computers (`sioul_sync::lease`),
 /// this computer's claim renewed when it says something new
 /// (`lease::renew_with`: every ten minutes, or at once when it changes
@@ -4199,6 +4228,20 @@ fn say_of_device(id: &str, field: &str, value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Forged mail moves in the window only on an exchange begun since it was
+    /// asked, that read the shared folder: an older one, or one that could
+    /// not read the folder, is no reading of the other devices' words; notes
+    /// left unread on Android are (review of the second build, SF3).
+    #[test]
+    fn words_are_read_by_an_exchange_begun_since() {
+        let asked = 1_791_360_000;
+        assert_eq!(read_since(None, asked), None, "none yet: waited for");
+        assert_eq!(read_since(Some(&(asked - 1, Vec::new())), asked), None, "begun before: waited for");
+        assert_eq!(read_since(Some(&(asked, Vec::new())), asked), Some(true));
+        assert_eq!(read_since(Some(&(asked + 5, vec!["share-files-unreadable".to_string()])), asked), Some(true), "notes unread say nothing of the words");
+        assert_eq!(read_since(Some(&(asked + 5, vec!["share-folder-missing: /x".to_string()])), asked), Some(false), "the folder unread: nothing moves");
+    }
 
     /// Sioul's own link to the server beside the sync app, down since it last
     /// went through (24 November 2026: the fetching and the sending stopped at
