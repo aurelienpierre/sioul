@@ -42,15 +42,21 @@ Each package is tested by a command of its own (one feature set each, as
 docs/building.md says), its unit tests filtered by module, its integration
 tests by name. The four XDG folders are fresh stand-ins for each command
 (core `config::STAND_IN_MARK`). sioul-app's commands run on a D-Bus session
-of their own (`dbus-run-session`) where there is one.
+of their own on Linux (below).
 
---ci keeps to what "Build on three systems" runs (the unit tests of
-sioul-core, sioul-sync and the command line, their integration tests, and the
-window's icons, attach and idle tests), every command over the same four packages
-and its own target selection, so that the four share one compile, and no QML
-test; --all runs that whole set (or, without --ci, every test of every
+--ci keeps to what "Build on three systems" runs, and no QML test: with
+--part tests (its job "tests"), the unit tests of sioul-core, sioul-sync and
+the command line and their integration tests, every command over the same
+three packages and its own target selection, so that they share one compile;
+with --part app (its job "window tests"), the window's unit tests (`--lib`,
+filtered by module) and its icons, attach and idle tests, over sioul-app
+alone. --all runs that whole set (or, without --ci, every test of every
 crate). --check verifies that every Rust file of every crate maps to a
 module, and the mapping of a few known files; CI runs it.
+
+On Linux, sioul-app's commands run inside `dbus-run-session`, here and on CI
+(where its absence is an error: install the `dbus` package), so that no test
+reaches the session bus of whoever runs it, nor runs without one.
 
 Exits with 1 when a command failed, 2 on a usage error.
 """
@@ -536,9 +542,10 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
     Without --ci, one package per command (each its own feature set, as
     builders run them). With --ci, part "tests": every command over the
     same three packages as CI's test command (one feature set, one compile),
-    each selecting its targets; part "app": the window's icons, attach and idle
-    tests, a command of their own (their package set is another compile,
-    which CI makes in a job of its own)."""
+    each selecting its targets; part "app": the window's unit tests, then its
+    icons, attach and idle tests, commands of their own over sioul-app alone
+    (their package set is another compile, which CI makes in a job of its
+    own, the "window tests")."""
     out: list[tuple[str, list[str]]] = []
     def state(crate: str, target: str):
         """None: every test of it; a set: those filters; False: nothing."""
@@ -565,11 +572,19 @@ def commands(plan: Plan, index: Index, ci: bool, part: str, cargo_args: list[str
                 out.append((crate, base + [arg for test in sorted(tests) for arg in ("--test", test)]))
         return out
     if part == "app":
+        base = ["cargo", "test", *cargo_args, "-p", "sioul-app"]
+        # The window's unit tests (the #[cfg(test)] modules of
+        # crates/sioul-app/src), filtered by module as the other crates' are,
+        # every one of them on a whole run. A command of their own: the
+        # filters would also pick among the integration tests' names.
+        lib = state("sioul-app", "lib")
+        if lib is not False:
+            out.append(("sioul-app", base + ["--lib"] + (["--", *sorted(lib)] if lib else [])))
         tests = integration("sioul-app") & CI_APP_TESTS
         if plan.everything or "sioul-app" in plan.whole:
             tests = set(CI_APP_TESTS)
         if tests:
-            out.append(("sioul-app", ["cargo", "test", *cargo_args, "-p", "sioul-app", *[a for t in sorted(tests) for a in ("--test", t)]]))
+            out.append(("sioul-app", base + [a for t in sorted(tests) for a in ("--test", t)]))
         return out
     packages = [arg for name in ("sioul-core", "sioul-sync", "sioul-cli") for arg in ("-p", name)]
     base = ["cargo", "test", *cargo_args, *packages]
@@ -654,7 +669,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="say what would run, run nothing")
     parser.add_argument("--ci", action="store_true", help="only what Build on three systems runs, one feature set")
     parser.add_argument("--part", choices=["tests", "app"], default="tests",
-                        help="with --ci: the core, sync and command line's tests, or the window's icons, attach and idle")
+                        help="with --ci: the core, sync and command line's tests, or the window's unit tests and its icons, attach and idle")
     parser.add_argument("--all", action="store_true", help="every test (of the CI set with --ci)")
     parser.add_argument("--check", action="store_true", help="check the map, run nothing")
     parser.add_argument("--cargo-arg", action="append", default=[], help="passed to every cargo command (--release, --locked)")
@@ -722,7 +737,18 @@ def main() -> int:
     for command in checks:
         if subprocess.run(command, cwd=ROOT).returncode != 0:
             failed.append(" ".join(command))
-    dbus = shutil.which("dbus-run-session") if sys.platform.startswith("linux") and not os.environ.get("CI") else None
+    # The window's tests on a session bus of their own on Linux: on a computer
+    # the desktop's would be reached (notifications, the tray, the keyring's
+    # service), on CI there would be none. A computer without the program runs
+    # them as they are; CI without it stops, since a window test that needs a
+    # bus would then fail for the runner's sake.
+    dbus = shutil.which("dbus-run-session") if sys.platform.startswith("linux") else None
+    if sys.platform.startswith("linux") and dbus is None and any(crate == "sioul-app" for crate, _ in run):
+        if os.environ.get("CI"):
+            print("affected-tests: dbus-run-session is missing, and the window's tests need a session bus of their own"
+                  " on Linux: install the package that has it (`dbus` on Debian and Ubuntu, `dbus-daemon` on Fedora).", flush=True)
+            return 1
+        print("affected-tests: no dbus-run-session here: the window's tests run on the session bus there is, if any.", flush=True)
     for crate, command in run:
         rounds = [None]
         if crate == "sioul-app" and args.no_locale_too:
