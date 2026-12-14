@@ -307,80 +307,90 @@ msgstr "Ou trouvez la page de ce que vous faites :"
 
 #. item
 #: docs/index.md:100
+msgid "[People with ADHD](guide/for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see."
+msgstr ""
+
+#. item
+#: docs/index.md:101
+msgid "[Autistic people](guide/for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape."
+msgstr ""
+
+#. item
+#: docs/index.md:102
 msgid "[Parents](guide/for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes."
 msgstr "[Les parents](guide/for-parents.md) : les agendas de vos enfants, l’emploi du temps de l’école, un adulte pour chaque événement, et deux maisons."
 
 #. item
-#: docs/index.md:101
+#: docs/index.md:103
 msgid "[Consultants and freelancers](guide/clients.md): a project per client, time counted as you work, the invoice made from it."
 msgstr "[Les consultants et indépendants](guide/clients.md) : un projet par client, le temps compté pendant le travail, la facture faite de ce temps."
 
 #. item
-#: docs/index.md:102
+#: docs/index.md:104
 msgid "[Developers](guide/for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them."
 msgstr "[Les développeurs](guide/for-developers.md) : les tickets de GitHub en tâches, ses courriels liés à elles, vos notes à côté."
 
 #. item
-#: docs/index.md:103
+#: docs/index.md:105
 msgid "[Co-working](guide/for-coworking.md): your busy times shared with the space, never what fills them."
 msgstr "[Le coworking](guide/for-coworking.md) : vos heures occupées partagées avec l’espace, jamais ce qui les remplit."
 
 #. item
-#: docs/index.md:104
+#: docs/index.md:106
 msgid "[Beauticians](guide/for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail."
 msgstr "[Les esthéticiennes](guide/for-beauticians.md) : les rendez-vous d’un salon Planity, votre stock, les cartes cadeaux vendues par courriel."
 
 #. item
-#: docs/index.md:105
+#: docs/index.md:107
 msgid "[Craftsmen and artists](guide/for-makers.md): materials and packaging counted, each sale's shipping as a task, market days."
 msgstr "[Les artisans et artistes](guide/for-makers.md) : les matières et les emballages comptés, l’envoi de chaque vente en tâche, les jours de marché."
 
 #. item
-#: docs/index.md:106
+#: docs/index.md:108
 msgid "[Health professionals](guide/for-health-professionals.md): your own admin, and what Sioul does not hold."
 msgstr "[Les soignants](guide/for-health-professionals.md) : votre propre administratif, et ce que Sioul ne garde pas."
 
 #. heading
-#: docs/index.md:108
+#: docs/index.md:110
 msgid "Read further"
 msgstr "Pour aller plus loin"
 
 #. item
-#: docs/index.md:110
+#: docs/index.md:112
 msgid "**[Why Sioul works this way](guide/why.md)**: what gets through and when, your devices following the same rules, a filter that learns what can wait, your letters back in your mail, sealed; the day around your needs; the links Sioul keeps; your people; working for yourself; an act of care."
 msgstr "**[Pourquoi Sioul fonctionne ainsi](guide/why.md)** : ce qui passe et quand, vos appareils qui suivent les mêmes règles, un filtre qui apprend ce qui peut attendre, vos courriers de retour dans vos courriels, scellés ; la journée autour de vos besoins ; les liens que Sioul garde ; vos proches ; travailler à son compte ; un acte de soin."
 
 #. item
-#: docs/index.md:111
+#: docs/index.md:113
 msgid "**[Built on research, and on refusals](guide/research.md)**: six findings and the rules they give, and what Sioul refuses."
 msgstr "**[Fondé sur la recherche, et sur des refus](guide/research.md)** : six résultats et les règles qu’ils donnent, et ce que Sioul refuse."
 
 #. item
-#: docs/index.md:112
+#: docs/index.md:114
 msgid "**[How Sioul is built](guide/how-it-is-built.md)**: no server to run, the phone doing the work that never stops, one configuration for every device, and mail sorted on the server for every mail program."
 msgstr "**[Comment Sioul est construit](guide/how-it-is-built.md)** : aucun serveur à faire tourner, le téléphone qui fait le travail qui ne s’arrête jamais, une seule configuration pour tous les appareils, et des courriels triés sur le serveur pour tous les logiciels de messagerie."
 
 #. item
-#: docs/index.md:113
+#: docs/index.md:115
 msgid "**[Your admin stays usable without Sioul](guide/without-sioul.md)**: standard protocols and files; what Sioul adds stays readable as plain text."
 msgstr "**[Votre administratif reste utilisable sans Sioul](guide/without-sioul.md)** : des protocoles et des fichiers standard ; ce que Sioul y ajoute reste lisible en texte simple."
 
 #. item
-#: docs/index.md:114
+#: docs/index.md:116
 msgid "**[Privacy and security](guide/privacy-security.md)** and **[A security plan you can live with](guide/security-plan.md)**."
 msgstr "**[Vie privée et sécurité](guide/privacy-security.md)** et **[Un plan de sécurité qu’on peut tenir](guide/security-plan.md)**."
 
 #. item
-#: docs/index.md:115
+#: docs/index.md:117
 msgid "**[For technical readers](guide/technical.md)**: security by default, how mail is checked, the spam filter, OpenPGP and security keys, the sharing's encryption, the standards."
 msgstr "**[Côté technique](guide/technical.md)** : la sécurité par défaut, la vérification des courriels, le filtre à indésirables, OpenPGP et les clés de sécurité, le chiffrement du partage, les normes."
 
 #. item
-#: docs/index.md:116
+#: docs/index.md:118
 msgid "**For developers**: [the design notes, the architecture, and how to build and test](dev/index.md)."
 msgstr "**Pour qui développe** : [les notes de conception, l’architecture, et comment construire et tester (en anglais)](dev/index.md)."
 
 #. paragraph
-#: docs/index.md:118
+#: docs/index.md:120
 msgid "Your Google calendars, contacts and tasks can come too. If you sign in with your Google account, Sioul reads and writes them, only to show them beside the rest of your admin and to save the changes you make there, and keeps a copy on your device. Nothing goes to the developer. What it reads, where it keeps it, and how to take the access back: [privacy policy](privacy.md#google-calendars-contacts-and-tasks)."
 msgstr "Vos agendas, contacts et tâches Google peuvent venir aussi. Si vous vous connectez avec votre compte Google, Sioul les lit et les écrit, seulement pour les montrer à côté du reste de vos démarches et pour enregistrer les changements que vous faites dans Sioul, et en garde une copie sur votre appareil. Rien ne part chez le développeur. Ce qu’il lit, où il le garde, et comment lui retirer l’accès : [politique de confidentialité](privacy.md#google-calendars-contacts-and-tasks)."

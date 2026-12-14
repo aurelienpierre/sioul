@@ -318,35 +318,45 @@ msgstr "Ce que Sioul ajoute pour ce que vous faites, une page chacun, chacune re
 
 #. item
 #: docs/guide/getting-started.md:108
+msgid "[People with ADHD](for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see."
+msgstr ""
+
+#. item
+#: docs/guide/getting-started.md:109
+msgid "[Autistic people](for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape."
+msgstr ""
+
+#. item
+#: docs/guide/getting-started.md:110
 msgid "[Parents](for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes."
 msgstr "[Les parents](for-parents.md) : les agendas de vos enfants, l’emploi du temps de l’école, un adulte pour chaque événement, et deux maisons."
 
 #. item
-#: docs/guide/getting-started.md:109
+#: docs/guide/getting-started.md:111
 msgid "[Consultants and freelancers](clients.md): a project per client, time counted as you work, the invoice made from it."
 msgstr "[Les consultants et indépendants](clients.md) : un projet par client, le temps compté pendant le travail, la facture faite de ce temps."
 
 #. item
-#: docs/guide/getting-started.md:110
+#: docs/guide/getting-started.md:112
 msgid "[Developers](for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them."
 msgstr "[Les développeurs](for-developers.md) : les tickets de GitHub en tâches, ses courriels liés à elles, vos notes à côté."
 
 #. item
-#: docs/guide/getting-started.md:111
+#: docs/guide/getting-started.md:113
 msgid "[Co-working](for-coworking.md): your busy times shared with the space, never what fills them."
 msgstr "[Le coworking](for-coworking.md) : vos heures occupées partagées avec l’espace, jamais ce qui les remplit."
 
 #. item
-#: docs/guide/getting-started.md:112
+#: docs/guide/getting-started.md:114
 msgid "[Beauticians](for-beauticians.md): a Planity salon's appointments, your stock, gift cards sold by mail."
 msgstr "[Les esthéticiennes](for-beauticians.md) : les rendez-vous d’un salon Planity, votre stock, les cartes cadeaux vendues par courriel."
 
 #. item
-#: docs/guide/getting-started.md:113
+#: docs/guide/getting-started.md:115
 msgid "[Craftsmen and artists](for-makers.md): materials and packaging counted, each sale's shipping as a task, market days."
 msgstr "[Les artisans et artistes](for-makers.md) : les matières et les emballages comptés, l’envoi de chaque vente en tâche, les jours de marché."
 
 #. item
-#: docs/guide/getting-started.md:114
+#: docs/guide/getting-started.md:116
 msgid "[Health professionals](for-health-professionals.md): your own admin, and what Sioul does not hold."
 msgstr "[Les soignants](for-health-professionals.md) : votre propre administratif, et ce que Sioul ne garde pas."

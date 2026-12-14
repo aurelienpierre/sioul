@@ -45,6 +45,8 @@ nav = [
       { "Un deuxième appareil" = "guide/second-device.md" },
     ] },
     { "Sioul pour…" = [
+      { "Les personnes avec un TDAH" = "guide/for-adhd.md" },
+      { "Les personnes autistes" = "guide/for-autistic-people.md" },
       { "Les parents" = "guide/for-parents.md" },
       { "Les consultants et indépendants" = "guide/clients.md" },
       { "Les développeurs" = "guide/for-developers.md" },
