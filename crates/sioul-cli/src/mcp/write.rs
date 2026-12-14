@@ -187,6 +187,9 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
     ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
+    // The switches of Sioul's own rules that follow a task or an appointment (phase 11, docs/rules.md):
+    // each acts on the person's own tasks and appointments, never on a meeting with others, with Undo.
+    ("presets.bigger-task-closes.on", Takes::Bool, "Whether a bigger task without an estimate of its own is done by itself once its last step is done (one of Sioul's rules, on the Rules page)."),
 ];
 
 /// What a setting an agent may change takes: checked before anything is
@@ -341,7 +344,14 @@ fn editable_config_keys() -> Result<Vec<String>, String> {
     let fields = catalogue.get("fields").and_then(serde_json::Value::as_array)
         .ok_or_else(|| "Sioul's configuration key catalogue has no fields list.".to_string())?;
     let declared: Vec<&str> = fields.iter().filter_map(|field| field.get("path").and_then(serde_json::Value::as_str)).collect();
-    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.contains(key)).map(str::to_owned).collect())
+    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.iter().any(|path| path_declares(path, key))).map(str::to_owned).collect())
+}
+
+/// Whether a catalogue's path declares `key`: the same, a map's own key
+/// (`<key>`, as `presets.<key>.on`) standing for any one part.
+pub(super) fn path_declares(path: &str, key: &str) -> bool {
+    let (path, key): (Vec<&str>, Vec<&str>) = (path.split('.').collect(), key.split('.').collect());
+    path.len() == key.len() && path.iter().zip(&key).all(|(p, k)| p == k || *p == "<key>")
 }
 
 /// The longest address taken: a link, not a document.
@@ -660,6 +670,12 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         let day = at.date().to_string();
         return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
     }
+    // A step: the rules' pass first sees its bigger task with it open, so that the pass after this
+    // change reads "its last step is done" (`items::rules_after`, phase 11).
+    let step = task.parent().is_some();
+    if step {
+        crate::tasks::rules_outcome(s);
+    }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let mut text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &now)?;
     // Done on another day (what was done before, imported): that day, so that today's day leaves it out.
@@ -672,21 +688,28 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md,
     // "Composed tasks"): only for a step done for good (a repeating one's turn comes back open),
     // and as far as agents may change them, worked out before anything is written.
-    let (closing, too) = if sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
+    let (closing, too) = if sioul_core::composed::done_for_good(&text) && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid) {
         super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?
     } else {
         (sioul_core::composed::Change::default(), None)
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
+    // What the rules did after it (its bigger task closed by the engine, phase 11), as far as this agent may see.
+    let mut by_rules = Vec::new();
+    let rules = if step { super::items::rules_after(s, &desk.consent, &mut by_rules) } else { Vec::new() };
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
     let after = Desk::read(s);
     let effect = match too.filter(|_| !closing.is_empty()) {
         Some(whole) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
+        None if !rules.is_empty() => rules.iter().map(|l| one_line(l)).collect::<Vec<_>>().join(" "),
         None => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
+    if !by_rules.is_empty() {
+        super::items::say_in_window(rules.join(" "), by_rules);
+    }
     let comes_back = !task.repeat.is_empty();
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })

@@ -320,3 +320,7 @@ impl Engine<'_> {
 #[cfg(test)]
 #[path = "items_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "followed_tests.rs"]
+mod followed_tests;

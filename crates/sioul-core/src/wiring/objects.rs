@@ -74,6 +74,11 @@ pub struct Item {
     /// A task Sioul made for a health errand, by its own mark
     /// (`health::ERRAND`); never by a category or a title.
     pub errand: bool,
+    /// A task with steps: when the latest of its steps done was done (Unix
+    /// seconds), none while none of them is done (all open or set aside).
+    /// What "its last step done" is stamped with, the same on every device;
+    /// outside its digest, so that reading it changes nothing ("changes").
+    pub steps_done_at: Option<i64>,
     /// Every field its declaration names, by the field's id, as words: what
     /// a condition reads (`holds`). A flag is `["yes"]` when it holds, absent otherwise.
     pub fields: BTreeMap<&'static str, Vec<String>>,
@@ -289,7 +294,7 @@ pub fn errand_event(event: &EventRef, errands: &BTreeSet<String>) -> bool {
 
 /// Tasks as rules read them, with their steps counted among `tasks`.
 pub fn steps_counted(tasks: &[Task]) -> Vec<Item> {
-    let mut steps: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    let mut steps: BTreeMap<&str, (usize, usize, Option<i64>)> = BTreeMap::new();
     for t in tasks {
         for parent in t.relations.iter().filter(|r| r.kind.eq_ignore_ascii_case("PARENT")) {
             let entry = steps.entry(parent.uid.as_str()).or_default();
@@ -297,15 +302,19 @@ pub fn steps_counted(tasks: &[Task]) -> Vec<Item> {
             if matches!(t.status, Status::NeedsAction | Status::InProcess) {
                 entry.1 += 1;
             }
+            if t.status == Status::Completed {
+                entry.2 = entry.2.max(Some(t.completed.unwrap_or(0)));
+            }
         }
     }
     tasks
         .iter()
         .map(|t| {
             let mut item = of_task(t);
-            if let Some((all, open)) = steps.get(t.uid.as_str()) {
+            if let Some((all, open, done_at)) = steps.get(t.uid.as_str()) {
                 item.memo.insert("steps", all.to_string());
                 item.memo.insert("steps-open", open.to_string());
+                item.steps_done_at = *done_at;
             }
             item
         })
@@ -537,9 +546,13 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     if item.cancelled && memo_of(before, "status").is_some_and(|s| s != "Cancelled") {
         out.push(Happening::of("is-set-aside", moment.now, moment_object(&item.address, "is-set-aside", &item.digest())));
     }
+    // Its last step done: none left open, one of them done (steps all set aside are no step done), from
+    // open steps this device saw; stamped with when the latest of them was done, the same on every device
+    // (phase 11: what the bigger task closes with, `bigger-task-closes`), else the pass's moment.
     let open_steps = |m: Option<&str>| m.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
-    if item.memo.get("steps").is_some_and(|n| n != "0") && open_steps(item.memo.get("steps-open").map(String::as_str)) == 0 && open_steps(memo_of(before, "steps-open")) > 0 {
-        out.push(Happening::of("last-step-done", moment.now, moment_object(&item.address, "last-step-done", &item.digest())));
+    if item.memo.get("steps").is_some_and(|n| n != "0") && open_steps(item.memo.get("steps-open").map(String::as_str)) == 0 && open_steps(memo_of(before, "steps-open")) > 0 && item.steps_done_at.is_some() {
+        let at = item.steps_done_at.filter(|at| *at > 0).unwrap_or(moment.now);
+        out.push(Happening::of("last-step-done", at, moment_object(&item.address, "last-step-done", &item.digest())));
     }
     out
 }

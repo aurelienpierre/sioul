@@ -947,6 +947,10 @@ impl Rule {
         if declare::proposes(&self.then.kind, &self.then.action, &self.then.with) {
             needs = needs.max(declare::PROPOSES);
         }
+        // A task closed by its own last step: a Sioul of phase 10 would close the tasks tied to it instead.
+        if declare::on_itself(&self.when.kind, &self.when.event, &self.then.kind, &self.then.action) {
+            needs = needs.max(declare::ITSELF);
+        }
         needs
     }
 }

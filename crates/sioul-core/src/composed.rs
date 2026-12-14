@@ -520,6 +520,24 @@ pub fn closes_bigger(config: &crate::config::Config) -> bool {
     crate::wiring::call::preset_on(config, BIGGER_TASK_CLOSES)
 }
 
+/// Whether this module closes the bigger tasks of the step `done` itself, as
+/// it is done now (B.4): its preset on, and the rules' engine not running it
+/// on this device (`wiring::engine::by_rules`: from the first time this device
+/// ran phase 11, the engine closes a bigger task with its last step, once on
+/// every device, with Undo; `bigger-task-closes`). Health's errands and their
+/// steps, which no rule reads (`wiring::objects::errands`), stay this module's.
+/// An older Sioul closes them here as before, with the same status written.
+pub fn module_closes(config: &crate::config::Config, tasks: &[Task], done: &str) -> bool {
+    let now = crate::zone::now().timestamp().as_second();
+    closes_bigger(config) && module_closes_with(crate::wiring::engine::by_rules(config, BIGGER_TASK_CLOSES, now), tasks, done, &crate::wiring::objects::recorded_errands())
+}
+
+/// `module_closes`, its preset on: `engine_closes` whether the engine runs it
+/// on this device now, `recorded` the errands health's record keeps.
+pub fn module_closes_with(engine_closes: bool, tasks: &[Task], done: &str, recorded: &BTreeSet<String>) -> bool {
+    !engine_closes || crate::wiring::objects::errands(tasks, recorded).contains(done)
+}
+
 /// Those bigger tasks marked done (`closing_with`).
 pub fn close_with(tasks: &[Task], done: &str, now: &Zoned) -> Result<Change, Refusal> {
     let zone = crate::zone::current();

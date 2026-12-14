@@ -2364,12 +2364,19 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let step_was = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|t| (PathBuf::from(&t.key), crate::files::read_to_string(&t.key).ok()));
     let result = change(qt, shared, uid, |text| tasks::set_status(text, status, &sioul_core::zone::current(), &sioul_core::zone::now()));
     result?;
+    // A step done: the rules' pass at once rather than at the next minute (its bigger task closed with it,
+    // `bigger-task-closes`, phase 11), said with Undo as every rule's act (`arrivals::items_tick`).
+    if status == Status::Completed && before.loaded.tasks.iter().any(|t| t.uid == uid && t.parent().is_some()) {
+        crate::arrivals::items_tick(qt, shared);
+    }
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks"): said, with Undo.
-    // Only a step done for good: a repeating one's turn comes back open, and closes nothing.
+    // Only a step done for good: a repeating one's turn comes back open, and closes nothing. From phase 11 the rules'
+    // engine does it (preset `bigger-task-closes`, its pass a moment later), and this window only where it does not
+    // (`composed::module_closes`: before this device ran phase 11, and health's errands).
     let for_good = step_was.as_ref().and_then(|(path, _)| crate::files::read_to_string(path).ok()).is_some_and(|text| sioul_core::composed::done_for_good(&text));
     if status == Status::Completed
         && for_good
-        && sioul_core::composed::closes_bigger(&load_config())
+        && sioul_core::composed::module_closes(&load_config(), &before.loaded.tasks, uid)
         && let Ok(closing) = sioul_core::composed::close_with(&before.loaded.tasks, uid, &sioul_core::zone::now())
         && !closing.is_empty()
         && let Ok(mut files) = closing.write()

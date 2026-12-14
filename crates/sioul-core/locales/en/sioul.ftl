@@ -13223,6 +13223,7 @@ rule-act-step = { $wrote ->
         [no] { $Subject }: its step was there already.
        *[yes] { $Subject }: a step added.
     }
+rule-act-whole-done = { $Subject } is done too: its last step is done.
 rule-act-aside = { $wrote ->
         [no] { $Subject } was set aside already.
        *[yes] { $Subject } set aside.

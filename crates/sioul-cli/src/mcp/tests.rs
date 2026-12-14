@@ -1245,7 +1245,7 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
     let declared: Vec<&str> = catalogue["fields"].as_array().unwrap().iter().filter_map(|f| f["path"].as_str()).collect();
     let refused_prefixes = ["mcp", "bitwarden", "plain", "extensions", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_", "format", "pause", "attention", "reach", "dnd", "screening", "quiet", "reminders", "notify", "calls", "device", "account", "site", "invoice", "github", "storage", "health", "free_time", "time_off", "routine", "map", "weather", "words", "porch"];
     for (key, _, why) in super::write::AGENT_EDITABLE {
-        assert!(declared.contains(key), "{key} is declared by Sioul's catalogue");
+        assert!(declared.iter().any(|d| super::write::path_declares(d, key)), "{key} is declared by Sioul's catalogue");
         assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
         assert!(!refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
         assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
@@ -1339,6 +1339,31 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
     assert!(said.files[0].after.as_deref().unwrap().contains("between = 15"), "{said:?}");
     assert!(said.put_back(), "Undo puts it back");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "language = \"en\"\n");
+    let _ = std::fs::remove_file(path);
+}
+
+/// The switch of a rule of Sioul's that follows a task (phase 11) is read and
+/// written through `edit_config`, as every setting meant for agents: the
+/// value read, set with Undo, and the engine's preset following it.
+#[test]
+fn an_agent_reads_and_turns_a_following_preset() {
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-presets.toml");
+    std::fs::write(&path, format!("{}\n[presets.bigger-task-closes]\non = false\n", std::fs::read_to_string(&home.config).unwrap())).unwrap();
+    let mut server = Server::new(&path, "en");
+    let read = call(&mut server, "edit_config", json!({ "action": "read" }));
+    assert_eq!(read["structuredContent"]["values"]["presets.bigger-task-closes.on"], false, "{read}");
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "presets.bigger-task-closes.on"), "{listed}");
+    let line = format!("An AI agent set “presets.bigger-task-closes.on” to true ({}).", std::process::id());
+    super::write::set_and_say(&path, "presets.bigger-task-closes.on", "true", line.clone()).unwrap();
+    let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(sioul_core::composed::closes_bigger(&config), "on again");
+    let (said, _) = sioul_core::agentwrites::since(0);
+    assert!(said.into_iter().find(|s| s.line == line).expect("said in the window").put_back(), "Undo");
+    let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(!sioul_core::composed::closes_bigger(&config), "off as it was");
     let _ = std::fs::remove_file(path);
 }
 

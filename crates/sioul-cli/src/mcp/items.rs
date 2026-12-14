@@ -592,6 +592,25 @@ pub(super) fn closing_allowed(consent: &Consent, all: &[Task], uid: &str, now: &
     Ok((closing, allowed.first().map(|t| t.title.clone())))
 }
 
+/// The rules' pass over what is kept after an agent's change to a step
+/// (phase 11: a bigger task closes with its last step, `bigger-task-closes`),
+/// as the window's minute runs it (`tasks::rules_outcome`). What it did to
+/// what this agent may change joins the call's change (`files`, for the
+/// window's Undo) and its words; what it did elsewhere is Sioul's own act,
+/// done as on any device, and never named to the agent.
+pub(super) fn rules_after(s: &Session, consent: &Consent, files: &mut Vec<FileChange>) -> Vec<String> {
+    let out = crate::tasks::rules_outcome(s);
+    let mut lines = Vec::new();
+    for done in out.done {
+        let object = sioul_core::wiring::objects::base_of(&done.act.object).to_string();
+        if may_change(consent, &done.act.result).is_ok() && may_change(consent, &object).is_ok() {
+            merge_files(files, done.said.files);
+            lines.push(done.line);
+        }
+    }
+    lines
+}
+
 /// A composed task's change refused, said; what it would lose, with how to go on.
 fn refused(s: &Session, refusal: sioul_core::composed::Refusal) -> String {
     match refusal {
@@ -1323,6 +1342,12 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
     }
+    // A step: the rules' pass first sees its bigger task with it open, so that the pass after this change
+    // reads "its last step is done" (`rules_after`, phase 11).
+    let step = task.parent().is_some();
+    if step {
+        crate::tasks::rules_outcome(s);
+    }
     // Every field (`fields`), merged over the task as the agent reads it (`get_task`'s `fields`);
     // those with an argument of their own (at, status, parent, list…) given as that argument.
     let mut edit = TaskEdit::of(&task);
@@ -1457,7 +1482,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Done for good (a repeating one's turn comes back open), its bigger tasks with it when it
     // was the last step, as far as agents may change them (docs/tasks.md, "Composed tasks"):
     // worked out before anything is written.
-    let closing = if task.status != Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
+    let closing = if task.status != Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid) {
         Some(closing_allowed(&desk.consent, &tasks::all(&zone), &task.uid, &now).map_err(|r| r.said(&s.tr))?)
     } else {
         None
@@ -1555,6 +1580,11 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     if files.is_empty() {
         return Ok(Answer { text: "Nothing changed: the task already says so.".into(), data: json!({ "uri": links::task_uri(&task.uid), "changed": false }) });
+    }
+    if step {
+        for more in rules_after(s, &desk.consent, &mut files) {
+            line = format!("{line} {}", one_line(&more));
+        }
     }
     say_in_window(line.clone(), files);
     Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })

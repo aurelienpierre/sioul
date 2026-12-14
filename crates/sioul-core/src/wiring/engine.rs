@@ -1145,14 +1145,18 @@ impl<'a> Engine<'a> {
 
     /// Mark done the tasks the object is for: after a message you sent, those
     /// its draft was tied to, as Send wrote it (`SENT_FOR`: the sent message
-    /// `source` of the task); after anything else, the tasks tied to it
-    /// (`links.toml`). Each open and in a list you can write, closed once,
-    /// stamped by the moment, its Undo opens it again while it is as the
-    /// rule left it. None tied: nothing to do (refused, never waiting).
+    /// `source` of the task); after a task's last step done, that task itself
+    /// (`declare::on_itself`, phase 11: a bigger task closes with its last
+    /// step); after anything else, the tasks tied to it (`links.toml`). Each
+    /// open and in a list you can write, closed once, stamped by the moment
+    /// (the last step's own completion for a bigger task, the same on every
+    /// device), its Undo opens it again while it is as the rule left it. None
+    /// tied: nothing to do (refused, never waiting).
     pub(crate) fn mark_done(&self, c: &mut Call) -> Result<Vec<Doing>, &'static str> {
         let object = crate::wiring::objects::base_of(&c.base.object).to_string();
         let tied: Vec<String> = match c.subject.seen() {
             Some(seen) if c.event == "is-sent" => seen.tasks.clone(),
+            _ if declare::on_itself(c.subject.kind(), c.event, "task", "mark-done") => vec![object.clone()],
             _ => c.work.tied_of(&object, links::Kind::Task).into_iter().filter(|t| *t != object).collect(),
         };
         let tasks: Vec<String> = tied.iter().map(|t| links::id_of(t)).collect();
@@ -1191,7 +1195,9 @@ impl<'a> Engine<'a> {
             if c.mode != Mode::Preview {
                 crate::vdir::write_item(&path, &done).map_err(|_| "rules-refused-write")?;
             }
-            let act = Act { act: "closed".into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
+            // A bigger task closed with its last step says so (`whole-done`), another task tied to the object `closed`.
+            let name = if declare::on_itself(c.subject.kind(), c.event, "task", "mark-done") { "whole-done" } else { "closed" };
+            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
             doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(done) }], ..Doing::default() });
         }
         Ok(doings)
@@ -1687,7 +1693,7 @@ pub(crate) fn task_file(uid: &str, list: &str, find_list: &dyn Fn(&str) -> Optio
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "planned", "same", "placed", "contract-made"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "planned", "same", "placed", "contract-made"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

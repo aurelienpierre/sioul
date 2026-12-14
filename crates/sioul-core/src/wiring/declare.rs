@@ -25,8 +25,12 @@ use serde::Serialize;
 /// 2026): a budget's mail rule is a rule of the list that proposes its line
 /// (`PROPOSES`), which a Sioul of phase 9 keeps and never runs, and the
 /// budgets' mail rules are folded into the list once every device runs it
-/// (`migrate::fold_mail_rules`).
-pub const PHASE: u8 = 10;
+/// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): what followed
+/// a task or an appointment by itself in the window's re-plan moves into the
+/// engine as presets (`SINCE_PHASE_ELEVEN`): a bigger task closes with its
+/// last step (`ITSELF`), each module leaving to the engine what it claims
+/// (`engine::by_rules`).
+pub const PHASE: u8 = 11;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -634,6 +638,9 @@ pub const ENERGIES: &[Choice] = &[Choice { id: "light", phase: 3 }, Choice { id:
 
 const PRESENT: &[Test] = &[test("exists", Value::None), test("missing", Value::None)];
 const NUMBER_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number)];
+/// A task's estimate: a number, or none at all (phase 11: a bigger task without
+/// an estimate of its own closes with its last step, `bigger-task-closes`).
+const ESTIMATE_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number), test("exists", Value::None), test("missing", Value::None)];
 const CONTAINS: &[Test] = &[test("contains", Value::Text), test("not-contains", Value::Text)];
 const WORDS: &[Test] = &[test("has-words", Value::Words)];
 const SAME_TEXT: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text)];
@@ -671,7 +678,7 @@ const TASK: TypeDecl = TypeDecl {
         choice("area", AREAS),
         choice("type", TASK_TYPES),
         choice("priority", PRIORITIES),
-        later("estimate", NUMBER_TESTS, 3),
+        later("estimate", ESTIMATE_TESTS, 3),
         choice("energy", ENERGIES),
         later("date", PRESENT, 3),
         later("repeats", PRESENT, 3),
@@ -702,8 +709,8 @@ const TASK: TypeDecl = TypeDecl {
             records: &["task"],
         },
         // Its target found from what triggered the rule: after a call, the task to call back whom it
-        // was with (`call-back`'s); after a message sent, the task whose draft it was; after anything
-        // else, the tasks tied to it.
+        // was with (`call-back`'s); after a message sent, the task whose draft it was; after a task's
+        // last step done, that task itself (phase 11, `ITSELF`); after anything else, the tasks tied to it.
         ActionDecl {
             id: "mark-done",
             group: "self",
@@ -715,7 +722,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 1,
             run: Some(super::dispatch::run_mark_done),
             back: Some(super::dispatch::back_closed),
-            records: &["closed", "done"],
+            records: &["closed", "done", "whole-done"],
         },
         // A missed call's task (`callback`): one open task per person, the call's time added to it (`wiring::call`).
         ActionDecl {
@@ -1642,6 +1649,16 @@ pub fn tells_alone(kind: &str, then_kind: &str, action: &str) -> bool {
 /// The phase a rule that tells without a condition needs (`tells_alone`).
 pub const TELLS_ALONE: u8 = 9;
 
+/// The phase a rule that closes the task its event names needs (`on_itself`):
+/// a Sioul of phase 10 would close the tasks tied to it instead.
+pub const ITSELF: u8 = 11;
+
+/// Whether a rule's action is done to the very task its event names (phase
+/// 11): a task's last step done, that task marked done (`engine::mark_done`).
+pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
+    matches!((when_kind, event, then_kind, action), ("task", "last-step-done", "task", "mark-done"))
+}
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2003,7 +2020,8 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("supplies", "exists", &[])], ..preset("supplies-used", "B.1", ("task", "is-done"), ("supply", "take-out"), 5) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
-    preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
+    // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 11).
+    PresetDecl { conditions: &[("estimate", "missing", &[]), ("repeats", "missing", &[])], ..preset("bigger-task-closes", "B.4", ("task", "last-step-done"), ("task", "mark-done"), ITSELF) },
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
@@ -2073,7 +2091,6 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     "money-mail-planned",
     "money-mail-joined",
     "repeating-task-next-turn",
-    "bigger-task-closes",
     "wait-over-told",
     "time-blocks-follow",
     "first-estimate",
@@ -2115,7 +2132,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2133,8 +2150,13 @@ pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-t
 /// (`supplies::settle`, `supplies::make_resupplies`), with the same ids.
 pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "resupply-task"];
 
+/// Presets that moved into the engine in phase 11, acting from the moment
+/// this device first ran phase 11: a bigger task closed with its last step
+/// (B.4, `composed::module_closes` leaving it to the engine from then).
+pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes"];
+
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
-pub const MOVED_PHASES: &[u8] = &[4, 5];
+pub const MOVED_PHASES: &[u8] = &[4, 5, 11];
 
 /// The phase in which a preset moved into the engine from a module of its
 /// own, which keeps what began before (`engine::Moved`); none for the others.
@@ -2143,6 +2165,8 @@ pub fn moved_in(preset: &str) -> Option<u8> {
         Some(4)
     } else if SINCE_PHASE_FIVE.contains(&preset) {
         Some(5)
+    } else if SINCE_PHASE_ELEVEN.contains(&preset) {
+        Some(11)
     } else {
         None
     }
