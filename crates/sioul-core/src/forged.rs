@@ -651,7 +651,7 @@ mod tests {
         let root = PathBuf::from("/mail/home");
         let listed = listed();
         let item = |n: usize, brand: &str| {
-            let mut card = crate::card::Card::from_bytes(format!("From: {brand} <a{n}@web.example>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
+            let mut card = crate::card::Card::from_bytes(format!("From: {brand} <a{n}@web.example>\r\nMessage-ID: <m{n}@web.example>\r\nSubject: Votre compte\r\n\r\nx\r\n").as_bytes()).unwrap();
             card.path = Some(root.join("cur").join(format!("{n}.eml")));
             Triaged { card, lane: Lane::Forged, trust: crate::trust::Trust::Verified, code: None, reasons: vec![Reason::Impersonation { brand: brand.into(), domain: "web.example".into() }], priority: crate::config::Priority::Average, checks: None, assessment: None }
         };
