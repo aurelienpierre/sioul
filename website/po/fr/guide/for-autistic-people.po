@@ -45,8 +45,8 @@ msgstr "**Sioul ne vous demande rien sur vous.** Aucun diagnostic n’est néces
 
 #. item
 #: docs/guide/for-autistic-people.md:15
-msgid "**The words on this page.** It says \"autistic people\", the term most autistic adults choose in surveys, in English as in French. If you prefer another, Sioul's window names nobody anyway."
-msgstr "**Les mots de cette page.** Elle dit « personnes autistes », le terme que choisissent la plupart des adultes autistes dans les enquêtes, en français comme en anglais. Si vous en préférez un autre, la fenêtre de Sioul ne nomme personne de toute façon."
+msgid "**The words on this page.** It says \"autistic people\", the term most autistic adults choose in surveys, in English as in French. If you prefer another, Sioul's window calls nobody by a diagnosis anyway."
+msgstr "**Les mots de cette page.** Elle dit « personnes autistes », le terme que choisissent la plupart des adultes autistes dans les enquêtes, en français comme en anglais. Si vous en préférez un autre, la fenêtre de Sioul n’appelle personne par un diagnostic de toute façon."
 
 #. item
 #: docs/guide/for-autistic-people.md:16
@@ -275,8 +275,8 @@ msgstr "**10:20.** Le propriétaire a demandé une date pour voir le radiateur. 
 
 #. item
 #: docs/guide/for-autistic-people.md:78
-msgid "**11:30.** The admin time ends, and the Porch closes until Monday. Nothing more is told about mail today."
-msgstr "**11:30.** Le temps des démarches se termine, et le Porche se ferme jusqu’à lundi. Plus rien n’est dit des courriels aujourd’hui."
+msgid "**11:30.** The admin time ends, and work's hours go on until 17:00; what is left of the admin keeps its place in the plan, for Monday."
+msgstr "**11:30.** Le temps des démarches se termine, et les heures de travail continuent jusqu’à 17:00 ; ce qui reste des démarches garde sa place dans le plan, pour lundi."
 
 #. item
 #: docs/guide/for-autistic-people.md:79

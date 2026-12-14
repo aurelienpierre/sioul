@@ -12,7 +12,7 @@ Sioul keeps your admin in a few places that keep their shape, shows the least it
 
 - **Sioul is not a treatment**, nor a program about autism. It diagnoses nothing and changes nobody. It tries to keep, for anyone, what NICE asks professionals to keep for autistic adults: "predictability, clarity, structure and routine", a calm sensory setting, and few decisions to make ([NICE CG142](https://www.nice.org.uk/guidance/cg142)).
 - **Sioul asks nothing about you.** No diagnosis is needed or asked, and nothing is inferred from what you do: what changes is what you set.
-- **The words on this page.** It says "autistic people", the term most autistic adults choose in surveys, in English as in French. If you prefer another, Sioul's window names nobody anyway.
+- **The words on this page.** It says "autistic people", the term most autistic adults choose in surveys, in English as in French. If you prefer another, Sioul's window calls nobody by a diagnosis anyway.
 - **The agent is optional, and it is someone else's program.** What it reads goes to the company that runs its model. Sioul decides what it may read and write, project by project ([Before you connect one](ai-agent.md#before-you-connect-one)). Everything below can be done in the window.
 
 ## Set it up, once, on a calm day {#set-it-up}
@@ -75,7 +75,7 @@ Elio, invented, lives in the invented town of Exempleville. Work from 09:00 to 1
 - **09:40**, a Thursday. A number nobody knows calls; the phone does not ring, and the call goes to voicemail.
 - **10:00**, admin time. The Porch opens: "Admin time until 11:30: offices, bills, letters." Monday's rent notice is in Housing, and the rule Elio turned on last month made "Pay the rent", said once in the status line on Monday. **Now** gives it, with its reason. The call of 09:40 waits on the Porch as one line, with **Text back**.
 - **10:20.** The landlord asked for a date to look at the radiator. Elio asks the agent for a short draft, changes one word, and sends it from the window.
-- **11:30.** The admin time ends, and the Porch closes until Monday. Nothing more is told about mail today.
+- **11:30.** The admin time ends, and work's hours go on until 17:00; what is left of the admin keeps its place in the plan, for Monday.
 - **15:10.** An open-plan afternoon is too much. **Pause**: one press, nothing asked, a few lines on the screen. **Come back**, half an hour later: "You are back. Nothing was lost." The rest of the day is lighter, as Elio chose in the settings.
 - **Evening.** Only the people Elio chose reach them; do-not-disturb comes on by itself at night.
 
