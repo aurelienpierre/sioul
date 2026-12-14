@@ -3091,7 +3091,7 @@ fn texts_are_objects_agents_find_follow_and_tie() {
         never_zeugma(&refused, wrong);
     }
     // Switch off: no text found, followed or tied.
-    let mut closed = server();
+    let mut closed = self::server();
     assert!(!call(&mut closed, "find", json!({ "query": "market" }))["structuredContent"]["found"].as_array().unwrap().iter().any(|r| r["kind"] == "text"));
     for (tool, arguments) in [("links", json!({ "uri": address })), ("link", json!({ "from": other, "to": address }))] {
         let refused = call(&mut closed, tool, arguments);
