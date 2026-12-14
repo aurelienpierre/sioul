@@ -354,7 +354,13 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         }
         match key.as_str() {
             "felt" => asked.felt = Some(read("felt", value)?),
-            "supplies_used" => asked.used = Some(uses_given(value)?),
+            // A new task's [] (a record read given back) says nothing: only a task done used something.
+            "supplies_used" => {
+                let used = uses_given(value)?;
+                if record.is_some() || !used.is_empty() {
+                    asked.used = Some(used);
+                }
+            }
             "waits_for" | "wait_gaps" | "wait_months" => {}
             _ => {
                 patch.insert(key.clone(), value.clone());
