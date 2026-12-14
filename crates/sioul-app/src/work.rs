@@ -307,8 +307,16 @@ impl Desk {
         let (removed, skipped) = mail::hidden_pim(shared);
         let live = pim::without_waiting(read.as_ref().clone(), &removed, &skipped);
         // What your record says: ratings said after tasks, corrected lengths, what a day holds (docs/capacity.md).
-        let settings = crate::capacity::planned(settings(today.weather, &situation, &loaded, shared, &live), &loaded.tasks, &sessions);
+        let mut settings = crate::capacity::planned(settings(today.weather, &situation, &loaded, shared, &live), &loaded.tasks, &sessions);
+        // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
+        let planning = load_config().planning;
+        settings.kept = today.kept_for(&planning);
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
+        // The first plan of the day keeps its order, for every device (today.toml travels).
+        let mut today = today;
+        if today.keep_order(&planning, &plan, date, now.timestamp().as_second()) {
+            let _ = today.save(&Today::default_path());
+        }
         // Asleep no task shows, unless the page asked to see them all.
         let anyway = situation.mode.sleeps() && SHOWN_ANYWAY.load(Ordering::Relaxed);
         let filter = Filter { quiet: if anyway { None } else { situation.quiet_tasks() }, ..Filter::default() };
@@ -493,6 +501,9 @@ struct TasksShown {
     /// The same filter as the full views (list, board, timeline) show it:
     /// your word alone, never the hours (`FilterNow::shown_as`).
     agendas_full: crate::agenda::FilterShown,
+    /// A steady plan (`[planning] pace = "steady"`): today's order kept as
+    /// first planned, Now says so and offers Plan again (`plan_again`).
+    steady: bool,
 }
 
 /// Today, laid out: the events of today and every step the plan gives
@@ -671,6 +682,18 @@ pub(crate) fn forget_plan() {
 /// of today was made before. Health's list reads them (`health::pushed_on`).
 pub(crate) fn health_follows(before: Option<&std::collections::BTreeMap<String, i64>>, after: &std::collections::BTreeMap<String, i64>) -> bool {
     before != Some(after)
+}
+
+/// The plan as the Tasks job made it today; else, with `make` (off the
+/// window's thread), one made now and not published: what the Projects page
+/// reads for "Where things stand" (projects.rs). None, without `make`, before
+/// the Tasks job's first plan of the day.
+pub(crate) fn plan_today(shared: &Shared, make: bool) -> Option<Plan> {
+    let today = sioul_core::zone::now().date();
+    if let Some(shown) = plan_shown().filter(|s| s.made_on == today) {
+        return Some(shown.plan().clone());
+    }
+    make.then(|| Desk::new(loaded(shared), shared).plan)
 }
 
 /// The plan as the Tasks job last made it; none before its first run.
@@ -1102,6 +1125,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
+            steady: load_config().planning.steady(),
         };
         let tasks_json = crate::backend::json(&shown);
         drop(shown);
@@ -1215,9 +1239,11 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let (removed, skipped) = mail::hidden_pim(shared);
     let read = pim::without_waiting(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400), &removed, &skipped);
-    let before = plan::plan(&loaded.tasks, date, &settings(today.weather, &situation, &loaded, shared, &read), &spent, &today.aside);
+    // As the day's plan is made: today's order kept, in a steady plan.
+    let kept = today.kept_for(&load_config().planning);
+    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     situation.closed.insert(date);
-    let after = plan::plan(&loaded.tasks, date, &settings(today.weather, &situation, &loaded, shared, &read), &spent, &today.aside);
+    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     let config = load_config();
     let back = sioul_core::quiet::after_today(&config.working_hours(), &sioul_core::vacations::DaysOff::of(&config), &now, i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7));
     let back_day = back.date();
@@ -2483,6 +2509,18 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     today.aside.insert(uid.to_string());
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
     let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), tr().text("task-set-aside", None));
+    tell(qt, shared, line);
+    show_work(qt, shared);
+}
+
+/// Plan again, in a steady plan: today's order forgotten, the plan made
+/// from now, and its order kept again (docs/tasks.md, "A steady plan").
+pub(crate) fn plan_again(qt: &QtThread, shared: &Arc<Shared>) {
+    let path = Today::default_path();
+    let mut today = Today::load(&path, sioul_core::zone::now().date());
+    today.plan_again();
+    // Not saved (its lock refused, the file there not read), its sentence says so.
+    let line = crate::backend::state_saved(&path, today.save(&path), tr().text("task-plan-again-said", None));
     tell(qt, shared, line);
     show_work(qt, shared);
 }

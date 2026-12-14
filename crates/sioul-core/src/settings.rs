@@ -690,6 +690,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.unit = tr.text("set-planning-window-unit", None);
             b.push("planning.even_days", "planning-even", Kind::Bool, SettingValue::Bool(config.planning.even_days));
             b.push("planning.gain_slots", "planning-gain-slots", Kind::Bool, SettingValue::Bool(config.planning.gain_slots()));
+            // How the plan follows changes: adaptive (unsaid) or steady, today's order kept (docs/tasks.md).
+            let pace = if config.planning.steady() { "steady" } else { "" };
+            let s = b.push("planning.pace", "planning-pace", Kind::Choice, SettingValue::Text(pace.to_string()));
+            s.choices = [("", "set-planning-pace-adaptive"), ("steady", "set-planning-pace-steady")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
             // What a task is for, by its categories (docs/areas.md): the hours it comes in.
             b.group = tr.text("set-task-areas-group", None);
             // Your lists, else those of the languages in use (`words.tasks`).
@@ -1899,7 +1903,7 @@ mod tests {
         // beside how far back) and under them (the AI's key).
         assert_eq!(keys("account:a"), vec!["account.a.area", "account.a.history_weeks", "account.a.fetch_minutes", "account.a.shield", "account.a.shield_ai"]);
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "quiet.work", "quiet.personal", "looks.category"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.

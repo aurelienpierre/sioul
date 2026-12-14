@@ -267,6 +267,11 @@ pub struct Settings {
     /// (`agendas::out_of_plan`, review R7): none of their tasks is laid or
     /// proposed; the Tasks page still lists them, each in its column.
     pub out_of_plan: BTreeSet<String>,
+    /// Today's order as first planned, in a steady plan (`[planning] pace =
+    /// "steady"`, `today::Today::kept`): these tasks first, in this order,
+    /// after a task that must start today for its date to hold. Empty: an
+    /// adaptive plan, each change followed at once.
+    pub kept: Vec<String>,
 }
 
 impl Default for Settings {
@@ -314,6 +319,7 @@ impl Settings {
             records: BTreeMap::new(),
             appointments: None,
             out_of_plan: BTreeSet::new(),
+            kept: Vec::new(),
         }
     }
 
@@ -853,6 +859,12 @@ struct Rank {
     /// Heavy, on a day that takes none: after the others.
     too_heavy: bool,
     not_started: bool,
+    /// A steady plan's today (`Settings::kept`): first a task that must start
+    /// today for its date to hold and is not in it (0), then today's order as
+    /// first planned (1, its place there), then the rest (2). With nothing
+    /// kept (an adaptive plan), 0 for what must start today and 2 for the
+    /// rest: the order `latest_start` gives already, unchanged.
+    steady: (u8, usize),
     latest_start: i64,
     priority: u8,
     unblocks: Reverse<usize>,
@@ -1047,11 +1059,19 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         Status::NeedsAction if !waits_for[i].is_empty() || not_before[i].is_some() || parked[i] => Column::Waiting,
         Status::NeedsAction => Column::Ready,
     };
+    // Today's order as first planned, in a steady plan: each kept task's place.
+    let kept_at: BTreeMap<&str, usize> = settings.kept.iter().enumerate().map(|(k, uid)| (uid.as_str(), k)).collect();
+    let must_start_today = |i: usize| latest[i].is_some_and(|d| d <= today);
     let rank = |i: usize| Rank {
         set_aside: set_aside.contains(&tasks[i].uid),
         waiting: column(i) == Column::Waiting,
         too_heavy: heavy[i] && settings.heavy_today == 0,
         not_started: tasks[i].status != Status::InProcess,
+        steady: match kept_at.get(tasks[i].uid.as_str()) {
+            Some(&k) => (1, k),
+            None if must_start_today(i) => (0, 0),
+            None => (2, 0),
+        },
         latest_start: latest[i].map_or(i64::MAX, day_number),
         unblocks: Reverse(unblocks[i]),
         priority: if tasks[i].priority == 0 { 5 } else { tasks[i].priority },
@@ -1618,6 +1638,39 @@ mod tests {
     /// Saturday 3 October 2026.
     fn today() -> Date {
         day("2026-10-03")
+    }
+
+    /// A steady plan (`[planning] pace = "steady"`, B48 of 3 December 2026):
+    /// today's order as first planned stays when a new task comes and would
+    /// rank before it; a task that must start today for its date to hold
+    /// comes first all the same; a task done or set aside leaves its place;
+    /// with nothing kept, the plan is the adaptive one, as before.
+    #[test]
+    fn a_steady_plan_keeps_today_s_order() {
+        let none = BTreeMap::new();
+        let settings = Settings::flat([600; 7]);
+        let morning = vec![task("a", 30), task("b", 30)];
+        let first = plan(&morning, today(), &settings, &none, &BTreeSet::new());
+        assert_eq!(first.next.as_deref(), Some("a"));
+        let steady = Settings { kept: first.order.clone(), ..settings.clone() };
+        // A task asked by a date in ten days comes: an adaptive plan puts it first, a steady one after today's order.
+        let dated = Task { due: "2026-10-13".into(), ..task("dated", 30) };
+        let later: Vec<Task> = morning.iter().cloned().chain([dated.clone()]).collect();
+        assert_eq!(plan(&later, today(), &settings, &none, &BTreeSet::new()).next.as_deref(), Some("dated"), "adaptive");
+        let kept = plan(&later, today(), &steady, &none, &BTreeSet::new());
+        assert_eq!((kept.next.as_deref(), kept.order.clone()), (Some("a"), vec!["a".to_string(), "b".to_string(), "dated".to_string()]), "steady");
+        // One asked for today must start today: first, steady or not.
+        let urgent = Task { due: "2026-10-03".into(), ..task("urgent", 30) };
+        let pressed: Vec<Task> = later.iter().cloned().chain([urgent]).collect();
+        assert_eq!(plan(&pressed, today(), &steady, &none, &BTreeSet::new()).next.as_deref(), Some("urgent"));
+        // Done, or put off for today: its place is left, the next kept one comes.
+        let mut done = later.clone();
+        done[0].status = Status::Completed;
+        assert_eq!(plan(&done, today(), &steady, &none, &BTreeSet::new()).next.as_deref(), Some("b"));
+        let aside: BTreeSet<String> = ["a".to_string()].into();
+        assert_eq!(plan(&later, today(), &steady, &none, &aside).next.as_deref(), Some("b"));
+        // Nothing kept: the adaptive order, the same as before the setting.
+        assert_eq!(plan(&later, today(), &Settings { kept: Vec::new(), ..settings }, &none, &BTreeSet::new()).order, vec!["dated".to_string(), "a".to_string(), "b".to_string()]);
     }
 
     #[test]
