@@ -1087,9 +1087,12 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
 /// set_stays lets them go or keeps them in the file, each said in the
 /// window with Undo (the budgets' file as it was); a budget kept from
 /// agents answers as one with none. The tables are made and taken back
-/// under the file's lock, as the window does: other tests write that file.
+/// under the file's lock, as the window does, and the test holds the shared
+/// home's lock (`home_lock`) before the rules' (`rules_lock`).
 #[test]
 fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
+    // The shared home first (its budgets' file and what reaches agents), then the rules' file.
+    let _home = home_lock();
     use sioul_core::budget;
     let _rules = rules_lock();
     let home = home();
