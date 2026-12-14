@@ -1081,6 +1081,65 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     let _ = std::fs::remove_file(home.root.join("data/sioul/rules.toml"));
 }
 
+/// Sioul's own presets through MCP (14 December 2026): listed by
+/// `preset:<id>` with their switch, the letters' preset G.4 on by default;
+/// an agent turns a preset the engine runs off and on again when the person
+/// asks, written as the Rules page writes it and said in the window with
+/// Undo; never on one that sends mail, never one its module keeps; previewed
+/// by its id. With things outside projects closed to agents, none is listed
+/// nor switched. Each profile its own: the shared home's settings unwritten.
+#[test]
+fn presets_are_listed_switched_and_previewed_for_agents() {
+    let _rules = rules_lock();
+    let home = home();
+    let own = home.root.join("config/sioul/presets-switched.toml");
+    write_config_with(&own, &std::fs::read_to_string(&home.config).unwrap(), "mcp.outside_projects", "true");
+    let mut server = Server::new(&own, "en");
+    let listed = call(&mut server, "list_rules", json!({}));
+    assert_eq!(listed["isError"], false, "{listed}");
+    let presets = listed["structuredContent"]["presets"].as_array().unwrap().clone();
+    let letter = presets.iter().find(|p| p["id"] == "preset:letter-task-done").expect("listed");
+    assert_eq!((letter["on"].as_bool(), letter["runs"].as_str(), letter["agent_may_switch"].as_bool()), (Some(true), Some("engine"), Some(true)), "{letter}");
+    assert!(letter["sentence"].as_str().unwrap().contains("dealt with"), "{letter}");
+    assert!(text(&listed).contains("on preset:letter-task-done (Sioul's own)"), "{listed}");
+    let one = call(&mut server, "list_rules", json!({"id": "preset:letter-task-done"}));
+    assert_eq!(one["structuredContent"]["presets"].as_array().map(Vec::len), Some(1), "{one}");
+    // Off, then on again, as the Rules page writes it, each said with Undo.
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let off = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": false}));
+    assert_eq!((off["isError"].as_bool(), off["structuredContent"]["changed"].as_bool()), (Some(false), Some(true)), "{off}");
+    assert!(!sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "letter-task-done"));
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    let said = said.into_iter().find(|s| s.line.starts_with("An AI agent turned off one of Sioul's own rules")).expect("said in the window");
+    assert_eq!(said.files[0].path, own, "Undo puts the settings back");
+    let again = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": false}));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    let on = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": true}));
+    assert_eq!(on["isError"], false, "{on}");
+    assert!(sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "letter-task-done"));
+    // Never one that sends mail turned on, never one its module keeps, never one that does not exist.
+    let sends = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:away-reply", "on": true}));
+    assert_eq!(sends["isError"], true, "{sends}");
+    let kept = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-read", "on": false}));
+    assert_eq!(kept["isError"], true, "{kept}");
+    let unknown = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:no-such", "on": false}));
+    assert!(text(&unknown).contains("Sioul has no rule"), "{unknown}");
+    // Previewed by its id, in the default profile (the app's private report).
+    let mut default = Server::new(&home.config, "en");
+    let preview = call(&mut default, "preview_rule", json!({"id": "preset:letter-task-done"}));
+    assert_eq!(preview["isError"], false, "{preview}");
+    // Things outside projects closed: no preset listed, none switched.
+    let closed = home.root.join("config/sioul/presets-closed.toml");
+    write_config_with(&closed, &std::fs::read_to_string(&home.config).unwrap(), "mcp.outside_projects", "false");
+    let mut apart = Server::new(&closed, "en");
+    let listed = call(&mut apart, "list_rules", json!({}));
+    assert!(listed["structuredContent"]["presets"].as_array().is_none_or(Vec::is_empty), "{listed}");
+    let refused = call(&mut apart, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": false}));
+    assert!(text(&refused).contains("Sioul has no rule"), "{refused}");
+    let _ = std::fs::remove_file(own);
+    let _ = std::fs::remove_file(closed);
+}
+
 #[test]
 fn rule_preview_returns_only_agent_accessible_objects_and_queues_no_results() {
     let home = home();

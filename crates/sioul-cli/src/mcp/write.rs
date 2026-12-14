@@ -102,6 +102,9 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         let id = args.needed("id")?;
         let on = args.raw("on").ok_or_else(|| "set_on needs “on”: true or false.".to_string())
             .and_then(|value| value.as_bool().ok_or_else(|| "“on” is true or false.".to_string()))?;
+        if let Some(preset) = id.strip_prefix("preset:") {
+            return preset_set_on(s, &consent, preset, on);
+        }
         let rule = stored(&id)?;
         if on {
             return Err("An agent does not turn a rule on: the person turns it on in Sioul's Rules page, after its preview.".into());
@@ -155,6 +158,60 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         text: format!("{} rule {id}; it is off until the person turns it on in Sioul's Rules page. {line}{}", if action == "add" { "Added" } else { "Updated" }, saved.problem().map(|p| format!(" It cannot run yet: {}.", s.tr.text(p, None))).unwrap_or_default()),
         data: json!({"id": id, "on": false, "runs": false, "by": store::BY_AGENT, "changed": true}),
     })
+}
+
+/// Why an agent may not turn a preset of Sioul's own on (`on`) or off, in a
+/// sentence; none when it may (14 December 2026). Only a preset the rules'
+/// engine runs, whose switch is its own (`[presets.<id>]`); one its module
+/// keeps has that module's setting for a switch, the person's. Never on, a
+/// preset that sends mail (the automatic reply): nothing sends mail without
+/// the person's act.
+pub(super) fn preset_switch_refusal(preset: &sioul_core::wiring::declare::Preset, on: bool) -> Option<String> {
+    if preset.runs != "engine" {
+        return Some(format!("preset:{} is kept by its own module: its switch is a setting of the person's, in Sioul's Rules page.", preset.id));
+    }
+    if on && (preset.rule.then.kind.as_str(), preset.rule.then.action.as_str()) == ("message", "auto-reply") {
+        return Some(format!("preset:{} sends mail: an agent never turns it on. The person turns it on in Sioul's Rules page.", preset.id));
+    }
+    None
+}
+
+/// A preset of Sioul's own turned on or off by an agent, when the person
+/// asks: one open to agents as a rule naming no project is
+/// (`access::rule_open`), within `preset_switch_refusal`; written as the
+/// Rules page's switch writes it (`[presets.<id>]`, the moment it is turned
+/// on again with it), said in the window with Undo. One kept from agents
+/// answers as a rule that does not exist.
+fn preset_set_on(s: &Session, consent: &Consent, id: &str, on: bool) -> Result<Answer, String> {
+    use sioul_core::wiring::{call, declare, engine};
+    let address = format!("preset:{id}");
+    let missing = || format!("Sioul has no rule “{}”.", one_line(&address));
+    let preset = declare::presets().into_iter().find(|p| p.id == id && !call::NOT_DRAWN.contains(&p.id)).ok_or_else(missing)?;
+    if !access::rule_open(&engine::preset_with_params(&s.config, &preset), consent) {
+        return Err(missing());
+    }
+    if let Some(why) = preset_switch_refusal(&preset, on) {
+        return Err(why);
+    }
+    if call::preset_on(&s.config, id) == on {
+        return Ok(Answer { text: format!("{address} is already {}.", if on { "on" } else { "off" }), data: json!({"id": address, "on": on, "changed": false}) });
+    }
+    let mut set = call::preset_settings(&s.config, id);
+    // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
+    if on {
+        set.since = Some(jiff::Timestamp::now().as_second());
+    }
+    set.on = Some(on);
+    if set.ways.as_ref().is_some_and(Vec::is_empty) {
+        set.ways = None;
+    }
+    let before = crate::files::read_to_string(&s.config_path).ok();
+    sioul_core::config::set_preset(&s.config_path, id, &set)?;
+    sioul_core::changes::said(sioul_core::changes::Kind::Rules);
+    let sentence = s.tr.own(&format!("rule-preset-{id}")).unwrap_or_else(|| address.clone());
+    let line = s.say(if on { "agent-preset-on" } else { "agent-preset-off" }, &[("sentence", sentence)]);
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&s.config_path, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"id": address, "on": on, "changed": true}) })
 }
 
 /// A refusal of the rules' store, in a sentence.

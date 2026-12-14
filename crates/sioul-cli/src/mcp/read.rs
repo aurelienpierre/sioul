@@ -1465,7 +1465,33 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
             "unknown": rule.unknown,
         }));
     }
-    if wanted.is_some() && shown.is_empty() {
+    // What Sioul does by itself, each preset by `preset:<id>` with its switch as the settings say
+    // (the Rules page's rows): open to agents as a rule that names no project is (14 December 2026).
+    let mut presets = Vec::new();
+    for preset in sioul_core::wiring::declare::presets() {
+        let address = format!("preset:{}", preset.id);
+        if wanted.as_ref().is_some_and(|id| id != &address) || sioul_core::wiring::call::NOT_DRAWN.contains(&preset.id) {
+            continue;
+        }
+        let rule = sioul_core::wiring::engine::preset_with_params(&s.config, &preset);
+        if !access::rule_open(&rule, &consent) {
+            left_out += 1;
+            continue;
+        }
+        let on = sioul_core::wiring::call::kept_by_module(&s.config, &preset).map_or_else(|| sioul_core::wiring::call::preset_on(&s.config, preset.id), |kept| kept.on);
+        presets.push(json!({
+            "id": address,
+            "preset": preset.id,
+            "on": on,
+            "runs": preset.runs,
+            "name": s.tr.own(&format!("rule-preset-name-{}", preset.id)),
+            "sentence": s.tr.own(&format!("rule-preset-{}", preset.id)).unwrap_or_else(|| words::sentence(&rule, &names, &s.tr)),
+            "when": rule.when,
+            "then": rule.then,
+            "agent_may_switch": super::write::preset_switch_refusal(&preset, true).is_none(),
+        }));
+    }
+    if wanted.is_some() && shown.is_empty() && presets.is_empty() {
         // A rule kept from agents answers as one that does not exist (B5): no oracle.
         return Err(format!("Sioul has no rule “{}”.", crate::one_line(wanted.as_deref().unwrap_or(""))));
     }
@@ -1474,12 +1500,16 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     if rules.read_only() {
         lines.push(format!("The rule format is newer than this Sioul reads ({}). The list is read-only.", rules.version));
     }
-    if shown.is_empty() {
+    if shown.is_empty() && presets.is_empty() {
         lines.push("No rules are listed.".to_string());
     } else {
         for (rule, row) in rules.rules.iter().filter(|r| shown.iter().any(|s| s["id"] == r.id)).zip(shown.iter()) {
             let state = if rule.on { "on" } else { "off" };
             lines.push(format!("{} {}: {}", state, row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
+        }
+        for row in &presets {
+            let state = if row["on"].as_bool() == Some(true) { "on" } else { "off" };
+            lines.push(format!("{} {} (Sioul's own): {}", state, row["id"].as_str().unwrap_or(""), row["sentence"].as_str().unwrap_or("")));
         }
     }
     if let Some(line) = access::left_out(left_out) {
@@ -1503,6 +1533,7 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
         "version": rules.version,
         "read_only": rules.read_only(),
         "rules": shown,
+        "presets": presets,
         "models": models,
     }) })
 }
@@ -1584,7 +1615,12 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
-    let rule = if let Some(id) = id {
+    let rule = if let Some(preset) = id.as_deref().and_then(|id| id.strip_prefix("preset:")) {
+        // A preset the engine runs, as the settings give it, from the week it looks back on (14 December 2026).
+        let preset = sioul_core::wiring::declare::presets().into_iter().find(|p| p.id == preset && p.runs == "engine").ok_or_else(|| "No accessible saved rule has that id.".to_string())?;
+        let rule = sioul_core::wiring::engine::preset_with_params(&s.config, &preset);
+        store::Rule { since: 0, ..rule }
+    } else if let Some(id) = id {
         let rules = store::Rules::load(&store::path()).map_err(|e| format!("Sioul cannot read the rules: {e}"))?;
         rules.rules.into_iter().find(|rule| rule.id == id && access::rule_open(rule, &consent)).ok_or_else(|| "No accessible saved rule has that id.".to_string())?
     } else if let Some(draft) = draft {

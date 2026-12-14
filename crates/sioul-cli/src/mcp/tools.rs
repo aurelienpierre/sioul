@@ -661,14 +661,14 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_rules",
         title: "Rules",
-        description: "The rules that automate Sioul, in words and as data: whether each is on, when it acts, its when conditions, its action and parameters, and any task models it names. With `id`, one rule. Reading only: no rule is made, changed or removed.",
+        description: "The rules that automate Sioul, in words and as data: whether each is on, when it acts, its when conditions, its action and parameters, and any task models it names; then what Sioul does by itself (`presets`), each by `preset:<id>` with its switch, whether the rules' engine runs it (`runs`: engine) or its own module does, and whether an agent may turn it on or off (`agent_may_switch`). With `id`, one rule or one preset. Reading only: no rule is made, changed or removed.",
         writes: false,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "id": { "type": "string", "description": "The rule's id, for one rule; without it, every rule." },
+                    "id": { "type": "string", "description": "The rule's id, or `preset:<id>` for one of Sioul's own, for one rule; without it, every rule and preset." },
                 }),
                 &[],
             )
@@ -1061,7 +1061,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
-        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only). A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",
+        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit or set_on. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false only, for a rule an agent wrote; for one of Sioul's own presets, `preset:<id>` as list_rules gives it, true or false when the person asks: only a preset the rules' engine runs, never one that sends mail turned on, written as the Rules page's switch writes it). A rule is one when/then JSON object: when.type and when.event, optional when.match (all or any), and when.if conditions; then.type, then.action, and then.with parameters. Parameter values are fixed JSON values or {\"from\":\"subject\"}. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. The person must ask for the change. Each change is said in Sioul's window with Undo.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1070,7 +1070,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["add", "edit", "set_on"], "description": "Add a rule, replace one as a whole, or turn it on or off." },
                     "id": { "type": "string", "description": "Required for edit and set_on." },
-                    "on": { "type": "boolean", "description": "For set_on: false, to turn off a rule an agent wrote; an agent never turns a rule on." },
+                    "on": { "type": "boolean", "description": "For set_on: false, to turn off a rule an agent wrote (an agent never turns a rule on); for a preset `preset:<id>`, true or false." },
                     "rule": rule_schema("The whole rule: when and then. Leave “on” out: an agent's rule is saved off.")
                 }),
                 &["action"],
@@ -1088,7 +1088,7 @@ pub const TOOLS: &[Tool] = &[
         schema: || {
             object(
                 json!({
-                    "id": { "type": "string", "description": "A saved rule's id; give this or rule, not both." },
+                    "id": { "type": "string", "description": "A saved rule's id, or `preset:<id>` for a preset the rules' engine runs; give this or rule, not both." },
                     "rule": rule_schema("A draft rule with when and then; give this or id, not both.")
                 }),
                 &[],
