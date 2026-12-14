@@ -4,8 +4,9 @@
 //! Written letters from the command line (docs/letters.md): a letter's
 //! source, a Markdown file with a YAML header written in any text editor,
 //! rendered as its PDF by the same function the window and the agents use
-//! (`sioul_core::letter::render`), its remarks said one per line. Nothing
-//! is posted, printed or signed.
+//! (`sioul_core::letter::render`), its attachments read beside it
+//! (`x.attached.<name>`), its remarks said one per line. Nothing is posted,
+//! printed or signed.
 
 use crate::Session;
 use sioul_core::letter::{self, Context};
@@ -38,6 +39,8 @@ pub(crate) fn run(s: &Session, command: LetterCommand) -> Result<(), String> {
             if let Some(shows) = &s.config.letters.from_shows {
                 context.from_shows = shows.clone();
             }
+            let beside = letter::written::Beside::source(&file);
+            context.attached = &beside;
             let rendered = letter::render(&source, &context).map_err(|e| format!("{}: {e}", file.display()))?;
             let out = out.unwrap_or_else(|| file.with_extension("pdf"));
             crate::files::write(&out, &rendered.pdf).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -64,7 +67,15 @@ mod tests {
         std::fs::write(&file, "---\nletter: 1\nformat: fr\nfrom:\n  name: Camille Exemple\n  address: |\n    8 impasse des Glycines\n    69007 Lyon\nto:\n  - name: Lucie Exemple\n    address: |\n      3 rue B\n      75001 Paris\ndate: 2026-12-12\nsubject: Essai\n---\n\nBonjour.\n").unwrap();
         let session = Session { config: sioul_core::config::Config::default(), config_path: dir.join("config.toml"), tr: sioul_core::i18n::Translator::new("en") };
         run(&session, LetterCommand::Render { file: file.clone(), out: None }).unwrap();
-        assert!(std::fs::read(dir.join("lettre.pdf")).unwrap().starts_with(b"%PDF-"));
+        let alone = std::fs::read(dir.join("lettre.pdf")).unwrap();
+        assert!(alone.starts_with(b"%PDF-"));
+        // An attachment listed and beside the source prints after it; one not there is said, never fatal.
+        let with = std::fs::read_to_string(&file).unwrap().replace("subject: Essai\n", "subject: Essai\nattachments:\n  - extrait.pdf\n  - absent.pdf\n");
+        std::fs::write(&file, with).unwrap();
+        std::fs::write(dir.join("lettre.attached.extrait.pdf"), crate::mcp::tests::hand_pdf(&[(595.28, 841.89)])).unwrap();
+        run(&session, LetterCommand::Render { file: file.clone(), out: None }).unwrap();
+        let both = std::fs::read(dir.join("lettre.pdf")).unwrap();
+        assert!(both.len() > alone.len() && both != alone, "the attached page printed");
         assert!(run(&session, LetterCommand::Render { file: dir.join("missing.md"), out: None }).is_err());
         std::fs::write(dir.join("note.md"), "# Not a letter\n").unwrap();
         let error = run(&session, LetterCommand::Render { file: dir.join("note.md"), out: None }).unwrap_err();
