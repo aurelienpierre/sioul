@@ -803,6 +803,7 @@ SafeDialog {
                             Label {
                                 Layout.fillWidth: true
                                 text: attachedRow.modelData.file
+                                textFormat: Text.PlainText
                                 font.bold: true
                                 elide: Text.ElideMiddle
                             }
@@ -810,6 +811,7 @@ SafeDialog {
                                 objectName: "letterAttachmentSaid"
                                 Layout.fillWidth: true
                                 text: attachedRow.modelData.said || ""
+                                textFormat: Text.PlainText
                                 color: attachedRow.modelData.kind === "missing" || attachedRow.modelData.kind === "unread" ? editor.theme.warm : editor.theme.muted
                                 wrapMode: Text.Wrap
                             }
@@ -1025,6 +1027,7 @@ SafeDialog {
                         Label {
                             Layout.fillWidth: true
                             text: asked.look.name || ""
+                            textFormat: Text.PlainText
                             font.bold: true
                             wrapMode: Text.Wrap
                         }
@@ -1033,6 +1036,7 @@ SafeDialog {
                             visible: !asked.pdf && asked.look.kind !== "picture"
                             Layout.fillWidth: true
                             text: asked.look.error ? asked.look.error : editor.sioul.textWith("letter-attach-unread", "name", asked.look.name || "")
+                            textFormat: Text.PlainText
                             color: editor.theme.warm
                             wrapMode: Text.Wrap
                         }
@@ -1073,13 +1077,14 @@ SafeDialog {
                             visible: asked.differs
                             Layout.fillWidth: true
                             text: asked.look.size_line || ""
+                            textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                         }
                         RadioButton {
                             objectName: "letterAttachResize"
                             visible: asked.differs
                             ButtonGroup.group: fitGroup
-                            text: asked.look.resize || ""
+                            text: editor.theme.plain(asked.look.resize || "")
                             checked: asked.fit === "resize"
                             onClicked: askedFiles.setProperty(asked.index, "fit", "resize")
                         }
@@ -1087,7 +1092,7 @@ SafeDialog {
                             objectName: "letterAttachChangePaper"
                             visible: asked.differs && (asked.look.change || "") !== ""
                             ButtonGroup.group: fitGroup
-                            text: asked.look.change || ""
+                            text: editor.theme.plain(asked.look.change || "")
                             checked: asked.fit === "paper"
                             onClicked: askedFiles.setProperty(asked.index, "fit", "paper")
                         }

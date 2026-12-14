@@ -555,6 +555,7 @@ Item {
             Label {
                 Layout.fillWidth: true
                 text: choice.line
+                textFormat: Text.PlainText
                 font.bold: true
                 wrapMode: Text.Wrap
                 color: choice.enabled ? choice.theme.text : choice.theme.muted
@@ -562,6 +563,7 @@ Item {
             Label {
                 Layout.fillWidth: true
                 text: choice.about
+                textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: choice.theme.muted
             }
