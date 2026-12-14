@@ -107,7 +107,7 @@ pub enum Others {
     /// Yours: theirs only while the person filter names one of them (the pages' default).
     #[default]
     Left,
-    /// Theirs alone: « Confiées à d'autres », asked on the page.
+    /// Theirs alone, asked on the page (its line's **Show them**).
     Only,
     /// Every task: what agents' `list` reads.
     Too,

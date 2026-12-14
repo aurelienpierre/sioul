@@ -283,7 +283,7 @@ fn unique_assignees(list: &[Assignee]) -> Vec<Assignee> {
 }
 
 /// Who you are among a task's people (`Assignee`): your cards, by UID (your
-/// page, « Mes informations », `persons::Persons::me`), and your mail
+/// page, Your details, `persons::Persons::me`), and your mail
 /// addresses in lower case (your page's, your accounts' and what your
 /// servers say are yours, `agenda::own_addresses`). What is not known says
 /// nothing: with no address of yours, someone named by an address is never
