@@ -190,7 +190,7 @@ fn every_field_of_a_call_is_read_and_written_through_mcp() {
     let read = |server: &mut Server| -> Map<String, Value> {
         let calls = call(server, "calls", json!({}));
         assert_eq!(calls["isError"], false, "{calls}");
-        let one = calls["structuredContent"]["calls"].as_array().unwrap().iter().find(|c| c["number"].as_str().is_some_and(|n| n.contains("99 00 12 34"))).cloned().unwrap_or_else(|| panic!("{calls}"));
+        let one = calls["structuredContent"]["calls"].as_array().unwrap().iter().find(|c| c["with"] == "+33199001234").cloned().unwrap_or_else(|| panic!("{calls}"));
         whole(&one["fields"], "call")
     };
     let first = read(&mut server);
