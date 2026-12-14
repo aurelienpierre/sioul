@@ -19,6 +19,8 @@ pub const WIDEST: u32 = 1600;
 pub const TALLEST: u32 = 800;
 /// The largest PNG taken as a signature, before it is read: 8 MB.
 pub const LARGEST_FILE: usize = 8 << 20;
+/// What a picture with no ink says (`from_rgba`): the window says it in the person's words.
+pub const NO_INK: &str = "No ink was found in this picture: draw the signature again, or choose another scan.";
 
 /// A kept signature: its PNG, and its size in pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,7 +65,7 @@ impl Signature {
     pub fn from_rgba(image: Rgba) -> Result<Signature, String> {
         let opaque = image.pixels.chunks_exact(4).all(|p| p[3] == 255);
         let inked = if opaque { ink_of_scan(&image) } else { image };
-        let cropped = crop(&inked).ok_or("No ink was found in this picture: draw the signature again, or choose another scan.")?;
+        let cropped = crop(&inked).ok_or(NO_INK)?;
         let small = fit(&cropped, WIDEST, TALLEST);
         Ok(Signature { png: png::encode(&small), width: small.width, height: small.height })
     }

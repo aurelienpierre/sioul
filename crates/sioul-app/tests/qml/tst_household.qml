@@ -39,6 +39,19 @@ Item {
         id: testTheme
     }
 
+    // PDF forms and signatures (main.qml's PdfForms): a scan made a signature, or a picture with no ink.
+    property var pdfForms: formsStandIn
+    QtObject {
+        id: formsStandIn
+
+        function signatureFromFile(url) {
+            return url.indexOf("blank") >= 0 ? JSON.stringify({ error: "signature-no-ink" }) : JSON.stringify({ signature: "data:image/png;base64,iVBORw0KGgo=", width: 120, height: 40 })
+        }
+        function signatureFromDrawing(picture) {
+            return JSON.stringify({ signature: picture, width: 120, height: 40 })
+        }
+    }
+
     QtObject {
         id: mock
 
@@ -480,6 +493,30 @@ Item {
             compare(edit.places[0].id, "pl1")
             compare(edit.places[0].name, "Studio Exemple", "a place's own name kept")
             compare(edit.places[0].state, "")
+        }
+
+        // Your signature in your form: none kept, Save sends nothing of it; one taken from a scan, shown, sent with Save;
+        // a picture with no ink said, the one kept left; taken out, sent as "".
+        function test_your_signature_in_your_form() {
+            mock.saved = []
+            const me = { id: "me", me: true, name: "persons-you", form_name: "", full_name: "Alix Exemplaire", usual_name: "", relation: "me", born: "", lives_with: false, of: [], cards: [], details: { phones: [], emails: [], places: [], signature: "" } }
+            personForm.edit(me)
+            waitForRendering(personForm.contentItem)
+            verify(find(personForm.contentItem, "personSignatureDraw").enabled && find(personForm.contentItem, "personSignatureScan").enabled)
+            verify(!find(personForm.contentItem, "personSignature").visible, "none kept")
+            find(personForm.contentItem, "personSave").clicked()
+            verify(mock.saved[0].signature === undefined, "untouched: left as it is")
+            personForm.edit(me)
+            personForm.signatureMade(formsStandIn.signatureFromFile("file:///stand-in/scan.jpg"))
+            verify(find(personForm.contentItem, "personSignature").visible, "shown before Save")
+            personForm.signatureMade(formsStandIn.signatureFromFile("file:///stand-in/blank.jpg"))
+            compare(personForm.problem, "signature-no-ink")
+            find(personForm.contentItem, "personSave").clicked()
+            compare(mock.saved[1].signature, "data:image/png;base64,iVBORw0KGgo=", "the scan's, the blank one refused")
+            personForm.edit(Object.assign({}, me, { details: { phones: [], emails: [], places: [], signature: "data:image/png;base64,iVBORw0KGgo=" } }))
+            find(personForm.contentItem, "personSignatureTakeOut").clicked()
+            find(personForm.contentItem, "personSave").clicked()
+            compare(mock.saved[2].signature, "", "taken out")
         }
 
         // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.

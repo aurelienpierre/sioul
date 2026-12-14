@@ -150,6 +150,16 @@ A letter is two files side by side in the letters' folder, under **Drafts**, the
 
 Planned: your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
+## PDF forms {#pdf-forms}
+
+Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A PDF form to fill…** for any file (a form a mail brought: save it first).
+
+- **Its fields** come in the order of the pages, each by the words the form gives it: a text to type (on several lines, or in boxes of one letter each), a date to pick, a box to tick, a choice among buttons, a list. A field the form keeps read-only is shown, not changed; a required one is marked with "*". On a computer the pages show beside the fields.
+- **Your signature**: tick **Sign this form**, then choose where: in the form's own place to sign when it has one, or **At a place of a page**, where you drag it on a sketch of the page that outlines its fields. Your signature is the one kept in your details ([Contacts](contacts.md#household)); someone else's, when theirs is kept.
+- **The copy**: **Save a filled copy** writes it beside the original, as “Form – filled.pdf”; the original stays as it is, and a copy already there is never written over. **Save as…** puts it where you choose. **Flatten the copy** draws the fields into the pages, so that nothing is left to fill. Saved, its name is said, with **Open**. Sioul sends nothing: you send it, print it or keep it.
+- **An XFA form**, a kind only Adobe Acrobat Reader draws, is said as such: Sioul cannot fill it. Open it in Acrobat Reader, or print it and fill it by hand.
+- **An AI agent** can read a form's fields and fill it for you, your signature included when you ask, with the same copy beside the original and **Undo** ([Using an AI agent](ai-agent.md#what-an-agent-can-prepare)).
+
 ## Going further {#going-further}
 
 ### How a letter is understood {#how-a-letter-is-understood}
@@ -181,6 +191,8 @@ Each relation gives you a different part. A child's papers are kept for the chil
 A letter you write lands in the window of an envelope you may not own yet, sent by a post that reads its last line by machine. So the address is placed by measure, inside the part of the window that always shows however the folded sheet slides, at least 2 mm from its edges, as La Poste asks; its size shrinks down to 9 points, and when it still does not fit, Sioul says which line and by how much rather than printing it where it may be cut. Nothing else is printed where the window may show. The French address keeps to La Poste's six lines of 38 characters, its last line in capitals without accents or punctuation (finding 94).
 
 What leaves is a record. A sent letter keeps the address it left with and is never drawn again; a draft follows a change of your address until then. Sioul posts nothing itself: every service that prints and posts a letter for you receives the letter and its recipient's address, and asks for an account with it.
+
+A form is filled once and sent; the form itself stays. So Sioul writes the copy after the original's own bytes, as PDF's own updates do, and never over the original: a form you fill again starts from its blank, and a digital signature the form already carried stays valid for what it signed. Your signature is a picture of it, nothing more: a picture placed on a page proves no more than a scan of a signed sheet, so Sioul never calls it an electronic signature.
 
 More in [what the research says](../dev/research.md), findings 55 to 60 and 94.
 

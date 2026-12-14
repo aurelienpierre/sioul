@@ -330,6 +330,13 @@ pub const SIGNED: &str = "signed";
 /// whose catalog names an AcroForm with fields, or an XFA form (said as
 /// such). Cheap: the window asks it of each PDF it shows.
 pub fn has_form(bytes: &[u8]) -> bool {
+    // A form's catalog names `/AcroForm`, in clear even when the file is
+    // encrypted, unless it is packed in a compressed object stream: a file
+    // with neither is read no further.
+    let holds = |word: &[u8]| bytes.windows(word.len()).any(|w| w == word);
+    if !holds(b"/AcroForm".as_slice()) && !holds(b"/ObjStm".as_slice()) {
+        return false;
+    }
     read(bytes).is_ok_and(|form| !form.fields.is_empty() || form.xfa != Xfa::None)
 }
 

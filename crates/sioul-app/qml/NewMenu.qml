@@ -3,7 +3,7 @@
 
 // Something new, of any kind, from anywhere: a message, a task, an event, a
 // contact, a note, a budget movement, a paper, a paper letter's scan, time
-// spent, a project, a rule. One button and one key (Ctrl+N) for all of them;
+// spent, a project, a rule, a PDF form to fill. One button and one key (Ctrl+N) for all of them;
 // each opens where that kind lives, a rule its new card over the page where
 // you are (RuleEditor.qml). A phone reads no scans: no paper letter there.
 
@@ -35,7 +35,9 @@ SioulMenu {
         // "When this happens, do that" (docs/rules.md): its new card, wherever you are.
         { kind: "rule", words: "new-rule", icon: "run-build" },
         // One line on where you stopped, for when you are back.
-        { kind: "stopped", words: "new-stopped", icon: "bookmarks-organize" }
+        { kind: "stopped", words: "new-stopped", icon: "bookmarks-organize" },
+        // A PDF form to fill, its copy saved beside it (docs/pdf-forms.md).
+        { kind: "form", words: "new-form", icon: "document-edit" }
     ]
 
     Repeater {
