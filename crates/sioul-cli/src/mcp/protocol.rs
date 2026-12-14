@@ -54,9 +54,9 @@ pub(super) fn instructions(access: &Access, outside: bool) -> String {
     let (read_only, off) = access.read_only_and_off();
     let types = match (read_only.is_empty(), off.is_empty()) {
         (true, true) => "every type of thing is read and written".to_string(),
-        (false, true) => format!("every type of thing is read and written but these, read only: {}", names(&read_only)),
-        (true, false) => format!("every type of thing is read and written but these, kept from you: {}", names(&off)),
-        (false, false) => format!("every type of thing is read and written but these: read only, {}; kept from you, {}", names(&read_only), names(&off)),
+        (false, true) => format!("every type of thing is read and written but these, read only: {}", names(&read_only[..])),
+        (true, false) => format!("every type of thing is read and written but these, kept from you: {}", names(&off[..])),
+        (false, false) => format!("every type of thing is read and written but these: read only, {}; kept from you, {}", names(&read_only[..]), names(&off[..])),
     };
     let either = |protection: Protection, open: &str, closed: &str| if access.opens(protection) { open.to_string() } else { closed.to_string() };
     let now = [

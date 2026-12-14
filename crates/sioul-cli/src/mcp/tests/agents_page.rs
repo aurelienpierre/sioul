@@ -144,7 +144,7 @@ fn the_instructions_say_the_page_as_it_is() {
     }
     assert!(!open.contains("[code hidden]") && !open.contains("[link hidden]"), "{open}");
     // Every row set apart from the others: still short enough.
-    let mut every: Vec<(String, String)> = sioul_core::agents::TYPES.iter().map(|t| (format!("mcp.reach.{}", t.id), if t.id.len() % 2 == 0 { "\"off\"" } else { "\"read\"" }.to_string())).collect();
+    let mut every: Vec<(String, String)> = sioul_core::agents::TYPES.iter().map(|t| (format!("mcp.reach.{}", t.id), (if t.id.len() % 2 == 0 { "\"off\"" } else { "\"read\"" }).to_string())).collect();
     every.push(("mcp.calls".into(), "true".into()));
     let keys: Vec<(&str, &str)> = every.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let longest = instructions(&mut Server::new(&with("every", &keys), "en"));
