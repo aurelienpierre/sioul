@@ -608,22 +608,46 @@ pub(crate) fn move_github(qt: &QtThread) {
 /// token the connector kept, read from its keyring entry to be handed to the
 /// extension's sign-in (never shown, never logged: the engine hides every
 /// credential). The rest waits for the first refresh that writes the tasks
-/// (`finish_move`).
+/// (`finish_move`). Run before the extension is marked enabled here
+/// (`enabled_after_move`).
 fn begin_move() -> Option<String> {
-    let config = load_config();
     let list = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| c.account == sioul_core::vdir::LOCAL && c.id == sioul_core::github::LIST_ID);
     // The connector's own list when this device holds it; never made (3 December 2026).
     let place = list.map(|list| format!("{}/{}", list.account, list.id)).unwrap_or_default();
+    let given = give_move_lists(&place);
+    let _ = state::append_log(&state::log_path(sioul_core::github::EXTENSION), &[format!("{} sioul: the move from Sioul's own connector: {given} sets given its list", jiff::Timestamp::now())]);
+    connector_token().ok().flatten()
+}
+
+/// The move's lists: each set the connector's switches brought gets `place`
+/// (its list, "account/id"; "" when this device does not hold it: none
+/// given), unless a list is chosen for it already. How many were given.
+fn give_move_lists(place: &str) -> usize {
+    let config = load_config();
     let chosen = chosen_lists(sioul_core::github::EXTENSION).unwrap_or_default();
+    let mut given = 0;
     // The switches give lists while the shared switch is on: once another device moved, the
     // lists chosen there (or "Not brought" since) stand.
     for set in sioul_core::github::sets(&config.github).into_iter().filter(|set| config.github.enabled && !place.is_empty() && !chosen.contains_key(*set)) {
-        if let Err(why) = sioul_core::config::set_extension_list(&crate::backend::config_path(), sioul_core::github::EXTENSION, set, &place) {
-            eprintln!("sioul: extensions: github: a list chosen at the move: {why}");
+        match sioul_core::config::set_extension_list(&crate::backend::config_path(), sioul_core::github::EXTENSION, set, place) {
+            Ok(()) => given += 1,
+            Err(why) => eprintln!("sioul: extensions: github: a list chosen at the move: {why}"),
         }
     }
-    let _ = state::append_log(&state::log_path(sioul_core::github::EXTENSION), &[format!("{} sioul: the move from Sioul's own connector: {} sets given its list", jiff::Timestamp::now(), sioul_core::github::sets(&config.github).len())]);
-    connector_token().ok().flatten()
+    given
+}
+
+/// Enable's two writes, in their order: the move's lists first (`begin`,
+/// only while `moving`: GitHub's extension where Sioul's own connector was
+/// on), then the record that says the extension is enabled here (`record`).
+/// Sioul quit between the two leaves the lists given and the extension not
+/// enabled: the Porch still invites, and the next Enable goes on (the lists
+/// chosen stand). The other order left it enabled with no list, so that no
+/// refresh wrote anything and the move never ended (the GitHub review of 3
+/// December 2026, M4). The token `begin` read, for the sign-in once enabled.
+fn enabled_after_move(moving: bool, begin: impl FnOnce() -> Option<String>, record: impl FnOnce() -> Result<(), String>) -> (Result<(), String>, Option<String>) {
+    let handed = if moving { begin() } else { None };
+    (record(), handed)
 }
 
 /// The move ended, after the first refresh of the GitHub extension that
@@ -1653,22 +1677,36 @@ pub(crate) fn enable(qt: &QtThread, id: &str) {
         let installed = state::load(&state::path()).get(&id).cloned();
         let withdrawn = installed.as_ref().is_some_and(|i| i.problem.as_deref() == Some("withdrawn"));
         let enabled = installed.map(|i| i.offer).filter(|_| !withdrawn);
+        // Sioul's own GitHub connector was on here: its list, switches and token move here, the
+        // lists given before the record says it is enabled (`enabled_after_move`).
+        let moving = || id == sioul_core::github::EXTENSION && (load_config().github.enabled || connector_token().is_ok_and(|t| t.is_some()));
+        let mut handed = None;
         let outcome = match enabled {
             // Installed before, disabled since: enabled again as it was accepted.
-            Some(offer) if store::checked_file(&offer).is_ok() => state::change(&state::path(), |s| {
-                if let Some(i) = s.get_mut(&id) {
-                    i.enabled = true;
-                }
-            }),
+            Some(offer) if store::checked_file(&offer).is_ok() => {
+                let (recorded, token) = enabled_after_move(moving(), begin_move, || {
+                    state::change(&state::path(), |s| {
+                        if let Some(i) = s.get_mut(&id) {
+                            i.enabled = true;
+                        }
+                    })
+                });
+                handed = token;
+                recorded
+            }
             _ if withdrawn => Err(say("extension-not-listed", &[])),
             _ => match offered(&id) {
                 None => Err(say("extension-not-listed", &[])),
                 Some((offer, _)) if !offer.usable() => Err(say("extension-needs-newer-sioul", &[])),
                 Some((offer, address)) => store::install(&address, &offer).and_then(|_| {
-                    state::change(&state::path(), |s| {
-                        s.extensions.retain(|i| i.offer.id != offer.id);
-                        s.extensions.push(Installed::new(offer.clone()));
-                    })
+                    let (recorded, token) = enabled_after_move(moving(), begin_move, || {
+                        state::change(&state::path(), |s| {
+                            s.extensions.retain(|i| i.offer.id != offer.id);
+                            s.extensions.push(Installed::new(offer.clone()));
+                        })
+                    });
+                    handed = token;
+                    recorded
                 }),
             },
         };
@@ -1677,8 +1715,6 @@ pub(crate) fn enable(qt: &QtThread, id: &str) {
             Ok(()) => {
                 crate::backend::set_status(&qt, say("extension-enabled", &[("name", name)]));
                 let installed = state::load(&state::path()).get(&id).cloned();
-                // Sioul's own GitHub connector was on here: its list, switches and token move here.
-                let handed = (id == sioul_core::github::EXTENSION && (load_config().github.enabled || connector_token().is_ok_and(|t| t.is_some()))).then(begin_move).flatten();
                 match (installed, handed) {
                     (Some(installed), Some(token)) if installed.offer.credentials.contains(&CredField::Token) => {
                         signing_in(&qt, &id, &installed, None, &[(CredField::Token, token)]);
@@ -3844,6 +3880,51 @@ mod tests {
     /// The move's token, kept by Sioul's own GitHub connector, is handed again
     /// at a Sign in… after an Enable whose sign-in did not end well, never
     /// after GitHub refused it, and only to GitHub's extension.
+    /// Enable gives the move's lists before it records the extension enabled:
+    /// a Sioul quit between the two leaves the lists given and the extension
+    /// not enabled, so that the Porch still invites and the next Enable goes
+    /// on, rather than an extension enabled with no list, whose refreshes
+    /// wrote nothing and whose move never ended (the GitHub review of 3
+    /// December 2026, M4). The lists chosen then stand; nothing is given when
+    /// the connector was not on, or this device holds no list of it.
+    #[test]
+    fn a_move_cut_before_the_extension_is_enabled_has_its_lists_given_already() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("move-order-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        std::fs::write(&config, "language = \"en\"\n[github]\nenabled = true\nmentioned = true\n").unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
+        let order = std::cell::RefCell::new(Vec::new());
+        let (recorded, handed) = enabled_after_move(
+            true,
+            || {
+                order.borrow_mut().push("lists");
+                assert_eq!(give_move_lists("local/github"), 3, "assigned, reviews and mentioned: the connector's switches");
+                Some("kept".to_string())
+            },
+            || {
+                order.borrow_mut().push("enabled");
+                Err("Sioul quit".to_string())
+            },
+        );
+        assert_eq!(*order.borrow(), ["lists", "enabled"]);
+        assert!(recorded.is_err());
+        assert_eq!(handed.as_deref(), Some("kept"), "the token goes on to the sign-in once enabled");
+        let chosen = chosen_lists(sioul_core::github::EXTENSION).unwrap();
+        assert_eq!(chosen.into_iter().collect::<Vec<_>>(), [("assigned".to_string(), "local/github".to_string()), ("mentioned".to_string(), "local/github".to_string()), ("reviews".to_string(), "local/github".to_string())]);
+        // The next Enable: the lists chosen stand.
+        assert_eq!(give_move_lists("local/other"), 0);
+        assert_eq!(chosen_lists(sioul_core::github::EXTENSION).unwrap().get("assigned").map(String::as_str), Some("local/github"));
+        // No move: nothing read, nothing given; a device without the connector's list gives none.
+        let (recorded, handed) = enabled_after_move(false, || panic!("no move: the lists are not touched"), || Ok(()));
+        assert_eq!((recorded, handed), (Ok(()), None));
+        std::fs::write(&config, "language = \"en\"\n[github]\nenabled = true\n").unwrap();
+        assert_eq!(give_move_lists(""), 0);
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_connector_s_token_is_handed_again_unless_github_refused_it() {
         assert!(may_hand_kept(None), "Sioul quit during the sign-in: no problem noted");
