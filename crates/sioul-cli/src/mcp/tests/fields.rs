@@ -843,3 +843,48 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
         let _ = std::fs::remove_file(book.dir.join(format!("{uid}.vcf")));
     }
 }
+
+/// A person renamed through MCP renames what named them by their old name,
+/// as their page does (the window's `rename_texts`): a paper's holder text,
+/// in the wallet under its lock, in the same Undo as the household's store;
+/// someone an agenda names is refused here, the agenda's words living in
+/// config.toml, written only through the sealed store's door, nothing written.
+#[test]
+fn a_person_renamed_renames_the_texts_that_named_them() {
+    use sioul_core::papers::{Paper, Wallet};
+    use sioul_core::persons::{self, Person, Persons};
+    let _persons = persons_lock();
+    let home = home();
+    // A notes folder of its own: its wallet apart from the other tests'.
+    let store = home.root.join("zz-rename-store");
+    std::fs::create_dir_all(&store).unwrap();
+    let mut wallet = Wallet::load(&store).unwrap();
+    wallet.put(Paper { id: "zz-rename-paper".into(), title: "Zz library card".into(), holder: "Zz Rename".into(), ..Default::default() });
+    wallet.save().unwrap();
+    let path = home.root.join("config/sioul/zz-rename.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "case_store", &format!("\"{}\"", store.display().to_string().replace('\\', "\\\\")));
+    let mut server = super::super::protocol::Server::new(&path, "en");
+    let persons_path = Persons::default_path();
+    let was = std::fs::read(&persons_path).unwrap();
+    persons::change(&persons_path, |store| {
+        store.put(Person { id: "p-zz-rename".into(), name: "Zz Rename".into(), relation: "kin".into(), agents: true, ..Person::default() });
+    })
+    .unwrap();
+    let manifest = store.join(sioul_core::papers::MANIFEST);
+    let wallet_before = std::fs::read_to_string(&manifest).unwrap();
+    let persons_before = std::fs::read(&persons_path).unwrap();
+    let renamed = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-rename", "fields": { "name": "Zz Renamed" } }));
+    assert_eq!(renamed["isError"], false, "{renamed}");
+    assert_eq!(Wallet::load(&store).unwrap().get("zz-rename-paper").map(|p| p.holder.clone()), Some("Zz Renamed".to_string()), "the holder text follows the name");
+    assert!(said_about("Zz Renamed").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&manifest).unwrap(), wallet_before, "the wallet put back");
+    assert_eq!(std::fs::read(&persons_path).unwrap(), persons_before, "the store put back");
+    // Someone an agenda names: its words would go into config.toml, which a custom configuration never writes.
+    let agenda = home.root.join("config/sioul/zz-rename-agenda.toml");
+    std::fs::write(&agenda, format!("{}\n[agenda.calendars.\"local/zz-rename-agenda\"]\nwhose = \"someone\"\nperson = \"p-zz-rename\"\nname = \"Zz Rename\"\n", std::fs::read_to_string(&path).unwrap())).unwrap();
+    let mut agenda_server = super::super::protocol::Server::new(&agenda, "en");
+    let refused = call(&mut agenda_server, "update_profile", json!({ "person": "sioul:person/p-zz-rename", "name": "Zz Renamed" }));
+    assert!(refused["isError"] == true && text(&refused).contains("rename them on their page"), "{refused}");
+    assert_eq!(std::fs::read(&persons_path).unwrap(), persons_before, "nothing written");
+    std::fs::write(&persons_path, was).unwrap();
+}

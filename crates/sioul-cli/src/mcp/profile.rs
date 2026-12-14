@@ -271,6 +271,26 @@ fn patched(store: &mut Persons, consent: &Consent, id: &str, patch: &Map<String,
     Ok(next)
 }
 
+/// The papers' holder texts that named someone by their old name (`before`:
+/// the store as it was), made their new one (`persons::rename_holders`), as
+/// the window's rename does, under the wallet's lock: the wallet's file as it
+/// was and is, for Undo; none when no paper names them.
+fn renamed_papers(s: &Session, before: &Persons, id: &str, new: &str) -> Option<sioul_core::agentwrites::FileChange> {
+    use sioul_core::papers::{MANIFEST, Wallet};
+    let places = s.config.places()?;
+    let own = persons::own_names(&s.config, before);
+    let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+    let mut papers = Wallet::load_at(&places).ok()?.papers;
+    if persons::rename_holders(&mut papers, before, &local, &own, id, new) == 0 {
+        return None;
+    }
+    let manifest = places.records.join(MANIFEST);
+    let was = crate::files::read_to_string(&manifest).ok();
+    Wallet::change_at(&places, |wallet| persons::rename_holders(&mut wallet.papers, before, &local, &own, id, new)).ok()?;
+    let change = sioul_core::agentwrites::FileChange::of(&manifest, was);
+    (change.before != change.after).then_some(change)
+}
+
 /// The fields of a person `update_profile` also takes as an argument of its own.
 const NAMED: &[&str] = &["full_name", "usual_name", "name", "born", "phones", "emails", "places"];
 
@@ -417,6 +437,27 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
         None => None,
     };
     let path = Persons::default_path();
+    // A new name for someone of the household, as their page renames them (the window's
+    // `rename_texts`): the papers' holder texts and the agendas' words that named the old one
+    // follow, so that older versions show it and no read of an old text makes them twice. An
+    // agenda's words live in config.toml, written only through the sealed store's door: checked
+    // before anything is written.
+    let was_store = Persons::load(&path);
+    let old_name = was_store.get(&id).map(|p| p.name.clone()).unwrap_or_default();
+    let new_name = names.2.clone().or_else(|| asked.as_ref().and_then(|(patch, _)| patch.get("name")).and_then(Value::as_str).map(|n| one_line(n.trim()).trim().to_string()));
+    let renamed = new_name.filter(|new| id != ME && !old_name.is_empty() && persons::key(new) != persons::key(&old_name));
+    if let Some(new) = &renamed {
+        let side = was_store.get(&id).is_some_and(|p| p.relation().holds_papers());
+        if was_store.persons.iter().any(|p| p.id != id && p.relation().holds_papers() == side && p.named(new)) {
+            return Err(format!("{} is already among the person's people.", one_line(new)));
+        }
+    }
+    let agendas_renamed = renamed.as_ref().map(|new| persons::renamed_agendas(&s.config.agenda.calendars, &was_store, &id, new)).unwrap_or_default();
+    let config_path = if agendas_renamed.is_empty() {
+        None
+    } else {
+        Some(super::settings::writable_config(s).map_err(|refused| format!("{refused} Their agenda names them, and its name follows theirs only through that door: rename them on their page in Sioul's window."))?)
+    };
     let before = crate::files::read_to_string(&path).ok();
     let changed = persons::change(&path, |store| -> Result<bool, String> {
         let Some(mut person) = store.profile(&id) else { return Ok(false) };
@@ -453,6 +494,10 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
             person.places.iter_mut().for_each(|(id, p)| p.other = before.get(id).map(|b| b.other.clone()).unwrap_or_default());
         }
         let changed = person != was;
+        // Named by hand: a person, whatever was said of the name before (as the person's page saves them).
+        if id != ME && person.names() != was.names() {
+            store.a_person_again(&person.names());
+        }
         store.put(person);
         Ok(changed)
     })??;
@@ -463,7 +508,22 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text: format!("Nothing to change in {who}."), data: json!({ "changed": false, "person": shown_now(&after) }) });
     }
     let line = s.say("agent-profile-changed", &[("who", if id == ME { s.tr.text("agent-profile-yours", None) } else { after.name.clone() })]);
-    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+    let mut files = vec![sioul_core::agentwrites::FileChange::of(&path, before)];
+    if let Some(new) = &renamed {
+        files.extend(renamed_papers(s, &was_store, &id, new));
+        if let Some(config) = &config_path {
+            let was = crate::files::read_to_string(config).ok();
+            // As the window renames them: a field that cannot be written is left as it was.
+            for (place, field, value) in &agendas_renamed {
+                let _ = sioul_core::agendas::set_field(config, place, field, value);
+            }
+            let change = sioul_core::agentwrites::FileChange::of(config, was);
+            if change.before != change.after {
+                files.push(change);
+            }
+        }
+    }
+    super::items::say_in_window(line.clone(), files);
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "changed": true, "person": shown_now(&after) }) })
 }
 
