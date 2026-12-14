@@ -12186,8 +12186,8 @@ rules-place-filters = Les filtres des courriels
 rules-place-topic = Le thème { $topic }
 rules-default-task-make-project = Sauf choix de votre part : son projet, sinon celui du modèle.
 rules-default-task-make-title = Sauf choix de votre part : son objet, sans les mots que la règle cherche.
-rules-default-task-set-date-days = Sauf choix de votre part : le jour de son rendez-vous, quand vous choisissez cela à la place.
-rules-default-task-set-date-day = Sauf choix de votre part : tant de jours travaillés plus tard.
+rules-default-task-set-date-days = Sauf choix de votre part : le jour de son rendez-vous, quand vous choisissez cela à la place.
+rules-default-task-set-date-day = Sauf choix de votre part : tant de jours travaillés plus tard.
 rules-default-task-make-days = Sauf choix de votre part : autant de jours travaillés que le dit le modèle.
 rules-default-none-tell-level = Sauf choix de votre part : dès que le moment le permet.
 rules-default-none-tell-words = Sauf choix de votre part : qui l’envoie et son objet.
@@ -13672,7 +13672,7 @@ rules-refused-no-target = Le relier à quoi ? Choisissez un projet ou un conta
 rules-refused-no-note = Cette note n’a pas pu être lue ou écrite.
 rules-refused-no-event = Aucun rendez-vous n’y est relié.
 rules-refused-all-day = Un rendez-vous qui dure toute la journée ne se déplace pas de quelques minutes.
-rules-refused-not-yet = Son agenda ou sa liste de tâches est d’abord mis à jour : essayé de nouveau au passage suivant.
+rules-refused-not-yet = Son agenda ou sa liste de tâches est d’abord mis à jour : essayé de nouveau au passage suivant.
 rules-refused-card-gone = Ce contact n’est plus dans vos carnets d’adresses.
 rules-do-group-self = À cette chose même
 rules-do-group-make = En faire
@@ -13694,19 +13694,19 @@ rule-act-step = { $wrote ->
         [no] { $Subject } : son étape était déjà là.
        *[yes] { $Subject } : une étape ajoutée.
     }
-rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
+rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
 rule-act-followed = { $wrote ->
-        [no] { $Subject } est déplacé : ce qui le suit y était déjà.
-       *[yes] { $Subject } est déplacé : ce qui le suit suit.
+        [no] { $Subject } est déplacé : ce qui le suit y était déjà.
+       *[yes] { $Subject } est déplacé : ce qui le suit suit.
     }
 rule-act-ended = { $wrote ->
-        [no] { $Subject } : ses créneaux étaient déjà passés.
-       *[yes] { $Subject } : son créneau en cours finit maintenant.
+        [no] { $Subject } : ses créneaux étaient déjà passés.
+       *[yes] { $Subject } : son créneau en cours finit maintenant.
     }
-rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
+rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
 rule-act-prepared = { $wrote ->
-        [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
-       *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
+        [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
+       *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } était déjà mise de côté.
