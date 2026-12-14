@@ -43,7 +43,8 @@ CardFrame {
     readonly property bool there: card.rows.length > 0
     readonly property bool several: card.rows.length > 1
     readonly property bool toCome: card.day !== null && !card.reading && card.date > card.window.today
-    // A press waits for Sioul's answer, by its dose's key: its button rests until the next reading.
+    // A press waits for Sioul's answer, by its dose's key: a second press meanwhile writes
+    // nothing. The button stays enabled, so that the keyboard's focus never leaves it.
     property string pending: ""
     // The keys shown, changed only when the doses at that minute change: each reading
     // (a minute, a press) changes the sections' words, never the sections, and the
@@ -122,6 +123,8 @@ CardFrame {
     // Taken, or the mark taken back, as Health's list does it: answers that
     // differ settled by "Taken"; past its half hour, the time asked first.
     function press(row) {
+        if (card.pending === row.key)
+            return
         if (row.choose) {
             card.answered(row.key, card.sioul.doseChoose(row.key, true))
             return
@@ -134,7 +137,8 @@ CardFrame {
     }
 
     function notTaken(row) {
-        card.answered(row.key, card.sioul.doseChoose(row.key, false))
+        if (card.pending !== row.key)
+            card.answered(row.key, card.sioul.doseChoose(row.key, false))
     }
 
     // What the writer said, in the status line as Health says it; read again either way.
@@ -228,7 +232,6 @@ CardFrame {
                 // (the keyboard's focus stays on it). Past its half hour: when, asked.
                 Button {
                     objectName: "doseTake"
-                    enabled: card.pending !== dose.row.key
                     highlighted: !dose.taken
                     text: card.theme.plain(dose.takeWords)
                     Accessible.name: dose.taken ? card.sioul.textWith("dose-card-undo", "name", dose.row.name) : dose.takeWords + ", " + dose.row.name
@@ -238,7 +241,6 @@ CardFrame {
                 Button {
                     objectName: "doseNotTaken"
                     visible: dose.row.choose === true
-                    enabled: card.pending !== dose.row.key
                     flat: true
                     text: card.sioul.text("health-not-taken")
                     Accessible.name: card.sioul.text("health-not-taken") + ", " + dose.row.name

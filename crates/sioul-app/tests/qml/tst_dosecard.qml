@@ -214,9 +214,9 @@ Item {
             tryVerify(() => host.ref !== null && host.ref.title === "Thyrolan", 2000, "named in its reference")
         }
 
-        // "Taken" in one press, by the keyboard: Health's own writer; the button rests
-        // until the reading after it; then it says Undo, the focus still on it, and
-        // takes the mark back the same way.
+        // "Taken" in one press, by the keyboard: Health's own writer; a second press
+        // before the reading after it writes nothing; then it says Undo, the focus
+        // still on it, and takes the mark back the same way.
         function test_taken_in_one_press_then_undone() {
             mock.doseCards = root.day([root.row("thyro@1")])
             const host = makeHost()
@@ -227,11 +227,14 @@ Item {
             const marked = root.last("setDoseTaken")
             verify(marked !== null, "marked")
             compare([marked.key, marked.taken].join(" "), "thyro@1 true")
-            verify(!take.enabled, "it rests until Sioul's answer")
+            compare(card.pending, "thyro@1", "Sioul's answer awaited")
+            keyClick(Qt.Key_Space)
+            compare(mock.calls.filter(c => c.what === "setDoseTaken").length, 1, "a second press meanwhile writes nothing")
+            verify(take.activeFocus, "the keyboard's focus stays on it while it waits")
             mock.doseCards = root.day([root.row("thyro@1", { taken: "08:03" })])
             wait(20)
+            compare(card.pending, "")
             verify(root.find(card, "doseTake") === take, "the same button: the sections stay as readings come")
-            verify(take.enabled)
             verify(take.activeFocus, "the keyboard's focus stays on it")
             compare(take.text, "ui-undo")
             compare(take.Accessible.name, "dose-card-undo:Thyrolan")
@@ -241,13 +244,13 @@ Item {
             keyClick(Qt.Key_Space)
             const back = root.last("setDoseTaken")
             compare([back.key, back.taken].join(" "), "thyro@1 false", "the mark taken back as Health's \"Taken at\" does")
-            // No new reading after a press (nothing changed): the button comes back by itself.
-            tryVerify(() => take.enabled, 5000)
-            // A writer's refusal: said in the status line, the button back at once.
+            // No new reading after a press (nothing changed): the button answers again by itself.
+            tryVerify(() => card.pending === "", 5000)
+            // A writer's refusal: said in the status line, the button answering again at once.
             mock.problem = "dose-not-known"
             take.clicked()
             compare(mock.status, "dose-not-known")
-            verify(take.enabled)
+            compare(card.pending, "")
         }
 
         // Past its half hour, not marked: when it was taken is asked first, as Health does.
@@ -343,8 +346,10 @@ Item {
             compare(takes.length, 2)
             takes[1].clicked()
             compare(root.last("setDoseTaken").key, "iron@1")
-            verify(takes[0].enabled, "the other dose's button stays")
-            verify(!takes[1].enabled)
+            takes[1].clicked()
+            compare(mock.calls.filter(c => c.what === "setDoseTaken").length, 1, "Iron waits for Sioul's answer")
+            takes[0].clicked()
+            compare(root.last("setDoseTaken").key, "thyro@1", "the other dose's button answers")
         }
 
         // "Open in Health": its day there, the dose lit.
