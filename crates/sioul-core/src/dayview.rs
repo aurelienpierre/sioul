@@ -528,6 +528,14 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         busy.extend(places.iter().copied());
         if let Some(&(_, end)) = places.last() {
             busy.push((end, end + pause));
+            // The day's costliest block among them: time for you right after it, as after any step.
+            if gain_on
+                && members.iter().any(|&k| after_step == Some(others[k].task.uid.as_str()))
+                && let Some((from, to)) = first_gap(&anywhere(&busy), end + pause, GAIN_LEAST * 60, gain_length).filter(|gap| gap.0 < end + 2 * 3600)
+            {
+                gains.push((from, to, "gain:after"));
+                busy.push((from, to + pause));
+            }
         }
         held.extend(members.iter().copied());
     }
