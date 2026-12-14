@@ -205,7 +205,7 @@ pub(super) const AGENT_EDITABLE_ACCOUNT: &[(&str, Takes, &str)] = &[
 fn account_key<'a>(config: &'a sioul_core::config::Config, key: &str) -> Option<(&'a Account, &'static str, Takes)> {
     let (id, field) = key.strip_prefix("account.")?.rsplit_once('.')?;
     let (field, takes, _) = AGENT_EDITABLE_ACCOUNT.iter().find(|(f, _, _)| *f == field)?;
-    Some((config.account(id).filter(|a| a.syncs())?, field, *takes))
+    Some((config.account(id).filter(|a| a.syncs())?, *field, *takes))
 }
 
 /// The keys `account.<id>.<field>` of each mail account of `config`, the
