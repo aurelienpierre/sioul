@@ -3381,6 +3381,7 @@ project-next-none = No step is free to start now.
 project-next-no-task = No step yet: Add… makes one.
 project-blocker = Waiting for
 project-blocker-task = Waits for “{ $task }”.
+project-blocker-other = Waits for another task.
 project-blocker-until = Waits until { $day }.
 project-blocker-loop = Waits for a task that waits for it.
 project-blocker-appointment = Waits for its appointment's date.

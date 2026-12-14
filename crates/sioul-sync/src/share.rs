@@ -13031,6 +13031,55 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// Where things stand, said by hand (B48, 3 December 2026): what should
+    /// be true when it is done, what it waits for, the day to look again and
+    /// its main note travel with the project's record, field by field: said
+    /// on one device, read on the other; a device that knows none of them
+    /// (an older Sioul, which writes the record in place and keeps the keys
+    /// it does not know) changes another field meanwhile, and both changes
+    /// hold on both devices. No format changes: plain keys of the record.
+    #[test]
+    fn where_things_stand_travels_with_the_project_s_record() {
+        use sioul_core::projects::{ProjectEdit, ProjectStore, file_in, save_project};
+        let base = scratch("project-standing");
+        let folder = base.join("Nextcloud").join("Documents").join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let (desk_notes, phone_notes) = (base.join("desk-notes"), base.join("phone-notes"));
+        std::fs::create_dir_all(&desk_notes).unwrap();
+        std::fs::write(desk_notes.join(sioul_core::projects::FILE), "[[project]]\nid = \"lease\"\ntitle = \"Lease\"\nstatus = \"waiting\"\n").unwrap();
+        desk.exchange_notes(&folder, &key, NOW, &desk_notes);
+        phone.exchange_notes(&folder, &key, NOW + MINUTE, &phone_notes);
+        let on = |notes: &Path| ProjectStore::load(notes).unwrap().get("lease").cloned().unwrap();
+        let standing = |notes: &Path| {
+            let lease = on(notes);
+            (lease.title, lease.outcome, lease.waiting_for, lease.look_again, lease.record)
+        };
+        // Said on the desk: on the phone at the next exchange.
+        let said = ProjectEdit { outcome: Some("Signed.".into()), waiting_for: Some("The landlord's answer".into()), look_again: Some("2027-01-15".into()), record: Some("Housing/lease.md".into()), ..ProjectEdit::of(&on(&desk_notes)) };
+        save_project(&file_in(&desk_notes), "lease", &said).unwrap();
+        desk.exchange_notes(&folder, &key, NOW + 2 * MINUTE, &desk_notes);
+        phone.exchange_notes(&folder, &key, NOW + 3 * MINUTE, &phone_notes);
+        let some = |text: &str| Some(text.to_string());
+        assert_eq!(standing(&phone_notes), ("Lease".to_string(), some("Signed."), some("The landlord's answer"), some("2027-01-15"), some("Housing/lease.md")));
+        // An older Sioul on the phone renames it in place, as its form writes; the desk changes the day to look again.
+        let phone_file = file_in(&phone_notes);
+        let text = std::fs::read_to_string(&phone_file).unwrap();
+        assert!(text.contains("title = \"Lease\""), "{text}");
+        std::fs::write(&phone_file, text.replace("title = \"Lease\"", "title = \"New lease\"")).unwrap();
+        save_project(&file_in(&desk_notes), "lease", &ProjectEdit { look_again: Some("2027-02-01".into()), ..ProjectEdit::of(&on(&desk_notes)) }).unwrap();
+        phone.exchange_notes(&folder, &key, NOW + 4 * MINUTE, &phone_notes);
+        desk.exchange_notes(&folder, &key, NOW + 5 * MINUTE, &desk_notes);
+        phone.exchange_notes(&folder, &key, NOW + 6 * MINUTE, &phone_notes);
+        for notes in [&desk_notes, &phone_notes] {
+            assert_eq!(standing(notes), ("New lease".to_string(), some("Signed."), some("The landlord's answer"), some("2027-02-01"), some("Housing/lease.md")), "{}", notes.display());
+        }
+        // Plain strings, as every Sioul's projects read them.
+        let record: toml::Table = std::fs::read_to_string(&phone_file).unwrap().parse().unwrap();
+        assert_eq!(record["project"][0]["look_again"].as_str(), Some("2027-02-01"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn what_was_read_is_known_and_a_lost_record_comes_back() {
         let base = scratch("doses");

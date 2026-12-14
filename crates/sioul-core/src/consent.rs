@@ -540,13 +540,14 @@ impl Consent {
         self.allows_projects(self.projects_of(uri).iter().map(String::as_str))
     }
 
-    /// The projects whose files name this note: the file itself, or a folder holding it.
+    /// The projects whose files name this note: the file itself, or a folder
+    /// holding it; its main note or file (`record`) among them.
     pub fn note_projects(&self, path: &str) -> BTreeSet<String> {
         let path = path.trim_start_matches('/');
         self.listed
             .iter()
             .filter(|c| {
-                c.files.iter().any(|f| {
+                c.files.iter().chain(c.record.iter()).any(|f| {
                     let f = f.trim().trim_start_matches("./").trim_matches('/');
                     !f.is_empty() && (path == f || path.strip_prefix(f).is_some_and(|rest| rest.starts_with('/')))
                 })
@@ -770,6 +771,8 @@ mod tests {
         let mut taxes = project("taxes", false);
         taxes.routes = vec![Route { from_domains: vec!["finances.example".into()], ..Route::default() }];
         taxes.files = vec!["admin/taxes.md".into()];
+        // Its main note, beside its files: the project's too (B48).
+        taxes.record = Some("Papers/tax return.md".into());
         taxes.budget = Some("income".into());
         let tasks = vec![
             Task { uid: "t1".into(), title: "Declare".into(), projects: vec!["taxes".into()], ..Task::default() },
@@ -800,6 +803,7 @@ mod tests {
         assert!(!allows("mid:n@finances.example") && !allows("mid:<r@you.example.org>"), "routed, and its conversation");
         assert!(allows("mid:q@lumen.example.net") && allows("mid:o@example.org"));
         assert!(!allows("sioul:note/admin/taxes.md") && allows("sioul:note/work/lumen/brief.md") && allows("sioul:note/journal.md"));
+        assert!(!consent.allows_note("Papers/tax return.md"), "a closed project's main note");
         assert!(consent.note_projects("admin/taxes.md.bak").is_empty() && allows("sioul:note/admin/taxes.md.bak"), "a name that only starts like it");
         assert!(!allows("sioul:budget/income/3") && !allows("sioul:budget/income") && allows("sioul:budget/food/1"));
         assert_eq!(consent.projects_of("sioul:contact/c1"), BTreeSet::from(["lumen".to_string()]));

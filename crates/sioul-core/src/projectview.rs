@@ -121,6 +121,9 @@ pub struct Named {
     pub uri: String,
     /// Its file, its whole path.
     pub key: String,
+    /// The address of what its `detail` names (the task a step waits for),
+    /// "" for none: an agent that may not see it is not told its name.
+    pub about: String,
 }
 
 /// Where a project stands, made each time from what is there (B48,
@@ -343,7 +346,7 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
     }
     // Notes: those of the project's record, or tied to it.
     if let Some(vault) = loaded.vault.as_ref() {
-        for note in vault.notes.iter().filter(|n| project.files.iter().any(|f| f == &n.path) || in_project(&n.uri())) {
+        for note in vault.notes.iter().filter(|n| project.files.iter().chain(project.record.iter()).any(|f| f == &n.path) || in_project(&n.uri())) {
             push(note.modified, "note", note.title.clone(), tr.text("project-note-changed", None), note.uri(), vault.root.join(&note.path).display().to_string());
         }
     }
@@ -477,10 +480,12 @@ pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], pla
                 return None;
             }
             let mut args = crate::i18n::args();
+            let mut about = String::new();
             let detail = if item.in_loop {
                 tr.text("project-blocker-loop", None)
             } else if let Some(other) = item.waits_for.iter().find(|w| next_task.is_none_or(|n| &n.uid != *w)) {
                 args.set("task", title_of(other));
+                about = links::task_uri(other);
                 tr.text("project-blocker-task", Some(&args))
             } else if !item.waits_for.is_empty() {
                 // It waits for the next step alone: the next step says it.
@@ -493,7 +498,7 @@ pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], pla
             } else {
                 return None;
             };
-            Some(task_named(task, detail))
+            Some(Named { about, ..task_named(task, detail) })
         })
     });
     // Said by hand: what it waits for, and the day to look at it again.
@@ -730,7 +735,7 @@ mod tests {
         assert_eq!(stands.outcome, "The new lease is signed.");
         assert_eq!(stands.next.as_ref().map(|n| (n.title.as_str(), n.uri.as_str())), Some(("Send the form", "sioul:task/send")));
         // "Read the answer" waits for the next step alone: not a blocker; "Sign the lease" waits for another project's task.
-        assert_eq!(stands.blocker.as_ref().map(|b| (b.title.as_str(), b.detail.as_str())), Some(("Sign the lease", "Waits for “Get the bank's letter”.")));
+        assert_eq!(stands.blocker.as_ref().map(|b| (b.title.as_str(), b.detail.as_str(), b.about.as_str())), Some(("Sign the lease", "Waits for “Get the bank's letter”.", "sioul:task/letter")));
         assert!(!stands.waiting, "a step is free to start");
         assert_eq!(stands.next_date.as_ref().map(|d| (d.title.as_str(), d.kind.as_str())), Some(("Hand over the keys", "event")), "the nearest: the event before the date asked");
         assert_eq!(stands.record.as_ref().map(|r| (r.title.as_str(), r.kind.as_str(), r.uri.as_str())), Some(("The lease", "note", "sioul:note/Housing/lease.md")));

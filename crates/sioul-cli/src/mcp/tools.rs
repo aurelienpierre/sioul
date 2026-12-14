@@ -1850,6 +1850,33 @@ pub const TOOLS: &[Tool] = &[
         run: write::set_project_state,
     },
     Tool {
+        name: "update_project",
+        title: "Change a project's fields",
+        description: "Only when the person asks for it in this conversation: changes the fields of a project open to agents, each one given alone, the others kept; an empty text takes one out. Where things stand: `outcome` (what should be true when it is done, one line), `waiting_for` and `look_again` (what it waits for when none of its tasks says it, and the day to look at it again), `record` (its main note: a path in the notes folder or a sioul:note/ address, open to agents). Its form's other fields: `title`, `for_client` (work for a client, its time billable), `client`, `rate`, `budget`, `area` (work, admin, personal). Where it stands is set_project_state's; whether agents may read it is the person's alone; an archived project is read-only. Its next step, what blocks it and its next date are not written: list_projects with its id gives them, made from its tasks and events. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "project": { "type": "string", "description": "The project's id (list_projects)." },
+                    "title": { "type": "string", "description": "Its name." },
+                    "outcome": { "type": "string", "description": "What should be true when it is done, one line; \"\" takes it out." },
+                    "waiting_for": { "type": "string", "description": "What it waits for, when none of its tasks says it; \"\" takes it out." },
+                    "look_again": { "type": "string", "description": "The day to look at it again, as 2026-10-05; \"\" for none." },
+                    "record": { "type": "string", "description": "Its main note: a path in the notes folder (Housing/lease.md) or a sioul:note/ address; \"\" for none." },
+                    "for_client": { "type": "boolean", "description": "Work for a client, its time billable." },
+                    "client": { "type": "string", "description": "Who it is for: a name, or sioul:contact/<UID>." },
+                    "rate": { "type": "number", "description": "An hour's fee; 0 for the invoice settings' rate." },
+                    "budget": { "type": "string", "description": "The budget its invoices are expected in, by its id." },
+                    "area": { "type": "array", "items": { "type": "string", "enum": ["work", "admin", "personal"] }, "description": "What it is for: its tasks' hours and the Projects page's filter; [] for none." },
+                }),
+                &["project"],
+            )
+        },
+        run: write::update_project,
+    },
+    Tool {
         name: "update_profile",
         title: "Change the person's details",
         description: "Changes the details of the person (sioul:person/me) or of someone of their household opened to agents: names (`full_name` as papers write it, `usual_name` the name they go by, `name` what Sioul shows), `born`, and `phones`, `emails` or `places`, each given whole (the list as it should be: an entry left out is taken out). Nothing else changes; letters, invoices, the From of mail and the agenda's places take them as their defaults. Said in Sioul's window with Undo. Only when the person asked for it.",

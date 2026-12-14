@@ -3412,6 +3412,7 @@ project-next-none = Aucune étape ne peut commencer maintenant.
 project-next-no-task = Pas encore d’étape : Ajouter… en crée une.
 project-blocker = En attente de
 project-blocker-task = Attend « { $task } ».
+project-blocker-other = Attend une autre tâche.
 project-blocker-until = Attend jusqu’au { $day }.
 project-blocker-loop = Attend une tâche qui l’attend elle-même.
 project-blocker-appointment = Attend la date de son rendez-vous.
