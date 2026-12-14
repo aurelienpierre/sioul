@@ -304,8 +304,10 @@ pub enum Action {
     Move(String),
     /// Into the account's folder for forged mail (its server name), on your
     /// word ("It is forged"): marked `$Phishing` first where the account
-    /// says so (`Account::mark_phishing`), for your other mail apps; Sioul's
-    /// own moves of what it found forged are plain moves (`Move`).
+    /// says so (`Account::mark_phishing`), for your other mail apps. The word
+    /// goes into the label log (`labels::Source::Forged`), where it takes
+    /// back an earlier "It is genuine" on every device. Sioul's own moves of
+    /// what it found forged are plain moves (`Move`), and say no word.
     Forged(String),
     /// "It is genuine", on a message Sioul took for forged: out of the
     /// account's folder for forged mail, back into the inbox; anywhere else,
@@ -545,7 +547,9 @@ fn said(action: &Action) -> Option<labels::Source> {
         Action::NotJunk => Some(labels::Source::NotJunk),
         Action::NotSpam => Some(labels::Source::NotSpam),
         Action::Genuine => Some(labels::Source::Genuine),
-        Action::Read(_) | Action::Flag(_) | Action::Move(_) | Action::Forged(_) | Action::Trash | Action::Archive | Action::Filtered(_) | Action::BroughtBack => None,
+        // Your word that it is forged: newer than an earlier "It is genuine", it takes it back on every device (review of the second build, SF2).
+        Action::Forged(_) => Some(labels::Source::Forged),
+        Action::Read(_) | Action::Flag(_) | Action::Move(_) | Action::Trash | Action::Archive | Action::Filtered(_) | Action::BroughtBack => None,
     }
 }
 
@@ -1513,10 +1517,11 @@ mod tests {
         assert_eq!([&Action::Read(true), &Action::Trash, &Action::Archive, &Action::Filtered(sioul_core::spam::Class::Spam)].map(said), [None, None, None, None]);
         // Nobody said anything of proven mail brought back: no label.
         assert_eq!(said(&Action::BroughtBack), None);
-        // "It is forged": it leaves for the forged-mail folder, its letters as they were, and is no spam label
-        // (the folder's role leaves it out of the training).
+        // "It is forged": it leaves for the forged-mail folder, its letters as they were, and your word goes into
+        // the label log, which takes back an earlier "It is genuine" on every device; a word about that message,
+        // never a spam label for the training (review of the second build, SF2).
         let forged = Action::Forged("INBOX.Usurpations".into());
-        assert_eq!((kept_with(&forged, "S", Role::Inbox), moved_flags(&forged, "S"), said(&forged)), (None, "S".to_string(), None));
+        assert_eq!((kept_with(&forged, "S", Role::Inbox), moved_flags(&forged, "S"), said(&forged)), (None, "S".to_string(), Some(labels::Source::Forged)));
         // "It is genuine": out of the forged-mail folder, its letters as they were, no keyword set;
         // anywhere else it stays; either way the word goes into the label log (review of dde0aba0, B2, S4).
         assert_eq!((kept_with(&Action::Genuine, "S", Role::Forged), moved_flags(&Action::Genuine, "S")), (None, "S".to_string()));
@@ -1784,6 +1789,8 @@ mod tests {
         let state = labels::state();
         assert!(labels::read_forged_moves_in(&state).iter().any(|m| m.message_id.as_deref() == Some(id(1).as_str()) && m.forged == "Usurpations"));
         assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(2).as_str()) && e.source == labels::Source::Genuine));
+        assert!(labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(1).as_str()) && e.source == labels::Source::Forged), "your word, forged");
+        assert!(!labels::read_all_in(&state).iter().any(|e| e.message_id.as_deref() == Some(id(3).as_str())), "Sioul's own move: no word");
         let _ = std::fs::remove_dir_all(a.maildir_path());
     }
 

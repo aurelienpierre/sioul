@@ -223,6 +223,56 @@ pub fn unvouch(config_path: &Path, config: &crate::config::Config, claimed: &str
     crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)
 }
 
+/// Whether "It is forged" on a message from `domain`, its sender judged
+/// `trust`, takes that domain out of the identities your words let it pass
+/// for (`unvouch_domain`): only when the domain itself proved the message
+/// (`Trust::Verified`), as only then could "It is genuine" have let it in
+/// (`vouches`). A forged address says nothing of the domain it shows.
+pub fn unvouches(domain: &str, trust: crate::trust::Trust) -> bool {
+    trust == crate::trust::Trust::Verified && !domain.trim().trim_end_matches('.').is_empty()
+}
+
+/// "It is forged", on a message whose own domain proved it (`unvouches`):
+/// `domain` leaves every identity of your words that it was added to, by
+/// "It is genuine" or in the Words tab, so that its mail is caught again on
+/// every device (review of the second build, SF2). An identity's own
+/// domains, as Sioul ships them, stay; an identity of yours left with no
+/// domain is taken out. Returns the identities it left, for Undo
+/// (`vouch_for` each again).
+pub fn unvouch_domain(config_path: &Path, config: &crate::config::Config, domain: &str) -> Result<Vec<String>, String> {
+    let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    if domain.is_empty() {
+        return Ok(Vec::new());
+    }
+    let compared = crate::words::compared(config);
+    let shipped = crate::settings::names_at(&compared.shipped, "brands.brands");
+    let (wanted, left) = without_vouched(crate::settings::names_at(&compared.yours, "brands.brands"), &shipped, &domain);
+    if !left.is_empty() {
+        crate::words::write_names(config_path, "brands.brands", &wanted, &shipped)?;
+    }
+    Ok(left)
+}
+
+/// `named` without `domain` where it was added to the `shipped` identities'
+/// domains; and the names it left. An identity left with none is taken out.
+fn without_vouched(named: Vec<(String, Vec<String>)>, shipped: &[(String, Vec<String>)], domain: &str) -> (Vec<(String, Vec<String>)>, Vec<String>) {
+    let same = |d: &String| d.trim().trim_end_matches('.').eq_ignore_ascii_case(domain);
+    let mut left = Vec::new();
+    let kept = named
+        .into_iter()
+        .filter_map(|(name, domains)| {
+            let ships = shipped.iter().any(|(n, theirs)| crate::words::folded(n) == crate::words::folded(&name) && theirs.iter().any(same));
+            if ships || !domains.iter().any(same) {
+                return Some((name, domains));
+            }
+            left.push(name.clone());
+            let kept: Vec<String> = domains.into_iter().filter(|d| !same(d)).collect();
+            (!kept.is_empty()).then_some((name, kept))
+        })
+        .collect();
+    (kept, left)
+}
+
 /// `named` without `domain` among the domains of `claimed`; an identity left with none is taken out.
 fn without_domain(named: Vec<(String, Vec<String>)>, claimed: &str, domain: &str) -> Vec<(String, Vec<String>)> {
     named
@@ -601,6 +651,49 @@ mod tests {
         let config = crate::config::Config::load(&path).unwrap();
         let undone = crate::words::Words::of(&config);
         assert!(crate::lookalike::impersonation(&undone.brands, Some("Banque Exemple via Institut"), Some("survey.example"), &[]).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "It is forged" after "It is genuine": the sender's domain, which the
+    /// first let pass for the identity, leaves every identity your words
+    /// added it to, and the message's shape is caught from it again; an
+    /// identity's shipped domains stay; Undo puts it back (review of the
+    /// second build, SF2). Only a domain that proved the message is taken out.
+    #[test]
+    fn it_is_forged_takes_back_the_vouch() {
+        use crate::trust::Trust;
+        assert!(unvouches("survey.example", Trust::Verified));
+        assert!(!unvouches("survey.example", Trust::Unverified), "an address anyone may write");
+        assert!(!unvouches("survey.example", Trust::Forged));
+        assert!(!unvouches(" ", Trust::Verified));
+        let dir = std::env::temp_dir().join(format!("sioul-forged-unvouch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "[words]\nlanguages = [\"en\"]\ncountries = []\n[words.brands.brands]\nadd = { \"Banque Exemple\" = [\"banque-exemple.example\"], \"Atelier\" = [\"survey.example\"] }\n").unwrap();
+        let config = crate::config::Config::load(&path).unwrap();
+        assert!(vouch_for(&path, &config, "Banque Exemple", "survey.example").unwrap());
+        let config = crate::config::Config::load(&path).unwrap();
+        assert_eq!(crate::lookalike::impersonation(&crate::words::Words::of(&config).brands, Some("Banque Exemple"), Some("survey.example"), &[]), None, "genuine: it passes");
+        let mut left = unvouch_domain(&path, &config, "Survey.example.").unwrap();
+        left.sort();
+        assert_eq!(left, vec!["Atelier".to_string(), "Banque Exemple".to_string()]);
+        let config = crate::config::Config::load(&path).unwrap();
+        let words = crate::words::Words::of(&config);
+        assert!(crate::lookalike::impersonation(&words.brands, Some("Banque Exemple"), Some("survey.example"), &[]).is_some(), "forged: caught again");
+        assert!(words.brands.brands.iter().all(|(_, domains)| !domains.iter().any(|d| d == "survey.example")), "listed under no identity");
+        assert!(words.brands.brands.iter().any(|(name, domains)| name == "Banque Exemple" && domains.iter().any(|d| d == "banque-exemple.example")), "its own domain stays");
+        assert!(unvouch_domain(&path, &config, "survey.example").unwrap().is_empty(), "said twice: nothing more to undo");
+        // Undo: each identity it left lets it pass again.
+        for name in ["Banque Exemple", "Atelier"] {
+            vouch_for(&path, &config, name, "survey.example").unwrap();
+        }
+        let config = crate::config::Config::load(&path).unwrap();
+        assert_eq!(crate::lookalike::impersonation(&crate::words::Words::of(&config).brands, Some("Banque Exemple"), Some("survey.example"), &[]), None);
+        // A domain an identity ships with never leaves it.
+        let shipped = vec![("Exemple".to_string(), vec!["exemple.example".to_string()])];
+        let (kept, left) = without_vouched(vec![("Exemple".to_string(), vec!["exemple.example".to_string()])], &shipped, "exemple.example");
+        assert_eq!((kept, left), (shipped.clone(), Vec::<String>::new()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

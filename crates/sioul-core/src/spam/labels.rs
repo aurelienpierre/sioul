@@ -85,15 +85,29 @@ pub enum Source {
     /// Porch reads it before any forged verdict, on every device. An older
     /// Sioul leaves the line out (`read_from`).
     Genuine,
+    /// "It is forged", said by you in Sioul (docs/porch.md, "Forged mail"):
+    /// not wanted, so newer than an earlier "It is genuine" it takes back,
+    /// on every device (review of the second build, SF2). A word about that
+    /// message alone, never about spam: the training, the dealings your
+    /// provider's Junk is judged by and the lists you leave read no line of
+    /// it (`said_spam`). An older Sioul leaves the line out (`read_from`).
+    Forged,
 }
 
 impl Source {
     /// What the act says of the message.
     pub fn label(self) -> Label {
         match self {
-            Source::Junk | Source::Block => Label::Spam,
+            Source::Junk | Source::Block | Source::Forged => Label::Spam,
             Source::NotJunk | Source::NotSpam | Source::Genuine => Label::Ham,
         }
+    }
+
+    /// Whether the act says something of spam, for the readers of spam (the
+    /// training, the dealings, the lists you leave): every act but "It is
+    /// forged", a word about one forged message that says nothing of spam.
+    pub fn of_spam(self) -> bool {
+        self != Source::Forged
     }
 }
 
@@ -552,6 +566,23 @@ mod tests {
         let line = serde_json::to_string(&entry).unwrap();
         assert!(line.contains("\"source\":\"genuine\""), "{line}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "It is forged" after "It is genuine" takes the word back, on every
+    /// device: the newest of the two decides (review of the second build,
+    /// SF2). It is a word of its own, which no reader of spam reads.
+    #[test]
+    fn it_is_forged_takes_back_it_is_genuine() {
+        let mut card = Card::from_bytes(b"From: Exemple <a@web.example>\r\nMessage-ID: <fake@web.example>\r\nSubject: x\r\n\r\nx\r\n").unwrap();
+        card.account = Some("home".into());
+        let said = |at: i64, source: Source| Entry { at, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("fake@web.example".into()), label: source.label(), source };
+        assert!(said_ham_in(&[said(10, Source::Genuine)], &card));
+        assert!(!said_ham_in(&[said(10, Source::Genuine), said(20, Source::Forged)], &card), "forged, said later");
+        assert!(said_ham_in(&[said(10, Source::Forged), said(20, Source::Genuine)], &card), "genuine, said later");
+        let line = serde_json::to_string(&said(20, Source::Forged)).unwrap();
+        assert!(line.contains("\"label\":\"spam\"") && line.contains("\"source\":\"forged\""), "{line}");
+        assert!(!Source::Forged.of_spam());
+        assert!([Source::Junk, Source::NotJunk, Source::NotSpam, Source::Block, Source::Genuine].iter().all(|s| s.of_spam()));
     }
     use crate::card::ImapOrigin;
 

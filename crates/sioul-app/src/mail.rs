@@ -1082,10 +1082,15 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
 
 /// "It is forged": the message moves into its account's folder for forged
 /// mail, under ten seconds and Undo; with no folder chosen yet, the status
-/// line says to choose one first (the reader's banner asks). "It is genuine":
-/// its sender's domain joins the identity it named in your words
-/// (`forged::vouch_for`, on every device), and a message in the forged-mail
-/// folder goes back to the inbox, under ten seconds and Undo.
+/// line says to choose one first (the reader's banner asks). Your word goes
+/// into the label log, where it takes back an earlier "It is genuine" on
+/// every device; when the sender's own domain proved the message, that
+/// domain leaves the identities your words let it pass for
+/// (`forged::unvouch_domain`), and Undo puts it back (review of the second
+/// build, SF2). "It is genuine": its sender's domain joins the identity it
+/// named in your words (`forged::vouch_for`, on every device), and a message
+/// in the forged-mail folder goes back to the inbox, under ten seconds and
+/// Undo.
 fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, genuine: bool) {
     if !genuine {
         let Some(folder) = account.forged_folder.clone().filter(|f| !f.trim().is_empty()) else {
@@ -1096,18 +1101,31 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             return;
         }
         let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
-        return schedule(qt, shared, Work::Act { account, file, action: Action::Forged(folder) }, say("undo-forged", &[("folder", title)]));
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("forged", move || {
+            let config = load_config();
+            let (trust, _, domain) = forged_sender(&config, &file);
+            // The domain proved the message: no identity lets it pass on your word any more; Undo puts it back.
+            let left = if sioul_core::forged::unvouches(&domain, trust) {
+                match sioul_core::forged::unvouch_domain(&config_path(), &config, &domain) {
+                    Ok(left) => left,
+                    Err(e) => {
+                        set_status(&qt, e);
+                        return;
+                    }
+                }
+            } else {
+                Vec::new()
+            };
+            let back = move |_: &QtThread, _: &Arc<Shared>| -> String { left.iter().find_map(|name| sioul_core::forged::vouch_for(&config_path(), &load_config(), name, &domain).err()).unwrap_or_default() };
+            schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Forged(folder) }, Work::Back { back: Box::new(back) }]), say("undo-forged", &[("folder", title)]));
+        });
+        return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("forged", move || {
         let config = load_config();
-        let senders = sioul_core::porch::Senders::load(&config);
-        let judged = sioul_core::porch::judge(std::slice::from_ref(&file), &config.mail_sources(), None, &sioul_core::porch::KnownSenders::default(), &senders, jiff::Timestamp::now().as_second());
-        let trust = judged.first().map_or(sioul_core::trust::Trust::Unverified, |t| t.trust);
-        let claimed = judged.iter().flat_map(|t| &t.reasons).find_map(|r| match r {
-            sioul_core::porch::Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
-            _ => None,
-        });
+        let (trust, claimed, _) = forged_sender(&config, &file);
         // The identity it named lets the sender's own domain pass from now on, when that domain
         // proved the message (`forged::vouches`): added now, taken out again by Undo.
         let shared_domains = sioul_core::words::Words::of(&config).brands.shared.clone();
@@ -1136,6 +1154,21 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         };
         schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Genuine }, Work::Back { back: Box::new(back) }]), line);
     });
+}
+
+/// The sender of the message stored at `file`, as the Porch judges it: how
+/// far it is proven, the identity it borrows and from which domain, and the
+/// domain it comes from.
+fn forged_sender(config: &Config, file: &Path) -> (sioul_core::trust::Trust, Option<(String, String)>, String) {
+    let senders = sioul_core::porch::Senders::load(config);
+    let judged = sioul_core::porch::judge(&[file.to_path_buf()], &config.mail_sources(), None, &sioul_core::porch::KnownSenders::default(), &senders, jiff::Timestamp::now().as_second());
+    let trust = judged.first().map_or(sioul_core::trust::Trust::Unverified, |t| t.trust);
+    let claimed = judged.iter().flat_map(|t| &t.reasons).find_map(|r| match r {
+        sioul_core::porch::Reason::Impersonation { brand, domain } => Some((brand.clone(), domain.clone())),
+        _ => None,
+    });
+    let domain = judged.first().and_then(|t| t.card.sender_domain()).unwrap_or_default().to_ascii_lowercase();
+    (trust, claimed, domain)
 }
 
 /// What a fetch moved into the folder for forged mail of `account`, in a

@@ -467,8 +467,8 @@ msgstr "Les usurpations attendent dans leur propre file, **Usurpations**, repli�
 
 #. item
 #: docs/guide/porch.md:128
-msgid "**It is genuine**: it goes back to its lane, or to your inbox, on all your devices. When its sender's own domain proved the message, that domain passes for that name from then on; **Undo** takes it back."
-msgstr "**C’est authentique** : il retourne dans sa file, ou dans votre boîte de réception, sur tous vos appareils. Quand le propre domaine de son expéditeur a prouvé le courriel, ce domaine passe pour ce nom désormais ; **Annuler** le reprend."
+msgid "**It is genuine**: it goes back to its lane, or to your inbox, on all your devices. When its sender's own domain proved the message, that domain passes for that name from then on; **Undo** takes it back, and so does **It is forged** said later of a message from that domain."
+msgstr "**C’est authentique** : il retourne dans sa file, ou dans votre boîte de réception, sur tous vos appareils. Quand le propre domaine de son expéditeur a prouvé le courriel, ce domaine passe pour ce nom désormais ; **Annuler** le reprend, de même que **C’est une usurpation** dit plus tard d’un courriel de ce domaine."
 
 #. item
 #: docs/guide/porch.md:129
