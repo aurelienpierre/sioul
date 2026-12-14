@@ -57,7 +57,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 - **Ties**: `link` is said in the window with Undo; `unlink` undoes a tie wherever it is written (a task's or an event's line, a note's front matter, `links.toml`), as the window's Unlink does, said with Undo. A tie written in a meeting with others stays there, said; a step, a wait or a guest is changed where it is.
 - **Adding** a task or an event is said in the window with Undo too.
 
-**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task and a sample event with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: contacts and persons; time, routines, reminders, projects and calendars; papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
+**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task and a sample event with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: contacts and persons; time, routines, reminders, projects and calendars; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
 
 #### A task's fields
 
@@ -118,7 +118,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `untied` | read only | The pairing's. |
 | `holder` | read only | Set on a child's page; written through MCP with the persons (step 3). |
 | `elsewhere` | read only | Computed from the child's holders. |
-| `supplies_used` | read only | Noted when it is done; put right with the supplies (step 5). |
+| `supplies_used` | read and written | For a task done, as the window's "What it used" puts it right (`supplies::with_used`): its lines written anew, a supply it planned and not given at 0, the stock following (`supplies::settle`); refused while it is not done. |
 | `used_said` | read only | Noted with `supplies_used`. |
 | `resupply` | read only | Written when Sioul makes the resupply task. |
 | `origin` | read only | Written once by the route that made it. |
@@ -164,6 +164,130 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `recurring` | read only | Computed. |
 | `created` | read only | Stamped by Sioul. |
 
+### Papers, letters, contracts, supplies: every field
+
+Step 5 of the plan of 12 December 2026 (`crates/sioul-cli/src/mcp/filed.rs`): what Sioul files in its own lists reads and writes field by field, each table built as a task's is (`crates/sioul-core/build.rs`, `FILED_RECORDS`): a paper of the wallet (`papers::Paper`), a letter (what it says, `letters::Reading`, the form, and the letter beside it, `letters::Letter`), a contract (`contracts::Contract`), a supply (`supplies::Supply`).
+
+- **Reading**: `get_paper`, `get_letter`, `get_contract` and `get_supply` give the whole record in `fields`; the lists (`papers`, `letters`, `contracts`, `supplies`) give each one's address. A paper's file, a letter's and a contract's reference, a letter's text as read are given: they are the person's data, opened with the rest; numbers stay masked as in every answer.
+- **Writing**, each through the window's own path, under the list's lock, said in the window with Undo of the list: `update_paper` (`Wallet::change_at`; a new file copied in as the Papers page keeps one, the old one left, its antivirus mark gone with it; a new end clears the renewal unless one is given with it); `update_letter` (its `fields` as its named arguments, through the one path: a new state or folder moves the scan; a written draft made sent is frozen as **Mark as sent…** freezes it, with `sent_on`, today by default, `sent_how` and `tracking`; a written letter sent made a draft again goes back as **Back to draft**, its signature removed); `add_contract` and `update_contract` (`Contracts::change`, checked as Budgets ▸ Contracts checks its form; a new one is proposed its kind's usual notice, and tied to the projects given); `add_supply` and `update_supply` (`supplies::change`, key by key, its own fields by the ids `[supplies.field]` defines, what is known of a lot by `supplies::change_item`); `supply_stock` (what came in, a lot of its own, `supplies::add_item`; a count of the whole or of one lot, `supplies::record`, `count_item`), in this computer's own file of movements.
+- **Access**: a paper and a contract follow the projects they are tied to, a letter its project, a supply its project and its ties; in none, as things outside projects do. A contract followed only `[mcp] outside_projects` before. What the agent may not see stays out of the record (a renewal task, a contract's paper, a movement's task kept from agents).
+- **Undo** puts the lists back; a letter's scan moved by a new state or folder stays where it went (the change journal holds texts, not a scan's bytes).
+
+#### A paper's fields
+
+| Field | Access | Where written, or why not |
+|---|---|---|
+| `id` | read only | Made once from its title when it enters the wallet. |
+| `kind` | read and written | |
+| `title` | read and written | |
+| `file` | read and written | A whole path, checked as `add_paper` checks it (`filing::source_file`), copied into the papers' folder under a free name; the file it had stays. |
+| `issued` | read and written | |
+| `until` | read and written | A new end clears its renewal, unless `renewal` is given with it. |
+| `holder` | read and written | A holder naming someone kept from agents is refused. |
+| `notes` | read and written | |
+| `renewal` | read and written | The task planned to renew it, by its address, one the agent may see; "" for none. |
+| `added` | read only | Stamped when it entered the wallet. |
+| `measure` | internal | The wallet's mark of a kind an older Sioul does not know; read back into `kind`. |
+| `unchecked` | read only | The antivirus's mark: taken off once an antivirus reads its file, or with a new file. |
+| `tags` | read and written | |
+| `standing` | read only | Computed from its dates and its kind. |
+| `renew_from` | read only | Computed from `until` and its kind. |
+| `for` | read only | From `holder` and its ties to persons. |
+| `projects` | read only | `link` and `unlink` tie and untie it. |
+
+#### A letter's fields
+
+| Field | Access | Where written, or why not |
+|---|---|---|
+| `sender` | read and written | |
+| `kind` | read and written | |
+| `amount` | read and written | A number; null for none. |
+| `dated` | read and written | Its named argument is `date`. |
+| `deadline` | read and written | |
+| `why` | read and written | Its named argument is `notes`. |
+| `appointment` | read and written | A day, or a day and a time. |
+| `registered` | read and written | |
+| `reference` | read and written | |
+| `addressee` | read and written | Someone of the household kept from agents is refused. |
+| `id` | read only | Made once from its scan. |
+| `file` | read only | Filed by Sioul under its state, folder and year: `state` and `folder` move it. |
+| `source` | internal | Sioul's mark of its scan as read, so that a scan is read once. |
+| `received` | read and written | |
+| `reading` | internal | Its parts are the record's fields above. |
+| `project` | read and written | A project open to agents, written as `case`. |
+| `status` | read and written | new or done; its named argument is `done`. |
+| `task` | read and written | A task the agent may see, tied to the letter. |
+| `task_elsewhere` | internal | The id a list that keeps no UID gave its task, noted at its sync. |
+| `problem` | read only | Sioul's reading of its scan. |
+| `linked` | read only | Set when the person links scans on the Letters page. |
+| `tags` | read and written | |
+| `state` | read and written | Moves the scan; a written draft made sent is frozen as Mark as sent… freezes it; Back to draft for a written letter sent. |
+| `extra` | read only | Keys a newer Sioul wrote, kept as written. |
+| `markdown` | read only | A written letter's source: `update_letter_draft` changes a draft's. |
+| `folder` | read and written | Moves the scan there, never a copy. |
+| `sent_on` | read and written | In a written letter's header, with `state` sent, as Mark as sent…; a sent letter stays as it left. |
+| `sent_how` | read and written | post, registered, hand, email or online; as `sent_on`. |
+| `tracking` | read and written | As `sent_on`. |
+| `text` | read only | Read by Sioul when the letter was filed or written. |
+
+#### A contract's fields
+
+| Field | Access | Where written, or why not |
+|---|---|---|
+| `id` | read only | Made once from its title. |
+| `kind` | read and written | |
+| `title` | read and written | |
+| `party` | read and written | |
+| `reference` | read and written | |
+| `preset` | read and written | A recurring payment of the budgets, by its id. |
+| `started` | read and written | |
+| `renews` | read and written | |
+| `every` | read and written | year, month, or "". |
+| `notice_days` | read and written | 0 to 365. |
+| `cancel` | read and written | |
+| `covers` | read and written | |
+| `notes` | read and written | |
+| `paper` | read and written | A paper the agent may see, by its id or address. |
+| `ended` | read and written | |
+| `next_renewal` | read only | Computed from `renews` and `every`. |
+| `cancel_by` | read only | Computed from its next renewal and `notice_days`. |
+| `open` | read only | Computed from `ended`. |
+| `projects` | read only | `link` and `unlink` tie and untie it. |
+
+#### A supply's fields
+
+| Field | Access | Where written, or why not |
+|---|---|---|
+| `id` | read only | Made once from its name. |
+| `name` | read and written | |
+| `category` | read and written | |
+| `area` | read and written | work, admin, leisure, personal, joined by +; "" for every time. |
+| `unit` | read and written | |
+| `buy` | read and written | |
+| `sell` | read and written | |
+| `low_at` | read and written | A number; null: never low. |
+| `bought_by` | read and written | |
+| `project` | read and written | A project open to agents. |
+| `archived` | read and written | |
+| `ean` | read and written | Checked as its card checks it. |
+| `sku` | read and written | |
+| `packaging` | read and written | |
+| `reference` | read and written | |
+| `buy_vat` | read and written | |
+| `link` | read and written | |
+| `note` | read and written | |
+| `picture` | read and written | A `data:image/…` address. |
+| `fields` | read and written | Its own fields, by the ids `[supplies.field]` defines. |
+| `items` | read and written | What is known of each lot, by its id (`supplies::change_item`); a new lot comes in through `supply_stock`. |
+| `opening` | internal | Sioul's mark for its first lot when the list moved to its second format. |
+| `stock` | read only | Worked out from its movements: `supply_stock`, and what tasks done used. |
+| `planned` | read only | Computed from the open tasks' supplies. |
+| `free` | read only | Computed. |
+| `low` | read only | Computed. |
+| `none_left` | read only | Computed. |
+| `lots` | read only | Worked out from its movements and items. |
+| `moves` | read only | `supply_stock` says counts and arrivals; a task done says what it used. |
+
 ### Reading and changing settings
 
 The explicit `edit_config` tool works on an allow-list kept in code (`mcp::write::AGENT_EDITABLE`, review of 8 December 2026, B1–B3): a few leaves of how Sioul looks and counts a day (language, theme, reading, the task estimate, the planning window, the agenda's hours and gaps), each with the reason it is safe. `list` gives those keys, what each takes and why it is safe, in its text as in its data (a client may pass on the text alone, issue #3); `read` gives their parsed values, never the file's text, which holds accounts, sites (health portals among them), invoices' bank details and the person's own words; `set` changes one of them with a TOML literal. Every other key is refused, a key added to Sioul later included until it joins the list with its reason: servers, secrets, paths, the sharing, formats, what reaches the person, pauses and doses, health and every `[mcp]` consent setting stay the person's, in Sioul's Settings. A change is said in the window with Undo (`agentwrites`), as other MCP writes are. It parses the edited TOML as a Sioul `Config` before writing, preserving unrelated keys and comments. The tool only works with the default profile and only when `config.toml` is currently routed through its sealed store. Both reads and writes go through `sioul_core::sealed::files`: Sioul opens the file through the store and seals each successful write again, with the previous version recoverable. MCP never receives or handles the store key or raw encrypted blobs. A custom `--config` path, a link, or a config file not yet sealed is refused, so the endpoint never silently edits a clear file.
@@ -205,9 +329,11 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `calls` | The calls of your phones, behind the texts' switch ("Texts and calls", below): each by its address (`sioul:call/…`), when, which way, who (their name in your address books, else their number; a hidden number said so), how long, answered, missed, or declined by the screening and sent to voicemail. |
 | `persons` | The persons of the household opened to agents ([persons.md](persons.md#what-agents-see)): each one's name, who they are to you, their address (`sioul:person/<id>`), and what links to them by address: papers, letters, agendas by place, budgets, sites you open for them. Never a date of birth, a household or a card; those not opened counted. |
 | `profile` | Your own details (`sioul:person/me`, always open) and those of each person opened to agents ([persons.md](persons.md#defaults)): names (full, the name they go by, the one letters write, the one papers write), date of birth, labelled phones, e-mail addresses and places in fields, and the sender block a letter starts with; `person` asks for one. Never a card, the switches or "lives with you"; those not opened counted. Not masked: addresses and numbers are no secrets (the owner's rule of 12 December 2026). |
-| `papers` | The papers wallet ([papers.md](papers.md)): each paper's kind, who it is for (its holder names, and `for`: `sioul:person/me` for you, `sioul:person/<id>` for someone of your household), issued, until when it holds, when renewing starts, recent enough to send or not. Never its file; the papers of a person kept from agents, and health papers of anyone but you, are left out and counted ([persons.md](persons.md#what-agents-see)). |
-| `contracts` | Contracts and subscriptions: with whom, when each renews, the notice it needs and the last day to send it, what it covers, when it ended. Never its reference. |
-| `letters` | Paper letters as Sioul read their scans: sender, kind, received, amount, the date asked and why, an appointment, its project, its task. Never its text. |
+| `papers` | The papers wallet ([papers.md](papers.md)): each paper's kind, who it is for (its holder names, and `for`: `sioul:person/me` for you, `sioul:person/<id>` for someone of your household), issued, until when it holds, when renewing starts, recent enough to send or not, its file, notes and tags; `get_paper` gives every field. The papers of a person kept from agents, and health papers of anyone but you, are left out and counted ([persons.md](persons.md#what-agents-see)). |
+| `contracts` | Contracts and subscriptions, each by its address (`sioul:contract/…`): with whom, its reference, when each renews, the notice it needs and the last day to send it, how to stop it, what it covers, when it ended. A contract follows the projects it is tied to. `get_contract` gives every field. |
+| `letters` | Paper letters as Sioul read their scans: sender, kind, received, amount, the date asked and why, an appointment, its project, its task. `get_letter` gives every field, its text as read among them. |
+| `get_paper`, `get_letter`, `get_contract`, `get_supply` | One paper, letter, contract or supply by its address or id, every field in `fields` ("Papers, letters, contracts, supplies: every field"). |
+| `supplies` | The supplies ([supplies.md](supplies.md)), each by its address (`sioul:supply/…`): name, unit, stock, what open tasks plan, what is free, low or none free, its nearest expiry, its project; the archived ones with `archived`. A supply follows its project. |
 | `time` | Time noted from a day to another (30 days by default), one project or all: by project, the time, its billable part, what is not billed yet; each stretch with its task and the invoice that billed it. |
 | `invoices` | Your invoice drafts first (a draft has no number, only its draft id; a sync app's copy of a draft says "a copy the sync made of draft …"), then the invoices, credit notes and deposit invoices you issued, newest first: number, kind, date, client, amount in its own currency, when payment is due, and where it stands in words ("draft, not numbered", "not paid yet", "partly paid, €120 left", "paid", "credited"; a credit note, never paid nor unpaid, "credits 2026-005", or, with money to pay back, "credits 2026-005, €120.00 to pay back"); as data, the same with the status's id (`credit-note` for a credit note, `to-pay-back` for one with money to pay back), what is left to pay (on a credit note, to pay back), the currency, the project, the client's kind (`client_kind`: business, consumer or public; a business when no client profile says otherwise) and the invoice a credit note corrects. Each kept by its project's consent: an invoice of a closed project is left out and counted, and one for a client whose file holds a health mark is health, always left out. Nothing is issued, sent or marked paid. |
 | `books` | The books of a year (`year`, this one by default; `sioul_core::books`, [projects.md](projects.md#the-books)), read only: the receipts book's rows (each payment received, on its day: client, nature, invoice, means, cash, what was received, the amount excluding VAT, a payment in another currency in its own; refunds negative), the declarations of turnover of the year until today's period, a first declaration begun the year before whole (each with its days, its day to declare by, what to declare (`to_declare`, `at_least`), each activity's turnover, the contributions estimated), the VAT summary for an issuer liable to VAT, the DES, and the thresholds watched (each with its amount, the turnover counted, the days it was neared and crossed). Kept to what the person opened to agents: an invoice's payments only when its project is open; a receipt no invoice describes only when its budget is open, as `budgets` keeps them, and not when it bears a label kept from agents; the rest left out and counted (`kept_from_agents`), the year's total then counting only what is shown, which the answer says ("only what is shown"); the VAT summary and the DES from the open projects' invoices; the declarations' amounts and the thresholds, which add up everything, only when nothing is kept from agents (the review of phase 4, P4-11): else each declaration gives its period and its day alone (`"withheld": true`), "The amounts to declare are not given while things are kept from agents: each adds up everything.", and, for the current year, "The thresholds are not given while things are kept from agents: they add up everything.". Nothing is declared, filed or written. |
@@ -262,13 +388,16 @@ The new reading tools change nothing anywhere. Health (medicines, doses, needs, 
 | `link` | A tie written in the task, the event or the note's front matter that can hold it, else in Sioul's own `links.toml`. Between any two things Sioul names and the agent may see (a message, task, event, note, contact, project, draft, paper, letter, budget, contract, invoice, movement, person opened, site, supply, bookmark), or to a web page (`https://…`); `write::known` refuses what consent keeps, and only that (`access::kept`). The writing is `write::tie`, shared with `add_paper` and `add_letter`; said in the window with Undo (since 13 December 2026). |
 | `unlink` | A tie undone wherever it is written, as the window's Unlink does (`work::unlink`): a task's or an event's line (`Loaded::untie`, under the notes' lock), a note's front matter, `links.toml` (`LocalLinks::untie`); said in the window with Undo. A tie written in a meeting with others stays (`link-kept-in-meeting`); a step, a wait, a guest or a link in a note's text is changed where it is, and said. |
 | `add_paper` | A paper added to the wallet (`papers::Wallet`), as the Papers page adds one: title, kind, issued, until (proposed from the issue by `papers::usual_end`), holder, notes. Its file, by a whole path (`~/` allowed), passes `filing::source_file` (review of 12 December 2026): one regular file, never a link (checked again once resolved), never among Sioul's own folders or in its sealed store (refused, never decrypted), never in a hidden folder (`~/.ssh`, `~/.gnupg`, `~/.config`…), only in Downloads, the Desktop, Documents, the notes folder (a note kept from agents refused) or the letters' inbox, never a file that is already a paper's or a letter's (paths compared once resolved); `move` only from Downloads or the letters' inbox. It is then copied by `Wallet::keep_file` into the papers' folder under a free name; with `move`, the source removed once the copy reads back byte for byte. `projects` and `links` are tied as `link` ties them. Refused before anything is written when the paper would be kept from agents once written (`access::kept_for_persons_in`: someone of the household closed, a health paper of someone whose health is closed, a holder that names no one), or when its projects are closed (`write::may_write`). Said in the window with Undo of the wallet's file. |
-| `update_paper` | A paper's title, kind, issued, until (a new end clears its renewal, as the window does), holder and notes; a day `"none"` clears it. Refused for a paper kept from agents, before or after the change. Said in the window with Undo. |
+| `update_paper` | A paper's title, kind, issued, until (a new end clears its renewal, as the window does), holder and notes; a day `"none"` clears it; any field in `fields` (its file, copied in; its renewal task; its tags). Refused for a paper kept from agents, before or after the change. Said in the window with Undo. |
 | `add_letter` | A paper letter filed as the Letters page files a scan: its id and day from the file (`letters::scan_id`, the page's own), its text read by `sioul_sync::ocr::text_of` (the text layer, else OCR) and understood by `letters::read`; `sender`, `kind`, `date`, `deadline`, `amount` (`"none"` for none), `reference`, `notes` (the card's line, `why`) count over the reading. The reading understands letters received: of a letter sent or a draft, only its date and reference are kept from it, since an amount or a date found there would be the person's own figures. Its `state` (received by default, sent, draft) and `folder` place its scan through `Letters::file_into`: copied whole into the letters' folder (`filelock::place_new`) then moved under `<state>/[<folder>/]<year>/`, or moved there with `move`; the letters' folder is made when missing. Its project: given, else the reading's guess when that project is open to agents. `task` ties the task made for its date and keeps the page from proposing another; `links` and `projects` are tied. A sent letter is done unless `done` says otherwise. Its scan passes the same `source_file` rules as a paper's file; a scan in the letters' inbox is always moved, so that the inbox does not read it again, and nothing else in the letters' folder moves without `move`. A scan already a letter (same id, same file trace, or the same file once resolved) is refused. Letters have no other direction than these states. Said in the window with Undo of `letters.toml`. |
-| `update_letter` | A letter's state, folder, sender, kind, dates, amount, reference, notes, project, task and whether it is done; a new state or folder moves its scan (`Letters::file_into`: renamed, or copied whole then removed; a linked scan stays). Refused for a letter kept from agents. Said in the window with Undo. A written draft (`markdown`) set to `sent` is frozen as the window's "Mark as sent" freezes it (`mcp::written::freeze`, [letters.md](letters.md)). |
+| `update_letter` | A letter's state, folder (`""` for none), sender, kind, dates, amount, reference, notes, appointment, registered, addressee, the day it came, project, task (`""` for none), tags and whether it is done, or any field in `fields`; a new state or folder moves its scan (`Letters::file_into`: renamed, or copied whole then removed; a linked scan stays). Refused for a letter kept from agents. Said in the window with Undo. A written draft (`markdown`) set to `sent` is frozen as the window's "Mark as sent…" freezes it (`mcp::written::freeze`, [letters.md](letters.md)), with `sent_on` (today by default), `sent_how` (post, registered, hand, email, online) and `tracking` written in its header; these three are refused for a scan, for a letter already sent and without `state` sent. A written letter sent set to `draft` goes back as **Back to draft** (`letter::written::back_to_draft`). |
 | `draft_letter` | A written letter as a draft, as the Letters page's **Write a letter** makes one (`letter::written::create`, [letters.md](letters.md)): its source (Markdown with a YAML header) and its PDF side by side under `draft/`, an optional `folder` of the person's own, then the year; the recipients as cards' or persons' addresses (`write::known`, the card's first postal address written out) or as `{ name, attention, address }`; every header field the tool lists; `reply_to` a received letter's address (its sender as recipient, its reference as `your_ref`, its project and folder, tied); `project` and `links` checked as `link` checks them, the draft written only where agents may write. Answers with the letter's address, its two files, its pages, the address as printed and the remarks. `signature_picture` is refused. Said in the window with Undo of `letters.toml` and the source. |
 | `update_letter_draft` | What is given of a written draft, the rest kept, then rendered again (`written::save`); refused for a scan and for a letter that is not a draft. |
 | `render_letter` | A written draft rendered again (`written::rerender`), its PDF's path, pages and remarks; with `placed`, each block's rectangle in millimetres. A sent letter's PDF is never rendered again: its path comes back as it is. |
 | `check_address` | An address's form, on this computer: its lines as the country format writes them, the size it prints at, the format's remarks and which envelopes' windows it fits (`letter::lay_out` on a header holding it alone); from its lines, a card or a person. Whether it exists is not checked (`exists`: null), and nothing is sent. |
+| `add_contract`, `update_contract` | A contract's fields, as get_contract gives them, through `Contracts::change`, checked as Budgets ▸ Contracts checks its form (a kind Sioul knows, a title, a recurring payment that exists, every year or month, 0 to 365 days' notice, a paper the agent may see); a new one is proposed its kind's usual notice and tied to `projects`. Said in the window with Undo of the contracts' file. |
+| `add_supply`, `update_supply` | A supply's fields, as get_supply gives them, through `supplies::change`, key by key, as its card writes them (a name, an area, numbers that read, a project open to agents, a checked EAN, a picture's `data:` address, its own fields by the ids `[supplies.field]` defines); what is known of a lot through `supplies::change_item`. A new supply has no lot: it comes in through `supply_stock`. Said in the window with Undo of the list. |
+| `supply_stock` | What came in (`received`: a lot of its own, `supplies::add_item`, with what is known of it in `lot`), or how many there are now (`count`: of the whole, `supplies::record`, or of one lot by `item`, `supplies::count_item`), in this computer's own file of movements, as the card's Received… and Count again… do. Said in the window with Undo of that file. |
 | `add_movement` | A money movement of your own, as the window's New movement writes it (`movements::acts::make`): a line of the budget file, with its id, in a budget opened to agents, with what the payer paid, its fees, the day it was paid, a note, its account and its ties; `gross − fees = net`, signed. A record, never a payment. Said in the window with Undo, with its effect ("Home holds €50.14 more for October 2026."). |
 | `update_movement` | What is given of one movement, as its kind allows (`acts::change`): your line in every field; a recurring payment's this time as a line standing for it; the bank's line in its budget, what was paid, its fees, the day paid, its note and who, never its amount nor its day; an invoice and a share set aside refused, with why. Into a budget kept from agents, refused. Said in the window with Undo. |
 | `delete_movement` | One movement removed by its kind (`acts::remove`): your line deleted from the file, a recurring payment "not this time", the bank's line "left out" (`[[gone]]`, put back from the window), a payout said to carry nothing; an invoice, a share set aside, a mail or a letter refused, with why. Said in the window with Undo. |
@@ -391,6 +520,7 @@ Not there yet:
 - the handshake: revisions agreed, ping, notifications unanswered, JSON-RPC's errors; ids of every JSON type, the version, batches, JSON nested past reason; a line too long or not UTF-8 answered, the server going on;
 - the tools listed, with their schemas and hints; nothing that sends or pays, and only the `delete_` tools hinted destructive;
 - papers and letters filed (`an_agent_adds_papers_as_the_window_does`, `an_agent_files_letters_by_state_and_folder`): a file copied under a free name, the source kept; moved, the copy whole and the source gone; a folder, a missing file or a relative path refused before anything is written; a holder that names no one refused; a paper tied to its project and, through `link`, to a budget and a project; a letter read and filed under its state, its folder and its year, refused twice, moved from draft to sent with no copy behind, tied to a task; each said in the window;
+- papers, letters, contracts and supplies, every field (`tests/fields_filed.rs`): each with every field set by its own writer, every key on disk among its table's fields, read whole, every field written through `fields` and read back as written (a paper's new file copied in, a letter's scan moved, a lot's facts), the whole record given back changing nothing, put back by Undo; a written letter marked as sent with its day, way and tracking number, by its named arguments and through `fields`, back to draft and sent again; a contract added with its kind's usual notice, tied to its project; what a finished task used put right, the stock following; what came in and counts; refusals of read-only, internal and unknown fields, values the window refuses, things kept from agents, a field given twice;
 - things outside projects (`things_outside_projects_reach_agents_when_open`): a budget no project uses, a paper, a letter and a task of no project shown with `outside_projects = true` and with a configuration that says nothing of it, kept with `false`;
 - reading: a note found and read; a message by its Message-ID and by its file, genuine, in its project, its IBAN masked; a code never given; paths outside the mail refused (`..`, another computer's share, a relative path, a link inside the Maildir pointing out); the Porch; tasks, projects, links;
 - the mailbox (`the_mailbox_for_agents`): each message once with every address holding it, never a file's path; spam, sent, unread and one address asked apart; blocked senders counted; spam refused with `[mcp] spam = false` (`search_mail`'s `kind` too); a cursor across three answers, a message arriving between them, nothing twice, nothing skipped; `mid:` and `sioul:mail/` naming the inbox's copy rather than the trash's in `read_message`, `links`, `draft_reply` and `spam_label`; nothing marked read; a closed project's message never listed nor named, its count the same whatever the kind and the unread filter (`a_closed_project_is_never_shown`); a work Microsoft address kept (`work_microsoft_accounts_are_kept_from_agents`); its subjects masked (`codes_in_every_form`) and hostile mail "someone at" its domain (`hostile_mail_is_kept_from_agents`); health's planted words in none of its answers (`health_never_reaches_an_agent`); the log's retained arguments and handed-over addresses (`the_log_keeps_no_words`); the resting lines first and the cursor's form (`mailbox::tests`);
