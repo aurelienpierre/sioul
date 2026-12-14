@@ -3078,7 +3078,7 @@ task-filters = { $n ->
     }
 task-filter-all = All kinds
 task-filter-any-category = Any category
-task-filter-vanished = The filter "{ $name }" no longer matched anything: every task is shown.
+task-filter-vanished = The filter "{ $name }" no longer matched any task in view: it is off.
 task-filter-clear = Show every task
 mailbox-topic-vanished = The filter "{ $name }" no longer matched any topic: every message is shown.
 agenda-filter-vanished = The agendas the filter showed alone are gone: every agenda you have not hidden is shown.

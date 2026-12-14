@@ -3109,7 +3109,7 @@ task-filters = { $n ->
     }
 task-filter-all = Tous les types
 task-filter-any-category = Toutes les catégories
-task-filter-vanished = Le filtre « { $name } » ne correspondait plus à rien : toutes les tâches sont affichées.
+task-filter-vanished = Le filtre « { $name } » ne correspondait plus à aucune tâche affichée : il est retiré.
 task-filter-clear = Afficher toutes les tâches
 mailbox-topic-vanished = Le filtre « { $name } » ne correspondait plus à aucun thème : tous les messages sont affichés.
 agenda-filter-vanished = Les agendas que le filtre montrait seuls n’existent plus : tous ceux que vous n’avez pas cachés sont affichés.

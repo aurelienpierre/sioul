@@ -421,10 +421,12 @@ Item {
                     onActivated: index => page.sioul.filterTasks(choices[index].id, page.categoryFilter)
                 }
                 PlainComboBox {
+                    // The categories of the tasks in view alone: the lists ticked, the project chosen
+                    // (decided 14 December 2026), never those of a list unticked.
                     // The kept category is always among them, even one on no open task, so the
                     // box shows what filters (a kept "any" shown while a category hid every task,
                     // 12 December 2026); shown whenever a category filters.
-                    readonly property var offered: page.shown ? page.shown.categories : []
+                    readonly property var offered: page.shown && page.shown.filter_categories ? page.shown.filter_categories : []
                     readonly property var choices: [""].concat(offered).concat(page.categoryFilter !== "" && !offered.some(c => c.toLowerCase() === page.categoryFilter.toLowerCase()) ? [page.categoryFilter] : [])
 
                     objectName: "taskCategoryFilter"

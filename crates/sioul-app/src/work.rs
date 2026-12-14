@@ -397,17 +397,12 @@ fn kinds_offered() -> Vec<KindChoice> {
     load_config().task_kinds(tr()).into_iter().map(|(id, label)| KindChoice { id, label }).collect()
 }
 
-/// The open tasks' categories, the most used first, each as first written.
+/// The open tasks' categories, every list's, the most used first, each as
+/// first written (`taskview::categories_of`): what a task's card and the
+/// batch bar offer to give a task. The page's filter offers those in view
+/// alone (`Filter::categories_offered`).
 pub(crate) fn categories_of(tasks: &[Task]) -> Vec<String> {
-    let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
-    for task in tasks.iter().filter(|t| t.status.is_open()) {
-        for category in &task.categories {
-            counted.entry(category.to_lowercase()).or_insert((0, category.clone())).0 += 1;
-        }
-    }
-    let mut categories: Vec<(usize, String)> = counted.into_values().collect();
-    categories.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
-    categories.into_iter().map(|(_, c)| c).collect()
+    taskview::categories_of(tasks)
 }
 
 /// Whether the task `uid` among `tasks` is a pharmacy or renewal errand
@@ -465,8 +460,14 @@ struct TasksShown {
     view: WorkState,
     /// The kinds of task, in your language.
     kinds: Vec<KindChoice>,
-    /// The categories open tasks have, the most used first.
+    /// The categories open tasks have, every list's, the most used first:
+    /// what the batch bar gives.
     categories: Vec<String>,
+    /// The categories the page's filter offers (decided 14 December 2026):
+    /// the open tasks' in view, of the lists ticked and the project chosen,
+    /// as the full views show them, never narrowed by the hours
+    /// (`Filter::categories_offered`).
+    filter_categories: Vec<String>,
     /// The people open tasks are assigned to, the most assigned first (`taskview::assignees_of`).
     assignees: Vec<AssigneeChoice>,
     weather: Weather,
@@ -1006,7 +1007,11 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let stamp = sioul_core::timeline::Stamp::now();
         let made_on = sioul_core::zone::now().date();
         let fresh = read_again(shared);
-        let state = drop_vanished_filter(&qt, &shared, &fresh.tasks);
+        // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
+        let agendas = crate::agenda::filter_now();
+        // A kept category is checked against the tasks in view as the full views show them, the
+        // lists left out by your word alone: the hours never drop it (decided 14 December 2026).
+        let state = drop_vanished_filter(&qt, &shared, &fresh.tasks, &agendas.hidden_in_agenda_full());
         let desk = Desk::new(fresh, &shared);
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
@@ -1060,8 +1065,6 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
         crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
-        // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
-        let agendas = crate::agenda::filter_now();
         let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), ..state.filter.clone() };
         let cx = desk.context_with(&page_filter);
         // The full views show every task, work, admin and leisure, whatever the hour, as the
@@ -1074,6 +1077,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let rest = desk.settings.rest_days();
         let lists = writable_lists();
         let categories = categories_of(&desk.loaded.tasks);
+        let filter_categories = full_filter.categories_offered(&desk.loaded.tasks);
         // The day's first step, as the plan had it when the day before was closed.
         let today = sioul_core::zone::now();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
@@ -1086,6 +1090,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             view: state.clone(),
             kinds: kinds_offered(),
             categories,
+            filter_categories,
             assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
@@ -1317,13 +1322,15 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
     show_work(qt, shared);
 }
 
-/// The page's choices, a kept category or kind that no longer matches any
-/// task dropped first (`Filter::drop_vanished`), saved, and said once:
-/// a filter on a category removed from every task showed an empty page with
-/// no sign of a filter (12 December 2026).
-fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkState {
+/// The page's choices, a kept category no task in view carries or a kind
+/// that no longer matches any task dropped first (`Filter::drop_vanished`),
+/// saved, and said once: a filter on a category removed from every task
+/// showed an empty page with no sign of a filter (12 December 2026). In view:
+/// the project chosen, on the lists not in `lists_off` (decided 14 December
+/// 2026).
+fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task], lists_off: &BTreeSet<String>) -> WorkState {
     let kinds: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
-    let (state, dropped) = drop_vanished_kept(shared, tasks, &kinds);
+    let (state, dropped) = drop_vanished_kept(shared, tasks, &kinds, lists_off);
     for name in dropped {
         tell(qt, shared, say("task-filter-vanished", &[("name", name)]));
     }
@@ -1332,9 +1339,10 @@ fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkS
 
 /// `drop_vanished_filter` without the window: the choices as kept after the
 /// drop, saved when something was dropped, and the names dropped.
-fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String]) -> (WorkState, Vec<String>) {
+fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String], lists_off: &BTreeSet<String>) -> (WorkState, Vec<String>) {
     let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
-    let dropped = state.filter.drop_vanished(tasks, kinds);
+    let view = Filter { project: state.project.clone(), lists_off: lists_off.clone(), ..Filter::default() };
+    let dropped = state.filter.drop_vanished(tasks, kinds, |t| view.in_view(t));
     if !dropped.is_empty() {
         state.save();
     }
@@ -4012,7 +4020,7 @@ mod tests {
         let tasks = vec![Task { uid: "a".into(), title: "Sort the papers".into(), categories: vec!["Home".into()], ..Task::default() }, Task { uid: "b".into(), title: "Call the plumber".into(), ..Task::default() }];
         let kinds = vec!["call".to_string()];
         shared.work.lock().unwrap().filter = Filter { category: "garden".into(), ..Filter::default() };
-        let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds);
+        let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds, &BTreeSet::new());
         assert_eq!(dropped, vec!["garden".to_string()]);
         assert!(state.filter.category.is_empty() && tasks.iter().all(|t| state.filter.wants(t)), "every task shows");
         assert!(WorkState::load().filter.category.is_empty(), "the drop is saved: the next start shows every task too");
@@ -4020,9 +4028,47 @@ mod tests {
         // A category still on a task: kept, as the file keeps it after a reload.
         shared.work.lock().unwrap().filter = Filter { category: "home".into(), ..Filter::default() };
         shared.work.lock().unwrap().save();
-        let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds);
+        let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds, &BTreeSet::new());
         assert!(none.is_empty() && kept.filter.category == "home");
         assert_eq!(WorkState::load().filter.category, "home", "a view's filter shows what it applies after a reload");
+    }
+
+    /// A kept category whose tasks leave the view (decided 14 December 2026): a list
+    /// shared by someone else unticked, or another project chosen, drops it, saved and
+    /// given to be said once; the categories the filter offers are those in view alone,
+    /// while a task's card and the batch bar still offer every list's.
+    #[test]
+    fn a_kept_category_that_leaves_the_view_is_dropped_and_said() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let tasks = vec![
+            Task { uid: "a".into(), title: "Sort the papers".into(), list_id: "dav/mine".into(), projects: vec!["house".into()], categories: vec!["Home".into()], ..Task::default() },
+            Task { uid: "b".into(), title: "Book the studio".into(), list_id: "dav/shared".into(), categories: vec!["Studio".into()], ..Task::default() },
+        ];
+        let kinds = vec!["call".to_string()];
+        let shared_off = BTreeSet::from(["dav/shared".to_string()]);
+        // Every list ticked: kept.
+        shared.work.lock().unwrap().filter = Filter { category: "studio".into(), ..Filter::default() };
+        let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds, &BTreeSet::new());
+        assert!(none.is_empty() && kept.filter.category == "studio");
+        // Its list unticked: dropped, saved, its name given to be said once.
+        let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds, &shared_off);
+        assert_eq!(dropped, vec!["studio".to_string()]);
+        assert!(state.filter.category.is_empty() && WorkState::load().filter.category.is_empty(), "the drop is saved");
+        let (_, again) = drop_vanished_kept(&shared, &tasks, &kinds, &shared_off);
+        assert!(again.is_empty(), "said once: nothing left to drop the next time");
+        // Another project chosen, none of whose tasks carry it: dropped too.
+        {
+            let mut state = shared.work.lock().unwrap();
+            state.filter = Filter { category: "home".into(), ..Filter::default() };
+            state.project = "elsewhere".into();
+        }
+        let (_, gone) = drop_vanished_kept(&shared, &tasks, &kinds, &BTreeSet::new());
+        assert_eq!(gone, vec!["home".to_string()]);
+        // The choices: the filter's from the view, the card's and the batch bar's from every list.
+        let view = Filter { lists_off: shared_off, ..Filter::default() };
+        assert_eq!(view.categories_offered(&tasks), ["Home"]);
+        assert_eq!(categories_of(&tasks), ["Home", "Studio"]);
     }
 
     /// A list the form named, gone (removed on its server or in another app)

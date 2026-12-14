@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The Tasks page's kept filters (TasksPage.qml): a kept category that no open
+// The Tasks page's kept filters (TasksPage.qml): the category box offers the
+// categories of the tasks in view alone; a kept category that no open
 // task offers is shown in its box, never "any" while it filters, a kept person
 // too; a filter
 // that hides every task says so and clears in one press, on a computer and
@@ -48,7 +49,10 @@ Item {
         readonly property string tasks: JSON.stringify({
             view: { by: "project", done: false, project: "", filter: { kind: mock.kept_kind, category: mock.kept_category, assignee: mock.kept_assignee } },
             kinds: [],
-            categories: ["Home"],
+            // Every list's, for a task's card and the batch bar; the filter's, those in view
+            // alone: "Studio" is on a list unticked (decided 14 December 2026).
+            categories: ["Home", "Studio"],
+            filter_categories: ["Home"],
             assignees: [{ id: "alex@example.org", name: "Alex" }],
             weather: "clear",
             now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
@@ -153,6 +157,22 @@ Item {
             verify(box.visible, "the box shows while a category filters")
             compare(box.currentText, "garden", "the box shows what filters, never \"any\"")
             compare(page.filtersSet, 1, "the phone's Filters button counts it")
+        }
+
+        // The box offers the categories of the tasks in view alone (decided 14 December 2026):
+        // a category on a list unticked is not among them, though the page has it for the cards.
+        function test_the_box_offers_the_categories_in_view_alone() {
+            mock.kept_category = ""
+            const page = createTemporaryObject(pageComponent, root)
+            verify(page !== null)
+            const box = named(page, "taskCategoryFilter")
+            verify(box !== null && box.visible, "a category in view: the box shows")
+            compare(box.count, 2, "any category, then the one in view")
+            compare(box.textAt(0), "task-filter-any-category")
+            compare(box.textAt(1), "Home")
+            for (let i = 0; i < box.count; ++i)
+                verify(box.textAt(i) !== "Studio", "a list unticked offers none of its categories")
+            compare(page.shown.categories.length, 2, "every list's stay for a task's card and the batch bar")
         }
 
         // A filter that hides every task: said by the clear button, cleared in one press.
