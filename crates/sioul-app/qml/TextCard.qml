@@ -113,7 +113,7 @@ CardFrame {
                     Layout.topMargin: card.host.window.compact && index % 2 === 0 && index > 0 ? 6 : 0
                     sioul: card.sioul
                     theme: card.theme
-                    kind: index % 2 === 1 && card.shown.fields[index - 1] === card.sioul.text("text-card-number") ? "phone" : "plain"
+                    kind: index % 2 === 1 && (card.shown.fields || [])[index - 1] === card.sioul.text("text-card-number") ? "phone" : "plain"
                     text: modelData
                     wrapMode: TextEdit.Wrap
                     font.pixelSize: index % 2 === 0 ? 13 : 15

@@ -55,7 +55,8 @@ Item {
         }
         // The one table's entries for a text (sioul_core::adding, `a_text_makes_what_a_message_makes_but_mail`).
         function addOffers(source) {
-            mock.offersAsked = mock.offersAsked.concat([JSON.parse(source)])
+            // Kept without a change signal: the menu asks this inside its binding, which would loop.
+            mock.offersAsked.push(JSON.parse(source))
             return JSON.parse(source).kind === "text" ? JSON.stringify(["task", "event", "note", "contact", "movement"].map(k => ({ kind: k, uses: "text", words: "add-" + k }))) : "[]"
         }
         function textTies(addresses) {
