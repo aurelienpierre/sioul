@@ -703,7 +703,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let mut view = NowView { weather, ..NowView::default() };
     // Not negotiable and kept today (`Plan::firm`): first, in order, whatever the weather and the hour.
     let firm_today = |t: &Task| cx.plan.firm.get(&t.uid).is_some_and(|f| f.date == cx.today);
-    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t) || (firm_today(t) && cx.filter.wants_at_any_hour(t))).collect();
+    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t) || (firm_today(*t) && cx.filter.wants_at_any_hour(t))).collect();
     // What was put off takes its stream with it for the day: what comes next is not tied to it.
     let aside_streams: std::collections::BTreeSet<usize> = aside.iter().filter_map(|u| cx.plan.streams.get(u)).copied().collect();
     let untied = |t: &&Task| cx.plan.streams.get(&t.uid).is_none_or(|s| !aside_streams.contains(s));
