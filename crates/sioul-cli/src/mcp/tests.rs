@@ -1083,12 +1083,17 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
 
 /// A budget's mail rules still in the budgets' file, through MCP (phase 10,
 /// the fold's Undo): list_rules gives them apart from the rules, with
-/// `stays`, one whose budget is kept from agents left out; edit_rule's
-/// set_stays lets them go or keeps them in the file, each said in the
-/// window with Undo (the budgets' file as it was); a budget kept from
-/// agents answers as one with none. The tables are made and taken back
-/// under the file's lock, as the window does, and the test holds the shared
-/// home's lock (`home_lock`) before the rules' (`rules_lock`).
+/// `stays` and `automatic`, one whose budget is kept from agents left out;
+/// edit_rule's set_stays lets them go or keeps them in the file, a whole
+/// budget's or one table by its id, each said in the window with an Undo
+/// that puts the file back; a budget kept from agents answers as one with
+/// none, a table of it as a rule that does not exist. A budget tied to a
+/// closed project by its own links alone is kept from agents by every tool
+/// alike: `budgets`, its rules in the list and in the file, `set_stays`
+/// (review of rules-leftovers, 1, 7 and 8). Its budgets' file is a store of
+/// its own, so that no other test writes it between a change and its Undo;
+/// it holds the shared home's lock (`home_lock`) before the rules'
+/// (`rules_lock`), whose list it writes.
 #[test]
 fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
     // The shared home first (its budgets' file and what reaches agents), then the rules' file.
@@ -1096,23 +1101,42 @@ fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
     use sioul_core::budget;
     let _rules = rules_lock();
     let home = home();
-    let mut server = server();
-    let path = home.root.join("store").join(budget::LEDGER);
-    let _ = std::fs::remove_file(sioul_core::wiring::store::path());
-    let table = |id: &str, budget: &str, domain: &str| (format!("budget/mail-rule/{id}"), format!("[[mail_rule]]\nid = '{id}'\nbudget = '{budget}'\ndirection = 'debit'\nfrom_domains = ['{domain}']\n"));
-    budget::give_back_mail_rules(&path, &[table("mcp-open", "home", "mobile-bills.example"), table("mcp-closed", "zeugma", "zeugma-bills.example")]).unwrap();
+    // A store of its own: its budgets' file is written by this test alone; its projects are the home's.
+    let store = home.root.join("store-budget-mail");
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::copy(home.root.join("store").join("sioul-cases.toml"), store.join("sioul-cases.toml")).unwrap();
+    let path = store.join(budget::LEDGER);
+    // "zeugma" gets the closed project "taxes"'s invoices; "mcp-care" is tied to "taxes" by its own links alone.
+    std::fs::write(&path, "[[budget]]\nid = 'home'\ntitle = 'Home'\nperiod = 'month'\n\n[[budget]]\nid = 'zeugma'\ntitle = 'Zeugma income'\nperiod = 'month'\n\n[[budget]]\nid = 'mcp-care'\ntitle = 'Mcp care'\nperiod = 'month'\nlinks = ['sioul:project/taxes']\n").unwrap();
+    let config = home.root.join("config/sioul/config-budget-mail.toml");
+    write_config_with(&config, &std::fs::read_to_string(&home.config).unwrap(), "case_store", &format!("\"{}\"", store.display().to_string().replace('\\', "\\\\")));
+    let mut server = Server::new(&config, "en");
+    let rules_path = sioul_core::wiring::store::path();
+    let _ = std::fs::remove_file(&rules_path);
+    let taken = |at: usize, id: &str, budget: &str, domain: &str| budget::TakenMailRule { at, origin: format!("budget/mail-rule/{id}"), id: id.into(), text: format!("[[mail_rule]]\nid = '{id}'\nbudget = '{budget}'\ndirection = 'debit'\nfrom_domains = ['{domain}']\nautomatic = true\n") };
+    budget::give_back_mail_rules(&path, &[taken(999, "mcp-open", "home", "mobile-bills.example"), taken(999, "mcp-closed", "zeugma", "zeugma-bills.example"), taken(999, "mcp-care", "mcp-care", "care-bills.example")]).unwrap();
+    // The same budget named by a rule of the list: kept as well (the gap the review found on main).
+    let care_rule = super::write::one_rule_shape(&json!({"on": true, "when": {"type": "message", "event": "arrives", "if": [{"field": "sender-domain", "test": "is", "value": ["care-rule.example"]}]}, "then": {"type": "movement", "action": "plan", "with": {"budget": "mcp-care", "direction": "debit", "amount": {"from": "amount"}, "propose": true}}})).unwrap();
+    let care_rule = sioul_core::wiring::store::Rules::change(&rules_path, |rules| rules.put(care_rule, 0)).unwrap().unwrap();
+    let budgets = call(&mut server, "budgets", json!({}));
+    assert!(!budgets.to_string().contains("Mcp care") && !budgets.to_string().contains("mcp-care"), "budgets keeps it: {budgets}");
     let listed = call(&mut server, "list_rules", json!({}));
     assert_eq!(listed["isError"], false, "{listed}");
-    let in_file: Vec<(String, bool, String)> = listed["structuredContent"]["in_budgets_file"].as_array().unwrap().iter().map(|r| (r["id"].as_str().unwrap().to_string(), r["stays"].as_bool().unwrap(), r["budget"].as_str().unwrap().to_string())).collect();
-    assert_eq!(in_file, [("read:budget/mail-rule/mcp-open".to_string(), true, "home".to_string())]);
-    assert!(!listed.to_string().contains("zeugma-bills") && !listed.to_string().contains("mcp-closed"), "a budget kept from agents: {listed}");
+    let in_file: Vec<(String, bool, bool, String)> = listed["structuredContent"]["in_budgets_file"].as_array().unwrap().iter().map(|r| (r["id"].as_str().unwrap().to_string(), r["stays"].as_bool().unwrap(), r["automatic"].as_bool().unwrap(), r["budget"].as_str().unwrap().to_string())).collect();
+    assert_eq!(in_file, [("read:budget/mail-rule/mcp-open".to_string(), true, true, "home".to_string())]);
+    for hidden in ["zeugma-bills", "mcp-closed", "care-bills", "mcp-care", "Mcp care", care_rule.as_str()] {
+        assert!(!listed.to_string().contains(hidden), "{hidden}: kept from agents: {listed}");
+    }
     assert!(text(&listed).contains("kept in the budgets' file"), "{listed}");
     let one = call(&mut server, "list_rules", json!({"id": "read:budget/mail-rule/mcp-open"}));
     assert_eq!(one["isError"], false, "asked by its id: {one}");
-    let closed_one = call(&mut server, "list_rules", json!({"id": "read:budget/mail-rule/mcp-closed"}));
-    assert_eq!(closed_one["isError"], true, "{closed_one}");
-    // Let go: the mark taken off, said with Undo; the line it proposes unchanged.
+    for kept in ["read:budget/mail-rule/mcp-closed", "read:budget/mail-rule/mcp-care", care_rule.as_str()] {
+        let asked = call(&mut server, "list_rules", json!({"id": kept}));
+        assert_eq!(asked["isError"], true, "{kept}: {asked}");
+    }
+    // Let go, the whole budget's: the mark taken off, said with an Undo that puts the file back.
     let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let before = std::fs::read_to_string(&path).unwrap();
     let let_go = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": "home", "stays": false}));
     assert_eq!(let_go["isError"], false, "{let_go}");
     assert_eq!(let_go["structuredContent"]["changed"], 1);
@@ -1120,30 +1144,38 @@ fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
     assert!(!mail_rule("mcp-open").stays && mail_rule("mcp-open").route.from_domains == ["mobile-bills.example"]);
     let (said, _) = sioul_core::agentwrites::since(journal);
     let said = said.into_iter().find(|s| s.line.starts_with("An AI agent let the mail rules")).expect("said in the window");
-    assert!(said.files[0].path.ends_with(budget::LEDGER), "Undo puts the budgets' file back: {:?}", said.files[0].path);
-    assert_eq!(call(&mut server, "list_rules", json!({}))["structuredContent"]["in_budgets_file"][0]["stays"], false);
-    // Kept again; asked twice, nothing more to change.
-    let kept = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": "home", "stays": true}));
+    assert!(said.files[0].path.ends_with(budget::LEDGER), "{:?}", said.files[0].path);
+    assert!(said.put_back(), "the window's Undo goes through");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the budgets' file as it was");
+    assert!(mail_rule("mcp-open").stays);
+    // One table by its id, either way; asked again, nothing more to change.
+    let one_go = call(&mut server, "edit_rule", json!({"action": "set_stays", "id": "read:budget/mail-rule/mcp-open", "stays": false}));
+    assert_eq!(one_go["structuredContent"]["changed"], 1, "{one_go}");
+    assert!(!mail_rule("mcp-open").stays);
+    let kept = call(&mut server, "edit_rule", json!({"action": "set_stays", "id": "budget/mail-rule/mcp-open", "stays": true}));
     assert_eq!(kept["structuredContent"]["changed"], 1, "{kept}");
     assert!(mail_rule("mcp-open").stays);
     let again = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": "home", "stays": true}));
     assert_eq!((again["isError"].as_bool(), again["structuredContent"]["changed"].as_u64()), (Some(false), Some(0)), "{again}");
-    // Kept from agents, or none: answered alike, nothing changed.
-    let closed = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": "zeugma", "stays": false}));
+    // Kept from agents, or none: answered alike, nothing changed; a budget kept by its links alone too.
     let none = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": "no-such-budget", "stays": false}));
-    assert_eq!(closed["isError"], true, "{closed}");
-    assert_eq!(text(&closed).replace("zeugma", "ID"), text(&none).replace("no-such-budget", "ID"));
-    assert!(mail_rule("mcp-closed").stays, "left as it was");
-    let unsaid = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": "home"}));
-    assert_eq!(unsaid["isError"], true, "{unsaid}");
-    // The tables taken back out of the shared file.
-    for budget in ["home", "zeugma"] {
-        budget::let_mail_rules_fold(&path, budget).unwrap();
+    for closed in ["zeugma", "mcp-care"] {
+        let refused = call(&mut server, "edit_rule", json!({"action": "set_stays", "budget": closed, "stays": false}));
+        assert_eq!(refused["isError"], true, "{refused}");
+        assert_eq!(text(&refused).replace(closed, "ID"), text(&none).replace("no-such-budget", "ID"));
     }
-    let ids: std::collections::BTreeSet<String> = sioul_core::wiring::migrate::mail_rules_placed(&budget::Ledger::load_file(&path).unwrap()).into_iter().filter(|(_, r)| r.origin.contains("/mcp-")).map(|(_, r)| r.id).collect();
-    assert_eq!(ids.len(), 2);
-    budget::take_mail_rules(&path, &ids).unwrap();
-    assert!(!std::fs::read_to_string(&path).unwrap().contains("mcp-"));
+    let no_table = call(&mut server, "edit_rule", json!({"action": "set_stays", "id": "read:budget/mail-rule/no-such", "stays": false}));
+    let care_table = call(&mut server, "edit_rule", json!({"action": "set_stays", "id": "read:budget/mail-rule/mcp-care", "stays": false}));
+    assert_eq!(care_table["isError"], true, "{care_table}");
+    assert_eq!(text(&care_table).replace("mcp-care", "ID"), text(&no_table).replace("no-such", "ID"));
+    assert!(mail_rule("mcp-closed").stays && mail_rule("mcp-care").stays, "left as they were");
+    for unsaid in [json!({"action": "set_stays", "budget": "home"}), json!({"action": "set_stays", "stays": true}), json!({"action": "set_stays", "budget": "home", "id": "read:budget/mail-rule/mcp-open", "stays": true})] {
+        let refused = call(&mut server, "edit_rule", unsaid);
+        assert_eq!(refused["isError"], true, "{refused}");
+    }
+    let _ = std::fs::remove_dir_all(&store);
+    let _ = std::fs::remove_file(&config);
+    let _ = std::fs::remove_file(&rules_path);
 }
 
 #[test]
