@@ -481,13 +481,14 @@ pub fn busy_for_timer(tasks: &[crate::tasks::Task], uid: &str) -> bool {
 /// The open tasks that give time when busy, by UID, each with the date asked
 /// it is laid before: those marked busy themselves, and the open steps of a
 /// task marked busy (review B10), a step without a date of its own taking its
-/// busy bigger task's. Done, dropped and someone else's tasks give nothing.
+/// busy bigger task's. Done, dropped and someone else's tasks give nothing:
+/// a child's held by another, one assigned to others alone (`Task::for_others`).
 pub fn busy_tasks(tasks: &[crate::tasks::Task]) -> BTreeMap<String, String> {
     let by_uid: BTreeMap<&str, &crate::tasks::Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     let parent = parents(tasks);
     tasks
         .iter()
-        .filter(|t| t.status.is_open() && !t.elsewhere)
+        .filter(|t| t.status.is_open() && !t.elsewhere && !t.for_others)
         .filter_map(|t| holder_in(&by_uid, &parent, &t.uid).map(|holder| (t.uid.clone(), if t.due.is_empty() { holder.due.clone() } else { t.due.clone() })))
         .collect()
 }
@@ -1447,7 +1448,9 @@ mod tests {
         let not_busy = crate::tasks::Task { busy: false, start: "2026-11-20T15:00".into(), ..task("not-busy") };
         let done = crate::tasks::Task { status: crate::tasks::Status::Completed, start: "2026-11-20T16:00".into(), ..task("done") };
         let elsewhere = crate::tasks::Task { elsewhere: true, start: "2026-11-20T17:00".into(), ..task("elsewhere") };
-        let tasks = vec![blocked, timed, defaulted, dated, fluid, not_busy, done, elsewhere];
+        // Assigned to others alone: their time, never yours (14 December 2026).
+        let given = crate::tasks::Task { for_others: true, start: "2026-11-20T18:00".into(), due: "2026-11-26".into(), ..task("given") };
+        let tasks = vec![blocked, timed, defaulted, dated, fluid, not_busy, done, elsewhere, given];
         let block = Occurrence { task: "blocked".into(), ..event("me/planned-tasks", "b1", 50_000, 53_600, "Blocked") };
         let not_busy_block = Occurrence { task: "not-busy".into(), ..event("me/planned-tasks", "b2", 60_000, 63_600, "Not busy") };
         let planned: Planned = [("dated".to_string(), vec![(70_000, 73_600)]), ("fluid".to_string(), vec![(80_000, 83_600)])].into();

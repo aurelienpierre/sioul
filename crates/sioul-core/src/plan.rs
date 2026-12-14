@@ -593,6 +593,9 @@ pub struct Planned {
     /// synced yet), or is a step of such a task: it waits for a date,
     /// offered nowhere, laid nowhere (`pairs`).
     pub parked: bool,
+    /// Assigned to others alone (`Task::for_others`): never laid, offered
+    /// nor counted for you; open, what waits for it waits still.
+    pub others: bool,
 }
 
 /// Whether a task's own tags make it optional (`words.tasks.optional`, the
@@ -671,7 +674,8 @@ fn moment_of(today: Date, zone: &TimeZone) -> i64 {
 /// The time budget until `date`: the tasks asked by then (optional ones aside),
 /// with what they wait for and their steps, against each day's room until then.
 pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, date: Date) -> Cushion {
-    let open = |uid: &str| plan.items.get(uid).filter(|p| p.column != Column::Done && !p.optional);
+    // Yours alone: a task of others' takes none of your room (`Planned::others`).
+    let open = |uid: &str| plan.items.get(uid).filter(|p| p.column != Column::Done && !p.optional && !p.others);
     let zone = crate::zone::current();
     let moment = moment_of(today, &zone);
     let mut wanted: Vec<String> = tasks.iter().filter(|t| t.due_date().is_some_and(|d| d <= date) && !t.tie_passed(moment, &zone) && open(&t.uid).is_some()).map(|t| t.uid.clone()).collect();
@@ -879,8 +883,12 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let graph = Graph::new(&tasks, &index);
     // A child's task someone else takes, or nobody yet, is not yours to plan (`holders::mark_tasks`).
     // Nor a task of a list you keep out of your plan (review R7): it keeps its column, for the Tasks page.
-    let open: Vec<bool> = tasks.iter().map(|t| t.status.is_open() && !t.elsewhere && !settings.out_of_plan.contains(&t.list_id)).collect();
-    let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c]).count()).collect();
+    // Nor a task assigned to others alone (`tasks::mark_given`): theirs, open, it is never laid nor
+    // proposed, yet what waits for it still waits, and a bigger task of yours waits for its steps of theirs.
+    let kept = |t: &Task| t.status.is_open() && !t.elsewhere && !settings.out_of_plan.contains(&t.list_id);
+    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.for_others).collect();
+    let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.for_others).collect();
+    let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
     let optional: Vec<bool> = (0..n).map(|i| is_optional(tasks[i]) || graph.ancestors(i).iter().any(|&a| is_optional(tasks[a]))).collect();
     // The appointment each task prepares, when the plan knows the events (`pairs`): here, with its
     // day (none when its start cannot be read), or None when it is not here or was cancelled; a
@@ -896,6 +904,19 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let appointment: Vec<Option<Option<Option<Date>>>> = (0..n).map(|i| std::iter::once(i).chain(graph.ancestors(i)).find_map(appointment_of)).collect();
     let parked: Vec<bool> = appointment.iter().map(|a| matches!(a, Some(None))).collect();
     let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    // Held by others: it waits for an open task of theirs, or for one of yours held so, further up
+    // the chain. Nobody here knows when they finish: it is laid nowhere until then.
+    let mut held_by_others: Vec<bool> = (0..n).map(|i| open[i] && preds[i].iter().any(|&(p, _)| theirs[p])).collect();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if open[i] && !held_by_others[i] && preds[i].iter().any(|&(p, _)| open[p] && held_by_others[p]) {
+                held_by_others[i] = true;
+                changed = true;
+            }
+        }
+    }
 
     // The order's ties, among open tasks: what each waits for, and a step before its bigger task.
     let mut order_edges: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -1012,10 +1033,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     }
 
     // How many open tasks wait for each, further down too.
+    // A task of others counts what of yours waits for it, to say so on its card.
     let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in (0..n).filter(|&i| open[i]) {
         for &(p, _) in &preds[i] {
-            if open[p] {
+            if open[p] || theirs[p] {
                 dependents[p].push(i);
             }
         }
@@ -1033,7 +1055,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         })
         .collect();
 
-    let waits_for: Vec<Vec<usize>> = (0..n).map(|i| preds[i].iter().map(|&(p, _)| p).filter(|&p| open[p]).collect()).collect();
+    let waits_for: Vec<Vec<usize>> = (0..n).map(|i| preds[i].iter().map(|&(p, _)| p).filter(|&p| open[p] || theirs[p]).collect()).collect();
     // How heavy each task is planned: its ratings (said after it, else forecast), else its word.
     let capacity = &settings.capacity;
     let rates: Vec<crate::capacity::Rates> = tasks.iter().map(|t| capacity.rates_of(t)).collect();
@@ -1209,7 +1231,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 earliest = earliest.max(add_days(day, 1));
                 rest = Some(left);
             }
-            if (optional[i] && tasks[i].status != Status::InProcess) || parked[i] {
+            if (optional[i] && tasks[i].status != Status::InProcess) || parked[i] || held_by_others[i] {
                 continue;
             }
             if open_steps[i] > 0 {
@@ -1447,6 +1469,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 // Laid on the same day, whole: else the run is cut there.
                 run_next: joins[i].is_some_and(|j| start[i].is_some() && start[i] == finish[i] && start[j] == start[i]),
                 parked: parked[i],
+                others: tasks[i].for_others,
             },
         );
     }
@@ -1738,6 +1761,57 @@ mod tests {
         let position = |u: &str| plan.order.iter().position(|o| o == u).unwrap();
         assert!(position("papers") < position("step-one") && position("step-two") < position("big") && position("big") < position("then"), "{:?}", plan.order);
         assert_eq!(plan.items["big"].start, plan.items["step-one"].start);
+    }
+
+    /// Regression (14 December 2026): tasks of a shared list assigned to the
+    /// other person alone were laid in the owner's day. Theirs now: never
+    /// ready, laid on no day, in no cushion. What of yours waits for one
+    /// waits still, laid nowhere until it is done, and what waits for that
+    /// too; a bigger task of yours waits for its step of theirs; your step of
+    /// their bigger task is planned as any.
+    #[test]
+    fn a_task_assigned_to_others_alone_is_never_planned() {
+        let theirs = |t: Task| Task { for_others: true, ..t };
+        let step = |mut t: Task, of: &str| {
+            t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 });
+            t
+        };
+        let tasks = vec![
+            theirs(Task { due: "2026-10-05".into(), ..task("publish", 30) }),
+            Task { due: "2026-10-05".into(), ..task("mine", 30) },
+            waits(task("after-theirs", 20), "publish"),
+            waits(task("after-that", 20), "after-theirs"),
+            theirs(task("their-big", 0)),
+            step(task("my-step", 15), "their-big"),
+            task("my-big", 0),
+            step(theirs(task("their-step", 15)), "my-big"),
+        ];
+        let settings = Settings::flat([240; 7]);
+        let planned = plan(&tasks, today(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let laid: BTreeSet<String> = planned.days.values().flatten().map(|(uid, _)| uid.clone()).collect();
+        for uid in ["publish", "their-big", "their-step", "after-theirs", "after-that", "my-big"] {
+            assert!(!laid.contains(uid) && !planned.ready.iter().any(|r| r == uid), "{uid}: laid {laid:?}, ready {:?}", planned.ready);
+        }
+        for uid in ["publish", "their-big", "their-step"] {
+            assert!(planned.items[uid].others && !planned.order.iter().any(|o| o == uid), "{uid}: in no order of yours");
+        }
+        assert!(laid.contains("mine") && laid.contains("my-step"), "{laid:?}");
+        assert!(planned.ready.iter().any(|r| r == "mine") && planned.ready.iter().any(|r| r == "my-step"), "{:?}", planned.ready);
+        assert!(!planned.items["my-step"].others && !planned.items["mine"].others);
+        // What waits for theirs waits, said; theirs says what it frees.
+        assert_eq!((planned.items["after-theirs"].column, planned.items["after-theirs"].waits_for.clone()), (Column::Waiting, vec!["publish".to_string()]));
+        assert_eq!(planned.items["publish"].unblocks, 2);
+        assert_eq!(planned.items["my-big"].open_steps, 1, "your bigger task waits for its step of theirs");
+        // Their date asks nothing of your room.
+        let room = cushion(&tasks, &planned, &settings, today(), day("2026-10-05"));
+        assert_eq!(room.need, planned.items["mine"].laid, "{room:?}");
+        // Done, theirs frees what waits: laid then; their step done, your bigger task's own tick is.
+        let mut done = tasks.clone();
+        done[0].status = Status::Completed;
+        done[7].status = Status::Completed;
+        let replanned = plan(&done, today(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let laid: BTreeSet<String> = replanned.days.values().flatten().map(|(uid, _)| uid.clone()).collect();
+        assert!(laid.contains("after-theirs") && laid.contains("after-that") && laid.contains("my-big"), "{laid:?}");
     }
     /// A step of "doctor", at its place in the sequence, without an estimate.
     fn step_of(uid: &str, place: i64) -> Task {
