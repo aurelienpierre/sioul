@@ -105,6 +105,13 @@ impl Filter {
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
     }
 
+    /// As `wants`, whatever the hour: the person's own choices on the page and
+    /// the lists turned off, not quiet time. What cannot wait today shows
+    /// on Now so, before work's hours too (docs/tasks.md, "Not negotiable").
+    pub fn wants_at_any_hour(&self, task: &Task) -> bool {
+        Filter { quiet: None, ..self.clone() }.wants(task)
+    }
+
     /// The line a task made on the page says while the hours would hide it; "" otherwise.
     pub fn comes_back(&self, task: &Task) -> String {
         let hidden = self.quiet.as_ref().is_some_and(|quiet| !quiet.keeps(task));
@@ -335,7 +342,7 @@ fn firm_hour(cx: &Context, task: &Task) -> String {
 /// when it took room that other steps had, that the plan moved them to later
 /// days. Never a count, never "late". Empty when nothing today is not negotiable.
 fn firm_note(cx: &Context) -> String {
-    let today: Vec<&Task> = cx.plan.firm.iter().filter(|(_, f)| f.date == cx.today).filter_map(|(uid, _)| cx.task(uid)).filter(|t| t.status.is_open() && cx.filter.wants(t)).collect();
+    let today: Vec<&Task> = cx.plan.firm.iter().filter(|(_, f)| f.date == cx.today).filter_map(|(uid, _)| cx.task(uid)).filter(|t| t.status.is_open() && cx.filter.wants_at_any_hour(t)).collect();
     if today.is_empty() {
         return String::new();
     }
@@ -694,7 +701,9 @@ fn step_reason(cx: &Context, step: &Task, stamp: i64, zone: &TimeZone) -> Vec<St
 
 pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<String>) -> NowView {
     let mut view = NowView { weather, ..NowView::default() };
-    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t)).collect();
+    // Not negotiable and kept today (`Plan::firm`): first, in order, whatever the weather and the hour.
+    let firm_today = |t: &Task| cx.plan.firm.get(&t.uid).is_some_and(|f| f.date == cx.today);
+    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t) || (firm_today(t) && cx.filter.wants_at_any_hour(t))).collect();
     // What was put off takes its stream with it for the day: what comes next is not tied to it.
     let aside_streams: std::collections::BTreeSet<usize> = aside.iter().filter_map(|u| cx.plan.streams.get(u)).copied().collect();
     let untied = |t: &&Task| cx.plan.streams.get(&t.uid).is_none_or(|s| !aside_streams.contains(s));
@@ -723,8 +732,6 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
     let (later, sooner): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.pins.get(&t.uid).map_or_else(|| t.at_on(cx.today, &zone), |pin| Some(pin.start)).is_some_and(|at| at > stamp + 15 * 60));
     let free: Vec<&Task> = sooner.into_iter().chain(later).collect();
-    // Not negotiable and kept today (`Plan::firm`): first, in order, whatever the weather.
-    let firm_today = |t: &Task| cx.plan.firm.get(&t.uid).is_some_and(|f| f.date == cx.today);
     // Fog: only small steps; if none is small, the smallest; what cannot wait, all the same.
     let candidates: Vec<&Task> = if weather == Weather::Fog {
         let held: Vec<&Task> = free.iter().copied().filter(|t| firm_today(*t)).collect();
@@ -1860,6 +1867,18 @@ mod tests {
         let view = now(&cx, Weather::Fog, &BTreeSet::new());
         assert_eq!(view.why.first().map(String::as_str), Some("Elle ne peut pas attendre\u{202f}: avant 08:10."));
         assert!(view.firm_note.starts_with("Avant 08:10, ce qui ne peut pas attendre passe en premier."), "{}", view.firm_note);
+        // Before work's hours (leisure: the calm view keeps no work), what cannot wait shows all the same.
+        let work: Vec<Task> = tasks.iter().cloned().map(|t| Task { categories: vec!["work".into()], ..t }).collect();
+        let plan = crate::plan::plan(&work, today, &fog, &BTreeMap::new(), &BTreeSet::new());
+        let week = crate::areas::Week { work_hours: true, admin_hours: true, ..crate::areas::Week::default() };
+        let areas = crate::areas::TaskAreas { work_categories: vec!["work".into()], ..crate::areas::TaskAreas::usual() };
+        let quiet = Filter { quiet: Some(crate::quiet::QuietTasks { time: crate::areas::Time::Leisure, week, areas, no_movement: false, here: crate::areas::Here::default() }), ..Filter::default() };
+        assert!(!quiet.wants(&work[1]) && quiet.wants_at_any_hour(&work[1]), "a work step waits for its hours");
+        let cx = Context { filter: &quiet, tasks: &work, plan: &plan, tr: &tr, ..cx };
+        let view = now(&cx, Weather::Clear, &BTreeSet::new());
+        assert_eq!(view.now.as_ref().map(|c| c.title.as_str()), Some("Dress the children"));
+        assert!(view.firm_note.starts_with("Before 08:10"), "{}", view.firm_note);
+        let cx = Context { filter: &everything, ..cx };
         // The mark off: no line, and fog shows its small step.
         let loose: Vec<Task> = tasks.iter().cloned().map(|t| Task { non_negotiable: false, ..t }).collect();
         let plan = crate::plan::plan(&loose, today, &fog, &BTreeMap::new(), &BTreeSet::new());

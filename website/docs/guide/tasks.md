@@ -420,7 +420,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 - A list of things to do before leaving is a task with steps: the switch on the task holds every step, in their order.
 - The plan keeps it on that day whatever the day holds: a full day, a hazy or foggy one, more heavy steps than the day takes, a day off. Its time is taken from that day, so the rest of the day gets lighter, and other steps go to later days when they must. Now says it once: "Before 08:10, what cannot wait comes first. To make room, the plan moved some of today's other steps to later days."
 - The day lays its steps one after the other, the last ending at its hour, even before your hours begin. When something is in the way, a meal or an event, they go one after the other in the free time before it. Nothing of it is left out.
-- On Now, its steps come first, in order, in fog too, with the reason "It cannot wait: before 08:10." **Not now** still sets it aside when you choose.
+- On Now, its steps come first, in order, in fog too and before your hours begin, with the reason "It cannot wait: before 08:10." **Not now** still sets it aside when you choose.
 - Before an appointment: a task tied to an event ([A task before an event](#a-task-before-an-event)) and marked so ends when you leave, its rides and walks counted.
 - Once its hour has passed, the switch holds nothing more: the task, if it is not done, is an ordinary task again. Nothing marks it, nothing counts it.
 - A list on Google Tasks keeps no such mark, so the switch is greyed there.

@@ -1431,8 +1431,8 @@ msgstr "La journée dispose ses étapes l’une après l’autre, la dernière f
 
 #. item
 #: docs/guide/tasks.md:423
-msgid "On Now, its steps come first, in order, in fog too, with the reason \"It cannot wait: before 08:10.\" **Not now** still sets it aside when you choose."
-msgstr "Sur Maintenant, ses étapes viennent en premier, dans l’ordre, par brouillard aussi, avec la raison « Elle ne peut pas attendre : avant 08:10. » **Pas maintenant** la met toujours de côté quand vous le choisissez."
+msgid "On Now, its steps come first, in order, in fog too and before your hours begin, with the reason \"It cannot wait: before 08:10.\" **Not now** still sets it aside when you choose."
+msgstr "Sur Maintenant, ses étapes viennent en premier, dans l’ordre, par brouillard aussi et avant que vos heures commencent, avec la raison « Elle ne peut pas attendre : avant 08:10. » **Pas maintenant** la met toujours de côté quand vous le choisissez."
 
 #. item
 #: docs/guide/tasks.md:424
