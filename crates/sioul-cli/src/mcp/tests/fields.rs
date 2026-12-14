@@ -558,6 +558,8 @@ fn lines_but(text: &str, names: &[&str]) -> Vec<String> {
 /// leaves every other line as the server wrote it.
 #[test]
 fn every_field_of_a_contact_is_read_and_written_through_mcp() {
+    // Undo walks every list a change touched: one change at a time with those that write tasks.
+    let _tasks = super::tasks_lock();
     home();
     let mut server = server();
     let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
@@ -733,6 +735,8 @@ fn person_record(answer: &Value) -> Map<String, Value> {
 fn every_field_of_a_person_is_read_and_written_through_mcp() {
     use sioul_core::persons::{self, Persons, Person, Place, Reach};
     use std::collections::BTreeMap;
+    // The task lists' lock first, then the household's, always in this order.
+    let _tasks = super::tasks_lock();
     let _persons = persons_lock();
     home();
     let mut server = server();
@@ -853,6 +857,8 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
 fn a_person_renamed_renames_the_texts_that_named_them() {
     use sioul_core::papers::{Paper, Wallet};
     use sioul_core::persons::{self, Person, Persons};
+    // The task lists' lock first, then the household's, always in this order.
+    let _tasks = super::tasks_lock();
     let _persons = persons_lock();
     let home = home();
     // A notes folder of its own: its wallet apart from the other tests'.
