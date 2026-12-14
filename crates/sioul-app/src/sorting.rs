@@ -35,11 +35,26 @@ pub(crate) struct Here {
     fetched: BTreeMap<String, bool>,
     /// What it fetched of accounts another device sorted.
     left: Left,
+    /// Who sorted each account at this process's last decision: the other
+    /// device's name, "" for this one; its change said in the log (`said`).
+    sorted_by: BTreeMap<String, String>,
 }
 
 impl Here {
     pub(crate) const fn new() -> Here {
-        Here { fetched: BTreeMap::new(), left: Left::new() }
+        Here { fetched: BTreeMap::new(), left: Left::new(), sorted_by: BTreeMap::new() }
+    }
+
+    /// Who sorts `account` now (`who`: another device's name, "" for this
+    /// one): the log's line when it changed since this process last decided,
+    /// for a person checking a phone (docs/android.md, "Checking the sorting
+    /// on a phone"); none when it is as it was.
+    fn said(&mut self, account: &str, who: &str) -> Option<String> {
+        if self.sorted_by.get(account).is_some_and(|was| was == who) {
+            return None;
+        }
+        self.sorted_by.insert(account.to_string(), who.to_string());
+        Some(if who.is_empty() { format!("{account}: sorted on this device") } else { format!("{account}: sorted by {who}") })
     }
 }
 
@@ -85,10 +100,12 @@ pub(crate) fn close() {
 /// keeps each message to one device.
 fn sorts(here: &Mutex<Here>, config: &Config, account: &str, active: i64) -> bool {
     let renewing = renewing(here, config, active);
-    match crate::share::sorting_claims(&renewing) {
-        Some((own, claims)) => sioul_sync::sorting::sorts_here(&claims, account, &own, renewing.now),
-        None => true,
+    let elsewhere = crate::share::sorting_claims(&renewing).and_then(|(own, claims)| sioul_sync::sorting::sorter(&claims, account, renewing.now).filter(|c| c.computer != own).map(|c| c.name.clone()));
+    let who = elsewhere.clone().unwrap_or_default();
+    if let Some(line) = here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).said(account, &who) {
+        eprintln!("sioul: sorting: {line}");
     }
+    elsewhere.is_none()
 }
 
 /// What the sorting did after a fetch.
@@ -149,6 +166,18 @@ mod tests {
         let sorted = with_left(left, &new, |f| *f != file("b"));
         assert_eq!(sorted, vec![file("a"), file("c"), file("d")]);
         assert_eq!(with_left(Vec::new(), &new, |_| true), new, "nothing left: the arrivals alone");
+    }
+
+    /// Who sorts an account is said in the log when it changes, once: a
+    /// person checking a phone reads the hand-over there.
+    #[test]
+    fn who_sorts_is_said_when_it_changes() {
+        let mut here = Here::new();
+        assert_eq!(here.said("home", "").as_deref(), Some("home: sorted on this device"));
+        assert_eq!(here.said("home", ""), None, "as it was");
+        assert_eq!(here.said("home", "Phone").as_deref(), Some("home: sorted by Phone"));
+        assert_eq!(here.said("work", "Phone").as_deref(), Some("work: sorted by Phone"), "each account its own");
+        assert_eq!(here.said("home", "").as_deref(), Some("home: sorted on this device"), "taken over");
     }
 
     /// A phone claims as a phone only while its background steps run; a
