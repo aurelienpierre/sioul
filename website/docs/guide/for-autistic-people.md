@@ -4,7 +4,7 @@ description: Sioul for autistic people - fewer decisions and less on screen; the
 
 # Sioul for autistic people {#for-autistic-people}
 
-"I can do my admin when it comes the same way each time, says what it wants, and nothing jumps at me."
+"I can do my admin when it comes the same way each time and says what it wants, and when nothing jumps at me."
 
 Sioul keeps your admin in a few places that keep their shape, shows the least it can, and does the repeated parts by itself, the way you said once. What happens by itself is a rule, written in one sentence, which you read before it acts. An AI agent can write those rules from your own words, but only you turn one on. This page strings the places that do it into one setup and one day; each step ends with the page that says the rest.
 
