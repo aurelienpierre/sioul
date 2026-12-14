@@ -14183,8 +14183,8 @@ letter-editor-default = Comme sur la page Lettres
 letter-editor-size = Taille du texte, en points
 letter-editor-body = Texte
 letter-editor-body-hint = Le texte de la lettre. *Italique*, **gras**, listes avec « - ».
-letter-editor-attachments = Pièces jointes
-letter-editor-attachments-none = Aucune pièce jointe pour l’instant. Les pages PDF et les images s’impriment après la lettre, dans cet ordre.
+letter-editor-attachments = Fichiers joints
+letter-editor-attachments-none = Aucun fichier joint pour l’instant. Les pages PDF et les images s’impriment après la lettre, dans cet ordre.
 letter-editor-attach = Joindre un fichier…
 letter-editor-attach-title = Joindre à la lettre
 letter-editor-attach-filter = PDF et images
@@ -14192,7 +14192,7 @@ letter-editor-attachment-pages = Pages…
 letter-editor-attachment-turn = Tourner
 letter-editor-attachment-turn-about = Tourne l’image d’un quart vers la droite.
 letter-editor-attachment-remove = Retirer
-letter-editor-attachment-remove-about = Retire la pièce jointe de la lettre ; le fichier d’origine reste où il est.
+letter-editor-attachment-remove-about = Retire ce fichier de la lettre ; l’original reste où il est.
 letter-attach-pages-count = { $n ->
         [one] Une page
        *[other] { $n } pages
@@ -14272,8 +14272,8 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
-letter-remark-attachment-missing = La pièce jointe { $file } n’est plus à côté de la lettre : joignez-la de nouveau.
-letter-remark-attachment-unread = La pièce jointe { $file } ne s’ouvre ni comme un PDF ni comme une image : elle est laissée de côté.
+letter-remark-attachment-missing = Le fichier joint { $file } n’est plus à côté de la lettre : joignez-le de nouveau.
+letter-remark-attachment-unread = Le fichier joint { $file } ne s’ouvre ni comme un PDF ni comme une image : il est laissé de côté.
 letter-remark-attachment-size = Dans { $file }, { $count ->
         [one] la page { $pages } est
        *[other] les pages { $pages } sont

@@ -97,9 +97,9 @@ In the letters' folder, the scans are kept as `received/`, `sent/` and `draft/`,
 
 1. In the Letters page's ⚙, **Where scans arrive**: the folder your scans come to. Unset, it is `inbox` in the letters' folder (above it, **The letters' folder**: `Documents/Letters` unless you choose another; `letters/inbox` in your notes folder until you move Sioul's lists, [Where Sioul keeps its lists](sharing.md#where-sioul-keeps-its-lists)). A phone's scanner app syncing into it works too. A folder you chose earlier in the Porch's settings stays the one used. Once Sioul's lists have moved, and unless you chose a folder yourself, scans that still arrive in the old `letters/inbox` of your notes folder are read too, as long as that folder is there. Choosing another letters' folder after the move copies its scans there, each checked, under the same rules as the papers' folder ([Where papers live](#where-papers-live)).
 2. Sioul reads scans with two programs of your system. Without them, the scans wait, unread, and the page says how to install them, under its bar and in its ⚙ ([Install](install.md#the-packages)).
-3. On the page's bar, **Add a scan…** copies a PDF or a picture into that folder; **Link scans…** links scans you keep elsewhere, where they are: they are read like the others and never copied, and if one is later moved or deleted, its card says so; **Open the folder** opens it (with no folder yet, **Choose the folder…** opens the ⚙ instead). The **New** menu's **A paper letter (scan)…** adds a scan from any page.
+3. **Add a letter…** asks first which one: **A letter I received** copies a PDF or a picture into that folder, and **A letter to write** opens the editor ([Writing a letter](#writing-a-letter)). The keyboard moves between the two answers and **Return** chooses one; a screen reader says each answer and what it does. On the page's bar, **Link scans…** links scans you keep elsewhere, where they are: they are read like the others and never copied, and if one is later moved or deleted, its card says so; **Open the folder** opens it (with no folder yet, **Choose the folder…** opens the ⚙ instead). The **New** menu's **A paper letter…** asks the same from any page.
 
-PDF, PNG, JPEG, TIFF and WebP files are read. A file still being written is read the next minute. Nothing leaves your device. Sioul on Android shows the letters a computer read, without adding or linking.
+PDF, PNG, JPEG, TIFF and WebP files are read. A file still being written is read the next minute. Nothing leaves your device. Sioul on Android shows the letters a computer read, without linking; there, **Add a letter…** offers to write one, and says that a letter received is added on a computer.
 
 ### The card {#the-card}
 
@@ -131,7 +131,7 @@ A date read wrong is put right from the letter's date in the Agenda: its card's 
 
 ### Writing a letter {#writing-a-letter}
 
-**Write a letter** on the Letters page opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
+**Add a letter…** on the Letters page, then **A letter to write**, opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
 
 1. **To**: type a few letters of a contact's name and pick it, or type the name and the address line by line. The address is copied into the letter as it prints; shorten a line there when it does not fit the window.
 2. **From**: your name and address as they print.
@@ -146,9 +146,26 @@ Under them, the text, in Markdown: *italics*, **bold**, lists with "- ". `{to.na
 
 A letter is two files side by side in the letters' folder, under **Drafts**, then **Sent**: its text (`.md`, which any text editor opens) and its PDF. A written letter's card has **Open the letter**. In the Letters page's ⚙, **Country format of written letters**, **Envelope of written letters** and **Under your address** set what a letter takes when it says nothing. On a phone, the page is not drawn inside Sioul: **Open the PDF** hands it to your PDF reader.
 
+### Attachments {#attachments}
+
+A letter often goes with papers: a form, a copy of an identity card, a certificate. **Attach a file…**, under the letter's text, adds PDFs and pictures (JPEG, PNG, WebP, GIF), several at once, on a phone too. They print after the letter, in the order you added them, and go wherever it goes: its page, its PDF, its print, **Mark as sent**, and your other devices.
+
+Sioul looks at each file first, then asks once, in one card:
+
+- **A PDF**: **All pages**, or **Only these pages**, such as `3-4` for the form at the end of a letter that has text first. Each page is checked against your letter's paper, A4 or US Letter. When some differ, the card says so ("Page 2 is US Letter; this letter is A4.") and offers to **Resize them to A4** (each page whole, in proportion, never cut), to **Make the whole letter US Letter** when they are all US Letter, or to **Keep them as they are**.
+- **Pictures**, such as scans of a card's two sides: **One per page**, or **On the fewest pages, to spare paper**. A picture that says its scanning resolution prints at its true size, so that a card scanned at 300 dpi prints at the card's size, and four of them share a page. A phone's photo has no true size: it takes half a page. Pictures are turned upright: always the way your phone held them, and a scan lying sideways or upside down when your computer's Tesseract can tell from its text. **Turn**, on each picture, turns it a quarter more.
+
+Each attachment then shows its name and a line saying what it is ("PDF, pages 3, 4 of 5, resized to A4"), with **Pages…** for a PDF, **Turn** for a picture, and **Remove**. Adding a file also adds its name to the letter's **Enclosures**, once, as a line you can change. **Remove** takes its copy away; the file you chose stays where it was.
+
+- A file is copied beside the letter and named after it: `2026-12-14 water-board.attached.form.pdf`. A sent letter keeps the attachments it left with. **Write again from this one** gives the new letter copies of its own.
+- A form you filled in another program prints its answers only once flattened: print it to a PDF first, then attach that PDF. Sioul says so when a PDF has filled fields or notes.
+- With PDF pages attached, the letter's PDF is an ordinary PDF rather than an archival one (PDF/A): Sioul cannot vouch for what another file holds. Pictures alone keep it archival.
+- TIFF pictures are not printed: save them as PDF or PNG.
+- An AI agent can attach files too, when you ask it ([AI agents](ai-agent.md)).
+
 ### Not there yet {#not-there-yet}
 
-Planned: your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
+Planned: an attachment chosen among your Papers from the editor (an agent can already), and its place in the list changed other than in the header as text; a form filled inside Sioul and attached flattened; a letter received added from a phone; your address taken from your profile; your signature's picture, and signing a letter's PDF with your OpenPGP key; your own envelopes, measured with a printed test sheet; a letter to several recipients, one copy each; checking that an address exists; an AI that reads a letter line by line; a check that a letter is genuine (the office's domain, its bank details); an address where a helper could send scans by mail; searching the text of every letter at once; reading scans on Android.
 
 ## Going further {#going-further}
 
@@ -180,9 +197,11 @@ Each relation gives you a different part. A child's papers are kept for the chil
 
 A letter you write lands in the window of an envelope you may not own yet, sent by a post that reads its last line by machine. So the address is placed by measure, inside the part of the window that always shows however the folded sheet slides, at least 2 mm from its edges, as La Poste asks; its size shrinks down to 9 points, and when it still does not fit, Sioul says which line and by how much rather than printing it where it may be cut. Nothing else is printed where the window may show. The French address keeps to La Poste's six lines of 38 characters, its last line in capitals without accents or punctuation (finding 94).
 
+A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 95).
+
 What leaves is a record. A sent letter keeps the address it left with and is never drawn again; a draft follows a change of your address until then. Sioul posts nothing itself: every service that prints and posts a letter for you receives the letter and its recipient's address, and asks for an account with it.
 
-More in [what the research says](../dev/research.md), findings 55 to 60 and 94.
+More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 95.
 
 ## Compared with other apps {#compared-with-other-apps}
 
