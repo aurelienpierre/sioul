@@ -14232,3 +14232,7 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+
+# Formulaires PDF et signatures (docs/pdf-forms.md).
+pdf-form-copy-name = { $name } – rempli
+agent-form-filled = Un agent d’IA a rempli le formulaire « { $file } » : sa copie est « { $copy } », à côté.

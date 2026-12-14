@@ -326,3 +326,16 @@ fn a_field_is_drawn_as_its_form_asks() {
     assert_eq!(draw::wrap(b"one two", 40.0, 10.0), vec![b"one two".to_vec()]);
     assert_eq!(draw::wrap(b"abc\n\nd", 100.0, 10.0).len(), 3, "its own lines kept, an empty one too");
 }
+
+/// A path an agent gives stays in its folder on every system: rooted, with
+/// a drive or a prefix, or climbing out with `..`, by either separator, it
+/// leaves it; a path inside does not.
+#[test]
+fn a_path_that_leaves_its_folder_is_told_on_every_system() {
+    for out in ["/etc/hosts", "\\etc\\hosts", "C:\\Windows\\win.ini", "c:/Windows/win.ini", "C:notes.pdf", "\\\\server\\share\\x.pdf", "\\\\?\\C:\\x.pdf", "//server/share/x.pdf", "..\\x.pdf", "../x.pdf", "Forms/../../x.pdf", "Forms\\..\\..\\x.pdf", " .. /x.pdf"] {
+        assert!(leaves_its_folder(out), "{out}");
+    }
+    for inside in ["Forms/cerfa.pdf", "Forms\\cerfa.pdf", "cerfa.pdf", "./Forms/x.pdf", "a..b.pdf"] {
+        assert!(!leaves_its_folder(inside), "{inside}");
+    }
+}

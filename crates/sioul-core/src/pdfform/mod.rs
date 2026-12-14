@@ -680,6 +680,26 @@ impl Reader<'_> {
     }
 }
 
+/// Whether a path an agent gives leaves the folder it is read from, read
+/// the same on every system: rooted (`/`, `\`), with a drive (`C:`,
+/// `C:foo`) or a Windows prefix (`\\server\share`, `\\?\`), or climbing
+/// out with `..` between either separator. `Path::is_absolute` alone says
+/// no to `/etc/hosts` on Windows (it has no drive) and to `C:\x` elsewhere.
+/// The same rule as an agent's main note of a project (`names_its_own_place`
+/// and `climbs_out`, branch projects-resume).
+pub fn leaves_its_folder(path: &str) -> bool {
+    use std::path::{Component, Path};
+    let path = path.trim();
+    let given = Path::new(path);
+    let drive = path.as_bytes().get(..2).is_some_and(|b| b[0].is_ascii_alphabetic() && b[1] == b':');
+    path.starts_with(['/', '\\'])
+        || drive
+        || given.has_root()
+        || given.is_absolute()
+        || given.components().any(|c| matches!(c, Component::Prefix(_) | Component::RootDir | Component::ParentDir))
+        || path.split(['/', '\\']).any(|part| part.trim() == "..")
+}
+
 /// How a field's format script writes a date (`AFDate_FormatEx("dd/mm/yyyy")`,
 /// or one of `AFDate_Format(n)`'s), from its format action (`/AA /F /JS`).
 fn date_format_of(doc: &Document, dict: &Dictionary) -> Option<String> {

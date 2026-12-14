@@ -13778,3 +13778,7 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+
+# PDF forms and signatures (docs/pdf-forms.md).
+pdf-form-copy-name = { $name } – filled
+agent-form-filled = An AI agent filled the form “{ $file }”: its copy is “{ $copy }”, beside it.

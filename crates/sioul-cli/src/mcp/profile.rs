@@ -49,7 +49,18 @@ fn details(person: &Person, language: &str) -> Value {
         "places": places,
         // A letter's sender block from home (the letters editor's default, docs/persons.md).
         "sender_block": person.sender_block("home", &home, language, true),
+        "signature": signature_of(person, false),
     })
+}
+
+/// A person's signature as agents read it (format 4): whether one is kept,
+/// its size in pixels, and its PNG in base64 when asked (`with_signature`).
+fn signature_of(person: &Person, picture: bool) -> Value {
+    match person.signature() {
+        Some(s) if picture => json!({ "kept": true, "width": s.width, "height": s.height, "png_base64": s.to_base64() }),
+        Some(s) => json!({ "kept": true, "width": s.width, "height": s.height }),
+        None => json!({ "kept": false }),
+    }
 }
 
 /// One line of the answer's text: who, then each detail.
@@ -67,6 +78,9 @@ fn line_of(person: &Person, said: &str, language: &str) -> String {
     parts.extend(person.phones_in_order().into_iter().map(|r| format!("{} phone {}", r.label, r.value)));
     parts.extend(person.emails_in_order().into_iter().map(|r| format!("{} e-mail {}", r.label, r.value)));
     parts.extend(person.places_in_order().into_iter().map(|p| format!("{}: {}", p.label, p.text(&home, language).replace('\n', ", "))));
+    if let Some(s) = person.signature() {
+        parts.push(format!("a signature kept as a picture ({} × {} pixels)", s.width, s.height));
+    }
     let tail = if parts.is_empty() { "nothing said yet".to_string() } else { parts.join(" · ") };
     format!("{said}  <{}>: {}", persons::uri(&person.id), one_line(&tail))
 }
@@ -89,6 +103,7 @@ pub fn profile(s: &Session, args: &Args) -> Result<Answer, String> {
     let store = store(s);
     let language = s.tr.language().to_string();
     let asked = args.line("person")?.map(|p| person_id(&p));
+    let picture = args.flag("with_signature")?;
     let opened: Vec<&Person> = store.persons.iter().filter(|p| p.agents).collect();
     let closed = store.persons.len() - opened.len();
     if let Some(id) = &asked {
@@ -97,14 +112,19 @@ pub fn profile(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let Some(person) = store.profile(id) else { return Err(format!("Sioul knows no person “{}”.", one_line(id))) };
         let said = if person.id == ME { "The person".to_string() } else { format!("{} ({})", person.name, relation_of(&person)) };
-        return Ok(Answer { text: line_of(&person, &said, &language), data: json!({ "persons": [details(&person, &language)], "kept_from_agents": 0 }) });
+        let mut one = details(&person, &language);
+        one["signature"] = signature_of(&person, picture);
+        return Ok(Answer { text: line_of(&person, &said, &language), data: json!({ "persons": [one], "kept_from_agents": 0 }) });
     }
     let me = store.me();
     let mut lines = vec![line_of(&me, "The person", &language)];
     let mut out = vec![details(&me, &language)];
+    out[0]["signature"] = signature_of(&me, picture);
     for person in opened {
         lines.push(line_of(person, &format!("{} ({})", person.name, relation_of(person)), &language));
-        out.push(details(person, &language));
+        let mut one = details(person, &language);
+        one["signature"] = signature_of(person, picture);
+        out.push(one);
     }
     if closed > 0 {
         lines.push(format!("({closed} {} of the household the person has not opened to agents: left out on purpose. Do not guess who; ask the person if it matters.)", if closed == 1 { "person" } else { "persons" }));
@@ -186,6 +206,13 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     let emails = args.raw("emails").map(|v| reaches_given(v, "emails")).transpose()?;
     let places = args.raw("places").map(places_given).transpose()?;
     let names = (said(args, "full_name")?, said(args, "usual_name")?, said(args, "name")?);
+    // A signature: a PNG in base64 (or a data URL), made transparent and cropped as the window makes it; "" takes it out.
+    let signature: Option<String> = match args.raw("signature") {
+        None => None,
+        Some(Value::String(text)) if text.trim().is_empty() => Some(String::new()),
+        Some(Value::String(text)) => Some(sioul_core::signature::Signature::from_data_url(text).map_err(|e| format!("“signature”: {e}"))?.to_base64()),
+        Some(_) => return Err("“signature” is a PNG picture in base64, or \"\" to take it out.".into()),
+    };
     if id != ME && names.2.as_deref().is_some_and(|n| n.trim().is_empty()) {
         return Err("A person of the household keeps a name.".into());
     }
@@ -214,6 +241,9 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         if let Some(places) = places {
             person.places = keep_ids(places, &person.places, |a, b| a.name == b.name && a.lines == b.lines && a.postcode == b.postcode && a.city == b.city, |p, at| p.order = at);
+        }
+        if let Some(signature) = &signature {
+            person.signature = signature.clone();
         }
         let changed = person != was;
         store.put(person);

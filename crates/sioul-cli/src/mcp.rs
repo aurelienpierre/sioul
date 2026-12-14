@@ -49,6 +49,8 @@ pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
 mod filing;
+// PDF forms read and filled, a signature placed (docs/pdf-forms.md).
+mod forms;
 mod items;
 mod log;
 mod mailbox;
