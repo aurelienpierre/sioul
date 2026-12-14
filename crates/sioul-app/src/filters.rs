@@ -583,11 +583,10 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> Fi
     // The budgets' mail rules, folded the same way once every device runs phase 10: a fold
     // is said on a line of its own, with its own Undo (`told`); anything else it says joins the rest.
     let budgets = crate::ledger::fold_mail_rules_when_ready(&config);
-    let (budget_fold, budget_said) = match budgets.folded {
-        Some(fold) => (Some(fold), budgets.said.unwrap_or_default()),
-        None => (None, String::new()),
+    let (budget_fold, budget_said, other) = match budgets.folded {
+        Some(fold) => (Some(fold), budgets.said.unwrap_or_default(), None),
+        None => (None, String::new(), budgets.said),
     };
-    let other = if budget_fold.is_some() { None } else { budgets.said };
     let said = [folded, other].into_iter().flatten().collect::<Vec<_>>().join(" ");
     // An automatic reply still owed is looked at once no rule acts on this account any more: given up, said.
     if first || !(sioul_sync::filters::acts_on(&config, account) || sioul_sync::filters::due(&config, account, keyed)) {
