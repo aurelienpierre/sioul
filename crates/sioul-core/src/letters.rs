@@ -484,10 +484,36 @@ pub struct Letter {
 }
 
 impl Letter {
-    /// Whether its task is among `tasks`: by its UID, or by the id a list
-    /// that keeps no UID gave it (`task_elsewhere`); open or done alike.
+    /// Its task among `tasks`: by its UID, or by the id a list that keeps no
+    /// UID gave it (`task_elsewhere`); open or done alike.
+    pub fn task_of<'a>(&self, tasks: &'a [crate::tasks::Task]) -> Option<&'a crate::tasks::Task> {
+        if self.task.is_empty() {
+            return None;
+        }
+        tasks.iter().find(|t| t.uid == self.task || (!self.task_elsewhere.is_empty() && t.uid == self.task_elsewhere))
+    }
+
+    /// Whether its task is among `tasks` (`task_of`); open or done alike.
     pub fn task_in(&self, tasks: &[crate::tasks::Task]) -> bool {
-        !self.task.is_empty() && tasks.iter().any(|t| t.uid == self.task || (!self.task_elsewhere.is_empty() && t.uid == self.task_elsewhere))
+        self.task_of(tasks).is_some()
+    }
+
+    /// Whether its task, among `tasks`, is done (completed): what the letter
+    /// asked was dealt with. A task cancelled, deleted or not among them
+    /// says nothing.
+    pub fn task_done_in(&self, tasks: &[crate::tasks::Task]) -> bool {
+        self.task_of(tasks).is_some_and(|t| t.status == crate::tasks::Status::Completed)
+    }
+
+    /// Whether it waits on the Porch (docs/porch.md, "Paper letters"): a
+    /// letter that came to the person (received: a draft or a letter sent is
+    /// their own), not done with, and whose task is not done among the tasks
+    /// known on this device (`tasks`; None before any were read: on doubt it
+    /// waits). Nothing is written: the task reopened, or the letter moved
+    /// back to Received, brings it back; a date asked gone by takes nothing
+    /// away. Dismiss, a word of its row, is the Porch's own (`notices`).
+    pub fn waits_on_porch(&self, tasks: Option<&[crate::tasks::Task]>) -> bool {
+        self.state == State::Received && self.status != "done" && !tasks.is_some_and(|tasks| self.task_done_in(tasks))
     }
 }
 
@@ -1006,6 +1032,42 @@ mod tests {
 
     fn day(text: &str) -> Date {
         text.parse().unwrap()
+    }
+
+    /// A letter leaves the Porch once dealt with (14 December 2026: a
+    /// request whose task was done stayed on the Porch): its task completed,
+    /// found by its UID or by the id a list without UIDs gave it; done with;
+    /// or not a letter that came (a draft, one sent). A task open, cancelled
+    /// or not read here, a date asked gone by, or no task read yet keep it;
+    /// the task reopened or the letter received again bring it back.
+    #[test]
+    fn a_letter_leaves_the_porch_once_dealt_with() {
+        use crate::tasks::{Status, Task};
+        let task = |uid: &str, status: Status| Task { uid: uid.into(), status, ..Task::default() };
+        let request = Letter { id: "request".into(), status: "new".into(), task: "sioul-1".into(), reading: Reading { deadline: Some(day("2026-12-16")), ..Reading::default() }, ..Letter::default() };
+        let waits = |letter: &Letter, tasks: &[Task]| letter.waits_on_porch(Some(tasks));
+        assert!(waits(&request, &[task("sioul-1", Status::NeedsAction)]), "its task open");
+        assert!(waits(&request, &[task("sioul-1", Status::InProcess)]), "its task under way");
+        assert!(!waits(&request, &[task("sioul-1", Status::Completed)]), "its task done: dealt with");
+        assert!(waits(&request, &[task("sioul-1", Status::Cancelled)]), "cancelled says nothing");
+        assert!(waits(&request, &[task("sioul-2", Status::Completed)]), "another task done");
+        assert!(waits(&request, &[]), "its task not here");
+        assert!(request.waits_on_porch(None), "no task read yet: on doubt it waits");
+        // Reopened: back.
+        assert!(waits(&request, &[task("sioul-1", Status::NeedsAction)]));
+        // Its task by the id a list without UIDs gave it.
+        let elsewhere = Letter { task_elsewhere: "g-17".into(), ..request.clone() };
+        assert!(!waits(&elsewhere, &[task("g-17", Status::Completed)]));
+        assert!(elsewhere.task_done_in(&[task("g-17", Status::Completed)]) && !elsewhere.task_done_in(&[task("g-17", Status::Cancelled)]));
+        // No task, its date asked gone by: it stays until filed or dismissed.
+        let untasked = Letter { task: String::new(), ..request.clone() };
+        assert!(waits(&untasked, &[task("sioul-1", Status::Completed)]));
+        // Done with: filed.
+        assert!(!waits(&Letter { status: "done".into(), ..request.clone() }, &[]));
+        // A draft, or a letter sent, is the person's own; received again, it waits.
+        assert!(!waits(&Letter { state: State::Draft, ..request.clone() }, &[]));
+        assert!(!waits(&Letter { state: State::Sent, ..request.clone() }, &[]));
+        assert!(waits(&Letter { state: State::Received, ..request.clone() }, &[]));
     }
 
     #[test]

@@ -314,8 +314,8 @@ msgstr "L’enveloppe reste dehors. Un scan, une photo prise au téléphone ou u
 
 #. paragraph
 #: docs/guide/papers.md:86
-msgid "The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here."
-msgstr "Les lettres ont leur propre page, **Courrier** dans la barre latérale. Elle s’ouvre sur les lettres qui attendent, chacune une carte, puis sur celles classées, par année, la plus récente d’abord. Une nouvelle lettre vient aussi sur le Porche, comme un courriel : tant que le Porche est ouvert, jamais pendant votre sommeil, et sans notification ; elle s’ouvre ici."
+msgid "The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here. It leaves the Porch once its task is done, and stays here until you file it ([Paper letters on the Porch](porch.md#paper-letters))."
+msgstr "Les lettres ont leur propre page, **Courrier** dans la barre latérale. Elle s’ouvre sur les lettres qui attendent, chacune une carte, puis sur celles classées, par année, la plus récente d’abord. Une nouvelle lettre vient aussi sur le Porche, comme un courriel : tant que le Porche est ouvert, jamais pendant votre sommeil, et sans notification ; elle s’ouvre ici. Elle quitte le Porche une fois sa tâche faite, et reste ici jusqu’à ce que vous la rangiez ([Le courrier papier sur le Porche](porch.md#paper-letters))."
 
 #. heading
 #: docs/guide/papers.md:88

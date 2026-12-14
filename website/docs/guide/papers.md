@@ -83,7 +83,7 @@ The list, `sioul-papers.toml`, is one of Sioul's own lists, a plain text file in
 
 The envelope stays outside. A scan, a phone photo or a PDF dropped in a folder, by you, a scanner, or someone who opens the post for you, is read by Sioul on a computer (Android does not read them) and waits for your hours as a card, like mail. Opening post is part of admin anxiety (Money and Mental Health 2018), and a delay written "within two months" is remembered by no one: the card says it as a date.
 
-The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here.
+The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here. It leaves the Porch once its task is done, and stays here until you file it ([Paper letters on the Porch](porch.md#paper-letters)).
 
 ### Received, sent, drafts, and your folders {#states-and-folders}
 

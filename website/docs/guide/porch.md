@@ -192,6 +192,8 @@ Both act at once on all your devices, with ten seconds to change your mind: **Un
 
 Paper letters have their own page, **Letters**, where their folder and the two programs that read them are set up ([Papers and letters](papers.md#paper-letters)). Within a minute or two of its scan, each letter waiting is also a row of **Paper letters** here, what it asks under it: the row opens it on the Letters page, **See the scan** opens the scan, and its menu makes a task for its date, puts its appointment in the agenda, or files it when you are done.
 
+A letter leaves the Porch once it is dealt with: when its task is done, when you file it, or when you dismiss its row. It stays on the Letters page, among the letters waiting, until you file it, and its card says "Its task is done: it has left the Porch." Reopen the task and its row comes back. A date asked that has gone by takes nothing away. Letters you write, drafts or sent, are your own and never come to the Porch.
+
 Sioul on Android reads no scans: it shows the letters your computer read.
 
 ## Why it works this way {#why-it-works-this-way}

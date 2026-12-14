@@ -6320,6 +6320,7 @@ letter-appointment = Un rendez-vous : { $when }.
 letter-registered = Envoyée en recommandé avec accusé de réception.
 letter-dated = Datée du { $date }.
 letter-reference = Votre numéro : { $reference }.
+letter-task-done = Sa tâche est faite : elle a quitté le Porche.
 letter-unknown-sender = Une lettre
 letter-scan = Le scan
 letter-event = Rendez-vous : { $sender }
