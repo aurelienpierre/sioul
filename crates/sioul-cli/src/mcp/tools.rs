@@ -364,6 +364,10 @@ const DUE: &str = "The date it is asked by, from outside (a deadline): a day (20
 const AT: &str = "The time it is planned at, a day and a time (2026-10-05T15:05, the person's time zone), from now on: a time block in the agenda, as the window's \"Do at…\" makes, so that it shows then in Today and on the agenda's day, even on a day off, and is ticked and timed there. Its length: `block_minutes`, else its estimate. Only for a time the person chose.";
 const AT_CHANGED: &str = "The time it is planned at, a day and a time (2026-10-05T15:05, the person's time zone): its time block moved there (made when it has none), keeping its length unless `block_minutes` says another; \"\" or \"none\" takes its time away, and the plan places it again. Only for a time the person chose.";
 const BLOCK_MINUTES: &str = "The length of its time block, in minutes; with `at`, or alone to change the length of the block it has.";
+/// What a task's categories are, as add_task's and update_task's `tags` say it
+/// (decided 14 December 2026); the `categories` of their `fields` says the
+/// same, from its documentation in `tasks::TaskEdit`.
+const TOPICS: &str = "Topics only, as \"Garden\" or \"Taxes\": a date goes into `start` or `due`, a state into `status`, never into a category.";
 const CLOCK: &str = "The clock the event keeps: UTC, or a time zone's name (America/New_York); the person's own time zone by default. Its times are still given in the person's time zone, or as instants: 15:00 UTC is 2026-11-04T15:00Z, never 2026-11-04T15:00 with the clock UTC. The answer says the times on both clocks: check them.";
 
 pub const TOOLS: &[Tool] = &[
@@ -1114,7 +1118,7 @@ pub const TOOLS: &[Tool] = &[
                     "block_minutes": { "type": "integer", "minimum": 5, "maximum": 1440, "description": BLOCK_MINUTES },
                     "estimate": { "type": "integer", "minimum": 1, "maximum": 6000, "description": "Minutes it takes, roughly." },
                     "priority": { "type": "integer", "minimum": 1, "maximum": 9, "description": "1 first, 9 last (RFC 5545)." },
-                    "tags": { "type": "array", "items": { "type": "string" }, "description": "Categories; \"joy\" and \"someday\" make it optional." },
+                    "tags": { "type": "array", "items": { "type": "string" }, "description": format!("Its categories. {TOPICS} \"joy\" and \"someday\" make it optional.") },
                     "kind": { "type": "string", "description": "What doing it takes: call, write, online, out, read, think, make, or one of the person's own kinds." },
                     "projects": { "type": "array", "items": { "type": "string" }, "description": "Ids of its projects (list_projects)." },
                     "parent": { "type": "string", "description": "The bigger task it is a step of: its UID or words of its title." },
@@ -1297,7 +1301,7 @@ pub const TOOLS: &[Tool] = &[
                     "parent": { "type": "string", "description": "The bigger task it becomes a step of: its UID or address (best), or words of its title; \"none\": a task of its own again." },
                     "errand": { "type": "string", "enum": ["refill", "renew", "none"], "description": "Sioul's mark of a pharmacy or renewal errand it made for a prescription; \"none\" takes it away. A category or a title never makes a task an errand." },
                     "confirm": { "type": "boolean", "description": "Move it even where the list would not keep everything it uses (said first)." },
-                    "tags": { "type": "array", "items": { "type": "string" }, "description": "Its categories, the whole list in place of the one it has; [] for none. \"joy\" and \"someday\" make it optional." },
+                    "tags": { "type": "array", "items": { "type": "string" }, "description": format!("Its categories, the whole list in place of the one it has; [] for none. {TOPICS} \"joy\" and \"someday\" make it optional.") },
                     "assigned_to": { "type": "array", "items": { "type": "string" }, "description": ASSIGNED_TO },
                     "fields": super::fields::schema("task"),
                 }),

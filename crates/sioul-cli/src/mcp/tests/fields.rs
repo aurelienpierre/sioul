@@ -50,6 +50,20 @@ fn the_writing_tools_take_every_field_they_write() {
     }
 }
 
+/// A task's categories are topics (decided 14 December 2026): add_task's and
+/// update_task's `tags`, and the `categories` of their `fields`, say that a
+/// date goes into start or due and a state into status, never into a category.
+#[test]
+fn a_task_s_categories_are_said_to_be_topics() {
+    for tool in ["add_task", "update_task"] {
+        let schema = (super::super::tools::find(tool).unwrap().schema)();
+        for described in [&schema["properties"]["tags"]["description"], &schema["properties"]["fields"]["properties"]["categories"]["description"]] {
+            let words = described.as_str().unwrap_or_else(|| panic!("{tool}: {schema}")).to_lowercase();
+            assert!(words.contains("topics only") && ["start", "due", "status"].iter().all(|w| words.contains(w)), "{tool}: {words}");
+        }
+    }
+}
+
 /// A record read through MCP: `fields` of an answer, every field the table gives agents in it.
 fn record(answer: &Value, kind: &str) -> Map<String, Value> {
     assert_eq!(answer["isError"], false, "{answer}");

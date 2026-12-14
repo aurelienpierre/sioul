@@ -1039,7 +1039,7 @@ pub struct TaskEdit {
     /// 1 (first) to 9 (last); 0 when unsaid (PRIORITY).
     #[serde(default)]
     pub priority: u8,
-    /// Its categories, the tags shown (CATEGORIES); "joy" and "someday" make it optional.
+    /// Its categories, the tags shown (CATEGORIES): topics only, as "Garden" or "Taxes", never a date (start or due say it) nor a state (status says it); "joy" and "someday" make it optional.
     #[serde(default)]
     pub categories: Vec<String>,
     /// One of `KINDS`, or "".
