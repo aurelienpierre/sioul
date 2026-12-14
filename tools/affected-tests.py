@@ -54,9 +54,11 @@ alone. --all runs that whole set (or, without --ci, every test of every
 crate). --check verifies that every Rust file of every crate maps to a
 module, and the mapping of a few known files; CI runs it.
 
-On Linux, sioul-app's commands run inside `dbus-run-session`, here and on CI
-(where its absence is an error: install the `dbus` package), so that no test
-reaches the session bus of whoever runs it, nor runs without one.
+On Linux, sioul-app's commands run inside `dbus-run-session`, so that no test
+reaches the session bus of whoever runs it; on CI its unit tests' command
+alone (there the program's absence is an error: install the `dbus` package),
+the icons, attach and idle tests running with no bus, as their bounds were
+measured.
 
 Exits with 1 when a command failed, 2 on a usage error.
 """
@@ -737,15 +739,21 @@ def main() -> int:
     for command in checks:
         if subprocess.run(command, cwd=ROOT).returncode != 0:
             failed.append(" ".join(command))
-    # The window's tests on a session bus of their own on Linux: on a computer
-    # the desktop's would be reached (notifications, the tray, the keyring's
-    # service), on CI there would be none. A computer without the program runs
-    # them as they are; CI without it stops, since a window test that needs a
-    # bus would then fail for the runner's sake.
+    # The window's tests on a session bus of their own on Linux. On a computer,
+    # every command of sioul-app: the desktop's bus would be reached otherwise
+    # (notifications, the tray, the keyring's service). On CI, the unit tests'
+    # alone: the icons, attach and idle tests ran there with no bus at all,
+    # and idle's bounds were measured so (on a bus with no notification
+    # server, the notices' retries alone wrote 27 times in its minute, run
+    # 49267219250). A computer without the program runs them as they are; CI
+    # without it stops, since a unit test that needs a bus would fail for the
+    # runner's sake.
+    def on_bus(crate: str, command: list[str]) -> bool:
+        return sys.platform.startswith("linux") and crate == "sioul-app" and (not os.environ.get("CI") or "--lib" in command)
     dbus = shutil.which("dbus-run-session") if sys.platform.startswith("linux") else None
-    if sys.platform.startswith("linux") and dbus is None and any(crate == "sioul-app" for crate, _ in run):
+    if dbus is None and any(on_bus(crate, command) for crate, command in run):
         if os.environ.get("CI"):
-            print("affected-tests: dbus-run-session is missing, and the window's tests need a session bus of their own"
+            print("affected-tests: dbus-run-session is missing, and the window's unit tests need a session bus of their own"
                   " on Linux: install the package that has it (`dbus` on Debian and Ubuntu, `dbus-daemon` on Fedora).", flush=True)
             return 1
         print("affected-tests: no dbus-run-session here: the window's tests run on the session bus there is, if any.", flush=True)
@@ -761,7 +769,7 @@ def main() -> int:
             if round_ == "no-locale":
                 for name in ("LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "LC_TELEPHONE"):
                     env.pop(name, None)
-            full = ([dbus, "--"] if dbus and crate == "sioul-app" else []) + command
+            full = ([dbus, "--"] if dbus and on_bus(crate, command) else []) + command
             print(f"affected-tests: {' '.join(full)}{' (no locale)' if round_ else ''}", flush=True)
             if subprocess.run(full, cwd=ROOT, env=env).returncode != 0:
                 failed.append(" ".join(command) + (" (no locale)" if round_ else ""))
