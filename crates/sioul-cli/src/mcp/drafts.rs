@@ -15,6 +15,8 @@
 //! A message waiting in this computer's outbox (an invitation, its update or
 //! its cancellation, which Sioul sends itself) is read only.
 
+#[allow(unused_imports)]
+use crate::files::Probe as _;
 use super::tools::{Answer, Args};
 use super::{access, fields, gates, mask, write};
 use crate::{Session, one_line};
@@ -103,7 +105,7 @@ fn attachable(s: &Session, path: &Path) -> Result<PathBuf, String> {
     }
     let real = crate::files::canonicalize(path).map_err(|_| wrong())?;
     let roots: Vec<PathBuf> = s.config.notes_root_path().into_iter().chain(std::iter::once(sioul_core::config::data_dir())).filter_map(|root| crate::files::canonicalize(&root).ok()).collect();
-    let file = crate::files::metadata(&real).map(|m| m.is_file()).unwrap_or(false);
+    let file = real.present_file();
     if !file || !roots.iter().any(|root| real.starts_with(root)) {
         return Err(wrong());
     }
