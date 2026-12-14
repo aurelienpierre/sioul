@@ -401,8 +401,8 @@ const INVOICE_FORM: &[FormRule] = &[
 ];
 
 const INVOICE_FACTS: &[Fact] = &[
-    ("payments", ReadWrite, "Vec<Payment>", "Its payments: those said by hand and those its bank lines paid, each {id, date, amount, means, line, fee}.", "", "Through invoice_payment, as the window's “Paid…” and “Not paid”: a payment said by hand added, the rest paid, or every payment said by hand taken back; a bank line's own stays. A record: no money moves."),
-    ("sent", ReadWrite, "String", "The day the mail with it left, \"\" before.", "", "Through invoice_payment's sent, as Sioul notes it when its mail leaves: a record of a mail the person sent, never a mail sent."),
+    ("payments", ReadWrite, "Vec<Payment>", "Its payments: those said by hand and those its bank lines paid, each {id, date, amount, means, line, fee}.", "", "Through invoice_paid, as the window's “Paid…” and “Not paid”: a payment said by hand added, the rest paid, or every payment said by hand taken back; a bank line's own stays. A record: no money moves."),
+    ("sent", ReadWrite, "String", "The day the mail with it left, \"\" before.", "", "Through invoice_paid's sent, as Sioul notes it when its mail leaves: a record of a mail the person sent, never a mail sent."),
     ("status", ReadOnly, "String", "Where it stands: draft, issued, sent, partly-paid, paid, credited, credit-note, to-pay-back.", "Computed from its number, its payments, its credit notes and its day sent.", ""),
     ("left", ReadOnly, "i64", "What is left to pay (on a credit note, to pay back), in cents.", "Computed from its total, its payments and its credit notes.", ""),
     ("copy_of", ReadOnly, "String", "For a draft that is a sync's conflicted copy of another: the draft it copies.", "Said by its file's name.", ""),
