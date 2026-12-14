@@ -7060,6 +7060,7 @@ dnd-device-older = { $device }: an older Sioul, which cannot follow until it is 
 dnd-device-closed = { $device }: Sioul is closed.
 dnd-why-manual = Turned on with the switch.
 dnd-why-manual-from = Turned on from { $device }.
+dnd-why-system-from = Turned on by { $device }'s own do-not-disturb (a schedule, a mode, or turned on there); it ends when that ends, or with As usual on any device.
 dnd-why-busy = While you are busy.
 dnd-why-sleep = While you sleep.
 dnd-why-paused = During the pause.

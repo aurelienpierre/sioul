@@ -364,6 +364,10 @@ pub(crate) fn gated_of(state: &Now) -> Option<Gated> {
 /// Asked again while an apply runs: it goes once more, with what changed meanwhile.
 static AGAIN: AtomicBool = AtomicBool::new(false);
 static BUSY: Mutex<()> = Mutex::new(());
+/// An apply ended the switch's "on" taken from this device's own
+/// do-not-disturb (`end_system_cause`): sent to the other devices once the
+/// apply is done.
+static ENDED: AtomicBool = AtomicBool::new(false);
 
 /// The system's do-not-disturb as the reasons say now, on this device: on
 /// for each of Sioul's modes that holds, off for the others (the layer does
@@ -382,6 +386,9 @@ pub(crate) fn apply() {
         apply_once();
         drop(busy);
     }
+    if ENDED.swap(false, Ordering::SeqCst) {
+        told();
+    }
 }
 
 fn apply_once() {
@@ -394,6 +401,16 @@ fn apply_once() {
                 crate::dnd::leave(which);
             }
         }
+    }
+    // A switch "on" taken from this device's own do-not-disturb holds while that holds: found
+    // off here while it alone held the switch's mode (a schedule's end hidden by Sioul's mode for
+    // the night until it left, a word of the change lost), it ends on every device. Applied
+    // again at once with what holds then, and sent (docs/do-not-disturb.md, "Both ways").
+    let found_off = reports.iter().any(|(which, report)| *which == Which::Global && report.turned_off);
+    if end_system_cause(&look, found_off) {
+        ENDED.store(true, Ordering::SeqCst);
+        AGAIN.store(true, Ordering::SeqCst);
+        return;
     }
     // This device's words: those of the mode of the reason said first.
     let said = match look.state.why() {
@@ -475,6 +492,32 @@ fn first_busy_notice() {
 pub(crate) fn wanted() -> (String, String) {
     let look = Look::now();
     (look.signature(), moment_of(&look)["line"].as_str().unwrap_or_default().to_string())
+}
+
+/// The switch's "on" taken from this device's own do-not-disturb, its cause
+/// found ended as the layer applied what holds (`found_off`: the switch's
+/// mode held by the system alone, and the system off;
+/// `rules::system_cause_ended`): its end set now in this device's own table
+/// (`rules::Switch::end_from_system`). Whether it was.
+fn end_system_cause(look: &Look, found_off: bool) -> bool {
+    let here = here_id();
+    if !rules::system_cause_ended(&look.state, look.switch.latest().as_ref(), &here, found_off) {
+        return false;
+    }
+    let now = jiff::Timestamp::now().as_millisecond();
+    let mut ended = false;
+    let result = rules::change_own(&Switch::default_path(), &here, |switch| {
+        ended = switch.end_from_system(&here, now);
+        ended
+    });
+    if let Err(e) = result {
+        eprintln!("sioul: do-not-disturb: {e}");
+        return false;
+    }
+    if ended {
+        eprintln!("sioul: do-not-disturb: this device's own do-not-disturb is off; the switch's on taken from it ends.");
+    }
+    ended
 }
 
 /// This device's own table changed (its kind and name always set), under
@@ -1468,6 +1511,39 @@ mod tests {
         through_here(true, Some(15), ms + 3).unwrap();
         assert_eq!(Switch::load(&Switch::default_path()).lets_through().map(|l| l.until), Some(Some(ms + 3 + 15 * 60_000)));
         assert!(through_newer(5, 5) && through_newer(5, 6) && !through_newer(6, 5));
+        files_cleared();
+    }
+
+    /// 14 December 2026, do-not-disturb on all day on every device: the
+    /// phone's schedule had turned it on at night, and its end was hidden by
+    /// Sioul's own mode for the night. Once that mode leaves and the layer
+    /// finds the phone's own do-not-disturb off, the switch's "on" taken from
+    /// it ends in the file every device reads; found still on, or a press
+    /// of the switch itself, or another device's, it holds.
+    #[test]
+    fn a_system_s_on_found_off_here_ends_in_the_file() {
+        // Writes Sioul's files where it reads them: never the person's own.
+        sioul_core::config::stand_ins_only();
+        let _files = FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        files_cleared();
+        let ms = jiff::Timestamp::now().as_millisecond();
+        let here = here_id();
+        let pressed_on = |pressed: i64, via: &str| rules::Device { kind: "phone".into(), pressed, on: true, mode: rules::State::Dnd.id().into(), via: via.into(), at: pressed, ..rules::Device::default() };
+        // Pressed "on" by this device's own system eleven hours ago; the laptop's As usual before it.
+        switch_saved(&[(here.as_str(), pressed_on(ms - 11 * 3_600_000, rules::VIA_SYSTEM)), ("laptop-1", device(ms - 12 * 3_600_000, rules::State::Usual, 0, 0))]);
+        let look = Look::now();
+        assert!(look.state.has(Why::Manual), "{:?}", look.state);
+        assert!(!end_system_cause(&look, false), "its system still on: it holds");
+        assert!(end_system_cause(&look, true));
+        let own = Switch::load(&Switch::default_path()).device[&here].clone();
+        assert!(own.until > 0 && own.until <= jiff::Timestamp::now().as_millisecond() && own.pressed == ms - 11 * 3_600_000, "{own:?}");
+        assert!(!now().on(), "off here, and in the file every device reads");
+        assert!(!end_system_cause(&Look::now(), true), "nothing left to end");
+        // The switch's own press, or another device's system: never ended here.
+        switch_saved(&[(here.as_str(), pressed_on(ms - 60_000, ""))]);
+        assert!(!end_system_cause(&Look::now(), true) && now().on());
+        switch_saved(&[("laptop-1", pressed_on(ms - 60_000, rules::VIA_SYSTEM))]);
+        assert!(!end_system_cause(&Look::now(), true) && now().on());
         files_cleared();
     }
 

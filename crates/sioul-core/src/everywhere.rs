@@ -556,6 +556,27 @@ impl Switch {
         stamp
     }
 
+    /// The switch's "on" this device took from its own do-not-disturb
+    /// (`VIA_SYSTEM`: a schedule, one of its modes, turned on there), ended at
+    /// `now_ms` by this device's clock, that do-not-disturb having been found
+    /// off (`system_cause_ended`). Its end is set (`until`), never a new
+    /// press: it ends on every device, an older Sioul included (it reads `on`
+    /// and `until`); it holds no reason off, as an As usual would; and a
+    /// press made since on another device, not yet known here, still comes
+    /// after it. Whether it changed: nothing when this device's last press is
+    /// anything else, or has ended already.
+    pub fn end_from_system(&mut self, here: &str, now_ms: i64) -> bool {
+        let after = self.latest_known(None).saturating_add(1);
+        let Some(own) = self.device.get_mut(here) else { return false };
+        if own.state() != State::Dnd || own.via != VIA_SYSTEM || (own.until > 0 && own.until <= now_ms) {
+            return false;
+        }
+        own.until = now_ms.max(1);
+        // Never before a press already known here: the others read it as written after it.
+        own.at = own.at.max(now_ms).max(after);
+        true
+    }
+
     /// Written whole, beside it then put in place: never half a file.
     pub fn save(&self, path: &Path) -> Result<(), String> {
         write_whole(path, &toml::to_string(self).map_err(|e| e.to_string())?)
@@ -766,6 +787,11 @@ pub struct Held {
     pub until: Option<i64>,
     /// The device the switch was pressed on; "" for the other reasons.
     pub from: String,
+    /// Where the switch's press came from on that device: `VIA_SYSTEM`, its
+    /// own do-not-disturb (a schedule, one of its modes, turned on there);
+    /// "" the switch, and for the other reasons.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub via: String,
 }
 
 /// Why do-not-disturb holds now: every reason that does, the one said first
@@ -863,6 +889,21 @@ pub fn held_by_system(now: &Now, press: Option<&Press>, here: &str) -> bool {
     only_manual && press.is_some_and(|p| p.on && p.from == here && p.via == VIA_SYSTEM)
 }
 
+/// Whether the switch's "on" this device took from its own do-not-disturb
+/// has lost its cause, and ends (`Switch::end_from_system`): Sioul's mode is
+/// held here by that system alone (`held_by_system`: no mode of Sioul's
+/// over it), and the system was found off as Sioul applied it (`found_off`,
+/// the do-not-disturb layer's word), whether its change was heard or not.
+/// Its end can come unheard: a mode of Sioul's for another reason (the
+/// night, a busy stretch) lying over a schedule keeps the system silenced
+/// when the schedule ends, so the end shows only once that mode leaves; and
+/// a device's word of a change may be lost or late. Until 14 December 2026
+/// such an "on" held on every device until someone pressed As usual, and the
+/// next night's schedule turned it on again.
+pub fn system_cause_ended(now: &Now, press: Option<&Press>, here: &str, found_off: bool) -> bool {
+    found_off && held_by_system(now, press, here)
+}
+
 /// Whether a reason that began at `since` (Unix seconds) is held off by the
 /// switch's latest press: pressed off after it began (As usual, or the
 /// switch's off), it is held off until it ends. A press "on" never holds a
@@ -912,7 +953,7 @@ pub fn now(settings: &DndSettings, sources: &Sources, press: Option<&Press>, now
             return;
         }
         if !pressed_off_after(since) {
-            holds.push(Held { why, since, until, from: String::new() });
+            holds.push(Held { why, since, until, from: String::new(), via: String::new() });
         }
     };
     if settings.pauses {
@@ -935,7 +976,7 @@ pub fn now(settings: &DndSettings, sources: &Sources, press: Option<&Press>, now
     if let Some(p) = press.filter(|p| p.on) {
         let until = (p.until > 0).then_some(p.until / 1000);
         if until.is_none_or(|u| now < u) {
-            holds.push(Held { why: Why::Manual, since: p.at / 1000, until, from: p.from.clone() });
+            holds.push(Held { why: Why::Manual, since: p.at / 1000, until, from: p.from.clone(), via: p.via.clone() });
         }
     }
     holds.sort_by_key(|h| h.why);
@@ -1126,13 +1167,14 @@ pub fn said(now_: &Now, here: Here<'_>, others: &[(String, Follows)], until: &st
     }
     let why_words = match why {
         Why::Manual => {
-            let from = now_.holds.iter().find(|h| h.why == Why::Manual).map(|h| h.from.clone()).unwrap_or_default();
+            let (from, via) = now_.holds.iter().find(|h| h.why == Why::Manual).map(|h| (h.from.clone(), h.via.clone())).unwrap_or_default();
             if from.is_empty() {
                 tr.text("dnd-why-manual", None)
             } else {
                 let mut args = crate::i18n::args();
                 args.set("device", name_of(&from));
-                tr.text("dnd-why-manual-from", Some(&args))
+                // Taken from that device's own do-not-disturb (a schedule, a mode): said, with how it ends.
+                tr.text(if via == VIA_SYSTEM { "dnd-why-system-from" } else { "dnd-why-manual-from" }, Some(&args))
             }
         }
         other => tr.text(&format!("dnd-why-{}", other.id()), None),
@@ -2168,7 +2210,7 @@ mod tests {
             for key in [
                 "dnd-everywhere", "dnd-everywhere-until", "dnd-here-only", "dnd-here-only-until", "dnd-waiting", "dnd-waiting-until", "dnd-not-everywhere", "dnd-not-everywhere-until", "dnd-elsewhere", "dnd-elsewhere-until", "dnd-own-only", "dnd-own-only-until",
                 "dnd-device-silenced", "dnd-device-cannot", "dnd-device-unsilenced", "dnd-device-behind", "dnd-device-older", "dnd-device-here", "dnd-device-on", "dnd-device-phone", "dnd-device-other",
-                "dnd-why-manual", "dnd-why-manual-from", "dnd-why-busy", "dnd-why-sleep", "dnd-why-paused", "dnd-why-free-time",
+                "dnd-why-manual", "dnd-why-manual-from", "dnd-why-system-from", "dnd-why-busy", "dnd-why-sleep", "dnd-why-paused", "dnd-why-free-time",
                 "dnd-turned-off-here", "dnd-turned-off-here-until", "dnd-device-closed",
             ] {
                 let mut args = crate::i18n::args();
@@ -2267,6 +2309,91 @@ mod tests {
         assert_eq!(heard(now(&settings, &Sources::default(), s.latest().as_ref(), next).on(), true), Some(true));
     }
 
+    /// 14 December 2026: do-not-disturb held on every device, day after day,
+    /// whatever the time. The phone's nightly schedule (22:00 to 07:00)
+    /// pressed it on at 22:00; Sioul's own mode for the night (from winding
+    /// down to waking) lay over the schedule, so the schedule's end changed nothing
+    /// the phone could tell and its "off" was never heard; and when Sioul's
+    /// mode left at waking, the system's fall was Sioul's own change, no
+    /// press. Found off once Sioul's mode is gone, the system's "on" ends,
+    /// there and on the computer once it has the phone's table.
+    #[test]
+    fn a_schedule_s_end_hidden_by_the_night_ends_its_on_once_found_off() {
+        let settings = DndSettings { sleep: true, ..DndSettings::default() };
+        let h = 3_600;
+        let none = Sources::default();
+        let mut phone = Switch::default();
+        // 22:00: the schedule turns the phone's own do-not-disturb on: heard, a press "on" with no end.
+        assert_eq!(heard(now(&settings, &none, phone.latest().as_ref(), 22 * h).on(), true), Some(true));
+        phone.press_via("phone", true, 0, 22 * h * 1000, VIA_SYSTEM);
+        let pressed = phone.latest().unwrap().at;
+        // 23:00 to 09:00, the night: two reasons, so Sioul's own mode lies over the schedule.
+        let night = Sources { sleep: Some((23 * h, 33 * h)), ..Sources::default() };
+        let asleep = now(&settings, &night, phone.latest().as_ref(), 31 * h);
+        assert!(!held_by_system(&asleep, phone.latest().as_ref(), "phone"));
+        // 07:00: the schedule ends unheard; Sioul's mode keeps the phone silenced, nothing found.
+        assert!(!system_cause_ended(&asleep, phone.latest().as_ref(), "phone", false));
+        // 09:00, waking: Sioul's mode leaves. What held here all day before the fix:
+        let awake = now(&settings, &none, phone.latest().as_ref(), 33 * h);
+        assert!(awake.on() && awake.has(Why::Manual) && held_by_system(&awake, phone.latest().as_ref(), "phone"));
+        // The schedule still running would be found on: it holds. Only the phone ends its own.
+        assert!(!system_cause_ended(&awake, phone.latest().as_ref(), "phone", false));
+        assert!(!system_cause_ended(&awake, phone.latest().as_ref(), "desk", true));
+        // Found off: its end set at 09:00, once, never a new press.
+        assert!(system_cause_ended(&awake, phone.latest().as_ref(), "phone", true));
+        assert!(phone.end_from_system("phone", 33 * h * 1000));
+        assert!(!phone.end_from_system("phone", 33 * h * 1000 + 5), "ended already");
+        assert_eq!((phone.latest().unwrap().at, phone.device["phone"].until), (pressed, 33 * h * 1000));
+        assert!(!now(&settings, &none, phone.latest().as_ref(), 33 * h + 60).on(), "off on the phone");
+        // The computer gets the phone's table, whole, at the next exchange: off there too.
+        let mut desk = switch(&[("desk", Device { pressed: 10 * h * 1000, mode: State::Usual.id().into(), ..Device::default() })]);
+        desk.device.insert("phone".into(), phone.device["phone"].clone());
+        assert!(!now(&settings, &none, desk.latest().as_ref(), 33 * h + 60).on(), "off on the computer");
+        // An older Sioul reads `on` and `until` alone: off there as well.
+        let text = toml::to_string(&phone).unwrap().replace("mode = \"dnd\"\n", "");
+        assert!(!text.contains("mode") && text.contains("until = "), "{text}");
+        let older: Switch = toml::from_str(&text).unwrap();
+        assert!(!now(&settings, &none, older.latest().as_ref(), 33 * h + 60).on());
+        // It holds nothing off, as an As usual pressed at 09:00 would: a reason begun before it still holds.
+        assert!(!pressed_off(phone.latest().as_ref(), 32 * h));
+        // The next night, the schedule presses again; the next morning ends it again.
+        assert_eq!(heard(now(&settings, &none, phone.latest().as_ref(), 46 * h).on(), true), Some(true));
+    }
+
+    /// The reported sequence across two devices: As usual pressed on one while the
+    /// other holds do-not-disturb from its own system, then the exchange.
+    /// The As usual wins on both, and the phone, finding its system off
+    /// later, never writes over it; nor does its end pass over a press of
+    /// the computer's that it has not received yet.
+    #[test]
+    fn as_usual_on_one_device_while_the_other_s_system_holds_it() {
+        let settings = DndSettings::default();
+        let h = 3_600;
+        let none = Sources::default();
+        let mut phone = Switch::default();
+        phone.press_via("phone", true, 0, 22 * h * 1000, VIA_SYSTEM);
+        // 08:00: the computer, which has the phone's table, presses As usual; the exchange carries it.
+        let mut desk = phone.clone();
+        desk.press_state("desk", State::Usual, 0, false, 32 * h * 1000, "");
+        phone.device.insert("desk".into(), desk.device["desk"].clone());
+        for s in [&phone, &desk] {
+            assert!(!now(&settings, &none, s.latest().as_ref(), 32 * h + 60).on(), "As usual on both");
+        }
+        // 09:00: the phone finds its system off: the switch's off is the computer's, nothing to end.
+        let state = now(&settings, &none, phone.latest().as_ref(), 33 * h);
+        assert!(!system_cause_ended(&state, phone.latest().as_ref(), "phone", true));
+        // The same morning, the computer pressed Do not disturb at 08:59, not yet known by the phone,
+        // which ends its own at 09:00: once both tables meet, the computer's press holds.
+        let mut phone = Switch::default();
+        phone.press_via("phone", true, 0, 22 * h * 1000, VIA_SYSTEM);
+        let mut desk = phone.clone();
+        desk.press_state("desk", State::Dnd, 0, false, (33 * h - 60) * 1000, "");
+        assert!(phone.end_from_system("phone", 33 * h * 1000));
+        desk.device.insert("phone".into(), phone.device["phone"].clone());
+        let met = now(&settings, &none, desk.latest().as_ref(), 33 * h + 60);
+        assert!(met.on() && met.holds[0].from == "desk", "{met:?}");
+    }
+
     #[test]
     fn a_press_made_off_line_meets_the_latest() {
         // The phone, off-line, hears its system turn on at 10:00 and presses; it has
@@ -2326,6 +2453,22 @@ mod tests {
         let s = Switch { device: [("phone".to_string(), phone)].into(), ..Switch::default() };
         let quiet_phone = vec![("phone".to_string(), now_s - 2_000)];
         assert_eq!(others(&s, "laptop", &quiet_phone, now_s, since, &|_| true)[0].1, Follows::Silenced);
+    }
+
+    /// Nothing hidden (14 December 2026): do-not-disturb taken from a
+    /// device's own (its schedule, one of its modes) says so, and how it
+    /// ends; the switch's own press keeps its words.
+    #[test]
+    fn a_system_s_on_says_where_it_comes_from_and_how_it_ends() {
+        let system = Press { at: 1_000_000, on: true, until: 0, from: "phone".into(), via: VIA_SYSTEM.into(), state: State::Dnd, open: false, held_off: 0, gone: false };
+        let held = now(&DndSettings::default(), &Sources::default(), Some(&system), 2_000);
+        assert_eq!(held.holds[0].via, VIA_SYSTEM);
+        let name = |_: &str| "your phone".to_string();
+        let why = |press: &Press, language: &str| said(&now(&DndSettings::default(), &Sources::default(), Some(press), 2_000), at(true, ""), &[], "", &name, &Translator::new(language)).why;
+        assert_eq!(why(&system, "en"), "Turned on by your phone's own do-not-disturb (a schedule, a mode, or turned on there); it ends when that ends, or with As usual on any device.");
+        assert_eq!(why(&system, "fr"), "Activé par le Ne pas déranger propre à your phone (un horaire, un mode, ou activé là-bas)\u{202f}; il s\u{2019}arrête quand celui-ci s\u{2019}arrête, ou avec Comme d\u{2019}habitude sur n\u{2019}importe quel appareil.");
+        let switched = Press { via: String::new(), ..system };
+        assert_eq!(why(&switched, "en"), "Turned on from your phone.");
     }
 
     #[test]
