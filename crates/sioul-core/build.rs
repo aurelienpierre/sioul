@@ -316,12 +316,29 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
 const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
 
+/// What the phones share (their texts, the drafts an agent leaves for them,
+/// their calls, their other apps' messages), the notes, the bookmarks and
+/// their captures, the sites and the devices (step 8 of the plan of 12
+/// December 2026), as `RECORDS`: each by the struct its file or its log
+/// keeps (`form`) and the struct an agent's record is read from (`read`).
+const SHARED_RECORDS: &[(&str, &str, &str)] = &[
+    ("text", "texts::Text", "texts::Text"),
+    ("text-draft", "textdraft::TextDraft", "textdraft::TextDraft"),
+    ("call", "calls::Held", "calls::Object"),
+    ("phone-message", "phonemsgs::Line", "phonemsgs::Line"),
+    ("note", "notes::Note", "notes::Note"),
+    ("bookmark", "bookmarks::Bookmark", "bookmarks::Bookmark"),
+    ("capture", "bookmarks::capture::Record", "bookmarks::capture::Record"),
+    ("site", "sites::Site", "sites::Site"),
+    ("device", "device_said::Said", "device_said::Said"),
+];
+
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde
 /// writes it, its type and its documentation.
 fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let mut types = serde_json::Map::new();
-    for (kind, form, read) in RECORDS {
+    for (kind, form, read) in RECORDS.iter().chain(SHARED_RECORDS) {
         let part = |key: &str| {
             let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
             let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();
