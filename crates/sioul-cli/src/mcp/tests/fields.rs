@@ -23,7 +23,7 @@ use sioul_core::tasks::{self, Assignee, ContactRef, Link, Status, TaskEdit};
 use sioul_core::vdir::{self, Kind};
 
 /// The types this file guards: every type with a table (`fields::table`).
-const GUARDED: &[&str] = &["task", "event"];
+const GUARDED: &[&str] = &["task", "event", "message", "draft"];
 
 /// Every type is guarded here once it has a table, else it is a known gap,
 /// with the step that brings its table.
@@ -31,6 +31,7 @@ const GUARDED: &[&str] = &["task", "event"];
 fn every_type_with_a_table_is_guarded_and_the_others_are_known_gaps() {
     for kind in fields::TYPES {
         match fields::table(kind) {
+            // A message and a draft are guarded in tests/fields_mail.rs (step 7).
             Some(_) => assert!(GUARDED.contains(kind), "{kind} has a table: guard it here, as tasks and events are"),
             None => assert!(fields::KNOWN_GAPS.iter().any(|(gap, _)| gap == kind), "{kind}: no table, and not a known gap"),
         }

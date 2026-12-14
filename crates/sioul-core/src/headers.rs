@@ -56,6 +56,19 @@ impl RawHeaders {
     }
 }
 
+/// A header's value as people read it: its encoded words (RFC 2047,
+/// `=?utf-8?q?R=C3=A9union?=`, base64 or quoted) read as mail-parser reads
+/// a subject's; a value without one as it is. What an agent is given of a
+/// header is this, masked: a code written in base64 inside a subject is no
+/// longer out of the mask's sight (step 7 of the field plan, 14 December 2026).
+pub fn decoded(value: &str) -> String {
+    if !value.contains("=?") {
+        return value.to_string();
+    }
+    let raw = format!("Subject: {value}\r\n\r\n");
+    mail_parser::MessageParser::default().parse(raw.as_bytes()).and_then(|message| message.subject().map(str::to_string)).unwrap_or_else(|| value.to_string())
+}
+
 /// The header block ends at the first empty line (RFC 5322 §2.1), whatever
 /// ends the lines: a body's own blank line further down never extends it, so
 /// the body cannot pass for headers (an Authentication-Results among them).
@@ -96,5 +109,13 @@ mod tests {
         // Lines ended by LF alone, and a body holding a CRLF blank line: still the body.
         let raw = b"Subject: hi\n\nAuthentication-Results: mx.example.net; dmarc=pass\r\n\r\nbye\r\n";
         assert!(!RawHeaders::parse(raw).has("Authentication-Results"));
+    }
+
+    /// A value's encoded words read, base64 and quoted; one without any as it is.
+    #[test]
+    fn a_value_is_read_as_people_read_it() {
+        assert_eq!(decoded("=?utf-8?q?R=C3=A9union?= today"), "Réunion today");
+        assert_eq!(decoded("=?UTF-8?B?NDgyOTEzIGlzIHlvdXIgY29kZQ==?="), "482913 is your code");
+        assert_eq!(decoded("plain words"), "plain words");
     }
 }

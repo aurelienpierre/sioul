@@ -619,14 +619,16 @@ pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 23] = [
+    const TOOLS: [&str; 27] = [
         "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
+        // Mail (step 7 of the plan of 12 December 2026): a draft written, a message's or a draft's change asked of the window.
+        "update_message", "delete_message", "update_draft", "delete_draft",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
     let mut unlocked = Vec::new();
-    for file in [src.join("tests.rs"), src.join("tests/fields.rs")] {
+    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_mail.rs")] {
         let text = std::fs::read_to_string(&file).unwrap();
         for test in text.split("#[test]\n").skip(1) {
             let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
@@ -836,7 +838,7 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
+    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
     "letters", "time", "invoices", "books", "reminders", "now", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
@@ -888,7 +890,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "update_profile"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -910,8 +912,8 @@ fn the_tools_listed() {
             assert!(schema["properties"][needed.as_str().unwrap()].is_object(), "{name}: {needed} is described");
         }
         let hints = &tool["annotations"];
-        // Only the corpus's download, and a message read or answered that is not on this device, reach beyond this computer: your mail servers, read-only.
-        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply"))), "{name}");
+        // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
+        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message"))), "{name}");
         let writes = WRITING.contains(&name) || SPAM_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
@@ -919,7 +921,7 @@ fn the_tools_listed() {
             assert!(description.contains("changes"), "{name} says what it changes");
         }
     }
-    for draft in ["draft_reply", "draft_message"] {
+    for draft in ["draft_reply", "draft_message", "update_draft", "get_draft"] {
         let tool = tools.iter().find(|t| t["name"] == draft).unwrap();
         assert!(tool["description"].as_str().unwrap().contains("NEVER sent"), "{draft}");
     }
@@ -927,7 +929,7 @@ fn the_tools_listed() {
     for word in ["send", "remove", "pay", "password", "secret", "key"] {
         assert!(names.iter().all(|n| !n.contains(word)), "{word}");
     }
-    assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_movement"]);
+    assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_message", "delete_draft", "delete_movement"]);
 }
 
 /// Rules through MCP (review of 8 December 2026, B4 to B7): what an agent
@@ -2320,6 +2322,12 @@ fn health_never_reaches_an_agent() {
         ("add_note", json!({ "title": "Thoughts", "links": ["sioul:task/errand-category"] }), Kept),
         ("draft_reply", json!({ "message": "mid:letter-1@housing.example", "body": "Thanks.", "links": ["sioul:task/errand-category"] }), Kept),
         ("draft_message", json!({ "to": ["office@example.org"], "subject": "Hello", "body": "Hello.", "links": ["sioul:task/errand-category"] }), Kept),
+        // Mail's every field (step 7): nothing found here, nothing asked of the window, nothing written.
+        ("get_draft", json!({ "draft": "sioul:draft/nonesuch" }), Refused),
+        ("update_draft", json!({ "draft": "sioul:draft/nonesuch", "fields": { "subject": "Hello" } }), Refused),
+        ("delete_draft", json!({ "draft": "sioul:draft/nonesuch" }), Refused),
+        ("update_message", json!({ "message": "mid:nowhere-health@example.org", "fields": { "read": true } }), Refused),
+        ("delete_message", json!({ "message": "mid:nowhere-health@example.org" }), Refused),
         ("link", json!({ "from": "sioul:task/receipt", "to": "sioul:task/errand-recorded" }), Kept),
         ("add_movement", json!({ "who": "Pharmacy", "net": -12, "budget": "home", "on": today.to_string(), "ties": ["sioul:task/errand-category"] }), Kept),
         ("update_movement", json!({ "movement": "sioul:movement/line:none-such", "note": "x" }), Refused),
@@ -5659,3 +5667,5 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
+// Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
+mod fields_mail;

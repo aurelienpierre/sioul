@@ -49,9 +49,14 @@ pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
 mod filing;
+// gates: the doors closed to agents until the person's switch opens them (step 9 of the field plan).
+mod gates;
 mod items;
 mod log;
 mod mailbox;
+// messages, drafts: mail's every field, read; its acts asked of Sioul's window (step 7 of the field plan).
+mod messages;
+mod drafts;
 mod money;
 pub(crate) mod mask;
 mod phone;

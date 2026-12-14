@@ -61,23 +61,41 @@ pub fn message(words: &Words, subject: &str, body: &str) -> (String, String) {
     (self::text(&hide(subject)), self::text(&hide(body)))
 }
 
+/// The secrets one message carries, looked for once in its subject and all
+/// its texts (its text, its HTML version, its headers' values, an
+/// attachment's text, a draft beside the message it answers), so that each
+/// of them is masked alike (`Carried::hide`): a code one of them says is
+/// hidden in all, wherever it is written, even where that text alone would
+/// not tell it (a code inside HTML's tags).
+pub struct Carried(Secrets);
+
+/// What a message's `subject` and `texts` carry, as `message` reads its text.
+pub fn carried(words: &Words, subject: &str, texts: &[&str]) -> Carried {
+    Carried(secrets(words, subject, &texts.join("\n")))
+}
+
+impl Carried {
+    /// One of the message's texts as an agent gets it: its links and codes
+    /// hidden when the message carries a secret, all of it kept back for a
+    /// password's message (where the password sits is not known), as
+    /// `message` hides its text; then the numbers `text` hides.
+    pub fn hide(&self, other: &str) -> String {
+        if self.0.kinds.is_empty() {
+            return text(other);
+        }
+        if self.0.kinds.contains(&CodeKind::Password) {
+            return PASSWORD.to_string();
+        }
+        let hidden = self.0.codes.iter().fold(hide_links(other), |other, code| hide_code(&other, code));
+        text(&hidden)
+    }
+}
+
 /// Another text of a message as an agent gets it (its HTML version, a
-/// header's value, an attachment's text, a draft's text beside the message
-/// it answers), masked as `message` masks its text: the secrets looked for
-/// in its subject and text and in this one too, so that a code its text
-/// says is hidden here wherever it is written, even where this one alone
-/// would not tell it (a code inside HTML's tags); a password's message
-/// kept whole from the agent here too. Then the numbers `text` hides.
+/// header's value, an attachment's text), masked with what its subject,
+/// its text and this one carry (`Carried::hide`).
 pub fn alongside(words: &Words, subject: &str, body: &str, other: &str) -> String {
-    let found = secrets(words, subject, &format!("{body}\n{other}"));
-    if found.kinds.is_empty() {
-        return text(other);
-    }
-    if found.kinds.contains(&CodeKind::Password) {
-        return PASSWORD.to_string();
-    }
-    let hidden = found.codes.iter().fold(hide_links(other), |other, code| hide_code(&other, code));
-    text(&hidden)
+    carried(words, subject, &[body, other]).hide(other)
 }
 
 /// What a message carries: the kinds of secret, and the codes themselves.
@@ -521,8 +539,9 @@ fn link_at(rest: &[char]) -> bool {
     rest.get(host.chars().count()) == Some(&'/') && host.contains('.') && top.len() >= 2 && top.chars().all(|c| c.is_ascii_alphabetic())
 }
 
+// Apart from the module's other tests (step 9 brings `tests`): a message's other texts.
 #[cfg(test)]
-mod tests {
+mod carried_tests {
     use super::*;
 
     /// Another text of a message (its HTML, a header's value) hides the code

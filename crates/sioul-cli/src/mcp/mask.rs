@@ -5,4 +5,4 @@
 //! core's mask (`sioul_core::mask`), the same the AI shield's reading uses,
 //! so that no AI Sioul hands mail to gets more than another.
 
-pub use sioul_core::mask::{json, mark_in, message, text};
+pub use sioul_core::mask::{carried, json, mark_in, message, text};
