@@ -406,6 +406,7 @@ Item {
     // A new minute, news from your phone: read again, the draft kept.
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
         function onLinksChanged() {
             if (page.openId !== "" && page.talkText !== "")
