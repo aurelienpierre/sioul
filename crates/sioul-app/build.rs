@@ -94,6 +94,9 @@ fn main() {
         "qml/CardHost.qml",
         "qml/CardFrame.qml",
         "qml/CardClose.qml",
+        // A card read or edited in place: the switch in its head, its notes in one block.
+        "qml/EditSwitch.qml",
+        "qml/CardNotes.qml",
         "qml/CardEdge.qml",
         "qml/DialogHead.qml",
         "qml/TagChip.qml",

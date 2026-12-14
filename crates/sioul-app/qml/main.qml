@@ -308,10 +308,11 @@ SioulWindow {
     readonly property alias cardHost: cardHost
     readonly property var cardRef: cardHost.ref
 
-    // Back, on a phone (its button and Android's) and Escape: the card first, then what the page opened.
+    // Back, on a phone (its button and Android's) and Escape: the card first (one being edited
+    // back to reading), then what the page opened.
     function goBack() {
         if (cardHost.open)
-            cardHost.back()
+            cardHost.escape()
         else if (window.shownPage !== null && window.shownPage.canGoBack === true)
             window.shownPage.back()
     }
@@ -8303,11 +8304,12 @@ SioulWindow {
         enabled: window.oneWindow && window.drafts.length > 0 || window.placesOpen || window.canGoBack || cardHost.open || window.page !== 0
         onActivated: window.backTaken()
     }
-    // Escape: the card open first (a computer's; a phone's Back above).
+    // Escape: the card open first (a computer's; a phone's Back above): one being edited
+    // goes back to reading, the next closes it.
     Shortcut {
         sequence: "Escape"
         enabled: cardHost.open
-        onActivated: cardHost.back()
+        onActivated: cardHost.escape()
     }
     // Then the chain of ties, back to where it was opened.
     Shortcut {

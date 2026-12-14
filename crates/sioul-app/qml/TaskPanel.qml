@@ -120,6 +120,19 @@ Panel {
         }
         panel.detail = read
         panel.readEdit = read.edit
+        panel.shownUid = panel.uid
+    }
+
+    // The task whose details are shown (`reload`): the one notes typed belong to.
+    property string shownUid: ""
+
+    // Notes typed in the task shown, the card gone to another (`uid` set from inside it):
+    // saved for the task they were typed in, as its form saves them.
+    function saveNotesLeft() {
+        if (!notesBlock.changed || panel.shownUid === "" || panel.shownUid === panel.uid || !panel.detail || panel.fresh)
+            return
+        const edit = Object.assign({}, panel.detail.edit, { notes: notesBlock.text })
+        panel.sioul.saveTaskApart(panel.shownUid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit, notes_undo: true })))
     }
 
     // A new task's form: blank, or what Add ▾ makes from `source` (a card's
@@ -168,6 +181,8 @@ Panel {
         const given = title.text.trim()
         if (!panel.making || given === "" || !panel.detail)
             return
+        // Its notes typed and not left yet (Escape from them, ✕): in the form, made with it.
+        notesBlock.commit()
         const edit = Object.assign({}, panel.detail.edit, { title: given })
         // Refused at once when it cannot be made; else its UID at once, written on its own line.
         const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(edit), panel.detail.list || ""))
@@ -201,8 +216,33 @@ Panel {
             return
         if (title.activeFocus && title.text.trim() !== "" && title.text !== panel.detail.edit.title)
             panel.change("title", title.text.trim())
-        else if (taskNotes.activeFocus && taskNotes.visible && taskNotes.text !== panel.detail.edit.notes)
-            panel.change("notes", taskNotes.text)
+        // The notes typed and not saved yet, wherever the keyboard is (CardNotes.qml).
+        notesBlock.commit()
+    }
+
+    // Its details or its form, in the same card (EditSwitch.qml, docs/qt-quick.md, "Reading and
+    // editing a card in place"): what was typed saved first; its notes kept where they show;
+    // by keys (Ctrl+Enter), the notes take the keyboard as the form opens, and the switch as it
+    // closes; by a press, nothing moves the keyboard (a phone's would rise).
+    function switchEditing(wanted, byKeys) {
+        if (wanted === panel.editing || panel.making || panel.fresh || !panel.canEdit)
+            return
+        if (!wanted)
+            panel.commit()
+        notesBlock.keepPlace(scroll.contentItem, column, () => {
+            panel.editing = wanted
+            if (wanted)
+                panel.moreShown = true
+        })
+        if (byKeys && wanted)
+            notesBlock.focusText()
+        else if (byKeys)
+            editSwitch.forceActiveFocus()
+    }
+
+    // Back to reading, what was typed saved (Escape, a phone's Back: CardHost.qml, `escape`).
+    function stopEditing() {
+        panel.switchEditing(false, true)
     }
 
     // For the window's tests: the title typed (or the one given kept), then confirmed.
@@ -375,7 +415,8 @@ Panel {
         }
         // Written on its own line, off the window's thread: what fails is said under the title's
         // actions (`save`), and the task read again once its line ends (`onSavingChanged`).
-        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit })))
+        // Its notes are said with Undo once written (`work::save_said`, `notes_undo`).
+        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit }, field === "notes" ? { notes_undo: true } : {})))
         error.text = ""
         // Kept as saved until it is read again: a second change at once (two
         // ratings given in a breath) goes on from this one, not from before it.
@@ -618,6 +659,9 @@ Panel {
             panel.reload()
             return
         }
+        // Gone to another task from inside the card (what it waits for, its bigger task)
+        // with notes typed in the one shown: saved for that one, never lost.
+        panel.saveNotesLeft()
         panel.madeUid = ""
         panel.making = false
         panel.editing = false
@@ -878,19 +922,20 @@ Panel {
                     wrapMode: TextEdit.Wrap
                     font.pixelSize: 20
                 }
-                // Its details or its form, one click apart. A new task is a form.
-                Button {
-                    visible: panel.canEdit && !panel.fresh
+                // Its details or its form, in the same card and the same place, one press or
+                // Ctrl+Enter apart (EditSwitch.qml). A new task is a form.
+                EditSwitch {
+                    id: editSwitch
+
+                    visible: panel.canEdit && !panel.fresh && !panel.making
                     Layout.alignment: Qt.AlignTop
-                    flat: true
-                    text: panel.form ? panel.sioul.text("ui-details") : panel.sioul.text("ui-edit")
-                    icon.name: panel.form ? "view-list-details" : "document-edit"
-                    icon.color: panel.theme.text
-                    onClicked: {
-                        panel.editing = !panel.editing
-                        if (panel.editing)
-                            panel.moreShown = true
-                    }
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    card: panel
+                    editing: panel.editing
+                    // A phone's draft over the card keeps Ctrl+Enter for its Send.
+                    covered: panel.window !== null && panel.window !== undefined && panel.window.panelsAside === true
+                    onSwitched: (editing, byKeys) => panel.switchEditing(editing, byKeys)
                 }
                 CardClose {
                     visible: !(panel.form && panel.detail !== null)
@@ -1621,16 +1666,22 @@ Panel {
                 placeholder: panel.keeps("steps") ? panel.sioul.text("task-add-step") : panel.sioul.text("google-tasks-greyed")
             }
 
-            // Its notes, under its steps with their checklist (composed tasks §7.2), their Markdown
-            // drawn safely: a list shared with other applications may hold anything.
-            Description {
-                visible: !panel.form && panel.detail !== null && panel.detail.edit.notes !== ""
+            // Its notes, under its steps with their checklist (composed tasks §7.2), read or written
+            // in this one place (CardNotes.qml): their Markdown drawn safely while read (a list
+            // shared with other applications may hold anything), the text as written in its form.
+            CardNotes {
+                id: notesBlock
+
+                objectName: "taskNotes"
+                visible: panel.detail !== null && notesBlock.shown
                 Layout.fillWidth: true
                 Layout.topMargin: 6
                 sioul: panel.sioul
                 theme: panel.theme
                 window: panel.window
                 markdown: panel.detail ? panel.detail.edit.notes : ""
+                editing: panel.form && panel.detail !== null
+                writable: panel.canEdit
                 // Its checklist ticked here, when the task can be changed (docs/tasks.md, "Checklists").
                 tickable: panel.canEdit && !panel.fresh
                 // An item made a step of this task, or a task of its own.
@@ -1639,6 +1690,7 @@ Panel {
                 steps: panel.canEdit && !panel.fresh && !(panel.detail && panel.detail.limited && panel.detail.limited.indexOf("steps") >= 0)
                 onCheck: (line, state) => panel.tick(line, state)
                 onConvert: (line, to) => error.text = panel.sioul.convertItem("task", panel.uid, line, to)
+                onSaveAsked: text => panel.change("notes", text)
             }
 
             // What it waits for: removable; and one more, found by its title.
@@ -2522,51 +2574,6 @@ Panel {
                     onActivated: index => panel.change("repeat", choices[index])
                 }
             }
-            TextArea {
-                id: taskNotes
-
-                // A field shows where it is: a border, darker when it has the focus.
-                background: Rectangle {
-                    color: panel.theme.field
-                    radius: panel.theme.radius
-                    border.color: taskNotes.activeFocus ? panel.theme.focusEdge : panel.theme.edge
-                    border.width: taskNotes.activeFocus ? 2 : 1
-                }
-                visible: panel.form && panel.moreShown && panel.detail !== null
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(90, implicitHeight)
-                enabled: panel.canEdit
-                text: panel.detail ? panel.detail.edit.notes : ""
-                placeholderText: panel.sioul.text("task-field-notes")
-                wrapMode: TextArea.Wrap
-                font.family: panel.theme.readingFamily || font.family
-                font.pixelSize: panel.theme.readingSize
-
-                TextSpacing {
-                    document: taskNotes.textDocument
-                    spacing: panel.theme.readingSpacing
-                }
-                onEditingFinished: {
-                    if (panel.detail && text !== panel.detail.edit.notes)
-                        panel.change("notes", text)
-                }
-            }
-            // A list to tick, in the notes: one more item, its words to type (docs/tasks.md, "Checklists").
-            Button {
-                objectName: "taskAddChecklist"
-                visible: taskNotes.visible && taskNotes.enabled
-                flat: true
-                text: "+  " + panel.sioul.text("checklist-add")
-                onClicked: {
-                    const before = taskNotes.text.replace(/\s+$/, "")
-                    // After an item, one more under it; after words, a blank line first.
-                    const afterItem = /(^|\n)\s*([-*+]|\d+[.)])\s+\[[ xX-]\][^\n]*$/.test(before)
-                    taskNotes.text = before === "" ? "- [ ] " : before + (afterItem ? "\n" : "\n\n") + "- [ ] "
-                    taskNotes.forceActiveFocus()
-                    taskNotes.cursorPosition = taskNotes.length
-                }
-            }
-
             // A new task from a card (Add ▾): what it will be tied to, until it is read.
             CopyText {
                 sioul: panel.sioul

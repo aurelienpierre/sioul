@@ -8,7 +8,10 @@
 // top right (CardClose.qml); the body, the kind's own; the foot, the kind's
 // own actions, gone when none applies, the body taking its room. A card
 // opened from another says so at its top, "‹ Doctor", which goes back to it.
-// The head's words can be selected and copied (CopyText.qml).
+// The head's words can be selected and copied (CopyText.qml). A kind that
+// edits in place (`editsInPlace`: an appointment's notes) has the switch
+// between reading and editing in Edit's place (EditSwitch.qml); the others'
+// Edit opens their own form.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -27,6 +30,10 @@ Panel {
     property bool struck: false
     // Edit offered (its kind's own form); else `why` says why not, in its place.
     property bool editable: false
+    // Edit switches the card itself between reading and editing (EditSwitch.qml), and
+    // `editing` says which; the kind does the switch (`editSwitched`).
+    property bool editsInPlace: false
+    property bool editing: false
     property string why: ""
     property string when: ""
     property string from: ""
@@ -36,6 +43,13 @@ Panel {
     property alias actions: actionsRow.data
 
     signal editAsked
+    // The switch pressed, or Ctrl+Enter: `editing`, what the card should be.
+    signal editSwitched(bool editing, bool byKeys)
+
+    // The switch, the body as it scrolls and its column (CardNotes.qml, `keepPlace`).
+    readonly property alias editSwitch: editSwitch
+    readonly property Item flick: scroll.contentItem
+    readonly property alias bodyLayout: bodyColumn
 
     // Named by its title: the card takes the focus as it opens, and a screen reader said an
     // empty panel (accessibility pass 1).
@@ -92,14 +106,22 @@ Panel {
                 font.strikeout: frame.struck
                 wrapMode: TextEdit.Wrap
             }
-            Button {
-                objectName: "cardEdit"
+            // Edit: the card itself read or edited (`editsInPlace`), else its kind's own form
+            // (EditSwitch.qml: "cardEditSwitch", or "cardEdit").
+            EditSwitch {
+                id: editSwitch
+
                 visible: frame.editable
                 Layout.alignment: Qt.AlignTop
-                text: frame.sioul.text("ui-edit")
-                icon.name: "document-edit"
-                icon.color: frame.theme.text
-                onClicked: frame.editAsked()
+                sioul: frame.sioul
+                theme: frame.theme
+                card: frame
+                inPlace: frame.editsInPlace
+                editing: frame.editing
+                // A phone's draft over the card keeps Ctrl+Enter for its Send.
+                covered: frame.host.window !== null && frame.host.window !== undefined && frame.host.window.panelsAside === true
+                onSwitched: (editing, byKeys) => frame.editSwitched(editing, byKeys)
+                onFormAsked: frame.editAsked()
             }
             CardClose {
                 Layout.alignment: Qt.AlignTop

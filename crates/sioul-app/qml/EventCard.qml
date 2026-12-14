@@ -8,7 +8,11 @@
 // own status (chosen here when it is yours) and your answer to an invitation,
 // its calendar and "repeats", its reminder, its notes with their list, the
 // people it names and their answers, what prepares it (part D's pairing), what it is tied
-// to. Edit opens its form; Delete asks this time or every time, never for a
+// to. An event of yours alone is read and edited in the same card: Edit, or
+// Ctrl+Enter, turns its notes into their text where they are read, and
+// "Time, place and the rest…" opens its form (EditSwitch.qml, CardNotes.qml);
+// another's Edit opens its form, a meeting with others what is yours of it.
+// Delete asks this time or every time, never for a
 // meeting with others; "Make it a task" and back. A time block of a task
 // known here says the task it is, and opens it. Gone, or its deletion
 // waiting for "Undo": it says so, and offers nothing.
@@ -152,6 +156,8 @@ CardFrame {
     }
 
     onKeyChanged: {
+        // Another event: read, never edited (what was typed was saved as the host left it).
+        card.editing = false
         card.moreShown = false
         card.point = null
         card.mapState = ""
@@ -324,6 +330,74 @@ CardFrame {
             eventDialog.now().edit(card.event.key, "")
     }
 
+    // Its notes written here, in place, where they are read (CardNotes.qml): an event of
+    // yours alone, as its boxes tick (never a meeting with others, whose notes are its
+    // organizer's, nor a calendar you only read); a task's time block keeps its task's,
+    // which its task's card edits.
+    readonly property bool notesWritable: card.there && !card.event.read_only && card.event.with_others !== true && !card.isTask
+
+    // Reading or editing, in the same card (EditSwitch.qml, docs/qt-quick.md, "Reading and
+    // editing a card in place"): back to reading once what was typed is saved, else still
+    // edited, said why; its notes kept where they show; by keys (Ctrl+Enter), the notes take
+    // the keyboard as editing begins, and the switch as it ends; a press moves nothing (a
+    // phone's keyboard would rise).
+    function switchEditing(wanted, byKeys) {
+        if (wanted === card.editing || (wanted && !card.notesWritable))
+            return
+        if (!wanted && !card.keepNotes())
+            return
+        notesBlock.keepPlace(card.flick, card.bodyLayout, () => {
+            card.editing = wanted
+            // Its notes unfolded: written there, and read there after.
+            if (wanted)
+                card.moreShown = true
+        })
+        if (byKeys && wanted)
+            notesBlock.focusText()
+        else if (byKeys)
+            card.editSwitch.forceActiveFocus()
+    }
+
+    // Back to reading, what was typed saved (Escape, a phone's Back: CardHost.qml, `escape`).
+    function stopEditing() {
+        card.switchEditing(false, true)
+    }
+
+    // The card left (another card, Back, closed): what was typed saved, reading again.
+    function leave() {
+        if (!card.editing)
+            return
+        card.keepNotes()
+        card.editing = false
+    }
+
+    // What was typed in the notes saved: whether nothing is left unsaved.
+    function keepNotes() {
+        notesBlock.commit()
+        return !notesBlock.changed
+    }
+
+    // The notes typed, written (`setEventNotes`: its DESCRIPTION alone, with Undo); shown at
+    // once as written, the agenda's reading to come. Refused: said, the text kept in the field.
+    function saveNotes(text) {
+        if (!card.there || !card.notesWritable)
+            return
+        const problem = card.sioul.setEventNotes(card.event.key, text)
+        if (problem !== "") {
+            card.said(problem)
+            return
+        }
+        card.event = Object.assign({}, card.event, { notes: text })
+    }
+
+    // "Time, place and the rest…": the notes saved, the card read, and its form opened.
+    function editAll() {
+        if (!card.keepNotes())
+            return
+        card.editing = false
+        card.edit()
+    }
+
     title: card.there ? card.event.summary : card.sioul.text("card-gone")
     struck: card.there && card.event.cancelled
     iconName: card.isTask ? "view-task" : ""
@@ -333,8 +407,10 @@ CardFrame {
     from: !card.there ? "" : (card.isTask ? card.sioul.textWith("agenda-task-of", "list", card.event.list) : card.event.calendar) + ((card.event.whose || "") !== "" ? "  ·  " + card.event.whose : "") + (card.event.recurring ? "  ·  " + (card.event.repeats || card.sioul.text("agenda-repeats")) : "") + ((card.event.brought_by || "") !== "" ? "  ·  " + card.event.brought_by : "")
     stateLine: card.there && (card.event.before > 0 || card.event.after > 0) ? card.sioul.textArgs("agenda-kept", JSON.stringify({ before: card.event.before, after: card.event.after })) : ""
     editable: card.there && !card.event.read_only
+    editsInPlace: card.notesWritable
     why: card.there ? card.event.why || "" : ""
     onEditAsked: card.edit()
+    onEditSwitched: (editing, byKeys) => card.switchEditing(editing, byKeys)
 
     // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
     // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
@@ -729,27 +805,38 @@ CardFrame {
     BareButton {
         readonly property bool any: card.there && (card.event.notes || "") !== ""
 
-        visible: any
+        // Being edited, the notes show unfolded, as text.
+        visible: any && !card.editing
         flat: true
         text: (card.moreShown ? "▾  " : "▸  ") + card.sioul.text("ui-more-details")
         onClicked: card.moreShown = !card.moreShown
     }
-    // Its notes, their Markdown drawn: an invitation's are its sender's words.
-    Description {
-        visible: card.moreShown && card.there && (card.event.notes || "") !== ""
+    // Its notes, read or written in this one place (CardNotes.qml): their Markdown drawn
+    // while read (an invitation's are its sender's words), the text as written while edited.
+    CardNotes {
+        id: notesBlock
+
+        objectName: "eventNotes"
+        visible: card.there && (card.editing ? card.notesWritable : card.moreShown && notesBlock.shown)
         Layout.fillWidth: true
         sioul: card.sioul
         theme: card.theme
         window: card.window
         markdown: card.there ? card.event.notes || "" : ""
+        editing: card.editing && card.notesWritable
         // Its checklist ticked here: a task's that can be changed, an event's of
         // a calendar you write to, never a meeting with others' (its organizer's words).
         tickable: card.there && !card.event.read_only && (card.isTask || card.event.with_others !== true)
         // An item made a task of its own; a step, of a task's list.
-        converts: tickable
+        converts: card.there && !card.event.read_only && (card.isTask || card.event.with_others !== true)
         steps: card.isTask
         onConvert: (line, to) => card.said(card.isTask ? card.sioul.convertItem("task", card.event.task, line, to) : card.sioul.convertItem("event", card.event.key, line, to))
         onCheck: (line, state) => card.tick(line, state)
+        onSaveAsked: text => card.saveNotes(text)
+        // Being edited: the rest of what it is (the time, the place, how it repeats, the time
+        // kept around it, its reminder, what it costs) in its form, one press away.
+        moreText: card.sioul.text("event-edit-all")
+        onMoreAsked: card.editAll()
     }
     // The people it names: its organizer first, then each guest with their answer, "optional"
     // when they are; by their contact's name when a card holds the address, which a tap opens.

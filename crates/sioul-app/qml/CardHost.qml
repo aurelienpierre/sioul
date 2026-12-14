@@ -12,8 +12,9 @@
 // and a task done open their task), a meal's, a nap's or the night's
 // (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard). A dose keeps opening its day in Health, where its medicine is
 // named. It keeps the card you came from, one level deep (`follow`,
-// `back`); Back and Escape close it first, and on a phone a place opened
-// closes it (`leave`).
+// `back`); Back and Escape close it first, a card being edited going back
+// to reading before (`escape`), and on a phone a place opened closes it
+// (`leave`).
 
 pragma ComponentBehavior: Bound
 
@@ -148,6 +149,29 @@ Item {
             host.ref = Object.assign({}, host.ref, itemId !== "" ? { itemId: itemId } : {}, title !== "" ? { title: title } : {})
     }
 
+    // A card being edited in place (a task's form, an appointment's notes: EditSwitch.qml);
+    // a new task's form is not: it is made, or not, as it is left.
+    readonly property bool editing: {
+        if (host.kind === "task")
+            return host.taskPanel !== null && host.taskPanel !== undefined && host.taskPanel.editing === true && !host.taskPanel.making && !host.taskPanel.fresh
+        if (host.kind === "event")
+            return host.eventCard !== null && host.eventCard.editing === true
+        return false
+    }
+
+    // Escape and a phone's Back (main.qml): a card being edited goes back to reading, what
+    // was typed saved, and stays open; else Back, to the card it came from or closed.
+    function escape() {
+        if (!host.editing) {
+            host.back()
+            return
+        }
+        if (host.kind === "task")
+            host.taskPanel.stopEditing()
+        else
+            host.eventCard.stopEditing()
+    }
+
     // Back: to the card it came from, else closed.
     function back() {
         if (host.previous !== null) {
@@ -190,10 +214,15 @@ Item {
     // Back (main.qml, `openMail`): the card shown again; gone at the next turn.
     property var leftRef: null
 
-    // The task's card left (another card, another task, Back, closed): a new
-    // task's form with a title typed makes the task first; a task's field being
-    // typed in is saved first.
+    // The card left (another card, another task, Back, closed): a new task's
+    // form with a title typed makes the task first; a task's field being typed
+    // in is saved first; an appointment's notes being edited are saved, and
+    // its card goes back to reading.
     function leaveTask() {
+        if (host.ref !== null && host.ref.card === "event" && host.eventCard) {
+            host.eventCard.leave()
+            return
+        }
         if (host.ref === null || host.ref.card !== "task" || !host.taskPanel)
             return
         if (host.ref.making)

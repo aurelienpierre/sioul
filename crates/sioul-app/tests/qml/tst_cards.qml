@@ -81,7 +81,9 @@ Item {
                 people: [{ name: "Chair", address: "chair@example.org", answer: "", organizer: true, optional: false, contact: "", you: false }, { name: "Anne Exemple", address: "anne@example.org", answer: "accepted", organizer: false, optional: false, contact: "/contacts/anne.vcf", you: false }, { name: "bob@example.net", address: "bob@example.net", answer: "needs-action", organizer: false, optional: true, contact: "", you: false }] },
             // A weekly meeting you organize: its status and its times deleted say first who hears of it.
             "/c/planning.ics": { id: "event:c/planning.ics", key: "/c/planning.ics", uid: "planning", start: 4000346400, end: 4000350000, all_day: false, summary: "Planning", when: "Friday · 10:00 – 11:00", before: 0, after: 0, location: "", calendar: "Work", color: null, recurring: true, cancelled: false, tentative: false, read_only: false, with_others: true, organized: true, task: "", list: "", notes: "", organizer: "You", attendees: [], why: "", status: "confirmed", people: [] },
-            "/c/holidays.ics": { id: "event:c/holidays.ics", key: "/c/holidays.ics", uid: "holidays", start: 4000086400, end: 4000090000, all_day: false, summary: "Town fair", when: "Tuesday · 09:00 – 10:00", before: 0, after: 0, location: "", calendar: "Holidays", color: null, recurring: false, cancelled: false, tentative: false, read_only: true, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "This calendar can only be read." }
+            "/c/holidays.ics": { id: "event:c/holidays.ics", key: "/c/holidays.ics", uid: "holidays", start: 4000086400, end: 4000090000, all_day: false, summary: "Town fair", when: "Tuesday · 09:00 – 10:00", before: 0, after: 0, location: "", calendar: "Holidays", color: null, recurring: false, cancelled: false, tentative: false, read_only: true, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "This calendar can only be read." },
+            // An appointment of yours with notes to read and write in its card (14 December 2026).
+            "/c/vet.ics": { id: "event:c/vet.ics", key: "/c/vet.ics", uid: "vet", start: 4000430000, end: 4000433600, all_day: false, summary: "Vet", when: "Saturday · 09:00 – 10:00", before: 0, after: 0, location: "Rue Basse", calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "Bring:\n- [ ] The booklet\n- [ ] The cage", organizer: "", attendees: [], why: "" }
         })
 
         function text(key) { return key }
@@ -229,6 +231,12 @@ Item {
         function saveEvent(key, edit, calendar) {
             mock.calls.push({ what: "saveEvent", key: key, edit: JSON.parse(edit) })
             return ""
+        }
+        // An event's notes written from its card (`pim::set_event_notes`): recorded; refused when asked.
+        property string refuseNotes: ""
+        function setEventNotes(key, notes) {
+            mock.calls.push({ what: "setEventNotes", key: key, notes: notes })
+            return mock.refuseNotes
         }
         function eventToTaskLosses(key) { return "" }
         // Part F's view of an appointment: the dentist's, when to leave and its next step.
@@ -523,6 +531,15 @@ Item {
         property var forms: ({})
     }
 
+    // A field of the page, outside any card: its own Ctrl+Enter (a reply's Send) stays its own.
+    TextField {
+        id: outsideField
+
+        x: 600
+        y: 10
+        width: 200
+    }
+
     function find(item, name) {
         if (!item)
             return null
@@ -594,6 +611,7 @@ Item {
             mock.letterTask = ""
             mock.calls = []
             mock.status = ""
+            mock.refuseNotes = ""
             mock.past = false
             mock.ahead = false
             mock.rings = false
@@ -633,11 +651,16 @@ Item {
             const card = host.eventCard
             verify(card !== null)
             compare(card.title, "Dentist")
-            verify(root.find(card, "cardEdit").visible, "Edit offered")
+            verify(root.find(card, "cardEditSwitch").visible, "Edit offered: the card itself, an event of yours alone")
             verify(!root.find(card, "cardWhy").visible)
             compare(card.stateLine, "agenda-kept", "the time kept before it, said")
-            // Edit opens its own form, read by its own key.
-            root.find(card, "cardEdit").clicked()
+            // Edit turns the card to editing; its form opens from there, read by its own key.
+            mouseClick(root.find(card, "cardEditSwitch"))
+            verify(card.editing)
+            const more = root.find(card, "cardNotesMore")
+            verify(more !== null && more.visible, "the time, the place and the rest, one press away")
+            more.clicked()
+            verify(!card.editing, "back to reading as its form opens")
             compare(mock.calls.length, 1, JSON.stringify(mock.calls))
             compare(mock.calls[0].what + " " + mock.calls[0].key, "eventForm /c/dentist.ics")
             mock.calls = []
@@ -2381,6 +2404,229 @@ Item {
                     shell.compact = false
                 }
             }
+        }
+
+        // Read and edited in place (14 December 2026: "Tasks and events need a way to switch
+        // between display and edit modes without closing the card, since they contain
+        // Markdown"): a task's card, on a phone's 412 points and a computer's 900. Edit, a toggle
+        // whose words stay, turns the same card into its form, said pressed to a screen reader;
+        // its notes are written where they were read, the field made only then and inside the
+        // card; back to reading saves what was typed, its Undo asked (`notes_undo`), and reads it
+        // as typed; the card stays open on the same task all along; back and forth with nothing
+        // typed saves nothing.
+        function test_a_task_s_card_is_read_and_edited_in_place() {
+            for (const width of [412, 900]) {
+                shell.compact = width < 480
+                try {
+                    const host = createTemporaryObject(hostComponent, root, { width: width, height: 760 })
+                    waitForRendering(host)
+                    host.show({ kind: "step", owner: "t3" })
+                    wait(50)
+                    const panel = host.taskPanel
+                    const toggle = root.find(panel, "cardEditSwitch")
+                    verify(toggle !== null && toggle.visible, "Edit offered at " + width)
+                    compare(toggle.text, "ui-edit")
+                    verify(toggle.checkable && !toggle.checked)
+                    verify(toggle.Accessible.checkable && !toggle.Accessible.checked, "a toggle, not pressed")
+                    compare(toggle.Accessible.description, "card-edit-reading")
+                    const head = toggle.mapToItem(panel, 0, 0)
+                    verify(head.x >= 0 && head.x + toggle.width <= panel.width + 0.5, "the switch inside the card at " + width + ": " + head.x + " + " + toggle.width + " of " + panel.width)
+                    const notes = root.find(panel, "taskNotes")
+                    verify(notes !== null && notes.reading.visible, "its notes read")
+                    verify(notes.field === null, "no field made while read")
+                    mouseClick(toggle)
+                    verify(panel.editing, "edited at " + width)
+                    verify(toggle.checked && toggle.Accessible.checked, "said pressed")
+                    compare(toggle.text, "ui-edit", "its words stay")
+                    compare(toggle.Accessible.description, "card-edit-editing")
+                    verify(host.open && panel.uid === "t3", "the same card, open")
+                    verify(notes.field !== null && notes.field.visible && !notes.reading.visible, "written where they were read")
+                    compare(notes.field.text, "Bring:\n- [ ] Health card", "the text as written")
+                    const field = notes.field.mapToItem(panel, 0, 0)
+                    verify(field.x >= 0 && field.x + notes.field.width <= panel.width + 0.5, "the field inside the card at " + width)
+                    verify(root.find(panel, "taskAddChecklist").visible, "a list to tick, beside it")
+                    verify(!root.find(panel, "cardNotesMore").visible, "a task's form is the card itself")
+                    // Typed, then back to reading: saved once, its Undo asked, read as typed.
+                    mock.calls = []
+                    notes.field.text = "Bring:\n- [ ] Health card\n- [ ] **The letter**"
+                    mouseClick(toggle)
+                    verify(!panel.editing, "read again")
+                    const saved = mock.calls.filter(c => c.what === "saveTask")
+                    compare(saved.length, 1, JSON.stringify(mock.calls))
+                    compare([saved[0].uid, saved[0].edit.notes, saved[0].edit.notes_undo].join("|"), "t3|Bring:\n- [ ] Health card\n- [ ] **The letter**|true")
+                    verify(notes.reading.visible && notes.reading.drawn.indexOf("The letter") >= 0, notes.reading.drawn)
+                    verify(host.open && panel.uid === "t3", "never closed")
+                    // Back and forth, nothing typed: nothing saved.
+                    mock.calls = []
+                    mouseClick(toggle)
+                    mouseClick(toggle)
+                    verify(!panel.editing)
+                    compare(mock.calls.filter(c => c.what === "saveTask").length, 0, JSON.stringify(mock.calls))
+                } finally {
+                    shell.compact = false
+                }
+            }
+        }
+
+        // The place kept: the notes stay where they show as the card turns into its form, what
+        // the form adds above them (where it goes, what it is for, its title as a field, a step
+        // to add) scrolling the card by as much; and back.
+        function test_switching_keeps_the_notes_where_they_show() {
+            const host = createTemporaryObject(hostComponent, root, { width: 520, height: 460 })
+            waitForRendering(host)
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            const notes = root.find(panel, "taskNotes")
+            const before = notes.mapToItem(host, 0, 0).y
+            verify(before > 0 && before < host.height, "the notes in view: " + before)
+            mouseClick(root.find(panel, "cardEditSwitch"))
+            verify(panel.editing)
+            wait(50)
+            const editing = notes.mapToItem(host, 0, 0).y
+            verify(Math.abs(editing - before) <= 2, "where they were: " + before + ", now " + editing)
+            mouseClick(root.find(panel, "cardEditSwitch"))
+            verify(!panel.editing)
+            wait(50)
+            const read = notes.mapToItem(host, 0, 0).y
+            verify(Math.abs(read - before) <= 2, "and back: " + before + ", now " + read)
+        }
+
+        // Keys: Ctrl+Enter switches while the keyboard is in the card, the notes taking it
+        // (cursor at their end) as editing begins and the switch as it ends; never while a field
+        // outside the card types. Escape goes back to reading, what was typed saved, the card
+        // still open; the next Escape closes it. A new task's form is no card being edited.
+        function test_keys_switch_a_card_and_escape_reads_it_again() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            const panel = host.taskPanel
+            const toggle = root.find(panel, "cardEditSwitch")
+            const notes = root.find(panel, "taskNotes")
+            outsideField.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            verify(!panel.editing, "a field of the page keeps its Ctrl+Enter")
+            toggle.forceActiveFocus()
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            verify(panel.editing, "Ctrl+Enter edits")
+            verify(notes.field !== null && notes.field.activeFocus, "the notes take the keyboard")
+            compare(notes.field.cursorPosition, notes.field.length, "at their end")
+            notes.field.insert(notes.field.length, "\n- [ ] Keys")
+            mock.calls = []
+            keyClick(Qt.Key_Enter, Qt.ControlModifier)
+            verify(!panel.editing, "Ctrl+Enter, the keypad's too, reads it again")
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.edit.notes === "Bring:\n- [ ] Health card\n- [ ] Keys").length, 1, JSON.stringify(mock.calls))
+            verify(toggle.activeFocus, "the switch takes the keyboard")
+            // Escape (the window's, through the host): reading again, saved, the card open.
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            verify(panel.editing && host.editing)
+            notes.field.insert(notes.field.length, "\n- [ ] Escape")
+            mock.calls = []
+            host.escape()
+            verify(!panel.editing && !host.editing, "Escape reads it again")
+            verify(host.open, "the card stays")
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.edit.notes.indexOf("Escape") > 0).length, 1, JSON.stringify(mock.calls))
+            host.escape()
+            verify(!host.open, "the next Escape closes it")
+            compare(host.startNewTask(null), "")
+            wait(20)
+            verify(!host.editing, "a new task's form is no card being edited")
+            host.close()
+        }
+
+        // An appointment of yours is read and edited in its card too, on a phone's 412 points and a
+        // computer's 900: its notes, folded while read, written where they are read; saved by their
+        // own writer as the card goes back to reading (`setEventNotes`, with Undo), and read as
+        // typed; refused, it stays edited, the text kept and the reason said; its time, its place
+        // and the rest in its form, one press away. Escape reads it again, saved. A meeting with
+        // others keeps its form's Edit (what is yours of it); a calendar you only read, its reason.
+        function test_an_appointment_s_notes_are_read_and_edited_in_place() {
+            for (const width of [412, 900]) {
+                shell.compact = width < 480
+                try {
+                    const host = createTemporaryObject(hostComponent, root, { width: width, height: 760 })
+                    waitForRendering(host)
+                    host.show({ kind: "event", srcKey: "/c/vet.ics", srcStart: 4000430000 })
+                    wait(20)
+                    const card = host.eventCard
+                    const toggle = root.find(card, "cardEditSwitch")
+                    verify(toggle !== null && toggle.visible, "Edit offered at " + width)
+                    verify(root.find(card, "cardEdit") === null, "one Edit in the head")
+                    const head = toggle.mapToItem(card, 0, 0)
+                    verify(head.x >= 0 && head.x + toggle.width <= card.width + 0.5, "the switch inside the card at " + width)
+                    const notes = root.find(card, "eventNotes")
+                    verify(!notes.visible, "folded under More while read")
+                    mouseClick(toggle)
+                    verify(card.editing && host.editing, "edited at " + width)
+                    verify(notes.visible && notes.field !== null && notes.field.visible, "unfolded, to be written")
+                    compare(notes.field.text, "Bring:\n- [ ] The booklet\n- [ ] The cage")
+                    const field = notes.field.mapToItem(card, 0, 0)
+                    verify(field.x >= 0 && field.x + notes.field.width <= card.width + 0.5, "the field inside the card at " + width)
+                    const more = root.find(card, "cardNotesMore")
+                    compare(more.text, "event-edit-all")
+                    const moreAt = more.mapToItem(card, 0, 0)
+                    verify(more.visible && moreAt.x >= 0 && moreAt.x + more.width <= card.width + 0.5, "its form's press inside the card at " + width)
+                    // Refused (its calendar made read only meanwhile): still edited, the text kept, said.
+                    notes.field.text = "Bring the booklet."
+                    mock.refuseNotes = "agenda-read-only"
+                    mouseClick(toggle)
+                    verify(card.editing, "not saved: still edited")
+                    compare(notes.field.text, "Bring the booklet.")
+                    compare(mock.status, "agenda-read-only")
+                    // Saved: read again, as typed, where it was written.
+                    mock.refuseNotes = ""
+                    mock.calls = []
+                    mouseClick(toggle)
+                    verify(!card.editing && !host.editing, "read again")
+                    const written = mock.calls.filter(c => c.what === "setEventNotes")
+                    compare(written.length, 1, JSON.stringify(mock.calls))
+                    compare(written[0].key + "|" + written[0].notes, "/c/vet.ics|Bring the booklet.")
+                    verify(notes.visible && notes.reading.visible, "read where it was written")
+                    compare(notes.reading.markdown, "Bring the booklet.")
+                    verify(host.open, "never closed")
+                    // Escape: read again, saved, the card open.
+                    mouseClick(toggle)
+                    notes.field.text = "Bring the booklet and the lead."
+                    mock.calls = []
+                    host.escape()
+                    verify(!card.editing && host.open)
+                    compare(mock.calls.filter(c => c.what === "setEventNotes").length, 1, JSON.stringify(mock.calls))
+                } finally {
+                    shell.compact = false
+                    mock.refuseNotes = ""
+                }
+            }
+            // A meeting with others: its notes are its organizer's; Edit opens what is yours of it.
+            const host = makeHost()
+            host.show({ kind: "event", srcKey: "/c/board.ics", srcStart: 4000172800 })
+            wait(20)
+            const edit = root.find(host.eventCard, "cardEdit")
+            verify(edit !== null && edit.visible, "its form's Edit")
+            verify(!edit.checkable && edit.Accessible.description === "", "a plain button")
+            verify(root.find(host.eventCard, "cardEditSwitch") === null)
+            host.show({ kind: "event", srcKey: "/c/holidays.ics", srcStart: 4000086400 })
+            wait(20)
+            verify(!root.find(host.eventCard, "cardEdit").visible, "a calendar you only read: its reason instead")
+        }
+
+        // Left while edited (another card, closed): what was typed is saved first, never lost.
+        function test_what_was_typed_is_saved_as_the_card_is_left() {
+            const host = makeHost()
+            host.show({ kind: "event", srcKey: "/c/vet.ics", srcStart: 4000430000 })
+            wait(20)
+            mouseClick(root.find(host.eventCard, "cardEditSwitch"))
+            const notes = root.find(host.eventCard, "eventNotes")
+            notes.field.text = "Bring the cage."
+            mock.calls = []
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            compare(mock.calls.filter(c => c.what === "setEventNotes" && c.notes === "Bring the cage.").length, 1, JSON.stringify(mock.calls))
+            const panel = host.taskPanel
+            mouseClick(root.find(panel, "cardEditSwitch"))
+            root.find(panel, "taskNotes").field.text = "Call before noon."
+            mock.calls = []
+            host.close()
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "t1" && c.edit.notes === "Call before noon.").length, 1, JSON.stringify(mock.calls))
         }
 
         function test_the_cards_stay_within_their_budget() {
