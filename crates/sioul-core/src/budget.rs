@@ -1192,6 +1192,16 @@ pub struct BudgetEdit {
     /// takes it out; None leaves the file's as it is.
     #[serde(default)]
     pub person: Option<String>,
+    /// The day its balance starts from (`Budget::since`), "2026-10-01"; ""
+    /// takes it out (the current period); None leaves the file's as it is
+    /// (the window's form sends none).
+    #[serde(default)]
+    pub since: Option<String>,
+    /// What it belongs with besides its person (projects, notes, tasks), by
+    /// address, whole; its person's address stays as `person` says. None
+    /// leaves the file's as it is (the window's form sends none).
+    #[serde(default)]
+    pub links: Option<Vec<String>>,
 }
 
 /// The person a budget is for: the first `sioul:person/<id>` among its links (docs/persons.md).
@@ -1354,6 +1364,31 @@ pub fn save_budget(path: &Path, id: &str, edit: &BudgetEdit) -> Result<String, S
                 table.remove("declare");
             }
             None => {}
+        }
+        match edit.since.as_deref().map(str::trim) {
+            Some("") => {
+                table.remove("since");
+            }
+            Some(day) => {
+                let d: Date = day.parse().map_err(|_| fail(format!("{day}: a day as 2026-10-01")))?;
+                table["since"] = value(toml_edit::Datetime { date: Some(toml_edit::Date { year: d.year() as u16, month: d.month() as u8, day: d.day() as u8 }), time: None, offset: None });
+            }
+            None => {}
+        }
+        // Its other ties, whole: its person's address kept as it is.
+        if let Some(wanted) = &edit.links {
+            let mut links: Vec<String> = table.get("links").and_then(Item::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            links.retain(|l| crate::links::kind_of(l) == crate::links::Kind::Person);
+            links.extend(wanted.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && crate::links::kind_of(l) != crate::links::Kind::Person));
+            if links.is_empty() {
+                table.remove("links");
+            } else {
+                let mut list = Array::new();
+                for link in links {
+                    list.push(link);
+                }
+                table["links"] = value(list);
+            }
         }
         // Whom it is for: one person's address among its links, the others kept as they are.
         if let Some(person) = edit.person.as_deref().map(str::trim) {
@@ -1993,6 +2028,110 @@ pub struct PresetEdit {
     /// You pay it yourself, or send its invoice (`Preset::by_hand`).
     #[serde(default)]
     pub by_hand: bool,
+    /// Its amount is about that much (`Preset::about`).
+    #[serde(default)]
+    pub about: bool,
+    /// The range it falls in, in units, its sign taken from `amount` (`Preset::low`, `high`).
+    #[serde(default)]
+    pub low: Option<f64>,
+    #[serde(default)]
+    pub high: Option<f64>,
+    /// What it belongs with, by address (`Preset::links`).
+    #[serde(default)]
+    pub links: Vec<String>,
+}
+
+/// A recurring movement's fields written on its table: each one the form
+/// holds, those unsaid taken out, its id, comments and other keys kept.
+fn write_preset(table: &mut Table, preset: &PresetEdit) -> Result<(), String> {
+    let day_value = |text: &str| -> Result<Option<toml_edit::Datetime>, String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(None);
+        }
+        let d: Date = text.parse().map_err(|_| format!("{text}: a day as 2026-10-01"))?;
+        Ok(Some(toml_edit::Datetime { date: Some(toml_edit::Date { year: d.year() as u16, month: d.month() as u8, day: d.day() as u8 }), time: None, offset: None }))
+    };
+    let units = |n: f64| value((n * 100.0).round() / 100.0);
+    if preset.budget.trim().is_empty() || preset.label.trim().is_empty() {
+        return Err("a recurring movement needs a budget and a label".into());
+    }
+    table["budget"] = value(preset.budget.trim());
+    table["label"] = value(preset.label.trim());
+    table["amount"] = units(preset.amount);
+    table["every"] = value(if preset.every == "year" { "year" } else { "month" });
+    table["day"] = value(i64::from(preset.day.clamp(1, 31)));
+    if preset.every == "year" {
+        table["month"] = value(i64::from(preset.month.unwrap_or(1).clamp(1, 12)));
+    } else {
+        table.remove("month");
+    }
+    for (key, day) in [("from", &preset.from), ("until", &preset.until)] {
+        match day_value(day)? {
+            Some(d) => table[key] = value(d),
+            None => {
+                table.remove(key);
+            }
+        }
+    }
+    let flag = |table: &mut Table, key: &str, on: bool| {
+        if on {
+            table[key] = value(true);
+        } else {
+            table.remove(key);
+        }
+    };
+    flag(table, "estimate", preset.estimate);
+    flag(table, "by_hand", preset.by_hand && !preset.estimate);
+    flag(table, "about", preset.about);
+    // The range said in units without sign, as `Money` reads it; written with the amount's.
+    for (key, bound) in [("low", preset.low), ("high", preset.high)] {
+        match bound.filter(|b| b.is_finite()) {
+            Some(b) => table[key] = units(if preset.amount < 0.0 { -b.abs() } else { b.abs() }),
+            None => {
+                table.remove(key);
+            }
+        }
+    }
+    let links: Vec<&str> = preset.links.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    if links.is_empty() {
+        table.remove("links");
+    } else {
+        table["links"] = value(links.into_iter().collect::<Array>());
+    }
+    Ok(())
+}
+
+/// The place of a recurring movement in the file, by its key
+/// (`movements::preset_key`): its id, else `#<place>` for one an older
+/// Sioul wrote without one.
+fn preset_at(presets: &ArrayOfTables, key: &str) -> Option<usize> {
+    if let Some(place) = key.strip_prefix('#') {
+        let place: usize = place.parse().ok()?;
+        return presets.get(place).filter(|t| t.get("id").and_then(Item::as_str).is_none_or(|id| id.trim().is_empty())).map(|_| place);
+    }
+    presets.iter().position(|t| t.get("id").and_then(Item::as_str) == Some(key))
+}
+
+/// A recurring movement changed in place, every field the form holds (an
+/// agent's change: the window adds them, `record_preset`), its id, comments
+/// and the keys a newer Sioul wrote kept. Its occurrences already counted
+/// stay as their lines say. An error when it is gone.
+pub fn change_preset(path: &Path, key: &str, preset: &PresetEdit) -> Result<(), String> {
+    // Read, changed and written under the file's lock, which the sharing takes too.
+    crate::filelock::with_lock(path, || {
+        let fail = |e: String| format!("{}: {e}", path.display());
+        if !preset.amount.is_finite() {
+            return Err(fail("an amount is needed".into()));
+        }
+        let text = crate::files::read_to_string(path).map_err(|e| fail(e.to_string()))?;
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        let presets = doc.get_mut("preset").and_then(Item::as_array_of_tables_mut).ok_or_else(|| fail(format!("no recurring movement {key}")))?;
+        let at = preset_at(presets, key).ok_or_else(|| fail(format!("no recurring movement {key}")))?;
+        let table = presets.get_mut(at).ok_or_else(|| fail(format!("no recurring movement {key}")))?;
+        write_preset(table, preset).map_err(fail)?;
+        write_ledger(path, &doc)
+    })
 }
 
 /// Adds a recurring movement to the budget file, its comments kept.
@@ -2030,6 +2169,10 @@ pub fn record_preset(path: &Path, preset: &PresetEdit, origin: &str) -> Result<(
             table["estimate"] = value(true);
         } else if preset.by_hand {
             table["by_hand"] = value(true);
+        }
+        // What the window's form does not hold, when given (an agent's): about, its range, its ties.
+        if preset.about || preset.low.is_some() || preset.high.is_some() || !preset.links.is_empty() {
+            write_preset(&mut table, preset).map_err(fail)?;
         }
         let origin: String = origin.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
         let trailing = doc.trailing().as_str().unwrap_or("").trim_end().to_string();

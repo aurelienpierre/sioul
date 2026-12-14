@@ -66,7 +66,7 @@ pub struct Field {
 /// Every data type Sioul keeps, by the name its table has or will have.
 pub const TYPES: &[&str] = &[
     "task", "event", "routine", "reminder", "project", "time", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
-    "movement", "invoice", "client", "rule", "setting",
+    "movement", "invoice", "client", "rule", "setting", "recurring", "reserve",
 ];
 
 /// The types without a table yet, each with the step of the plan that brings
@@ -84,13 +84,6 @@ pub const KNOWN_GAPS: &[(&str, &str)] = &[
     ("letter", "step 5: papers, letters, contracts, supplies"),
     ("contract", "step 5: papers, letters, contracts, supplies"),
     ("supply", "step 5: papers, letters, contracts, supplies"),
-    ("money-account", "step 6: money and settings"),
-    ("budget", "step 6: money and settings"),
-    ("movement", "step 6: money and settings"),
-    ("invoice", "step 6: money and settings"),
-    ("client", "step 6: money and settings"),
-    ("setting", "step 6: money and settings"),
-    ("rule", "step 6: money and settings"),
     ("message", "step 7: mail"),
     ("draft", "step 7: mail"),
     ("text", "step 8: texts, calls, notes, bookmarks, sites, devices"),
@@ -219,6 +212,14 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
     match kind {
         "task" => Some((TASK_FORM, TASK_FACTS, TASK_READ_AS)),
         "event" => Some((EVENT_FORM, EVENT_FACTS, EVENT_READ_AS)),
+        "budget" => Some((BUDGET_FORM, BUDGET_FACTS, &[])),
+        "recurring" => Some((RECURRING_FORM, RECURRING_FACTS, &[])),
+        "reserve" => Some((RESERVE_FORM, RESERVE_FACTS, &[])),
+        "money-account" => Some((ACCOUNT_FORM, ACCOUNT_FACTS, &[])),
+        "invoice" => Some((INVOICE_FORM, INVOICE_FACTS, &[])),
+        "client" => Some((CLIENT_FORM, &[], &[])),
+        "rule" => Some((RULE_FORM, RULE_FACTS, &[])),
+        "movement" => Some((&[], MOVEMENT_FACTS, &[])),
         _ => None,
     }
 }
@@ -226,6 +227,9 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
 /// A data type's table: the form's fields in their order, then the facts
 /// beside them; None for a type without one yet (`KNOWN_GAPS`).
 pub fn table(kind: &str) -> Option<Vec<Field>> {
+    if kind == "setting" {
+        return Some(setting_table());
+    }
     let (form, facts, _) = rules_of(kind)?;
     let mut out: Vec<Field> = struct_fields(kind, "form")
         .into_iter()
@@ -305,6 +309,231 @@ pub fn merged(base: &Value, patch: &Value) -> Value {
         }
         (_, patch) => patch.clone(),
     }
+}
+
+// ---------------------------------------------------------------- money, clients, rules, settings (step 6)
+
+const BUDGET_FORM: &[FormRule] = &[
+    ("personal", ReadOnly, "The older word for leisure money (an area of \"personal\"): area writes what a budget is for.", ""),
+    ("area", ReadWrite, "", "As its card writes it: work, admin, leisure, joined by +; \"\" for your own admin."),
+    ("person", ReadWrite, "", "As its `sioul:person/<id>` among its links (docs/persons.md), a person open to agents; \"\" takes it out."),
+    ("since", ReadWrite, "", "A day (2026-10-01); \"\" takes it out, the budget then starting with the current period."),
+    ("links", ReadWrite, "", "Its ties besides its person, whole, each by its address; its person's stays as person says."),
+    ("set_aside", ReadWrite, "", "A share in percent, 0 to 100; 0 takes it out, with declare."),
+];
+
+const BUDGET_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id: its lines, its recurring payments and the rules name it by it.", "Made once from its title when it is added.", ""),
+    ("status", ReadOnly, "Status", "Where it stands now, as its page says it: carried in, so far, to come, projected, set aside, the verdict.", "Computed from its lines, its recurring payments and the movements it holds.", ""),
+];
+
+const RECURRING_FORM: &[FormRule] = &[
+    ("budget", ReadWrite, "", "A budget open to agents, by its id."),
+    ("from", ReadWrite, "", "A day (2026-10-01); \"\" for from always."),
+    ("until", ReadWrite, "", "A day; \"\" while it goes on: a day ends it, its occurrences after it gone."),
+    ("low", ReadWrite, "", "In units without sign, written with its amount's sign; null takes it out."),
+    ("high", ReadWrite, "", "In units without sign, written with its amount's sign; null takes it out."),
+    ("by_hand", ReadWrite, "", "Not with estimate: an estimate is spent, never paid by hand."),
+];
+
+const RECURRING_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "Option<String>", "Its id: its lines and the rules name it by it; none for one an older Sioul wrote.", "Given once when it is made.", ""),
+    ("key", ReadOnly, "String", "What update_money_record names it by: its id, else #<its place in the file> for one without.", "Its id, else its place.", ""),
+];
+
+const RESERVE_FORM: &[FormRule] = &[
+    ("as_of", ReadWrite, "", "The day its balance was true (2026-10-01); \"\" today."),
+    ("links", ReadWrite, "", "Its ties, whole, each by its address."),
+];
+
+const RESERVE_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id: the budgets it covers and the bank accounts it tops up name it by it.", "Made once from its title when it is added.", ""),
+    ("status", ReadOnly, "ReserveStatus", "Its balance now and how long it lasts, as the budgets' page says it.", "Computed from its balance, its day and the transfers since.", ""),
+];
+
+const ACCOUNT_FORM: &[FormRule] = &[
+    ("kind", ReadWrite, "", "bank, paypal, stripe, other, or a processor Sioul knows (presets/processors.json); \"\" a bank."),
+    ("exports", ReadWrite, "", "The names its exports give it (an account number, an IBAN), whole; an import adds the one it reads."),
+    ("links", ReadWrite, "", "Its ties, whole, each by its address."),
+];
+
+const ACCOUNT_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id: its movements, its rules and its budgets name it by it.", "Made once from its title when it is added.", ""),
+    ("balance", ReadOnly, "Option<Balance>", "Its balance and its day, from its last export: {day, amount}.", "The bank's: read from its exports, never typed.", ""),
+];
+
+const ISSUED: &str = "Given when the person issues it, in the window (Issue): a number is never taken back nor given twice, so issuing stays the person's act.";
+const ON_A_DRAFT: &str = "On a draft, through the editor's own change (invoice::edit::save), merged into the draft as it is now";
+
+const INVOICE_FORM: &[FormRule] = &[
+    ("format", ReadOnly, "Sioul's own format of the record, written with it.", ""),
+    ("kind", ReadWrite, "", "On a draft: invoice or deposit, as the editor's chooser; a credit note stays one."),
+    ("draft", ReadOnly, "The draft's own id, made with it and kept after issue: update_invoice names a draft by it.", ""),
+    ("series", ReadOnly, ISSUED, ""),
+    ("number", ReadOnly, ISSUED, ""),
+    ("date", ReadOnly, ISSUED, ""),
+    ("period_from", ReadWrite, "", "On a draft, as the editor's service days: both \"\" for the day of issue, said by Sioul."),
+    ("period_to", ReadWrite, "", "On a draft, as period_from."),
+    ("period_default", ReadOnly, "Sioul's mark that the service day is the day of issue: period_from and period_to write it.", ""),
+    ("due", ReadOnly, "Computed from its date of issue and its terms: terms write it.", ""),
+    ("terms", ReadWrite, "", "On a draft: {days, end_of_month}, as the editor's terms."),
+    ("currency", ReadWrite, "", "On a draft: an ISO 4217 code (EUR); a credit note keeps its invoice's."),
+    ("language", ReadWrite, "", "On a draft: the invoice's own language (en, fr)."),
+    ("project", ReadOnly, "Chosen when the draft is made (draft_invoice's project): its time is billed from it.", ""),
+    ("project_title", ReadOnly, "Its project's title, written with project.", ""),
+    ("client_ref", ReadWrite, "", "On a draft: who it bills (a client's address sioul:client/<id>, a client profile's id, a contact's address, or a name as written), as the editor's chooser; its language, currency, terms and order come with it."),
+    ("contact", ReadOnly, "From who it bills (client_ref): the card its client's billing identity mails.", ""),
+    ("health", ReadOnly, "From who it bills: its client's file holds a health mark.", ""),
+    ("client", ReadOnly, "Who it bills as printed, from client_ref and the client's own record (update_client), frozen at issue.", ""),
+    ("issuer", ReadOnly, "Who issues it, from Settings ▸ Invoices (edit_config's section invoice), frozen at issue.", ""),
+    ("lines", ReadWrite, "", "On a draft, each line by its id with the fields changed (description, details, quantity, unit, price, discount, nature, activity, own_tax, category, rate, exemption); a line without an id added at the end; a line left out taken out, its time set aside. A line of time keeps its minutes."),
+    ("totals", ReadOnly, "Computed from its lines, as it would be issued.", ""),
+    ("corrects", ReadOnly, "A credit note's invoice, chosen when the credit note is made, in the window.", ""),
+    ("deposits", ReadWrite, "", "On a final invoice's draft: the deposit invoices it deducts, by number, each of the same client and currency."),
+    ("set_aside", ReadOnly, "The time taken out of it with its lines: lines write it.", ""),
+    ("deposit_of", ReadOnly, "A deposit invoice's draft, chosen when the deposit is made, in the window.", ""),
+    ("order", ReadWrite, "", "On a draft: the client's purchase order."),
+    ("notes", ReadWrite, "", "On a draft: its own notes, each {text}; the preset's legal lines (legal) stay its own."),
+    ("penalty_rate", ReadOnly, "From Settings ▸ Invoices, frozen at issue.", ""),
+    ("file", ReadOnly, ISSUED, ""),
+    ("file_sha256", ReadOnly, ISSUED, ""),
+    ("record_sha256", ReadOnly, ISSUED, ""),
+];
+
+const INVOICE_FACTS: &[Fact] = &[
+    ("payments", ReadWrite, "Vec<Payment>", "Its payments: those said by hand and those its bank lines paid, each {id, date, amount, means, line, fee}.", "", "Through invoice_payment, as the window's “Paid…” and “Not paid”: a payment said by hand added, the rest paid, or every payment said by hand taken back; a bank line's own stays. A record: no money moves."),
+    ("sent", ReadWrite, "String", "The day the mail with it left, \"\" before.", "", "Through invoice_payment's sent, as Sioul notes it when its mail leaves: a record of a mail the person sent, never a mail sent."),
+    ("status", ReadOnly, "String", "Where it stands: draft, issued, sent, partly-paid, paid, credited, credit-note, to-pay-back.", "Computed from its number, its payments, its credit notes and its day sent.", ""),
+    ("left", ReadOnly, "i64", "What is left to pay (on a credit note, to pay back), in cents.", "Computed from its total, its payments and its credit notes.", ""),
+    ("copy_of", ReadOnly, "String", "For a draft that is a sync's conflicted copy of another: the draft it copies.", "Said by its file's name.", ""),
+    ("newer", ReadOnly, "bool", "Written by a newer Sioul: read here, never changed.", "Its format's.", ""),
+];
+
+const AGENTS_OWN_ACCESS: &str = "The person's own switch for agents (on the client's page): agents never change their own access.";
+
+const CLIENT_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Made once with the client (from its first card): its address is sioul:client/<id>.", ""),
+    ("cards", ReadWrite, "", "Its cards by UID, whole: each added or taken out as the client's page does, each a card open to agents; a card is one client's."),
+    ("billing", ReadWrite, "", "Its billing identity, each field as the client's form writes it (kind, name, address, delivery, ids, language, currency, terms_days, end_of_month, email, order): in its profile while that profile still names it, else in its record (clients::record::change_billing)."),
+    ("profile", ReadOnly, "The client profile it came from (sioul-clients.toml), kept so that an invoice naming it finds it: written by the move.", ""),
+    ("from", ReadOnly, "The extension's set its people came from: written by that extension.", ""),
+    ("mark", ReadOnly, "The extension's mark of this person: written by that extension.", ""),
+    ("agreed", ReadWrite, "", "The day the person noted the client agreed (2026-11-24); null takes it out."),
+    ("kept_from_agents", ReadOnly, AGENTS_OWN_ACCESS, ""),
+    ("archived", ReadWrite, "", "The day it left the lists; null brings it back."),
+    ("declined", ReadWrite, "", "The day it was said to be no client, out of every list; null brings it back."),
+    ("joined", ReadOnly, "Same as…, in the window, joins it into another client: the join moves its files and its ties with it.", ""),
+    ("folders_version", ReadOnly, "The folder template's version its file was made with: written when its file is made.", ""),
+    ("own_folders", ReadOnly, "Folders of its file alone: made in its file's page, with the folders themselves on the disk.", ""),
+    ("generation", Internal, "The store's version of the record as read: Sioul's own handle to write it safely.", ""),
+];
+
+const RULE_BY_STEP_9: &str = "Read only to agents until the person's switch “Agents may edit your own rules” (Settings ▸ AI agents, step 9 of the plan) opens it: an agent's rule is saved off, and the person turns it on.";
+
+const RULE_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Given when the rule is made; edit_rule names the agent's own rule by it.", ""),
+    ("on", ReadOnly, RULE_BY_STEP_9, ""),
+    ("since", ReadOnly, "Stamped by Sioul when the rule is made or turned on: it acts on what comes from then on.", ""),
+    ("when", ReadWrite, "", "Through edit_rule, for a rule an agent wrote; the person's own rules stay theirs until the switch of step 9."),
+    ("then", ReadWrite, "", "Through edit_rule, as when."),
+    ("preset", ReadOnly, "The preset a rule was made from, written when it is made from one.", ""),
+    ("needs", ReadOnly, "Computed from what the rule uses: the phase of the wiring it needs.", ""),
+    ("origin", ReadOnly, "The older setting it does the work of, written when Sioul converts that setting.", ""),
+    ("by", ReadOnly, "Who wrote it last, stamped by Sioul: an agent's rule runs only within what the person opened.", ""),
+];
+
+const RULE_FACTS: &[Fact] = &[
+    ("unknown", ReadOnly, "Vec<String>", "What this Sioul does not know in it: kept as written, never run.", "Said by Sioul when it reads the rule.", ""),
+    ("runs", ReadOnly, "bool", "It runs now: on, known, within what the person opened.", "Computed from on, needs and its reach.", ""),
+    ("not_running_because", ReadOnly, "Option<String>", "Why an agent's rule does not run, in a sentence.", "Computed from its reach.", ""),
+    ("sentence", ReadOnly, "String", "The rule in a sentence, as the Rules page says it.", "Made from when and then.", ""),
+];
+
+/// A movement: one sum of money in or out, from all its sources (the
+/// bank's line, a recurring payment's occurrence, a line, a mail), as the
+/// money tools give it (`moneylist::data`). No struct of the window writes
+/// it whole: the acts change it (`movements::acts`), so its table is facts.
+const MOVEMENT_FACTS: &[Fact] = &[
+    ("address", ReadOnly, "String", "Its address, sioul:movement/<key>: its first source's key.", "Its sources'.", ""),
+    ("day", ReadWrite, "String", "The day it happened, else the day announced or planned.", "", "As the money page's card changes it (movements::acts::change): never the bank's line's day."),
+    ("expected", ReadOnly, "Option<String>", "The day planned or announced, when the bank's came another day.", "Computed from its sources.", ""),
+    ("who", ReadWrite, "String", "Who: the payee or the payer.", "", "As its card names it (acts::change's label)."),
+    ("way", ReadOnly, "String", "in, out or between your accounts.", "The sign of its amount: amount writes it.", ""),
+    ("amount", ReadWrite, "f64", "What moved the account, signed (in units).", "", "As its card (acts::change's net): never the bank's line's amount."),
+    ("about", ReadOnly, "bool", "Its amount is about that much.", "Its recurring payment's: that record's about writes it.", ""),
+    ("currency", ReadOnly, "String", "ISO 4217: the ledger's money is euros.", "The ledger's, or the bank line's own.", ""),
+    ("gross", ReadWrite, "Option<f64>", "What was paid (money out) or what the payer paid (money in), signed as amount; null when unknown.", "", "As its card (acts::change's gross)."),
+    ("gross_currency", ReadOnly, "Option<String>", "The currency of gross, when another.", "The processor's.", ""),
+    ("fees", ReadWrite, "Vec<Fee>", "Its fees, each {kind, amount, from, about}: kind processor, commission, conversion, contributions or bank.", "", "As its card (acts::change's fees): each {kind, amount}, said by hand; from and about are Sioul's."),
+    ("fees_unknown", ReadOnly, "bool", "Its fees are not known yet.", "Computed from its sources.", ""),
+    ("paid_on", ReadWrite, "Option<String>", "The day it was paid at the processor, which a declaration counts; null: its day.", "", "As its card (acts::change's paid_on)."),
+    ("budgets", ReadWrite, "Vec<Share>", "Its budgets, each {id, title, amount}: one, or its parts.", "", "One budget, as its card moves it (acts::change's budget); parts, as the bank's line is split between budgets (accounts::set_parts), on a bank's line only. Each budget open to agents."),
+    ("account", ReadWrite, "Option<String>", "The bank account, by its id.", "", "As its card (acts::change's account)."),
+    ("area", ReadOnly, "String", "What it is for (docs/areas.md).", "Its budgets', else its account's: budgets writes it.", ""),
+    ("state", ReadWrite, "String", "planned, announced, not-final, done…", "", "planned or not, as its card's “Planned” (acts::change's planned); the other states come from its sources."),
+    ("note", ReadWrite, "String", "Your own words about it.", "", "As its card (acts::change's note)."),
+    ("ties", ReadOnly, "Vec<String>", "What else it is tied to: tasks, events, projects, notes.", "link and unlink make and undo its ties.", ""),
+    ("sources", ReadOnly, "Vec<Source>", "Every source, its anchor first: {kind, key, address, probable}.", "Its sources' own: the bank's export, a mail, a line, a recurring payment.", ""),
+    ("made", ReadOnly, "Option<String>", "When Sioul wrote its line.", "Stamped by Sioul.", ""),
+    ("changed", ReadOnly, "Option<String>", "When its line was last changed.", "Stamped by Sioul at each change.", ""),
+    ("carried", ReadOnly, "Vec<Carried>", "What a payout carried: each payment it gathers.", "Computed from the processor's lines.", ""),
+    ("carried_by", ReadOnly, "Option<String>", "The payout that carried it, by its address.", "Computed from the processor's lines.", ""),
+];
+
+/// The settings agents read and never write, by key or table: the person's
+/// own switches for agents (`[mcp]`: things in no project, texts and calls,
+/// work accounts, the spam filter's tools; the clients' files and what is
+/// tied to a client; the master switch of AI agents). Agents never change
+/// their own access.
+pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai"];
+
+/// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below one.
+pub fn is_access_switch(key: &str) -> bool {
+    let key = key.trim().trim_matches('.');
+    ACCESS_SWITCHES.iter().any(|switch| key == *switch || key.starts_with(&format!("{switch}.")))
+}
+
+/// Whether a setting's key is a table that holds one of the person's
+/// switches for agents (`clients`, `clients.protect`): written whole, it
+/// would change them; each of its other keys is written alone.
+pub fn holds_access_switch(key: &str) -> bool {
+    let key = key.trim().trim_matches('.');
+    !key.is_empty() && ACCESS_SWITCHES.iter().any(|switch| switch.starts_with(&format!("{key}.")))
+}
+
+const ACCESS_SWITCH: &str = "The person's own switch for agents (Settings ▸ AI agents): agents never change their own access.";
+
+/// The settings of the file that are Sioul's own working values, never the person's.
+const SETTING_INTERNAL: &[(&str, &str)] = &[("format", "The file's format: Sioul's own, written by its migrations.")];
+
+/// The settings' table: every key of config.toml as Sioul's catalogue
+/// declares it (`config::KEY_CATALOG_JSON`, made when Sioul is built from
+/// the configuration's structs and their documentation), each read and
+/// written through `edit_config`, the person's switches for agents read
+/// only (`ACCESS_SWITCHES`); a device's line through `devices`.
+fn setting_table() -> Vec<Field> {
+    let catalogue: Value = serde_json::from_str(crate::config::KEY_CATALOG_JSON).unwrap_or(Value::Null);
+    let mut out: Vec<Field> = Vec::new();
+    for field in catalogue["fields"].as_array().into_iter().flatten() {
+        let word = |key: &str| field[key].as_str().unwrap_or_default().to_string();
+        let name = word("path");
+        if name.is_empty() || out.iter().any(|f| f.name == name) {
+            continue;
+        }
+        let internal = SETTING_INTERNAL.iter().find(|(key, _)| *key == name);
+        let (access, reason, written) = match internal {
+            Some((_, why)) => (Internal, (*why).to_string(), String::new()),
+            None if is_access_switch(&name) => (ReadOnly, ACCESS_SWITCH.to_string(), String::new()),
+            None if name.starts_with("device.") => (ReadWrite, String::new(), "Through devices, as Settings ▸ Devices writes a device's line (device_said).".to_string()),
+            None => (ReadWrite, String::new(), String::new()),
+        };
+        let about = match word("description") {
+            about if about.is_empty() => format!("The setting {name}."),
+            about => about,
+        };
+        out.push(Field { name, access, reason, written, about, shape: word("type"), in_form: true });
+    }
+    out
 }
 
 #[cfg(test)]

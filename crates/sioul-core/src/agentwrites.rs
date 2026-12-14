@@ -54,6 +54,26 @@ impl Said {
     /// its own writer, entry by entry, under its lock: another meeting's entry
     /// changed since stops nothing (third review of the organizer's door, R9).
     pub fn put_back(&self) -> bool {
+        // A client's record lives in the store (`clients::record::undo_path`): put back through its door.
+        let client = |f: &FileChange| crate::clients::record::undone_record(&f.path);
+        let clients: Vec<&FileChange> = self.files.iter().filter(|f| client(f).is_some()).collect();
+        if !clients.is_empty() {
+            let Ok(door) = crate::clients::door::opened() else { return false };
+            let as_left = clients.iter().all(|f| client(f).is_some_and(|path| door.read_text(&path).ok().map(|now| now.map(|(text, _)| text)) == Some(f.after.clone())));
+            if !as_left {
+                return false;
+            }
+            for f in &clients {
+                let path = client(f).unwrap_or_default();
+                if !crate::clients::record::put_back(door.as_ref(), &path, f.before.as_deref(), f.after.as_deref()).unwrap_or(false) {
+                    return false;
+                }
+            }
+            if clients.len() == self.files.len() {
+                return true;
+            }
+            return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.put_back();
+        }
         let store = |f: &FileChange| crate::meeting_lines::is_store(&f.path);
         if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { crate::files::read_to_string(&f.path).ok() != f.after }) {
             return false;

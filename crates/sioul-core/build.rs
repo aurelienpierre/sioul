@@ -316,6 +316,29 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
 const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
 
+/// Money's records and the rules (step 6 of the plan of 12 December 2026),
+/// as `RECORDS`: budgets, recurring payments, reserves and bank accounts by
+/// the form the window's card writes and the table of the budgets' file; an
+/// invoice by its record, which the editor's changes write field by field; a
+/// client by its record in the store; a rule by its entry in the rules' list.
+const MONEY_RECORDS: &[(&str, &str, &str)] = &[
+    ("budget", "budget::BudgetEdit", "budget::Budget"),
+    ("recurring", "budget::PresetEdit", "budget::Preset"),
+    ("reserve", "accounts::ReserveEdit", "budget::Reserve"),
+    ("money-account", "accounts::BankAccountEdit", "budget::BankAccount"),
+    ("invoice", "invoice::record::Invoice", "invoice::record::Invoice"),
+    ("client", "clients::record::Client", "clients::record::Client"),
+    ("rule", "wiring::store::Rule", "wiring::store::Rule"),
+];
+
+/// One struct of the records' catalogue: its fields, each with its name as
+/// serde writes it, its type and its documentation.
+fn record_part(every: &std::collections::HashMap<String, ConfigType>, key: &str) -> serde_json::Value {
+    let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
+    let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();
+    serde_json::json!({"struct": key, "fields": fields})
+}
+
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde
 /// writes it, its type and its documentation.
@@ -328,6 +351,9 @@ fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serd
             serde_json::json!({"struct": key, "fields": fields})
         };
         types.insert(kind.to_string(), serde_json::json!({"form": part(form), "read": part(read)}));
+    }
+    for (kind, form, read) in MONEY_RECORDS {
+        types.insert(kind.to_string(), serde_json::json!({"form": record_part(every, form), "read": record_part(every, read)}));
     }
     serde_json::json!({
         "title": "Sioul's records, field by field",
