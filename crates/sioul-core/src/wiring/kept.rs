@@ -124,6 +124,10 @@ fn edit_tasks(e: &Engine, c: &mut Call, act: &str, change: &dyn Fn(&str, &Task, 
 /// Set its date asked: the given number of working days after the moment
 /// the rule's event happened.
 pub fn run_set_date(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    // Its appointment's day: what follows an appointment moved follows it (phase 11).
+    if c.rule.then.with.contains_key("day") {
+        return follow_appointment(e, c);
+    }
     let days = u32::try_from(number(c, "days").ok_or("rules-problem-param")?.max(0)).unwrap_or(0);
     let due = e.workdays.date_asked(stamp(e, c).date(), days).to_string();
     let zone = e.zone.clone();
@@ -246,6 +250,12 @@ pub fn run_add_step(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, 
 /// A change a rule made to a task, put back while its file is as the rule
 /// left it: its date asked as it was, its tag taken off, opened again.
 pub fn back_task_edit(act: &Act, u: &Undoing) -> Result<bool, String> {
+    // What followed an appointment moved is put back by the status line's Undo (its files as they were),
+    // not from the rule's history: an old date would be followed again at its next move, and moving the
+    // appointment back brings what follows it back with it.
+    if act.act == "followed" {
+        return Err("rules-act-no-undo".into());
+    }
     let uid = links::id_of(&act.result);
     let Some(path) = engine::task_file(&uid, &act.list, u.find_list, u.all_lists) else { return Ok(true) };
     let text = crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -329,6 +339,55 @@ pub fn run_set_aside_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result
         let act = Act { act: "prepared".into(), result: links::task_uri(&task.uid), wrote: true, list: list_of(e, &path), digest: digest(after.as_bytes()), was: format!("{:?}", task.status), ..c.base.clone() };
         doings.push(Doing { act, files: vec![FileChange { path, before: Some(before), after: Some(after) }], ..Doing::default() });
     }
+    Ok(doings)
+}
+
+/// What follows an appointment that moved (preset D.2): the open tasks
+/// paired with it (their date asked, while it says the day the pairing
+/// wrote), its journeys (legs), and what it had set aside once over, given
+/// back when it now ends later, each by the pairing's own rules for that
+/// appointment alone (`moves::upkeep_where`, `pairs::given_back_where`):
+/// the same bytes as an older Sioul's module. A follower set for an instant
+/// this device never saw waits for a pull of its calendar (`moves::Seen`,
+/// this device's own), tried again (`rules-refused-not-yet`). The times of
+/// a repeating event stay the module's. Each file written is an act
+/// `followed`, put back by the status line's Undo (`back_task_edit`).
+fn follow_appointment(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-pair")?;
+    let uid = links::id_of(&item.address);
+    let tasks = every_task(e);
+    let events = crate::agenda::event_refs();
+    let paired = |t: &Task| t.status.is_open() && t.occurrence.is_empty() && crate::pairs::appointment_of(t).as_deref() == Some(uid.as_str());
+    let mut followers: Vec<std::path::PathBuf> = tasks.iter().filter(|t| paired(t)).map(|t| std::path::PathBuf::from(&t.key)).collect();
+    followers.extend(events.iter().filter(|ev| ev.anchor.as_ref().is_some_and(|a| a.appointment == uid)).map(|ev| std::path::PathBuf::from(&ev.key)));
+    followers.extend(tasks.iter().filter(|t| t.set_aside == uid).map(|t| std::path::PathBuf::from(&t.key)));
+    let untouched = Doing { act: Act { act: "followed".into(), result: item.address.clone(), ..c.base.clone() }, ..Doing::default() };
+    if c.mode == Mode::Preview {
+        return Ok(vec![Doing { act: Act { wrote: !followers.is_empty(), ..untouched.act }, ..Doing::default() }]);
+    }
+    let before: std::collections::BTreeMap<std::path::PathBuf, String> = followers.iter().filter_map(|p| crate::files::read_to_string(p).ok().map(|t| (p.clone(), t))).collect();
+    let mut seen = crate::moves::Seen::load();
+    let (mut written, unsettled) = crate::moves::upkeep_where(&tasks, &events, &mut seen, &e.now, crate::moves::Pull::default(), &|u| u == uid, false);
+    let _ = seen.save();
+    for (path, text) in crate::pairs::given_back_where(&tasks, &events, &e.now, &|u| u == uid) {
+        if crate::vdir::write_item(&path, &text).is_ok() {
+            written.push(path);
+        }
+    }
+    if written.is_empty() {
+        return if unsettled.contains(&uid) { Err("rules-refused-not-yet") } else { Ok(vec![untouched]) };
+    }
+    let mut doings = Vec::new();
+    for path in written {
+        let Ok(after) = crate::files::read_to_string(&path) else { continue };
+        let (result, list) = match crate::tasks::task_of_text(&after, &e.zone) {
+            Some(task) => (links::task_uri(&task.uid), list_of(e, &path)),
+            None => (crate::agenda::event_ref(&after, &path.display().to_string(), &e.zone).map(|ev| links::event_uri(&ev.uid)).unwrap_or_default(), String::new()),
+        };
+        let act = Act { act: "followed".into(), result, wrote: true, list, digest: digest(after.as_bytes()), ..c.base.clone() };
+        doings.push(Doing { act, files: vec![FileChange { before: before.get(&path).cloned(), path, after: Some(after) }], ..Doing::default() });
+    }
+    // Not all of it yet (a follower waiting for its calendar's pull): what was written stands, the rest at the next move.
     Ok(doings)
 }
 

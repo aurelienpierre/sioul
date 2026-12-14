@@ -259,3 +259,64 @@ fn an_appointment_over_sets_its_preparation_aside_once() {
     let _ = std::fs::remove_dir_all(&tasks.dir);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// D.2: an appointment moved, its paired task's date follows its day, once,
+/// through the engine, on the device that saw it move; the phone reading the
+/// desk's record does nothing more, and the module (an older Sioul's) finds
+/// nothing left to write: the same bytes.
+#[test]
+fn a_paired_task_follows_its_appointment_once() {
+    crate::config::stand_ins_only();
+    let dir = scratch("follows");
+    let zone = jiff::tz::TimeZone::UTC;
+    let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "follows errands", None, &["VTODO"]).unwrap();
+    let calendar = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "follows agenda", None, &["VEVENT"]).unwrap();
+    let path = calendar.dir.join("follows-visit.ics");
+    let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:follows-visit\r\nDTSTAMP:20261120T100000Z\r\nCREATED:20261120T100000Z\r\nDTSTART:20261125T130000Z\r\nDTEND:20261125T133000Z\r\nSUMMARY:Visit\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    std::fs::write(&path, text).unwrap();
+    write(&list, "follows-prepare", TaskEdit::default(), &at("2026-11-22T09:00"));
+    let refs = || crate::agenda::event_refs();
+    let all = || crate::tasks::all(&zone);
+    let file = crate::pairs::EventFile { path: &path, text, writable: true };
+    crate::pairs::attach(&all(), "follows-prepare", &file, &refs(), &|_: &str| true, &noon()).unwrap().write().unwrap();
+    let due = || tasks_of(&list).into_iter().find(|t| t.uid == "follows-prepare").unwrap().due;
+    assert!(due().starts_with("2026-11-25"), "{}", due());
+    // The pairing's own memory sees it where it is; the engine's first look sees its start.
+    let mut seen = crate::moves::Seen::load();
+    crate::moves::upkeep(&all(), &refs(), &mut seen, &noon());
+    seen.save().unwrap();
+    let item = || {
+        let event = refs().into_iter().find(|e| e.uid == "follows-visit").unwrap();
+        objects::of_event(&event, &format!("{}/{}", calendar.account, calendar.id))
+    };
+    let mut config = crate::config::Config::default();
+    for id in declare::BY_ENGINE.iter().filter(|id| **id != "paired-task-follows") {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    }
+    let run = |device: &str, memory: &mut Memory, items: &[objects::Item]| {
+        let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+        let since = at("2026-11-20T00:00").timestamp().as_second();
+        engine.moved = Moved::at(since);
+        engine.presets_since = since;
+        engine.acts = Acts::read(&dir.join("acts"));
+        engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+        engine.on_items(items, &kinds_of(items), memory, &Translator::new("en"))
+    };
+    let (mut desk, mut phone) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")));
+    assert!(run("desk", &mut desk, &[item()]).done.is_empty());
+    assert!(run("phone", &mut phone, &[item()]).done.is_empty());
+    // Moved two days later.
+    std::fs::write(&path, text.replace("20261125T13", "20261127T13")).unwrap();
+    let out = run("desk", &mut desk, &[item()]);
+    assert!(out.problems.is_empty(), "{:?}", out.problems);
+    let did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(did, [("followed", "sioul:task/follows-prepare")]);
+    assert!(due().starts_with("2026-11-27"), "{}", due());
+    assert!(!out.done[0].said.files.is_empty(), "the status line's Undo has the file as it was");
+    assert!(run("phone", &mut phone, &[item()]).done.is_empty(), "once across devices");
+    let mut seen = crate::moves::Seen::load();
+    assert!(crate::moves::upkeep(&all(), &refs(), &mut seen, &noon()).is_empty(), "nothing left for the module: the same bytes");
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}

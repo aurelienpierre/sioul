@@ -234,6 +234,17 @@ pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventR
     upkeep_where(tasks, events, seen, now, local, &|_| true, true).0
 }
 
+/// What this module still follows by itself (`upkeep_where`): every
+/// appointment while preset `paired-task-follows` is not the rules' engine's
+/// on this device (`wiring::engine::by_rules`, from the first time it ran
+/// phase 11), and the times of repeating events always, which the engine
+/// never raises as moves. An older Sioul's module follows all of it, with the
+/// same bytes.
+pub fn module_upkeep(config: &crate::config::Config, tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], seen: &mut Seen, now: &jiff::Zoned, local: Pull) -> Vec<PathBuf> {
+    let engine = crate::wiring::engine::by_rules(config, "paired-task-follows", now.timestamp().as_second());
+    upkeep_where(tasks, events, seen, now, local, &|_| !engine, true).0
+}
+
 /// `upkeep_with` for the appointments `follows` names (by UID), the times
 /// of repeating events too when `turns`: the module's for what the rules'
 /// engine does not claim, the engine's for the appointment whose move it was

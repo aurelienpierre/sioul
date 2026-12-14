@@ -738,10 +738,13 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::dispatch::back_joined),
             records: &["joined"],
         },
+        // Its date asked: so many working days after the moment; or, after an appointment moved, its day
+        // (`day`, from its start: phase 11, preset D.2), the tasks paired with it and its journeys following
+        // it by the pairing's own rules (`moves::upkeep_where`).
         ActionDecl {
             id: "set-date",
             group: "self",
-            params: &[param("days", Value::Number, true)],
+            params: &[param("days", Value::Number, false), ParamDecl { id: "day", value: Value::Date, required: false, fixed: false, from: &["start"] }],
             writes: Writes::Task,
             undo: true,
             once: "rules-once-record",
@@ -749,7 +752,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 3,
             run: Some(super::kept::run_set_date),
             back: Some(super::kept::back_task_edit),
-            records: &["dated"],
+            records: &["dated", "followed"],
         },
         ActionDecl {
             id: "tag",
@@ -1758,6 +1761,15 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 /// Every type, in the order the editor offers them.
 pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
 
+/// The type a parameter taken from the trigger names when it is no field
+/// of a condition: an appointment's day (`start`, phase 11), else a message's.
+fn from_of(from: &str) -> &'static str {
+    match from {
+        "start" => "event",
+        _ => "message",
+    }
+}
+
 /// A type by its id.
 pub fn of(id: &str) -> Option<&'static TypeDecl> {
     TYPES.iter().find(|t| t.id == id)
@@ -1934,7 +1946,7 @@ pub fn catalogue(tr: &Translator) -> Catalogue {
                             value: p.value,
                             required: p.required,
                             fixed: p.fixed,
-                            from: p.from.iter().map(|f| Named { id: f, name: field_name(tr, TYPES.iter().find(|t| t.field(f).is_some()).map_or("message", |t| t.id), f), available: true, phase: 1 }).collect(),
+                            from: p.from.iter().map(|f| Named { id: f, name: field_name(tr, TYPES.iter().find(|t| t.field(f).is_some()).map_or_else(|| from_of(f), |t| t.id), f), available: true, phase: 1 }).collect(),
                             choices: param_choices(tr, p.id),
                         })
                         .collect(),
@@ -2052,7 +2064,8 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
     // What prepared an appointment over set aside, its task closed (phase 11); never a meeting with others nor a whole day.
     PresetDecl { conditions: &[("guests", "missing", &[]), ("all-day", "missing", &[])], ..preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside-preparation"), FOLLOWING) },
-    preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), 2),
+    // The tasks paired with an appointment moved, and its journeys, follow its day (phase 11).
+    PresetDecl { with: &[("day", "from:start")], ..preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), FOLLOWING) },
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -2120,7 +2133,6 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     "first-estimate",
     "date-asked-reminded",
     "event-reminded",
-    "paired-task-follows",
     "child-event-asked",
     "child-event-follow-up",
     "conflict-said",
@@ -2155,7 +2167,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes", "preparation-set-aside"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "bigger-task-closes", "preparation-set-aside", "paired-task-follows"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2176,8 +2188,10 @@ pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "re
 /// Presets that moved into the engine in phase 11, acting from the moment
 /// this device first ran phase 11: a bigger task closed with its last step
 /// (B.4, `composed::module_closes` leaving it to the engine from then); what
-/// prepared an appointment over set aside (D.1, `pairs::closing_where`).
-pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes", "preparation-set-aside"];
+/// prepared an appointment over set aside (D.1, `pairs::closing_where`); the
+/// tasks paired with an appointment moved and its journeys following it (D.2,
+/// `moves::upkeep_where`).
+pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows"];
 
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
 pub const MOVED_PHASES: &[u8] = &[4, 5, 11];

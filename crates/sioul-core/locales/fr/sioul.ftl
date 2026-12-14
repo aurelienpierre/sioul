@@ -11889,6 +11889,7 @@ rules-param-title = Son nom
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
+rules-param-day = Le jour de son rendez-vous
 rules-param-days = Jours travaillés plus tard
 rules-param-date = La date
 rules-param-tag = L’étiquette
@@ -12184,6 +12185,8 @@ rules-place-filters = Les filtres des courriels
 rules-place-topic = Le thème { $topic }
 rules-default-task-make-project = Sauf choix de votre part : son projet, sinon celui du modèle.
 rules-default-task-make-title = Sauf choix de votre part : son objet, sans les mots que la règle cherche.
+rules-default-task-set-date-days = Sauf choix de votre part : le jour de son rendez-vous, quand vous choisissez cela à la place.
+rules-default-task-set-date-day = Sauf choix de votre part : tant de jours travaillés plus tard.
 rules-default-task-make-days = Sauf choix de votre part : autant de jours travaillés que le dit le modèle.
 rules-default-none-tell-level = Sauf choix de votre part : dès que le moment le permet.
 rules-default-none-tell-words = Sauf choix de votre part : qui l’envoie et son objet.
@@ -12412,6 +12415,8 @@ rule-if-message-amount = { $test ->
         [below] de moins de { $value }
        *[above] de plus de { $value }
     }
+rule-from-event-start = son jour
+rules-field-event-start = son jour
 rule-from-message-subject = son objet
 rule-from-message-project = son projet
 rule-from-message-sender = son expéditeur
@@ -12522,6 +12527,10 @@ rule-if-call-answered = { $test ->
 rule-if-call-circle = { $test ->
         [is-not] pas avec { $value }
        *[is] avec { $value }
+    }
+rule-do-task-set-date-day = { $same ->
+        [no] donner son jour aux tâches qui lui sont liées, ses trajets se déplaçant avec lui
+       *[yes] la demander pour le jour de son rendez-vous
     }
 rule-do-task-set-date = { $same ->
         [no] demander sa tâche pour le { $date }
@@ -13677,6 +13686,10 @@ rule-act-step = { $wrote ->
        *[yes] { $Subject } : une étape ajoutée.
     }
 rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
+rule-act-followed = { $wrote ->
+        [no] { $Subject } est déplacé : ce qui le suit y était déjà.
+       *[yes] { $Subject } est déplacé : ce qui le suit suit.
+    }
 rule-act-prepared = { $wrote ->
         [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
        *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.

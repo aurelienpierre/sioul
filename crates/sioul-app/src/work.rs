@@ -1026,7 +1026,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // The pages' events alone: a copy left in an account switched off never moves a date (F15).
         // This device's own calendars, which the sharing may carry, read as its last exchange.
         let local = crate::share::local_pull();
-        let moved = sioul_core::moves::upkeep_with(&desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
+        // From phase 11 the rules' engine follows each move it sees (preset `paired-task-follows`); this
+        // module the times of repeating events, and all of it before this device ran phase 11.
+        let moved = sioul_core::moves::module_upkeep(&load_config(), &desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
         if seen != before {
             let _ = seen.save();
         }

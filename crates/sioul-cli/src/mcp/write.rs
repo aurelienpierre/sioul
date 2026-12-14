@@ -191,6 +191,7 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     // each acts on the person's own tasks and appointments, never on a meeting with others, with Undo.
     ("presets.bigger-task-closes.on", Takes::Bool, "Whether a bigger task without an estimate of its own is done by itself once its last step is done (one of Sioul's rules, on the Rules page)."),
     ("presets.preparation-set-aside.on", Takes::Bool, "Whether the steps that prepared an appointment are set aside by themselves once it is over, its task closed (one of Sioul's rules, on the Rules page)."),
+    ("presets.paired-task-follows.on", Takes::Bool, "Whether the tasks paired with an appointment and its journeys follow it by themselves when it moves (one of Sioul's rules, on the Rules page)."),
 ];
 
 /// What a setting an agent may change takes: checked before anything is

@@ -11435,6 +11435,7 @@ rules-param-title = Its name
 rules-param-for = Whom it is for
 rules-param-folder = The folder
 rules-param-model = The model
+rules-param-day = Its appointment's day
 rules-param-days = Business days later
 rules-param-date = The date
 rules-param-tag = The tag
@@ -11730,6 +11731,8 @@ rules-place-filters = Mail's filters
 rules-place-topic = The topic { $topic }
 rules-default-task-make-project = Unless you choose: its project, else the model's.
 rules-default-task-make-title = Unless you choose: its subject, without the words the rule looks for.
+rules-default-task-set-date-days = Unless you choose: its appointment's day, when you choose that instead.
+rules-default-task-set-date-day = Unless you choose: so many business days later.
 rules-default-task-make-days = Unless you choose: as many business days as the model says.
 rules-default-none-tell-level = Unless you choose: as soon as the moment allows.
 rules-default-none-tell-words = Unless you choose: who sent it and its subject.
@@ -11958,6 +11961,8 @@ rule-if-message-amount = { $test ->
         [below] for less than { $value }
        *[above] for more than { $value }
     }
+rule-from-event-start = its day
+rules-field-event-start = its day
 rule-from-message-subject = its subject
 rule-from-message-project = its project
 rule-from-message-sender = its sender
@@ -12068,6 +12073,10 @@ rule-if-call-answered = { $test ->
 rule-if-call-circle = { $test ->
         [is-not] not with { $value }
        *[is] with { $value }
+    }
+rule-do-task-set-date-day = { $same ->
+        [no] give the tasks paired with it its day, its journeys moving with it
+       *[yes] ask it for its appointment's day
     }
 rule-do-task-set-date = { $same ->
         [no] ask its task for { $date }
@@ -13227,6 +13236,10 @@ rule-act-step = { $wrote ->
        *[yes] { $Subject }: a step added.
     }
 rule-act-whole-done = { $Subject } is done too: its last step is done.
+rule-act-followed = { $wrote ->
+        [no] { $Subject } moved: what follows it was there already.
+       *[yes] { $Subject } moved: what follows it follows.
+    }
 rule-act-prepared = { $wrote ->
         [no] { $Subject } is over: nothing of what prepared it was left to set aside.
        *[yes] { $Subject } is over: what prepared it set aside.
