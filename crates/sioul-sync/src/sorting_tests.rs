@@ -189,7 +189,9 @@ fn what_was_left_is_kept_for_a_takeover() {
     left.keep("home", &[file(1), file(2)], t);
     left.keep("home", &[file(2), file(3)], t + 600);
     left.keep("work", &[file(9)], t);
+    assert!(left.holds("home") && left.holds("work") && !left.holds("club"));
     assert_eq!(left.take("home", t + 700), vec![file(1), file(2), file(3)], "each once");
+    assert!(!left.holds("home"), "taken: nothing held");
     assert!(left.take("home", t + 701).is_empty(), "taken");
     assert!(left.take("work", t + LEFT_FOR).is_empty(), "too old: the phone's to have sorted");
     let many: Vec<PathBuf> = (0..LEFT_AT_MOST + 20).map(file).collect();

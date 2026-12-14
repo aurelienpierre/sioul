@@ -5734,9 +5734,10 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             // a mail filter would take waits for it (told after, if it could not act).
             let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
             crate::mailnote::arrived_in_window(window, &account.id, &report.new, report.first);
-        } else if !report.first && crate::filters::due(account) {
+        } else if !report.first && (crate::filters::due(account) || crate::sorting::takes_over(&shared.sorting, account, shared.active.load(Ordering::Relaxed))) {
             // Nothing new, but a filter's failure to try again, another device's mark to look at again,
-            // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
+            // this device's word in the logbook of claims (an automatic reply rule on, sharing set up),
+            // or what came while another device sorted this account, which stopped (`sorting`).
             sort_on_server(qt, shared, account, Vec::new());
         }
         read_shielded(qt, &account.id);

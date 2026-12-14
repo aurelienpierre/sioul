@@ -108,6 +108,15 @@ fn sorts(here: &Mutex<Here>, config: &Config, account: &str, active: i64) -> boo
     elsewhere.is_none()
 }
 
+/// Whether this device has what it kept of `account` to sort now: it
+/// kept some while another device sorted it, and it sorts it now (that
+/// device stopped). Asked at a fetch that brought nothing, so that what came
+/// meanwhile is sorted without waiting for new mail, which may be hours away.
+pub(crate) fn takes_over(here: &Mutex<Here>, account: &Account, active: i64) -> bool {
+    let held = here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).left.holds(&account.id);
+    held && sorts(here, &load_config(), &account.id, active)
+}
+
 /// What the sorting did after a fetch.
 #[derive(Debug, Default)]
 pub(crate) struct Sorted {

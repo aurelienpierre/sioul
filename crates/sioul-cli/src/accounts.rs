@@ -670,7 +670,9 @@ pub(crate) fn watch_command(s: &Session) -> Result<(), String> {
                 // or this device's word in the logbook of claims (an automatic reply rule on, sharing set up).
                 let config = Config::load(&s.config_path).unwrap_or_default();
                 let keyed = || secret::named(sioul_sync::share::KEY_NAME).ok().flatten().is_some();
-                if let Some(account) = config.account(&id).filter(|a| !report.first && sioul_sync::filters::due(&config, a, keyed)) {
+                // Or what came while another device sorted this account, which stopped (`sorts_here`).
+                let takes_over = |a: &Account| left.holds(&a.id) && sorts_here(&a.id);
+                if let Some(account) = config.account(&id).filter(|a| !report.first && (sioul_sync::filters::due(&config, a, keyed) || takes_over(a))) {
                     filter_on_server(s, &config, account, &[], &mut left);
                 }
             }

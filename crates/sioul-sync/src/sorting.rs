@@ -138,6 +138,12 @@ impl Left {
         kept.drain(..over);
     }
 
+    /// Whether something of `account` is kept: a takeover has it to sort,
+    /// new mail or not (the phone stopped, and nothing came since).
+    pub fn holds(&self, account: &str) -> bool {
+        self.by.get(account).is_some_and(|kept| !kept.is_empty())
+    }
+
     /// What was left of `account` within `LEFT_FOR`, taken: to sort now,
     /// this device sorting it again. The filters and the spam filter look
     /// at each again as the server and the inbox hold it now: one moved,
