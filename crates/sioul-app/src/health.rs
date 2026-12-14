@@ -1174,7 +1174,7 @@ fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowl
 }
 
 /// A dose as its card shows it (`DoseCard.qml`, opened from the agenda's
-/// views and Tasks ▸ Day): its row as Health's list has it (`dose_items`),
+/// views and Tasks ▸ The day): its row as Health's list has it (`dose_items`),
 /// and its medicine said in full, the card's notes.
 #[derive(Serialize)]
 struct DoseCardRow {

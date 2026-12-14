@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 // A dose's card, where you are (14 December 2026): one press on a dose opens
-// it, in the agenda's Day, Week and What comes, Tasks ▸ Day and a phone's
+// it, in the agenda's Day, Week and What comes, Tasks ▸ The day and a phone's
 // lists. Several medicines due at one minute share one mark, and the card
 // holds each. Each dose as Health's list says it: today's from the Health
 // job's one read (`doseCards`), another day's plainly from the health file
