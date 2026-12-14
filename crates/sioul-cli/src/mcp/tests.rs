@@ -936,10 +936,15 @@ fn the_tools_listed() {
 /// agent never turns a rule on, never changes the person's own; a rule kept
 /// from agents (a closed project named in its conditions or its "then") is
 /// never listed and answers as one that does not exist; each change is said
-/// in the window with Undo. One test: the rules' file is the home's.
+/// in the window with Undo. One test: the rules' file is the home's. It holds
+/// `home_lock` too, for its previews and its consent read the home's tasks
+/// and projects: a task made or a project closed by another test meanwhile
+/// made them differ or the saved rule vanish (14 December 2026, runs
+/// 49283538900 and 49272876328).
 #[test]
 fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     use sioul_core::wiring::store::{self, Rules};
+    let _home = home_lock();
     let _rules = rules_lock();
     let home = home();
     let mut server = server();
