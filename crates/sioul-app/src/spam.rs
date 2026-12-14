@@ -182,10 +182,16 @@ fn forged_planned(account: &Account, folders: &[sioul_core::folders::Folder], ne
 /// move here by itself (`forged::moves_by_itself`): sharing off (this
 /// device alone), or on, its key read, with the part "Spam filter", whose
 /// logs carry what you said and what moved (review of the second build,
-/// SF3). A device that shares the settings, the switch among them, but not
-/// that part only marks forged mail.
+/// SF3), shared by every other device too, one whose Sioul does not say
+/// counting as sharing it (`devices::all_share`, third review, 4). A device
+/// that shares the settings, the switch among them, but not that part, or
+/// whose phone keeps its words, only marks forged mail.
 pub(crate) fn words_travel(config: &sioul_core::config::Config) -> bool {
-    !crate::share::configured() || (crate::share::on() && crate::share::here().shares("spam", config))
+    if !crate::share::configured() {
+        return true;
+    }
+    let others = || crate::devices::entries().is_some_and(|(own, entries)| sioul_sync::devices::all_share(&entries, &own, "spam"));
+    crate::share::on() && crate::share::here().shares("spam", config) && others()
 }
 
 /// Undo of what a fetch moved into the folder for forged mail (`moved`, of
