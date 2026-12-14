@@ -5850,7 +5850,7 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
         // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
         // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
         // only once an exchange asked now read every device's latest words (review of the second build, SF3).
-        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared));
+        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared)).moved_or_said(&qt);
         if !forged.is_empty() {
             let line = crate::mail::forged_moved_line(&account, &forged);
             let (account, forged) = (account.clone(), forged.clone());
