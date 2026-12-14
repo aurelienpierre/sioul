@@ -252,8 +252,12 @@ Item {
             tryVerify(() => headings() === expected, 3000, "its parts, in order: " + headings())
             const at = key => one(page, "setting:" + key).mapToItem(holder, 0, 0).y
             const order = ["mcp.reach", "mcp.outside_projects", "project", "person", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"]
-            for (let i = 1; i < order.length; ++i)
-                verify(at(order[i - 1]) < at(order[i]), order[i - 1] + " before " + order[i])
+            // The rows are laid out in the frames after the language changed: waited for, as the headings are.
+            for (let i = 1; i < order.length; ++i) {
+                for (let t = 0; t < 30 && !(at(order[i - 1]) < at(order[i])); ++t)
+                    wait(100)
+                verify(at(order[i - 1]) < at(order[i]), order[i - 1] + " (" + at(order[i - 1]) + ") before " + order[i] + " (" + at(order[i]) + ")")
+            }
             for (const t of mock.types)
                 for (const c of ["off", "read", "write"])
                     radio(page, mock.text("type-" + t) + ", " + mock.text(c))
@@ -261,7 +265,13 @@ Item {
             verify(radio(page, mock.text("type-texts") + ", " + mock.text("off")).checked, "as set: off")
             verify(!radio(page, mock.text("type-texts") + ", " + mock.text("read")).checked)
             verify(radio(page, "Taxes, " + mock.text("open")).checked && radio(page, "Léa, " + mock.text("kept")).checked)
-            compare(past(page, holder).join("; "), "", "nothing past " + holder.width + " points")
+            // What shows past the right edge is read when the rows are laid out, as above.
+            let beyond = past(page, holder)
+            for (let t = 0; t < 30 && beyond.length > 0; ++t) {
+                wait(100)
+                beyond = past(page, holder)
+            }
+            compare(beyond.join("; "), "", "nothing past " + holder.width + " points")
         }
 
         // Run last (Qt runs them by name): its clicks leave radio buttons ticked by hand.

@@ -2400,7 +2400,7 @@ fn health_never_reaches_an_agent() {
     }
     // Counted among what was left out, never named: the errands and their steps.
     let list = call(&mut server, "list_tasks", json!({ "view": "list" }));
-    assert!(list["structuredContent"]["kept_from_agents"].as_u64().unwrap() >= 6 && text(&list).contains("health kept from agents"), "{list}");
+    assert!(list["structuredContent"]["kept_from_agents"].as_u64().unwrap() >= 6 && text(&list).contains("or are health"), "{list}");
     assert!(text(&list).contains("Find the rent receipt") && text(&list).contains("Saturday errands"), "the rest still comes");
     let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
     let cards = |field: &str| now["structuredContent"][field].as_array().cloned().unwrap_or_default();
