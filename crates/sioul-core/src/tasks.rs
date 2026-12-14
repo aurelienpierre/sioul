@@ -282,6 +282,98 @@ fn unique_assignees(list: &[Assignee]) -> Vec<Assignee> {
     })
 }
 
+/// Who you are among a task's people (`Assignee`): your cards, by UID (your
+/// page, « Mes informations », `persons::Persons::me`), and your mail
+/// addresses in lower case (your page's, your accounts' and what your
+/// servers say are yours, `agenda::own_addresses`). What is not known says
+/// nothing: with no address of yours, someone named by an address is never
+/// taken for someone else; with no card of yours, someone named by a card
+/// alone is not either. Known by neither, every task is yours.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Me {
+    pub cards: Vec<String>,
+    pub addresses: Vec<String>,
+}
+
+impl Me {
+    /// You, from your page and your addresses.
+    pub fn of(me: &crate::persons::Person, own_addresses: &[String]) -> Me {
+        let mut addresses: Vec<String> = Vec::new();
+        for address in me.emails.values().map(|e| e.value.as_str()).chain(own_addresses.iter().map(String::as_str)) {
+            let address = address.trim().trim_start_matches("mailto:").trim().to_lowercase();
+            if !address.is_empty() && !addresses.contains(&address) {
+                addresses.push(address);
+            }
+        }
+        let cards = me.cards.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect();
+        Me { cards, addresses }
+    }
+
+    /// You, as this device knows you now: your page in the household's store and your addresses.
+    pub fn here() -> Me {
+        let store = crate::persons::Persons::load(&crate::persons::Persons::default_path());
+        Me::of(&store.me, &crate::agenda::own_addresses())
+    }
+
+    /// Whether `who` is you: one of your addresses, or one of your cards.
+    pub fn is(&self, who: &Assignee) -> bool {
+        let who = who.tidy();
+        (!who.address.is_empty() && self.addresses.iter().any(|a| *a == who.address))
+            || (!who.contact.is_empty() && self.cards.iter().any(|uid| crate::contacts::same_card(&who.contact, &crate::links::contact_uri(uid))))
+    }
+
+    /// Whether `who` is surely someone else: not you, and named by what
+    /// Sioul knows of you (an address while it knows yours, a card while it
+    /// knows yours).
+    pub fn other(&self, who: &Assignee) -> bool {
+        let who = who.tidy();
+        !self.is(&who) && ((!who.address.is_empty() && !self.addresses.is_empty()) || (!who.contact.is_empty() && !self.cards.is_empty()))
+    }
+}
+
+/// Each task assigned to others alone marked (`Task::for_others`), the
+/// others unmarked: one that names people, none of them you (`Me::other`).
+/// A step that names nobody takes the people of its nearest bigger task
+/// that names some (its PARENT, or a CHILD line in the bigger task): a step
+/// of someone else's task is theirs, a step that names you is yours whoever
+/// its bigger task is given to. A child's list (`child_lists`, by place)
+/// keeps its holder's rule alone (`holders::mark_tasks`): nothing is marked
+/// there.
+pub fn mark_given(tasks: &mut [Task], me: &Me, child_lists: &std::collections::BTreeSet<String>) {
+    let index: std::collections::BTreeMap<String, usize> = tasks.iter().enumerate().map(|(i, t)| (t.uid.clone(), i)).collect();
+    let mut parent: Vec<Option<usize>> = vec![None; tasks.len()];
+    for (i, task) in tasks.iter().enumerate() {
+        for relation in &task.relations {
+            let Some(&other) = index.get(&relation.uid) else { continue };
+            match relation.kind.as_str() {
+                "PARENT" if parent[i].is_none() && other != i => parent[i] = Some(other),
+                "CHILD" if parent[other].is_none() && other != i => parent[other] = Some(i),
+                _ => {}
+            }
+        }
+    }
+    let given: Vec<bool> = (0..tasks.len())
+        .map(|i| {
+            // The nearest that names someone: itself, else up its bigger tasks, each once.
+            let mut seen = std::collections::BTreeSet::new();
+            let mut at = Some(i);
+            while let Some(j) = at {
+                if !seen.insert(j) {
+                    return false;
+                }
+                if !tasks[j].assigned_to.is_empty() {
+                    return tasks[j].assigned_to.iter().all(|who| me.other(who));
+                }
+                at = parent[j];
+            }
+            false
+        })
+        .collect();
+    for (task, given) in tasks.iter_mut().zip(given) {
+        task.for_others = given && !child_lists.contains(&task.list_id);
+    }
+}
+
 /// Someone a task involves (CONTACT, RFC 5545 §3.8.4.2): a name, and where their card is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ContactRef {
@@ -475,6 +567,12 @@ pub struct Task {
     /// on the child's page with its holder's name, never in your plan nor your Next.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub elsewhere: bool,
+    /// Assigned to others alone (`mark_given`): it names people and none of
+    /// them is you, or it is a step naming nobody of such a task. Never in
+    /// your plan (`plan::plan`), out of your task views unless you ask
+    /// (`taskview::Others`); kept, synced, changed and done as any task.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub for_others: bool,
     /// The supplies it plans to use (`supplies::PLANNED`), each once.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub supplies: Vec<crate::supplies::Use>,
@@ -1970,6 +2068,8 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
     if !children.is_empty() {
         crate::holders::mark_tasks(&mut tasks, &children, &crate::agenda::own_addresses());
     }
+    // A task assigned to others alone is not yours to plan (docs/tasks.md, "Assigned to").
+    mark_given(&mut tasks, &Me::here(), &children);
     tasks
 }
 
@@ -2330,6 +2430,84 @@ mod tests {
         let carded = assignees_with_cards(&typed, &[card]);
         assert_eq!(carded[0], Assignee { name: "Alex Martin".into(), address: "alex@example.org".into(), contact: crate::links::contact_uri("alex-1") });
         assert_eq!(carded[1], Assignee { name: "Sam".into(), address: "sam@example.net".into(), contact: String::new() }, "no card holds it");
+    }
+
+    /// You are your page's cards and addresses and your accounts' addresses;
+    /// someone is surely another only by what Sioul knows of you.
+    #[test]
+    fn you_are_your_cards_and_your_addresses() {
+        let page = crate::persons::Person {
+            id: crate::persons::ME.into(),
+            cards: vec!["camille-card".into()],
+            emails: [("e1".to_string(), crate::persons::Reach { value: "Camille@Home.example".into(), ..crate::persons::Reach::default() })].into(),
+            ..crate::persons::Person::default()
+        };
+        let me = Me::of(&page, &["camille@work.example".to_string(), "camille@home.example".to_string()]);
+        assert_eq!(me.addresses, ["camille@home.example", "camille@work.example"], "each once, in lower case");
+        assert_eq!(me.cards, ["camille-card"]);
+        let by_address = Assignee { address: "CAMILLE@work.example".into(), ..Assignee::default() };
+        let by_card = Assignee { contact: "urn:uuid:camille-card".into(), ..Assignee::default() };
+        let by_card_too = Assignee { contact: crate::links::contact_uri("camille-card"), ..Assignee::default() };
+        let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: "urn:uuid:alex-card".into() };
+        let alex_card = Assignee { contact: "urn:uuid:alex-card".into(), ..Assignee::default() };
+        assert!(me.is(&by_address) && me.is(&by_card) && me.is(&by_card_too) && !me.is(&alex));
+        assert!(me.other(&alex) && me.other(&alex_card) && !me.other(&by_card));
+        // Your card on another's address: you all the same.
+        assert!(me.is(&Assignee { address: "shared@example.org".into(), contact: "urn:uuid:camille-card".into(), ..Assignee::default() }));
+        // Known by your addresses alone: a card alone says nothing.
+        let addresses_only = Me::of(&crate::persons::Person::default(), &["camille@work.example".to_string()]);
+        assert!(addresses_only.other(&alex) && !addresses_only.other(&alex_card), "a card alone is not judged");
+        // Known by your card alone: an address alone says nothing.
+        let card_only = Me { cards: vec!["camille-card".into()], addresses: Vec::new() };
+        assert!(card_only.other(&alex) && card_only.other(&alex_card) && !card_only.other(&Assignee { address: "alex@example.org".into(), ..Assignee::default() }));
+        // Known by nothing: nobody is surely someone else.
+        assert!(!Me::default().other(&alex) && !Me::default().other(&alex_card));
+    }
+
+    /// Regression (14 December 2026): a shared list's tasks assigned to the
+    /// other person alone were planned into the owner's day. Marked now: a
+    /// task naming others alone; never one naming you, both of you, or
+    /// nobody; a step naming nobody as its bigger task; a step naming you
+    /// yours under another's task; nothing in a child's list (its holder
+    /// decides); nothing while Sioul knows nothing of you.
+    #[test]
+    fn a_task_assigned_to_others_alone_is_marked_theirs() {
+        let me = Me { cards: vec!["camille-card".into()], addresses: vec!["camille@example.org".into()] };
+        let camille = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: "urn:uuid:camille-card".into() };
+        let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: "urn:uuid:alex-card".into() };
+        let sam = Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() };
+        let task = |uid: &str, people: &[&Assignee]| Task { uid: uid.into(), title: uid.into(), list_id: "dav/shared".into(), assigned_to: people.iter().map(|a| (*a).clone()).collect(), ..Task::default() };
+        let step = |uid: &str, of: &str, people: &[&Assignee]| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..task(uid, people) };
+        let mut tasks = vec![
+            task("alex-alone", &[&alex]),
+            task("alex-and-sam", &[&alex, &sam]),
+            task("both", &[&alex, &camille]),
+            task("mine", &[&camille]),
+            task("nobody", &[]),
+            task("alex-big", &[&alex]),
+            step("alex-big-step", "alex-big", &[]),
+            step("alex-big-deeper", "alex-big-step", &[]),
+            step("alex-big-mine", "alex-big", &[&camille]),
+            task("my-big", &[&camille]),
+            step("my-big-alex", "my-big", &[&alex]),
+            step("my-big-step", "my-big", &[]),
+            Task { list_id: "family/tom".into(), ..task("child-list", &[&alex]) },
+        ];
+        // A bigger task that names its step by a CHILD line, as other clients write it.
+        tasks.push(Task { relations: vec![Relation { kind: "CHILD".into(), uid: "child-line-step".into(), gap: 0, months: 0 }], ..task("child-line", &[&sam]) });
+        tasks.push(task("child-line-step", &[]));
+        let children: std::collections::BTreeSet<String> = ["family/tom".to_string()].into();
+        mark_given(&mut tasks, &me, &children);
+        let theirs: Vec<&str> = tasks.iter().filter(|t| t.for_others).map(|t| t.uid.as_str()).collect();
+        assert_eq!(theirs, ["alex-alone", "alex-and-sam", "alex-big", "alex-big-step", "alex-big-deeper", "my-big-alex", "child-line", "child-line-step"]);
+        // Sioul knows nothing of you: nothing is hidden, and a mark from before goes.
+        mark_given(&mut tasks, &Me::default(), &children);
+        assert!(tasks.iter().all(|t| !t.for_others), "the safe default");
+        // Known by your addresses alone: a card alone is not judged, an address is.
+        let card_alone = Assignee { contact: "urn:uuid:alex-card".into(), ..Assignee::default() };
+        let mut two = vec![task("by-card", &[&card_alone]), task("by-address", &[&sam])];
+        mark_given(&mut two, &Me { cards: Vec::new(), addresses: vec!["camille@example.org".into()] }, &children);
+        assert_eq!(two.iter().map(|t| t.for_others).collect::<Vec<_>>(), [false, true]);
     }
 
     /// Another client's assignee (jtx Board, Thunderbird: a CN and an
