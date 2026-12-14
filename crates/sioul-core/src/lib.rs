@@ -136,6 +136,8 @@
 //! - [`money`]: exact amounts, and the amounts written in mail.
 //! - [`contracts`]: contracts and subscriptions: when each renews, how to stop it.
 //! - [`papers`]: the papers wallet: the papers asked again and again, and when each ends.
+//! - [`pdfform`]: PDF forms: their fields read and filled, a signature placed, the copy flattened.
+//! - [`signature`]: a person's signature as a picture, drawn or taken from a scan.
 //!
 //! ## Hours, pauses and reminders
 //!
@@ -348,7 +350,11 @@ pub mod porch;
 pub mod presets;
 pub mod processors;
 pub mod papers;
+// PDF forms read, filled, signed and flattened (docs/pdf-forms.md).
+pub mod pdfform;
 pub mod persons;
+// A person's signature as a picture: drawn, or taken from a scan (docs/pdf-forms.md).
+pub mod signature;
 pub mod pause;
 pub mod quiet;
 pub mod reach;
