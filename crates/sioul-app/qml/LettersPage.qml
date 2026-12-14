@@ -2,13 +2,16 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The Letters page (docs/porch.md, "Paper letters"): your paper post, as
-// scans read on a computer. It opens on the letters waiting, each a card
-// (LettersSection.qml), then those filed, by year, the newest first. Its bar
-// adds a scan (copied into the folder scans arrive in), links scans where
+// scans read on a computer, and letters written in Sioul. It opens on the
+// letters waiting, each a card (LettersSection.qml), then those filed, by
+// year, the newest first. "Add a letter…" asks first which one: a letter
+// received (its scan, copied into the folder scans arrive in) or a letter
+// to write (LetterEditor.qml), on every device. Its bar links scans where
 // they are (never copied: a linked scan that moved or went says so) and
 // opens that folder; its ⚙ holds where scans arrive, and what installs the
-// reading programs when this computer lacks them. A phone reads none: it
-// shows the cards a computer read, without adding or linking.
+// reading programs when this computer lacks them. A phone reads no scan: it
+// shows the cards a computer read, without linking, and its chooser says
+// why a letter received is added on a computer.
 // The tree at the left (FolderTree.qml, as Bookmarks has it) shows the
 // states (received first, then sent, then drafts), each with the folders
 // of the person's own inside it and how many letters each holds; the line
@@ -69,8 +72,11 @@ Item {
         moveDialog.title = page.theme.plain(letter.sender)
         moveDialog.open()
     }
-    // On a computer, the place and its bar: the folder, adding, linking, the settings.
-    readonly property bool place: Qt.platform.os !== "android"
+    // On a computer, the place and its bar: the folder, linking, the settings; a
+    // letter received is added there. A test stands in for a phone by setting it.
+    property bool place: Qt.platform.os !== "android"
+    // The chooser "Add a letter", for a test to answer.
+    readonly property alias addForm: addDialog
     // The letter to bring into view once read (`openLetter`), by its id.
     property string wanted: ""
     property alias section: section
@@ -91,9 +97,15 @@ Item {
         view: scroll
     }
 
-    // A scan chosen here, copied into the folder (the New menu's "A paper letter (scan)…").
+    // A scan chosen here, copied into the folder: "A letter I received" in the chooser.
     function addScan() {
         section.addScan()
+    }
+
+    // "Add a letter…" (the page's button, the New menu's "A paper letter…"):
+    // which one is asked first, a letter received or a letter to write.
+    function addLetter() {
+        addDialog.open()
     }
 
     // Scans kept elsewhere, linked where they are.
@@ -305,25 +317,19 @@ Item {
                     font.pixelSize: 13
                     color: page.theme.muted
                 }
-                // A letter to write (LetterEditor.qml), on every device; it goes to the drafts.
+                // A letter added, on every device: received or to write, asked first (14 December 2026).
                 Button {
-                    objectName: "lettersWrite"
-                    text: page.sioul.text("letters-write")
-                    icon.name: "document-new"
-                    onClicked: page.writeLetter("")
+                    objectName: "lettersAdd"
+                    text: page.sioul.text("letters-add-letter")
+                    icon.name: "list-add"
+                    onClicked: page.addLetter()
                 }
-                // The bar: a scan added, scans linked, the folder opened; without a folder, where to choose one.
+                // The bar: scans linked, the folder opened; without a folder, where to choose one.
                 Flow {
                     visible: page.place
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Button {
-                        objectName: "lettersAdd"
-                        text: page.sioul.text("letters-add-scan")
-                        icon.name: "list-add"
-                        onClicked: page.addScan()
-                    }
                     Button {
                         objectName: "lettersLink"
                         text: page.sioul.text("letters-link")
@@ -522,6 +528,94 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // One of the chooser's two answers: its line, then what it does, as one button.
+    // Enter, Return and Space choose it; a screen reader says the line, then what it does.
+    // Given the theme: an inline component does not see this file's ids.
+    component Choice: Button {
+        id: choice
+
+        required property var theme
+        required property string line
+        required property string about
+
+        Layout.fillWidth: true
+        focusPolicy: Qt.StrongFocus
+        Accessible.name: choice.line
+        Accessible.description: choice.about
+        Keys.onReturnPressed: choice.clicked()
+        Keys.onEnterPressed: choice.clicked()
+
+        contentItem: ColumnLayout {
+            spacing: 2
+
+            Label {
+                Layout.fillWidth: true
+                text: choice.line
+                font.bold: true
+                wrapMode: Text.Wrap
+                color: choice.enabled ? choice.theme.text : choice.theme.muted
+            }
+            Label {
+                Layout.fillWidth: true
+                text: choice.about
+                wrapMode: Text.Wrap
+                color: choice.theme.muted
+            }
+        }
+    }
+
+    // "Add a letter": a letter received (its scan) or a letter to write, asked
+    // first, calmly. The first answer offered holds the focus; Tab moves,
+    // Escape closes. A phone reads no scan: its first answer says why.
+    SafeDialog {
+        id: addDialog
+
+        objectName: "lettersAddDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(440, (parent ? addDialog.roomWidth : 440) - 2 * page.theme.gap)
+        title: page.sioul.text("letters-add-which")
+        onOpened: (receivedChoice.enabled ? receivedChoice : writeChoice).forceActiveFocus(Qt.TabFocusReason)
+
+        contentItem: ColumnLayout {
+            spacing: page.theme.rowGap
+
+            Choice {
+                id: receivedChoice
+
+                objectName: "lettersAddReceived"
+                theme: page.theme
+                enabled: page.place
+                line: page.sioul.text("letters-add-received")
+                about: page.place ? page.sioul.text("letters-add-received-about") : page.sioul.text("letters-add-received-phone")
+                onClicked: {
+                    addDialog.close()
+                    page.addScan()
+                }
+            }
+            Choice {
+                id: writeChoice
+
+                objectName: "lettersAddWrite"
+                theme: page.theme
+                line: page.sioul.text("letters-add-write")
+                about: page.sioul.text("letters-add-write-about")
+                onClicked: {
+                    addDialog.close()
+                    page.writeLetter("")
+                }
+            }
+            Button {
+                objectName: "lettersAddCancel"
+                Layout.alignment: Qt.AlignRight
+                flat: true
+                text: page.sioul.text("ui-cancel")
+                onClicked: addDialog.close()
             }
         }
     }

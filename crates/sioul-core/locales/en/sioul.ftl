@@ -5279,7 +5279,7 @@ paper-renew-other = It ends soon.
 ui-papers = Papers
 ui-letters = Letters
 new-paper = A paper
-new-letter = A paper letter (scan)…
+new-letter = A paper letter…
 papers-help = The papers asked again and again, each with its file and how long it holds. Their files are kept in the papers' folder (⚙), plain files any program opens. A reminder comes when one should be renewed.
 papers-add = Add a paper
 papers-none = No paper yet. Add one from a file (a scan, a photo), or keep an attachment of a mail with “Keep in papers”.
@@ -6227,7 +6227,6 @@ letters-place = Scans of your paper post, as PDF or pictures, go in { $folder }:
 letters-place-unset = Scans of your paper post go in a folder you choose: Sioul reads each one and shows it here.
 letters-reader-missing = No program on this computer reads scans yet. To read them: { $hint }
 letters-open-folder = Open the folder
-letters-add-scan = Add a scan…
 letters-choose-folder = Choose the folder…
 letters-add-scan-title = A scan of a paper letter
 letters-add-scan-filter = PDF and pictures
@@ -13677,7 +13676,13 @@ refused-not-here = This way out does not apply to this item.
 refused-late = It reached its server meanwhile, so it stays as it is now.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-write = Write a letter
+letters-add-letter = Add a letter…
+letters-add-which = Add a letter
+letters-add-received = A letter I received
+letters-add-received-about = Add its scan or its photo; Sioul reads it.
+letters-add-received-phone = A phone does not read scans: add it on a computer.
+letters-add-write = A letter to write
+letters-add-write-about = A new letter, laid out for its envelope.
 letters-reply = Reply by letter
 letters-edit = Open the letter
 letter-editor-title = Letter to { $to }
@@ -13728,6 +13733,41 @@ letter-editor-default = As on the Letters page
 letter-editor-size = Size of the text, in points
 letter-editor-body = Text
 letter-editor-body-hint = The letter's text. *Italics*, **bold**, lists with "- ".
+letter-editor-attachments = Attachments
+letter-editor-attachments-none = No attachment yet. PDF pages and pictures print after the letter, in this order.
+letter-editor-attach = Attach a file…
+letter-editor-attach-title = Attach to the letter
+letter-editor-attach-filter = PDF and pictures
+letter-editor-attachment-pages = Pages…
+letter-editor-attachment-turn = Turn
+letter-editor-attachment-turn-about = Turns the picture a quarter clockwise.
+letter-editor-attachment-remove = Remove
+letter-editor-attachment-remove-about = Takes the attachment off the letter; the file it came from stays where it is.
+letter-attach-pages-count = { $n ->
+        [one] One page
+       *[other] { $n } pages
+    }
+letter-attach-all-pages = All pages
+letter-attach-some-pages = Only these pages
+letter-attach-pages-hint = For example 3-4, or 1, 3
+letter-attach-size = { $count ->
+        [one] Page { $pages } is
+       *[other] Pages { $pages } are
+    } { $size }; this letter is { $paper }.
+letter-attach-resize = Resize them to { $paper }
+letter-attach-change-paper = Make the whole letter { $paper }
+letter-attach-keep = Keep them as they are
+letter-attach-annotations = This PDF has filled fields or notes: they will not print. Flatten it first (print it to a PDF).
+letter-attach-pictures = { $n ->
+        [one] One picture
+       *[other] { $n } pictures
+    }
+letter-attach-one-per-page = One per page
+letter-attach-fewest = On the fewest pages, to spare paper
+letter-attach-upright = Pictures lying sideways are turned upright when this computer can tell; Turn changes it.
+letter-attach-unread = { $name } is not a PDF or a picture Sioul prints: it is left out.
+letter-attach-confirm = Attach
+letter-attach-apply = Apply
 letter-editor-sent-day = Day it went
 letter-editor-sent-how = How it went
 letter-editor-sent-tracking = Tracking number, if any

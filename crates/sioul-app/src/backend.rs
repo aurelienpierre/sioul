@@ -2313,9 +2313,29 @@ pub mod qobject {
         #[qinvokable]
         fn letter_compose(self: &Sioul, before: &QString, form: &QString, body: &QString) -> QString;
 
-        /// A written letter's page rendered into the cache, with its remarks (`writing::preview`): JSON.
+        /// A written letter's page rendered into the cache, with its remarks and
+        /// its attachments read beside the letter `id` (`writing::preview`): JSON.
         #[qinvokable]
-        fn letter_preview(self: &Sioul, source: &QString) -> QString;
+        fn letter_preview(self: &Sioul, id: &QString, source: &QString) -> QString;
+
+        /// A file about to be attached to a letter, or one beside it already
+        /// ("attached:<name>"), looked at with its pages `pages` kept: its
+        /// kind, pages and their sizes against the letter's paper (`writing::look`): JSON.
+        #[qinvokable]
+        fn letter_look(self: &Sioul, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString;
+
+        /// A file attached to the draft `id`: copied beside it with its options,
+        /// the editor's source returned with it listed (`writing::attach`): JSON.
+        #[qinvokable]
+        fn letter_attach(self: Pin<&mut Sioul>, id: &QString, source: &QString, url: &QString, options: &QString) -> QString;
+
+        /// An attachment taken off the draft `id`, its copy removed (`writing::detach`): JSON.
+        #[qinvokable]
+        fn letter_detach(self: Pin<&mut Sioul>, id: &QString, source: &QString, file: &QString) -> QString;
+
+        /// The attachments of the letter `from` copied beside the new draft `id` (`writing::copy_attachments`): JSON.
+        #[qinvokable]
+        fn letter_copy_attachments(self: Pin<&mut Sioul>, from: &QString, id: &QString, source: &QString) -> QString;
 
         /// A letter as the editor opens it: its source, state and PDF (`writing::open`): JSON.
         #[qinvokable]
@@ -8782,8 +8802,24 @@ impl qobject::Sioul {
         QString::from(&crate::writing::compose(&before.to_string(), &form.to_string(), &body.to_string()))
     }
 
-    fn letter_preview(&self, source: &QString) -> QString {
-        QString::from(&crate::writing::preview(&source.to_string()))
+    fn letter_preview(&self, id: &QString, source: &QString) -> QString {
+        QString::from(&crate::writing::preview(&id.to_string(), &source.to_string()))
+    }
+
+    fn letter_look(&self, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString {
+        QString::from(&crate::writing::look(&id.to_string(), &source.to_string(), &url.to_string(), &pages.to_string()))
+    }
+
+    fn letter_attach(self: Pin<&mut Self>, id: &QString, source: &QString, url: &QString, options: &QString) -> QString {
+        QString::from(&crate::writing::attach(&id.to_string(), &source.to_string(), &url.to_string(), &options.to_string()))
+    }
+
+    fn letter_detach(self: Pin<&mut Self>, id: &QString, source: &QString, file: &QString) -> QString {
+        QString::from(&crate::writing::detach(&id.to_string(), &source.to_string(), &file.to_string()))
+    }
+
+    fn letter_copy_attachments(self: Pin<&mut Self>, from: &QString, id: &QString, source: &QString) -> QString {
+        QString::from(&crate::writing::copy_attachments(&from.to_string(), &id.to_string(), &source.to_string()))
     }
 
     fn letter_open(&self, id: &QString) -> QString {

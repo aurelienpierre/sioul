@@ -10,6 +10,15 @@
 // letters' folder until the editor leaves the letter, exports it, or marks
 // it as sent. A sent letter shows read-only: it stays as it left.
 //
+// Its attachments (docs/letters.md, "Attachments") print after it: "Attach a
+// file…" looks at each file chosen first, then asks once which pages of a
+// PDF, what to do with pages of another size than the letter's paper
+// (resize them, change the whole letter's paper, keep them), and whether
+// pictures go one per page or on the fewest pages. Each attachment's line
+// says what it is; a PDF's "Pages…" asks again, a picture's "Turn" turns it
+// a quarter clockwise, "Remove" takes it off. A new letter is saved first,
+// so that its files have a place beside it.
+//
 // Nothing asks to confirm or review; a remark is a line of text, with no
 // count and no badge. No letter or digit key is a shortcut.
 
@@ -17,6 +26,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 SafeDialog {
@@ -44,6 +54,8 @@ SafeDialog {
     // What went wrong last (a header that does not read, a save refused), said in one line.
     property string problem: ""
     property var remarks: []
+    // Its attachments as the last render read them, each with its line (writing.rs, `preview`).
+    property var attached: []
     // The page rendered last, in the cache.
     property string preview: ""
     property bool dirty: false
@@ -58,6 +70,8 @@ SafeDialog {
     readonly property string pageShown: editor.frozen ? editor.pdf : editor.preview
     // The "Mark as sent" card, for a test to fill.
     readonly property alias sentForm: sentDialog
+    // The attachments' questions, for a test to answer.
+    readonly property alias attachForm: attachDialog
 
     // Said when a letter was saved, so that the page lists it.
     signal saved(string id)
@@ -94,15 +108,21 @@ SafeDialog {
         editor.open()
     }
 
-    // "Write again from this one": a new draft with the same header and body; this one kept as it is.
+    // "Write again from this one": a new draft with the same header and body,
+    // and copies of its attachments of its own; this one kept as it is.
     function copyLetter() {
         if (!editor.save())
             return
+        const from = editor.letterId
+        const attachments = editor.attached.length > 0
         const fields = Object.assign({}, editor.fields)
         delete fields.id
         delete fields.date
+        delete fields.attachments
         editor.saved(editor.letterId)
         editor.newLetter(fields, "", editor.body)
+        if (attachments && editor.save())
+            editor.adopt(JSON.parse(editor.sioul.letterCopyAttachments(from, editor.letterId, editor.source)))
     }
 
     function load(text) {
@@ -167,11 +187,12 @@ SafeDialog {
     }
 
     function render() {
+        const made = JSON.parse(editor.sioul.letterPreview(editor.letterId, editor.source))
+        editor.attached = made.attachments || []
         if (editor.frozen) {
             editor.remarks = []
             return
         }
-        const made = JSON.parse(editor.sioul.letterPreview(editor.source))
         editor.preview = made.pdf || ""
         editor.remarks = made.remarks || []
         if (made.error !== "")
@@ -234,6 +255,67 @@ SafeDialog {
         editor.found = []
         editor.dirty = true
         renderTimer.restart()
+    }
+
+    // The header's fields read again from the source, the header typed as text included.
+    function syncFields() {
+        const read = JSON.parse(editor.sioul.letterFields(editor.source))
+        if (read.error !== "")
+            return false
+        editor.fields = read.fields
+        editor.body = read.body
+        return true
+    }
+
+    // A source an attachment's action changed (`{source, error}`): shown, then saved.
+    function adopt(made) {
+        if (made.error !== "") {
+            editor.problem = made.error
+            return false
+        }
+        editor.load(made.source)
+        editor.dirty = true
+        return editor.save()
+    }
+
+    // "Attach a file…": a new letter saved first, so that its files have a place beside it.
+    function chooseFiles() {
+        if (editor.frozen || (editor.letterId === "" && !editor.save()) || editor.letterId === "")
+            return
+        attachPicker.open()
+    }
+
+    // Files chosen: each looked at, nothing copied yet, then the questions asked once.
+    function lookAt(urls) {
+        attachDialog.ask("attach", urls.map(url => ({ url: url, look: JSON.parse(editor.sioul.letterLook(editor.letterId, editor.source, url, "")), some: false, pages: "", fit: "resize", index: -1 })))
+    }
+
+    // A picture turned a quarter clockwise.
+    function turn(index) {
+        if (editor.frozen || !editor.syncFields())
+            return
+        const list = (editor.fields.attachments || []).map(a => Object.assign({}, a))
+        if (index < 0 || index >= list.length)
+            return
+        list[index].turn = ((list[index].turn || 0) + 90) % 360
+        editor.setField("attachments", list)
+    }
+
+    // An attachment taken off: its copy removed, the file it came from left where it is.
+    function detach(file) {
+        if (!editor.frozen)
+            editor.adopt(JSON.parse(editor.sioul.letterDetach(editor.letterId, editor.source, file)))
+    }
+
+    // "Pages…" on a PDF attached: its pages and their size asked again.
+    function editPages(index) {
+        if (editor.frozen || !editor.syncFields())
+            return
+        const a = (editor.fields.attachments || [])[index]
+        if (!a)
+            return
+        const url = "attached:" + a.file
+        attachDialog.ask("edit", [{ url: url, look: JSON.parse(editor.sioul.letterLook(editor.letterId, editor.source, url, a.pages || "")), some: (a.pages || "") !== "", pages: a.pages || "", fit: a.fit === "resize" ? "resize" : "keep", index: index }])
     }
 
     onClosed: editor.save()
@@ -690,6 +772,83 @@ SafeDialog {
                                 editor.setBody(text)
                         }
                     }
+
+                    // The attachments, printed after the letter in this order: each its name, what it is, its actions.
+                    Heading {
+
+                        host: editor
+                        text: editor.sioul.text("letter-editor-attachments")
+                    }
+                    Label {
+                        objectName: "letterAttachmentsNone"
+                        visible: editor.attached.length === 0
+                        Layout.fillWidth: true
+                        text: editor.sioul.text("letter-editor-attachments-none")
+                        color: editor.theme.muted
+                        wrapMode: Text.Wrap
+                    }
+                    Repeater {
+                        model: editor.attached
+
+                        delegate: ColumnLayout {
+                            id: attachedRow
+
+                            required property var modelData
+                            required property int index
+
+                            objectName: "letterAttachment_" + attachedRow.index
+                            Layout.fillWidth: true
+                            spacing: editor.theme.labelGap
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: attachedRow.modelData.file
+                                font.bold: true
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                objectName: "letterAttachmentSaid"
+                                Layout.fillWidth: true
+                                text: attachedRow.modelData.said || ""
+                                color: attachedRow.modelData.kind === "missing" || attachedRow.modelData.kind === "unread" ? editor.theme.warm : editor.theme.muted
+                                wrapMode: Text.Wrap
+                            }
+                            Flow {
+                                visible: !editor.frozen
+                                Layout.fillWidth: true
+                                spacing: editor.theme.rowGap
+
+                                Button {
+                                    objectName: "letterAttachmentPages"
+                                    visible: attachedRow.modelData.kind === "pdf"
+                                    text: editor.sioul.text("letter-editor-attachment-pages")
+                                    Accessible.description: attachedRow.modelData.file
+                                    onClicked: editor.editPages(attachedRow.index)
+                                }
+                                Button {
+                                    objectName: "letterAttachmentTurn"
+                                    visible: attachedRow.modelData.kind === "picture"
+                                    text: editor.sioul.text("letter-editor-attachment-turn")
+                                    Accessible.description: editor.sioul.text("letter-editor-attachment-turn-about")
+                                    onClicked: editor.turn(attachedRow.index)
+                                }
+                                Button {
+                                    objectName: "letterAttachmentRemove"
+                                    flat: true
+                                    text: editor.sioul.text("letter-editor-attachment-remove")
+                                    Accessible.description: editor.sioul.text("letter-editor-attachment-remove-about")
+                                    onClicked: editor.detach(attachedRow.modelData.file)
+                                }
+                            }
+                        }
+                    }
+                    Button {
+                        objectName: "letterAttach"
+                        visible: !editor.frozen
+                        text: editor.sioul.text("letter-editor-attach")
+                        icon.name: "mail-attachment"
+                        onClicked: editor.chooseFiles()
+                    }
                 }
             }
 
@@ -729,6 +888,277 @@ SafeDialog {
                         Layout.fillWidth: true
                         text: modelData
                         wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+    }
+
+    // PDF and pictures, several at once; each looked at before anything is copied.
+    FileDialog {
+        id: attachPicker
+
+        title: editor.sioul.text("letter-editor-attach-title")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [editor.sioul.text("letter-editor-attach-filter") + " (*.pdf *.png *.jpg *.jpeg *.webp *.gif)"]
+        onAccepted: editor.lookAt(Array.from(attachPicker.selectedFiles, f => f.toString()))
+    }
+
+    // The questions asked when files are attached, or again for a PDF's pages:
+    // which pages, what to do with pages of another size than the letter's
+    // paper, pictures one per page or on the fewest pages. One card, calm,
+    // the usual answer chosen; each answer a radio button in its group.
+    SafeDialog {
+        id: attachDialog
+
+        // "attach": files chosen; "edit": a PDF attached, its pages asked again.
+        property string mode: "attach"
+        // How many pictures were chosen, and whether they go on the fewest pages.
+        property int pictures: 0
+        property bool packed: false
+        readonly property alias askedModel: askedFiles
+
+        objectName: "letterAttachDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(520, (parent ? attachDialog.roomWidth : 520) - 2 * editor.theme.gap)
+        height: Math.min(implicitHeight, (parent ? attachDialog.roomHeight : 800) - 2 * editor.theme.gap)
+        title: editor.sioul.text("letter-editor-attach-title")
+
+        function ask(mode, items) {
+            attachDialog.mode = mode
+            askedFiles.clear()
+            for (const item of items)
+                askedFiles.append({ url: item.url, lookJson: JSON.stringify(item.look), some: item.some, pages: item.pages, fit: item.fit, place: item.index })
+            attachDialog.pictures = items.filter(i => i.look.kind === "picture").length
+            attachDialog.packed = attachDialog.pictures > 1
+            attachDialog.open()
+        }
+
+        // One file's pages changed: looked at again, its sizes said anew.
+        function pagesOf(row, some, pages) {
+            askedFiles.setProperty(row, "some", some)
+            askedFiles.setProperty(row, "pages", pages)
+            askedFiles.setProperty(row, "lookJson", editor.sioul.letterLook(editor.letterId, editor.source, askedFiles.get(row).url, some ? pages : ""))
+        }
+
+        function confirm() {
+            const items = []
+            for (let i = 0; i < askedFiles.count; i++)
+                items.push(Object.assign({}, askedFiles.get(i), { look: JSON.parse(askedFiles.get(i).lookJson) }))
+            const paper = items.find(i => i.fit === "paper" && i.look.other)
+            if (paper)
+                editor.setField("paper", paper.look.other)
+            attachDialog.close()
+            if (attachDialog.mode === "edit") {
+                if (!editor.syncFields())
+                    return
+                const list = (editor.fields.attachments || []).map(a => Object.assign({}, a))
+                for (const item of items) {
+                    if (item.place >= 0 && item.place < list.length) {
+                        list[item.place].pages = item.some ? item.pages.trim() : ""
+                        list[item.place].fit = item.fit === "resize" ? "resize" : ""
+                    }
+                }
+                editor.setField("attachments", list)
+                editor.save()
+                return
+            }
+            let source = editor.source
+            let failed = ""
+            for (const item of items) {
+                if (item.look.kind !== "pdf" && item.look.kind !== "picture")
+                    continue
+                const pdf = item.look.kind === "pdf"
+                const options = { pages: pdf && item.some ? item.pages.trim() : "", fit: pdf && item.fit === "resize" ? "resize" : "", layout: !pdf && attachDialog.packed ? "packed" : "" }
+                const made = JSON.parse(editor.sioul.letterAttach(editor.letterId, source, item.url, JSON.stringify(options)))
+                if (made.error !== "") {
+                    failed = made.error
+                    break
+                }
+                source = made.source
+            }
+            editor.adopt({ source: source, error: "" })
+            if (failed !== "")
+                editor.problem = failed
+        }
+
+        ListModel {
+            id: askedFiles
+        }
+
+        contentItem: ScrollView {
+            id: attachScroll
+
+            contentWidth: availableWidth
+
+            ColumnLayout {
+                width: attachScroll.availableWidth
+                spacing: editor.theme.rowGap
+
+                Repeater {
+                    model: askedFiles
+
+                    delegate: ColumnLayout {
+                        id: asked
+
+                        required property int index
+                        required property string url
+                        required property string lookJson
+                        required property bool some
+                        required property string pages
+                        required property string fit
+                        readonly property var look: JSON.parse(asked.lookJson)
+                        readonly property bool pdf: asked.look.kind === "pdf"
+                        readonly property bool differs: asked.pdf && (asked.look.differ || []).length > 0
+
+                        Layout.fillWidth: true
+                        spacing: editor.theme.labelGap
+
+                        ButtonGroup {
+                            id: pagesGroup
+                        }
+                        ButtonGroup {
+                            id: fitGroup
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: asked.look.name || ""
+                            font.bold: true
+                            wrapMode: Text.Wrap
+                        }
+                        Label {
+                            objectName: "letterAttachUnread"
+                            visible: !asked.pdf && asked.look.kind !== "picture"
+                            Layout.fillWidth: true
+                            text: asked.look.error ? asked.look.error : editor.sioul.textWith("letter-attach-unread", "name", asked.look.name || "")
+                            color: editor.theme.warm
+                            wrapMode: Text.Wrap
+                        }
+                        Label {
+                            visible: asked.pdf
+                            Layout.fillWidth: true
+                            text: editor.sioul.textCounted("letter-attach-pages-count", asked.look.pages_in_file || 0)
+                            color: editor.theme.muted
+                        }
+                        RadioButton {
+                            objectName: "letterAttachAllPages"
+                            visible: asked.pdf && asked.look.pages_in_file > 1
+                            ButtonGroup.group: pagesGroup
+                            text: editor.sioul.text("letter-attach-all-pages")
+                            checked: !asked.some
+                            onClicked: attachDialog.pagesOf(asked.index, false, asked.pages)
+                        }
+                        RadioButton {
+                            objectName: "letterAttachSomePages"
+                            visible: asked.pdf && asked.look.pages_in_file > 1
+                            ButtonGroup.group: pagesGroup
+                            text: editor.sioul.text("letter-attach-some-pages")
+                            checked: asked.some
+                            onClicked: attachDialog.pagesOf(asked.index, true, asked.pages)
+                        }
+                        TextField {
+                            objectName: "letterAttachPages"
+                            visible: asked.pdf && asked.some
+                            Layout.fillWidth: true
+                            placeholderText: editor.sioul.text("letter-attach-pages-hint")
+                            text: asked.pages
+                            Accessible.name: editor.sioul.text("letter-attach-some-pages")
+                            onEditingFinished: attachDialog.pagesOf(asked.index, true, text)
+                        }
+                        // Pages of another size than the letter's paper: resized, the letter's paper changed, or kept.
+                        Label {
+                            objectName: "letterAttachSize"
+                            visible: asked.differs
+                            Layout.fillWidth: true
+                            text: asked.look.size_line || ""
+                            wrapMode: Text.Wrap
+                        }
+                        RadioButton {
+                            objectName: "letterAttachResize"
+                            visible: asked.differs
+                            ButtonGroup.group: fitGroup
+                            text: asked.look.resize || ""
+                            checked: asked.fit === "resize"
+                            onClicked: askedFiles.setProperty(asked.index, "fit", "resize")
+                        }
+                        RadioButton {
+                            objectName: "letterAttachChangePaper"
+                            visible: asked.differs && (asked.look.change || "") !== ""
+                            ButtonGroup.group: fitGroup
+                            text: asked.look.change || ""
+                            checked: asked.fit === "paper"
+                            onClicked: askedFiles.setProperty(asked.index, "fit", "paper")
+                        }
+                        RadioButton {
+                            objectName: "letterAttachKeep"
+                            visible: asked.differs
+                            ButtonGroup.group: fitGroup
+                            text: editor.sioul.text("letter-attach-keep")
+                            checked: asked.fit === "keep"
+                            onClicked: askedFiles.setProperty(asked.index, "fit", "keep")
+                        }
+                        Label {
+                            objectName: "letterAttachAnnotations"
+                            visible: asked.pdf && asked.look.annotations === true
+                            Layout.fillWidth: true
+                            text: editor.sioul.text("letter-attach-annotations")
+                            color: editor.theme.warm
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+
+                // The pictures chosen: one per page, or on the fewest pages to spare paper.
+                ColumnLayout {
+                    visible: attachDialog.pictures > 0
+                    Layout.fillWidth: true
+                    spacing: editor.theme.labelGap
+
+                    ButtonGroup {
+                        id: layoutGroup
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: editor.sioul.textCounted("letter-attach-pictures", attachDialog.pictures)
+                        font.bold: true
+                    }
+                    RadioButton {
+                        objectName: "letterAttachOnePerPage"
+                        ButtonGroup.group: layoutGroup
+                        text: editor.sioul.text("letter-attach-one-per-page")
+                        checked: !attachDialog.packed
+                        onClicked: attachDialog.packed = false
+                    }
+                    RadioButton {
+                        objectName: "letterAttachFewest"
+                        ButtonGroup.group: layoutGroup
+                        text: editor.sioul.text("letter-attach-fewest")
+                        checked: attachDialog.packed
+                        onClicked: attachDialog.packed = true
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: editor.sioul.text("letter-attach-upright")
+                        color: editor.theme.muted
+                        wrapMode: Text.Wrap
+                    }
+                }
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    spacing: editor.theme.rowGap
+
+                    Button {
+                        text: editor.sioul.text("ui-cancel")
+                        onClicked: attachDialog.close()
+                    }
+                    Button {
+                        objectName: "letterAttachConfirm"
+                        text: editor.sioul.text(attachDialog.mode === "edit" ? "letter-attach-apply" : "letter-attach-confirm")
+                        highlighted: true
+                        onClicked: attachDialog.confirm()
                     }
                 }
             }
