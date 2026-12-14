@@ -272,7 +272,9 @@ Item {
             mock.language = "en"
             for (const page of [wide, narrow]) {
                 mock.saved = []
-                tryVerify(() => walk(page, i => i.objectName === "setting:mcp.reach" && i.visible, []).length === 1, 3000, "the grid of types")
+                // Its rows read again in English, after the tests in French.
+                page.reload()
+                tryVerify(() => walk(page, i => i.visible && i.checked !== undefined && i.Accessible.name === "Mail and drafts, Read", []).length === 1, 3000, "the grid of types, in English")
                 mouseClick(radio(page, "Mail and drafts, Read"))
                 mouseClick(radio(page, "The flat, its lease and the long repairs of its roof, Open"))
                 mouseClick(radio(page, "Léa, Open, their health too"))
