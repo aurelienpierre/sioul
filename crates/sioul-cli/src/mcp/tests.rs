@@ -582,15 +582,45 @@ fn persons_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The fixture's tasks, events and ties, which the field tests
-/// (`tests/fields.rs`) fill with things of their own, move between lists and
-/// put back with Undo while the round trips read every task and tie: one of
-/// them at a time. On 13 December 2026 a task `writing_round_trip` had just
-/// written was missing from `list_tasks`' list once on Linux and once on
-/// Windows while the field tests ran beside it.
+/// The fixture's task lists, which every test of this binary shares
+/// (`home`): a test that writes them (an agent's task tools, a task file
+/// written by hand, a list made, an Undo) holds this lock for its whole
+/// length, and so do the round trips that read every task and tie. On 13
+/// December 2026 a task `writing_round_trip` had just written was listed,
+/// then gone from its file and from `links` a moment later, on Linux and
+/// then on Windows (release run 49178740301): about 35 tests wrote the
+/// shared lists unlocked, and a new task without a list goes into
+/// `tasks::default_list()`, the first list that holds tasks alone, which is
+/// another test's own list while one exists ("C3 errands", "Errands list",
+/// "Folded ties"; the failing run's `links` showed another test's housing
+/// task in "C3 errands"). The guard below keeps the lock from being opt-in:
+/// `every_test_that_writes_tasks_holds_their_lock`.
 pub(super) fn tasks_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The tests that write the shared task lists, found by what they call (an
+/// agent's task tools, `tasks::new_task`, an Undo, a task list made), each
+/// hold `tasks_lock` (see there: 13 December 2026, a task gone from under
+/// `writing_round_trip`). A new such test that forgets it fails here.
+#[test]
+fn every_test_that_writes_tasks_holds_their_lock() {
+    const TOOLS: [&str; 13] = ["add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink"];
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
+    let mut unlocked = Vec::new();
+    for file in [src.join("tests.rs"), src.join("tests/fields.rs")] {
+        let text = std::fs::read_to_string(&file).unwrap();
+        for test in text.split("#[test]\n").skip(1) {
+            let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
+            let body = test.split("\n}\n").next().unwrap_or_default();
+            let writes = TOOLS.iter().any(|tool| body.contains(&format!("\"{tool}\", json!"))) || body.contains("tasks::new_task(") || body.contains(".put_back()") || body.contains("&[\"VTODO\"]");
+            if writes && !body.contains("tasks_lock()") && name != "every_test_that_writes_tasks_holds_their_lock" {
+                unlocked.push(format!("{}: {name}", file.file_name().unwrap().to_string_lossy()));
+            }
+        }
+    }
+    assert!(unlocked.is_empty(), "these tests write the shared task lists without tasks_lock(): {unlocked:?}");
 }
 
 /// The spam filter's state, written or watched by one test at a time.
@@ -1276,6 +1306,7 @@ fn reading_the_settings_gives_only_what_agents_may_change() {
 /// file back.
 #[test]
 fn a_setting_an_agent_changed_is_said_with_undo() {
+    let _tasks = tasks_lock();
     let home = home();
     let path = home.root.join("config/sioul/config-said.toml");
     std::fs::write(&path, "language = \"en\"\n").unwrap();
@@ -1429,6 +1460,7 @@ fn reading_round_trip() {
 /// agents, said in the window with Undo; no task goes into a closed one.
 #[test]
 fn projects_are_listed_by_where_they_stand() {
+    let _tasks = tasks_lock();
     let home = home();
     let store = home.root.join("store-states");
     std::fs::create_dir_all(&store).unwrap();
@@ -1481,6 +1513,7 @@ fn never_zeugma(answer: &Value, what: &str) {
 /// out, never which; a search's count does not depend on its words.
 #[test]
 fn a_closed_project_is_never_shown() {
+    let _tasks = tasks_lock();
     let home = home();
     let mut server = server();
     let asks = [
@@ -2119,6 +2152,7 @@ fn a_closed_project_s_letter_put_into_the_agenda_stays_kept() {
 /// said back pass only in the answer to the ask that gave them.
 #[test]
 fn health_never_reaches_an_agent() {
+    let _tasks = tasks_lock();
     let home = home();
     let zone = jiff::tz::TimeZone::system();
     let today = Zoned::now().date();
@@ -2384,6 +2418,7 @@ fn health_never_reaches_an_agent() {
 /// each make their own change and leave that block byte for byte as it is.
 #[test]
 fn a_block_given_a_guest_stays_through_every_task_change() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let list = vdir::collections(Kind::Calendars).into_iter().find(|c| c.holds("VTODO")).unwrap();
@@ -2497,6 +2532,7 @@ fn an_agents_days_read_the_calendars_only_outside_the_plans_read() {
 /// block names the block's address.
 #[test]
 fn the_agenda_keeps_every_block_s_address() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let list = vdir::collections(Kind::Calendars).into_iter().find(|c| c.holds("VTODO")).unwrap();
@@ -2598,6 +2634,7 @@ fn the_agenda_gives_the_plans_steps() {
 /// Beside the events and the steps.
 #[test]
 fn the_agenda_gives_the_dates_asked_under_consent() {
+    let _tasks = tasks_lock();
     let _home = home();
     let list = vdir::collections(Kind::Calendars).into_iter().find(|c| c.holds("VTODO")).unwrap();
     let (zone, now) = (jiff::tz::TimeZone::system(), Zoned::now());
@@ -2633,6 +2670,7 @@ fn the_agenda_gives_the_dates_asked_under_consent() {
 /// and `link` refuse it, as the agenda leaves its date out.
 #[test]
 fn a_closed_project_s_invoice_is_kept_by_its_address() {
+    let _tasks = tasks_lock();
     let _home = home();
     let mut server = server();
     let shown = call(&mut server, "links", json!({ "uri": "sioul:invoice/2026-099" }));
@@ -2707,6 +2745,7 @@ fn an_agent_s_books_withhold_what_adds_up_everything() {
 
 #[test]
 fn things_outside_projects_can_be_closed() {
+    let _tasks = tasks_lock();
     let home = home();
     let path = home.root.join("config/sioul/outside-closed.toml");
     let config = std::fs::read_to_string(&home.config).unwrap();
@@ -2864,6 +2903,7 @@ fn an_agent_never_meets_a_drafts_copy() {
 /// by the phone not given before its time, all framed as data; the calls.
 #[test]
 fn the_phone_messages_and_calls() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let answer = call(&mut server, "phone_messages", json!({}));
@@ -3200,6 +3240,7 @@ fn ics_lines(path: &Path) -> Vec<String> {
 
 #[test]
 fn ties_and_titles_stay_in_their_lines() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     // An address with a line break, a file of this computer, another program's scheme: no tie.
@@ -3313,6 +3354,7 @@ fn notes_stay_in_the_notes() {
 /// all kept, each written over the note read again under the notes' lock.
 #[test]
 fn writers_at_once_lose_nothing() {
+    let _tasks = tasks_lock();
     let home = home();
     let at_once = |arguments: fn(usize) -> (&'static str, Value)| {
         std::thread::scope(|s| {
@@ -3616,6 +3658,7 @@ fn a_label_on_its_own_line_is_masked() {
 /// masks them, a code after its word never given nor its link.
 #[test]
 fn notes_reach_agents_masked() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let notes = "Door at the back.\nCode: 7319\nThe call: https://meet.example/j/81234567890?pwd=Ab12Cd34Ef56";
@@ -4037,6 +4080,7 @@ fn a_jobs_file_from_start_to_end() {
 /// gap, as it brings the task back.
 #[test]
 fn undo_after_an_agent_s_conversion_brings_back_a_tie_folded_in_a_uid() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Folded ties", None, &["VTODO"]).unwrap();
@@ -4072,6 +4116,7 @@ fn event_file_of(uid: &str) -> PathBuf {
 /// does with the block it was opened from; one Undo puts the block back.
 #[test]
 fn an_appointment_made_of_a_task_with_steps_takes_its_block() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let made = call(&mut server, "add_task", json!({ "title": "Renew the passport", "estimate": 60 }));
@@ -4125,6 +4170,7 @@ fn an_appointment_and_its_legs_go_together_or_not_at_all() {
 /// a closed project's appointment takes no leg.
 #[test]
 fn legs_move_and_go_with_their_appointment() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Doctor", "start": "2099-11-24T14:00", "end": "2099-11-24T14:30" }));
@@ -4253,6 +4299,7 @@ fn legs_kept_from_agents_are_counted_by_every_tool() {
 /// appointment and back; nothing done to what is kept from agents.
 #[test]
 fn events_and_tasks_are_changed_one_by_one() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Dentist", "start": "2026-11-20T13:00", "end": "2026-11-20T13:40" }));
@@ -4385,6 +4432,7 @@ fn events_and_tasks_are_changed_one_by_one() {
 /// and an agent cannot make one by writing guests in.
 #[test]
 fn a_meeting_you_organize_is_never_written_by_an_agent() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let agenda = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
@@ -4433,6 +4481,7 @@ fn a_meeting_you_organize_is_never_written_by_an_agent() {
 /// refused.
 #[test]
 fn steps_are_added_and_moved_in_their_order() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let whole = call(&mut server, "add_task", json!({ "title": "Going to the optician" }));
@@ -4499,6 +4548,7 @@ fn steps_are_added_and_moved_in_their_order() {
 /// meeting with others is refused; each change said with Undo.
 #[test]
 fn checklists_are_read_apart_ticked_and_kept() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let notes = "Take the green folder.\n\nBring:\n- [ ] Carte Vitale\n- [ ] Mutuelle card";
@@ -4565,6 +4615,7 @@ fn checklists_are_read_apart_ticked_and_kept() {
 /// first.
 #[test]
 fn composed_tasks_are_changed_by_agents() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let uid = |answer: &Value| answer["structuredContent"]["uid"].as_str().unwrap().to_string();
@@ -4615,6 +4666,7 @@ fn composed_tasks_are_changed_by_agents() {
 /// task open; once the step's repeat has ended, done closes it.
 #[test]
 fn a_repeating_last_step_closes_its_bigger_task_only_once_it_ends() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let zone = jiff::tz::TimeZone::system();
@@ -4645,6 +4697,7 @@ fn a_repeating_last_step_closes_its_bigger_task_only_once_it_ends() {
 /// a third list, then in the list the task started from.
 #[test]
 fn a_list_and_a_parent_at_once_undo_to_one_task() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let zone = jiff::tz::TimeZone::system();
@@ -4680,6 +4733,7 @@ fn a_list_and_a_parent_at_once_undo_to_one_task() {
 /// bigger task neither closed, nor written, nor named; a fold into it refused.
 #[test]
 fn a_bigger_task_kept_from_agents_is_never_closed_nor_named() {
+    let _tasks = tasks_lock();
     let home = home();
     let path = home.root.join("config/sioul/kept-bigger.toml");
     let config = std::fs::read_to_string(&home.config).unwrap();
@@ -4718,6 +4772,7 @@ fn a_bigger_task_kept_from_agents_is_never_closed_nor_named() {
 /// is kept from agents is never tied.
 #[test]
 fn tasks_are_tied_to_their_appointments() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let uid = |answer: &Value| answer["structuredContent"]["uid"].as_str().unwrap().to_string();
@@ -4856,6 +4911,7 @@ fn money_movements_are_written_as_the_window_writes_them() {
 /// window with Undo; never outside the sealed store.
 #[test]
 fn an_agent_changes_the_hours_a_day_at_a_time() {
+    let _tasks = tasks_lock();
     use super::settings::{hours_after, write_week};
     use sioul_core::config::WindowValue;
     let home = home();
@@ -4919,6 +4975,7 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
 /// nothing going on to end, and no meal set, nothing to start.
 #[test]
 fn an_agent_starts_or_ends_a_meal_as_asked() {
+    let _tasks = tasks_lock();
     use super::settings::{meal_named, meal_written};
     let home = home();
     let mut server = server();
@@ -5087,6 +5144,7 @@ fn drop_box(name: &str) -> PathBuf {
 /// window; a holder naming no one refused (it would be kept from agents).
 #[test]
 fn an_agent_adds_papers_as_the_window_does() {
+    let _tasks = tasks_lock();
     let home = home();
     let mut server = server();
     let inbox = drop_box("papers");
@@ -5136,6 +5194,7 @@ fn an_agent_adds_papers_as_the_window_does() {
 /// scan; a folder of the person's own; listed by `letters`; refused twice.
 #[test]
 fn an_agent_files_letters_by_state_and_folder() {
+    let _tasks = tasks_lock();
     let home = home();
     let mut server = server();
     let inbox = drop_box("letters");
@@ -5252,6 +5311,7 @@ fn an_agent_drafts_renders_and_checks_letters() {
 /// keeps them.
 #[test]
 fn things_outside_projects_reach_agents_when_open() {
+    let _tasks = tasks_lock();
     let home = home();
     let source = std::fs::read_to_string(&home.config).unwrap();
     let silent = home.root.join("config/sioul/outside-default.toml");
@@ -5404,6 +5464,7 @@ fn today_rows(server: &mut Server, uid: &str) -> Vec<(String, String, String)> {
 /// A time before now, or a day alone, is refused, nothing written.
 #[test]
 fn a_task_given_a_time_shows_then_today_moves_and_is_cleared() {
+    let _tasks = tasks_lock();
     let (mut server, _, calendar) = with_own_blocks("Zz task times");
     let Some(start) = later_today(2 * 3600) else {
         eprintln!("Too near midnight for a time later today: nothing checked.");
@@ -5453,6 +5514,7 @@ fn a_task_given_a_time_shows_then_today_moves_and_is_cleared() {
 /// laid whatever the hours' kinds.
 #[test]
 fn a_task_given_a_time_shows_on_a_day_off() {
+    let _tasks = tasks_lock();
     let (mut server, mut s, calendar) = with_own_blocks("Zz day off times");
     let Some(start) = later_today(3600) else {
         eprintln!("Too near midnight for a time later today: nothing checked.");
@@ -5479,6 +5541,7 @@ fn a_task_given_a_time_shows_on_a_day_off() {
 /// now; a task done already takes another day done; never a day to come.
 #[test]
 fn a_task_done_on_a_past_day_stays_out_of_today() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let zone = sioul_core::zone::current();
@@ -5520,6 +5583,7 @@ fn a_task_done_on_a_past_day_stays_out_of_today() {
 /// categories too, the whole list at once.
 #[test]
 fn a_task_is_assigned_and_its_tags_change_through_mcp() {
+    let _tasks = tasks_lock();
     home();
     let mut server = server();
     let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
