@@ -152,6 +152,7 @@ const TASK_FACTS: &[Fact] = &[
     ("untied", ReadOnly, "Vec<String>", "The appointments it was untied from whose event could not be written.", PAIRING, ""),
     ("holder", ReadOnly, "Option<Holder>", "Who takes a child's task.", "Set on the child's page; written through MCP with the persons (step 3 of the plan).", ""),
     ("elsewhere", ReadOnly, "bool", "Someone else takes it, or nobody yet, in a child's list.", "Computed from the child's holders.", ""),
+    ("for_others", ReadOnly, "bool", "Assigned to others alone: it names people and none is the person, or it is a step naming nobody of such a task; never in the plan.", "Computed from assigned_to and the person's own cards and addresses; change assigned_to to change it.", ""),
     ("supplies_used", ReadOnly, "Vec<Use>", "What it used, once done.", "Noted by Sioul when it is done; put right through MCP with the supplies (step 5 of the plan).", ""),
     ("used_said", ReadOnly, "bool", "It says what it used.", "Noted with supplies_used.", ""),
     ("resupply", ReadOnly, "String", "The supply a resupply task refills.", "Written by Sioul when it makes the resupply task.", ""),

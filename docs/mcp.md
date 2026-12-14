@@ -118,6 +118,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `untied` | read only | The pairing's. |
 | `holder` | read only | Set on a child's page; written through MCP with the persons (step 3). |
 | `elsewhere` | read only | Computed from the child's holders. |
+| `for_others` | read only | Assigned to others alone, computed from `assigned_to` and your own cards and addresses; change `assigned_to` to change it. Never in the plan ([tasks.md](tasks.md#assigned-to)). |
 | `supplies_used` | read only | Noted when it is done; put right with the supplies (step 5). |
 | `used_said` | read only | Noted with `supplies_used`. |
 | `resupply` | read only | Written when Sioul makes the resupply task. |
