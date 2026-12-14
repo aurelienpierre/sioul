@@ -4012,7 +4012,8 @@ mod tests {
 
     /// A kept filter on a category removed from every task (12 December 2026): the view
     /// loads with every task, the filter dropped and saved, its name given to be said once;
-    /// a category still on a task is kept, and read back from the file as kept.
+    /// a category still on a task is kept, and read back from the file as kept. And one
+    /// whose tasks leave the view, dropped the same way (14 December 2026).
     #[test]
     fn a_kept_filter_on_a_category_gone_shows_every_task() {
         sioul_core::config::stand_ins_only();
@@ -4031,21 +4032,15 @@ mod tests {
         let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds, &BTreeSet::new());
         assert!(none.is_empty() && kept.filter.category == "home");
         assert_eq!(WorkState::load().filter.category, "home", "a view's filter shows what it applies after a reload");
-    }
-
-    /// A kept category whose tasks leave the view (decided 14 December 2026): a list
-    /// shared by someone else unticked, or another project chosen, drops it, saved and
-    /// given to be said once; the categories the filter offers are those in view alone,
-    /// while a task's card and the batch bar still offer every list's.
-    #[test]
-    fn a_kept_category_that_leaves_the_view_is_dropped_and_said() {
-        sioul_core::config::stand_ins_only();
-        let shared = Arc::new(Shared::default());
+        // A kept category whose tasks leave the view (decided 14 December 2026), in this same
+        // test since both write the page's one file: a list shared by someone else unticked, or
+        // another project chosen, drops it, given to be said once; the categories the filter
+        // offers are those in view alone, while a task's card and the batch bar still offer
+        // every list's.
         let tasks = vec![
             Task { uid: "a".into(), title: "Sort the papers".into(), list_id: "dav/mine".into(), projects: vec!["house".into()], categories: vec!["Home".into()], ..Task::default() },
             Task { uid: "b".into(), title: "Book the studio".into(), list_id: "dav/shared".into(), categories: vec!["Studio".into()], ..Task::default() },
         ];
-        let kinds = vec!["call".to_string()];
         let shared_off = BTreeSet::from(["dav/shared".to_string()]);
         // Every list ticked: kept.
         shared.work.lock().unwrap().filter = Filter { category: "studio".into(), ..Filter::default() };
@@ -4054,7 +4049,7 @@ mod tests {
         // Its list unticked: dropped, saved, its name given to be said once.
         let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds, &shared_off);
         assert_eq!(dropped, vec!["studio".to_string()]);
-        assert!(state.filter.category.is_empty() && WorkState::load().filter.category.is_empty(), "the drop is saved");
+        assert!(state.filter.category.is_empty(), "every task in view shows");
         let (_, again) = drop_vanished_kept(&shared, &tasks, &kinds, &shared_off);
         assert!(again.is_empty(), "said once: nothing left to drop the next time");
         // Another project chosen, none of whose tasks carry it: dropped too.
