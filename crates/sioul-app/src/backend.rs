@@ -94,6 +94,10 @@ pub mod qobject {
         // views read them.
         #[qproperty(QString, dose_marks)]
         #[qproperty(f64, dose_read_at)]
+        // Today's doses for their card (`health::dose_cards_of`, DoseCard.qml):
+        // each as Health's list has it, whether marked and the doubt, with its
+        // medicine named in full; from the same read as the marks.
+        #[qproperty(QString, dose_cards)]
         #[qproperty(QString, tasks)]
         // The tasks whose writes are under way or failed, by UID (`taskwrites::shown`):
         // {saving, problem, failed}; "" when none, the usual case.
@@ -1000,6 +1004,12 @@ pub mod qobject {
         /// (`health::need_item`): pure reads, no dose record.
         #[qinvokable]
         fn need_item(self: &Sioul, date: &QString, key: &QString) -> QString;
+
+        /// The doses of a day other than today, for their card
+        /// (`health::dose_day`): the health file alone, plainly; "{}" for
+        /// today, whose doses come from the Health job (`dose_cards`).
+        #[qinvokable]
+        fn dose_day(self: &Sioul, date: &QString) -> QString;
 
         /// A date asked's card (the unified agenda, part 4: `dated::card`):
         /// a letter's, a contract's notice day, a paper's, a payment's, an
@@ -4331,6 +4341,7 @@ pub struct SioulRust {
     needs_view: QString,
     dose_marks: QString,
     dose_read_at: f64,
+    dose_cards: QString,
     tasks: QString,
     task_saves: QString,
     notes: QString,
@@ -7768,6 +7779,10 @@ impl qobject::Sioul {
 
     fn need_item(&self, date: &QString, key: &QString) -> QString {
         QString::from(&crate::health::need_item(&date.to_string(), &key.to_string()))
+    }
+
+    fn dose_day(&self, date: &QString) -> QString {
+        QString::from(&crate::health::dose_day(&date.to_string()))
     }
 
     fn appointment_view(&self, key: &QString, start: f64) -> QString {
