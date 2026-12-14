@@ -310,3 +310,98 @@ fn the_command_line_reads_and_exports() {
     assert_eq!(std::fs::read(to.join("Santé/Norme/Norme v2.pdf")).unwrap(), b"%PDF-1.7");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Every field of a bookmark and of a capture (the standing rule of 12
+/// December 2026, step 8 of its plan), end to end through the real program:
+/// read whole through `read_bookmark`'s `fields`, every field their tables
+/// give agents and no other; a bookmark's title, folder, categories, note
+/// and ties written through `update_bookmark`, a capture kept through
+/// `update_capture`, a bookmark of a web page added through `add_bookmark`,
+/// each read back, the whole record given back changing nothing, what is
+/// read only refused; then each change said put back as the window's Undo
+/// does it, through the store's door, the newest first.
+#[test]
+fn every_field_of_a_bookmark_and_a_capture_is_read_and_written_through_mcp() {
+    let root = home("fields");
+    let door = door(&root);
+    let mark = bookmarks::add(door.as_ref(), New { title: "Hosts".into(), address: Some("https://hosts.example/list".into()), folder: "Health".into(), categories: vec!["HDS".into()], note: "The list.".into(), ..New::default() }).unwrap();
+    let page = mhtml::make("https://hosts.example/list", "<title>Hosts</title><main><p>Public list.</p></main>", &[]);
+    let mut run = capture::Run::start(door.clone(), &mark.id, capture::How::Page, None, "test").unwrap();
+    run.page(&page, "https://hosts.example/list").unwrap();
+    let capture_id = run.record().id.clone();
+    drop((run, door));
+
+    let whole = |fields: &Value, kind: &str| {
+        let fields = fields.as_object().unwrap_or_else(|| panic!("{kind}: no fields"));
+        for name in sioul_core::fields::readable(kind) {
+            assert!(fields.contains_key(&name), "{kind}: {name} is not read through MCP: {fields:?}");
+        }
+        for name in fields.keys() {
+            assert!(sioul_core::fields::readable(kind).contains(name), "{kind}: {name} is read but not in the table");
+        }
+    };
+    let mut served = Served::start(&root, true);
+    let read = |served: &mut Served| -> Value {
+        let about = served.call("read_bookmark", json!({ "bookmark": mark.uri() }));
+        assert_eq!(about["isError"], false, "{about}");
+        about["structuredContent"].clone()
+    };
+    let first = read(&mut served);
+    whole(&first["fields"], "bookmark");
+    let captured = first["captures"].as_array().unwrap().iter().find(|c| c["id"] == capture_id.as_str()).cloned().unwrap_or_else(|| panic!("{first}"));
+    whole(&captured["fields"], "capture");
+    assert_eq!((first["fields"]["title"].as_str(), captured["fields"]["keep"].as_bool()), (Some("Hosts"), Some(false)), "{first}");
+    // Every field the bookmark's table writes, changed at once.
+    let changed = json!({ "title": "Hosts, again", "folder": "Health/Hosts", "categories": ["HDS", "Lists"], "note": "The list, again.", "links": ["https://hosts.example/about"] });
+    for name in sioul_core::fields::writable("bookmark") {
+        assert!(changed.get(&name).is_some(), "the guard's change leaves out {name}");
+    }
+    let answer = served.call("update_bookmark", json!({ "bookmark": mark.uri(), "fields": changed }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let second = read(&mut served);
+    for (key, value) in changed.as_object().unwrap() {
+        assert_eq!(&second["fields"][key.as_str()], value, "{key} reads back otherwise");
+    }
+    let same = served.call("update_bookmark", json!({ "bookmark": mark.uri(), "fields": second["fields"] }));
+    assert_eq!(same["structuredContent"]["changed"], false, "the whole record given back changes nothing: {same}");
+    for name in sioul_core::fields::writable("capture") {
+        assert_eq!(name, "keep", "the guard writes keep alone");
+    }
+    let kept = served.call("update_capture", json!({ "bookmark": mark.uri(), "capture": capture_id, "fields": { "keep": true } }));
+    assert_eq!(kept["isError"], false, "{kept}");
+    let third = read(&mut served);
+    assert_eq!(third["captures"].as_array().unwrap().iter().find(|c| c["id"] == capture_id.as_str()).map(|c| c["fields"]["keep"].clone()), Some(json!(true)), "{third}");
+    let added = served.call("add_bookmark", json!({ "address": "https://hosts.example/new", "title": "New hosts", "fields": { "folder": "Health" } }));
+    assert_eq!(added["isError"], false, "{added}");
+    let new_uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
+    assert_eq!(added["structuredContent"]["fields"]["folder"].as_str(), Some("Health"), "{added}");
+    for (tool, arguments, said) in [
+        ("update_bookmark", json!({ "bookmark": mark.uri(), "fields": { "address": "https://elsewhere.example" } }), "is read only"),
+        ("update_bookmark", json!({ "bookmark": mark.uri(), "fields": { "title": "" } }), "is needed"),
+        ("update_capture", json!({ "bookmark": mark.uri(), "capture": capture_id, "fields": { "agents": "closed" } }), "is read only"),
+        ("add_bookmark", json!({ "address": "file:///etc/hosts" }), "web page"),
+    ] {
+        let refused = served.call(tool, arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    drop(served);
+
+    // Each change said, put back as the window's Undo does it, through the store's door, the newest first.
+    let journal = std::fs::read_to_string(root.join("state/sioul/mcp/said.jsonl")).unwrap();
+    let said: Vec<sioul_core::agentwrites::Said> = journal.lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
+    assert_eq!(said.len(), 3, "{journal}");
+    assert!(said.iter().all(|s| s.files.iter().all(|f| bookmarks::store_path(&f.path).is_some())), "named in the store: {journal}");
+    let door = door(&root);
+    bookmarks::install(door.clone());
+    let undone: Vec<bool> = said.iter().rev().map(sioul_core::agentwrites::Said::put_back).collect();
+    bookmarks::uninstall();
+    assert_eq!(undone, [true, true, true]);
+    let back = bookmarks::get(door.as_ref(), &mark.id).unwrap();
+    assert_eq!((back.title.as_str(), back.folder.as_str(), back.note.as_str(), back.links.len()), ("Hosts", "Health", "The list.", 0), "{back:?}");
+    assert!(!capture::find(door.as_ref(), &mark.id, &capture_id).unwrap().record.keep, "let go again");
+    let new_id = bookmarks::id_of(&new_uri).unwrap();
+    assert!(bookmarks::get(door.as_ref(), &new_id).is_err(), "the bookmark added is gone");
+    drop(door);
+    let _ = std::fs::remove_dir_all(&root);
+}
