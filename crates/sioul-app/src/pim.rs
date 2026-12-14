@@ -944,6 +944,73 @@ pub(crate) fn check_event_item(qt: &QtThread, shared: &Arc<Shared>, key: &str, l
     checked().err().unwrap_or_default()
 }
 
+/// What `notes_written` wrote: the files as they were and are, for Undo, and
+/// the event's title, for the line that says it.
+pub(crate) struct NotesWritten {
+    pub files: Vec<sioul_core::agentwrites::FileChange>,
+    pub title: String,
+}
+
+/// An event's notes written from its card (read and edited in place, 14
+/// December 2026): its DESCRIPTION alone, over its file as it is now, every
+/// other line as the file has it. Refused for a calendar you only read and
+/// for a meeting with others, as its checklist's ticks are (its notes are its
+/// organizer's; a meeting you organize keeps its form, which says first who
+/// hears of a change). None when the notes say that already. Without the
+/// window: what the tests look at.
+pub(crate) fn notes_written(key: &str, notes: &str) -> Result<Option<NotesWritten>, String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    if collection_of(&path).is_none_or(|c| c.read_only) {
+        return Err(tr().text("agenda-read-only", None));
+    }
+    let current = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    if with_others(&current) {
+        return Err(tr().text("event-change-with-others", None));
+    }
+    let zone = sioul_core::zone::current();
+    let mut edit = agenda::edit_of_text(&current, &zone).ok_or_else(|| tr().text("agenda-gone", None))?;
+    if edit.notes == notes {
+        return Ok(None);
+    }
+    edit.notes = notes.to_string();
+    let text = agenda::apply(&current, &edit, &zone)?;
+    if text == current {
+        return Ok(None);
+    }
+    let files = (sioul_core::composed::Change { written: vec![(path, text)], ..sioul_core::composed::Change::default() }).write()?;
+    let title = if edit.title.trim().is_empty() { tr().text("agenda-untitled", None) } else { edit.title };
+    Ok(Some(NotesWritten { files, title }))
+}
+
+/// `notes_written`, then sent and said with "Undo" for ten seconds, which
+/// puts back what the file held unless it changed since (a sync, another
+/// device). Only the agenda is read again: no plan reads an event's notes.
+/// Returns what went wrong, else "".
+pub(crate) fn set_event_notes(qt: &QtThread, shared: &Arc<Shared>, key: &str, notes: &str) -> String {
+    let written = match notes_written(key, notes) {
+        Ok(Some(written)) => written,
+        Ok(None) => return String::new(),
+        Err(problem) => return problem,
+    };
+    let accounts: Vec<String> = written.files.iter().filter_map(|f| account_of(&f.path)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+    for account in &accounts {
+        nudge(shared, account);
+    }
+    let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: written.files };
+    mail::offer_back(qt, shared, say("notes-saved", &[("what", written.title)]), move |qt, shared| {
+        if !said.put_back() {
+            return tr().text("undo-too-late", None);
+        }
+        for account in &accounts {
+            nudge(shared, account);
+        }
+        show_pim(qt, shared);
+        String::new()
+    });
+    show_pim(qt, shared);
+    String::new()
+}
+
 /// Your own time around a meeting with others, yours to organize or not,
 /// set alone (the reminder chooser of its details): its margins, costs and
 /// gain and your reminder into your own file (`own_time`), never into the
@@ -3044,6 +3111,63 @@ mod tests {
         let _ = sioul_core::own_time::set(&sioul_core::own_time::default_path(), "meeting-1", None);
         let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(account));
         let _ = std::fs::remove_dir_all(&to.dir);
+    }
+
+    /// An event's notes written from its card, read and edited in place (14
+    /// December 2026): its DESCRIPTION alone, every other line as its file has
+    /// it; the same notes write nothing; Undo puts the file back as it was,
+    /// unless it changed since. A meeting with others and a calendar you only
+    /// read are refused, their files never written.
+    #[test]
+    fn an_event_s_notes_are_written_alone_from_its_card() {
+        // Writes Sioul's files where it reads them: never the person's own (review of 36002ea).
+        sioul_core::config::stand_ins_only();
+        let account = "notes-card";
+        for (id, name) in [("mine", "Mine"), ("theirs", "Theirs")] {
+            vdir::prepare(Kind::Calendars, account, id, name, None).unwrap();
+        }
+        let state = vdir::state_path(account, Kind::Calendars, "theirs");
+        let mut read_only = vdir::State::load(&state);
+        read_only.read_only = true;
+        read_only.save(&state).unwrap();
+        let find = |id: &str| vdir::collections(Kind::Calendars).into_iter().find(|c| c.account == account && c.id == id).unwrap();
+        let dentist = find("mine").dir.join("dentist.ics");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:notes-dentist\r\nDTSTAMP:20991020T100000Z\r\nDTSTART:20991029T130000Z\r\nDTEND:20991029T133000Z\r\nSUMMARY:Dentist\r\nLOCATION:Rue Blanche\r\nDESCRIPTION:Bring:\\n- [ ] Health card\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        std::fs::write(&dentist, text).unwrap();
+        let key = dentist.to_str().unwrap();
+        let notes = "Bring:\n- [ ] Health card\n- [ ] The letter\n\n**Ask** about the crown.";
+        let written = notes_written(key, notes).unwrap().expect("written");
+        assert_eq!(written.title, "Dentist");
+        let after = std::fs::read_to_string(&dentist).unwrap();
+        assert_eq!(agenda::edit_of_text(&after, &TimeZone::system()).unwrap().notes, notes, "the notes as typed, Markdown and all");
+        let now = sioul_core::lines::unfold(&after);
+        let changed: Vec<String> = sioul_core::lines::unfold(text).into_iter().filter(|l| !now.contains(l)).map(|l| sioul_core::lines::name(&l)).collect();
+        assert!(changed.contains(&"DESCRIPTION".to_string()) && changed.iter().all(|n| ["DESCRIPTION", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE"].contains(&n.as_str())), "its notes alone: {changed:?}");
+        assert!(notes_written(key, notes).unwrap().is_none(), "the same notes: nothing written");
+        assert_eq!(std::fs::read_to_string(&dentist).unwrap(), after);
+        // Undo: the file as it was.
+        let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: written.files };
+        assert!(said.put_back(), "put back");
+        assert_eq!(std::fs::read_to_string(&dentist).unwrap(), text);
+        // Changed since (another device): Undo puts nothing back.
+        let again = notes_written(key, "Bring nothing.").unwrap().expect("written");
+        std::fs::write(&dentist, text.replace("Rue Blanche", "Rue Haute")).unwrap();
+        let late = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: again.files };
+        assert!(!late.put_back(), "changed since: too late");
+        assert!(std::fs::read_to_string(&dentist).unwrap().contains("Rue Haute"));
+        // A meeting with others: its notes are its organizer's; refused, never written.
+        let meeting = find("mine").dir.join("meeting.ics");
+        let with_others = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:notes-meeting\r\nDTSTART:20991023T120000Z\r\nDTEND:20991023T130000Z\r\nSUMMARY:Meeting\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        std::fs::write(&meeting, with_others).unwrap();
+        assert!(notes_written(meeting.to_str().unwrap(), "Mine now").is_err());
+        assert_eq!(std::fs::read_to_string(&meeting).unwrap(), with_others, "nothing written");
+        // A calendar you only read: refused.
+        let fair = find("theirs").dir.join("fair.ics");
+        let holiday = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:notes-fair\r\nDTSTART:20991024T090000Z\r\nDTEND:20991024T100000Z\r\nSUMMARY:Town fair\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        std::fs::write(&fair, holiday).unwrap();
+        assert_eq!(notes_written(fair.to_str().unwrap(), "Bring a hat").err(), Some(tr().text("agenda-read-only", None)));
+        assert_eq!(std::fs::read_to_string(&fair).unwrap(), holiday, "nothing written");
+        let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(account));
     }
 
     /// Must-fix 2 of the review of 36002ea: a meeting's own fields (the time

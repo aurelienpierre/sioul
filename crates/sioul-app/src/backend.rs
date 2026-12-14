@@ -2073,6 +2073,12 @@ pub mod qobject {
         #[qinvokable]
         fn set_event_status(self: Pin<&mut Sioul>, key: &QString, status: &QString) -> QString;
 
+        /// An event's notes written from its card, read and edited in place: its
+        /// DESCRIPTION alone, "Undo" offered; never a calendar you only read nor a
+        /// meeting with others (`pim::set_event_notes`). Returns what went wrong, else "".
+        #[qinvokable]
+        fn set_event_notes(self: Pin<&mut Sioul>, key: &QString, notes: &QString) -> QString;
+
         /// Where a place is, with no network: its event's GEO, else the places kept (`eventplace::point`).
         #[qinvokable]
         fn event_point(self: &Sioul, geo: &QString, location: &QString) -> QString;
@@ -9475,6 +9481,10 @@ impl qobject::Sioul {
 
     fn set_event_status(self: Pin<&mut Self>, key: &QString, status: &QString) -> QString {
         QString::from(&pim::set_event_status(&self.qt_thread(), &self.shared(), &key.to_string(), &status.to_string()))
+    }
+
+    fn set_event_notes(self: Pin<&mut Self>, key: &QString, notes: &QString) -> QString {
+        QString::from(&pim::set_event_notes(&self.qt_thread(), &self.shared(), &key.to_string(), &notes.to_string()))
     }
 
     fn event_point(&self, geo: &QString, location: &QString) -> QString {
