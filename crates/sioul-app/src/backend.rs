@@ -1549,6 +1549,11 @@ pub mod qobject {
         #[qinvokable]
         fn forget_new_tasks(self: Pin<&mut Sioul>);
 
+        /// The full task views show the tasks assigned to others alone (`on`), or yours again
+        /// (docs/tasks.md, "Assigned to"): never kept, yours again once the page is left.
+        #[qinvokable]
+        fn show_tasks_of_others(self: Pin<&mut Sioul>, on: bool);
+
         /// One task in full, with its steps and what it is tied to, as JSON.
         #[qinvokable]
         fn task(self: &Sioul, uid: &QString) -> QString;
@@ -8377,6 +8382,10 @@ impl qobject::Sioul {
 
     fn forget_new_tasks(self: Pin<&mut Self>) {
         work::forget_fresh(&self.qt_thread(), &self.shared());
+    }
+
+    fn show_tasks_of_others(self: Pin<&mut Self>, on: bool) {
+        work::show_others(&self.qt_thread(), &self.shared(), on);
     }
 
     fn fold_task(self: Pin<&mut Self>, uid: &QString, open: bool) {
