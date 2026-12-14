@@ -6,8 +6,8 @@
 // for, by three switches (AreaSwitches.qml: work, your admin, personal, your
 // own time; nothing ticked, none, whatever its client, docs/areas.md); where
 // it stands (open, waiting, closed, archived); for a new one,
-// whether AI agents may read it and add to it (closed until opened,
-// docs/ai.md), changed afterwards on its page alone.
+// whether AI agents may read it and add to it (open unless turned off,
+// docs/ai.md), changed afterwards in Settings ▸ AI agents alone.
 
 pragma ComponentBehavior: Bound
 
@@ -192,9 +192,9 @@ SafeDialog {
                 color: dialog.theme.muted
             }
         }
-        // Closed to AI agents until opened; what opening means, in one sentence. Asked once, as
-        // the project is made: then changed on its page alone (its one place, 24 November 2026);
-        // Change… keeps what the page says.
+        // Open to AI agents unless turned off; what opening means, in one sentence. Asked once, as
+        // the project is made: then changed in Settings ▸ AI agents alone (its one place, the
+        // owner's plan of 14 December 2026); Change… keeps what the file says.
         Switch {
             id: openToAi
 

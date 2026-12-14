@@ -53,7 +53,10 @@ Item {
         property var agents: []
         property var health: []
         property bool leaOpen: false
+        property bool leaHealth: false
         property var opened: []
+        // The settings a page's words lead to (`reminderOpened("settings:…")`).
+        property var settingsAsked: []
         // A person made elsewhere (an agenda's role, another device), when a test says so.
         property bool noe: false
         // The hand-over line, until said.
@@ -79,7 +82,7 @@ Item {
                 return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [] })
             return JSON.stringify({
                 id: "p-lea", me: false, name: "Léa", full_name: "Léa Martin", relation: "child",
-                line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: false, holds_papers: true, of: [],
+                line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: mock.leaHealth, holds_papers: true, of: [],
                 papers: [{ id: "lea-id", title: "Identity card with a long name to wrap on a phone", kind_label: "Identity card", line: "valid until Monday 3 May 2027", standing: "valid", persons: ["p-lea"] },
                          { id: "lea-school", title: "School insurance", kind_label: "Insurance", line: "valid until Wednesday 30 June 2027: time to renew it", standing: "renew", persons: ["p-lea"] }],
                 cards: [{ uid: "c-lea", key: "/stand-in/lea.vcf", name: "Léa Martin", detail: "lea@example.org" }],
@@ -113,6 +116,9 @@ Item {
         }
         function samePerson(keep, other) {
             return ""
+        }
+        function reminderOpened(kind, uri, key) {
+            mock.settingsAsked.push(kind)
         }
         function setPersonAgents(id, on) {
             mock.agents.push(id + "=" + on)
@@ -287,28 +293,34 @@ Item {
             compare(shown.filter(t => t === "person-papers").length, 1)
             verify(shown.indexOf("lea@example.org") >= 0, "the linked card")
             verify(find(person, "personTitle").selectByMouse, "the name selects and copies")
+            // Whether agents reach them, in words that lead to their one place, Settings ▸ AI
+            // agents (the owner's plan of 14 December 2026): no switch on the page any more.
             const agents = find(person, "personAgents")
-            verify(agents.visible && !agents.checked, "closed to agents until opened")
-            // Pressed as a finger does, wherever the page's scroll has it.
-            agents.click()
-            compare(mock.agents[mock.agents.length - 1], "p-lea=true")
+            verify(agents.visible && agents.text === "person-agents-state-kept", "kept from agents until opened: " + agents.text)
+            verify(agents.activated !== undefined && agents.checked === undefined, "words that lead, not a switch")
+            agents.activated()
+            compare(mock.settingsAsked[mock.settingsAsked.length - 1], "settings:person")
+            compare(mock.agents.length, 0, "nothing set from the page")
             compare(past(person, []).join("; "), "", "nothing past 412 points")
-            verify(!find(person, "personAgentsHealth").visible, "health has its own switch, shown once the person is open")
+            verify(find(person, "personAgentsHealth") === null, "their health has its row in Settings ▸ AI agents")
         }
 
-        // Health reaches agents by a switch of its own, under "Open to AI agents" (9 December 2026).
-        function test_an_open_person_s_health_has_its_own_switch() {
+        // Open, and open with their health: said in words, each its own (9 and 14 December 2026).
+        function test_an_open_person_says_whether_their_health_reaches_agents() {
             mock.leaOpen = true
             person.personId = ""
             person.personId = "p-lea"
             waitForRendering(person)
-            const health = find(person, "personAgentsHealth")
-            verify(health.visible && !health.checked, "off until turned on")
-            verify(find(person, "personAgentsHealthHelp").visible, "what it means, under it")
-            health.click()
-            compare(mock.health[mock.health.length - 1], "p-lea=true")
+            compare(find(person, "personAgents").text, "person-agents-state-open")
+            mock.leaHealth = true
+            person.personId = ""
+            person.personId = "p-lea"
+            waitForRendering(person)
+            compare(find(person, "personAgents").text, "person-agents-state-health")
             compare(past(person, []).join("; "), "", "nothing past 412 points")
+            compare(mock.health.length, 0, "nothing set from the page")
             mock.leaOpen = false
+            mock.leaHealth = false
         }
 
         // One of your people (20 November 2026): a line, the door to What reaches you, and each
