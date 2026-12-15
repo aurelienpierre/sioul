@@ -14573,7 +14573,7 @@ task-give-up-said-steps = { $n ->
        *[other] gardée barrée, avec ses { $count } étapes ouvertes
     }
 task-not-today-firm = Cette tâche n’est pas négociable : elle reste à sa date demandée. « Pas maintenant » la remet à plus tard aujourd’hui.
-task-brought-back = De nouveau proposée maintenant.
+task-offered-again = De nouveau proposée maintenant.
 task-set-later = Remise à plus tard aujourd’hui.
 task-new-line = Une nouvelle tâche, en une ligne
 task-title-field = Titre

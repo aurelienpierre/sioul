@@ -972,7 +972,7 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     let said = s.tr.text(
         match until.as_str() {
             "tomorrow" => "task-set-aside",
-            "now" => "task-brought-back",
+            "now" => "task-offered-again",
             _ => "task-set-later",
         },
         None,
