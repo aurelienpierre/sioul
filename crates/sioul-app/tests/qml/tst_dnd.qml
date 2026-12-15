@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The status line's button of what reaches you and its card (ReachButton.qml,
-// ReachCard.qml; do-not-disturb's switch until part 5), and do-not-disturb's
+// What reaches you, in the card « Maintenant » behind the bar's door
+// (NowDoor.qml, NowCard.qml, ReachPart.qml; the bell's own card until the
+// redesign of « now », do-not-disturb's switch until part 5), and do-not-disturb's
 // settings (DndSetup.qml), each part where the window shows it: "device"
 // (What reaches you ▸ Do not disturb), "list" (What reaches you ▸ Exceptions,
 // the Always through list) and "phone" (This phone). On a stand-in for Sioul:
@@ -73,13 +74,31 @@ Item {
         }
     }
 
+    // The bar's door on a stand-in for the window, whose moment the test gives.
     Component {
         id: buttonComponent
 
-        ReachButton {
-            sioul: mock
-            theme: testTheme
-            moment: ({ dnd: { on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, reach_hours: 61200, reach_hours_time: "17:00", reach_tonight: 81000, reach_tonight_time: "22:30", reach_capped: [false, false, true] } })
+        Item {
+            id: shown
+
+            property var moment: ({ dnd: { on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, reach_hours: 61200, reach_hours_time: "17:00", reach_tonight: 81000, reach_tonight_time: "22:30", reach_capped: [false, false, true] } })
+            readonly property var pauses: ({ nothing: false, usual_end: "", can_keep: false })
+            property bool compact: false
+            readonly property alias door: door
+            function setFreeTime(on) {}
+            function reviewDay(kind) {}
+            function showParameters(tab) {}
+
+            width: 400
+            height: 36
+
+            NowDoor {
+                id: door
+
+                sioul: mock
+                theme: testTheme
+                window: shown
+            }
         }
     }
     Component {
@@ -93,10 +112,15 @@ Item {
     }
 
     TestCase {
-        name: "ReachButton"
+        name: "ReachPart"
         when: windowShown
 
         readonly property var usualDnd: ({ on: false, line: "", why_line: "", details: [], end_time: "17:00", state: "usual", reachable: null, paused: false, reach_hours: 61200, reach_hours_time: "17:00", reach_tonight: 81000, reach_tonight_time: "22:30", reach_capped: [false, false, true] })
+
+        // The door, its window's moment as given.
+        function door(properties) {
+            return createTemporaryObject(buttonComponent, root, properties || {}).door
+        }
 
         function cardOf(button) {
             button.openCard()
@@ -135,32 +159,11 @@ Item {
             return texts
         }
 
-        // Its icon says the state; its name for screen readers, the state and its end; a click opens the card.
-        function test_the_button_says_the_state() {
-            const usual = createTemporaryObject(buttonComponent, root)
-            verify(usual.visible)
-            compare(usual.icon.name, "notification-inactive")
-            compare(usual.display, AbstractButton.IconOnly, "as usual: its icon alone")
-            compare(usual.Accessible.name, "reach-button-name(reach-usual)")
-            mouseClick(usual)
-            tryVerify(() => usual.cardLoader.item !== null && usual.cardLoader.item.opened, 2000, "a click opens the card")
-            usual.cardLoader.item.close()
-            const dnd = createTemporaryObject(buttonComponent, root, { moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", line: "Do not disturb, on every device, until 15:00." }) } })
-            compare(dnd.icon.name, "notification-disabled")
-            compare(dnd.display, AbstractButton.TextBesideIcon)
-            compare(dnd.text, "Do not disturb, on every device, until 15:00.")
-            verify(dnd.switchedOn, "the accent")
-            const reachable = createTemporaryObject(buttonComponent, root, { moment: { dnd: Object.assign({}, usualDnd, { state: "reachable", reachable: { line: "Reachable until 17:00.", until: "17:00" } }) } })
-            compare(reachable.icon.name, "notification-active")
-            compare(reachable.text, "Reachable until 17:00.")
-            compare(reachable.Accessible.name, "reach-button-name(Reachable until 17:00.)")
-        }
-
         // The three states side by side; Reachable and Do not disturb show their lengths, As usual applies at once.
         function test_the_card_presses_each_state() {
             mock.chosen = []
             mock.toggles = []
-            const button = createTemporaryObject(buttonComponent, root)
+            const button = door()
             const card = cardOf(button)
             verify(find(card.contentItem, "state-usual").highlighted, "as usual now")
             mouseClick(find(card.contentItem, "state-reachable"))
@@ -179,16 +182,16 @@ Item {
             compare(mock.toggles[mock.toggles.length - 1][0], true)
             compare(mock.toggles[mock.toggles.length - 1][1], 30)
             card.close()
-            const reachable = createTemporaryObject(buttonComponent, root, { moment: { dnd: Object.assign({}, usualDnd, { state: "reachable", reachable: { line: "Reachable until 17:00.", until: "17:00" } }) } })
+            const reachable = door({ moment: { dnd: Object.assign({}, usualDnd, { state: "reachable", reachable: { line: "Reachable until 17:00.", until: "17:00" } }) } })
             mouseClick(find(cardOf(reachable).contentItem, "state-usual"))
             compare(mock.chosen[mock.chosen.length - 1][0], "usual", "Reachable ended")
             reachable.cardLoader.item.close()
-            const on = createTemporaryObject(buttonComponent, root, { moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", line: "Do not disturb, here only." }) } })
+            const on = door({ moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", line: "Do not disturb, here only." }) } })
             mouseClick(find(cardOf(on).contentItem, "state-usual"))
             compare(mock.toggles[mock.toggles.length - 1][0], false, "do-not-disturb off")
             on.cardLoader.item.close()
             // At night, until tonight and until turned off both end at waking: one choice.
-            const night = createTemporaryObject(buttonComponent, root, { moment: { dnd: Object.assign({}, usualDnd, { reach_hours: 0, reach_tonight_time: "07:00", reach_at_night: true }) } })
+            const night = door({ moment: { dnd: Object.assign({}, usualDnd, { reach_hours: 0, reach_tonight_time: "07:00", reach_at_night: true }) } })
             const asleep = cardOf(night).lengths("reachable").map(l => l.label)
             verify(asleep.indexOf("reach-len-waking") >= 0 && asleep.indexOf("reach-len-off") < 0 && asleep.indexOf("reach-len-tonight") < 0, asleep)
             night.cardLoader.item.close()
@@ -196,7 +199,7 @@ Item {
 
         // During a pause: no Reachable, nothing let through.
         function test_a_pause_offers_no_reachable() {
-            const button = createTemporaryObject(buttonComponent, root, { moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", paused: true, line: "Do not disturb, here only." }) } })
+            const button = door({ moment: { dnd: Object.assign({}, usualDnd, { on: true, state: "dnd", paused: true, line: "Do not disturb, here only." }) } })
             const card = cardOf(button)
             verify(!find(card.contentItem, "state-reachable").enabled)
             verify(!find(card.contentItem, "let-through").visible)
@@ -216,7 +219,7 @@ Item {
             mock.through = []
             mock.realtime = false
             mock.calls = { shown: true, through: false, line: "" }
-            const button = createTemporaryObject(buttonComponent, root)
+            const button = door()
             const card = cardOf(button)
             compare(card.view.screening, "Numbers nobody knows go to your voicemail, at all hours.")
             mouseClick(find(card.contentItem, "let-through"))
@@ -243,7 +246,7 @@ Item {
         function test_held_conversations_are_let_through() {
             mock.talked = []
             mock.talks = [{ key: "talk-1", title: "Noa", app: "Signal" }, { key: "talk-2", title: "Family", app: "Messages" }]
-            const button = createTemporaryObject(buttonComponent, root)
+            const button = door()
             const card = cardOf(button)
             const now = find(card.contentItem, "talk-now-0")
             const then = find(card.contentItem, "talk-then-1")
@@ -259,7 +262,7 @@ Item {
         // Every control named for screen readers; nothing past the card's edge, however narrow.
         function test_every_control_is_named_and_fits() {
             mock.calls = { shown: true, through: false, line: "" }
-            const button = createTemporaryObject(buttonComponent, root)
+            const button = door()
             const card = cardOf(button)
             mouseClick(find(card.contentItem, "state-reachable"))
             card.width = 300

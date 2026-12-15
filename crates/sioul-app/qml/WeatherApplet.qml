@@ -2,9 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The weather in the status line, in one colour, a button of the line
-// (LineButton.qml): now, then hour by hour for the next two hours, each as an
-// icon and a temperature (now alone when the window is narrow), the line's
-// room kept for the rest; a tip says what they are. On a click, the next four
+// (LineButton.qml): now alone, as an icon and a temperature, on every width
+// (the redesign of « now », choice 10: the bar keeps what now is for in
+// sight); a tip says what it is. On a click, the next four
 // hours, then the parts of the days to come, and where the data comes from.
 // Without a place, a quiet icon that offers to choose one.
 // The air beside it (docs/weather.md): in the line, its band in two words
@@ -26,9 +26,8 @@ LineButton {
     property bool below: false
     readonly property var shown: applet.sioul.forecast ? JSON.parse(applet.sioul.forecast) : null
     readonly property var now: applet.shown && applet.shown.view.now ? applet.shown.view.now : null
-    // The next two hours beside now, when the window has room for them (a
-    // title bar shares its width with the window's buttons); the rest on a click.
-    readonly property var hours: applet.now && !applet.compact && applet.Window.width >= (applet.below ? 1200 : 900) ? applet.shown.view.hours.slice(0, 2) : []
+    // Now alone in the line, on every width (the redesign of « now », choice 10); the hours on a click.
+    readonly property var hours: []
     property bool choosing: false
     readonly property var places: applet.sioul.placesFound ? JSON.parse(applet.sioul.placesFound) : []
     // The air quality asked for (`[weather] air_quality`, on unless set off).

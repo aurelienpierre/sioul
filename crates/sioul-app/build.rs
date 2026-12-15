@@ -328,8 +328,10 @@ fn main() {
         "qml/ChainOutline.qml",
         "qml/PauseCover.qml",
         "qml/PauseSetup.qml",
-        "qml/ReachButton.qml",
-        "qml/ReachCard.qml",
+        // The bar's one door and its card « Maintenant », what reaches you inside it.
+        "qml/NowDoor.qml",
+        "qml/NowCard.qml",
+        "qml/ReachPart.qml",
         "qml/DndSetup.qml",
         "qml/AppNotesSetup.qml",
         "qml/CallsSection.qml",

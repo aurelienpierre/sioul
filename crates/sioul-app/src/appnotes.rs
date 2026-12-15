@@ -1198,7 +1198,7 @@ fn released_talks() -> std::collections::BTreeMap<String, i64> {
     crate::files::read_to_string(talks_path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
 }
 
-/// The conversations the phone holds now, for the card (ReachCard.qml): {key,
+/// The conversations the phone holds now, for the card (ReachPart.qml): {key,
 /// title, app} each, the soonest first. Their titles come from the phone's
 /// own ledger and go to its window alone: never shared, never on a computer
 /// (decision 16; none there, where nothing is held).
