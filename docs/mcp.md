@@ -217,6 +217,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `phones` | read and written | Each under its id. |
 | `emails` | read and written | Each under its id. |
 | `places` | read and written | Each under its id. |
+| `signature` | read and written | A PNG in base64 (or a data URL), made transparent and cropped as the window makes it; "" takes it out; one that is no picture is refused. Also `update_profile`'s own `signature`. |
 | `other` | read only | What a later version writes, kept as it is. |
 | `id` | read only | Made once with the person. |
 | `health_to_agents` | read only | Your own switch for your health, in `[me]` (once it lands): agents never change their own access. |

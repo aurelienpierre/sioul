@@ -783,6 +783,12 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
     assert_eq!(first["phones"], json!({ "ph-1": { "label": "mobile", "value": "+33 6 00 00 00 30" } }), "{first:?}");
     assert_eq!(ask(&mut server, "p-zz-other")["cards"], json!(["zz-person-b"]), "a card kept from agents left out");
     let before = std::fs::read(&path).unwrap();
+    // Their signature (format 4): a drawing, kept as the window keeps it (`signature::Signature`).
+    let mut ink = sioul_core::signature::Rgba::blank(60, 20);
+    for x in 8..52 {
+        ink.set(x, 10, [10, 20, 90, 255]);
+    }
+    let signature = sioul_core::signature::Signature::from_rgba(ink).unwrap();
     // Every field the table writes, changed at once.
     let changed = json!({
         "name": "Zz Fields Two",
@@ -798,6 +804,7 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
         "phones": { "ph-1": { "label": "work", "value": "+33 1 00 00 00 31" } },
         "emails": { "em-1": { "label": "work", "value": "zz.two@example.org" } },
         "places": { "pl-1": { "label": "work", "name": "Zz Office", "lines": ["3 Example Road"], "postcode": "10001", "city": "New York", "state": "NY", "country": "US" } },
+        "signature": signature.to_base64(),
     });
     let changed = changed.as_object().unwrap().clone();
     for name in fields::writable("person") {
@@ -837,6 +844,8 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
         ("p-zz-fields", json!({ "relation": "boss" }), "“relation” is child, parent"),
         ("p-zz-fields", json!({ "name": "Odile" }), "already among"),
         ("p-zz-fields", json!({ "born": "someday" }), "“born” is a day"),
+        // A signature given in `fields` is read as update_profile's own: what is no picture is refused, never kept as given.
+        ("p-zz-fields", json!({ "signature": "not a picture" }), "“signature”"),
         ("me", json!({ "relation": "kin" }), "never changed"),
     ] {
         let refused = call(&mut server, "update_profile", json!({ "person": format!("sioul:person/{person}"), "fields": asked }));
@@ -845,6 +854,8 @@ fn every_field_of_a_person_is_read_and_written_through_mcp() {
     }
     let twice = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "born": "1972-01-01", "fields": { "born": "1973-01-01" } }));
     assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
+    let signed_twice = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "signature": "", "fields": { "signature": signature.to_base64() } }));
+    assert!(signed_twice["isError"] == true && text(&signed_twice).contains("given twice"), "{signed_twice}");
     assert_eq!(std::fs::read(&path).unwrap(), kept_now, "nothing written");
     // The switches are in no tool's schema: only read.
     let tools = super::ask(&mut server, "tools/list", json!({}));

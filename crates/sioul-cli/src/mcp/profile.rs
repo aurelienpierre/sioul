@@ -157,10 +157,13 @@ pub(super) fn person_record(consent: &Consent, store: &Persons, person: &Person)
     let (of, kept_of): (Vec<String>, Vec<String>) = person.of.iter().cloned().partition(|id| store.get(id).is_some_and(|p| p.agents));
     map.insert("cards".into(), json!(cards));
     map.insert("of".into(), json!(of));
-    let map = match super::mask::json(Value::Object(map)) {
+    let mut map = match super::mask::json(Value::Object(map)) {
         Value::Object(map) => map,
         _ => Map::new(),
     };
+    // A picture, not a text: given whole, as `with_signature` gives it, never through the
+    // mask, which could take a run of its base64 for a number and break it.
+    map.insert("signature".into(), json!(person.signature));
     (map, Kept { cards: kept_cards, of: kept_of })
 }
 
@@ -198,6 +201,12 @@ fn patched(store: &mut Persons, consent: &Consent, id: &str, patch: &Map<String,
     };
     let mut next: Person = read("fields", &merged)?;
     next.id = fresh.id.clone();
+    // The signature (format 4), as `update_profile`'s own `signature` takes it: a PNG
+    // made transparent and cropped as the window makes it, "" or null taking it out;
+    // what is no picture refused, never kept as given.
+    if let Some(given) = patch.get("signature") {
+        next.signature = signature_given(given)?;
+    }
     next.other = fresh.other.clone();
     for (key, value) in [("name", &mut next.name), ("full_name", &mut next.full_name), ("usual_name", &mut next.usual_name)] {
         if patch.contains_key(key) {
@@ -306,7 +315,21 @@ fn renamed_papers(s: &Session, before: &Persons, id: &str, new: &str) -> Option<
 }
 
 /// The fields of a person `update_profile` also takes as an argument of its own.
-const NAMED: &[&str] = &["full_name", "usual_name", "name", "born", "phones", "emails", "places"];
+const NAMED: &[&str] = &["full_name", "usual_name", "name", "born", "phones", "emails", "places", "signature"];
+
+/// A signature given by an agent, as the person's record keeps it: a PNG in
+/// base64 or a data URL, read, made transparent where it is opaque (a scan)
+/// and cropped as the window makes it; "" or null takes it out. The same
+/// for `update_profile`'s own `signature` and for `fields`, so that no way
+/// in keeps what is no picture.
+fn signature_given(given: &Value) -> Result<String, String> {
+    match given {
+        Value::Null => Ok(String::new()),
+        Value::String(text) if text.trim().is_empty() => Ok(String::new()),
+        Value::String(text) => Ok(sioul_core::signature::Signature::from_data_url(text).map_err(|e| format!("“signature”: {e}"))?.to_base64()),
+        _ => Err("“signature” is a PNG picture in base64, or \"\" to take it out.".into()),
+    }
+}
 
 /// A person's address or id; `sioul:person/me` the person.
 fn person_id(given: &str) -> String {
@@ -433,9 +456,7 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     // A signature: a PNG in base64 (or a data URL), made transparent and cropped as the window makes it; "" takes it out.
     let signature: Option<String> = match args.raw("signature") {
         None => None,
-        Some(Value::String(text)) if text.trim().is_empty() => Some(String::new()),
-        Some(Value::String(text)) => Some(sioul_core::signature::Signature::from_data_url(text).map_err(|e| format!("“signature”: {e}"))?.to_base64()),
-        Some(_) => return Err("“signature” is a PNG picture in base64, or \"\" to take it out.".into()),
+        Some(given) => Some(signature_given(given)?),
     };
     if id != ME && names.2.as_deref().is_some_and(|n| n.trim().is_empty()) {
         return Err("A person of the household keeps a name.".into());
