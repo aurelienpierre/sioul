@@ -4634,6 +4634,8 @@ pub(crate) struct Shared {
     /// object was made (`WindowShared`, `lastview::read_early`): its
     /// receiving end, taken once by `start` (`lastview::show_at_start`).
     pub(crate) last_view_early: Mutex<Option<std::sync::mpsc::Receiver<Option<crate::lastview::Shown>>>>,
+    /// The start's views' jobs started (`start_jobs`): at `start`, or with the first frame.
+    pub(crate) jobs_started: AtomicBool,
     /// The Porch's triages kept for the next start (`porchcopy`): read back
     /// once, a making since the last write, and the write waiting `porchcopy::GATHER`.
     pub(crate) triages_restored: AtomicBool,
@@ -5542,6 +5544,23 @@ fn views_line(world: std::time::Duration, gather: std::time::Duration, gathered:
         porch.as_millis(),
         budgets.as_millis()
     )
+}
+
+/// How long the views' jobs wait for the first frame at most (`start`), the
+/// last view shown on a phone: a window that draws nothing yet (put away at
+/// once) never holds them longer.
+const JOBS_AFTER_FRAME_AT_MOST: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// The start's views' jobs (the Porch and the budgets, the contacts and the
+/// agenda, the tasks), started once: at `start`, or with the first frame
+/// when the last view shows meanwhile (`JOBS_AFTER_FRAME_AT_MOST` at most).
+pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
+    if shared.jobs_started.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    show(qt, shared);
+    pim::show_pim(qt, shared);
+    work::show_work(qt, shared);
 }
 
 /// Computes the views on a thread and shows them, unless newer ones came first.
@@ -6810,10 +6829,18 @@ impl qobject::Sioul {
         // The Porch, its overlaps and the tasks' lists as this device last showed them, with the
         // first frame, until the fresh ones below replace them in place (lastview.rs).
         let early = shared.last_view_early.lock().ok().and_then(|mut early| early.take());
-        crate::lastview::show_at_start(self.as_mut(), &qt, early);
-        show(&qt, &shared);
-        pim::show_pim(&qt, &shared);
-        work::show_work(&qt, &shared);
+        // On a phone, the last view shown, the views' jobs begin with the first frame (`start_jobs`):
+        // started now, they took the phone's few cores from the window drawing it (15 December 2026: a
+        // first frame at 1,551 ms against 983 ms while the kept reading's copy was read beside it).
+        if crate::lastview::show_at_start(self.as_mut(), &qt, early) && cfg!(target_os = "android") {
+            let (later, held) = (qt.clone(), Arc::clone(&shared));
+            crate::spawn_named("backend", move || {
+                std::thread::sleep(JOBS_AFTER_FRAME_AT_MOST);
+                start_jobs(&later, &held);
+            });
+        } else {
+            start_jobs(&qt, &shared);
+        }
         // The tasks' changes the last run closed or was stopped before writing: sent now.
         crate::taskwrites::resume(&qt, &shared);
         start_watchers(&qt, &shared);
@@ -8960,6 +8987,8 @@ impl qobject::Sioul {
         crate::timing("the first frame drawn");
         // On every system, timed or not (docs/building.md, "Timing lines").
         eprintln!("sioul-perf: the first frame drawn {} ms after the start", crate::since_start().as_millis());
+        // The views' jobs held for it (`start`), now.
+        start_jobs(&self.qt_thread(), &self.shared());
     }
 
     fn mark(&self, what: &QString) {

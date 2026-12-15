@@ -223,12 +223,15 @@ pub(crate) fn read_early() -> std::sync::mpsc::Receiver<Option<Shown>> {
 /// yet, said as filled from the last view (`perf`). Before the first frame
 /// when the early read is done within `EARLY_WAIT` (it began as QML made
 /// the window's object); else as soon as it ends. Any view still from the last view
-/// `STALE_AT_MOST` later is taken away.
-pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, qt: &QtThread, early: Option<std::sync::mpsc::Receiver<Option<Shown>>>) {
-    let Some(taken) = early else { return };
-    match taken.recv_timeout(EARLY_WAIT) {
-        Ok(Some(shown)) => apply(sioul, shown),
-        Ok(None) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+/// `STALE_AT_MOST` later is taken away. Whether the views were set now, before the first frame.
+pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, qt: &QtThread, early: Option<std::sync::mpsc::Receiver<Option<Shown>>>) -> bool {
+    let Some(taken) = early else { return false };
+    let set_now = match taken.recv_timeout(EARLY_WAIT) {
+        Ok(Some(shown)) => {
+            apply(sioul, shown);
+            true
+        }
+        Ok(None) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return false,
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
             let qt = qt.clone();
             crate::spawn_named("lastview", move || {
@@ -236,8 +239,9 @@ pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::S
                     let _ = qt.queue(move |sioul| apply(sioul, shown));
                 }
             });
+            false
         }
-    }
+    };
     let qt = qt.clone();
     crate::spawn_named("lastview", move || {
         std::thread::sleep(STALE_AT_MOST);
@@ -258,6 +262,7 @@ pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::S
             }
         });
     });
+    set_now
 }
 
 /// The last view's views set on the window, each only where it has none yet
