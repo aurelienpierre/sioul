@@ -7,7 +7,7 @@
 //! `add_time`), each check read from what agents read (`get_task`,
 //! `list_tasks`' list). The core's runner
 //! (`crates/sioul-core/tests/life.rs`) plays the same files through the
-//! window's functions.
+//! window's functions. A checklist's item is ticked by `check_item`.
 //!
 //! The tools read the clock (`zone::now`): here it is the scenario's, given
 //! to this test's thread (`zone::clock_here`), each moment's day and time
@@ -100,7 +100,7 @@ fn left_out(s: &Scenario) -> Option<String> {
 /// (`list_tasks`); None for a check agents cannot read.
 fn reads(expect: &Expect) -> Option<&'static str> {
     match expect {
-        Expect::Status(_) | Expect::Due(_) | Expect::Starts(_) | Expect::NoDate | Expect::ShownAsDone(_) => Some("task"),
+        Expect::Status(_) | Expect::Due(_) | Expect::Starts(_) | Expect::NoDate | Expect::ShownAsDone(_) | Expect::Ticked(..) => Some("task"),
         Expect::Free | Expect::Waiting | Expect::WaitingFor(_) | Expect::Spent(_) | Expect::Left(_) => Some("list"),
         _ => None,
     }
@@ -183,6 +183,7 @@ fn act(server: &mut super::Server, act: &Act, uid: &dyn Fn(&str) -> String, now:
             let began = now.checked_sub(jiff::Span::new().minutes(i64::from(*minutes))).map_err(|e| e.to_string())?;
             tool(server, "add_time", json!({ "fields": { "task": uid(name.as_str()), "minutes": minutes }, "at": began.strftime("%Y-%m-%dT%H:%M").to_string() })).map(|_| ())
         }
+        Act::Ticked(name, item) => tool(server, "check_item", json!({ "of": uid(name.as_str()), "item": item, "state": "done" })).map(|_| ()),
         Act::Stopped(_) | Act::NotToday(_) | Act::Undo => Err(format!("no tool does “{}”", act.said())),
     }
 }
@@ -236,6 +237,12 @@ impl Seen {
                     Expect::NoDate if !field("start").is_empty() || !field("due").is_empty() => return Err(format!("get_task says it starts “{}” and is asked by “{}”", field("start"), field("due"))),
                     Expect::ShownAsDone(wanted) if field("done_on").is_empty() == *wanted => {
                         return Err(if *wanted { "get_task says no day it was done (done_on)".into() } else { format!("get_task says it was done on {}", field("done_on")) });
+                    }
+                    Expect::Ticked(item, wanted) => {
+                        let ticked = task["checklist"].as_array().into_iter().flatten().any(|i| i["text"] == item.as_str() && i["state"] == "done");
+                        if ticked != *wanted {
+                            return Err(format!("get_task says “{item}” is {}", if ticked { "ticked" } else { "not ticked" }));
+                        }
                     }
                     _ => {}
                 }

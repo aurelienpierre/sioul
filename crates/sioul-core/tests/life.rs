@@ -46,7 +46,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
 use scenario::{Act, Check, Expect, Scenario, Subject};
-use sioul_core::config;
+use sioul_core::{checklist, config};
 use sioul_core::plan::{self, Column, Plan};
 use sioul_core::tasks::{self, Status, Task};
 use sioul_core::today::Today;
@@ -232,6 +232,16 @@ impl Life<'_> {
                 let mut today = Today::load(&self.today, now.date());
                 today.aside.insert(uid(name));
                 today.save(&self.today)?;
+            }
+            Act::Ticked(name, item) => {
+                // As the window's tick (`work.rs`): the item found, its mark set, the task written again (`tasks::apply`).
+                let text = self.text(name)?.clone();
+                let task = tasks::task_of_text(&text, &self.zone).ok_or_else(|| format!("the file of “{name}” no longer reads as a task"))?;
+                let found = checklist::find(&task.notes, item).map_err(|_| format!("no item “{item}” in the checklist of “{name}”"))?;
+                let mut edit = tasks::TaskEdit::of(&task);
+                edit.notes = checklist::ticked(&task.notes, found.line, checklist::Mark::Done).map_err(|_| format!("the checklist of “{name}” changed under the tick"))?;
+                let written = tasks::apply(&text, &edit, &self.zone, now)?;
+                self.texts.insert(name.clone(), written);
             }
             Act::Noted(name, minutes) => {
                 let session = timelog::Session { task: uid(name), start: stamp - i64::from(*minutes) * 60, minutes: *minutes, kind: Some(timelog::Kind::Typed), ..timelog::Session::default() };
@@ -473,6 +483,12 @@ impl Seen {
                 let shown = self.shown_done.contains(uid);
                 if shown != *wanted {
                     return fail(if shown { "Now lists it among this week's done".into() } else { "Now does not list it among this week's done".into() });
+                }
+            }
+            Expect::Ticked(item, wanted) => {
+                let ticked = checklist::items(&task.notes).iter().any(|i| &i.text == item && i.mark == checklist::Mark::Done);
+                if ticked != *wanted {
+                    return fail(if ticked { format!("“{item}” is ticked") } else { format!("“{item}” is not ticked") });
                 }
             }
             Expect::Spent(minutes) => {

@@ -24,6 +24,8 @@ pub fn texts(s: &Scenario, uid: &dyn Fn(&str) -> String, zone: &TimeZone, now: &
     for t in &s.tasks {
         let edit = TaskEdit {
             title: t.title.clone(),
+            // Its checklist, nothing ticked, as the window writes one (`checklist`).
+            notes: t.checklist.iter().map(|item| format!("- [ ] {item}")).collect::<Vec<_>>().join("\n"),
             start: t.start.clone(),
             due: t.due.clone(),
             estimate: t.minutes,

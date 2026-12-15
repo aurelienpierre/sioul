@@ -3587,6 +3587,7 @@ def write_scenario(p: Profile, wanted: str) -> list[str]:
         text = task(c, uid(spec.name), spec.title, status="COMPLETED" if spec.done else "NEEDS-ACTION",
                     start=start if isinstance(start, date) and not isinstance(start, datetime) else None,
                     due=due if isinstance(due, date) and not isinstance(due, datetime) else None,
+                    notes="\n".join(f"- [ ] {item}" for item in spec.checklist),
                     estimate=spec.minutes, categories=spec.tags, project=spec.project or None, parent=uid(spec.parent) if spec.parent else None,
                     waits=[uid(w.name) for w in spec.waits if w.delay[0] == 0], created=c.now,
                     completed=(datetime.combine(spec.done.date(), spec.done.time(), tzinfo=c.zone) + shift) if spec.done else None)
@@ -3624,7 +3625,7 @@ def write_scenario(p: Profile, wanted: str) -> list[str]:
             "Then, moment by moment (the clock is this computer's: act at these times, or in their order):"]
     for m in s.moments:
         when = (m.at + shift).strftime("%a %d %b %H:%M")
-        act = {"": "nothing to do", "noted": f"note {m.minutes} min on {m.name}", "undo": "Undo"}.get(m.act, f"{m.act} {m.name}")
+        act = {"": "nothing to do", "noted": f"note {m.minutes} min on {m.name}", "ticked": f"tick “{m.item}” on {m.name}", "undo": "Undo"}.get(m.act, f"{m.act} {m.name}")
         said.append(f"  {when}: {act}")
         # The checks' days moved too.
         said += [f"      {check.subject}: " + re.sub(r"\d{4}-\d{2}-\d{2}", lambda d: (date.fromisoformat(d.group(0)) + shift).isoformat(), check.words)

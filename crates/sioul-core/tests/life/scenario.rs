@@ -73,6 +73,8 @@ pub struct TaskSpec {
     pub tags: Vec<String>,
     pub project: String,
     pub not_negotiable: bool,
+    /// Its checklist's items, in order, none ticked at the start.
+    pub checklist: Vec<String>,
 }
 
 /// What is done at a moment.
@@ -88,6 +90,8 @@ pub enum Act {
     Reopened(String),
     /// Minutes noted by hand on a task.
     Noted(String, u32),
+    /// An item of a task's checklist ticked: the task, the item.
+    Ticked(String, String),
     Undo,
 }
 
@@ -95,7 +99,7 @@ impl Act {
     /// The task it acts on, when it names one.
     pub fn task(&self) -> Option<&str> {
         match self {
-            Act::Done(n) | Act::Started(n) | Act::Stopped(n) | Act::GivenUp(n) | Act::NotToday(n) | Act::Reopened(n) | Act::Noted(n, _) => Some(n.as_str()),
+            Act::Done(n) | Act::Started(n) | Act::Stopped(n) | Act::GivenUp(n) | Act::NotToday(n) | Act::Reopened(n) | Act::Noted(n, _) | Act::Ticked(n, _) => Some(n.as_str()),
             Act::Nothing | Act::Undo => None,
         }
     }
@@ -111,6 +115,7 @@ impl Act {
             Act::NotToday(n) => format!("not today {n}"),
             Act::Reopened(n) => format!("reopened {n}"),
             Act::Noted(n, m) => format!("noted {m} min on {n}"),
+            Act::Ticked(n, item) => format!("ticked {item} on {n}"),
             Act::Undo => "undo".into(),
         }
     }
@@ -134,6 +139,8 @@ pub enum Expect {
     Starts(String),
     NoDate,
     ShownAsDone(bool),
+    /// An item of its checklist ticked (true) or not.
+    Ticked(String, bool),
     Spent(u32),
     Left(u32),
     Offered(bool),
@@ -430,6 +437,11 @@ fn parse(path: &Path, text: &str) -> Result<Scenario, Unread> {
             {
                 return Err(unread(number, format!("“{name}” is no task here")));
             }
+            if let Act::Ticked(name, item) = &act
+                && !tasks.iter().any(|t| &t.name == name && t.checklist.contains(item))
+            {
+                return Err(unread(number, format!("“{item}” is not in the checklist of “{name}”")));
+            }
             clock = Some(at);
             moments.push(Moment { line: number, at, act, said: stripped.to_string(), checks: Vec::new() });
             continue;
@@ -489,7 +501,8 @@ fn task_line(task: &mut TaskSpec, text: &str, number: usize) -> Result<(), Unrea
         "done" => task.done = Some(moment_of(&value, number)?),
         "tags" => task.tags = value.split(',').map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect(),
         "project" => task.project = value,
-        _ => return Err(unread(number, format!("“{key}” is not a word of a task (repeat, until, start, due, length, waits for, step of, done, tags, project, not negotiable)"))),
+        "checklist" => task.checklist = value.split(',').map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect(),
+        _ => return Err(unread(number, format!("“{key}” is not a word of a task (repeat, until, start, due, length, waits for, step of, done, tags, project, checklist, not negotiable)"))),
     }
     Ok(())
 }
@@ -531,6 +544,14 @@ fn act_of(text: &str, number: usize) -> Result<Act, Unread> {
         }
         return Ok(Act::Noted(name.trim().to_string(), length_of(length, number)?));
     }
+    if let Some(rest) = text.strip_prefix("ticked ")
+        && let Some((item, name)) = rest.rsplit_once(" on ")
+    {
+        if !is_name(name.trim()) {
+            return Err(unread(number, format!("“{}” is not a task's name", name.trim())));
+        }
+        return Ok(Act::Ticked(name.trim().to_string(), item.trim().to_string()));
+    }
     let acts: [(&str, fn(String) -> Act); 6] = [("done ", Act::Done), ("started ", Act::Started), ("stopped ", Act::Stopped), ("given up ", Act::GivenUp), ("not today ", Act::NotToday), ("reopened ", Act::Reopened)];
     for (words, act) in acts {
         if let Some(name) = text.strip_prefix(words) {
@@ -541,7 +562,7 @@ fn act_of(text: &str, number: usize) -> Result<Act, Unread> {
             return Ok(act(name.to_string()));
         }
     }
-    Err(unread(number, format!("“{text}” is not an act: done, started, stopped, given up, not today, reopened NAME; noted 20 min on NAME; undo")))
+    Err(unread(number, format!("“{text}” is not an act: done, started, stopped, given up, not today, reopened NAME; noted 20 min on NAME; ticked ITEM on NAME; undo")))
 }
 
 fn check_line(tasks: &[TaskSpec], text: &str, number: usize) -> Result<Check, Unread> {
@@ -608,6 +629,12 @@ fn check_line(tasks: &[TaskSpec], text: &str, number: usize) -> Result<Check, Un
                 Expect::Spent(length_of(length, number)?)
             } else if let Some(length) = words.strip_prefix("left ") {
                 Expect::Left(length_of(length, number)?)
+            } else if let Some(item) = words.strip_prefix("not ticked ").or_else(|| words.strip_prefix("ticked ")) {
+                let item = item.trim().to_string();
+                if !tasks.iter().any(|t| t.name == name && t.checklist.contains(&item)) {
+                    return Err(unread(number, format!("“{item}” is not in the checklist of “{name}”")));
+                }
+                Expect::Ticked(item, !words.starts_with("not "))
             } else if let Some(event) = words.strip_prefix("not raised ").and_then(event_of) {
                 Expect::NotRaised(event)
             } else if let Some(event) = words.strip_prefix("raised ").and_then(event_of) {

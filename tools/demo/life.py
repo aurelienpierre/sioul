@@ -22,7 +22,7 @@ The grammar, line by line (blank lines and lines starting with # are skipped):
   `mcp: no` (left out of the MCP run), `start: YYYY-MM-DD HH:MM` (needed);
 - a task: `task NAME: TITLE`, then indented `key: value` lines: repeat, until,
   start, due, length, waits for, step of, done, tags, project, and the bare
-  word `not negotiable`;
+  word `not negotiable`; `checklist: Towel, Goggles` gives it a checklist;
 - a moment: `YYYY-MM-DD HH:MM ACT`, `HH:MM ACT` (the same day) or
   `next day [HH:MM] [ACT]`; the act may be left out (only the clock moves);
 - under a moment, indented checks: `NAME: CHECK` or `project ID: CHECK`.
@@ -37,7 +37,7 @@ from pathlib import Path
 FOLDER = Path(__file__).resolve().parents[2] / "tests" / "life"
 
 HEADER_KEYS = ("scenario", "bug", "zone", "room", "mcp", "start")
-TASK_KEYS = ("repeat", "until", "start", "due", "length", "waits for", "step of", "done", "tags", "project")
+TASK_KEYS = ("repeat", "until", "start", "due", "length", "waits for", "step of", "done", "tags", "project", "checklist")
 ACTS = ("done", "started", "stopped", "given up", "not today", "reopened")
 EVENTS = ("done", "put off", "set aside", "due", "last step done")
 NAME = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -76,6 +76,7 @@ class TaskSpec:
     tags: list = field(default_factory=list)
     project: str = ""
     not_negotiable: bool = False
+    checklist: list = field(default_factory=list)
 
 
 @dataclass
@@ -89,9 +90,10 @@ class Check:
 class Moment:
     line: int
     at: datetime
-    act: str                  # "", "done", "noted", "undo"…
+    act: str                  # "", "done", "noted", "ticked", "undo"…
     name: str = ""
     minutes: int = 0
+    item: str = ""            # the checklist's item, for "ticked"
     checks: list = field(default_factory=list)
 
 
@@ -245,6 +247,8 @@ def read(path: Path) -> Scenario:
             moment = Moment(number, clock, *act)
             if moment.name and moment.name not in s.tasks:
                 raise Unread(number, f"“{moment.name}” is no task here")
+            if moment.act == "ticked" and moment.item not in s.tasks[moment.name].checklist:
+                raise Unread(number, f"“{moment.item}” is not in the checklist of “{moment.name}”")
             s.moments.append(moment)
             continue
         if phase != "header":
@@ -304,6 +308,8 @@ def task_line(s: Scenario, task: TaskSpec, text: str, number: int):
         task.tags = [t.strip() for t in value.split(",") if t.strip()]
     elif key == "project":
         task.project = value
+    elif key == "checklist":
+        task.checklist = [i.strip() for i in value.split(",") if i.strip()]
     else:
         raise Unread(number, f"“{key}” is not a word of a task ({', '.join(TASK_KEYS)}, not negotiable)")
 
@@ -342,13 +348,16 @@ def act_of(text: str, number: int) -> tuple:
     m = re.fullmatch(r"noted (.+) on ([A-Za-z0-9_-]+)", text)
     if m:
         return ("noted", m.group(2), length_of(m.group(1), number))
+    m = re.fullmatch(r"ticked (.+) on ([A-Za-z0-9_-]+)", text)
+    if m:
+        return ("ticked", m.group(2), 0, m.group(1).strip())
     for act in ACTS:
         if text.startswith(act + " "):
             name = text[len(act) + 1:].strip()
             if not NAME.match(name):
                 raise Unread(number, f"“{name}” is not a task's name")
             return (act, name, 0)
-    raise Unread(number, f"“{text}” is not an act: {', '.join(a + ' NAME' for a in ACTS)}, noted 20 min on NAME, undo")
+    raise Unread(number, f"“{text}” is not an act: {', '.join(a + ' NAME' for a in ACTS)}, noted 20 min on NAME, ticked ITEM on NAME, undo")
 
 
 def check_line(s: Scenario, subject: str, words: str, number: int):
@@ -383,6 +392,11 @@ def check_line(s: Scenario, subject: str, words: str, number: int):
     for prefix in ("spent ", "left "):
         if words.startswith(prefix):
             length_of(words[len(prefix):], number)
+            return
+    for prefix in ("not ticked ", "ticked "):
+        if words.startswith(prefix):
+            if words[len(prefix):] not in s.tasks[subject].checklist:
+                raise Unread(number, f"“{words[len(prefix):]}” is not in the checklist of “{subject}”")
             return
     for prefix in ("raised ", "not raised "):
         if words.startswith(prefix) and (words[len(prefix):] in EVENTS or re.fullmatch(r"[a-z]+(-[a-z]+)+", words[len(prefix):])):
