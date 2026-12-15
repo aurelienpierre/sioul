@@ -738,12 +738,22 @@ impl Logs {
         let found = calls::device_files(&root.join(LOG));
         let mut changed = self.files.len() != found.len() || self.files.keys().zip(&found).any(|(kept, (device, _))| kept != device);
         self.files.retain(|device, _| found.iter().any(|(d, _)| d == device));
+        self.prints.retain(|(device, _), _| found.iter().any(|(d, _)| d == device));
         for (device, path) in found {
             let entry = self.files.entry(device.clone()).or_insert_with(|| (path.clone(), LogRead::default()));
+            let mut again = false;
             if entry.0 != path {
                 *entry = (path.clone(), LogRead::default());
+                again = true;
             }
-            changed |= grow(&path, &device, &mut entry.1, sealer);
+            let (grew, whole) = grow(&path, &device, &mut entry.1, sealer);
+            changed |= grew;
+            // Read again whole (another file under its name, cut short, gone): its rows' fingerprints
+            // are made again, never the old file's kept for a row of the same name. A fingerprint is a
+            // text's address (`Text::address`): a stale one would name another text.
+            if again || whole {
+                self.prints.retain(|(d, _), _| *d != device);
+            }
         }
         changed
     }
@@ -778,16 +788,17 @@ impl Logs {
 }
 
 /// A log read on from where it was read (`LogRead`), or again whole when it
-/// is not that file grown; only whole lines. Whether its lines changed.
-fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> bool {
+/// is not that file grown; only whole lines. Whether its lines changed, and
+/// whether what was read before was let go (read again whole, or gone).
+fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> (bool, bool) {
     let Ok(meta) = crate::files::metadata(path) else {
         let had = !read.lines.is_empty();
         *read = LogRead::default();
-        return had;
+        return (had, true);
     };
     let seen = Stamp::of(&meta);
     if seen == read.seen {
-        return false;
+        return (false, false);
     }
     // The bytes before the place it was read to, as they were, and what
     // follows: the same file, grown. Only those bytes are read (a sealed
@@ -804,13 +815,13 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> b
         *read = LogRead::default();
         match crate::files::read_range(path, 0, seen.len) {
             Ok(bytes) => bytes,
-            Err(_) => return changed,
+            Err(_) => return (changed, true),
         }
     };
     // Whole lines only: one being written is read at the next look.
     let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else {
         read.seen = Stamp::partial(read.upto);
-        return changed;
+        return (changed, !same);
     };
     let whole = &bytes[..=end];
     let lines: Vec<Text> = read_lines(&String::from_utf8_lossy(whole), sealer);
@@ -827,7 +838,7 @@ fn grow(path: &Path, device: &str, read: &mut LogRead, sealer: &dyn Sealer) -> b
     read.upto += whole.len() as u64;
     // A line still being written: the next look reads on.
     read.seen = if read.upto == seen.len { seen } else { Stamp::partial(read.upto) };
-    changed
+    (changed, !same)
 }
 
 /// Every device's requests under `root`, each with its device: its sealed
@@ -3270,6 +3281,15 @@ mod tests {
             same(&mut logs);
             assert!(logs.texts().iter().any(|t| t.body == "Kourt."));
         }
+        // Another file under its name on every system (its size another), a row of the same name with
+        // other words: its fingerprint, the text's address, made again from them, never the old file's
+        // (CI run 49358681736: the old words' address was kept for the new text).
+        std::fs::remove_file(&a).unwrap();
+        append(&a, &[text(20, "Courte.")], &seal, None).unwrap();
+        assert!(logs.refresh(&dir, &seal));
+        same(&mut logs);
+        let fresh = one_each(read_logs(&dir, &seal), fr()).into_iter().find(|t| t.body == "Courte.").unwrap();
+        assert_eq!(logs.one_each(fr()).into_iter().find(|t| t.body == "Courte.").map(|t| t.address()), Some(fresh.address()));
         // A phone's file gone: its texts too.
         std::fs::remove_file(&b).unwrap();
         assert!(logs.refresh(&dir, &seal));
