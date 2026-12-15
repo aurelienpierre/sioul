@@ -442,7 +442,7 @@ mod tests {
     /// background 15 min while the shoes are in hand 12 min, then back.
     /// Each task its own minutes; the background's apart, never a session.
     #[test]
-    fn her_morning_each_task_its_own_minutes() {
+    fn a_morning_each_task_its_own_minutes() {
         let dir = scratch("morning");
         let stopped = dir.join("stopped.toml");
         timelog::start_in(&dir, &stopped, &Running { task: "sioul".into(), start: AT, planned: 0, ..Running::default() }, AT).unwrap();
