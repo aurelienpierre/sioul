@@ -144,11 +144,15 @@ fn post(window: Option<(&QtThread, &Arc<Shared>)>) -> Option<Note> {
     note
 }
 
-/// The title of the task `uid`: from the tasks the window read last; without
-/// them (a phone's button, the window not running), from the task lists
-/// themselves, once per task.
+/// The title of the task `uid`: from the tasks the window read last
+/// (`work::loaded_known`: the plan's, else the cache, else the last read
+/// kept when an exchange emptied the cache), never read again here; without
+/// any (a phone's button, the window not running), from the task lists
+/// themselves, once per task. Until 15 December 2026 an emptied cache made
+/// this read every task from disk while `SHOWN` was held: the card after
+/// Start came late, and a press waited behind it.
 fn title_now(named: &mut (String, String), uid: &str, shared: Option<&Arc<Shared>>) -> String {
-    let read = shared.and_then(|s| s.loaded.lock().ok().and_then(|l| l.clone()));
+    let read = shared.and_then(|s| crate::work::loaded_known(s));
     let title = match read {
         Some(loaded) => title_of(uid, &loaded.tasks, &loaded.projects),
         None if named.0 == uid => return named.1.clone(),
@@ -388,5 +392,22 @@ mod tests {
         order.borrow_mut().clear();
         pressed_then_sent(|| { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
         assert_eq!(*order.borrow(), ["act", "post", "exchange", "post"], "a press that changed nothing still shows the card as it is");
+    }
+
+    /// Regression (review S1, 15 December 2026): the cache of what was read
+    /// emptied by an exchange, the title comes from the last read kept, never
+    /// from the task lists read again while the card waits.
+    #[test]
+    fn the_title_comes_from_the_last_read_when_the_cache_is_empty() {
+        let shared = Arc::new(Shared::default());
+        let mut loaded = sioul_core::links::Loaded::default();
+        loaded.tasks = vec![Task { uid: "t1".into(), title: "Write to the bank".into(), ..Task::default() }];
+        *shared.loaded_last.lock().unwrap() = Some(Arc::new(loaded));
+        assert!(shared.loaded.lock().unwrap().is_none(), "the cache emptied, as after an exchange");
+        let mut named = (String::new(), String::new());
+        assert_eq!(title_now(&mut named, "t1", Some(&shared)), "Write to the bank");
+        assert_eq!(named, ("t1".to_string(), "Write to the bank".to_string()));
+        // A task not in that read yet: no title here (the card says "Focus"), nothing read again.
+        assert_eq!(title_now(&mut named, "t2", Some(&shared)), "");
     }
 }
