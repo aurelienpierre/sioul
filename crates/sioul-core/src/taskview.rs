@@ -1535,9 +1535,12 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
     let total: u32 = steps.iter().fold(0u32, |sum, t| sum.saturating_add(t.estimate));
     let waits_for = cx.planned(&task.uid).map(|p| p.waits_for.iter().map(|u| (u.clone(), cx.title(u), gap_words(cx, wait_gap(cx, task, u)))).collect()).unwrap_or_default();
     let frees = cx.plan.items.values().filter(|p| p.waits_for.contains(&task.uid)).map(|p| (p.uid.clone(), cx.title(&p.uid))).collect();
+    // Its time spent as the card says it after its title: read from every session, before
+    // `sessions` below becomes the lines of the last eight.
+    let spent_said = spent_said(cx, task, &steps, sessions);
     let mut mine: Vec<&crate::timelog::Session> = sessions.iter().filter(|s| s.task == task.uid).collect();
     mine.sort_by_key(|s| std::cmp::Reverse(s.start));
-    let sessions = mine
+    let sessions: Vec<String> = mine
         .iter()
         .take(8)
         .map(|s| {
@@ -1545,7 +1548,6 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
             minutes_text(cx.tr, "task-session-time", s.minutes, Some(day))
         })
         .collect();
-    let spent_said = spent_said(cx, task, &steps, sessions);
     DetailView {
         spent_said,
         card: card(cx, task),

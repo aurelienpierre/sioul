@@ -1853,7 +1853,7 @@ mod tests {
         let without = plan(&full, today, &Settings::default(), &BTreeMap::new(), &none);
         let with = plan(&full, today, &Settings { later: ["form".to_string()].into(), ..Settings::default() }, &BTreeMap::new(), &none);
         assert_eq!(with.items["form"].start, without.items["form"].start, "the same day");
-        assert!(with.items["form"].start.is_some_and(|d| d <= "2026-10-06".parse().unwrap()), "never past its date asked");
+        assert!(with.items["form"].start.is_some_and(|d| d <= "2026-10-06".parse::<Date>().unwrap()), "never past its date asked");
         // Laid today: last of today.
         if let Some(day) = with.days.get(&today) {
             if day.iter().any(|(uid, _)| uid == "form") {
