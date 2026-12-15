@@ -86,9 +86,9 @@ A task of its own is made in its form, never in one line: a line would leave its
 - A date asked from outside is said as time left: "By 30 October: three weeks left". Once passed, "Date asked: 1 October". Never in red, never counted.
 - The plan always starts from today. A new day starts clean.
 
-**Not now** and **Not today** are honoured without argument. **Not now** puts the step back for later today: the day's other steps come first, its sibling steps too, and it is offered again once they are done or put off; it keeps the day the plan gives it, never past its date asked. On a task with steps, both act on its open steps. **Not today** puts it off until tomorrow, with the steps tied to it (those that wait for it, or that are part of the same task), so that the next step comes from something else. A task that is [not negotiable](#not-negotiable) has no **Not today**.
+**Not now** and **Not today** are honoured without argument. **Not now** puts the step back for later today: the day's other steps come first, its sibling steps too, and it is offered again once they are done or put off; it keeps the day the plan gives it, never past its date asked. On a task with steps, both act on its open steps. **Not today** puts it off until tomorrow, with the steps tied to it (those that wait for it, or that are part of the same task), so that the next step comes from something else. On a task that comes back every day, **Not today** skips this turn instead: the next one is tomorrow anyway ([A task that comes back](#a-task-that-comes-back)). A task that is [not negotiable](#not-negotiable) has no **Not today**.
 
-Nothing counts what you did not do: no streak, no score, no count of postponements. **Done this week**, folded under Now, shows what got done.
+Nothing counts what you did not do: no streak, no score, no count of postponements. **Done this week**, folded under Now, shows what got done, a turn of a task that comes back included.
 
 ## How is today? {#how-is-today}
 
@@ -443,6 +443,20 @@ Some things must be done before a time, however the day goes: before leaving hom
 - Once its hour has passed, the switch holds nothing more: the task, if it is not done, is an ordinary task again. Nothing marks it, nothing counts it.
 - A list on Google Tasks keeps no such mark, so the switch is greyed there.
 - An AI agent you connect reads and writes it as `non_negotiable`.
+
+### A task that comes back {#a-task-that-comes-back}
+
+Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again.
+
+- **On its day of the month.** A task asked for the 31st comes on the 28th in February, and on the 31st again in March: each turn is counted from the day the series began, never from the turn before. A task on 29 February comes on the 28th, and on the 29th again in a leap year. Change its dates or how it comes back, and the series starts again from the day you give.
+- **Not done on its day**, the same turn waits; turns never pile up, and nothing is late.
+- **Its list to tick and its steps open again** at each new turn: the bag packed last Monday starts with nothing ticked.
+- **The time spent is this turn's**: "8 min today", never the sum of every turn, and a daily task timed once is planned at its full length the next day.
+- **Not today**, on a task that comes back every day, skips this turn: the status line says so, with **Undo**, and it comes back tomorrow, its next turn. On a task that comes back less often, **Not today** puts it off until tomorrow, the turn waiting.
+- **What waits for it waits for one turn.** Hanging the laundry waits for this day's washing, never for tomorrow's: once the washing is done, the laundry is free the same day. With the washing every two days and the folding every day, on a day without washing the folding waits for nothing. A task done once that waits for one that comes back is free once a turn is done after it was made. A wait "a week after" counts from the turn done, and its reminder comes then.
+- **Given up for good**, a task holds what waits for it: that is no longer offered nor planned, until you give it up too or take the wait away.
+- **Not negotiable**: what a task that cannot wait waits for cannot wait either, that day.
+- An AI agent you connect reads its last turn (`turn`), how often it comes back (`every`) and how its next turn is counted (`rhythm`).
 
 ### Elsewhere in Sioul {#elsewhere-in-sioul}
 
