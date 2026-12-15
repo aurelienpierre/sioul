@@ -10245,21 +10245,24 @@ mod tests {
         let _ = p.sealed(false, DUE + 10);
         let _ = phone_turn(DUE + 20);
         assert!(pn.join("gone.md").exists());
-        // On the desk: one note taken out, one written.
+        // On the desk: one note taken out, one written. A note gone counts
+        // as taken out once gone ten minutes (`share::EMPTIED_WAIT`: a file
+        // being replaced is not a deletion), so the desk's next turn says it.
         std::fs::remove_file(dn.join("gone.md")).unwrap();
         put(&dn, "new.md", "# new\n");
         desk_turn(DUE + 100);
+        desk_turn(DUE + 800);
         let name = crate::blobs::name(&KEY, &crate::blobs::hash_file(&dn.join("new.md")).unwrap().0);
         // No time to write: the take-out goes first and is written, the new note waits.
         crate::share::THEIRS_BUDGET.with(|budget| budget.set(Duration::ZERO));
-        let left = phone_turn(DUE + 200);
+        let left = phone_turn(DUE + 900);
         crate::share::THEIRS_BUDGET.with(|budget| budget.set(crate::share::THEIRS_TIME));
         assert!(!pn.join("gone.md").exists() && !pn.join("new.md").exists(), "{left:?}");
         assert!(left.waits.get("time").is_some_and(|n| *n >= 1), "{left:?}");
         assert!(crate::blobs::Wanted::load(&p.phone.memory).blobs.contains_key(&name), "asked for, though left: {left:?}");
-        let came = p.sealed(false, DUE + 210);
+        let came = p.sealed(false, DUE + 910);
         assert_eq!(came.fetched, 1, "{came:?}");
-        let _ = phone_turn(DUE + 300);
+        let _ = phone_turn(DUE + 1000);
         assert_eq!(std::fs::read_to_string(pn.join("new.md")).unwrap_or_default(), "# new\n");
     }
 
@@ -10375,28 +10378,43 @@ mod tests {
             }
             None
         });
-        // Two looks: whatever the phone sent after the first one is listed by the second.
-        assert!(p.step(false, DUE, true).problem.is_none());
-        assert!(p.step(false, DUE + 30, true).problem.is_none());
+        // Looks a minute apart until one finds nothing changed: what the
+        // phone still had to send or take out there went with the first ones
+        // (each such change is a change of the folder, which the next look
+        // lists). Then it stays so.
+        let writes = |p: &Pair| p.fake.seen().into_iter().filter(|l| !l.starts_with("GET ") && !l.starts_with("PROPFIND ")).collect::<Vec<String>>();
+        let mut now = DUE;
+        let mut looked = p.step(false, now, true);
+        for _ in 0..6 {
+            if looked.unchanged {
+                break;
+            }
+            assert!(looked.problem.is_none(), "{looked:?}");
+            now += 60;
+            looked = p.step(false, now, true);
+        }
+        assert!(looked.problem.is_none() && looked.unchanged && looked.listed == 0, "within a few looks, one finds nothing changed: {looked:?}; what the phone wrote there: {:?}", writes(&p));
         p.fake.listings.lock().unwrap().clear();
-        let quiet = p.step(false, DUE + 60, true);
-        assert!(quiet.problem.is_none() && quiet.unchanged && quiet.listed == 0, "{quiet:?}");
+        now += 60;
+        let quiet = p.step(false, now, true);
+        assert!(quiet.problem.is_none() && quiet.unchanged && quiet.listed == 0, "{quiet:?}; {:?}", writes(&p));
         assert_eq!(root_lists(&p), 0, "not listed: {:?}", p.fake.listings.lock().unwrap());
         assert!(quiet.listed_bytes > 0 && quiet.listed_bytes < 4 << 10, "its own question alone: {quiet:?}");
         // Something new there: listed.
         put(&server, "stray.txt", "another program's file\n");
-        let changed = p.step(false, DUE + 120, true);
+        let listed_at = now + 60;
+        let changed = p.step(false, listed_at, true);
         assert!(changed.problem.is_none() && !changed.unchanged && changed.listed > 0, "{changed:?}");
         assert_eq!(root_lists(&p), 1);
-        let again = p.step(false, DUE + 180, true);
-        assert!(again.unchanged && root_lists(&p) == 1, "{again:?}");
+        let again = p.step(false, listed_at + 60, true);
+        assert!(again.unchanged && root_lists(&p) == 1, "{again:?}; {:?}", writes(&p));
         // An hour after its last whole look: listed whatever.
-        let hourly = p.step(false, DUE + 120 + ROOT_AGAIN, true);
+        let hourly = p.step(false, listed_at + ROOT_AGAIN, true);
         assert!(hourly.problem.is_none() && !hourly.unchanged && root_lists(&p) == 2, "{hourly:?}");
         // A server that gives no ETag: listed at each look.
         p.fake.no_folder_etags.store(true, std::sync::atomic::Ordering::Relaxed);
-        for (n, now) in [DUE + 130 + ROOT_AGAIN, DUE + 140 + ROOT_AGAIN].into_iter().enumerate() {
-            let blind = p.step(false, now, true);
+        for (n, at) in [listed_at + ROOT_AGAIN + 10, listed_at + ROOT_AGAIN + 20].into_iter().enumerate() {
+            let blind = p.step(false, at, true);
             assert!(blind.problem.is_none() && !blind.unchanged && root_lists(&p) == 3 + n, "{blind:?}");
         }
         let asked = asked.lock().unwrap();
