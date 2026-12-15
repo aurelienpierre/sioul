@@ -89,11 +89,13 @@ impl Item {
     }
 
     /// Its content as a rule reads it, as a short digest: the same on every
-    /// device for the same object, whatever the bytes of its file.
+    /// device for the same object, whatever the bytes of its file. Where a
+    /// task is in the time (`IN_TIME`) is left out: a task put in the
+    /// background or back in hand has its own events, never "changes".
     pub fn digest(&self) -> String {
         let mut hasher = Sha256::new();
         hasher.update(self.title.as_bytes());
-        for (key, values) in &self.fields {
+        for (key, values) in self.fields.iter().filter(|(key, _)| !IN_TIME.contains(*key)) {
             hasher.update([0]);
             hasher.update(key.as_bytes());
             for v in values {
@@ -101,13 +103,54 @@ impl Item {
                 hasher.update(v.as_bytes());
             }
         }
-        for (key, value) in &self.memo {
+        for (key, value) in self.memo.iter().filter(|(key, _)| !IN_TIME.contains(*key)) {
             hasher.update([2]);
             hasher.update(key.as_bytes());
             hasher.update([3]);
             hasher.update(value.as_bytes());
         }
         hasher.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect()
+    }
+}
+
+/// What an item says of where a task is in the time (`in_background`), kept
+/// out of its digest: the field "in the background", and the memos of when
+/// it went there, when it comes back, when it last asked for you and in which
+/// words, how long it was given, and when it last came back in hand.
+pub const IN_TIME: &[&str] = &["in-background", "background", "back-at", "asked", "asks", "away", "back"];
+
+/// The tasks in the background (`sioul_core::background`, TODO 15p) marked
+/// among `items`: the field "in-background", and the memos its three events
+/// read (`task_happened`): "background" (when it went there), "back-at" (its
+/// return time: a moment a pass must not miss, `Memory::next_moment`),
+/// "asked" (when it last asked for you, by `now`), "asks" (someone's words,
+/// when they asked last), "away" (the minutes it was given); and "back", the
+/// start of its last stretch that ended back in hand. The background is the
+/// task's own place in the time, read here as a letter's task is.
+pub fn in_background(items: &mut [Item], background: &crate::background::Background, now: i64) {
+    let mut back: BTreeMap<&str, i64> = BTreeMap::new();
+    for stretch in background.stretches.values().filter(|s| s.ended == "hand") {
+        let latest = back.entry(stretch.task.as_str()).or_insert(stretch.start);
+        *latest = (*latest).max(stretch.start);
+    }
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let uid = crate::links::id_of(&item.address);
+        if let Some(at) = back.get(uid.as_str()) {
+            item.memo.insert("back", at.to_string());
+        }
+        let Some(held) = background.held.get(&uid) else { continue };
+        item.fields.insert("in-background", vec!["yes".to_string()]);
+        item.memo.insert("background", held.since.to_string());
+        if let Some(at) = held.back_at {
+            item.memo.insert("back-at", at.to_string());
+            item.memo.insert("away", ((at - held.since).max(0) / 60).to_string());
+        }
+        if let Some(asked) = held.asked(now) {
+            item.memo.insert("asked", asked.to_string());
+            if held.asked_by_someone(now) && !held.asks.is_empty() {
+                item.memo.insert("asks", held.asks.clone());
+            }
+        }
     }
 }
 
@@ -259,6 +302,7 @@ pub fn tasks_here() -> Vec<Item> {
     let tasks: Vec<Task> = tasks.into_iter().filter(|t| !health.contains(&t.uid)).collect();
     let mut items = steps_counted(&tasks);
     made_for_letters(&mut items, &super::filed::letters_tasks());
+    in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
     items
 }
 
@@ -548,6 +592,18 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     if item.cancelled && memo_of(before, "status").is_some_and(|s| s != "Cancelled") {
         out.push(Happening::of("is-set-aside", moment.now, moment_object(&item.address, "is-set-aside", &item.digest())));
     }
+    // In the background (TODO 15p): put there, asking for you (its return time come, or someone's
+    // words), back in hand; each moment an object of its own, named from when it was, alike on every
+    // device. A task first seen here is in the background already: no "goes", no "back".
+    if let Some(since) = item.memo.get("background").map(String::as_str).filter(|since| before.is_some() && memo_of(before, "background") != Some(*since)) {
+        out.push(Happening::of("goes-in-background", moment.now, moment_object(&item.address, "goes-in-background", since)));
+    }
+    if let Some(asked) = item.memo.get("asked").map(String::as_str).filter(|asked| memo_of(before, "asked") != Some(*asked)) {
+        out.push(Happening::of("asks-for-you", asked.parse().unwrap_or(moment.now), moment_object(&item.address, "asks-for-you", asked)));
+    }
+    if let Some(back) = item.memo.get("back").map(String::as_str).filter(|back| before.is_some() && memo_of(before, "back") != Some(*back)) {
+        out.push(Happening::of("back-in-hand", moment.now, moment_object(&item.address, "back-in-hand", back)));
+    }
     let open_steps = |m: Option<&str>| m.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
     if item.memo.get("steps").is_some_and(|n| n != "0") && open_steps(item.memo.get("steps-open").map(String::as_str)) == 0 && open_steps(memo_of(before, "steps-open")) > 0 {
         out.push(Happening::of("last-step-done", moment.now, moment_object(&item.address, "last-step-done", &item.digest())));
@@ -768,7 +824,8 @@ impl Memory {
             .values()
             .filter_map(|m| match m.kind.as_str() {
                 "event" => m.memo.get("start").and_then(|s| s.parse::<i64>().ok()).map(|s| s - SOON),
-                "task" => day(m, "due", 0),
+                // A task's date asked; in the background, its return time (TODO 15p).
+                "task" => [day(m, "due", 0), m.memo.get("back-at").and_then(|at| at.parse::<i64>().ok())].into_iter().flatten().filter(|at| *at > now).min(),
                 // A paper's renewal starts, the day after it ends; a letter's date asked is a week
                 // away; a contract's last notice day is two weeks away (`filed`).
                 "paper" => [day(m, "renew-from", 0), day(m, "until", 1)].into_iter().flatten().filter(|at| *at > now).min(),

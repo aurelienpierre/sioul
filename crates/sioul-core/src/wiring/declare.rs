@@ -28,8 +28,19 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs.
-pub const PHASE: u8 = 11;
+/// Sioul of phase 10 does not know and never runs. Phase 14 (15 December
+/// 2026, `BACKGROUND`): a task in the background, its three events and the
+/// preset that tells you when it asks for you.
+pub const PHASE: u8 = BACKGROUND;
+
+/// The phase of the tasks in the background (TODO 15p): a task goes in the
+/// background, asks for you (its return time came, or an agent or a program
+/// said so), comes back in hand; the field "in the background"; the preset
+/// `background-asks-told`. A Sioul of an earlier phase keeps such a rule and
+/// never runs it. Phases 12 and 13 belong to the branches that land before
+/// this one (pennylane, bindings-1); taken after them, so that this one
+/// number is the only line to change if the order differs.
+pub const BACKGROUND: u8 = 14;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -663,6 +674,10 @@ const TASK: TypeDecl = TypeDecl {
         event("is-set-aside", 3),
         event("last-step-done", 3),
         event("is-deleted", 3),
+        // In the background (TODO 15p): put there, asking for you, back in hand.
+        event("goes-in-background", BACKGROUND),
+        event("asks-for-you", BACKGROUND),
+        event("back-in-hand", BACKGROUND),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -684,6 +699,8 @@ const TASK: TypeDecl = TypeDecl {
         later("supplies", PRESENT, 3),
         // Made for a letter: a letter names it as its task (`letters::Letter::made_for`, `objects::tasks_here`).
         later("letter", PRESENT, 11),
+        // In the background now (`objects::in_background`).
+        later("in-background", PRESENT, BACKGROUND),
     ],
     actions: &[
         ActionDecl {
@@ -2029,6 +2046,10 @@ const PRESETS: &[PresetDecl] = &[
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
+    // A task in the background asks for you: its return time came, or an agent or a program said
+    // so (TODO 15p). Said once, when the moment allows it (do-not-disturb, a pause), with Go back
+    // to it, and Ten more minutes for a return time. Only while it is still in the background.
+    PresetDecl { conditions: &[("in-background", "exists", &[])], with: &[("level", "now")], ..preset("background-asks-told", "C.13", ("task", "asks-for-you"), ("none", "tell"), BACKGROUND) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
@@ -2139,7 +2160,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "background-asks-told"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.

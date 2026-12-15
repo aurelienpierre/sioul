@@ -51,6 +51,12 @@ pub const ASKS_LONGEST: usize = 140;
 /// "Encore 10 min": the minutes a call back gives again (`more_in`).
 pub const MORE_MINUTES: u32 = 10;
 
+/// The verbs of a notice's buttons that ask for you (`notice::Act::Verb`,
+/// the rules' preset `background-asks-told`), each followed by the task's
+/// UID: go back to it, and ten more minutes.
+pub const VERB_BACK: &str = "background-back:";
+pub const VERB_MORE: &str = "background-more:";
+
 /// One task in the background.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Held {
