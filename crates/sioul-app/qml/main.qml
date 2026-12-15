@@ -2645,6 +2645,22 @@ SioulWindow {
                         sioul.setTaskStatus(grabber.speedUid, "needs-action")
                 }),
                 () => {},
+                // How a page was left, kept (a tab, a zoom, a fold): in memory at once, written by
+                // the view's writer later, never on the window's thread (docs/store.md, "Threads").
+                () => grabber.timeAct("a view's word kept", () => {
+                    sioul.setViewText("speed-check", "one")
+                    sioul.setViewText("speed-check", "")
+                }),
+                () => grabber.timeAct("a view's number kept", () => {
+                    for (let i = 1; i <= 10; i++)
+                        sioul.setViewNumber("speed-check", i)
+                    sioul.setViewNumber("speed-check", 0)
+                }),
+                () => grabber.timeAct("a view's flag kept", () => {
+                    sioul.setViewFlag("speed-check", true)
+                    sioul.setViewFlag("speed-check", false)
+                }),
+                () => {},
                 () => grabber.speedEnd()
             ]
             // What the window's thread asked of what Sioul keeps during each act and
@@ -2656,7 +2672,8 @@ SioulWindow {
             // allowed it below. The allow-list holds what still does so until the branch that
             // moves it off the window's thread lands (the rule of 15 December 2026: every I/O on a
             // thread of its own), and only shrinks: each run says
-            // the entries no act needed, to be taken out.
+            // the entries no act needed, to be taken out. How a page was left (a word, a number, a
+            // flag kept) is allowed nothing: the view's writer writes it on a thread of its own.
             readonly property var windowAllowed: ({
                 "written": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],
                 "stat": ["Tasks, made", "Mailbox, made", "Agenda, made", "Notes, made", "Budgets, made", "Porch, again", "Tasks, again", "Mailbox, again", "Agenda, again", "Notes, again", "Budgets, again", "Porch, a third time", "Porch, a message opened", "Mailbox, a third time", "Mailbox, a message opened", "Tasks, a third time", "a task ticked", "the task unticked"],

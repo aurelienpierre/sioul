@@ -98,16 +98,29 @@ impl WorkState {
 
     /// The choices as you left them.
     pub(crate) fn load() -> WorkState {
-        crate::files::read_to_string(WorkState::path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+        WorkState::load_from(&WorkState::path())
     }
 
-    pub(crate) fn save(&self) {
-        let path = WorkState::path();
+    /// The choices kept in the file at `path` (none: the defaults).
+    pub(crate) fn load_from(path: &Path) -> WorkState {
+        crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    /// The choices written whole at `path`. The view's writer's thread alone
+    /// calls it (`viewstate::Writer`): a setter changes the choices in memory
+    /// and hands a copy to the writer, never writing on the window's thread
+    /// nor with `Shared::work` held.
+    pub(crate) fn save_to(&self, path: &Path) {
         if let Some(parent) = path.parent() {
             let _ = crate::files::create_dir_all(parent);
         }
-        if let Ok(text) = toml::to_string(self) {
-            let _ = crate::files::write(&path, text);
+        match toml::to_string(self) {
+            Ok(text) => {
+                if let Err(e) = crate::files::write(path, text) {
+                    eprintln!("sioul: how the pages were left could not be kept ({e}): kept at the next change");
+                }
+            }
+            Err(e) => eprintln!("sioul: how the pages were left could not be written as text ({e})"),
         }
     }
 }
@@ -1378,20 +1391,21 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
 
 /// The task page's choices: how the list is grouped, done tasks, a search, one project.
 pub(crate) fn set_view(qt: &QtThread, shared: &Arc<Shared>, by: &str, done: bool, query: &str, project: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.by = by.to_string();
         state.done = done;
         state.query = query.to_string();
         state.project = project.to_string();
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
 /// A task with steps opened (its steps shown under it) or folded again, in
 /// List, Board and the Gantt; kept for next time, only for tasks still here.
 pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bool) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         if open {
             state.opened.insert(uid.to_string());
         } else {
@@ -1400,8 +1414,9 @@ pub(crate) fn fold_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, open: bo
         if let Some(loaded) = loaded_known(shared) {
             state.opened.retain(|u| loaded.tasks.iter().any(|t| t.uid == *u));
         }
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
@@ -1421,32 +1436,35 @@ fn drop_vanished_filter(qt: &QtThread, shared: &Shared, tasks: &[Task]) -> WorkS
 /// `drop_vanished_filter` without the window: the choices as kept after the
 /// drop, saved when something was dropped, and the names dropped.
 fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String]) -> (WorkState, Vec<String>) {
-    let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
-    let dropped = state.filter.drop_vanished(tasks, kinds);
-    if !dropped.is_empty() {
-        state.save();
-    }
-    (state.clone(), dropped)
+    let (kept, now) = {
+        let Ok(mut state) = shared.work.lock() else { return (WorkState::default(), Vec::new()) };
+        let dropped = state.filter.drop_vanished(tasks, kinds);
+        ((!dropped.is_empty()).then(|| shared.view_writer.copy(&state)), (state.clone(), dropped))
+    };
+    shared.view_writer.keep(kept);
+    now
 }
 
 /// Tasks of one kind and one category only ("" for all), kept for next time.
 pub(crate) fn set_filter(qt: &QtThread, shared: &Arc<Shared>, kind: &str, category: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         let assignee = std::mem::take(&mut state.filter.assignee);
         let others = state.filter.others;
         state.filter = Filter { kind: kind.to_string(), category: category.to_string(), assignee, others, ..Filter::default() };
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
 /// Tasks assigned to one person only (`taskview::assignee_id`); "" for
 /// anyone. Kept for next time, beside the kind and the category.
 pub(crate) fn set_assignee_filter(qt: &QtThread, shared: &Arc<Shared>, assignee: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.filter.assignee = assignee.trim().to_string();
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
     show_work(qt, shared);
 }
 
@@ -2895,14 +2913,14 @@ pub(crate) fn view_number(shared: &Shared, name: &str) -> f64 {
     shared.work.lock().ok().and_then(|state| state.numbers.get(name).copied()).filter(|n| n.is_finite()).unwrap_or(0.0)
 }
 
-/// A number kept, written at once; 0 or a value that is no finite number forgets it.
+/// A number kept, written by the view's writer when it changed
+/// (`viewstate`, within a second); 0 or a value that is no finite number forgets it.
 pub(crate) fn set_view_number(shared: &Shared, name: &str, value: f64) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().and_then(|mut state| {
         let changed = if value.is_finite() && value != 0.0 { state.numbers.insert(name.to_string(), value) != Some(value) } else { state.numbers.remove(name).is_some() };
-        if changed {
-            state.save();
-        }
-    }
+        changed.then(|| shared.view_writer.copy(&state))
+    });
+    shared.view_writer.keep(kept);
 }
 
 /// A word kept of how a page was left (`WorkState::texts`); "" when none.
@@ -2910,14 +2928,14 @@ pub(crate) fn view_text(shared: &Shared, name: &str) -> String {
     shared.work.lock().ok().and_then(|state| state.texts.get(name).cloned()).unwrap_or_default()
 }
 
-/// A word kept, written at once when it changed; "" forgets it.
+/// A word kept, written by the view's writer when it changed (`viewstate`,
+/// within a second); "" forgets it.
 pub(crate) fn set_view_text(shared: &Shared, name: &str, value: &str) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().and_then(|mut state| {
         let changed = if value.is_empty() { state.texts.remove(name).is_some() } else { state.texts.insert(name.to_string(), value.to_string()).as_deref() != Some(value) };
-        if changed {
-            state.save();
-        }
-    }
+        changed.then(|| shared.view_writer.copy(&state))
+    });
+    shared.view_writer.keep(kept);
 }
 
 /// The address book the last card made in the form on this device went into ("account/id"; "" none).
@@ -2925,21 +2943,24 @@ pub(crate) fn contact_book(shared: &Shared) -> String {
     shared.work.lock().map(|state| state.contact_book.clone()).unwrap_or_default()
 }
 
-/// A card made in the form went into `place`: kept for the next one, written when it changes.
+/// A card made in the form went into `place`: kept for the next one, written when it changes (`viewstate`).
 pub(crate) fn keep_contact_book(shared: &Shared, place: &str) {
-    if let Ok(mut state) = shared.work.lock()
-        && state.contact_book != place
-    {
-        state.contact_book = place.to_string();
-        state.save();
-    }
+    let kept = shared.work.lock().ok().and_then(|mut state| {
+        (state.contact_book != place).then(|| {
+            state.contact_book = place.to_string();
+            shared.view_writer.copy(&state)
+        })
+    });
+    shared.view_writer.keep(kept);
 }
 
+/// A flag of how a page was left, kept; written by the view's writer (`viewstate`, within a second).
 pub(crate) fn set_view_flag(shared: &Shared, name: &str, value: bool) {
-    if let Ok(mut state) = shared.work.lock() {
+    let kept = shared.work.lock().ok().map(|mut state| {
         state.flags.insert(name.to_string(), value);
-        state.save();
-    }
+        shared.view_writer.copy(&state)
+    });
+    shared.view_writer.keep(kept);
 }
 
 /// One note: its text, its blocks as read (HTML), its tags and checkboxes,
@@ -4186,7 +4207,8 @@ mod tests {
     #[test]
     fn a_view_number_is_kept_read_again_and_forgotten() {
         sioul_core::config::stand_ins_only();
-        let shared = Shared::default();
+        let mut shared = Shared::default();
+        shared.view_writer = crate::viewstate::Writer::at(sioul_core::config::state_dir().join("view-number-test.toml"), crate::viewstate::PAUSE);
         assert_eq!(view_number(&shared, "agenda-hour"), 0.0, "none kept: 0");
         set_view_number(&shared, "agenda-hour", 72.5);
         assert_eq!(view_number(&shared, "agenda-hour"), 72.5);
@@ -4208,7 +4230,8 @@ mod tests {
     #[test]
     fn a_view_text_is_kept_read_again_and_forgotten() {
         sioul_core::config::stand_ins_only();
-        let shared = Shared::default();
+        let mut shared = Shared::default();
+        shared.view_writer = crate::viewstate::Writer::at(sioul_core::config::state_dir().join("view-text-test.toml"), crate::viewstate::PAUSE);
         assert_eq!(view_text(&shared, "letters-node"), "", "none kept");
         set_view_text(&shared, "letters-node", "sent/Town hall");
         assert_eq!(view_text(&shared, "letters-node"), "sent/Town hall");
@@ -4229,21 +4252,31 @@ mod tests {
     #[test]
     fn a_kept_filter_on_a_category_gone_shows_every_task() {
         sioul_core::config::stand_ins_only();
-        let shared = Arc::new(Shared::default());
+        let mut shared = Shared::default();
+        shared.view_writer = crate::viewstate::Writer::at(sioul_core::config::state_dir().join("vanished-filter-test.toml"), crate::viewstate::PAUSE);
+        let shared = Arc::new(shared);
+        // What the next start reads: the file as the view's writer leaves it (flushed, written).
+        let reload = |shared: &Shared| {
+            shared.view_writer.flush();
+            assert!(shared.view_writer.wait_idle(std::time::Duration::from_secs(30)));
+            WorkState::load_from(&shared.view_writer.path())
+        };
         let tasks = vec![Task { uid: "a".into(), title: "Sort the papers".into(), categories: vec!["Home".into()], ..Task::default() }, Task { uid: "b".into(), title: "Call the plumber".into(), ..Task::default() }];
         let kinds = vec!["call".to_string()];
         shared.work.lock().unwrap().filter = Filter { category: "garden".into(), ..Filter::default() };
         let (state, dropped) = drop_vanished_kept(&shared, &tasks, &kinds);
         assert_eq!(dropped, vec!["garden".to_string()]);
         assert!(state.filter.category.is_empty() && tasks.iter().all(|t| state.filter.wants(t)), "every task shows");
-        assert!(WorkState::load().filter.category.is_empty(), "the drop is saved: the next start shows every task too");
+        assert!(reload(shared.as_ref()).filter.category.is_empty(), "the drop is saved: the next start shows every task too");
         assert!(say("task-filter-vanished", &[("name", "garden".to_string())]).contains("garden"));
         // A category still on a task: kept, as the file keeps it after a reload.
         shared.work.lock().unwrap().filter = Filter { category: "home".into(), ..Filter::default() };
-        shared.work.lock().unwrap().save();
+        let copy = shared.view_writer.copy(&shared.work.lock().unwrap());
+        shared.view_writer.keep(Some(copy));
         let (kept, none) = drop_vanished_kept(&shared, &tasks, &kinds);
         assert!(none.is_empty() && kept.filter.category == "home");
-        assert_eq!(WorkState::load().filter.category, "home", "a view's filter shows what it applies after a reload");
+        assert_eq!(reload(shared.as_ref()).filter.category, "home", "a view's filter shows what it applies after a reload");
+        let _ = crate::files::remove_file(shared.view_writer.path());
     }
 
     /// A list the form named, gone (removed on its server or in another app)
