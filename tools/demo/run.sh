@@ -21,6 +21,10 @@
 # computer's layout, since the room decides it (docs/android.md, "Tablets"). --release runs
 # target/release/sioul-app rather than target/debug/sioul-app; build it first.
 # RUN_HOUR=19 shows 19:xx on a weekday rather than the afternoon (moment.py).
+# SCENARIO=NAME writes a scenario of tests/life/ at its start into the profile's list Home
+# (make-demo.py --scenario; docs/building.md, "Scenarios of a life") and prints what to do.
+# SHOW=1 opens the window on this screen (Wayland), still in the sandbox, to click through
+# it; STEPS is then not used, and the window runs until it is closed.
 # SEALED=1 seals the demo profile at the window's start under the tests' key
 # (SIOUL_TEST_STORE_KEY; a build with `--features sioul-sync/test-store-key`,
 # else it stays in clear). "window-reads" on it is the check that the window's
@@ -106,7 +110,17 @@ mkdir -p "$shots"
 runtime=$(mktemp -d /tmp/sioul-run.XXXXXX)
 trap 'rm -rf "$runtime"' EXIT
 home=/home/demo
-python3 "$repo/tools/demo/make-demo.py" --into "$profile" --now "$now" --language "$language" --notes-at "$home/Notes" > /dev/null
+# SCENARIO=NAME: a scenario of tests/life/ written at its start in the list Home (make-demo.py --scenario);
+# what to do moment by moment is printed and kept in OUT/scenario.txt.
+if [[ -n "${SCENARIO:-}" ]]; then
+    if ! python3 "$repo/tools/demo/make-demo.py" --into "$profile" --now "$now" --language "$language" --notes-at "$home/Notes" --scenario "$SCENARIO" > "$out/scenario.txt"; then
+        echo "run.sh: the demo profile with the scenario “$SCENARIO” could not be made (above); python3 tools/demo/life.py list names the scenarios." >&2
+        exit 1
+    fi
+    tail -n +2 "$out/scenario.txt"
+else
+    python3 "$repo/tools/demo/make-demo.py" --into "$profile" --now "$now" --language "$language" --notes-at "$home/Notes" > /dev/null
+fi
 # Papers' and letters' folders (none in a profile of the old layout: SIOUL_DEMO_OLD_LAYOUT).
 mkdir -p "$profile/documents"
 
@@ -115,6 +129,22 @@ mkdir -p "$profile/documents"
 env=(XDG_RUNTIME_DIR="$runtime" SIOUL_DEMO=1 SIOUL_GRAB="$shots" SIOUL_GRAB_STEPS="$steps" SIOUL_TEST_PASSWORD=x SIOUL_THEME="${DEMO_THEME:-light}"
      FONTCONFIG_FILE="$repo/tools/demo/fonts.conf" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
      LANG="$locale" LC_ALL="$locale" TZ="$zone" COMPUTERNAME=noa-laptop)
+# SHOW=1: the window on this screen, still in the sandbox (its own D-Bus session, no
+# network, the demo profile alone), with no step list, no picture and no time limit, for
+# a person to click through (a scenario's moments: SCENARIO above). Wayland only: the
+# session's socket alone is bound into the sandbox's runtime folder. Close the window to end.
+show=()
+if [[ -n "${SHOW:-}" ]]; then
+    if [[ -z "${WAYLAND_DISPLAY:-}" || -z "${XDG_RUNTIME_DIR:-}" || ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
+        echo "run.sh: SHOW=1 needs a Wayland session (WAYLAND_DISPLAY, and its socket in XDG_RUNTIME_DIR); none here. Without SHOW the window runs offscreen." >&2
+        exit 1
+    fi
+    show=(--bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$runtime/wayland-0")
+    env=(XDG_RUNTIME_DIR="$runtime" SIOUL_DEMO=1 SIOUL_TEST_PASSWORD=x SIOUL_THEME="${DEMO_THEME:-light}"
+         FONTCONFIG_FILE="$repo/tools/demo/fonts.conf" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=wayland-0
+         LANG="$locale" LC_ALL="$locale" TZ="$zone" COMPUTERNAME=noa-laptop)
+    limit=0
+fi
 if [[ -n "$phone" ]]; then
     env+=(SIOUL_GRAB_PHONE=1)
 fi
@@ -133,13 +163,17 @@ fi
 if [[ -d /run/dbus ]]; then
     hide+=(--tmpfs /run/dbus)
 fi
-echo "run.sh: $steps, in $language, at $now (TZ=$zone), $build build, into $out"
+if [[ -n "${SHOW:-}" ]]; then
+    echo "run.sh: the window on this screen, in $language, the demo made for $now (TZ=$zone), $build build; close it to end. Its log goes to $shots/log."
+else
+    echo "run.sh: $steps, in $language, at $now (TZ=$zone), $build build, into $out"
+fi
 status=0
 env -u DISPLAY -u WAYLAND_DISPLAY -u SESSION_MANAGER -u DBUS_SESSION_BUS_ADDRESS \
     bwrap --die-with-parent --unshare-net --dev-bind / / --tmpfs /home "${hide[@]}" --ro-bind "$repo" "$repo" "${built[@]}" \
     --bind "$profile/config" "$home/.config" --bind "$profile/data" "$home/.local/share" \
     --bind "$profile/state" "$home/.local/state" --bind "$profile/cache" "$home/.cache" \
-    --bind "$profile/notes" "$home/Notes" --bind "$profile/documents" "$home/Documents" --bind "$out" "$out" --bind "$runtime" "$runtime" --chdir "$home" \
+    --bind "$profile/notes" "$home/Notes" --bind "$profile/documents" "$home/Documents" --bind "$out" "$out" --bind "$runtime" "$runtime" "${show[@]}" --chdir "$home" \
     env HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
         XDG_STATE_HOME="$home/.local/state" XDG_CACHE_HOME="$home/.cache" "${env[@]}" \
         timeout "$limit" dbus-run-session -- sh -c 'DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" exec "$1"' sh "$app" > "$shots/log" 2>&1 || status=$?

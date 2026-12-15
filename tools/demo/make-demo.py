@@ -4,7 +4,7 @@
 """A demo profile for Sioul: an invented, calm and lived-in life, in English
 or in French, for trying Sioul and for the documentation's screenshots.
 
-    make-demo.py --into DIR [--now 2026-10-05T14:00+02:00] [--language en|fr] [--no-hours] [--notes-at PATH] [--no-spam] [--calls]
+    make-demo.py --into DIR [--now 2026-10-05T14:00+02:00] [--language en|fr] [--no-hours] [--notes-at PATH] [--no-spam] [--calls] [--scenario NAME]
 
 Writes DIR/config, DIR/data, DIR/state and DIR/cache (the four XDG folders:
 run Sioul with XDG_CONFIG_HOME=DIR/config, XDG_DATA_HOME=DIR/data,
@@ -69,6 +69,10 @@ first (`ahead::shortfall_notices`).
 reaches you's pictures: Hugo, your brother, whose card you put on Restricted
 by hand, and Noé, whose card linked is on no address book of this device;
 Who is in which circle says what holds each of them out (docs/attention.md).
+--scenario NAME (or SIOUL_DEMO_SCENARIO=NAME) writes a scenario of tests/life/
+at its start into the list Home, its dates moved by whole days so that it
+starts today, and prints what to do moment by moment and what to look at
+(docs/building.md, "Scenarios of a life"). NAME is a part of its file's name.
 --first-day (or SIOUL_DEMO_FIRST_DAY=1) leaves the Porch's two cards of the
 first days unanswered: "Join your other devices" and the topics Sioul started
 from the senders it knows. Without it, the person has answered both with
@@ -3530,6 +3534,104 @@ tel:+33899*
 
 # --- All of it ----------------------------------------------------------------
 
+# --- A scenario of a life (--scenario) ---------------------------------------
+
+NON_NEGOTIABLE = "tag:aurelienpierre.com,2026:sioul/plan/non-negotiable"
+
+
+def gap_text(minutes: int) -> str:
+    """A wait's length as Sioul writes its GAP (`tasks::duration_of`): whole days "P2D", else "PT2H30M"."""
+    if minutes % 1440 == 0:
+        return f"P{minutes // 1440}D"
+    days, hours, mins = minutes // 1440, (minutes % 1440) // 60, minutes % 60
+    return "P" + (f"{days}D" if days else "") + "T" + (f"{hours}H" if hours else "") + (f"{mins}M" if mins or not hours else "")
+
+
+def write_scenario(p: Profile, wanted: str) -> list[str]:
+    """A scenario of tests/life/ written at its start into the list Home, its
+    dates moved by whole days so that it starts today: the same tasks the
+    tests write (crates/sioul-core/tests/life/write.rs), for a person to click
+    through. Returns what to do, moment by moment, with the checks to look at."""
+    import re
+    import life
+    path = Path(wanted)
+    if not path.is_file():
+        found = [f for f in life.every() if wanted in f.name]
+        if len(found) != 1:
+            names = ", ".join(f.name for f in found) or "none"
+            sys.exit(f"make-demo.py --scenario {wanted}: {len(found)} scenarios of {life.FOLDER} match ({names}); "
+                     "give a part of one file's name, or its path (python3 tools/demo/life.py list names them).")
+        path = found[0]
+    try:
+        s = life.read(path)
+    except life.Unread as e:
+        sys.exit(f"make-demo.py --scenario: {path}: {e}")
+    c = p.clock
+    shift = c.today - s.start.date()
+
+    def moved(text: str):
+        """A day, or a day and a time, moved: a date, or a datetime in the profile's zone."""
+        if "T" in text:
+            return datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=c.zone) + shift
+        return date.fromisoformat(text) + shift
+
+    def uid(name: str) -> str:
+        return f"life-{name}"
+
+    texts = {}
+    for spec in s.tasks.values():
+        if spec.done and spec.repeat:
+            sys.exit(f"make-demo.py --scenario: {path}, line {spec.line}: a task that comes back, done before the start, "
+                     "is written by the tests alone; the window's profile does not have it yet.")
+        start, due = (moved(spec.start) if spec.start else None), (moved(spec.due) if spec.due else None)
+        text = task(c, uid(spec.name), spec.title, status="COMPLETED" if spec.done else "NEEDS-ACTION",
+                    start=start if isinstance(start, date) and not isinstance(start, datetime) else None,
+                    due=due if isinstance(due, date) and not isinstance(due, datetime) else None,
+                    estimate=spec.minutes, categories=spec.tags, project=spec.project or None, parent=uid(spec.parent) if spec.parent else None,
+                    waits=[uid(w.name) for w in spec.waits if w.delay[0] == 0], created=c.now,
+                    completed=(datetime.combine(spec.done.date(), spec.done.time(), tzinfo=c.zone) + shift) if spec.done else None)
+        more = []
+        if isinstance(start, datetime):
+            more.append(f"DTSTART:{utc(start)}")
+        if isinstance(due, datetime):
+            more.append(f"DUE:{utc(due)}")
+        if spec.repeat:
+            rule = f"RRULE:FREQ={spec.repeat.upper()}"
+            if spec.every > 1:
+                rule += f";INTERVAL={spec.every}"
+            if spec.until:
+                rule += f";UNTIL={(spec.until + shift).strftime('%Y%m%d')}"
+            more.append(rule)
+        if spec.not_negotiable:
+            more.append(f"CONCEPT:{NON_NEGOTIABLE}")
+        texts[spec.name] = (text, more)
+    # A wait with a delay is written in the task waited for, as the window writes it (`tasks::set_gap`).
+    for spec in s.tasks.values():
+        for w in spec.waits:
+            number, unit = w.delay
+            if number == 0:
+                continue
+            months = number if unit == "month" else 0
+            minutes = {"minute": number, "day": number * 1440, "week": number * 7 * 1440, "month": number * 31 * 1440}[unit]
+            line = f"X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP={gap_text(minutes)}" + (f";X-SIOUL-GAP-MONTHS={months}" if months else "")
+            texts[w.name][1].append(f"{line}:demo-task-{uid(spec.name)}")
+    for name, (text, more) in texts.items():
+        if more:
+            text = text.replace("END:VTODO\r\n", "".join(f"{line}\r\n" for line in more) + "END:VTODO\r\n", 1)
+        p.write(p.data / "calendars" / DAV / "home-tasks" / f"demo-task-{uid(name)}.ics", text)
+    said = [f"The scenario “{s.title}” ({path.name}) is in the list {t('Home', 'Maison')}, its dates moved by {shift.days} days."
+            + (f" It shows the bug of TODO {s.bug}: what it says below fails until that is fixed." if s.bug else ""),
+            "Then, moment by moment (the clock is this computer's: act at these times, or in their order):"]
+    for m in s.moments:
+        when = (m.at + shift).strftime("%a %d %b %H:%M")
+        act = {"": "nothing to do", "noted": f"note {m.minutes} min on {m.name}", "undo": "Undo"}.get(m.act, f"{m.act} {m.name}")
+        said.append(f"  {when}: {act}")
+        # The checks' days moved too.
+        said += [f"      {check.subject}: " + re.sub(r"\d{4}-\d{2}-\d{2}", lambda d: (date.fromisoformat(d.group(0)) + shift).isoformat(), check.words)
+                 for check in m.checks]
+    return said
+
+
 def prepare(root: Path):
     if root.exists():
         entries = [e for e in root.iterdir()]
@@ -3718,6 +3820,9 @@ def main():
                         help="the GitHub extension enabled, its sets of tasks in the list GitHub, two invented issues there")
     parser.add_argument("--first-day", action="store_true", default=bool(os.environ.get("SIOUL_DEMO_FIRST_DAY")),
                         help="the Porch's cards of the first days not answered yet: Join your other devices, the topics Sioul started (SIOUL_DEMO_FIRST_DAY=1 too)")
+    parser.add_argument("--scenario", default=os.environ.get("SIOUL_DEMO_SCENARIO") or None, metavar="NAME",
+                        help="a scenario of tests/life/ (a part of its file's name, or its path) written at its start in the list Home, "
+                             "its dates moved to start today, and what to do moment by moment printed (SIOUL_DEMO_SCENARIO=NAME too)")
     args = parser.parse_args()
     ONGOING = args.ongoing
     DAYS_OFF = args.days_off
@@ -3761,6 +3866,7 @@ def main():
     if args.stars:
         write_stars(profile)
     write_calendars(profile, mails)
+    scenario = write_scenario(profile, args.scenario) if args.scenario else []
     write_notes(profile, mails)
     if args.old_projects:
         as_written_before(profile)
@@ -3776,6 +3882,8 @@ def main():
     if not args.old_layout:
         move_lists(profile, args.documents_at or str(Path(profile.notes_at).parent / "Documents"))
     print(f"{root}: a demo profile for {clock.now.isoformat()}, in {'French' if LANG == 'fr' else 'English'}" + ("" if profile.hours else ", without hours"))
+    for line in scenario:
+        print(line)
 
 
 if __name__ == "__main__":
