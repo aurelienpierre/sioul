@@ -37,6 +37,8 @@ const SERVICE: &str = "sioul";
 fn guarded<T: Send + 'static, E: From<Busy> + From<Late> + Send + 'static>(f: impl FnOnce() -> Result<T, E> + Send + 'static) -> Result<T, E> {
     #[cfg(target_os = "android")]
     if let Some(lock) = crate::android::keyring_lock() {
+        // Counted on the window's thread (docs/store.md, "Threads"), as `limited` counts the others.
+        sioul_core::sealed::note_keyring("the keyring");
         return held(&lock, KEYRING_WAIT, || {
             crate::android::keyring_fresh(SERVICE);
             f()
@@ -107,6 +109,10 @@ static LATE: std::sync::Mutex<Option<i64>> = std::sync::Mutex::new(None);
 /// (the Keychain, the Credential Manager, Android's KeyStore: no bus) `f`
 /// alone.
 fn limited<T: Send + 'static, E: From<Late> + Send + 'static>(limit: std::time::Duration, f: impl FnOnce() -> Result<T, E> + Send + 'static) -> Result<T, E> {
+    // Each keyring call, counted when the window's thread makes it and waits
+    // for it (docs/store.md, "Threads"): every caller of the keyring comes here
+    // once, but for Android's locked path, counted in `guarded`.
+    sioul_core::sealed::note_keyring("the keyring");
     #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"))]
     {
         let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
@@ -1030,6 +1036,25 @@ mod tests {
     /// (`Locked`), never "none kept": the window then waits for it and never
     /// offers to start again (`storekey::begin`). Told without a call made
     /// late here: a late call holds every other keyring call of the process.
+    /// A keyring call made on the window's thread is counted there (the
+    /// guard of docs/store.md, "Threads"): the window waits for its answer.
+    /// The same call on another thread is not.
+    #[test]
+    fn a_keyring_call_on_the_window_s_thread_is_counted() {
+        let here = sioul_core::sealed::window_reads().keyring;
+        let counted = std::thread::spawn(|| {
+            sioul_core::sealed::mark_window_thread();
+            let _ = limited(std::time::Duration::from_secs(5), || Ok::<_, SyncError>(1));
+            sioul_core::sealed::unmark_window_thread();
+            let _ = limited(std::time::Duration::from_secs(5), || Ok::<_, SyncError>(2));
+            sioul_core::sealed::window_reads().keyring
+        })
+        .join()
+        .unwrap();
+        assert_eq!(counted, 1, "the marked call alone");
+        assert_eq!(sioul_core::sealed::window_reads().keyring, here, "this thread is not marked");
+    }
+
     #[test]
     fn a_late_keyring_is_wait_never_absent_for_the_store_s_key() {
         assert_eq!(quiet_or_wait(Err(Late)), Quiet::Locked, "late: wait, never none kept");

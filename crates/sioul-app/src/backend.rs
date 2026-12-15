@@ -3985,9 +3985,10 @@ pub mod qobject {
         #[qinvokable]
         fn grab_steps(self: &Sioul) -> QString;
 
-        /// What the window's thread asked of what Sioul keeps since the start
-        /// (docs/store.md, "Threads"), as JSON: `{sealed, opened, kept, looked}`;
-        /// the step lists "speed" and "window-reads" say it for each act.
+        /// What the window's thread asked of what Sioul keeps, of the disk and
+        /// of the keyring since the start (docs/store.md, "Threads"), as JSON:
+        /// `{sealed, opened, kept, looked, written, stat, keyring}`; the step
+        /// lists "speed" and "window-reads" say it for each act.
         #[qinvokable]
         fn store_window_reads(self: &Sioul) -> QString;
 
@@ -11324,7 +11325,7 @@ impl qobject::Sioul {
     fn store_window_reads(&self) -> QString {
         let reads = sioul_core::sealed::window_reads();
         let sealed = sioul_core::sealed::opened().is_ok();
-        QString::from(&serde_json::json!({ "sealed": sealed, "opened": reads.opened, "kept": reads.kept, "looked": reads.looked }).to_string())
+        QString::from(&serde_json::json!({ "sealed": sealed, "opened": reads.opened, "kept": reads.kept, "looked": reads.looked, "written": reads.written, "stat": reads.stat, "keyring": reads.keyring }).to_string())
     }
 
     fn grab_steps(&self) -> QString {
