@@ -56,7 +56,7 @@ msgstr "Un ordinateur se met en veille, se ferme et voyage dans un sac. Un tél�
 #. item
 #: docs/guide/how-it-is-built.md:19
 msgid "**your devices kept in step**: do-not-disturb pressed at a computer reaches the phone within minutes, and a dose marked on one device is known on the others ([Sharing, on Android](sharing.md#on-a-phone));"
-msgstr "**vos appareils tenus à jour** : « Ne pas déranger » activé sur un ordinateur arrive sur le téléphone en quelques minutes, et une prise notée sur un appareil est connue des autres ([Partager, sur Android](sharing.md#on-a-phone)) ;"
+msgstr "**vos appareils tenus à jour** : « Ne pas déranger » activé sur un ordinateur arrive sur le téléphone en quelques minutes, et un médicament noté pris sur un appareil est connu des autres ([Partager, sur Android](sharing.md#on-a-phone)) ;"
 
 #. item
 #: docs/guide/how-it-is-built.md:20

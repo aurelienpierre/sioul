@@ -472,7 +472,7 @@ msgstr "l’autre le soir, une fois vos heures finies."
 #. paragraph
 #: docs/guide/tasks.md:147
 msgid "They are yours to fill or to leave empty, and they are quiet: messages from sites and the pauses to move wait until they end. Doses, meals, codes you asked for, calls and an event's alarm still come. Once you have said some things gave back well ([How was it?](#how-was-it)), one of them may be suggested, a different one each day. **Time for you** can be turned off in the Tasks ⚙."
-msgstr "Ils sont à vous, à remplir ou à laisser vides, et calmes : les messages des sites et les pauses pour bouger attendent qu’ils finissent. Les prises, les repas, les codes demandés, les appels et l’alarme d’un événement passent toujours. Une fois que vous avez dit que certaines choses vous rechargeaient bien ([Comment ça s’est passé ?](#how-was-it)), l’une d’elles peut être proposée, une autre chaque jour. **Du temps pour vous** se désactive dans le ⚙ des tâches."
+msgstr "Ils sont à vous, à remplir ou à laisser vides, et calmes : les messages des sites et les pauses pour bouger attendent qu’ils finissent. Les médicaments, les repas, les codes demandés, les appels et l’alarme d’un événement passent toujours. Une fois que vous avez dit que certaines choses vous rechargeaient bien ([Comment ça s’est passé ?](#how-was-it)), l’une d’elles peut être proposée, une autre chaque jour. **Du temps pour vous** se désactive dans le ⚙ des tâches."
 
 #. paragraph
 #: docs/guide/tasks.md:149
