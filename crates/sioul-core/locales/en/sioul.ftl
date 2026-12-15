@@ -5111,6 +5111,7 @@ share-device-counts = It counts again here (it said something newer): nothing wa
 share-device-unknown = This device is not known here: nothing was removed.
 share-older-copy = An older copy was put back here by hand (its date before the version last seen): that version is back, the older copy kept beside it as “{ $copy }”. To send an older version, use Put back below.
 share-missing = { $file } changed on another device a day ago, but its content has not come: is the sync app still carrying the sharing folder?
+share-missing-server = { $file } changed on another device more than a day ago, but its content is not on your server yet, so that device has not sent it. Sioul keeps asking for it by itself. If it does not come, open Sioul on the device that changed it.
 share-no-room = { $file } waits: this device lacks room for it (and for the copy kept before it is written).
 share-name-clash = { $file } waits: another file here differs from it by case or accents only, which this device's storage takes for one.
 share-refused = { $file } is not written: its place goes through a link, or into the sharing folder or Sioul's own.
