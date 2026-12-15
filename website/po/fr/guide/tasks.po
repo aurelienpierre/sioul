@@ -351,8 +351,8 @@ msgstr "Commencer est le plus difficile, alors Sioul y aide. **Commencer** propo
 
 #. paragraph
 #: docs/guide/tasks.md:107
-msgid "The focus window stays on top while you work elsewhere (on a phone, it floats over the page at its bottom right corner, and steps aside while you write a message). A disc drains, in a neutral colour, without ticking and without sound. On Linux and on Android, a notification also shows the time running, with **Pause** and **Stop** ([Time](time.md#where-time-comes-from))."
-msgstr "La fenêtre de concentration reste au premier plan pendant que vous travaillez ailleurs (sur un téléphone, elle flotte par-dessus la page, dans son coin en bas à droite, et s’efface le temps d’écrire un message). Un disque se vide, d’une couleur neutre, sans tic-tac et sans son. Sous Linux et sur Android, une notification montre aussi le temps qui court, avec **Pause** et **Arrêter** ([Temps](time.md#where-time-comes-from))."
+msgid "The focus window stays on top while you work elsewhere (on a phone, it floats over the page at its bottom right corner, and steps aside while you write a message). It shows the moment you choose how long; if the timer cannot start, the task's card says why. A disc drains, in a neutral colour, without ticking and without sound. On Linux and on Android, a notification also shows the time running, with **Pause** and **Stop** ([Time](time.md#where-time-comes-from))."
+msgstr "La fenêtre de concentration reste au premier plan pendant que vous travaillez ailleurs (sur un téléphone, elle flotte par-dessus la page, dans son coin en bas à droite, et s’efface le temps d’écrire un message). Elle s’affiche dès que vous choisissez combien de temps ; si le minuteur ne peut pas démarrer, la fiche de la tâche dit pourquoi. Un disque se vide, d’une couleur neutre, sans tic-tac et sans son. Sous Linux et sur Android, une notification montre aussi le temps qui court, avec **Pause** et **Arrêter** ([Temps](time.md#where-time-comes-from))."
 
 #. item
 #: docs/guide/tasks.md:109

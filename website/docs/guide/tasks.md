@@ -104,7 +104,7 @@ A task can also say **what it takes**, in its panel: *light*, *the usual*, *heav
 
 Starting is the hard part, so it is helped. **Start** offers **Just two minutes** first, then 15, 25 or 45 minutes, or **Without an end**. It is on Now, on a task's card, and in a task's menu (a right click or a long press) in **List**, **Board** and **Gantt**, for any task, at any hour. A task with steps is started on its steps, one at a time.
 
-The focus window stays on top while you work elsewhere (on a phone, it floats over the page at its bottom right corner, and steps aside while you write a message). A disc drains, in a neutral colour, without ticking and without sound. On Linux and on Android, a notification also shows the time running, with **Pause** and **Stop** ([Time](time.md#where-time-comes-from)).
+The focus window stays on top while you work elsewhere (on a phone, it floats over the page at its bottom right corner, and steps aside while you write a message). It shows the moment you choose how long; if the timer cannot start, the task's card says why. A disc drains, in a neutral colour, without ticking and without sound. On Linux and on Android, a notification also shows the time running, with **Pause** and **Stop** ([Time](time.md#where-time-comes-from)).
 
 - While it runs: **Pause** (**Go on** once paused), **Five more minutes** when the session has an end, and **Stop**.
 - Two minutes before the end: "Two minutes left: time to find a stopping point."
