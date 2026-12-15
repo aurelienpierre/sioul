@@ -222,7 +222,7 @@ ColumnLayout {
         const boxes = []
         for (let i = 0; i < things.count; i++) {
             const row = things.get(i)
-            if (row.kind === "night" || row.kind === "gain" || row.kind === "slack" || row.kind === "leg" || row.edge !== "")
+            if (row.kind === "night" || row.kind === "gain" || row.kind === "for-you" || row.kind === "slack" || row.kind === "leg" || row.edge !== "")
                 continue
             boxes.push({ key: row.key, day: row.day, box: planning.boxOf(row) })
         }
@@ -321,6 +321,8 @@ ColumnLayout {
             kind: item.kind,
             title: item.title || "",
             line: item.line || "",
+            // What it opens, when it says (a time for you's words: ForYouMenu.qml).
+            address: item.address || "",
             when: placed.when || "",
             // On another clock: both its times, for a list's line (the blocks say `when` alone).
             both: placed.both || "",
@@ -456,7 +458,8 @@ ColumnLayout {
         const hide = planning.hide || {}
         if (hide.steps && (row.kind === "step" || row.kind === "done" || row.kind === "gain" || row.kind === "slack"))
             return false
-        if (hide.needs && (row.kind === "meal" || row.kind === "nap" || row.kind === "night"))
+        // A time for you shows and hides with meals and the night (docs/areas.md, "Time for you").
+        if (hide.needs && (row.kind === "meal" || row.kind === "nap" || row.kind === "night" || row.kind === "for-you"))
             return false
         // A calendar by its place, never its name: two of one name stay apart.
         if ((row.kind === "event" || row.kind === "block" || row.kind === "leg") && (hide.calendars || []).indexOf(row.collection) >= 0)
@@ -1044,7 +1047,7 @@ ColumnLayout {
 
     // Time for you and the time kept free: empty stretches, for the "+" and a double click.
     function empty(row) {
-        return row.kind === "gain" || row.kind === "slack"
+        return row.kind === "gain" || row.kind === "slack" || row.kind === "for-you"
     }
 
     // A thing chosen: its times over it, the keyboard on it, its grips; the "+" gone.
@@ -1317,8 +1320,24 @@ ColumnLayout {
             if (row.kind !== "night")
                 out.push(row)
         }
+        // The doses' marks too, at their minute: ↑ and ↓ reach them, Enter opens their card.
+        if (!planning.listed)
+            for (let i = 0; i < marksModel.count; i++)
+                out.push(planning.markRow(marksModel.get(i)))
         out.sort((a, b) => a.day - b.day || a.from - b.from || a.column - b.column)
         return out
+    }
+
+    // A dose's mark as the keyboard goes through it among the things: its card's
+    // reference (`doseRef`), its own key apart ("dose|<day>|<minute>"), never moved.
+    function markRow(mark) {
+        return Object.assign(planning.doseRef(mark), { key: "dose|" + mark.key, day: mark.day, from: mark.minute, column: -1, mover: "none", edge: mark.edge })
+    }
+
+    // Where a dose's mark is drawn in the hours' content, as its delegate draws it.
+    function markBox(row) {
+        const y = row.edge === "top" ? 0 : row.edge === "bottom" ? planning.yOf(planning.frame.to) - 16 : planning.yOf(row.from) - 8
+        return { x: planning.gutter + row.day * planning.dayWidth + 1, y: y, width: planning.lane, height: 16 }
     }
 
     // The next thing (`delta` 1) or the one before (-1), from the one the keyboard is on.
@@ -1337,12 +1356,16 @@ ColumnLayout {
         for (let i = 0; i < things.count; i++)
             if (things.get(i).key === planning.focusKey)
                 return things.get(i)
+        if (planning.focusKey.startsWith("dose|"))
+            for (let i = 0; i < marksModel.count; i++)
+                if ("dose|" + marksModel.get(i).key === planning.focusKey)
+                    return planning.markRow(marksModel.get(i))
         return null
     }
 
     // A thing brought into view, when the keyboard goes to it.
     function reveal(row) {
-        const box = planning.boxOf(row)
+        const box = row.kind === "dose" ? planning.markBox(row) : planning.boxOf(row)
         if (box.y < hours.contentY)
             hours.contentY = Math.max(0, box.y - 8)
         else if (box.y + box.height > hours.contentY + hours.height)
@@ -1403,7 +1426,8 @@ ColumnLayout {
     Accessible.name: planning.sioul.text(planning.single ? "agenda-mode-day" : "agenda-mode-week")
 
     // The keyboard, while the timeline has it: Up and Down from thing to thing
-    // in time order, its times shown; Left and Right show the "+" there, which
+    // in time order (a dose's mark among them, said to screen readers), its
+    // times shown; Left and Right show the "+" there, which
     // the arrows then move by quarters and days; Enter opens the thing, or
     // makes the "+"'s event; Alt+↑ and Alt+↓ move the thing by five minutes,
     // Alt+Shift its end; Esc lets go of the "+" and the times; Ctrl+E its
@@ -1481,6 +1505,11 @@ ColumnLayout {
         const row = planning.stepFocus(dy)
         if (row)
             planning.timesKey = row.key
+        // A dose's mark is drawn, not a focus of its own: what it is, said to screen readers.
+        if (row && row.kind === "dose") {
+            const known = planning.markState(JSON.stringify(row.keys), row.date)
+            planning.announce(planning.sioul.textWith("agenda-dose-at", "time", row.when) + (known.words ? ": " + known.words : ""))
+        }
     }
 
     // The cards' type, for measuring their titles and times. Never shown.
@@ -2155,13 +2184,15 @@ ColumnLayout {
                     required property real until
                     required property real end
                     required property string owner
+                    // A line of its own under its title: a time for you's words.
+                    required property string line
 
                     readonly property var row: ({ kind: card.kind, day: card.day, from: card.from, to: card.to, lead: card.lead, tail: card.tail, column: card.column, columns: card.columns, edge: card.edge })
                     readonly property var box: planning.boxOf(card.row)
                     readonly property bool isNight: card.kind === "night"
                     readonly property bool isNeed: card.kind === "meal" || card.kind === "nap"
                     readonly property bool isStep: card.kind === "step"
-                    readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack"
+                    readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack" || card.kind === "for-you"
                     // A ride or a walk around an appointment (part E): a quiet line in its lead, never a card.
                     readonly property bool isLeg: card.kind === "leg"
                     readonly property bool pinned: card.kind === "step" && card.certainty === "held"
@@ -2293,6 +2324,18 @@ ColumnLayout {
                             font.weight: card.underWay ? Font.DemiBold : Font.Normal
                             color: card.isQuiet || card.done || card.isLeg || card.busy ? planning.theme.muted : card.isNight ? planning.theme.muted : planning.theme.text
                         }
+                        // A time for you's own words, under its title (docs/areas.md, "Time for you"); never its hours.
+                        Label {
+                            objectName: "forYouWords"
+                            visible: card.kind === "for-you" && card.line !== "" && card.edge === "" && words.room >= planning.cardPadding + planning.titleLine + planning.timeLine
+                            Layout.fillWidth: true
+                            text: card.line
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 11
+                            font.italic: true
+                            color: planning.theme.muted
+                        }
                         // Its place, or its task's list, when it fits whole; never its times.
                         Label {
                             readonly property string beside: card.location !== "" ? card.location : card.list !== "" ? planning.sioul.textWith("agenda-task-of", "list", card.list) : ""
@@ -2395,6 +2438,7 @@ ColumnLayout {
                 delegate: Item {
                     id: mark
 
+                    required property string key
                     required property int day
                     required property string date
                     required property int minute
@@ -2409,6 +2453,8 @@ ColumnLayout {
                     z: 3
                     Accessible.role: Accessible.Button
                     Accessible.name: planning.sioul.textWith("agenda-dose-at", "time", (mark.minute / 60 < 10 ? "0" : "") + Math.floor(mark.minute / 60) + ":" + (mark.minute % 60 < 10 ? "0" : "") + mark.minute % 60) + (mark.known.words ? ": " + mark.known.words : "")
+                    // A screen reader's press: its card, as a tap.
+                    Accessible.onPressAction: planning.open(planning.doseRef(mark))
 
                     DoseMark {
                         width: planning.lane
@@ -2425,6 +2471,25 @@ ColumnLayout {
                         color: planning.theme.muted
                     }
                 }
+            }
+
+            // The keyboard on a dose's mark (↑ and ↓ go through the doses with the rest): one
+            // ring, where that mark is drawn, rather than one waiting on every mark.
+            Rectangle {
+                readonly property var row: planning.activeFocus && planning.focusKey.startsWith("dose|") ? planning.focused() : null
+                readonly property var box: row !== null ? planning.markBox(row) : ({ x: 0, y: 0, width: 0, height: 0 })
+
+                objectName: "doseMarkFocus"
+                visible: row !== null
+                x: box.x - 2
+                y: box.y - 2
+                z: 4
+                width: box.width + 4
+                height: box.height + 4
+                radius: 4
+                color: "transparent"
+                border.width: 2
+                border.color: planning.theme.accent
             }
 
             // Days going sideways (a phone's week): the hours' words stay at the left, over the
@@ -2739,7 +2804,7 @@ ColumnLayout {
             required property string beyond
             readonly property bool isTitle: line.kind === "day-title"
             readonly property bool isLine: line.kind === "doses-line" || line.kind === "plan-line" || line.kind === "more-line" || line.kind === "free"
-            readonly property bool quiet: line.isLine || line.kind === "gain" || line.kind === "slack" || line.kind === "night" || line.kind === "done" || line.mark === "end"
+            readonly property bool quiet: line.isLine || line.kind === "gain" || line.kind === "for-you" || line.kind === "slack" || line.kind === "night" || line.kind === "done" || line.mark === "end"
             // The middle of what the row shows: where a line starts, or ends at its mark.
             readonly property real middle: line.height - 4 - shown.implicitHeight / 2
             // The lines of the events over several days through the row, down the list's left
@@ -2880,7 +2945,7 @@ ColumnLayout {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: 14
-                        font.italic: line.kind === "gain" || line.kind === "slack"
+                        font.italic: line.kind === "gain" || line.kind === "for-you" || line.kind === "slack"
                         color: line.quiet ? planning.theme.muted : planning.theme.text
                     }
                 }
@@ -2989,7 +3054,14 @@ ColumnLayout {
         color: planning.theme.muted
     }
 
-    // A dose's mark under the hand: {kind: "dose", date, key} for its card's day, else null.
+    // A dose's mark as its card opens it (DoseCard.qml): its day, the doses due at its minute,
+    // its time; `mark` a row of the marks (`marksOf`: its keys as JSON).
+    function doseRef(mark) {
+        const keys = JSON.parse(mark.keys)
+        return { kind: "dose", date: mark.date, srcKey: keys[0] || "", srcDate: mark.date, key: mark.key, keys: keys, when: planning.clockOf(mark.minute), json: "{}" }
+    }
+
+    // A dose's mark under the hand: its card's reference (`doseRef`), else null.
     function markAt(p) {
         for (let i = 0; i < marksModel.count; i++) {
             const mark = marksModel.get(i)
@@ -2997,7 +3069,7 @@ ColumnLayout {
             const y = mark.edge === "top" ? 8 : mark.edge === "bottom" ? planning.yOf(planning.frame.to) - 8 : planning.yOf(mark.minute)
             // A 30-point tap, whatever the mark's size (§4.9).
             if (Math.abs(p.x - (x + planning.lane / 2)) <= 15 && Math.abs(p.y - y) <= 15)
-                return { kind: "dose", date: mark.date, srcKey: JSON.parse(mark.keys)[0] || "", srcDate: mark.date, key: mark.key, json: "{}" }
+                return planning.doseRef(mark)
         }
         return null
     }

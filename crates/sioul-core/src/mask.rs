@@ -61,6 +61,43 @@ pub fn message(words: &Words, subject: &str, body: &str) -> (String, String) {
     (self::text(&hide(subject)), self::text(&hide(body)))
 }
 
+/// The secrets one message carries, looked for once in its subject and all
+/// its texts (its text, its HTML version, its headers' values, an
+/// attachment's text, a draft beside the message it answers), so that each
+/// of them is masked alike (`Carried::hide`): a code one of them says is
+/// hidden in all, wherever it is written, even where that text alone would
+/// not tell it (a code inside HTML's tags).
+pub struct Carried(Secrets);
+
+/// What a message's `subject` and `texts` carry, as `message` reads its text.
+pub fn carried(words: &Words, subject: &str, texts: &[&str]) -> Carried {
+    Carried(secrets(words, subject, &texts.join("\n")))
+}
+
+impl Carried {
+    /// One of the message's texts as an agent gets it: its links and codes
+    /// hidden when the message carries a secret, all of it kept back for a
+    /// password's message (where the password sits is not known), as
+    /// `message` hides its text; then the numbers `text` hides.
+    pub fn hide(&self, other: &str) -> String {
+        if self.0.kinds.is_empty() {
+            return text(other);
+        }
+        if self.0.kinds.contains(&CodeKind::Password) {
+            return PASSWORD.to_string();
+        }
+        let hidden = self.0.codes.iter().fold(hide_links(other), |other, code| hide_code(&other, code));
+        text(&hidden)
+    }
+}
+
+/// Another text of a message as an agent gets it (its HTML version, a
+/// header's value, an attachment's text), masked with what its subject,
+/// its text and this one carry (`Carried::hide`).
+pub fn alongside(words: &Words, subject: &str, body: &str, other: &str) -> String {
+    carried(words, subject, &[body, other]).hide(other)
+}
+
 /// What a message carries: the kinds of secret, and the codes themselves.
 #[derive(Default)]
 struct Secrets {
@@ -500,4 +537,27 @@ fn link_at(rest: &[char]) -> bool {
     let host: String = rest.iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.')).collect();
     let top = host.rsplit('.').next().unwrap_or("");
     rest.get(host.chars().count()) == Some(&'/') && host.contains('.') && top.len() >= 2 && top.chars().all(|c| c.is_ascii_alphabetic())
+}
+
+// Apart from the module's other tests (step 9 brings `tests`): a message's other texts.
+#[cfg(test)]
+mod carried_tests {
+    use super::*;
+
+    /// Another text of a message (its HTML, a header's value) hides the code
+    /// its text says, even inside tags where it alone would not tell it, and
+    /// the links beside it; a password's message is kept whole there too; an
+    /// ordinary message's other text keeps its links, its numbers hidden.
+    #[test]
+    fn another_text_of_a_message_hides_what_its_text_says() {
+        let words = Words::builtin_ref();
+        let html = "<p>Your code:</p><table><tr><td><b>482913</b></td></tr></table><a href=\"https://bank.example/login?c=482913\">Sign in</a>";
+        let masked = alongside(words, "Your security code", "Your security code is: 482913.", html);
+        assert!(!masked.contains("482913") && masked.contains(CODE), "{masked}");
+        assert!(!masked.contains("bank.example/login"), "{masked}");
+        assert_eq!(alongside(words, "Your temporary password", "Your temporary password is Xy7-kd2.", "<p>Xy7-kd2</p>"), PASSWORD);
+        let plain = "<a href=\"https://shop.example/order/77\">Your order</a> FR76 3000 6000 0112 3456 7890 189";
+        let kept = alongside(words, "Your order", "It ships tomorrow.", plain);
+        assert!(kept.contains("https://shop.example/order/77") && !kept.contains("0112 3456"), "{kept}");
+    }
 }

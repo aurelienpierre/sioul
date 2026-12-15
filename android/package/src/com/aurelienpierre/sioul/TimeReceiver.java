@@ -13,7 +13,8 @@ import android.util.Log;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * A button of the time running (TimeNote): Pause, Go on or Stop, done by
+ * A button of the time running (TimeNote) on a note an older Sioul posted
+ * (since 0.5.5 its buttons start CardPress, which calls {@link #act}): Pause, Go on or Stop, done by
  * Rust's side (crates/sioul-app/src/timenote.rs) on a thread of its own, the
  * broadcast held open meanwhile (goAsync), Sioul's window running or not.
  * Rust reads first what your other devices did, so that a button a moment
@@ -42,21 +43,32 @@ public final class TimeReceiver extends BroadcastReceiver
         final Handler main = new Handler(Looper.getMainLooper());
         main.postDelayed(letGo, DEADLINE_MS);
         new Thread(() -> {
-            try {
-                DoseAlarms.load(app);
-                String note = TimeNote.nativeAction(action);
-                Log.i(DoseAlarms.TAG, "Time: " + action + (note == null || note.isEmpty() ? ", no session left." : ", done."));
-            } catch (Throwable e) {
-                // Sioul's library that does not load, among others: the note stays as it was.
-                Log.e(DoseAlarms.TAG, "Time: " + action + " not done", e);
-            }
+            act(app, action);
             main.removeCallbacks(letGo);
             letGo.run();
         }, "sioul-time").start();
     }
 
+    /**
+     * A button done by Rust (`action`: "pause", "resume", "stop"), which
+     * shows the note as it follows. From CardPress since 0.5.5; from this
+     * receiver for a note an older Sioul posted. Blocks: never on Android's
+     * main thread.
+     */
+    static void act(Context app, String action)
+    {
+        try {
+            DoseAlarms.load(app);
+            String note = TimeNote.nativeAction(action);
+            Log.i(DoseAlarms.TAG, "Time: " + action + (note == null || note.isEmpty() ? ", no session left." : ", done."));
+        } catch (Throwable e) {
+            // Sioul's library that does not load, among others: the note stays as it was.
+            Log.e(DoseAlarms.TAG, "Time: " + action + " not done", e);
+        }
+    }
+
     /** The button's action as Rust reads it: "pause", "resume", "stop"; "" for any other. */
-    private static String word(String action)
+    static String word(String action)
     {
         if (TimeNote.PAUSE.equals(action))
             return "pause";

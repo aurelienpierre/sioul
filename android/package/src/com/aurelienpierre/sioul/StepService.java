@@ -165,6 +165,12 @@ public final class StepService extends Service
     /** Tells Rust it runs in the service's process: it never touches Android's modes from here. */
     static native void nativeService();
 
+    /**
+     * The card's words now, without a step (Rust's `steps::note`): {at,
+     * title, text, calls, through}, "" when Rust could not say them.
+     */
+    static native String nativeNote();
+
     // ---------------------------------------------------------------- Sioul's processes ended
 
     /** Sioul's own processes but this one ended, and this one last when `self` (back in clear: phonestore.rs). */
@@ -760,14 +766,15 @@ public final class StepService extends Service
 
     /**
      * One of the card's "Let everything through" buttons: on for `minutes`
-     * (0: until you stop it), or stopped. To DndReceiver, in Sioul's own
+     * (0: until you stop it), or stopped. To CardPress, in Sioul's own
      * process, where do-not-disturb is applied: from the lock screen too,
-     * without unlocking (a broadcast, never an activity).
+     * without unlocking (a service started, never an activity, nor a
+     * broadcast, which would wait behind those that process holds open).
      */
     private static Notification.Action throughAction(Context context, int code, String title, boolean on, int minutes)
     {
-        Intent press = new Intent(context, DndReceiver.class).setAction(DndReceiver.THROUGH).putExtra("on", on).putExtra("minutes", minutes);
-        PendingIntent pending = PendingIntent.getBroadcast(context, code, press, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent press = new Intent(context, CardPress.class).setAction(DndReceiver.THROUGH).putExtra("on", on).putExtra("minutes", minutes);
+        PendingIntent pending = PendingIntent.getService(context, code, press, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Action.Builder action = new Notification.Action.Builder(null, title, pending);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             action.setAuthenticationRequired(false);
@@ -925,8 +932,36 @@ public final class StepService extends Service
     {
         Calls.press(context, on, minutes);
         StepService service = running;
-        if (service != null)
-            service.step("calls", 0);
+        if (service == null)
+            return;
+        service.sayNow();
+        service.step("calls", 0);
+    }
+
+    /**
+     * The card's words asked of Rust at once and shown, without a step: a
+     * press of the calls' buttons shows on the card the moment it is made
+     * (Rust's words read the press {@link Calls#press} just wrote). The step
+     * that shares it may wait for the sync app and mail behind a step under
+     * way, and runs none while Sioul's window shows: the card stayed as it was
+     * (15 December 2026). On a thread of its own; words older than those
+     * shown are left aside ({@link #said}).
+     */
+    private void sayNow()
+    {
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                DoseAlarms.load(app);
+                nativeService();
+                String json = nativeNote();
+                if (json != null && !json.isEmpty())
+                    words(json);
+            } catch (Throwable e) {
+                // Sioul's library that does not load, among others: the step's words come.
+                Log.w(TAG, "Steps: the card not said at once: " + e);
+            }
+        }, "sioul-note").start();
     }
 
     /** A tap: Sioul, as by its icon. */

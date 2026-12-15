@@ -1057,6 +1057,58 @@ fn day_view(health: &Health, state: &HealthState, records: &DoseRecords, knowled
     }
     // The doses: on today with whether they are marked, and the doubt when
     // another device may know; another day, plainly (no record of the past here).
+    for (due, item) in dose_items(health, state, records, knowledge, date, now) {
+        items.push((minute(due), item));
+    }
+    items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| (a.1.kind == "dose").cmp(&(b.1.kind == "dose"))));
+    // Whole days and errands in words.
+    let mut lines = Vec::new();
+    // Never another person's whole day (their day off, their "Unavailable"): not your day.
+    for event in around.events.iter().filter(|e| !e.cancelled && e.all_day && !e.another_persons() && e.end > start && e.start < next) {
+        lines.push(say("day-all-day", &[("what", event.summary.clone())]));
+    }
+    for errand in health.errands().into_iter().filter(|e| e.day == date) {
+        let what = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
+        lines.push(say("health-errand-day", &[("what", what)]));
+    }
+    DayView {
+        date: date.to_string(),
+        title: day_title(date, today),
+        weekday: tr().weekday_short(date),
+        number: date.day(),
+        today: date == today,
+        past: past_day,
+        items: items.into_iter().map(|(_, item)| item).collect(),
+        lines,
+    }
+}
+
+/// A day as Health's list heads it: "Today, Wednesday 7 October", "Tomorrow, …", "Thursday 8 October".
+fn day_title(date: Date, today: Date) -> String {
+    let named = tr().day(date);
+    if date == today {
+        format!("{}, {named}", tr().text("agenda-today", None))
+    } else if today.tomorrow().is_ok_and(|t| t == date) {
+        format!("{}, {named}", tr().text("agenda-tomorrow", None))
+    } else {
+        capitalized(&named)
+    }
+}
+
+/// The doses of `date` as Health's list has them, each with when it is due
+/// (Unix seconds): today's with whether they are marked (the earliest answer
+/// of your devices), answers that differ both said, and the doubt when
+/// another device may hold an answer, never "not taken"; another day's
+/// plainly (no record of the past here, nothing to mark ahead). Health's day
+/// (`day_view`) and the dose's card (`dose_cards_of`) lay out these same rows.
+fn dose_items(health: &Health, state: &HealthState, records: &DoseRecords, knowledge: &Knowledge, date: Date, now: &Zoned) -> Vec<(i64, DayItem)> {
+    let zone = now.time_zone().clone();
+    let today = now.date();
+    let stamp = now.timestamp().as_second();
+    let start = midnight(date, &zone);
+    let next = date.tomorrow().map_or(start + 86_400, |d| midnight(d, &zone));
+    let past_day = date < today;
+    let mut items = Vec::new();
     let (from_z, to_z) = (Timestamp::from_second(start).map(|t| t.to_zoned(zone.clone())), Timestamp::from_second(next).map(|t| t.to_zoned(zone.clone())));
     if let (Ok(from_z), Ok(to_z)) = (from_z, to_z) {
         let mut doses: Vec<(String, i64, String, String)> = health.doses(&from_z, &to_z).into_iter().map(|d| (d.key, d.at.timestamp().as_second(), d.name, d.dose)).collect();
@@ -1115,38 +1167,104 @@ fn day_view(health: &Health, state: &HealthState, records: &DoseRecords, knowled
                 waking: String::new(),
                 rings: false,
             };
-            items.push((minute(due), item));
+            items.push((due, item));
         }
     }
-    items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| (a.1.kind == "dose").cmp(&(b.1.kind == "dose"))));
-    // Whole days and errands in words.
-    let mut lines = Vec::new();
-    // Never another person's whole day (their day off, their "Unavailable"): not your day.
-    for event in around.events.iter().filter(|e| !e.cancelled && e.all_day && !e.another_persons() && e.end > start && e.start < next) {
-        lines.push(say("day-all-day", &[("what", event.summary.clone())]));
-    }
-    for errand in health.errands().into_iter().filter(|e| e.day == date) {
-        let what = say(if errand.kind == ErrandKind::Refill { "health-errand-refill" } else { "health-errand-renew" }, &[("title", errand.title.clone())]);
-        lines.push(say("health-errand-day", &[("what", what)]));
-    }
-    let named = tr().day(date);
-    let title = if date == today {
-        format!("{}, {named}", tr().text("agenda-today", None))
-    } else if today.tomorrow().is_ok_and(|t| t == date) {
-        format!("{}, {named}", tr().text("agenda-tomorrow", None))
-    } else {
-        capitalized(&named)
+    items
+}
+
+/// A dose as its card shows it (`DoseCard.qml`, opened from the agenda's
+/// views and Tasks ▸ The day): its row as Health's list has it (`dose_items`),
+/// and its medicine said in full, the card's notes.
+#[derive(Serialize)]
+struct DoseCardRow {
+    #[serde(flatten)]
+    item: DayItem,
+    /// When it is due, Unix seconds.
+    due: i64,
+    /// Its name, generic name and strength, "Thyrolan — levothyroxine 75 µg"
+    /// (`Medicine::precise`); "" when that says no more than its name.
+    precise: String,
+    /// When it is taken, as Health's medicines say it: "07:30 · 20:00",
+    /// "every 6 hours; next: 14:00" (`when_of`).
+    schedule: String,
+    /// "until Monday 26 October"; "" for as long as it goes.
+    ends: String,
+    /// Paused for now: no reminder.
+    paused: bool,
+}
+
+/// The doses of a day, for their card.
+#[derive(Serialize)]
+struct DoseCards {
+    /// "2026-10-07".
+    date: String,
+    /// "Today, Wednesday 7 October", as Health's list heads it.
+    title: String,
+    today: bool,
+    /// Before today: shown as it was, nothing to mark.
+    past: bool,
+    /// The health file could not be read here: said on the card as on
+    /// Health's page (its doses as last known, to check before taking one;
+    /// or none shown); "" when it reads.
+    unreadable: String,
+    rows: Vec<DoseCardRow>,
+}
+
+/// The doses of `date` for their card, from what was read: the health file
+/// as known here (`load_known`), and for today the doses' record, the records
+/// and what your devices know, as Health's list reads them.
+fn dose_cards_with(known: Option<&(Health, bool)>, state: &HealthState, records: &DoseRecords, knowledge: &Knowledge, date: Date, now: &Zoned) -> DoseCards {
+    let empty = Health::default();
+    let (health, last_known) = known.map_or((&empty, true), |(health, last_known)| (health, *last_known));
+    let today = now.date();
+    let unreadable = match (known.is_some(), last_known) {
+        (_, false) => String::new(),
+        (true, true) => tr().text("health-last-known", None),
+        (false, true) => tr().text("health-unreadable", None),
     };
-    DayView {
-        date: date.to_string(),
-        title,
-        weekday: tr().weekday_short(date),
-        number: date.day(),
-        today: date == today,
-        past: past_day,
-        items: items.into_iter().map(|(_, item)| item).collect(),
-        lines,
+    let rows = dose_items(health, state, records, knowledge, date, now)
+        .into_iter()
+        .map(|(due, item)| {
+            let medicine = item.key.rsplit_once('@').and_then(|(id, _)| health.medicines.iter().find(|m| m.id == id));
+            DoseCardRow {
+                due,
+                precise: medicine.map(Medicine::precise).filter(|precise| *precise != item.name).unwrap_or_default(),
+                schedule: medicine.map(when_of).unwrap_or_default(),
+                ends: medicine.and_then(|m| m.until).map(|day| say("health-until", &[("day", tr().day_in(day, today))])).unwrap_or_default(),
+                paused: medicine.is_some_and(|m| m.paused),
+                item,
+            }
+        })
+        .collect();
+    DoseCards { date: date.to_string(), title: day_title(date, today), today: date == today, past: date < today, unreadable, rows }
+}
+
+/// Today's doses for their card, as JSON (`doseCards`), from the Health
+/// job's one read (`Reads`): whether each is marked and the doubt said as
+/// Health's list says them, never "not taken".
+fn dose_cards_of(reads: &Reads, now: &Zoned) -> String {
+    json(&dose_cards_with(reads.known.as_ref(), &reads.state, &reads.records, &reads.knowledge, now.date(), now))
+}
+
+/// The doses of another day than today for their card, as JSON
+/// (`doseDay(date)`): read from the health file alone, plainly, as Health's
+/// list shows a day to come or gone by. Today's come from the Health job
+/// alone (`doseCards`): a plain read would not know which are marked, and
+/// a dose taken would look open; "{}" for today, and for a date that does
+/// not read.
+pub(crate) fn dose_day(date: &str) -> String {
+    dose_day_at(date, load_known().as_ref(), &Zoned::now())
+}
+
+/// `dose_day` from the health file given, at `now`.
+fn dose_day_at(date: &str, known: Option<&(Health, bool)>, now: &Zoned) -> String {
+    let Ok(date) = date.trim().parse::<Date>() else { return "{}".into() };
+    if date == now.date() {
+        return "{}".into();
     }
+    let alone = Knowledge { record_lost: None, peers: Vec::new() };
+    json(&dose_cards_with(known, &HealthState::default(), &DoseRecords::default(), &alone, date, now))
 }
 
 /// Doses neither marked nor reminded: a question on the past, each saying
@@ -1994,13 +2112,13 @@ pub(crate) fn dose_state(row: &DoseToday, today: Date, now: i64, read_at: i64, b
     }
 }
 
-/// The Health page, the Porch's doses and today's meals and naps, from one
-/// read of what is known of the doses (`Reads`).
-fn views(waiting: &Waiting) -> (String, String, String, DosesToday) {
+/// The Health page, the Porch's doses, today's meals and naps and today's
+/// doses for their card, from one read of what is known of the doses (`Reads`).
+fn views(waiting: &Waiting) -> (String, String, String, DosesToday, String) {
     // The reading's time is the read's, before anything of it is made (review of 1880bce, L11).
     let read_at = Zoned::now();
     let reads = Reads::now();
-    (page_of(&reads, waiting), missed_of(&reads), needs_today(), doses_today(&reads, &read_at))
+    (page_of(&reads, waiting), missed_of(&reads), needs_today(), doses_today(&reads, &read_at), dose_cards_of(&reads, &Zoned::now()))
 }
 
 /// Today's doses as the timeline marks them (`doseMarks`): each dose's key
@@ -2025,13 +2143,13 @@ fn shown_read_at(doses: &DosesToday) -> f64 {
     doses.read_ms as f64 / 1000.0
 }
 
-/// The Health page, the doses due while closed and today's meals and naps,
-/// made on a thread (they read the doses' record and the other devices'
+/// The Health page, the doses due while closed, today's meals and naps and
+/// today's doses for their card, made on a thread (they read the doses' record and the other devices'
 /// claims, a shared folder that may be slow) and shown.
 pub(crate) fn show_health(qt: &QtThread, shared: &Arc<Shared>) {
     let qt = qt.clone();
     crate::backend::coalesced(shared, |s| &s.health_job, move |shared| {
-        let (view, missed, needs, today) = views(&crate::mail::hidden_pim(shared));
+        let (view, missed, needs, today, cards) = views(&crate::mail::hidden_pim(shared));
         let (marks, read_at) = (dose_marks_json(&today, &TimeZone::system()), shown_read_at(&today));
         if cfg!(target_os = "android") {
             eprintln!("sioul: health: {} medicines, {} prescriptions", load().medicines.len(), load().prescriptions.len());
@@ -2042,6 +2160,7 @@ pub(crate) fn show_health(qt: &QtThread, shared: &Arc<Shared>) {
             sioul.as_mut().set_needs_view(QString::from(&needs));
             sioul.as_mut().set_dose_marks(QString::from(&marks));
             sioul.as_mut().set_dose_read_at(read_at);
+            sioul.as_mut().set_dose_cards(QString::from(&cards));
         });
     });
 }
@@ -4218,17 +4337,26 @@ fn blocks_now(needs: &Needs, days: &Days, date: Date, now: &Zoned) -> Vec<Kept> 
 fn needs_now(health: &Health, now: &Zoned) -> Vec<(Kept, bool)> {
     let needs = &health.needs;
     let days = days();
-    if !(needs.meals_on || needs.naps_on || needs.sleep_on) && !days.0.contains_key(&now.date()) {
+    let config = crate::backend::load_config();
+    // Today's times for you (docs/areas.md, "Time for you"): the word before about the work, and the quiet one at the opening when asked.
+    let for_you = sioul_core::for_you::kept_on(&config.for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, now.date(), now.time_zone());
+    if !(needs.meals_on || needs.naps_on || needs.sleep_on) && !days.0.contains_key(&now.date()) && for_you.is_empty() {
         return Vec::new();
     }
     let path = sioul_core::needs::Today::default_path();
     let mut today = sioul_core::needs::Today::load(&path, now.date());
     let stamp = now.timestamp().as_second();
     let pushed = needs.past_events_on(now.date(), now.time_zone(), &days, &held_today(now));
-    let kept = needs.kept_with(now.date(), now.time_zone(), &days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+    let mut kept = needs.kept_with(now.date(), now.time_zone(), &days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+    kept.extend(for_you);
+    kept.sort_by_key(|k| k.start);
     // Sleep turning do-not-disturb on at the night's start: its own notice a minute before (`needs::said_at`).
-    let sleep_dnd = crate::backend::load_config().dnd.sleep;
-    let due: Vec<(Kept, bool)> = today.due(&kept, needs.heads_up, sleep_dnd, stamp).into_iter().map(|(block, heads_up)| (block.clone(), heads_up)).collect();
+    let sleep_dnd = config.dnd.sleep;
+    let mut due: Vec<(Kept, bool)> = today.due(&kept, needs.heads_up, sleep_dnd, stamp).into_iter().map(|(block, heads_up)| (block.clone(), heads_up)).collect();
+    // A time for you's word before speaks of the work: only while work or admin is what now is for.
+    if due.iter().any(|(block, heads_up)| *heads_up && block.kind == sioul_core::for_you::KIND) && !work_or_admin(crate::hours::hours_mode_at(now).time) {
+        due.retain(|(block, heads_up)| !(*heads_up && block.kind == sioul_core::for_you::KIND));
+    }
     if due.is_empty() {
         return Vec::new();
     }
@@ -4252,6 +4380,13 @@ fn needs_now(health: &Health, now: &Zoned) -> Vec<(Kept, bool)> {
             may || (own_start && starting)
         })
         .collect()
+}
+
+/// Whether work or admin is what `time` is for: a time for you's word before
+/// is about the work, and comes only then.
+fn work_or_admin(time: sioul_core::areas::Time) -> bool {
+    use sioul_core::areas::Time;
+    time.works() || matches!(time, Time::Admin | Time::Several(_))
 }
 
 /// The night's own notice's buttons (docs/reviews.md): "Close the whole
@@ -4293,6 +4428,14 @@ fn needs_tick(health: &Health, now: &Zoned) {
 fn need_notice(block: &Kept, heads_up: bool, now: &Zoned) -> sioul_core::notice::Notice {
     use sioul_core::notice::{Act, Kind, Notice, address};
     let hm = |at: i64| clock(at, now.time_zone());
+    // A time for you (docs/areas.md, "Time for you"): the word before speaks of the work,
+    // never of the activity, and never carries the person's words (a lock screen shows it);
+    // the one at its opening says it opens, no more. Nothing to press.
+    if block.kind == sioul_core::for_you::KIND {
+        let (title, body) = if heads_up { (tr().text("need-heads-up", None), say("for-you-notice-before", &[("time", hm(block.start))])) } else { (tr().text("for-you-notice-opening", None), String::new()) };
+        let relevant = if heads_up { Some(block.start) } else { Some(block.end) };
+        return Notice::new(address::need(&block.key), Kind::Own(sioul_core::attention::Kind::Needs), title, body).relevant(relevant);
+    }
     let name = name_of(block);
     let about = address::need(&block.key);
     if !heads_up && block.kind == "sleep" {
@@ -4350,13 +4493,14 @@ pub(crate) fn coming_needs(now: &Zoned) -> Vec<(String, i64)> {
 /// here already: pure.
 fn needs_alarms(kept: &[Kept], heads_up: i64, sleep_dnd: bool, stamp: i64, given: impl Fn(&Kept, &str) -> bool) -> Vec<(String, i64)> {
     let mut out = Vec::new();
-    for block in kept.iter().filter(|block| block.notices) {
+    for block in kept.iter().filter(|block| block.notices || block.opening) {
         let at = sioul_core::needs::said_at(block, sleep_dnd);
         let ahead = block.start - heads_up;
-        if heads_up > 0 && stamp - ahead < 10 * 60 && stamp < at && !given(block, "heads-up") {
+        if block.notices && heads_up > 0 && stamp - ahead < 10 * 60 && stamp < at && !given(block, "heads-up") {
             out.push((format!("day:need:{ahead}:{}:heads-up", block.key), ahead));
         }
-        if block.kind != "sleep" && stamp - at < 15 * 60 && !given(block, "start") {
+        // A time for you's own notice only at its opening, when asked (`Kept::opening`).
+        if block.kind != "sleep" && sioul_core::needs::told_at_start(block) && stamp - at < 15 * 60 && !given(block, "start") {
             out.push((format!("day:need:{at}:{}:start", block.key), at));
         }
     }
@@ -8441,6 +8585,32 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// A time for you's notices (docs/areas.md, "Time for you"): its word
+    /// before, about the work, when asked (on by default), never its words;
+    /// its own at its opening only when asked; a phone given its alarms the
+    /// same way.
+    #[test]
+    fn a_time_for_you_s_notices_speak_of_the_work_alone() {
+        let zone = TimeZone::fixed(jiff::tz::offset(1));
+        let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let now = jiff::Timestamp::from_second(at(9, 0)).unwrap().to_zoned(zone.clone());
+        let music = Kept { key: "for-you:m".into(), kind: sioul_core::for_you::KIND, name: "Music".into(), start: at(18, 0), at: at(18, 0), end: at(19, 30), notices: true, ..Kept::default() };
+        let none = |_: &Kept, _: &str| false;
+        assert_eq!(needs_alarms(std::slice::from_ref(&music), 15 * 60, false, at(9, 0), none), [(format!("day:need:{}:for-you:m:heads-up", at(17, 45)), at(17, 45))], "the word before alone");
+        let opening = Kept { opening: true, ..music.clone() };
+        assert_eq!(needs_alarms(std::slice::from_ref(&opening), 15 * 60, false, at(9, 0), none).len(), 2, "and at its opening when asked");
+        let quiet = Kept { notices: false, ..music.clone() };
+        assert!(needs_alarms(std::slice::from_ref(&quiet), 15 * 60, false, at(9, 0), none).is_empty(), "none asked: none");
+        let before = need_notice(&music, true, &now);
+        assert_eq!(before.title, tr().text("need-heads-up", None));
+        assert!(before.body.contains("18:00") && !before.body.contains("Music") && !before.title.contains("Music"), "never its words: {}", before.body);
+        assert!(before.actions.is_empty(), "nothing to press");
+        let opened = need_notice(&opening, false, &now);
+        assert_eq!(opened.title, tr().text("for-you-notice-opening", None));
+        assert!(!opened.body.contains("Music"));
+        assert!(work_or_admin(sioul_core::areas::Time::Work) && work_or_admin(sioul_core::areas::Time::Admin) && !work_or_admin(sioul_core::areas::Time::Leisure) && !work_or_admin(sioul_core::areas::Time::Meals));
+    }
+
     /// A phone's alarms for the needs (the notifications' decision 6): each
     /// block's heads-up while it may still come (ten minutes, never once the
     /// block began), a meal's and a nap's own at its time for a quarter of an
@@ -8451,9 +8621,9 @@ mod tests {
     fn a_phone_is_given_the_needs_alarms_while_they_may_come() {
         let zone = TimeZone::fixed(jiff::tz::offset(1));
         let at = |h: i8, m: i8| jiff::civil::date(2026, 11, 14).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, taken: false };
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, taken: false };
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, taken: false };
+        let lunch = Kept { key: "meal:0".into(), kind: "meal", index: 0, name: String::new(), start: at(12, 30), at: at(12, 30), end: at(13, 15), notices: true, opening: false, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: false, opening: false, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 0), end: at(23, 59), notices: true, opening: false, taken: false };
         let kept = [lunch.clone(), nap, night.clone()];
         let none = |_: &Kept, _: &str| false;
         let alarms = needs_alarms(&kept, 15 * 60, false, at(9, 0), none);
@@ -8469,7 +8639,7 @@ mod tests {
         assert_eq!(needs_alarms(&kept, 15 * 60, false, at(9, 0), |block: &Kept, what: &str| block.key == "meal:0" && what == "heads-up").len(), 2, "given here already");
         assert_eq!(needs_alarms(&kept, 0, false, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30))], "no heads-up set");
         // Sleep turning do-not-disturb on (`[dnd] sleep`): a nap's own a minute before its start, a meal's at its time.
-        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, taken: false };
+        let nap = Kept { key: "nap:0".into(), kind: "nap", index: 0, name: String::new(), start: at(14, 0), at: at(14, 0), end: at(14, 30), notices: true, opening: false, taken: false };
         let naps = [lunch.clone(), nap];
         assert_eq!(needs_alarms(&naps, 0, true, at(9, 0), none), [(format!("day:need:{}:meal:0:start", at(12, 30)), at(12, 30)), (format!("day:need:{}:nap:0:start", at(13, 59)), at(13, 59))]);
         // A meal's heads-up and its own share their place; the night's own keeps its day's.
@@ -8548,9 +8718,9 @@ mod tests {
         let now = Zoned::now();
         let zone = now.time_zone().clone();
         let at = |h: i8, m: i8| now.date().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, taken: false };
+        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, name: String::new(), start: at(13, 10), at: at(13, 30), end: at(14, 0), notices: true, opening: false, taken: false };
         assert!(moved_line(&lunch, now.date(), None, None, &now).contains("13:30"));
-        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, taken: false };
+        let night = Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: at(22, 30), at: at(23, 30), end: at(23, 59), notices: true, opening: false, taken: false };
         let bed = sioul_core::needs::DayBlock { at: "23:30".into(), ..Default::default() };
         let wake = sioul_core::needs::DayBlock { wake: "07:30".into(), ..Default::default() };
         assert!(moved_line(&night, now.date(), None, Some(&bed), &now).contains("23:30"), "its bedtime");
@@ -8648,6 +8818,66 @@ mod tests {
         let next = doses_today(&reads(HealthState::default(), lost_at), &next_read);
         assert_eq!(dose_state(&next.rows[0], next_day, stamp(next_read.clone()) + 40, stamp(next_read), 0).0, DoseState::Open { come: true, late: false });
     }
+    /// A dose's card (DoseCard.qml) says each dose of its day as Health's
+    /// list says it, from the same rows (`dose_items`): its name, amount and
+    /// time, taken and when, late past its half hour; and its medicine in
+    /// full, the card's notes: its generic name and strength, its times, until
+    /// when. A health file not read here is said, never read as no doses.
+    /// Another day than today comes plainly from the health file alone; today
+    /// never does, since a plain read would show a dose taken as open.
+    #[test]
+    fn a_dose_s_card_says_it_as_health_s_list() {
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let today = jiff::civil::date(2026, 10, 5);
+        let at = |h: i8, m: i8| today.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+        let health: Health = toml::from_str("[[medicine]]\nid = \"thyro\"\nname = \"Thyrolan\"\ngeneric = \"levothyroxine\"\nstrength = \"75 µg\"\ndose = \"1 tablet\"\nuntil = \"2026-10-26\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\", \"20:00\"]\n\n[[medicine]]\nid = \"iron\"\nname = \"Iron\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n").unwrap();
+        let known = (health.clone(), false);
+        let alone = Knowledge { record_lost: None, peers: Vec::new() };
+        let now = at(9, 0);
+        let morning = health.doses(&at(0, 0), &at(23, 59)).into_iter().find(|d| d.name == "Thyrolan" && d.at.hour() == 8).unwrap().key;
+        let mut state = HealthState::default();
+        state.taken.insert(morning.clone(), at(8, 3).timestamp().as_second());
+        let cards = dose_cards_with(Some(&known), &state, &DoseRecords::default(), &alone, today, &now);
+        assert!(cards.today && !cards.past && cards.unreadable.is_empty());
+        assert_eq!(cards.title, day_title(today, today));
+        // Health's own rows of the day, in the same order, each with its medicine said in full.
+        let listed: Vec<String> = dose_items(&health, &state, &DoseRecords::default(), &alone, today, &now).into_iter().map(|(_, item)| item.key).collect();
+        assert_eq!(cards.rows.iter().map(|r| r.item.key.clone()).collect::<Vec<_>>(), listed);
+        let thyro = cards.rows.iter().find(|r| r.item.key == morning).unwrap();
+        assert_eq!((thyro.item.name.as_str(), thyro.item.dose.as_str(), thyro.item.from.as_str(), thyro.item.taken.as_str()), ("Thyrolan", "1 tablet", "08:00", "08:03"));
+        assert!(!thyro.item.late, "taken: never late");
+        assert_eq!(thyro.due, at(8, 0).timestamp().as_second());
+        assert_eq!(thyro.precise, "Thyrolan — levothyroxine 75 µg");
+        assert_eq!(thyro.schedule, "08:00 · 20:00");
+        assert_eq!(thyro.ends, say("health-until", &[("day", tr().day_in(jiff::civil::date(2026, 10, 26), today))]));
+        // Iron at 08:00, not marked at 09:00: open, late, its name alone (nothing more precise to say).
+        let iron = cards.rows.iter().find(|r| r.item.name == "Iron").unwrap();
+        assert!(iron.item.taken.is_empty() && iron.item.late && !iron.item.choose);
+        assert!(iron.precise.is_empty() && iron.ends.is_empty() && !iron.paused);
+        // The evening's dose of today: open, not come yet, not late.
+        let evening = cards.rows.iter().find(|r| r.item.from == "20:00").unwrap();
+        assert!(evening.item.taken.is_empty() && !evening.item.late && !evening.item.past);
+        // As JSON: the row's own fields beside the card's.
+        let shown: serde_json::Value = serde_json::from_str(&json(&cards)).unwrap();
+        assert_eq!(shown["rows"][0]["kind"], "dose");
+        assert!(shown["rows"].as_array().unwrap().iter().any(|r| r["taken"] == "08:03" && r["precise"] == "Thyrolan — levothyroxine 75 µg"));
+        // The health file not read here: its last read, said to check; nothing read at all, said too.
+        let last = dose_cards_with(Some(&(health.clone(), true)), &state, &DoseRecords::default(), &alone, today, &now);
+        assert_eq!(last.unreadable, tr().text("health-last-known", None));
+        assert_eq!(last.rows.len(), 3);
+        let none = dose_cards_with(None, &state, &DoseRecords::default(), &alone, today, &now);
+        assert_eq!((none.unreadable, none.rows.len()), (tr().text("health-unreadable", None), 0));
+        // Tomorrow, plainly: nothing marked, no doubt, nothing late.
+        let tomorrow: serde_json::Value = serde_json::from_str(&dose_day_at("2026-10-06", Some(&known), &now)).unwrap();
+        assert_eq!((tomorrow["today"].as_bool(), tomorrow["past"].as_bool()), (Some(false), Some(false)));
+        let rows = tomorrow["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|r| r["taken"] == "" && r["doubt"] == "" && r["late"] == false));
+        // Today never from a plain read; nor a date that does not read.
+        assert_eq!(dose_day_at("2026-10-05", Some(&known), &now), "{}");
+        assert_eq!(dose_day_at("someday", Some(&known), &now), "{}");
+    }
+
     /// The week's read is kept a few minutes, never past a write, by this
     /// program or another (`timeline::Stamp`): an event moved moves the
     /// week's meals at once (review of 1880bce, later 4).
@@ -8739,7 +8969,7 @@ mod tests {
         // Made within one minute, both ways: a minute's turn between them changes what they say.
         for _ in 0..3 {
             let minute = Zoned::now().timestamp().as_second() / 60;
-            let (page_once, missed_once, _, _) = views(&waiting);
+            let (page_once, missed_once, _, _, _) = views(&waiting);
             let (page_alone, missed_alone) = (page(&waiting), missed());
             if Zoned::now().timestamp().as_second() / 60 != minute {
                 continue;

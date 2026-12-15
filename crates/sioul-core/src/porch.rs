@@ -2864,6 +2864,7 @@ mod tests {
             ("sioul-cli/src/dav.rs", "a card written back as it is"),
             ("sioul-cli/src/mcp/items.rs", "a task's tags, for an agent"),
             ("sioul-cli/src/mcp/fields.rs", "tasks' and events' categories, read and written field by field for an agent; never who reaches"),
+            ("sioul-cli/src/mcp/contacts.rs", "a card's groups, read and written field by field for an agent as the card's form writes them; never who reaches"),
             ("sioul-cli/src/mcp/read.rs", "a card shown to an agent"),
             ("sioul-cli/src/tasks.rs", "tasks' tags"),
             ("sioul-core/src/wiring/items.rs", "a task's tags, which a rule's condition reads"),

@@ -965,7 +965,7 @@ pub(crate) fn set_own_time(path: &Path, edit: &EventEdit) -> Result<(), String> 
         return Err(tr().text("agenda-gone", None));
     }
     let uid = uid_of(&text).ok_or_else(|| tr().text("agenda-gone", None))?;
-    let own = sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone() };
+    let own = sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone(), for_you: edit.for_you };
     sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own)).map(drop)
 }
 
@@ -1096,7 +1096,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             // the unified agenda's part 4): nothing written into it, whose server tells every guest.
             if meeting {
                 let uid = uid_of(&current).ok_or_else(|| tr().text("agenda-gone", None))?;
-                let own = sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone() };
+                let own = sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone(), for_you: edit.for_you };
                 sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own))?;
                 let title = agenda::edit_of_text(&current, &zone).map(|e| e.title).unwrap_or_default();
                 return Ok(SavedEvent { path, accounts: Vec::new(), renamed: None, title, legs: Vec::new(), told: String::new() });
@@ -1150,7 +1150,7 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
         // A meeting's file holds what its guests may read alone: the form's time kept around
         // it, its costs and gain and your reminder go to your own file (review of 1e8551e, F5).
         if agenda::meeting_with_others(&plan.text, &own) {
-            plan.aside.own = Some(sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone() });
+            plan.aside.own = Some(sioul_core::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind.clone(), for_you: edit.for_you });
             plan.own_given = true;
         }
         // Its times changed, its rides and walks move with it, as an appointment's (F19).
@@ -2084,7 +2084,7 @@ pub(crate) fn edit_with_own(path: &Path) -> Option<EventEdit> {
     let text = crate::files::read_to_string(path).ok()?;
     let mut edit = agenda::edit_of_text(&text, &sioul_core::zone::current())?;
     if let Some(own) = Some(&text).filter(|text| with_others(text)).and_then(|text| uid_of(text)).and_then(|uid| sioul_core::own_time::current().events.get(&uid).cloned()) {
-        (edit.margins, edit.demands, edit.remind) = (own.margins(), own.demands, own.remind);
+        (edit.margins, edit.demands, edit.remind, edit.for_you) = (own.margins(), own.demands, own.remind, own.for_you);
     }
     Some(edit)
 }
@@ -2885,6 +2885,14 @@ mod tests {
         assert_eq!((o.margins.before, o.remind.as_str()), (25, "15"), "this file wins");
         assert_eq!(edit_with_own(&file).map(|e| e.margins.before), Some(25));
         assert_eq!(sioul_core::pairs::appointment_view(&o, &[], &[], &[], None, tr(), &TimeZone::system()).leave_at, Some(start - 25 * 60));
+        // Counting as time for you (13 December 2026): kept in your file, never in the meeting.
+        let mut edit = edit_with_own(&file).unwrap();
+        assert!(!edit.for_you);
+        edit.for_you = true;
+        write_event(&key, &serde_json::to_string(&edit).unwrap(), "").unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), meeting, "the meeting byte for byte, again");
+        assert!(sioul_core::own_time::load(&own).events.get("own-time-board").is_some_and(|o| o.for_you && o.before == 25));
+        assert!(read().for_you && edit_with_own(&file).is_some_and(|e| e.for_you), "read from your file everywhere");
         // And no writer writes into it: a raw write through the doors is refused.
         assert!(vdir::write_item(&file, &meeting.replace("X-SIOUL-BEFORE:5", "X-SIOUL-BEFORE:25")).is_err());
         let _ = sioul_core::own_time::set(&own, "own-time-board", None);

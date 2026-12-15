@@ -229,7 +229,7 @@ Item {
         const hide = page.hide
         if (hide.steps && (item.kind === "step" || item.kind === "done"))
             return false
-        if (hide.needs && (item.kind === "meal" || item.kind === "nap" || item.kind === "night"))
+        if (hide.needs && (item.kind === "meal" || item.kind === "nap" || item.kind === "night" || item.kind === "for-you"))
             return false
         if ((item.kind === "event" || item.kind === "block" || item.kind === "leg") && hide.calendars.indexOf((item.source || {}).collection) >= 0)
             return false
@@ -241,10 +241,11 @@ Item {
         return page.hide.steps || !day.comes ? "" : day.comes.plan || ""
     }
 
-    // A row of What comes or of a phone's Month list: its card where you are; a dose's, its day in Health.
+    // A row of What comes or of a phone's Month list: its card where you are; a dose's
+    // holds the doses due at its minute (DoseCard.qml), marked there.
     function openListed(row, day) {
         if (row.kind === "dose")
-            page.window.openCard({ kind: "dose", date: day.date, srcKey: row.keys[0] || "" })
+            page.window.openCard({ kind: "dose", date: day.date, srcDate: day.date, srcKey: row.keys[0] || "", keys: Array.from(row.keys || []), when: row.when || "" })
         else
             page.openRow(timeline.rowOf(row.placed, day, 0))
     }
@@ -694,7 +695,7 @@ Item {
     }
 
     // Its menu (a right click, a long press): an appointment's or a block's, a
-    // step's, a meal's, a nap's or the night's; a dose's opens its day in Health.
+    // step's, a meal's, a nap's or the night's; a dose's opens its card.
     function menuRow(row) {
         if (row.kind === "event" || row.kind === "block" || row.kind === "leg") {
             page.window.cardHost.eventMenu(row)
@@ -703,7 +704,9 @@ Item {
             stepMenu.now().popup()
         } else if (row.kind === "meal" || row.kind === "nap" || row.kind === "night") {
             page.window.cardHost.needMenu(row)
-        } else if (row.kind !== "gain" && row.kind !== "slack") {
+        } else if (row.kind === "for-you" && (row.owner || "") !== "") {
+            page.forYouMenuOf(row)
+        } else if (row.kind !== "gain" && row.kind !== "slack" && row.kind !== "for-you") {
             page.window.openCard(row)
         }
     }
@@ -1694,6 +1697,55 @@ Item {
                         page.readAgain()
                     }
                 }
+            }
+        }
+    }
+
+    // A time for you's band (docs/areas.md, "Time for you"): its menu, for the day it begins
+    // (its id says it: "for-you:<day>/<id>"), and the form that moves it that day.
+    function forYouDayOf(row) {
+        return String(row.itemId || "").replace(/^for-you:/, "").split("/")[0]
+    }
+
+    // An address's kind, as `links::kind_of` names it: what `openThing` opens it as.
+    function kindOfAddress(address) {
+        if (address.startsWith("mid:"))
+            return "mail"
+        const found = /^sioul:([a-z]+)\//.exec(address)
+        return found ? found[1] : "web"
+    }
+
+    function forYouMenuOf(row) {
+        const day = page.forYouDayOf(row)
+        if (day < page.window.today)
+            return
+        forYouMenu.now().show(row, day === page.window.today)
+    }
+
+    Later {
+        id: forYouMenu
+
+        sourceComponent: Component {
+            ForYouMenu {
+                id: bandMenu
+
+                sioul: page.sioul
+                theme: page.theme
+                onActed: action => page.said(page.sioul.forYouDay(JSON.stringify({ key: bandMenu.row.owner, date: page.forYouDayOf(bandMenu.row), action: action })))
+                onMoveAsked: forYouMove.now().ask(bandMenu.row.owner, page.forYouDayOf(bandMenu.row))
+                onUsualAsked: page.window.showParameters("for_you")
+                onOpenAsked: address => page.window.openThing({ uri: address, kind: page.kindOfAddress(address) })
+            }
+        }
+    }
+
+    Later {
+        id: forYouMove
+
+        sourceComponent: Component {
+            ForYouMove {
+                sioul: page.sioul
+                theme: page.theme
             }
         }
     }

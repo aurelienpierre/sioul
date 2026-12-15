@@ -796,32 +796,95 @@ fn rules_unread_once(ledger: &sioul_core::budget::Ledger) -> Option<String> {
     (!SAID.swap(true, std::sync::atomic::Ordering::Relaxed)).then(|| tr().text("budget-mail-rules-unread", None))
 }
 
+/// What the fold of the budgets' mail rules after a fetch says, once, and
+/// what it did, for its Undo in the status line (`unfold_mail_rules`).
+#[derive(Debug, Default)]
+pub(crate) struct BudgetFold {
+    pub(crate) said: Option<String>,
+    pub(crate) folded: Option<sioul_core::wiring::migrate::FoldedMail>,
+}
+
 /// The budgets' mail rules folded into the rules' list, once every device
 /// that shares your rules runs the rules' phase 10 (`share::mail_rules_as_rules`;
 /// no sharing, at once): each then proposes its line as before, from the
 /// rules, and is changed on its budget or the Rules page. Said once, the time
-/// it is done; none else.
-pub(crate) fn fold_mail_rules_when_ready(config: &sioul_core::config::Config) -> Option<String> {
-    let root = config.records_root()?;
-    let ledger = sioul_core::budget::Ledger::load(&root).ok()?;
+/// it is done, with what it did for its Undo; none else. A mail rule kept
+/// in the file by your choice (`stays`) is not folded (`migrate::mail_rules_placed`).
+pub(crate) fn fold_mail_rules_when_ready(config: &sioul_core::config::Config) -> BudgetFold {
+    let Some(root) = config.records_root() else { return BudgetFold::default() };
+    let Ok(ledger) = sioul_core::budget::Ledger::load(&root) else { return BudgetFold::default() };
     if let Some(unread) = rules_unread_once(&ledger) {
-        return Some(unread);
+        return BudgetFold { said: Some(unread), folded: None };
     }
     // Only what the fold would take asks the sharing: a mail rule without a
     // condition stays in the file for good, and must not make every fetch
-    // read every device's entry.
-    if sioul_core::wiring::readers::of_mail_rules(&ledger).is_empty() || !crate::share::mail_rules_as_rules() {
-        return None;
+    // read every device's entry; nor one kept there by your choice.
+    if sioul_core::wiring::migrate::mail_rules_placed(&ledger).is_empty() || !crate::share::mail_rules_as_rules() {
+        return BudgetFold::default();
     }
     match sioul_core::wiring::migrate::fold_mail_rules(&root, &sioul_core::wiring::store::path(), true, jiff::Timestamp::now().as_second()) {
-        Ok(Some(_)) => {
+        Ok(Some(folded)) => {
             sioul_core::changes::said(sioul_core::changes::Kind::Rules);
-            Some(tr().text("budget-mail-rules-folded", None))
+            BudgetFold { said: Some(tr().text("budget-mail-rules-folded", None)), folded: Some(folded) }
         }
-        Ok(None) => None,
+        Ok(None) => BudgetFold::default(),
+        Err(e) => {
+            eprintln!("sioul: budgets' mail rules into rules: {e}");
+            BudgetFold::default()
+        }
+    }
+}
+
+/// A fold of the budgets' mail rules taken back (the Undo of its line):
+/// each mail rule back in the budgets' file as it was, kept there until its
+/// budget's card lets it fold again, while the rules standing for them are
+/// as the fold left them (`migrate::unfold_mail_rules`). What went wrong, in
+/// words; "" when it was done.
+pub(crate) fn unfold_mail_rules(folded: &sioul_core::wiring::migrate::FoldedMail) -> String {
+    let Some(root) = load_config().records_root() else { return tr().text("undo-too-late", None) };
+    match sioul_core::wiring::migrate::unfold_mail_rules(&root, &sioul_core::wiring::store::path(), folded) {
+        Ok(_) => String::new(),
+        Err(e) if e.starts_with("undo-") || e.starts_with("rules-") => tr().text(&e, None),
+        Err(e) => {
+            eprintln!("sioul: budgets' mail rules back into their file: {e}");
+            e
+        }
+    }
+}
+
+/// A budget's mail rules kept in its file by your choice (the fold's Undo)
+/// made rules again, from its card: the mark taken off them
+/// (`budget::let_mail_rules_fold`), then this budget's alone folded at once
+/// when every device that shares your rules runs phase 10
+/// (`migrate::fold_mail_rules_of`), else at a fetch once they do. What it
+/// did, said, and its Undo (the rules made taken back and the mark put back,
+/// this budget's alone). Words to say; "" when the budget keeps none.
+pub(crate) fn fold_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str) -> String {
+    let Some(root) = load_config().records_root() else { return String::new() };
+    let ledger_path = root.join(sioul_core::budget::LEDGER);
+    let let_go = match sioul_core::budget::let_mail_rules_fold(&ledger_path, budget) {
+        Ok(origins) if origins.is_empty() => return String::new(),
+        Ok(origins) => origins,
+        Err(e) => return e,
+    };
+    let open = crate::share::mail_rules_as_rules();
+    let folded = match sioul_core::wiring::migrate::fold_mail_rules_of(&root, &sioul_core::wiring::store::path(), open, jiff::Timestamp::now().as_second(), Some(budget)) {
+        Ok(folded) => folded,
         Err(e) => {
             eprintln!("sioul: budgets' mail rules into rules: {e}");
             None
         }
-    }
+    };
+    let line = tr().text(if folded.is_some() { "budget-mail-made-rules" } else { "budget-mail-rules-wait" }, None);
+    crate::mail::offer_back(qt, shared, line, move |_, _| {
+        if let Some(folded) = folded.as_ref() {
+            return unfold_mail_rules(folded);
+        }
+        let Some(root) = load_config().records_root() else { return String::new() };
+        match sioul_core::budget::keep_mail_rules(&root.join(sioul_core::budget::LEDGER), &let_go) {
+            Ok(_) => String::new(),
+            Err(e) => e,
+        }
+    });
+    String::new()
 }

@@ -452,6 +452,14 @@ pub struct MailRule {
     /// The preset such a message stands for: the phone bill for the phone preset.
     #[serde(default)]
     pub preset: Option<String>,
+    /// Kept in this file by your choice: its move into the rules was taken
+    /// back with Undo (`give_back_mail_rules`). It still proposes its line
+    /// from here, as before the move, and is never folded into the rules by
+    /// itself again (`wiring::migrate::mail_rules_placed`); its budget's card
+    /// makes it a rule once more (`let_mail_rules_fold`). An older Sioul
+    /// keeps the key as written; one of 0.5.1 folds it all the same.
+    #[serde(default)]
+    pub stays: bool,
 }
 
 /// Which budget's mail rule of the file a rule converted from it came from
@@ -507,7 +515,7 @@ pub fn proposal_of(rule: &crate::wiring::store::Rule) -> Option<MailRule> {
     let text = |key: &str| rule.then.with.get(key).and_then(Param::text).filter(|t| !t.is_empty());
     let budget = text("budget")?;
     let direction = if matches!(text("direction").as_deref(), Some("credit" | "in")) { Direction::Credit } else { Direction::Debit };
-    Some(MailRule { budget, direction, route, amount: text("amount").and_then(|a| crate::bank::parse_amount(&a)).map(Money::abs), label: text("label"), automatic: false, preset: text("preset") })
+    Some(MailRule { budget, direction, route, amount: text("amount").and_then(|a| crate::bank::parse_amount(&a)).map(Money::abs), label: text("label"), automatic: false, preset: text("preset"), stays: false })
 }
 
 /// The mail rules the budgets' money mail reads: the file's, but those a
@@ -1219,38 +1227,179 @@ fn write_ledger(path: &Path, doc: &DocumentMut) -> Result<(), String> {
     Ok(())
 }
 
+/// A budget's mail rule taken out of the budgets' file by the fold
+/// (`take_mail_rules`), for its Undo (`give_back_mail_rules`): its place in
+/// the file's mail rules when it was taken, the origin its rule says
+/// (`mail_rule_origin`), the id the sharing gave it ("" for none), and its
+/// own text, comments included.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TakenMailRule {
+    pub at: usize,
+    pub origin: String,
+    pub id: String,
+    pub text: String,
+}
+
 /// The budgets' mail rules folded into the rules `folded` (their ids) taken
 /// out of the file, every other table, comment and line as it was: once they
 /// are rules of the list (`wiring::migrate::fold_mail_rules`). Each table is
 /// read again under the file's lock and taken only if it still folds into
 /// one of those rules, its place and its words alike: a table the sharing
 /// moved, changed or added since is left where it is. Nothing to take,
-/// nothing written.
-pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<(), String> {
+/// nothing written. Each table taken, in the file's order, for the fold's
+/// Undo (`give_back_mail_rules`).
+pub fn take_mail_rules(path: &Path, folded: &BTreeSet<String>) -> Result<Vec<TakenMailRule>, String> {
     crate::filelock::with_lock(path, || {
         let fail = |e: String| format!("{}: {e}", path.display());
         let text = match crate::files::read_list(path) {
             Ok(Some(text)) => text,
-            Ok(None) => return Ok(()),
+            Ok(None) => return Ok(Vec::new()),
             Err(e) => return Err(fail(e.to_string())),
         };
         let now: Ledger = toml::from_str(&text).map_err(|e| fail(e.to_string()))?;
-        let places: Vec<usize> = crate::wiring::migrate::mail_rules_placed(&now).into_iter().filter(|(_, rule)| folded.contains(&rule.id)).map(|(at, _)| at).collect();
+        let places: Vec<(usize, String)> = crate::wiring::migrate::mail_rules_placed(&now).into_iter().filter(|(_, rule)| folded.contains(&rule.id)).map(|(at, rule)| (at, rule.origin)).collect();
         if places.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
-        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Ok(()) };
+        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Ok(Vec::new()) };
         if rules.len() != now.mail_rules.len() {
-            return Ok(());
+            return Ok(Vec::new());
         }
-        for place in places.into_iter().rev() {
+        let taken: Vec<TakenMailRule> = places
+            .iter()
+            .filter_map(|(at, origin)| rules.get(*at).map(|table| TakenMailRule { at: *at, origin: origin.clone(), id: now.mail_rules[*at].route.id.trim().to_string(), text: table_text(table) }))
+            .collect();
+        for (place, _) in places.into_iter().rev() {
             rules.remove(place);
         }
         if rules.is_empty() {
             doc.remove("mail_rule");
         }
-        write_ledger(path, &doc)
+        write_ledger(path, &doc)?;
+        Ok(taken)
+    })
+}
+
+/// One `[[mail_rule]]` table as a file of its own would hold it, comments
+/// and the order of its keys kept (`take_mail_rules`, `give_back_mail_rules`).
+fn table_text(table: &Table) -> String {
+    let mut one = ArrayOfTables::new();
+    one.push(table.clone());
+    let mut doc = DocumentMut::new();
+    doc.insert("mail_rule", Item::ArrayOfTables(one));
+    doc.to_string()
+}
+
+/// The fold's Undo, in the budgets' file (`wiring::migrate::unfold_mail_rules`):
+/// each table it took (`take_mail_rules`) put back at the place it was
+/// taken from, in the file's order, as it was, marked `stays` so that it is
+/// never folded again by itself; a table of the same id there already (the
+/// sharing brought it back meanwhile) is marked where it is, never doubled.
+/// Every other table, comment and line as it was. A budgets' file gone
+/// meanwhile is "too late" (`undo-too-late`): the Undo never writes a file
+/// holding mail rules alone. How many tables were put back or marked.
+pub fn give_back_mail_rules(path: &Path, taken: &[TakenMailRule]) -> Result<usize, String> {
+    if taken.is_empty() {
+        return Ok(0);
+    }
+    crate::filelock::with_lock(path, || {
+        let fail = |e: String| format!("{}: {e}", path.display());
+        let Some(text) = crate::files::read_list(path).map_err(|e| fail(e.to_string()))? else { return Err("undo-too-late".to_string()) };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        if doc.get("mail_rule").is_none() {
+            doc.insert("mail_rule", Item::ArrayOfTables(ArrayOfTables::new()));
+        }
+        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Err(fail("its mail rules are not a list of tables".to_string())) };
+        let id_of = |table: &Table| table.get("id").and_then(Item::as_str).map(str::trim).unwrap_or_default().to_string();
+        let mut sorted: Vec<&TakenMailRule> = taken.iter().collect();
+        sorted.sort_by_key(|t| t.at);
+        let mut given = 0;
+        for one in sorted {
+            let parsed: DocumentMut = one.text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+            let Some(mut table) = parsed.get("mail_rule").and_then(Item::as_array_of_tables).and_then(|t| t.get(0)).cloned() else { continue };
+            let id = id_of(&table);
+            let there = rules.iter().position(|t| !id.is_empty() && id_of(t) == id);
+            match there.and_then(|at| rules.get_mut(at)) {
+                Some(there) => there["stays"] = value(true),
+                None => {
+                    table["stays"] = value(true);
+                    // Drawn where it is put back: just before the table that now holds its place, else after the last.
+                    let at = one.at.min(rules.len());
+                    table.set_position(rules.get(at).and_then(Table::position));
+                    rules.insert(at, table);
+                }
+            }
+            given += 1;
+        }
+        if given > 0 {
+            write_ledger(path, &doc)?;
+        }
+        Ok(given)
+    })
+}
+
+/// A budget's mail rules kept in the file by your choice (`stays`) let go:
+/// the mark taken off each of `budget`'s tables, so that the next fold makes
+/// them rules (`wiring::migrate::fold_mail_rules`). The origins of those
+/// tables (`mail_rule_origin`), for an Undo (`keep_mail_rules`); none
+/// marked, nothing written.
+pub fn let_mail_rules_fold(path: &Path, budget: &str) -> Result<Vec<String>, String> {
+    mark_mail_rules(path, |at, rule| (rule.budget == budget && rule.stays).then(|| mail_rule_origin(at, rule)), false)
+}
+
+/// The tables of `origins` (`mail_rule_origin`) marked to stay in the file
+/// (`stays` true) or let go (false), each one whose mark differs: one
+/// table, or a budget's. The origins of those changed.
+pub fn set_mail_rules_stay(path: &Path, origins: &[String], stays: bool) -> Result<Vec<String>, String> {
+    mark_mail_rules(path, |at, rule| Some(mail_rule_origin(at, rule)).filter(|o| origins.contains(o) && rule.stays != stays), stays)
+}
+
+/// The tables of `origins` marked `stays` again: `let_mail_rules_fold`'s Undo.
+pub fn keep_mail_rules(path: &Path, origins: &[String]) -> Result<Vec<String>, String> {
+    set_mail_rules_stay(path, origins, true)
+}
+
+/// The tables whose sharing id is among `ids` marked `stays`, never a
+/// table without an id (one named by its place, which another table may
+/// hold by then): the fold's Undo, for a table the fold could not take
+/// out (`wiring::migrate::unfold_mail_rules`). The origins of those changed.
+pub fn keep_mail_rules_of_ids(path: &Path, ids: &[String]) -> Result<Vec<String>, String> {
+    mark_mail_rules(path, |at, rule| (!rule.stays && !rule.route.id.trim().is_empty() && ids.iter().any(|id| id == rule.route.id.trim())).then(|| mail_rule_origin(at, rule)), true)
+}
+
+/// Each table `chosen` names (by its place and its rule) given `stays = on`
+/// (`on` false: the key taken away), under the file's lock, every other
+/// table, comment and line as it was. The origins of those changed.
+fn mark_mail_rules(path: &Path, chosen: impl Fn(usize, &MailRule) -> Option<String>, on: bool) -> Result<Vec<String>, String> {
+    crate::filelock::with_lock(path, || {
+        let fail = |e: String| format!("{}: {e}", path.display());
+        let text = match crate::files::read_list(path) {
+            Ok(Some(text)) => text,
+            Ok(None) => return Ok(Vec::new()),
+            Err(e) => return Err(fail(e.to_string())),
+        };
+        let now: Ledger = toml::from_str(&text).map_err(|e| fail(e.to_string()))?;
+        let marked: Vec<(usize, String)> = now.mail_rules.iter().enumerate().filter_map(|(at, rule)| chosen(at, rule).map(|origin| (at, origin))).collect();
+        if marked.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        let Some(rules) = doc.get_mut("mail_rule").and_then(Item::as_array_of_tables_mut) else { return Ok(Vec::new()) };
+        if rules.len() != now.mail_rules.len() {
+            return Ok(Vec::new());
+        }
+        for (at, _) in &marked {
+            if let Some(table) = rules.get_mut(*at) {
+                if on {
+                    table["stays"] = value(true);
+                } else {
+                    table.remove("stays");
+                }
+            }
+        }
+        write_ledger(path, &doc)?;
+        Ok(marked.into_iter().map(|(_, origin)| origin).collect())
     })
 }
 

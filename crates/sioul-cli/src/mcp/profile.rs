@@ -9,13 +9,29 @@
 //! form as the person would; those not opened are counted, never named.
 //! `update_profile` changes them when the person asked, said in Sioul's
 //! window with Undo. Addresses and numbers are no secrets: nothing here is
-//! masked (the owner's rule of 12 December 2026); cards, the switches for
-//! agents and whether someone lives with the person are never given.
+//! masked (the owner's rule of 12 December 2026).
+//!
+//! Every field of a person (the standing rule of 12 December 2026;
+//! docs/mcp.md, "Every field"): `profile` gives each one's whole record in
+//! `fields`, as its table says (`sioul_core::fields`, "person"): their
+//! relation, date of birth, household, the cards that are them, a child's
+//! other parent's children, the relation's period, and their switches for
+//! agents, read only; `update_profile` takes a `fields` object merged over
+//! it (RFC 7396), written through the household's own writer
+//! (`persons::change`), as the person's page writes it. A card or a child
+//! kept from agents is left out of what is read and kept in what is written.
+//! Agents never change their own access: the switches are refused.
 
+use super::access;
+use super::fields::{default_of, read};
 use super::tools::{Answer, Args};
 use crate::{Session, one_line};
-use serde_json::{Value, json};
-use sioul_core::persons::{self, ME, Person, Persons};
+use serde_json::{Map, Value, json};
+use sioul_core::consent::Consent;
+use sioul_core::fields::{self as table, Access};
+use sioul_core::links::{self, Loaded};
+use sioul_core::persons::{self, ME, Person, Persons, Relation};
+use std::collections::BTreeMap;
 
 /// Who someone is to the person, in the word agents read ("in-household" unsaid).
 fn relation_of(person: &Person) -> &'static str {
@@ -79,14 +95,222 @@ pub(super) fn store(s: &Session) -> Persons {
     Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own)
 }
 
+/// A value as agents read it: TOML's dates, which serde hands over in
+/// `toml`'s own private form, as their text ("2014-05-12").
+fn plain_dates(value: Value) -> Value {
+    match value {
+        Value::Object(map) if map.len() == 1 && map.contains_key("$__toml_private_datetime") => map.into_iter().next().map_or(Value::Null, |(_, v)| v),
+        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, plain_dates(v))).collect()),
+        Value::Array(items) => Value::Array(items.into_iter().map(plain_dates).collect()),
+        other => other,
+    }
+}
+
+/// A person's record as the store holds it, as JSON: every field of the
+/// table, its dates as their text, what a later version wrote under `other`.
+fn raw_record(person: &Person) -> Map<String, Value> {
+    let mut map = match plain_dates(serde_json::to_value(person).unwrap_or(Value::Null)) {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    };
+    for key in person.other.keys() {
+        map.remove(key);
+    }
+    map.insert("other".into(), plain_dates(serde_json::to_value(&person.other).unwrap_or_else(|_| json!({}))));
+    map.insert("id".into(), json!(person.id));
+    for field in table::table("person").unwrap_or_default().into_iter().filter(|f| f.access != Access::Internal) {
+        if !map.contains_key(&field.name) {
+            map.insert(field.name.clone(), default_of(&field.shape));
+        }
+    }
+    map
+}
+
+/// What a person's record keeps from the agent, put back in what it writes:
+/// the cards kept from agents, the children closed to them.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Kept {
+    cards: Vec<String>,
+    of: Vec<String>,
+}
+
+/// A person's whole record, as agents read it (`profile`'s `fields`): every
+/// field as stored (`raw_record`), a card kept from agents and a child
+/// closed to them left out (returned apart), masked as every answer goes out.
+pub(super) fn person_record(consent: &Consent, store: &Persons, person: &Person) -> (Map<String, Value>, Kept) {
+    let mut map = raw_record(person);
+    let (cards, kept_cards): (Vec<String>, Vec<String>) = person.cards.iter().cloned().partition(|uid| consent.allows(&links::contact_uri(uid)));
+    let (of, kept_of): (Vec<String>, Vec<String>) = person.of.iter().cloned().partition(|id| store.get(id).is_some_and(|p| p.agents));
+    map.insert("cards".into(), json!(cards));
+    map.insert("of".into(), json!(of));
+    let map = match super::mask::json(Value::Object(map)) {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    };
+    (map, Kept { cards: kept_cards, of: kept_of })
+}
+
+/// A list of a person's kept under its ids (phones, e-mail addresses,
+/// places): a key that is no id of theirs gets one of its own, as the
+/// person's form gives a new entry.
+fn rekeyed<T>(given: BTreeMap<String, T>, before: &BTreeMap<String, T>) -> BTreeMap<String, T> {
+    given.into_iter().map(|(id, entry)| if before.contains_key(&id) { (id, entry) } else { (sioul_core::ids::new(), entry) }).collect()
+}
+
+/// A card's UID as given: its address (`sioul:contact/<UID>`) or the UID.
+fn card_uid(given: &str) -> String {
+    let given = given.trim();
+    if given.starts_with("sioul:contact/") { links::id_of(given) } else { given.to_string() }
+}
+
+/// The fields asked of a person (`patch`, checked already against what the
+/// agent read) over the person as the store holds them now (`store`, under
+/// its lock), checked as the person's page checks them: a person of the
+/// household keeps a name no other of their side has; the person's own
+/// relation is never changed, another's is one Sioul knows; a child's other
+/// parent's children are children of the household; a new card is one open
+/// to agents, and leaves whoever had it (a card is one person's at a time),
+/// never someone kept from agents. What the agent may not see is put back
+/// (`kept`); what a later version wrote stays as it is.
+fn patched(store: &mut Persons, consent: &Consent, id: &str, patch: &Map<String, Value>, kept: &Kept) -> Result<Person, String> {
+    let fresh = store.profile(id).ok_or("This person is no longer there.")?;
+    let merged = match table::merged(&Value::Object(raw_record(&fresh)), &Value::Object(patch.clone())) {
+        Value::Object(mut map) => {
+            map.remove("other");
+            map.remove("id");
+            Value::Object(map)
+        }
+        _ => return Err("“fields” is an object.".into()),
+    };
+    let mut next: Person = read("fields", &merged)?;
+    next.id = fresh.id.clone();
+    next.other = fresh.other.clone();
+    for (key, value) in [("name", &mut next.name), ("full_name", &mut next.full_name), ("usual_name", &mut next.usual_name)] {
+        if patch.contains_key(key) {
+            *value = one_line(value.trim()).trim().to_string();
+        }
+    }
+    // Lists under their ids, each entry's later-version keys kept; empty ones gone.
+    next.phones = rekeyed(std::mem::take(&mut next.phones), &fresh.phones);
+    next.emails = rekeyed(std::mem::take(&mut next.emails), &fresh.emails);
+    next.places = rekeyed(std::mem::take(&mut next.places), &fresh.places);
+    for (list, before) in [(&mut next.phones, &fresh.phones), (&mut next.emails, &fresh.emails)] {
+        for (key, reach) in list.iter_mut() {
+            (reach.label, reach.value) = (one_line(reach.label.trim()).trim().to_string(), one_line(reach.value.trim()).trim().to_string());
+            reach.other = before.get(key).map(|b| b.other.clone()).unwrap_or_default();
+        }
+        list.retain(|_, r| !r.value.is_empty());
+    }
+    for (key, place) in next.places.iter_mut() {
+        for part in [&mut place.label, &mut place.name, &mut place.postcode, &mut place.city, &mut place.state] {
+            *part = one_line(part.trim()).trim().to_string();
+        }
+        place.lines = place.lines.iter().map(|l| one_line(l.trim()).trim().to_string()).filter(|l| !l.is_empty()).collect();
+        let country = place.country.trim().to_string();
+        place.country = sioul_core::clients::country(&country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
+        place.other = fresh.places.get(key).map(|b| b.other.clone()).unwrap_or_default();
+    }
+    next.places.retain(|_, p| !p.is_empty());
+    if id != ME {
+        if next.name.is_empty() {
+            return Err("A person of the household keeps a name.".into());
+        }
+        let side = next.relation().holds_papers();
+        if persons::key(&next.name) != persons::key(&fresh.name) && store.persons.iter().any(|p| p.id != id && p.relation().holds_papers() == side && p.named(&next.name)) {
+            return Err(format!("{} is already among the person's people.", one_line(&next.name)));
+        }
+    }
+    if patch.contains_key("relation") {
+        let word = next.relation.trim().to_ascii_lowercase();
+        if id == ME {
+            return Err("The person's own relation is “me”: it is never changed.".into());
+        }
+        let relation = Relation::parse(&word);
+        if !word.is_empty() && (relation == Relation::Unsaid || relation == Relation::Me) {
+            return Err(format!("“relation” is child, parent, partner, kin, helped, other-parent, or \"\" (in the household, nothing more said); not “{}”.", one_line(&word)));
+        }
+        next.relation = relation.id().to_string();
+    }
+    if patch.contains_key("of") || patch.contains_key("relation") {
+        for child in next.of.iter().filter(|c| !fresh.of.contains(c)) {
+            if !store.get(child).is_some_and(|p| p.agents && p.relation() == Relation::Child) {
+                return Err(format!("“of” gives the children, by id, of a child's other parent: “{}” is no child of the household open to agents.", one_line(child)));
+            }
+        }
+        next.of.extend(kept.of.iter().filter(|c| !next.of.contains(c)).cloned().collect::<Vec<_>>());
+        // Someone who is no child's other parent has no children here, as the person's page saves them.
+        if next.relation() != Relation::OtherParent {
+            if patch.get("of").and_then(Value::as_array).is_some_and(|children| !children.is_empty()) {
+                return Err("“of” is for a child's other parent alone: give the relation other-parent too, or no children.".into());
+            }
+            next.of.clear();
+        }
+    }
+    if patch.contains_key("cards") {
+        let mut cards: Vec<String> = Vec::new();
+        for uid in next.cards.iter().map(|c| card_uid(c)).filter(|c| !c.is_empty()) {
+            if !cards.contains(&uid) {
+                cards.push(uid);
+            }
+        }
+        for uid in cards.iter().filter(|c| !fresh.cards.contains(c)) {
+            if !consent.allows(&links::contact_uri(uid)) {
+                return Err(access::kept("A card given"));
+            }
+            if store.persons.iter().any(|p| p.id != id && !p.agents && p.cards.contains(uid)) {
+                return Err(access::kept("The card given"));
+            }
+        }
+        cards.extend(kept.cards.iter().filter(|c| !cards.contains(c)).cloned().collect::<Vec<_>>());
+        // A card is one person's at a time, as the person's page links it (`Persons::link_card`).
+        for other in store.persons.iter_mut().filter(|p| p.id != id) {
+            other.cards.retain(|c| !cards.contains(c) || fresh.cards.contains(c));
+        }
+        next.cards = cards;
+    }
+    Ok(next)
+}
+
+/// The papers' holder texts that named someone by their old name (`before`:
+/// the store as it was), made their new one (`persons::rename_holders`), as
+/// the window's rename does, under the wallet's lock: the wallet's file as it
+/// was and is, for Undo; none when no paper names them.
+fn renamed_papers(s: &Session, before: &Persons, id: &str, new: &str) -> Option<sioul_core::agentwrites::FileChange> {
+    use sioul_core::papers::{MANIFEST, Wallet};
+    let places = s.config.places()?;
+    let own = persons::own_names(&s.config, before);
+    let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+    let mut papers = Wallet::load_at(&places).ok()?.papers;
+    if persons::rename_holders(&mut papers, before, &local, &own, id, new) == 0 {
+        return None;
+    }
+    let manifest = places.records.join(MANIFEST);
+    let was = crate::files::read_to_string(&manifest).ok();
+    Wallet::change_at(&places, |wallet| persons::rename_holders(&mut wallet.papers, before, &local, &own, id, new)).ok()?;
+    let change = sioul_core::agentwrites::FileChange::of(&manifest, was);
+    (change.before != change.after).then_some(change)
+}
+
+/// The fields of a person `update_profile` also takes as an argument of its own.
+const NAMED: &[&str] = &["full_name", "usual_name", "name", "born", "phones", "emails", "places"];
+
 /// A person's address or id; `sioul:person/me` the person.
 fn person_id(given: &str) -> String {
     let given = given.trim();
     given.strip_prefix("sioul:person/").unwrap_or(given).to_string()
 }
 
+/// One person as `profile` gives them: their details, and every field in `fields`.
+fn shown(consent: &Consent, store: &Persons, person: &Person, language: &str) -> Value {
+    let mut out = details(person, language);
+    out["fields"] = Value::Object(person_record(consent, store, person).0);
+    out
+}
+
 pub fn profile(s: &Session, args: &Args) -> Result<Answer, String> {
     let store = store(s);
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
     let language = s.tr.language().to_string();
     let asked = args.line("person")?.map(|p| person_id(&p));
     let opened: Vec<&Person> = store.persons.iter().filter(|p| p.agents).collect();
@@ -97,14 +321,14 @@ pub fn profile(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let Some(person) = store.profile(id) else { return Err(format!("Sioul knows no person “{}”.", one_line(id))) };
         let said = if person.id == ME { "The person".to_string() } else { format!("{} ({})", person.name, relation_of(&person)) };
-        return Ok(Answer { text: line_of(&person, &said, &language), data: json!({ "persons": [details(&person, &language)], "kept_from_agents": 0 }) });
+        return Ok(Answer { text: line_of(&person, &said, &language), data: json!({ "persons": [shown(&consent, &store, &person, &language)], "kept_from_agents": 0 }) });
     }
     let me = store.me();
     let mut lines = vec![line_of(&me, "The person", &language)];
-    let mut out = vec![details(&me, &language)];
+    let mut out = vec![shown(&consent, &store, &me, &language)];
     for person in opened {
         lines.push(line_of(person, &format!("{} ({})", person.name, relation_of(person)), &language));
-        out.push(details(person, &language));
+        out.push(shown(&consent, &store, person, &language));
     }
     if closed > 0 {
         lines.push(format!("({closed} {} of the household the person has not opened to agents: left out on purpose. Do not guess who; ask the person if it matters.)", if closed == 1 { "person" } else { "persons" }));
@@ -189,11 +413,58 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     if id != ME && names.2.as_deref().is_some_and(|n| n.trim().is_empty()) {
         return Err("A person of the household keeps a name.".into());
     }
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    // Every field (`fields`), merged over the person as the agent reads them (`profile`'s `fields`):
+    // a field given as it reads changes nothing; one given here and as an argument too, refused.
+    let asked = match super::fields::given(args)? {
+        Some(given) => {
+            let person = store.profile(&id).ok_or_else(|| format!("Sioul knows no person “{}”.", one_line(&id)))?;
+            let (record, kept) = person_record(&consent, &store, &person);
+            let patch = super::fields::changed("person", &record, &given)?;
+            if let Some(twice) = patch.keys().find(|k| NAMED.contains(&k.as_str()) && args.has(k)) {
+                return Err(format!("“{twice}” is given twice, in “fields” and as “{twice}”: give it once."));
+            }
+            for day in ["born", "since", "until"] {
+                if let Some(text) = patch.get(day).filter(|v| !v.is_null()) {
+                    if !text.as_str().is_some_and(|t| t.trim().parse::<jiff::civil::Date>().is_ok()) {
+                        return Err(format!("“{day}” is a day, as 2014-05-12, or null; not {text}."));
+                    }
+                }
+            }
+            Some((patch, kept)).filter(|(patch, _)| !patch.is_empty())
+        }
+        None => None,
+    };
     let path = Persons::default_path();
+    // A new name for someone of the household, as their page renames them (the window's
+    // `rename_texts`): the papers' holder texts and the agendas' words that named the old one
+    // follow, so that older versions show it and no read of an old text makes them twice. An
+    // agenda's words live in config.toml, written only through the sealed store's door: checked
+    // before anything is written.
+    let was_store = Persons::load(&path);
+    let old_name = was_store.get(&id).map(|p| p.name.clone()).unwrap_or_default();
+    let new_name = names.2.clone().or_else(|| asked.as_ref().and_then(|(patch, _)| patch.get("name")).and_then(Value::as_str).map(|n| one_line(n.trim()).trim().to_string()));
+    let renamed = new_name.filter(|new| id != ME && !old_name.is_empty() && persons::key(new) != persons::key(&old_name));
+    if let Some(new) = &renamed {
+        let side = was_store.get(&id).is_some_and(|p| p.relation().holds_papers());
+        if was_store.persons.iter().any(|p| p.id != id && p.relation().holds_papers() == side && p.named(new)) {
+            return Err(format!("{} is already among the person's people.", one_line(new)));
+        }
+    }
+    let agendas_renamed = renamed.as_ref().map(|new| persons::renamed_agendas(&s.config.agenda.calendars, &was_store, &id, new)).unwrap_or_default();
+    let config_path = if agendas_renamed.is_empty() {
+        None
+    } else {
+        Some(super::settings::writable_config(s).map_err(|refused| format!("{refused} Their agenda names them, and its name follows theirs only through that door: rename them on their page in Sioul's window."))?)
+    };
     let before = crate::files::read_to_string(&path).ok();
-    let changed = persons::change(&path, |store| {
-        let Some(mut person) = store.profile(&id) else { return false };
+    let changed = persons::change(&path, |store| -> Result<bool, String> {
+        let Some(mut person) = store.profile(&id) else { return Ok(false) };
         let was = person.clone();
+        if let Some((patch, kept)) = &asked {
+            person = patched(store, &consent, &id, patch, kept)?;
+        }
         if let Some(full) = &names.0 {
             person.full_name = full.trim().to_string();
         }
@@ -206,27 +477,54 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
         if let Some(born) = born {
             person.born = born;
         }
+        // Each entry kept under its id keeps what a later version wrote in it, as the person's form keeps it.
         if let Some(phones) = phones {
+            let before = person.phones.clone();
             person.phones = keep_ids(phones, &person.phones, |a, b| a.value == b.value, |r, at| r.order = at);
+            person.phones.iter_mut().for_each(|(id, r)| r.other = before.get(id).map(|b| b.other.clone()).unwrap_or_default());
         }
         if let Some(emails) = emails {
+            let before = person.emails.clone();
             person.emails = keep_ids(emails, &person.emails, |a, b| a.value.eq_ignore_ascii_case(&b.value), |r, at| r.order = at);
+            person.emails.iter_mut().for_each(|(id, r)| r.other = before.get(id).map(|b| b.other.clone()).unwrap_or_default());
         }
         if let Some(places) = places {
+            let before = person.places.clone();
             person.places = keep_ids(places, &person.places, |a, b| a.name == b.name && a.lines == b.lines && a.postcode == b.postcode && a.city == b.city, |p, at| p.order = at);
+            person.places.iter_mut().for_each(|(id, p)| p.other = before.get(id).map(|b| b.other.clone()).unwrap_or_default());
         }
         let changed = person != was;
+        // Named by hand: a person, whatever was said of the name before (as the person's page saves them).
+        if id != ME && person.names() != was.names() {
+            store.a_person_again(&person.names());
+        }
         store.put(person);
-        changed
-    })?;
+        Ok(changed)
+    })??;
     let after = store_now(&id);
     let who = if id == ME { "your details".to_string() } else { format!("{}'s details", after.name) };
+    let shown_now = |after: &Person| shown(&consent, &Persons::load(&path), after, s.tr.language());
     if !changed {
-        return Ok(Answer { text: format!("Nothing to change in {who}."), data: json!({ "changed": false, "person": details(&after, s.tr.language()) }) });
+        return Ok(Answer { text: format!("Nothing to change in {who}."), data: json!({ "changed": false, "person": shown_now(&after) }) });
     }
     let line = s.say("agent-profile-changed", &[("who", if id == ME { s.tr.text("agent-profile-yours", None) } else { after.name.clone() })]);
-    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "changed": true, "person": details(&after, s.tr.language()) }) })
+    let mut files = vec![sioul_core::agentwrites::FileChange::of(&path, before)];
+    if let Some(new) = &renamed {
+        files.extend(renamed_papers(s, &was_store, &id, new));
+        if let Some(config) = &config_path {
+            let was = crate::files::read_to_string(config).ok();
+            // As the window renames them: a field that cannot be written is left as it was.
+            for (place, field, value) in &agendas_renamed {
+                let _ = sioul_core::agendas::set_field(config, place, field, value);
+            }
+            let change = sioul_core::agentwrites::FileChange::of(config, was);
+            if change.before != change.after {
+                files.push(change);
+            }
+        }
+    }
+    super::items::say_in_window(line.clone(), files);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "changed": true, "person": shown_now(&after) }) })
 }
 
 /// A person's details as the store holds them now.

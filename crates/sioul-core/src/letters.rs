@@ -138,13 +138,17 @@ fn has(text: &str, phrases: &[String]) -> bool {
 /// What a letter says, by rules.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reading {
+    /// Who sent it; for a letter the person sent, to whom.
     pub sender: String,
+    /// What it is: a formal notice, a decision, a tax notice, a reminder, a bill, an appointment… (`Kind`).
     pub kind: Kind,
+    /// An amount it asks or gives, in the books' currency.
     pub amount: Option<Money>,
     /// The letter's own date ("Paris, le 3 octobre 2026").
     pub dated: Option<Date>,
     /// The date by which something is asked, and the words that set it.
     pub deadline: Option<Date>,
+    /// What it asks, or a line about it: the words that set its date, or the person's own.
     pub why: String,
     /// An appointment: its day, and its time when written.
     pub appointment: Option<(Date, Option<(i8, i8)>)>,
@@ -439,12 +443,15 @@ pub fn scan_id(path: &Path) -> (String, Date) {
 /// One letter kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Letter {
+    /// Its id, made once from its scan: its address is `sioul:letter/<id>`.
     pub id: String,
     /// Its scan: from the notes folder, or anywhere.
     pub file: String,
     /// The scan as it was when read: its name, size and time, to read it once.
     pub source: String,
+    /// The day it came.
     pub received: Option<Date>,
+    /// What it says, as read from its scan and put right by the person.
     pub reading: Reading,
     /// The project it belongs with: `case` in the file, the key every
     /// version of Sioul reads (`project` reads too).
@@ -484,10 +491,34 @@ pub struct Letter {
 }
 
 impl Letter {
-    /// Whether its task is among `tasks`: by its UID, or by the id a list
-    /// that keeps no UID gave it (`task_elsewhere`); open or done alike.
+    /// Its task among `tasks`: by its UID, or by the id a list that keeps no
+    /// UID gave it (`task_elsewhere`); open or done alike.
+    pub fn task_of<'a>(&self, tasks: &'a [crate::tasks::Task]) -> Option<&'a crate::tasks::Task> {
+        if self.task.is_empty() {
+            return None;
+        }
+        tasks.iter().find(|t| t.uid == self.task || (!self.task_elsewhere.is_empty() && t.uid == self.task_elsewhere))
+    }
+
+    /// Whether its task is among `tasks` (`task_of`); open or done alike.
     pub fn task_in(&self, tasks: &[crate::tasks::Task]) -> bool {
-        !self.task.is_empty() && tasks.iter().any(|t| t.uid == self.task || (!self.task_elsewhere.is_empty() && t.uid == self.task_elsewhere))
+        self.task_of(tasks).is_some()
+    }
+
+    /// Whether its task is `uid`: by its UID, or by the id a list that keeps
+    /// no UID gave it (`task_elsewhere`). A task "made for" this letter.
+    pub fn made_for(&self, uid: &str) -> bool {
+        !uid.is_empty() && (self.task == uid || self.task_elsewhere == uid)
+    }
+
+    /// Whether it waits on the Porch (docs/porch.md, "Paper letters"): a
+    /// letter that came to the person (received: a draft or a letter sent is
+    /// their own, never a row), not done with. Its own state alone: a letter
+    /// dealt with is one a rule or the person marked done (preset G.4,
+    /// `letter-task-done`, once the task made for it is done; "Done, filed").
+    /// Dismiss, a word of its row, is the Porch's own (`notices`).
+    pub fn waits_on_porch(&self) -> bool {
+        self.state == State::Received && self.status != "done"
     }
 }
 
@@ -1006,6 +1037,24 @@ mod tests {
 
     fn day(text: &str) -> Date {
         text.parse().unwrap()
+    }
+
+    /// A letter waits on the Porch by its own state alone (14 December
+    /// 2026): received and not done. Done (by "Done, filed", or by preset
+    /// G.4 once the task made for it is done), it leaves; a draft or a
+    /// letter sent never waits there; received again, it waits. Its task is
+    /// "made for" it by its UID or by the id a list without UIDs gave it.
+    #[test]
+    fn a_letter_waits_on_the_porch_by_its_own_state() {
+        let request = Letter { id: "request".into(), status: "new".into(), task: "sioul-1".into(), reading: Reading { deadline: Some(day("2026-12-16")), ..Reading::default() }, ..Letter::default() };
+        assert!(request.waits_on_porch(), "received, not done");
+        assert!(!Letter { status: "done".into(), ..request.clone() }.waits_on_porch(), "done with");
+        assert!(!Letter { state: State::Draft, ..request.clone() }.waits_on_porch(), "a draft is the person's own");
+        assert!(!Letter { state: State::Sent, ..request.clone() }.waits_on_porch(), "a letter sent too");
+        assert!(Letter { state: State::Received, ..request.clone() }.waits_on_porch(), "received again: it waits");
+        assert!(request.made_for("sioul-1") && !request.made_for("sioul-2") && !request.made_for(""));
+        let elsewhere = Letter { task: String::new(), task_elsewhere: "g-17".into(), ..request.clone() };
+        assert!(elsewhere.made_for("g-17") && !elsewhere.made_for(""), "by the id a list without UIDs gave it");
     }
 
     #[test]

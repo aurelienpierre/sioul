@@ -7,6 +7,10 @@
 // room kept for the rest; a tip says what they are. On a click, the next four
 // hours, then the parts of the days to come, and where the data comes from.
 // Without a place, a quiet icon that offers to choose one.
+// The air beside it (docs/weather.md): in the line, its band in two words
+// only while the hours to come ask for an easy ride (moderate and beyond),
+// never on a narrow window; in the pop-up, its word beside each hour and
+// part of a day, a calm line for cycling, and the switch that hides it.
 
 pragma ComponentBehavior: Bound
 
@@ -27,6 +31,14 @@ LineButton {
     readonly property var hours: applet.now && !applet.compact && applet.Window.width >= (applet.below ? 1200 : 900) ? applet.shown.view.hours.slice(0, 2) : []
     property bool choosing: false
     readonly property var places: applet.sioul.placesFound ? JSON.parse(applet.sioul.placesFound) : []
+    // The air quality asked for (`[weather] air_quality`, on unless set off).
+    readonly property bool airOn: applet.shown === null || applet.shown.air_on !== false
+    // The air over the hour under way and the next four; null without it.
+    readonly property var air: applet.airOn && applet.shown && applet.shown.view.air ? applet.shown.view.air : null
+    // Said in the line itself only when it asks for an easy ride, where there is room.
+    readonly property bool airSaid: applet.air !== null && applet.air.matters && !applet.compact
+    // The pop-up, once made (for the tests and the window's images).
+    readonly property var popup: popupLoader.item
 
     // For the window's images: the forecast open, then as an image.
     function openForecast() {
@@ -47,8 +59,8 @@ LineButton {
     display: AbstractButton.TextBesideIcon
     icon.name: applet.now ? applet.now.icon : "weather-none-available-symbolic"
     text: applet.now ? applet.now.temperature : ""
-    name: applet.now ? [applet.now].concat(applet.hours).map(s => s.label + ": " + s.words + ", " + s.temperature).join("; ") : applet.sioul.text("weather-choose")
-    tip: applet.now ? applet.sioul.textWith(applet.hours.length > 0 ? "weather-tip-hours" : "weather-tip", "place", applet.shown.place) + "\n" + applet.now.words : applet.sioul.text("weather-choose")
+    name: applet.now ? [applet.now].concat(applet.hours).map(s => s.label + ": " + s.words + ", " + s.temperature).join("; ") + (applet.air ? ". " + applet.air.line : "") : applet.sioul.text("weather-choose")
+    tip: applet.now ? applet.sioul.textWith(applet.hours.length > 0 ? "weather-tip-hours" : "weather-tip", "place", applet.shown.place) + "\n" + applet.now.words + (applet.air ? "\n" + applet.air.line : "") : applet.sioul.text("weather-choose")
     menuOpen: popupLoader.item !== null && (popupLoader.item as Popup).opened
     onChosen: {
         applet.choosing = applet.shown === null
@@ -109,6 +121,16 @@ LineButton {
                 }
             }
         }
+        // The air, in two words, while it asks for an easy ride.
+        Label {
+            objectName: "airShort"
+            visible: applet.airSaid
+            Layout.leftMargin: 8
+            text: applet.air ? applet.air.short : ""
+            textFormat: Text.PlainText
+            font.pixelSize: 11
+            color: applet.theme.muted
+        }
     }
 
     // Made the first time it opens, its rows with it.
@@ -121,7 +143,8 @@ LineButton {
 
             y: applet.below ? applet.height + 6 : -height - 6
             x: Math.min(0, applet.parent ? applet.parent.width - applet.x - width : 0)
-            width: 360
+            // Wider with the air's words beside each hour, never wider than the window.
+            width: Math.min(applet.air ? 420 : 360, Math.max(280, applet.Window.width - 16))
             padding: 12
             modal: false
             // Escape, and a phone's Back, close it first (SafePopup.qml).
@@ -164,7 +187,7 @@ LineButton {
                             spacing: 8
 
                             Label {
-                                Layout.preferredWidth: 150
+                                Layout.preferredWidth: applet.air ? 130 : 150
                                 text: slot.modelData.label
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
@@ -189,11 +212,52 @@ LineButton {
                                 color: applet.theme.muted
                                 font.features: { "tnum": 1 }
                             }
+                            // The air then, in a word; over a part of a day, its worst hour's.
+                            Label {
+                                objectName: "airWord"
+                                visible: applet.air !== null
+                                Layout.preferredWidth: 84
+                                text: slot.modelData.air || ""
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.pixelSize: 11
+                                color: applet.theme.muted
+                            }
                         }
                     }
                     Label {
                         visible: applet.shown !== null && applet.now === null
                         text: applet.sioul.text("weather-none")
+                        color: applet.theme.muted
+                    }
+                    // The air over the next hours, for cycling, in one calm line.
+                    Label {
+                        objectName: "airLine"
+                        visible: applet.air !== null
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        text: applet.air ? applet.air.line : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: applet.theme.text
+                    }
+                    // What sets it, while it asks for an easy ride.
+                    Label {
+                        objectName: "airMostly"
+                        visible: applet.air !== null && applet.air.matters && applet.air.mostly !== ""
+                        Layout.fillWidth: true
+                        text: applet.air ? applet.air.mostly : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 11
+                        color: applet.theme.muted
+                    }
+                    Label {
+                        objectName: "airNone"
+                        visible: applet.airOn && applet.air === null && applet.now !== null
+                        Layout.fillWidth: true
+                        text: applet.sioul.text("air-none")
+                        wrapMode: Text.Wrap
                         color: applet.theme.muted
                     }
                     // Credited where shown, as its licence asks.
@@ -205,6 +269,39 @@ LineButton {
                         color: applet.theme.muted
                         linkColor: applet.theme.muted
                         onLinkActivated: link => Qt.openUrlExternally(link)
+                    }
+                    // Credited where shown, as the air's licences ask.
+                    Label {
+                        visible: applet.air !== null
+                        Layout.fillWidth: true
+                        text: "<a href=\"https://open-meteo.com/en/docs/air-quality-api\">" + applet.theme.escaped(applet.air ? applet.air.credit : "") + "</a>"
+                        textFormat: Text.RichText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 11
+                        color: applet.theme.muted
+                        linkColor: applet.theme.muted
+                        onLinkActivated: link => Qt.openUrlExternally(link)
+                    }
+                    // The one place of this setting: where the air is shown.
+                    WrapCheckBox {
+                        id: airSwitch
+
+                        objectName: "airSwitch"
+                        Layout.fillWidth: true
+                        text: applet.sioul.text("air-show")
+                        checked: applet.airOn
+                        onToggled: {
+                            applet.sioul.setWeatherAir(airSwitch.checked)
+                            // The setting says, as written: back to it.
+                            airSwitch.checked = Qt.binding(() => applet.airOn)
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: applet.sioul.text("air-privacy")
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 11
+                        color: applet.theme.muted
                     }
                     Button {
                         flat: true

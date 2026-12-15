@@ -84,6 +84,51 @@ Item {
             return all(line, i => i.objectName === "workNow")[0]
         }
 
+        // A time for you (docs/areas.md, "Time for you"): "Work now" is the one press that goes over
+        // it, said so; the extensions of work are not offered during it, and before it each one that
+        // would run into it says where it stops, "Work until 18:00, then time for you".
+        function test_a_time_for_you_holds_as_a_meal_holds() {
+            for (const compact of [false, true]) {
+                shell.compact = compact
+                mock.worked = 0
+                shell.moment = { quiet: true, sleep: false, time: "leisure", reason: "for-you", line: "Time for you: Music.", work_now_until: "19:30", dnd: { reach_tonight: 0 } }
+                const line = createTemporaryObject(lineComponent, root)
+                waitForRendering(line)
+                const press = button(line)
+                verify(press.visible, "offered")
+                compare(press.text, "mode-work-now-for-you")
+                press.chosen()
+                compare(mock.worked, 1)
+                line.openModeMenu()
+                const menu = all(line, i => i.item !== undefined && i.item !== null && i.item.itemAt !== undefined)[0].item
+                const items = []
+                for (let i = 0; i < menu.count; i++) {
+                    if (menu.itemAt(i).visible && /^mode-work-(30|60|120|240)$|^mode-work-until-tonight|^mode-work-then/.test(String(menu.itemAt(i).text)))
+                        items.push(menu.itemAt(i))
+                }
+                compare(items.length, 0, "no extension during it")
+                menu.close()
+                line.destroy()
+            }
+            shell.compact = false
+            // Before it: an hour more runs into it at 18:00 (in 30 minutes); half an hour more stops short of it.
+            const at = Math.floor(Date.now() / 1000) + 40 * 60
+            shell.moment = { quiet: true, sleep: false, time: "admin", reason: "admin-time", line: "", work_now_until: "", for_you_next: { at: at, said: "18:00" }, dnd: { reach_tonight: 0 } }
+            const line = createTemporaryObject(lineComponent, root)
+            waitForRendering(line)
+            verify(line.forYouBefore(at + 60) && !line.forYouBefore(at - 60))
+            line.openModeMenu()
+            const menus = all(line, i => i.item !== undefined && i.item !== null && i.item.itemAt !== undefined)
+            verify(menus.length > 0, "its menu made")
+            const menu = menus[0].item
+            const texts = []
+            for (let i = 0; i < menu.count; i++)
+                texts.push(String(menu.itemAt(i).text))
+            verify(texts.indexOf("mode-work-then-for-you: 18:00") >= 0, "an hour more says where it stops: " + texts)
+            verify(texts.indexOf("mode-work-30") >= 0, "half an hour more as usual: " + texts)
+            menu.close()
+        }
+
         function test_work_now_is_one_press_whenever_it_applies() {
             for (const compact of [false, true]) {
                 shell.compact = compact

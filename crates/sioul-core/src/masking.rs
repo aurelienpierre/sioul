@@ -86,8 +86,13 @@ fn iban_checks(iban: &str) -> bool {
 /// A payment card number, Luhn's check digit right: 16 or 19 digits from a
 /// network's first digit (2 to 6), or 15 from American Express's 34 and 37.
 /// Fourteen digits are left alone: a SIRET has a Luhn key too, and is no secret.
+/// Nor does a number begin with a day ("2026-12-15"): a letter's id is a day
+/// then eight characters, sometimes all digits, and one in ten of those has
+/// Luhn's digit right, so an agent was given an address that led nowhere; two
+/// days side by side are sixteen digits too. No card is written 4-2-2, and no
+/// network numbers its cards from 20.
 pub fn card_at(chars: &[char], start: usize) -> Option<(usize, String)> {
-    if !matches!(chars.get(start), Some('2'..='6')) {
+    if !matches!(chars.get(start), Some('2'..='6')) || day_at(chars, start) {
         return None;
     }
     let shaped = |digits: &str| match digits.len() {
@@ -97,6 +102,13 @@ pub fn card_at(chars: &[char], start: usize) -> Option<(usize, String)> {
     };
     let ends = runs(chars, start, |c| c.is_ascii_digit(), true, 19);
     ends.into_iter().rev().filter(|(_, digits)| shaped(digits)).find(|(_, digits)| luhn(digits)).map(|(end, digits)| (end, format!("[card …{}]", &digits[digits.len() - 4..])))
+}
+
+/// Whether a day of this century starts at `start`, year-month-day with its hyphens.
+fn day_at(chars: &[char], start: usize) -> bool {
+    let Some(written) = chars.get(start..start + 10) else { return false };
+    let day: String = written.iter().collect();
+    day.starts_with("20") && written[4] == '-' && written[7] == '-' && !chars.get(start + 10).is_some_and(char::is_ascii_digit) && day.parse::<jiff::civil::Date>().is_ok()
 }
 
 fn luhn(digits: &str) -> bool {
@@ -127,4 +139,30 @@ pub fn nir_at(chars: &[char], start: usize) -> Option<(usize, String)> {
     let number: u64 = digits[..13].parse().ok()?;
     let key: u64 = digits[13..].parse().ok()?;
     (97 - number % 97 == key).then(|| (end, NIR.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(text: &str) -> Option<String> {
+        card_at(&text.chars().collect::<Vec<char>>(), 0).map(|(_, hidden)| hidden)
+    }
+
+    /// A letter's id, a day then eight digits that make Luhn's key right, is
+    /// no card's number (an agent's address for it was masked, seen on CI on
+    /// 15 December 2026), nor are two days side by side; a card's number is
+    /// hidden however it is grouped, from Mastercard's 2221 too.
+    #[test]
+    fn a_day_begins_no_card_s_number() {
+        assert!(luhn("2026121512345679") && luhn("2026121520261223"), "both would pass for a card");
+        assert_eq!(card("2026-12-15-12345679"), None);
+        assert_eq!(card("2026-12-15 2026-12-23"), None);
+        for number in ["4111 1111 1111 1111", "4111-1111-1111-1111", "4111111111111111"] {
+            assert_eq!(card(number).as_deref(), Some("[card …1111]"), "{number}");
+        }
+        assert_eq!(card("2221 0000 0000 0009").as_deref(), Some("[card …0009]"));
+        // Not a day: no exception.
+        assert_eq!(card("2026-1215-1234-5679").as_deref(), Some("[card …5679]"));
+    }
 }

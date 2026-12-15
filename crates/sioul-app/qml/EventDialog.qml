@@ -189,6 +189,8 @@ SafeDialog {
         fromBox.currentIndex = Math.max(0, dialog.senders.indexOf(dialog.fromChosen))
     }
     onFromChosenChanged: dialog.showFrom()
+    // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same.
+    property bool forYou: false
     property bool moreShown: false
     property string problem: ""
     // The clock its times are on (`EventEdit::clock`): "" the time zone shown
@@ -321,6 +323,8 @@ SafeDialog {
             dialog.busy = f.busy
             dialog.busyTouched = true
         }
+        if (f.for_you !== undefined)
+            dialog.forYou = f.for_you === true
         dialog.links = f.links || []
         dialog.guests = f.guests || dialog.guests
         dialog.from = f.from || ""
@@ -412,6 +416,7 @@ SafeDialog {
             dialog.reminds = JSON.parse(dialog.sioul.reminderChoices(dialog.remind) || "[]")
             dialog.busy = e.busy !== undefined && e.busy !== null ? e.busy : !e.all_day
             dialog.busyTouched = e.busy !== undefined && e.busy !== null
+            dialog.forYou = e.for_you === true
             dialog.moreShown = e.notes !== "" || e.repeat !== "" || dialog.around.before > 0 || dialog.around.after > 0 || dialog.remind !== "" || ["cognitive", "emotional", "anxiety", "body", "gain"].some(n => dialog.rating(n) !== null)
             // What was typed here before, closed without Save: given back, said so.
             dialog.loadedForm = JSON.stringify(dialog.form())
@@ -451,6 +456,7 @@ SafeDialog {
             dialog.reminds = JSON.parse(dialog.sioul.reminderChoices("") || "[]")
             dialog.busy = true
             dialog.busyTouched = false
+            dialog.forYou = false
             dialog.moreShown = false
         }
         dialog.closedBySave = false
@@ -642,6 +648,7 @@ SafeDialog {
             demands: dialog.demands,
             remind: dialog.remind,
             busy: dialog.busyTouched ? dialog.busy : null,
+            for_you: dialog.forYou,
             geo: dialog.geo,
             links: dialog.links,
             guests: dialog.guests,
@@ -823,6 +830,26 @@ SafeDialog {
                 font.pixelSize: 12
                 color: dialog.theme.muted
             }
+            // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the
+            // same. A meeting with others keeps it in your own file, never in the meeting.
+            CheckBox {
+                id: forYouMark
+
+                objectName: "eventForYouMark"
+                visible: dialog.legOf === ""
+                text: dialog.sioul.text("event-for-you")
+                checked: dialog.forYou
+                onToggled: dialog.forYou = forYouMark.checked
+            }
+            Label {
+                visible: forYouMark.visible
+                Layout.fillWidth: true
+                text: dialog.sioul.text("event-for-you-help")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: dialog.theme.muted
+            }
             GridLayout {
                 enabled: !dialog.withOthers
                 columns: 3
@@ -920,6 +947,18 @@ SafeDialog {
                 theme: dialog.theme
                 zone: dialog.clockOther ? dialog.clock : ""
                 onPicked: name => dialog.clock = name
+            }
+            // A time for you its hours fall in (docs/areas.md, "Time for you"): said once, here;
+            // nothing to confirm, and the event holds that day. Not for an event marked as
+            // counting as time for you itself.
+            Label {
+                objectName: "eventForYou"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: allDay.checked || dialog.forYou ? "" : dialog.sioul.forYouFalls(startDay.date + "T" + startTime.text, endDay.date + "T" + endTime.text, dialog.clock)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.muted
             }
             Label {
                 objectName: "eventClockLine"

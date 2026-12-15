@@ -26,7 +26,7 @@ use sioul_core::compose::Draft;
 use sioul_core::links::{self, Kind as LinkKind, Loaded, LocalLinks};
 use sioul_core::notes;
 use sioul_core::plan::{self, Plan, Settings};
-use sioul_core::taskview::{self, BoardView, Context, Filter, ListView, NowView, TimelineView};
+use sioul_core::taskview::{self, BoardView, Context, Filter, ListView, NowView, Others, TimelineView};
 use sioul_core::tasks::{self, ContactRef, Link, Status, Task, TaskEdit};
 use sioul_core::timelog::{self, Running};
 use sioul_core::today::{Today, Weather};
@@ -214,12 +214,55 @@ pub(crate) fn show_anyway(qt: &QtThread, shared: &Arc<Shared>, on: bool) {
 /// in quiet time no longer vanishes at once; `taskview::Filter::fresh`).
 static FRESH: std::sync::Mutex<BTreeSet<String>> = std::sync::Mutex::new(BTreeSet::new());
 
-/// The Tasks page was left: the tasks made there follow the hours again.
+/// The Tasks page was left: the tasks made there follow the hours again,
+/// and the full views show your tasks again if theirs were asked (`show_others`).
 pub(crate) fn forget_fresh(qt: &QtThread, shared: &Arc<Shared>) {
     let had = FRESH.lock().map(|mut fresh| std::mem::take(&mut *fresh)).is_ok_and(|was| !was.is_empty());
-    if had {
+    let theirs = shared.work.lock().is_ok_and(|mut state| std::mem::take(&mut state.filter.others) != Others::Left);
+    if had || theirs {
         show_work(qt, shared);
     }
+}
+
+/// The full task views show the tasks assigned to others alone (`on`,
+/// `taskview::Others::Only`), or yours again: the page's own choice while it
+/// shows, never kept (docs/tasks.md, "Assigned to").
+pub(crate) fn show_others(qt: &QtThread, shared: &Arc<Shared>, on: bool) {
+    if let Ok(mut state) = shared.work.lock() {
+        state.filter.others = if on { Others::Only } else { Others::Left };
+    }
+    show_work(qt, shared);
+}
+
+/// The tasks assigned to others alone, as the Tasks page says them once
+/// above its full views (docs/tasks.md, "Assigned to").
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+struct OthersShown {
+    /// Theirs alone are shown, as asked on the page.
+    shown: bool,
+    /// How many open ones your views leave out.
+    count: usize,
+    /// "20 tasks given to Alex are not in your plan."; while theirs are
+    /// shown, what the view is; "" when there is nothing to say.
+    line: String,
+}
+
+/// What the page says of the tasks assigned to others alone: each person
+/// named as your household names them (a person whose card or address it
+/// is), else as the task does.
+fn others_shown(tasks: &[Task], lists_off: &BTreeSet<String>, others: Others, household: &sioul_core::persons::Persons) -> OthersShown {
+    let name_of = |who: &tasks::Assignee| {
+        household
+            .persons
+            .iter()
+            .find(|p| (!who.contact.is_empty() && p.cards.iter().any(|c| contacts::same_card(&who.contact, &links::contact_uri(c)))) || (!who.address.is_empty() && p.emails.values().any(|e| e.value.trim().eq_ignore_ascii_case(&who.address))))
+            .map(|p| p.name.trim().to_string())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| who.name.clone())
+    };
+    let left = taskview::left_to_others(tasks, lists_off, &tr(), name_of);
+    let shown = others == Others::Only;
+    OthersShown { shown, count: left.count, line: if shown { tr().text("task-others-shown", None) } else { left.line } }
 }
 
 /// The tasks made on the page, each with the line its row says while the
@@ -307,8 +350,16 @@ impl Desk {
         let (removed, skipped) = mail::hidden_pim(shared);
         let live = pim::without_waiting(read.as_ref().clone(), &removed, &skipped);
         // What your record says: ratings said after tasks, corrected lengths, what a day holds (docs/capacity.md).
-        let settings = crate::capacity::planned(settings(today.weather, &situation, &loaded, shared, &live), &loaded.tasks, &sessions);
+        let mut settings = crate::capacity::planned(settings(today.weather, &situation, &loaded, shared, &live), &loaded.tasks, &sessions);
+        // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
+        let planning = load_config().planning;
+        settings.kept = today.kept_for(&planning);
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
+        // The first plan of the day keeps its order, for every device (today.toml travels).
+        let mut today = today;
+        if today.keep_order(&planning, &plan, date, now.timestamp().as_second()) {
+            let _ = today.save(&Today::default_path());
+        }
         // Asleep no task shows, unless the page asked to see them all.
         let anyway = situation.mode.sleeps() && SHOWN_ANYWAY.load(Ordering::Relaxed);
         let filter = Filter { quiet: if anyway { None } else { situation.quiet_tasks() }, ..Filter::default() };
@@ -469,6 +520,8 @@ struct TasksShown {
     categories: Vec<String>,
     /// The people open tasks are assigned to, the most assigned first (`taskview::assignees_of`).
     assignees: Vec<AssigneeChoice>,
+    /// The tasks assigned to others alone: the line said once above the full views, and its button.
+    others: OthersShown,
     weather: Weather,
     now: NowView,
     list: ListView,
@@ -493,6 +546,9 @@ struct TasksShown {
     /// The same filter as the full views (list, board, timeline) show it:
     /// your word alone, never the hours (`FilterNow::shown_as`).
     agendas_full: crate::agenda::FilterShown,
+    /// A steady plan (`[planning] pace = "steady"`): today's order kept as
+    /// first planned, Now says so and offers Plan again (`plan_again`).
+    steady: bool,
 }
 
 /// Today, laid out: the events of today and every step the plan gives
@@ -671,6 +727,18 @@ pub(crate) fn forget_plan() {
 /// of today was made before. Health's list reads them (`health::pushed_on`).
 pub(crate) fn health_follows(before: Option<&std::collections::BTreeMap<String, i64>>, after: &std::collections::BTreeMap<String, i64>) -> bool {
     before != Some(after)
+}
+
+/// The plan as the Tasks job made it today; else, with `make` (off the
+/// window's thread), one made now and not published: what the Projects page
+/// reads for "Where things stand" (projects.rs). None, without `make`, before
+/// the Tasks job's first plan of the day.
+pub(crate) fn plan_today(shared: &Shared, make: bool) -> Option<Plan> {
+    let today = sioul_core::zone::now().date();
+    if let Some(shown) = plan_shown().filter(|s| s.made_on == today) {
+        return Some(shown.plan().clone());
+    }
+    make.then(|| Desk::new(loaded(shared), shared).plan)
 }
 
 /// The plan as the Tasks job last made it; none before its first run.
@@ -1062,13 +1130,14 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
-        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), ..state.filter.clone() };
+        // Now and the day are yours alone: theirs, asked, show in the full views only.
+        let page_filter = Filter { project: state.project.clone(), quiet: desk.filter.quiet.clone(), fresh: fresh_lines(&desk.loaded.tasks, desk.filter.quiet.as_ref()), lists_off: agendas.hidden(), others: Others::Left, ..state.filter.clone() };
         let cx = desk.context_with(&page_filter);
         // The full views show every task, work, admin and leisure, whatever the hour, as the
         // unified mailbox does: the hours shape Now alone (8 November 2026). What you said
         // still holds there: one kind, a category, a project, a list you turned off.
         // The lists left out are the Agenda's full views' (one filter, one logic: a set chosen shows alone).
-        let full_filter = Filter { quiet: None, fresh: BTreeMap::new(), lists_off: agendas.hidden_in_agenda_full(), ..page_filter.clone() };
+        let full_filter = Filter { quiet: None, fresh: BTreeMap::new(), lists_off: agendas.hidden_in_agenda_full(), others: state.filter.others, ..page_filter.clone() };
         let full = desk.context_with(&full_filter);
         let project = Some(state.project.as_str()).filter(|c| !c.is_empty());
         let rest = desk.settings.rest_days();
@@ -1087,6 +1156,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             kinds: kinds_offered(),
             categories,
             assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
+            others: others_shown(&desk.loaded.tasks, &full_filter.lists_off, state.filter.others, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
             list: taskview::list(&full, if state.by.is_empty() { "project" } else { &state.by }, state.done, &state.query, taskview::Fold::Opened(&state.opened)),
@@ -1102,6 +1172,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now().free()),
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
+            steady: load_config().planning.steady(),
         };
         let tasks_json = crate::backend::json(&shown);
         drop(shown);
@@ -1215,9 +1286,11 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let (removed, skipped) = mail::hidden_pim(shared);
     let read = pim::without_waiting(sioul_core::agenda::occurrences(midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400), &removed, &skipped);
-    let before = plan::plan(&loaded.tasks, date, &settings(today.weather, &situation, &loaded, shared, &read), &spent, &today.aside);
+    // As the day's plan is made: today's order kept, in a steady plan.
+    let kept = today.kept_for(&load_config().planning);
+    let before = plan::plan(&loaded.tasks, date, &plan::Settings { kept: kept.clone(), ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     situation.closed.insert(date);
-    let after = plan::plan(&loaded.tasks, date, &settings(today.weather, &situation, &loaded, shared, &read), &spent, &today.aside);
+    let after = plan::plan(&loaded.tasks, date, &plan::Settings { kept, ..settings(today.weather, &situation, &loaded, shared, &read) }, &spent, &today.aside);
     let config = load_config();
     let back = sioul_core::quiet::after_today(&config.working_hours(), &sioul_core::vacations::DaysOff::of(&config), &now, i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7));
     let back_day = back.date();
@@ -1345,7 +1418,8 @@ fn drop_vanished_kept(shared: &Shared, tasks: &[Task], kinds: &[String]) -> (Wor
 pub(crate) fn set_filter(qt: &QtThread, shared: &Arc<Shared>, kind: &str, category: &str) {
     if let Ok(mut state) = shared.work.lock() {
         let assignee = std::mem::take(&mut state.filter.assignee);
-        state.filter = Filter { kind: kind.to_string(), category: category.to_string(), assignee, ..Filter::default() };
+        let others = state.filter.others;
+        state.filter = Filter { kind: kind.to_string(), category: category.to_string(), assignee, others, ..Filter::default() };
         state.save();
     }
     show_work(qt, shared);
@@ -2483,6 +2557,18 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     today.aside.insert(uid.to_string());
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
     let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), tr().text("task-set-aside", None));
+    tell(qt, shared, line);
+    show_work(qt, shared);
+}
+
+/// Plan again, in a steady plan: today's order forgotten, the plan made
+/// from now, and its order kept again (docs/tasks.md, "A steady plan").
+pub(crate) fn plan_again(qt: &QtThread, shared: &Arc<Shared>) {
+    let path = Today::default_path();
+    let mut today = Today::load(&path, sioul_core::zone::now().date());
+    today.plan_again();
+    // Not saved (its lock refused, the file there not read), its sentence says so.
+    let line = crate::backend::state_saved(&path, today.save(&path), tr().text("task-plan-again-said", None));
     tell(qt, shared, line);
     show_work(qt, shared);
 }
@@ -3833,6 +3919,40 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The line above the full task views (14 December 2026): someone named
+    /// as the household names them (their card, or their address), else as
+    /// the task does; while theirs are shown, what the view is; nothing to
+    /// say, nothing said.
+    #[test]
+    fn the_tasks_given_to_others_are_said_as_your_household_names_them() {
+        let by_card = tasks::Assignee { name: "A. Martin".into(), address: String::new(), contact: "urn:uuid:alex-card".into() };
+        let by_address = tasks::Assignee { name: "S. Durand".into(), address: "sam@example.org".into(), contact: String::new() };
+        let theirs = |uid: &str, who: &tasks::Assignee| Task { uid: uid.into(), title: uid.into(), for_others: true, assigned_to: vec![who.clone()], ..Task::default() };
+        let mut household = sioul_core::persons::Persons::default();
+        household.put(sioul_core::persons::Person { id: "p-alex".into(), name: "Alex".into(), cards: vec!["alex-card".into()], ..Default::default() });
+        household.put(sioul_core::persons::Person {
+            id: "p-sam".into(),
+            name: "Sam".into(),
+            emails: [("e1".to_string(), sioul_core::persons::Reach { value: "Sam@Example.org".into(), ..Default::default() })].into(),
+            ..Default::default()
+        });
+        let none = BTreeSet::new();
+        let alexs = vec![theirs("a", &by_card), theirs("b", &by_card)];
+        let said = others_shown(&alexs, &none, Others::Left, &household);
+        assert_eq!((said.shown, said.count), (false, 2));
+        assert!(said.line.contains("Alex") && !said.line.contains("Martin"), "{}", said.line);
+        let sams = vec![theirs("c", &by_address)];
+        let said = others_shown(&sams, &none, Others::Left, &household);
+        assert!(said.line.contains("Sam") && !said.line.contains("Durand"), "{}", said.line);
+        // Nobody of the household: as the task names them.
+        let said = others_shown(&alexs, &none, Others::Left, &sioul_core::persons::Persons::default());
+        assert!(said.line.contains("A. Martin"), "{}", said.line);
+        // Shown: what the view is, whatever is left out.
+        let shown = others_shown(&alexs, &none, Others::Only, &household);
+        assert_eq!((shown.shown, shown.count, shown.line.clone()), (true, 2, tr().text("task-others-shown", None)));
+        assert_eq!(others_shown(&[], &none, Others::Left, &household), OthersShown::default());
+    }
 
     /// A task with a list to tick in its notes, in a list of its own: the
     /// list, its UID and its notes.

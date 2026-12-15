@@ -84,8 +84,8 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     use sioul_core::wiring::store::{self, Rules};
 
     let action = args.needed("action")?;
-    if !matches!(action.as_str(), "add" | "edit" | "set_on") {
-        return Err("action is add, edit or set_on.".into());
+    if !matches!(action.as_str(), "add" | "edit" | "set_on" | "set_stays") {
+        return Err("action is add, edit, set_on or set_stays.".into());
     }
     let now = jiff::Timestamp::now().as_second();
     let path = store::path();
@@ -93,15 +93,24 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.calls = s.config.mcp.texts;
+    // A rule naming a budget is kept as that budget is, its links to projects counted.
+    access::tie_budgets(s, &mut consent);
     let existing = Rules::load(&path).map_err(|e| format!("The rules cannot be read: {e}"))?;
     // A stored rule an agent may reach; one kept from it, or unknown here, answers as none.
     let stored = |id: &str| existing.get(id).filter(|rule| access::rule_open(rule, &consent)).cloned().ok_or_else(|| format!("Sioul has no rule “{}”.", one_line(id)));
     let names = sioul_core::wiring::words::Names::load(&s.config, projects.as_ref(), &existing);
 
+    if action == "set_stays" {
+        return budget_mail_stays(s, args, &consent);
+    }
+
     if action == "set_on" {
         let id = args.needed("id")?;
         let on = args.raw("on").ok_or_else(|| "set_on needs “on”: true or false.".to_string())
             .and_then(|value| value.as_bool().ok_or_else(|| "“on” is true or false.".to_string()))?;
+        if let Some(preset) = id.strip_prefix("preset:") {
+            return preset_set_on(s, &consent, preset, on);
+        }
         let rule = stored(&id)?;
         if on {
             return Err("An agent does not turn a rule on: the person turns it on in Sioul's Rules page, after its preview.".into());
@@ -157,6 +166,116 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     })
 }
 
+/// A budget's mail rules still in the budgets' file (`list_rules`'s
+/// `in_budgets_file`), one table (`id`, as `list_rules` gives it) or a whole
+/// budget's (`budget`), kept there (`stays` true: never made rules by
+/// themselves) or let go (false: the next fetch of mail makes them rules,
+/// once every device runs the rules' phase 10), as the budget's card does
+/// (`budget::MailRule::stays`). Nothing a rule does changes: each proposes
+/// its line as before. Said in Sioul's window with Undo, which puts the
+/// file back while it is as written. A budget kept from agents answers as
+/// one with no mail rule in the file, a table of it as a rule that does
+/// not exist.
+fn budget_mail_stays(s: &Session, args: &Args, consent: &Consent) -> Result<Answer, String> {
+    use sioul_core::budget;
+    let table = args.text("id")?.map(|id| id.trim().trim_start_matches("read:").to_string()).filter(|id| !id.is_empty());
+    let name = args.text("budget")?.map(|b| b.trim().to_string()).filter(|b| !b.is_empty());
+    if table.is_none() == name.is_none() {
+        return Err("set_stays needs “budget” (all its mail rules in the budgets' file) or “id” (one of them, as list_rules gives it), not both.".into());
+    }
+    let stays = args.raw("stays").and_then(serde_json::Value::as_bool).ok_or_else(|| "set_stays needs “stays”: true to keep them in the budgets' file, false to let them become rules.".to_string())?;
+    let none = || match (&table, &name) {
+        (Some(id), _) => format!("Sioul has no rule “read:{}”.", one_line(id)),
+        (None, name) => format!("The budget “{}” has no mail rule in the budgets' file.", one_line(name.as_deref().unwrap_or_default())),
+    };
+    let root = s.config.records_root().ok_or_else(none)?;
+    let path = root.join(budget::LEDGER);
+    let ledger = budget::Ledger::load(&root).map_err(|e| format!("The budgets cannot be read: {e}"))?;
+    let read: Vec<_> = sioul_core::wiring::readers::of_mail_rules(&ledger)
+        .into_iter()
+        .filter(|r| match (&table, &name) {
+            (Some(id), _) => r.rule.id.trim_start_matches("read:") == id.as_str(),
+            (None, name) => name.as_deref() == Some(r.source.budget.as_str()),
+        })
+        .collect();
+    // Each one kept from agents as its budget is (`Consent::budget_open`, through `rule_open`).
+    if read.is_empty() || !read.iter().all(|r| access::rule_open(&r.rule, consent)) {
+        return Err(none());
+    }
+    let budget_id = read[0].source.budget.clone();
+    let title = ledger.budgets.iter().find(|b| b.id == budget_id).map_or_else(|| budget_id.clone(), |b| b.title.clone());
+    let before = crate::files::read_to_string(&path).ok();
+    let origins: Vec<String> = read.iter().map(|r| r.rule.id.trim_start_matches("read:").to_string()).collect();
+    let changed = budget::set_mail_rules_stay(&path, &origins, stays)?;
+    if changed.is_empty() {
+        let already = if stays { "kept in the budgets' file already" } else { "not kept there: they become rules at a fetch once every device runs phase 10" };
+        return Ok(Answer { text: format!("The mail rules asked for, of the budget “{}”, are {already}.", one_line(&title)), data: json!({"budget": budget_id, "stays": stays, "changed": 0}) });
+    }
+    let word = match (table.is_some(), stays) {
+        (true, true) => "agent-budget-mail-rule-kept",
+        (true, false) => "agent-budget-mail-rule-let-go",
+        (false, true) => "agent-budget-mail-kept",
+        (false, false) => "agent-budget-mail-let-go",
+    };
+    let line = s.say(word, &[("budget", one_line(&title))]);
+    super::items::say_in_window(line.clone(), vec![FileChange::of(&path, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"budget": budget_id, "stays": stays, "changed": changed.len(), "origins": changed}) })
+}
+
+/// Why an agent may not turn a preset of Sioul's own on (`on`) or off, in a
+/// sentence; none when it may (14 December 2026). Only a preset the rules'
+/// engine runs, whose switch is its own (`[presets.<id>]`); one its module
+/// keeps has that module's setting for a switch, the person's. Never on, a
+/// preset that sends mail (the automatic reply): nothing sends mail without
+/// the person's act.
+pub(super) fn preset_switch_refusal(preset: &sioul_core::wiring::declare::Preset, on: bool) -> Option<String> {
+    if preset.runs != "engine" {
+        return Some(format!("preset:{} is kept by its own module: its switch is a setting of the person's, in Sioul's Rules page.", preset.id));
+    }
+    if on && (preset.rule.then.kind.as_str(), preset.rule.then.action.as_str()) == ("message", "auto-reply") {
+        return Some(format!("preset:{} sends mail: an agent never turns it on. The person turns it on in Sioul's Rules page.", preset.id));
+    }
+    None
+}
+
+/// A preset of Sioul's own turned on or off by an agent, when the person
+/// asks: one open to agents as a rule naming no project is
+/// (`access::rule_open`), within `preset_switch_refusal`; written as the
+/// Rules page's switch writes it (`[presets.<id>]`, the moment it is turned
+/// on again with it), said in the window with Undo. One kept from agents
+/// answers as a rule that does not exist.
+fn preset_set_on(s: &Session, consent: &Consent, id: &str, on: bool) -> Result<Answer, String> {
+    use sioul_core::wiring::{call, declare, engine};
+    let address = format!("preset:{id}");
+    let missing = || format!("Sioul has no rule “{}”.", one_line(&address));
+    let preset = declare::presets().into_iter().find(|p| p.id == id && !call::NOT_DRAWN.contains(&p.id)).ok_or_else(missing)?;
+    if !access::rule_open(&engine::preset_with_params(&s.config, &preset), consent) {
+        return Err(missing());
+    }
+    if let Some(why) = preset_switch_refusal(&preset, on) {
+        return Err(why);
+    }
+    if call::preset_on(&s.config, id) == on {
+        return Ok(Answer { text: format!("{address} is already {}.", if on { "on" } else { "off" }), data: json!({"id": address, "on": on, "changed": false}) });
+    }
+    let mut set = call::preset_settings(&s.config, id);
+    // Turned on again: from now on every device, as the settings travel (`engine::turned_on`).
+    if on {
+        set.since = Some(jiff::Timestamp::now().as_second());
+    }
+    set.on = Some(on);
+    if set.ways.as_ref().is_some_and(Vec::is_empty) {
+        set.ways = None;
+    }
+    let before = crate::files::read_to_string(&s.config_path).ok();
+    sioul_core::config::set_preset(&s.config_path, id, &set)?;
+    sioul_core::changes::said(sioul_core::changes::Kind::Rules);
+    let sentence = s.tr.own(&format!("rule-preset-{id}")).unwrap_or_else(|| address.clone());
+    let line = s.say(if on { "agent-preset-on" } else { "agent-preset-off" }, &[("sentence", sentence)]);
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&s.config_path, before)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"id": address, "on": on, "changed": true}) })
+}
+
 /// A refusal of the rules' store, in a sentence.
 fn rule_refusal(e: String) -> String {
     match e.as_str() {
@@ -184,9 +303,11 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("mail.threads", Takes::Bool, "Whether folders show mail by conversation."),
     ("tasks.estimate", Takes::Whole(1, 600), "The minutes counted for a task without an estimate."),
     ("planning.window_days", Takes::Whole(14, 90), "How many past days the planning learns from."),
+    ("planning.pace", Takes::OneOf(&["adaptive", "steady"]), "Whether the plan follows each change at once (adaptive) or keeps today's order as first planned (steady); it moves nothing in the agenda and reaches no one."),
     ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
     ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
+    ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
 ];
 
 /// The fields of each mail account an agent may read and change, as
@@ -629,11 +750,23 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(felt) = &asked.felt {
         text = tasks::set_felt(&text, felt, now.date(), &now)?;
     }
+    // Who takes it, in a child's list (`fields.holder`), as the child's page answers it.
+    if let Some(holder) = &asked.holder {
+        text = super::fields::holder_written(s, &format!("{}/{}", list.account, list.id), &text, holder.as_ref())?;
+    }
     if let Some(at) = done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err("“done_on” is when a task done was done: give it with its status completed.".into());
         }
         text = completed_on(&text, &at, &now)?;
+    }
+    // What it used (`fields.supplies_used`), for a task made done: its lines written as the window's
+    // "What it used" writes them; the stock follows at the window's next look (`supplies::settle`).
+    if let Some(used) = &asked.used {
+        if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
+            return Err(s.tr.text("supplies-not-done", None));
+        }
+        text = sioul_core::supplies::with_used(&text, used, &now)?;
     }
     // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.
     let mut others = Vec::new();
@@ -823,6 +956,8 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
         repeat: args.text("repeat")?.unwrap_or_default(),
         every: args.number("every", 1, 1, 99)? as u32,
         clock: args.clock("clock")?.unwrap_or_default(),
+        // It counts as time for you when asked (docs/areas.md, "Time for you"): an appointment all the same.
+        for_you: args.flag("for_you")?,
         ..EventEdit::default()
     };
     // Every other field (`fields`), over what the arguments say; `calendar` given as its
@@ -885,8 +1020,10 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let uid = agenda::event_ref(&text, &path.display().to_string(), &zone).map(|e| e.uid).unwrap_or_default();
     let uri = links::event_uri(&uid);
     let there = if edit.clock.is_empty() { String::new() } else { format!(" ({} – {} {})", edit.start, edit.end, edit.clock) };
-    let text = format!("{}\n{} · {when}{there}  <{uri}>", s.tr.text("event-saved", None), edit.title);
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false }) })
+    // Its hours in a time for you (docs/areas.md, "Time for you"): said once, for the agent to say; the event holds.
+    let falls = if edit.for_you { String::new() } else { super::items::for_you_line(s, &edit.start, &edit.end, &edit.clock) };
+    let text = format!("{}\n{} · {when}{there}  <{uri}>{}", s.tr.text("event-saved", None), edit.title, if falls.is_empty() { String::new() } else { format!("\n{falls}") });
+    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false, "for_you_line": falls }) })
 }
 
 /// A leg (part E): a ride or a walk before or after the appointment `anchor`,
@@ -1136,7 +1273,7 @@ fn draft_body(args: &Args) -> Result<String, String> {
 /// A recipient as the agent wrote it, checked: one address
 /// ("jane@example.org", or "Jane <jane@example.org>"), and a name that can
 /// neither hold another address nor pass for one, nor break a header.
-fn recipient(entry: &str) -> Result<String, String> {
+pub(super) fn recipient(entry: &str) -> Result<String, String> {
     let entry = entry.trim();
     let wrong = || format!("“{}” is not one address: jane@example.org, or Jane <jane@example.org>.", one_line(entry));
     let address = compose::address_of(entry).filter(|_| !entry.chars().any(char::is_control)).ok_or_else(wrong)?;
@@ -1275,13 +1412,82 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     if from == to {
         return Err("A thing is not tied to itself.".into());
     }
-    let (written, change) = tie(s, &loaded, &from, &to)?;
+    // Its label and relation (`fields`, the standing rule of 12 December 2026), checked before anything is written.
+    let asked = match super::fields::given(args)? {
+        Some(given) => tie_asked(&loaded, &from, &to, &given)?,
+        None => None,
+    };
+    // A tie a LINK line holds already, given a label or a relation: that line alone is written again.
+    let (mut written, change) = if asked.is_some() && loaded.tie_link(&from, &to).is_some() { (String::new(), None) } else { tie(s, &loaded, &from, &to)? };
+    let made = change.is_some();
+    let mut files: Vec<FileChange> = change.into_iter().collect();
+    if let Some((label, rel)) = &asked {
+        // In the LINK line that holds the tie, as it is now that it is written.
+        let fresh = Loaded::read(&s.config);
+        let now = sioul_core::zone::now();
+        let labelled = notes::with_lock(|| -> Result<Option<FileChange>, String> {
+            let Some(line) = fresh.relabel(&from, &to, label, rel, &now) else { return Ok(None) };
+            let before = crate::files::read_to_string(&line.path).ok();
+            rewrite(s, &line)?;
+            Ok(Some(FileChange::of(&line.path, before)))
+        })?;
+        match labelled {
+            // One change per file, for one Undo: as it was before the tie, as it is now.
+            Some(change) if written.is_empty() => {
+                written = change.path.display().to_string();
+                files.push(change);
+            }
+            Some(change) => match files.iter_mut().find(|f| f.path == change.path) {
+                Some(first) => first.after = change.after,
+                None => files.push(change),
+            },
+            None => return Err("The tie was made, but no line of a task or an event holds it to take a label: it stays without one.".into()),
+        }
+    }
+    files.retain(|f| f.before != f.after);
     let text = s.say("link-made", &[("title", one_line(&shown_title(s, &world, &to)))]);
     // Said in the window with Undo, as every write of an agent's (R9 of the field audit, 12 December 2026).
-    if let Some(change) = change {
-        super::items::say_in_window(s.say("agent-tied", &[("from", one_line(&shown_title(s, &world, &from))), ("to", one_line(&shown_title(s, &world, &to)))]), vec![change]);
+    if !files.is_empty() {
+        let (from_title, to_title) = (one_line(&shown_title(s, &world, &from)), one_line(&shown_title(s, &world, &to)));
+        let line = if made { s.say("agent-tied", &[("from", from_title), ("to", to_title)]) } else { s.say("agent-tie-changed", &[("from", from_title), ("to", to_title)]) };
+        super::items::say_in_window(line, files);
     }
-    Ok(Answer { text, data: json!({ "from": from, "to": to, "written_in": written }) })
+    let fields = super::kept::tie_record(&Loaded::read(&s.config), &from, &to, "");
+    Ok(Answer { text, data: json!({ "from": from, "to": to, "written_in": written, "fields": fields }) })
+}
+
+/// The label and the relation `fields` asks of a tie (`link`), checked
+/// before anything is written: none when they are as the tie has them; a
+/// tie that no task's or event's LINK line would hold (Sioul's own file, a
+/// note's front matter, a contact's or a project's line) takes none; a
+/// relation is a word or an address (RFC 8288), never the pairing's own.
+fn tie_asked(loaded: &Loaded, from: &str, to: &str, given: &serde_json::Map<String, serde_json::Value>) -> Result<Option<(String, String)>, String> {
+    let record = super::kept::tie_record(loaded, from, to, "");
+    let changed = super::fields::changed("link", &record, given)?;
+    if changed.is_empty() {
+        return Ok(None);
+    }
+    let text_of = |key: &str| -> Result<String, String> {
+        match changed.get(key).or_else(|| record.get(key)) {
+            Some(serde_json::Value::String(text)) => Ok(one_line(text.trim())),
+            Some(serde_json::Value::Null) | None => Ok(String::new()),
+            Some(_) => Err(format!("“{key}” is a text.")),
+        }
+    };
+    let (label, rel) = (text_of("label")?, text_of("rel")?);
+    let rel = if rel.is_empty() { "related".to_string() } else { rel };
+    if rel.chars().any(char::is_whitespace) || sioul_core::pairs::is_pair_link(&Link { uri: String::new(), label: String::new(), rel: rel.clone() }) {
+        return Err(format!("“rel” is a relation, a word (related, describedby, via) or an address, never a task's pairing with its appointment (attach_to_event makes that); not “{}”.", one_line(&rel)));
+    }
+    // Held in a LINK line already, or about to be: the line the tie would be written as.
+    let now = sioul_core::zone::now();
+    let world = loaded.world();
+    let held = loaded.tie_link(from, to).is_some()
+        || loaded.tie(from, to, &now).is_some_and(|planned| [from, to].iter().any(|other| links::relabelled(&world, planned.kind, &planned.text, &world.canonical(other), &label, &rel, &now).is_some()));
+    if !held {
+        return Err("This tie is kept where no label nor relation is written (Sioul's own links file, a note's front matter, a contact's or a project's line): only a task's or an event's link holds them. Nothing was changed.".into());
+    }
+    Ok(Some((label, rel)))
 }
 
 /// What a thing is called where a tie is said: its title, a message's subject as an agent reads it.

@@ -493,12 +493,20 @@ fn coming_words(c: &sioul_core::due::Coming, tr: &sioul_core::i18n::Translator) 
 /// what it is, when it came; its scan opens as a letter opens now, until
 /// the Letters page opens it. Its own actions follow it (`letter`).
 fn letters() -> Vec<(Value, Vec<String>)> {
-    let shown: Value = serde_json::from_str(&crate::letters::view()).unwrap_or_default();
+    letter_rows(&serde_json::from_str::<Value>(&crate::letters::view()).unwrap_or_default())
+}
+
+/// `letters` from the Letters page's view (`shown`): only the letters that
+/// wait on the Porch (`porch`, `Letter::waits_on_porch`: received, not done
+/// with, its task not done); one dealt with stays on the Letters page alone.
+pub(crate) fn letter_rows(shown: &Value) -> Vec<(Value, Vec<String>)> {
     let projects = shown["projects"].clone();
     shown["letters"]
         .as_array()
         .into_iter()
         .flatten()
+        // On doubt (a view without the field) it waits.
+        .filter(|letter| letter["porch"].as_bool() != Some(false))
         .filter_map(|letter| {
             let id = rules::letter_id(letter["id"].as_str()?);
             let notice = Notice {

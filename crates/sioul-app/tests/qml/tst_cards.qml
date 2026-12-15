@@ -3,8 +3,8 @@
 
 // Every object's card where you are (CardHost.qml, EventCard.qml,
 // NeedCard.qml; the unified agenda, part 3), on a stand-in for Sioul that
-// records what each card asks: which card a reference opens (a dose opens
-// none here: its day in Health); an appointment's card read from its file,
+// records what each card asks: which card a reference opens (a dose's its
+// own, DoseCard.qml, tested in tst_dosecard.qml); an appointment's card read from its file,
 // Edit offered where its writer allows it, the reason in its place where
 // nothing can change; Delete through its own writer; the card you came from
 // kept one level deep, Back going there and then closing; a meal's card and
@@ -77,7 +77,7 @@ Item {
             "/c/lea/swim.ics": { id: "event:c/lea/swim.ics", key: "/c/lea/swim.ics", uid: "swim", start: 4000010000, end: 4000013600, all_day: false, summary: "Swimming", when: "Monday · 11:46 – 12:46", before: 0, after: 0, location: "Pool", calendar: "Léa", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "",
                 child: { kind: "activity", kinds: [{ id: "activity", label: "holder-kind-activity" }, { id: "dentist", label: "holder-kind-dentist" }], state: "nobody", line: "holder-line-nobody", back: "", other: "Sam", proposal: "other", why: "holder-why-custody", busy: "holder-busy", writable: true } },
             // A meeting with others, to be confirmed, at a place with its point (the event card, 5 November 2026).
-            "/c/review.ics": { id: "event:c/review.ics", key: "/c/review.ics", uid: "review", start: 4000260000, end: 4000263600, all_day: false, summary: "Review", when: "Thursday · 09:00 – 10:00", before: 0, after: 0, location: "Rue Blanche", calendar: "Work", color: null, recurring: false, cancelled: false, tentative: true, read_only: false, with_others: true, task: "", list: "", notes: "", organizer: "Chair", attendees: [], why: "", status: "tentative", own_answer: "needs-action", geo: "48.880000;2.330000",
+            "/c/review.ics": { id: "event:c/review.ics", key: "/c/review.ics", uid: "review", start: 4000260000, end: 4000263600, all_day: false, summary: "Review", when: "Thursday · 09:00 – 10:00", before: 0, after: 0, location: "Rue Blanche", calendar: "Work", color: null, recurring: false, cancelled: false, tentative: true, read_only: false, with_others: true, task: "", list: "", notes: "", organizer: "Chair", attendees: [], why: "", status: "tentative", own_answer: "needs-action", geo: "48.880000;2.330000", for_you: false, for_you_line: "This falls in your time for you (09:00 to 10:30).",
                 people: [{ name: "Chair", address: "chair@example.org", answer: "", organizer: true, optional: false, contact: "", you: false }, { name: "Anne Exemple", address: "anne@example.org", answer: "accepted", organizer: false, optional: false, contact: "/contacts/anne.vcf", you: false }, { name: "bob@example.net", address: "bob@example.net", answer: "needs-action", organizer: false, optional: true, contact: "", you: false }] },
             // A weekly meeting you organize: its status and its times deleted say first who hears of it.
             "/c/planning.ics": { id: "event:c/planning.ics", key: "/c/planning.ics", uid: "planning", start: 4000346400, end: 4000350000, all_day: false, summary: "Planning", when: "Friday · 10:00 – 11:00", before: 0, after: 0, location: "", calendar: "Work", color: null, recurring: true, cancelled: false, tentative: false, read_only: false, with_others: true, organized: true, task: "", list: "", notes: "", organizer: "You", attendees: [], why: "", status: "confirmed", people: [] },
@@ -121,6 +121,8 @@ Item {
         }
         function keepPoint(label, lat, lon) { mock.calls.push({ what: "keepPoint", label: label, lat: lat, lon: lon }) }
         function zoneName() { return "Europe/Paris" }
+        // The line of a time for you its hours fall in (`for_you::falls_line`): none here.
+        function forYouFalls(start, end, clock) { return "" }
         function clockLine(start, end, clock) { return "" }
         function textWith(key, name, value) { return mock.french && key === "wake-this-nap" ? "Réveil à la fin de cette sieste, à " + value : key + ":" + value }
         // The French sentence of a nap's alarm, the longest of the card's foot.
@@ -449,6 +451,9 @@ Item {
         readonly property var sioulLocale: Qt.locale("en_GB")
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
+        // Step by step (RoutinePanel.qml): the sequence asked to play.
+        property var played: null
+        function playRoutine(routine) { shell.played = routine }
         function openMail(ref) { shell.opened.push({ kind: "openMail", ref: ref }) }
         function agendaAgain() { shell.agendaAsked += 1 }
         function openPage(kind, key) { shell.opened.push({ kind: kind, key: key }) }
@@ -610,7 +615,7 @@ Item {
             return host
         }
 
-        // Each reference opens its kind's card; a dose none here (its day in Health, where its medicine is named).
+        // Each reference opens its kind's card; a dose's by its day and the doses at its minute (tst_dosecard.qml).
         function test_a_reference_opens_its_kind_s_card() {
             const host = makeHost()
             compare(host.cardOf({ kind: "event" }), "event")
@@ -620,8 +625,11 @@ Item {
             compare(host.cardOf({ kind: "done", owner: "t1" }), "task")
             compare(host.cardOf({ kind: "meal" }), "need")
             compare(host.cardOf({ kind: "night" }), "need")
-            compare(host.cardOf({ kind: "dose" }), "")
-            verify(!host.show({ kind: "dose", srcKey: "lumiel@1" }), "no dose card")
+            compare(host.cardOf({ kind: "dose" }), "", "no day, no dose: nothing to show")
+            compare(host.cardOf({ kind: "dose", date: "2096-10-01", keys: ["lumiel@1", "iron@1"] }), "dose")
+            compare(host.cardOf({ kind: "dose", date: "2096-10-01", srcKey: "lumiel@1" }), "dose", "its one key")
+            compare(host.cardOf({ kind: "dose", date: "2096-10-01", keys: "[\"lumiel@1\"]" }), "dose", "its keys as a mark keeps them")
+            verify(!host.show({ kind: "dose", srcKey: "lumiel@1" }), "no day: no card")
             verify(!host.open)
         }
 
@@ -767,6 +775,9 @@ Item {
             const words = root.all(card, c => typeof c.text === "string" && c.visible).map(c => c.text)
             verify(words.indexOf("event-status-tentative") >= 0, JSON.stringify(words))
             verify(words.indexOf("event-you-needs-action") >= 0)
+            // An invitation whose hours fall in a time for you: said once, nothing answered by itself.
+            compare(root.find(card, "eventCardForYou").text, "This falls in your time for you (09:00 to 10:30).")
+            verify(root.find(card, "eventCardForYou").visible)
             const people = root.all(card, c => c.objectName === "eventCardPerson").map(c => c.text)
             compare(people, ["Chair  ·  event-organizer-role", "Anne Exemple  ·  answer-accepted", "bob@example.net  ·  event-optional  ·  answer-needs-action"])
             const anne = root.all(card, c => c.objectName === "eventCardPerson")[1]
@@ -1398,6 +1409,40 @@ Item {
             verify(line !== null && line.visible && line.text === "Its time is not known yet.")
         }
 
+        // Not negotiable (docs/tasks.md, "Not negotiable"): the switch in a task's details, off
+        // unless said; toggled, saved; its line says what it holds, or, set on a task without a
+        // date asked, that it needs one; a list that keeps no such mark (Google Tasks) greys it.
+        function test_not_negotiable_on_a_task() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const firm = root.find(panel, "taskNonNegotiable")
+            verify(firm !== null && firm.visible && firm.enabled && !firm.checked, "off unless said")
+            const help = root.find(panel, "taskNonNegotiableHelp")
+            verify(help !== null && help.visible)
+            compare(help.text, "task-non-negotiable-help")
+            mock.calls = []
+            firm.toggle()
+            firm.toggled()
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare(saved[0].uid + " " + saved[0].edit.non_negotiable, "t1 true")
+            // Set, the task without a date asked: its line says it needs one.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { non_negotiable: true, due: "" }) })
+            wait(10)
+            verify(firm.checked)
+            compare(help.text, "task-non-negotiable-no-date")
+            // With a date asked: what it holds.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { due: "2096-11-10T08:10" }) })
+            wait(10)
+            compare(help.text, "task-non-negotiable-help")
+            // A list on Google Tasks: greyed, as its other fields.
+            panel.detail = Object.assign({}, panel.detail, { limited: ["non_negotiable"] })
+            wait(10)
+            verify(!firm.enabled)
+        }
+
         // A task's supplies (docs/supplies.md): its form's section, a line changed or added
         // saved with the form; a task with none of them, and nothing kept, shows no section.
         function test_a_task_s_supplies_in_its_form() {
@@ -1975,6 +2020,14 @@ Item {
             const said = root.all(panel, c => c.text === "Asked for Thursday 29 October" && c.visible)[0]
             verify(said && place("taskAppointment") < at(said), "at the top, above what it says of itself")
             verify(!root.find(panel, "taskRowHandle"), "no handle outside Edit")
+            // Its open steps gone through step by step (docs/tasks.md, "Step by step"): nothing written, no timer.
+            shell.played = null
+            const play = root.find(panel, "taskStepByStep")
+            verify(play && play.visible, "offered on a task with steps")
+            compare(play.text, "task-step-by-step")
+            mouseClick(play)
+            verify(shell.played !== null)
+            compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
             panel.editing = true
             wait(20)
             compare(root.all(panel, c => c.objectName === "taskRowHandle" && c.visible).filter((c, i, all) => all.indexOf(c) === i).length, 2, "Edit: a handle on each step")
