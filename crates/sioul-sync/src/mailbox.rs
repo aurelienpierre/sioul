@@ -353,23 +353,91 @@ pub type Moved = Vec<(PathBuf, PathBuf)>;
 /// moved, into this device's log of its moves. Moved, its file follows it
 /// (`follow`); returns where it went.
 pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> Result<Moved, SyncError> {
-    let server = Server::of(account)?;
-    let origin = maildir::origin_of(file).ok_or_else(|| SyncError::Said(said::NOT_FETCHED, String::new()))?;
-    let folder = folder_of(account, file).ok_or_else(|| SyncError::Said(said::UNKNOWN_FOLDER, String::new()))?;
+    act_each(account, password, &[(file.to_path_buf(), action.clone())]).pop().unwrap_or_else(|| Ok(Vec::new()))
+}
+
+/// `act` on each message of `acts` (its file and what is done to it), every
+/// act through one connection to the server, opened only when one of them
+/// needs it (L2 of the second review of phone-sorts: a round's spam moves
+/// made a login each, ten on mobile data for ten messages). Each message's
+/// result, in the order of `acts`; the connection that cannot be opened is
+/// each one's failure; one act's failure leaves the others to be done.
+pub fn act_each(account: &Account, password: &str, acts: &[(PathBuf, Action)]) -> Vec<Result<Moved, SyncError>> {
+    let server = match Server::of(account) {
+        Ok(server) => server,
+        Err(e) => return acts.iter().map(|_| Err(e.clone())).collect(),
+    };
+    let mut steps: Vec<Step> = acts.iter().map(|(file, action)| prepare(account, file, action)).collect();
+    let went: Vec<Option<Result<Option<Went>, SyncError>>> = if steps.iter().any(|step| matches!(step, Step::Server(_))) {
+        let done = crate::fetch::block_on(async {
+            let mut session = imap::open(&server, password).await?;
+            let mut went = Vec::with_capacity(steps.len());
+            for (step, (_, action)) in steps.iter_mut().zip(acts) {
+                went.push(match step {
+                    Step::Server(prepared) => {
+                        let Prepared { folder, origin, intent, .. } = &mut **prepared;
+                        Some(act_in(&mut session, account, folder, *origin, action, &mut |target| intent.note(target)).await)
+                    }
+                    Step::Done(_) => None,
+                });
+            }
+            let _ = session.logout().await;
+            Ok(went)
+        });
+        match done {
+            Ok(went) => went,
+            // Not opened: each act that needed the server fails as `act` did.
+            Err(e) => steps.iter().map(|step| matches!(step, Step::Server(_)).then(|| Err(e.clone()))).collect(),
+        }
+    } else {
+        steps.iter().map(|_| None).collect()
+    };
+    steps.into_iter().zip(went).zip(acts).map(|((step, went), (_, action))| match step {
+        Step::Done(done) => done,
+        Step::Server(prepared) => finish(account, action, *prepared, went.unwrap_or(Ok(None))),
+    }).collect()
+}
+
+/// One message of `act_each`: done here already (nothing for the server, or
+/// refused before), or what its act on the server needs.
+enum Step {
+    Done(Result<Moved, SyncError>),
+    Server(Box<Prepared>),
+}
+
+/// What `act` reads of a message before the server takes the act, and
+/// writes here once it did.
+struct Prepared {
+    file: PathBuf,
+    origin: ImapOrigin,
+    folder: Folder,
+    label: Option<labels::Entry>,
+    moved: Option<labels::Moved>,
+    back: Option<labels::Back>,
+    forged: Option<(String, Option<String>, String)>,
+    address: Option<String>,
+    intent: Intent,
+}
+
+/// What `act` does before the server: what the act needs read, or the act
+/// done here alone (nothing to do on the server, the word alone, or refused).
+fn prepare(account: &Account, file: &Path, action: &Action) -> Step {
+    let Some(origin) = maildir::origin_of(file) else { return Step::Done(Err(SyncError::Said(said::NOT_FETCHED, String::new()))) };
+    let Some(folder) = folder_of(account, file) else { return Step::Done(Err(SyncError::Said(said::UNKNOWN_FOLDER, String::new()))) };
     if *action == Action::Archive && matches!(folder.role, Role::Archive | Role::All) {
-        return Ok(Vec::new());
+        return Step::Done(Ok(Vec::new()));
     }
     // Already in a Junk folder: nothing for the filter to move; brought back only from one.
     if matches!(action, Action::Filtered(_)) && folder.role == Role::Junk {
-        return Ok(Vec::new());
+        return Step::Done(Ok(Vec::new()));
     }
     if *action == Action::BroughtBack && folder.role != Role::Junk {
-        return Ok(Vec::new());
+        return Step::Done(Ok(Vec::new()));
     }
     // Genuine outside the forged-mail folder: nothing to do on the server, the word alone.
     if *action == Action::Genuine && folder.role != Role::Forged {
-        let entry = labels::Entry::of_file(&account.id, &folder.name, file, labels::Source::Genuine).ok_or_else(|| SyncError::Said(said::NOT_FETCHED, String::new()))?;
-        return labels::append_to(&labels::own_log(&labels::state(), &device()), &entry).map(|()| Vec::new()).map_err(SyncError::Disk);
+        let Some(entry) = labels::Entry::of_file(&account.id, &folder.name, file, labels::Source::Genuine) else { return Step::Done(Err(SyncError::Said(said::NOT_FETCHED, String::new()))) };
+        return Step::Done(labels::append_to(&labels::own_log(&labels::state(), &device()), &entry).map(|()| Vec::new()).map_err(SyncError::Disk));
     }
     // Read here before the message leaves this folder; written once the server took the act.
     let label = said(action).and_then(|source| labels::Entry::of_file(&account.id, &folder.name, file, source));
@@ -385,13 +453,14 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
     };
     // Its address, read before it moves: noted as on its way before the command (`Intent`).
     let address = kept_with(action, "", folder.role).is_none().then(|| mailfind::address_of_file(&account.id, file)).flatten();
-    let mut intent = Intent::new(&account.id, address.iter().cloned().collect());
-    let went = crate::fetch::block_on(async {
-        let mut session = imap::open(&server, password).await?;
-        let result = act_in(&mut session, account, &folder, origin, action, &mut |target| intent.note(target)).await;
-        let _ = session.logout().await;
-        result
-    });
+    let intent = Intent::new(&account.id, address.iter().cloned().collect());
+    Step::Server(Box::new(Prepared { file: file.to_path_buf(), origin, folder, label, moved, back, forged, address, intent }))
+}
+
+/// What `act` does here once the server answered (`went`): the logs, and
+/// the local copy that follows the message.
+fn finish(account: &Account, action: &Action, prepared: Prepared, went: Result<Option<Went>, SyncError>) -> Result<Moved, SyncError> {
+    let Prepared { file, origin, folder, label, moved, back, forged, address, intent } = prepared;
     let went = intent.after(went)?;
     // Done on the server: a log that cannot be written is said, after the rest is done here.
     let root = labels::state();
@@ -408,7 +477,7 @@ pub fn act(account: &Account, password: &str, file: &Path, action: &Action) -> R
     });
     // A sync may have renamed the file meanwhile; gone, there is nothing left
     // to do here (moved, its note waits for the copy).
-    let Some(file) = maildir::locate(file) else { return logged.map(|()| Vec::new()) };
+    let Some(file) = maildir::locate(&file) else { return logged.map(|()| Vec::new()) };
     let flags = maildir::flags_of(&file);
     let mut followed = Vec::new();
     match (kept_with(action, &flags, folder.role), went) {
@@ -1587,6 +1656,36 @@ mod tests {
         let never = Intent::new("intent", vec![address("never")]);
         assert!(never.after::<()>(Err(SyncError::Network("no answer".into()))).is_err() && mailmoved::of(&address("never")).is_none());
         mailmoved::forget(&[address("lost"), address("done")]).unwrap();
+    }
+
+    /// A round's acts go through `act_each` (L2 of the second review of
+    /// phone-sorts: a round's spam moves made one login each): one result per
+    /// act, in their order; what needs no server is done without connecting
+    /// (archived already), a message not fetched said so; with no server,
+    /// each act says it. The connection is opened once for them all, before
+    /// the acts' loop, and `act` is `act_each` of one: read from the source,
+    /// the stand-in IMAP server of these tests speaking no TLS.
+    #[test]
+    fn a_round_of_acts_goes_through_one_connection() {
+        let account = stand_in("each");
+        let root = account.maildir_path();
+        let archive = folders(&account.id).into_iter().find(|f| f.role == Role::Archive).unwrap();
+        let archived = root.join(&archive.local).join("cur").join("1800000000.U7-3.sioul:2,S");
+        let plain = root.join("cur").join("written-by-hand.eml");
+        let acts = [(archived.clone(), Action::Archive), (plain.clone(), Action::Archive)];
+        assert_eq!(act_each(&account, "pw", &acts), vec![Ok(Vec::new()), Err(SyncError::Said(said::NOT_FETCHED, String::new()))]);
+        let mut no_server = account.clone();
+        no_server.host = None;
+        assert_eq!(act_each(&no_server, "pw", &acts), vec![Err(SyncError::NoServer), Err(SyncError::NoServer)]);
+        assert!(act_each(&account, "pw", &[]).is_empty());
+        let source = include_str!("mailbox.rs");
+        let body = |name: &str| source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let each = body("pub fn act_each(");
+        assert_eq!(each.matches("imap::open(").count(), 1, "{each}");
+        assert!(each.find("imap::open(").unwrap() < each.find("for (step").unwrap(), "one connection, then the acts");
+        let one = body("pub fn act(");
+        assert!(one.contains("act_each(") && !one.contains("imap::open("), "{one}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// A stand-in account with the inbox, an archive and a folder kept on the

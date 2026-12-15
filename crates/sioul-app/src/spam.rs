@@ -95,17 +95,22 @@ pub(crate) fn after_fetch(account: &Account, new: &[PathBuf], first: bool) -> us
     let to_move: Vec<(PathBuf, sioul_core::spam::Class)> = to_move.into_iter().filter(|(file, _)| movable(file)).collect();
     let mut failed: Vec<PathBuf> = Vec::new();
     let moved = match sioul_sync::secret::password(account) {
-        Ok(password) => to_move
-            .iter()
-            .filter(|(file, class)| match sioul_sync::mailbox::act(account, &password, file, &sioul_sync::mailbox::Action::Filtered(*class)) {
-                Ok(_) => true,
-                Err(e) => {
-                    eprintln!("sioul: spam: {}: {e:?}", account.id);
-                    failed.push(file.clone());
-                    false
-                }
-            })
-            .count(),
+        // The round's moves through one connection (L2 of the second review of phone-sorts), each one's result its own.
+        Ok(password) => {
+            let acts: Vec<(PathBuf, sioul_sync::mailbox::Action)> = to_move.iter().map(|(file, class)| (file.clone(), sioul_sync::mailbox::Action::Filtered(*class))).collect();
+            let done = if acts.is_empty() { Vec::new() } else { sioul_sync::mailbox::act_each(account, &password, &acts) };
+            acts.iter()
+                .zip(done)
+                .filter(|((file, _), result)| match result {
+                    Ok(_) => true,
+                    Err(e) => {
+                        eprintln!("sioul: spam: {}: {e:?}", account.id);
+                        failed.push(file.clone());
+                        false
+                    }
+                })
+                .count()
+        }
         Err(_) => {
             failed.extend(to_move.iter().map(|(file, _)| file.clone()));
             0
@@ -1284,6 +1289,16 @@ mod tests {
         // Another account's retries untouched.
         let other = vec![Retry { account: "work".into(), file: a.clone(), tries: 1, since: now }];
         assert_eq!(Retry::counted(other.clone(), "home", &[], &[], now + 60), other);
+    }
+
+    /// A round's spam moves go through one connection (L2 of the second
+    /// review of phone-sorts), never one `mailbox::act` each: read from the
+    /// source, `act_each`'s own test in sioul-sync saying it connects once.
+    #[test]
+    fn a_round_s_spam_moves_go_through_one_connection() {
+        let code: String = include_str!("spam.rs").lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        let body = code.split("pub(crate) fn after_fetch(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.contains("mailbox::act_each(") && !body.contains("mailbox::act("), "{body}");
     }
 
     /// Forged mail held for want of the other devices' words (M1 of the
