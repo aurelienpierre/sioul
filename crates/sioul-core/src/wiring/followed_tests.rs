@@ -333,8 +333,13 @@ fn a_paired_task_follows_its_appointment_once() {
     let due = || tasks_of(&list).into_iter().find(|t| t.uid == "follows-prepare").unwrap().due;
     assert!(due().starts_with("2026-11-25"), "{}", due());
     // The pairing's own memory sees it where it is; the engine's first look sees its start.
+    // This test's own task and appointment alone (`upkeep_where`): the module run over every list of the
+    // stand-in home followed other tests' appointments between their move and their engine's pass (CI on
+    // Windows, run 49570774622).
+    let own = || (all().into_iter().filter(|t| t.uid == "follows-prepare").collect::<Vec<_>>(), refs().into_iter().filter(|e| e.uid == "follows-visit").collect::<Vec<_>>());
     let mut seen = crate::moves::Seen::load();
-    crate::moves::upkeep(&all(), &refs(), &mut seen, &noon());
+    let (tasks_here, events_here) = own();
+    crate::moves::upkeep_where(&tasks_here, &events_here, &mut seen, &noon(), crate::moves::Pull::default(), &|_| true, false);
     seen.save().unwrap();
     let item = || {
         let event = refs().into_iter().find(|e| e.uid == "follows-visit").unwrap();
@@ -366,7 +371,8 @@ fn a_paired_task_follows_its_appointment_once() {
     assert!(!out.done[0].said.files.is_empty(), "the status line's Undo has the file as it was");
     assert!(run("phone", &mut phone, &[item()]).done.is_empty(), "once across devices");
     let mut seen = crate::moves::Seen::load();
-    assert!(crate::moves::upkeep(&all(), &refs(), &mut seen, &noon()).is_empty(), "nothing left for the module: the same bytes");
+    let (tasks_here, events_here) = own();
+    assert!(crate::moves::upkeep_where(&tasks_here, &events_here, &mut seen, &noon(), crate::moves::Pull::default(), &|_| true, false).0.is_empty(), "nothing left for the module: the same bytes");
     let _ = std::fs::remove_dir_all(&list.dir);
     let _ = std::fs::remove_dir_all(&calendar.dir);
     let _ = std::fs::remove_dir_all(&dir);
@@ -891,4 +897,23 @@ fn undo_of_a_preparation_stays_undone_on_an_older_device() {
     let _ = std::fs::remove_dir_all(&calendar.dir);
     let _ = std::fs::remove_dir_all(&tasks.dir);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// H2's names, robust (CI run 49570774622): two moves whose files carry the
+/// same stamp (a stamp to the second, two writes within it) are still two
+/// moves, by their new start; a pending line tried again keeps its name and
+/// its moment; a rule that acts once per object keeps the object's own name.
+#[test]
+fn a_move_is_named_by_its_new_start_and_its_stamp() {
+    use crate::wiring::dispatch::once_object;
+    let rule = |id: &str| declare::presets().into_iter().find(|p| p.id == id).unwrap().rule;
+    let follows = rule("paired-task-follows");
+    let a = once_object(&follows, "moves", "sioul:event/v#moved-100", Some(7));
+    assert_eq!(a, "sioul:event/v#moved-100-at-7");
+    assert_ne!(a, once_object(&follows, "moves", "sioul:event/v#moved-200", Some(7)), "another start, the same stamp");
+    assert_eq!(once_object(&follows, "moves", &a, Some(9)), a, "tried again: the same name");
+    assert_eq!((objects::at_of(&a), objects::base_of(&a)), (Some(7), "sioul:event/v"));
+    assert_eq!(once_object(&rule("time-blocks-end-done"), "is-done", "sioul:task/t", Some(5)), "sioul:task/t#is-done-at-5");
+    assert_eq!(once_object(&rule("letter-task-done"), "is-done", "sioul:task/t", Some(5)), "sioul:task/t", "once per object");
+    assert_eq!(objects::at_of("mid:a@example.org#arrives-work-at-home"), None);
 }

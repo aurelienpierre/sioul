@@ -528,8 +528,8 @@ pub fn moment_object(address: &str, event: &str, key: &str) -> String {
     if event == "moves" { format!("{address}#moved-{key}") } else { format!("{address}#{event}-{key}") }
 }
 
-/// The moment a moment's own act names (`dispatch::once_object`,
-/// `<object>#<event>-at-<at>`); none for any other object.
+/// The moment a moment's own act names (`dispatch::once_object`: the part
+/// after its last `#` ends in `-at-<at>`); none for any other object.
 pub fn at_of(object: &str) -> Option<i64> {
     object.rsplit_once('#').and_then(|(_, tail)| tail.rsplit_once("-at-")).and_then(|(_, at)| at.parse().ok())
 }

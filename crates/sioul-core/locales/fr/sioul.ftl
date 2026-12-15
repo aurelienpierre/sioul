@@ -12824,6 +12824,17 @@ rule-if-task-letter = { $test ->
         [missing] sans lettre
        *[exists] pour une lettre
     }
+# L’estimation d’une tâche et son retour, en condition (le préréglage « Une tâche plus grande se clôt avec sa dernière étape » dit les deux).
+rule-if-task-estimate = { $test ->
+        [missing] sans estimation à elle
+        [exists] avec une estimation à elle
+        [above] estimée à plus de { $value } minutes
+       *[below] estimée à moins de { $value } minutes
+    }
+rule-if-task-repeats = { $test ->
+        [missing] qui ne revient pas
+       *[exists] qui revient
+    }
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
 rule-a-paper = sa pièce jointe

@@ -233,18 +233,18 @@ impl Pass {
 /// The object a rule's act on a signal is recorded under (`Acts::touched`,
 /// its pending line): the signal's own, once per object; for a rule that
 /// acts each time its event happens again (`declare::each_time`), the
-/// moment's own, `<object>#<event>-at-<at>`, so that a second real change is
-/// acted on too and every device names it alike (review of bindings-1, H2).
-/// A pending line tried again carries that name already.
+/// moment's own with when it happened, `<object>-at-<at>` (a move keeps its
+/// new start: `sioul:event/<uid>#moved-<start>-at-<at>`), or
+/// `<object>#<event>-at-<at>` for an object named by its address alone (a
+/// task done), so that a second real change is acted on too and every device
+/// names it alike (review of bindings-1, H2). A pending line tried again
+/// carries that name already (`objects::at_of`).
 pub fn once_object(rule: &Rule, event: &str, object: &str, at: Option<i64>) -> String {
-    if !declare::each_time(&rule.when.kind, &rule.when.event, &rule.then.kind, &rule.then.action, rule.then.with.contains_key("day")) {
+    if !declare::each_time(&rule.when.kind, &rule.when.event, &rule.then.kind, &rule.then.action, rule.then.with.contains_key("day")) || objects::at_of(object).is_some() {
         return object.to_string();
     }
-    let mark = format!("#{event}-at-");
-    if object.contains(&mark) {
-        return object.to_string();
-    }
-    format!("{}{mark}{}", objects::base_of(object), at.unwrap_or(0))
+    let at = at.unwrap_or(0);
+    if objects::base_of(object) == object { format!("{object}#{event}-at-{at}") } else { format!("{object}-at-{at}") }
 }
 
 /// The refusals that pass by themselves or by a setting changed: tried again

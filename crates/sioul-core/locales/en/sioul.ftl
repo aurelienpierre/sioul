@@ -12365,6 +12365,17 @@ rule-if-task-letter = { $test ->
         [missing] for no letter
        *[exists] for a letter
     }
+# A task's estimate and its coming back, as a condition (the preset "A bigger task closes with its last step" says both).
+rule-if-task-estimate = { $test ->
+        [missing] without an estimate of its own
+        [exists] with an estimate of its own
+        [above] estimated at more than { $value } minutes
+       *[below] estimated at less than { $value } minutes
+    }
+rule-if-task-repeats = { $test ->
+        [missing] that does not come back
+       *[exists] that comes back
+    }
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
 rule-a-paper = its attachment
