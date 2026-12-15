@@ -129,7 +129,15 @@ pub fn spot(words: &OfficeWords, text: &str) -> Option<Spotted> {
     let small = |w: &str| ARTICLES.contains(&w) || before.iter().any(|b| b == w);
     for i in 0..said.len() {
         // The longest phrase at this word, of any type: "sous préfecture" before "préfecture".
-        let Some((kind, length)) = kinds.iter().flat_map(|(kind, list)| list.iter().filter(|p| at(&said, i, p)).map(move |p| (kind, p.len()))).max_by_key(|(_, length)| *length) else { continue };
+        let mut best: Option<(&String, usize)> = None;
+        for (kind, list) in &kinds {
+            for phrase in list {
+                if at(&said, i, phrase) && best.is_none_or(|(_, length)| phrase.len() > length) {
+                    best = Some((kind, phrase.len()));
+                }
+            }
+        }
+        let Some((kind, length)) = best else { continue };
         // The noun before it, past the small words: a street, a shop, is no office.
         let mut j = i;
         while j > 0 && small(&said[j - 1].folded) && i - j < 3 {
@@ -209,7 +217,7 @@ impl Home {
 
     /// Your commune, when the table knows exactly one for it.
     pub fn commune<'a>(&self, all: &'a [Commune]) -> Option<&'a Commune> {
-        let found = if self.postcode.is_empty() { communes::named(all, &self.town, None, None) } else { communes::of_postcode(all, &self.postcode, Some(&self.town)) };
+        let found = if self.postcode.is_empty() { communes::named(all, &self.town, None, None) } else { communes::of_postcode(all, &self.postcode, Some(self.town.as_str())) };
         match found.as_slice() {
             [one] => Some(one),
             _ => None,
@@ -721,7 +729,7 @@ mod tests {
         let lines = crate::lines::unfold(&card);
         assert!(lines.iter().any(|l| l == "UID:office-1"), "{lines:?}");
         assert!(lines.iter().any(|l| l.starts_with("ORG:Mairie - Exempleville")), "{lines:?}");
-        assert!(lines.iter().any(|l| l.starts_with("X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=service-public.gouv.fr;X-SIOUL-CHECKED=2026-12-15;X-SIOUL-UPDATED=2025-08-05;X-SIOUL-REF=rec-1:")), "{lines:?}");
+        assert!(lines.iter().any(|l| l.starts_with("X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=service-public.gouv.fr;X-SIOUL-CHECKED=2026-12-15;X-SIOUL-UPDATED=2025-08-05;X-SIOUL-REF=rec-1;X-SIOUL-PAGE=\"https://lannuaire.service-public.gouv.fr/x/rec-1\":")), "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("https://exempleville.example")), "{lines:?}");
         let contact = crate::contacts::Contact { uid: "x".into(), card: "org", org: "Mairie - Exempleville".into(), ..crate::contacts::Contact::default() };
         assert!(card_of(std::slice::from_ref(&contact), &record).is_some(), "an organisation's card of its name");

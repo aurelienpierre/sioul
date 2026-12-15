@@ -25,6 +25,12 @@ fn noon() -> jiff::Zoned {
     "2026-11-23T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap()
 }
 
+/// The device's book of the directory's answers is one file: one test at a time writes it.
+fn book_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn scratch(name: &str) -> PathBuf {
     crate::config::stand_ins_only();
     let dir = std::env::temp_dir().join(format!("sioul-wiring-offices-{name}-{}", std::process::id()));
@@ -116,6 +122,7 @@ fn no_lists() -> Vec<crate::vdir::Collection> {
 /// reference, and the task tied to it; once; Undo takes both back.
 #[test]
 fn a_task_naming_a_public_service_gets_its_card_once_the_directory_answered() {
+    let _book_file = book_lock();
     let dir = scratch("task");
     let _book = book("task");
     let errands = list(&dir, "errands");
@@ -170,6 +177,7 @@ fn a_task_naming_a_public_service_gets_its_card_once_the_directory_answered() {
 /// nothing is even asked.
 #[test]
 fn several_answers_write_nothing_and_the_switch_off_asks_nothing() {
+    let _book_file = book_lock();
     let dir = scratch("several");
     let _book = book("several");
     let errands = list(&dir, "errands");
@@ -202,6 +210,7 @@ fn several_answers_write_nothing_and_the_switch_off_asks_nothing() {
 /// their source and their day there.
 #[test]
 fn hours_you_typed_stay_and_the_directory_s_show_beside_them() {
+    let _book_file = book_lock();
     let dir = scratch("card");
     let book = book("card");
     let uid = format!("c-hall-{}", std::process::id());
