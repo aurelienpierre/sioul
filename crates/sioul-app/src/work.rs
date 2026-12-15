@@ -2295,7 +2295,12 @@ fn carded(shared: &Arc<Shared>, mut edit: TaskEdit) -> TaskEdit {
 pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) -> Result<String, String> {
     // The form as it read the task (`read`), when it says it: only what it changed since is written.
     let read: Option<TaskEdit> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("read").cloned()).and_then(|r| serde_json::from_value(r).ok());
+    // Its notes written from its card (`notes_undo`, the card read and edited in place):
+    // said with Undo once written, which gives them back (`notes_back`).
+    let notes_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
     serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
+        // The notes as the file held them and as they were written, and its title, for that Undo.
+        let mut notes_changed: Option<(String, String, String)> = None;
         // Notes its list would cut: said, nothing written (the field keeps what was typed).
         if let Ok(task) = find(shared, uid)
             && task.notes != edit.notes
@@ -2327,8 +2332,28 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
             {
                 return Err(tr().text(word, None));
             }
-            tasks::apply(text, &edit, &zone, &sioul_core::zone::now())
+            let applied = tasks::apply(text, &edit, &zone, &sioul_core::zone::now())?;
+            // The notes as the file now reads them, which Undo expects to find there.
+            if notes_undo && let Some(was) = &was && was.notes != edit.notes {
+                let written = tasks::task_of_text(&applied, &zone).map_or_else(|| edit.notes.clone(), |t| t.notes);
+                notes_changed = Some((was.notes.clone(), written, edit.title.clone()));
+            }
+            Ok(applied)
         })?;
+        if let Some((before, typed, title)) = notes_changed {
+            let back_uid = uid.to_string();
+            // Quietly: offering Undo makes nothing again (`offer_back` would make the Porch and the mailbox again).
+            mail::offer_back_quietly(qt, shared, say("notes-saved", &[("what", title)]), move |qt, shared| {
+                let now = find(shared, &back_uid).ok().and_then(|known| from_its_file(&known));
+                match now.ok_or_else(|| tr().text("undo-too-late", None)).and_then(|now| notes_back(&now, &before, &typed)) {
+                    Ok(order) => {
+                        crate::taskwrites::save(qt, shared, &back_uid, &order);
+                        String::new()
+                    }
+                    Err(said) => said,
+                }
+            });
+        }
         write_gaps(qt, shared, uid, &edit);
         // Its blocks to come follow its title and, when it comes back, its turn (`blocks`).
         crate::blocks::follow(qt, shared, uid);
@@ -2336,6 +2361,24 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         busy_follows(shared, uid, written_busy);
         Ok(uid.to_string())
     })
+}
+
+/// The order that gives a task's notes back: the Undo of notes written from
+/// its card (`save_said`, `notes_undo`). The task as its file says now, its
+/// notes `before`, saved over the file as it is then (`TaskEdit::changed_over`:
+/// its notes alone); refused when its notes no longer say `typed` (changed
+/// since: another device, a tick, an agent), so that Undo never writes over
+/// them. A form's save JSON, its `read` given, with no `notes_undo`: the Undo
+/// offers no Undo of its own.
+pub(crate) fn notes_back(now: &Task, before: &str, typed: &str) -> Result<String, String> {
+    if now.notes != typed {
+        return Err(tr().text("undo-too-late", None));
+    }
+    let read = TaskEdit::of(now);
+    let back = TaskEdit { notes: before.to_string(), ..read.clone() };
+    let mut order = serde_json::to_value(&back).map_err(|e| e.to_string())?;
+    order["read"] = serde_json::to_value(&read).map_err(|e| e.to_string())?;
+    Ok(order.to_string())
 }
 
 /// The running timer, when one runs on `uid` or a step of it, takes the Busy
@@ -4041,6 +4084,42 @@ mod tests {
         assert_eq!(check_written(&shared, &uid, passport, "done", "Passport"), Ok(None));
         assert_eq!(check_written(&shared, &uid, passport, "open", "Visa"), Err(tr().text("checklist-stale", None)));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+    }
+
+    /// A task's notes written from its card (read and edited in place, 14
+    /// December 2026) are said with Undo (`save_said`, `notes_undo`). Undo's
+    /// order gives back the notes the file held, its notes alone over the
+    /// file as it is then; when they changed since (another device, a tick),
+    /// it is too late and nothing is ordered. Its order asks no Undo of its own.
+    #[test]
+    fn notes_written_from_the_card_come_back_by_undo() {
+        sioul_core::config::stand_ins_only();
+        let (calendar, uid, before) = ticking_task("Notes undo", "notes-undo");
+        let file = calendar.dir.join(format!("{uid}.ics"));
+        let typed = "Before leaving:\n- [ ] Passport\n- [ ] Tickets\n- [ ] **Charger**";
+        let zone = TimeZone::system();
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut edit = TaskEdit::of(&tasks::task_of_text(&text, &zone).unwrap());
+        edit.notes = typed.into();
+        vdir::write_item(&file, &tasks::apply(&text, &edit, &zone, &Zoned::now()).unwrap()).unwrap();
+        let now = tasks::task_of_text(&std::fs::read_to_string(&file).unwrap(), &zone).unwrap();
+        assert_eq!(now.notes, typed);
+        let order: serde_json::Value = serde_json::from_str(&notes_back(&now, &before, typed).unwrap()).unwrap();
+        let back: TaskEdit = serde_json::from_value(order.clone()).unwrap();
+        let read: TaskEdit = serde_json::from_value(order["read"].clone()).unwrap();
+        assert_eq!((back.notes.as_str(), read.notes.as_str()), (before.as_str(), typed), "the notes it held, over the notes typed");
+        assert!(order.get("notes_undo").is_none(), "no Undo of its own: {order}");
+        // Over the file as it is then: its notes alone change.
+        let merged = TaskEdit::of(&now).changed_over(&read, &back);
+        assert_eq!(merged, TaskEdit { notes: before.clone(), ..TaskEdit::of(&now) });
+        // Changed since: too late, nothing ordered.
+        assert_eq!(notes_back(&now, &before, "Something else"), Err(tr().text("undo-too-late", None)));
+        // `save_said` offers it, quietly, only for notes its card wrote.
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn save_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"notes_undo\"") && body.contains("mail::offer_back_quietly(") && body.contains("notes_back("), "{body}");
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 

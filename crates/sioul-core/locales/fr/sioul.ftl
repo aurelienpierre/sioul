@@ -14593,6 +14593,7 @@ task-links-more = { $n ->
         [one] et une autre
        *[other] et { $count } autres
     }
+notes-saved = Notes enregistrées : { $what }.
 card-notes-read = Revenir à la lecture
 card-notes-edit = Modifier les notes
 project-cannot-delete = Un projet se ferme ou s’archive depuis son menu (⋯) ; il ne se supprime pas.

@@ -1691,7 +1691,8 @@ Panel {
                     id: stepsLoader
 
                     objectName: "taskStepsDetail"
-                    active: panel.sectionsOn && panel.shows("steps") && !panel.making
+                    // On a new task too, chosen in « + Detail »: its line waits for the task to be made.
+                    active: panel.sectionsOn && panel.shows("steps")
                     visible: active
                     Layout.fillWidth: true
 
