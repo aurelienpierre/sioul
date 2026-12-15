@@ -122,7 +122,7 @@ fn the_doses_records_never_wait_for_time() {
 /// A timer running (`data/time/running.toml`, the part "time"): another
 /// device's older timer left waiting for time never overwrites the one
 /// started here meanwhile, nor takes it out; the later word, here, goes
-/// everywhere (the owner's timer on 15 December 2026, the window unable to
+/// everywhere (a timer running on a phone on 15 December 2026, the window unable to
 /// show it while the exchange held the store).
 #[test]
 fn a_timer_started_here_while_another_waits_for_time_stays_and_goes_out() {
