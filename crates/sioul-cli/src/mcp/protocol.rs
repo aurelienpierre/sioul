@@ -120,6 +120,11 @@ pub struct Server {
     /// second handshake (follow.rs).
     agreed: Option<String>,
     capabilities: Value,
+    /// What AI agents reach on a profile from before 15 December 2026 kept as
+    /// it was (`config::migrate_agents_defaults`, rule 5), written once on its
+    /// own thread from the start (the owner's standing rule of 15 December
+    /// 2026: every I/O on its own thread), waited for before `[mcp]` is first read.
+    defaults: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 /// A line the transport could not take (too long, not UTF-8): JSON-RPC's
@@ -130,7 +135,16 @@ pub fn unreadable(why: &str) -> String {
 
 impl Server {
     pub fn new(config_path: &Path, language: &str) -> Server {
-        Server { config_path: config_path.to_path_buf(), language: language.to_string(), client: String::new(), agreed: None, capabilities: json!({}) }
+        let path = config_path.to_path_buf();
+        let defaults = std::thread::Builder::new()
+            .name("agents-defaults".into())
+            .spawn(move || {
+                if let Err(e) = sioul_core::config::migrate_agents_defaults(&path) {
+                    eprintln!("{e}");
+                }
+            })
+            .ok();
+        Server { config_path: config_path.to_path_buf(), language: language.to_string(), client: String::new(), agreed: None, capabilities: json!({}), defaults: std::sync::Mutex::new(defaults) }
     }
 
     /// The client's name, as its `initialize` gave it.
@@ -161,10 +175,11 @@ impl Server {
     /// connected. None written yet: Sioul's defaults, as the window starts;
     /// one that cannot be read is said, not taken for none.
     fn session(&self) -> Result<Session, String> {
-        // A profile from before 15 December 2026 keeps what reached agents (rule 5), written
-        // once before anything reads `[mcp]`, as the window does at its start.
-        if let Err(e) = sioul_core::config::migrate_agents_defaults(&self.config_path) {
-            eprintln!("{e}");
+        // A profile from before 15 December 2026 keeps what reached agents (rule 5): its
+        // migration, started with the server on its own thread, is done before `[mcp]` is read.
+        let waiting = self.defaults.lock().ok().and_then(|mut handle| handle.take());
+        if let Some(handle) = waiting {
+            let _ = handle.join();
         }
         let config = match Config::load(&self.config_path) {
             Ok(config) => config,

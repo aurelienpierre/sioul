@@ -36,6 +36,7 @@ use sioul_core::config::Account;
 use sioul_core::folders::{Folder, Role};
 use sioul_core::porch::{Lane, Triaged};
 use sioul_core::projects::ProjectStore;
+use sioul_core::standing::Standing;
 use sioul_core::words::Words;
 use sioul_core::{headers, links, mailbox, maildir, mailfind, reading};
 use std::path::Path;
@@ -175,6 +176,9 @@ fn record_of(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectStore>
     record.insert("answered".into(), json!(flags.contains('R')));
     let junk = row.as_ref().map_or_else(|| place.as_ref().is_some_and(|p| p.folder.role == Role::Junk), |r| r.kinds.contains(&"spam"));
     record.insert("junk".into(), json!(junk));
+    // Legitimate, usurped or spam, as the card's one control reads it (`standing::of`).
+    let (standing, _) = sioul_core::standing::of(sioul_core::spam::labels::said_word(card), place.as_ref().map(|p| p.folder.role), &t.lane);
+    record.insert("standing".into(), json!(standing.as_str()));
     record.insert("topic_id".into(), json!(row.as_ref().map_or_else(|| own_topic(card), |r| r.topic_id.clone())));
     record.insert("subject".into(), json!(subject));
     record.insert("address".into(), json!(address));
@@ -345,11 +349,34 @@ fn move_act(place: &Place, asked: &str) -> Result<Option<Act>, String> {
     }))
 }
 
+/// The act that makes a message legitimate, usurped or spam, as the card's
+/// one control does it (`standing::act`), from its state `now`: Spam,
+/// "It is forged" into the address's folder for usurped mail (refused while
+/// none is chosen: Sioul never makes one by itself), "It is genuine" or Not
+/// spam; none when it is so already and lies where it says.
+fn standing_act(place: &Place, now: Standing, asked: &str) -> Result<Option<Act>, String> {
+    use sioul_core::standing;
+    let to = Standing::read(asked).ok_or_else(|| format!("“standing” is legitimate, usurped or spam; not “{}”.", one_line(asked)))?;
+    Ok(match standing::act(now, Some(place.folder.role), to) {
+        None => None,
+        Some(standing::Act::Spam) => Some(Act::of("junk", "")),
+        Some(standing::Act::NotSpam) => Some(Act::of("not-spam", "")),
+        Some(standing::Act::Genuine) => Some(Act::of("genuine", "")),
+        Some(standing::Act::Forged) => {
+            let folder = place.account.forged_folder.as_deref().map(str::trim).filter(|f| !f.is_empty());
+            let Some(folder) = folder else {
+                return Err("This address has no folder for usurped mail yet: the person chooses one in Sioul's window, the first time they choose Usurped on a message.".into());
+            };
+            Some(Act::of("forged", folder))
+        }
+    })
+}
+
 /// The acts asked by the fields changed, in the order the window does them:
 /// the marks, the topic, then what moves it (one at most).
-fn acts_of(s: &Session, place: &Place, changed: &Map<String, Value>) -> Result<Vec<Act>, String> {
-    if changed.contains_key("junk") && changed.contains_key("folder") {
-        return Err("“junk” and “folder” both move it: give one of them.".into());
+fn acts_of(s: &Session, place: &Place, now: Standing, changed: &Map<String, Value>) -> Result<Vec<Act>, String> {
+    if [changed.contains_key("junk"), changed.contains_key("folder"), changed.contains_key("standing")].iter().filter(|c| **c).count() > 1 {
+        return Err("“junk”, “standing” and “folder” each move it: give one of them.".into());
     }
     let mut acts = Vec::new();
     if let Some(value) = changed.get("read") {
@@ -371,6 +398,9 @@ fn acts_of(s: &Session, place: &Place, changed: &Map<String, Value>) -> Result<V
     }
     if let Some(value) = changed.get("folder") {
         acts.extend(move_act(place, &fields::read::<String>("folder", value)?)?);
+    }
+    if let Some(value) = changed.get("standing") {
+        acts.extend(standing_act(place, now, &fields::read::<String>("standing", value)?)?);
     }
     Ok(acts)
 }
@@ -414,12 +444,14 @@ fn ask_window(s: &Session, path: &Path, t: &Triaged, place: &Place, acts: Vec<Ac
 
 pub fn update_message(s: &Session, args: &Args) -> Result<Answer, String> {
     let (path, t, store, place) = found(s, &args.needed("message")?)?;
-    let given = fields::given(args)?.ok_or_else(|| "“fields” is needed: what changes, as read_message's `fields` gives it (read, flagged, folder, junk, topic_id).".to_string())?;
+    let given = fields::given(args)?.ok_or_else(|| "“fields” is needed: what changes, as read_message's `fields` gives it (read, flagged, folder, junk, standing, topic_id).".to_string())?;
     // Read as the record given back was read: with its HTML when it holds it.
     let with_html = given.get("html").is_some_and(|html| !html.is_null());
     let record = record_of(s, &path, &t, store.as_ref(), with_html);
     let changed = fields::changed("message", &record, &given)?;
-    let acts = acts_of(s, &place, &changed)?;
+    // Legitimate, usurped or spam as the record read it: what the choice asked does depends on it.
+    let now = record.get("standing").and_then(Value::as_str).and_then(Standing::read).unwrap_or(Standing::Legitimate);
+    let acts = acts_of(s, &place, now, &changed)?;
     if acts.is_empty() {
         return Ok(Answer { text: "Nothing to change: it is as asked already.".into(), data: json!({ "uri": place.uri, "asked": [], "changed": false }) });
     }
@@ -469,7 +501,7 @@ pub fn unsubscribe(s: &Session, args: &Args) -> Result<Answer, String> {
 /// The `fields` argument of update_message: every field it writes, described.
 pub(super) fn fields_schema() -> Value {
     let mut schema = fields::schema("message");
-    schema["description"] = json!("Any field of the message, as read_message's `fields` gives them: read, flagged, folder, junk, topic_id; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
+    schema["description"] = json!("Any field of the message, as read_message's `fields` gives them: read, flagged, folder, junk, standing, topic_id; the others are read only. A field given as it reads changes nothing, so its record may be given back with what changes.");
     schema
 }
 

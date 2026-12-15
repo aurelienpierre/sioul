@@ -322,7 +322,7 @@ pub(crate) fn set_state(qt: &QtThread, shared: &Arc<Shared>, id: &str, state: &s
     };
     if then == TasksThen::Complete {
         for uid in &uids {
-            crate::blocks::closed(qt, shared, uid, now.timestamp().as_second());
+            crate::blocks::closed(qt, shared, uid, now.timestamp().as_second(), true);
         }
     }
     let accounts: std::collections::BTreeSet<String> = tasks_said.files.iter().filter_map(|f| crate::pim::account_of(&f.path)).collect();

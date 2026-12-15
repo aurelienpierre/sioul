@@ -1,0 +1,19 @@
+# The balcony plants watered every day until the neighbour is back on the
+# 3rd: after the last turn, the task is done for good.
+scenario: A repeat with an end: after its last turn the task is done for good
+start: 2026-03-02 08:00
+
+task balcony: Water the neighbour's balcony plants
+    repeat: daily
+    until: 2026-03-03
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+2026-03-02 09:00 done balcony
+    balcony: to do
+    balcony: starts 2026-03-03
+next day 09:00 done balcony
+    balcony: done
+    balcony: shown as done
+    balcony: not laid today

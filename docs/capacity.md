@@ -237,13 +237,13 @@ R: G6 (median of the last five after-ratings), CB6 (after-task ratings for learn
 - **Time for you**: two slots a day, half an hour each, or a quarter of an hour when that is all a gap holds.
   - The first comes right after the day's costliest block, a task or an event (by load, section 4), within its hours when they hold it, else in the free time after it. It is looked for within two hours.
   - The second comes in the evening: the first free gap after today's hours (18:00 on a day without hours), before the night. It stands back on a day that holds a time for you of half an hour or more after the day's hours, set by the person or an event that counts as one: the person's time is that slot ([areas.md](areas.md#time-for-you)).
-  - They are yours to fill or leave empty: shown "Time for you", with at most one line ("Perhaps: Walk by the river") taken from your own items said to give back well (felt gain 6 or more, no felt cost above 3), rotated by day.
+  - They are yours to fill or leave empty: named "Time for you" (in the Day and the Week, a band with no words drawn, its name said to screen readers and shown in a tip on hover, as the free time kept below), with at most one line ("Perhaps: Walk by the river") taken from your own items said to give back well (felt gain 6 or more, no felt cost above 3), rotated by day.
   - They are quiet, a layer of the matrix of what reaches you (`state/slots.toml`, read by every process, [attention.md](attention.md)); as usual, new mail is at most shown, the messages of sites, other apps' automatons and the pauses to move wait. Doses, meals and sleep, codes asked for, calls and an event's alarm still come.
   - Off in Tasks ⚙.
   - R: G11 (de Bloom 2017), G15 (Fredrickson 2000), G18–18b (Howe 2022; Killingsworth & Gilbert 2010), G19 (van Roekel 2017), G21.
   - G: 30 and 15 minutes, two hours, 18:00, what stays audible, 6 and 3, the rotation.
 - **The times for you you set** (Settings ▸ Hours ▸ Time for you, [areas.md](areas.md#time-for-you)) are kept free of steps as meals are: the room is your hours less them, set first, the work planned around them, never shortened on a heavy day. A time left empty is not counted: whether it was used is not known.
-- **The free time kept** (section 6) shows after the last step: "Kept free, in case steps take longer". Never a countdown nor a target (TE24).
+- **The free time kept** (section 6) shows after the last step as a band with no words drawn: its name, "Kept free, in case steps take longer", is said to screen readers and shown in a tip while the pointer rests on it. Drawn, the words of the quiet bands sat behind the cards laid over them and added noise (the person's word of 15 December 2026). Never a countdown nor a target (TE24).
 - **Why**: at most two lines above the day, only when a rule changed it:
   - "Today holds a little less: yesterday was too much after a full day."
   - "Today holds a little less: the hearing is tomorrow." / "…after the hearing yesterday."

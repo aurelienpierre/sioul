@@ -201,7 +201,7 @@ fn every_field_of_a_message_is_asked_of_the_window() {
     // Every field the table writes, each changed.
     let changes = json!({ "read": true, "flagged": true, "topic_id": "choir", "folder": "archive" });
     for name in fields::writable("message") {
-        assert!(changes.get(&name).is_some() || name == "junk", "the guard changes {name} too");
+        assert!(changes.get(&name).is_some() || name == "junk" || name == "standing", "the guard changes {name} too");
     }
     let before = asks().len();
     let asked = call(&mut server, "update_message", json!({ "message": uri, "fields": changes }));
@@ -212,6 +212,12 @@ fn every_field_of_a_message_is_asked_of_the_window() {
     assert!(line.contains("An AI agent changed “Réunion notes”") && line.contains("marked read") && line.contains("archived"), "{line}");
     assert!(file.exists(), "the agent changed nothing itself: {}", file.display());
     assert!(text(&asked).contains("Asked of Sioul's window"), "{}", text(&asked));
+    // Legitimate, usurped or spam (15 December 2026): read as the card reads it; spam is Spam, asked
+    // of the window; usurped needs the address's folder for it, which Sioul never makes.
+    assert_eq!(whole["standing"], "legitimate", "{whole:?}");
+    let spam = call(&mut server, "update_message", json!({ "message": uri, "fields": { "standing": "spam" } }));
+    assert_eq!(spam["isError"], false, "{spam}");
+    assert_eq!(last_acts(uri), [("junk".to_string(), String::new())]);
     // Junk alone: said spam, asked; never a list left.
     let junk = call(&mut server, "update_message", json!({ "message": uri, "fields": { "junk": true } }));
     assert_eq!(junk["isError"], false, "{junk}");
@@ -230,6 +236,9 @@ fn every_field_of_a_message_is_asked_of_the_window() {
         (json!({ "subject": "Another" }), "read only"),
         (json!({ "nope": 1 }), "takes no field"),
         (json!({ "junk": true, "folder": "archive" }), "give one of them"),
+        (json!({ "standing": "spam", "junk": true }), "give one of them"),
+        (json!({ "standing": "phishing" }), "legitimate, usurped or spam"),
+        (json!({ "standing": "usurped" }), "no folder for usurped mail"),
         (json!({ "folder": "Nowhere" }), "no folder of this address"),
         (json!({ "topic_id": "nope" }), "none of the person's topics"),
     ] {

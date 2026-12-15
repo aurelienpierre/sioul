@@ -569,6 +569,9 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     lines.push(format!("Date: {date}"));
     lines.push(format!("Subject: {}", one_line(&subject)));
     lines.push(format!("Lane: {} · {}", one_line(&lane), reasons.join(" · ")));
+    // Legitimate, usurped or spam (`set_standing` writes it), and who said so.
+    let (standing, standing_by) = standing_of(s, path, t);
+    lines.push(format!("Standing: {} (by {})", standing.as_str(), standing_by.as_str()));
     for a in &attachments {
         lines.push(format!("Attached: {} ({}, {})", one_line(&a.name), one_line(&a.mime), view::size(&s.tr, a.size)));
     }
@@ -589,11 +592,18 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
         "uri": uri, "key": path, "account": account, "folder": folder,
         "from": { "name": if hostile { sender.clone() } else { card.sender().to_string() }, "address": if hostile { "" } else { address.as_str() } },
         "to": to, "cc": cc, "date": card.date.map(instant), "subject": subject,
-        "trust": s.tr.trust(t.trust), "lane": lane, "reasons": reasons,
+        "trust": s.tr.trust(t.trust), "lane": lane, "reasons": reasons, "standing": standing.as_str(), "standing_by": standing_by.as_str(),
         "attachments": attachments.iter().map(|a| json!({ "index": a.index, "name": a.name, "mime": a.mime, "size": a.size })).collect::<Vec<_>>(),
         "encrypted": encrypted, "hidden": hostile, "text": if hostile || encrypted { Value::Null } else { Value::String(text) },
     });
     Answer { text: lines.join("\n"), data }
+}
+
+/// A message's state, legitimate, usurped or spam, and who set it
+/// (`standing::of`): the person's newest word, the folder it lies in, the Porch's lane.
+fn standing_of(s: &Session, path: &Path, t: &Triaged) -> (sioul_core::standing::Standing, sioul_core::standing::By) {
+    let role = s.config.account_of(path).and_then(|a| sioul_sync::mailbox::folder_of(a, path)).map(|f| f.role);
+    sioul_core::standing::of(sioul_core::spam::labels::said_word(&t.card), role, &t.lane)
 }
 
 /// A message's lane's title, as the Porch shows it (what you sent yourself apart from the people you know).

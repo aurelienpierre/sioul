@@ -258,6 +258,21 @@ fn type_refusal(s: &Session, key: &str, writing: bool) -> Option<String> {
     }
 }
 
+/// Why turning one of Sioul's rules on by its switch (`presets.<id>.on` set
+/// to true) is refused: a special permission of the person's (rule 4 of 15
+/// December 2026), asked here as `edit_rule` asks it
+/// (`write::turning_on_refusal`: "Turn rules on", and "Turn automatic
+/// replies on" for one that answers mail by itself). Turning one off is
+/// a setting as any other. None when it may.
+fn preset_on_refusal(s: &Session, key: &str, value: &Value) -> Option<String> {
+    let id = key.strip_prefix("presets.")?.strip_suffix(".on")?;
+    if value.as_bool() != Some(true) {
+        return None;
+    }
+    let then = sioul_core::wiring::declare::presets().into_iter().find(|p| p.id == id).map(|p| p.rule.then).unwrap_or_default();
+    super::write::turning_on_refusal(&sioul_core::agents::Access::of(&s.config), &then)
+}
+
 /// Every leaf of a value given at `key`: an object's keys one by one (a
 /// table is never written whole), anything else as it is.
 fn leaves(key: &str, value: &Value, out: &mut Vec<(String, Value)>) {
@@ -512,6 +527,9 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
         }
         if let Some(why) = type_refusal(s, key, true) {
             return Err(format!("{why} Nothing was changed."));
+        }
+        if let Some(why) = preset_on_refusal(s, key, value) {
+            return Err(why);
         }
         if entry_of(&entries, key).is_none() {
             return Err(format!("“{}” is no setting of Sioul's: list gives the sections and their keys. Nothing was changed.", one_line(key)));

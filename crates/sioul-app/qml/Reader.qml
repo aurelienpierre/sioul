@@ -159,19 +159,16 @@ Panel {
     // Its folder's purpose ("inbox", "trash", "junk", "archive", "all"…), for the
     // actions that fit there.
     readonly property string role: reading && reading.role ? reading.role : ""
-    // A message to settle, Spam or Not spam: your filter flagged it where it
-    // lies, a mailbox's row says spam, or it lies in a junk folder.
-    readonly property bool settles: reader.role === "junk" || (reader.item !== null && !reader.item.server && !reader.item.review && (typeof reader.item.spam === "string" && reader.item.spam !== "" || !!reader.item.flag))
-    // The foot offers Spam: a message to settle, or one in the Porch's review queue. The row's
-    // Junk, the same act (mail.rs, `action_of`), is then not offered.
-    readonly property bool spamBelow: reader.settles || (reader.item !== null && !!reader.item.review)
+    // Choosing Usurped while its account has no folder for usurped mail: the question shows
+    // (UsurpedFolder.qml), and once a folder is set the message is read again and moved.
+    property bool askingFolder: false
     // The actions keep their words. On a phone those the row has no room for wait in
     // its ⋮, with their words too (ActionFolds.qml), the least used first: Reply,
     // Archive and Delete stay in the row. On a computer each stays one press away:
     // a row too narrow wraps them onto a second line.
     readonly property ActionFolds folds: ActionFolds {
         folding: reader.theme.touch
-        actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, junkButton, unsubscribeButton]
+        actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
         room: reader.availableWidth - moreButton.implicitWidth - 2 * actionRow.spacing - readerClose.implicitWidth - readerTop.spacing
         spacing: actionRow.spacing
@@ -270,6 +267,27 @@ Panel {
         return keys.length > 1 ? keys : null
     }
 
+    // Legitimate, usurped or spam (docs/porch.md, "Spam, usurped or legitimate"): the act
+    // its card's control names for that choice (`standing::act`), none when it is that
+    // already and lies where it says. Usurped with no folder chosen asks for one first.
+    function choose(state) {
+        const standing = reader.reading ? reader.reading.standing : null
+        const action = standing && standing.acts ? standing.acts[state] || "" : ""
+        if (action === "")
+            return
+        if (action === "forged" && standing.folder === "") {
+            reader.askingFolder = true
+            return
+        }
+        // "It is forged" and "It is genuine" are said of this copy; Spam and Not spam of every copy of a row.
+        if (action === "forged" || action === "genuine") {
+            reader.sioul.act(reader.key, action, "")
+            reader.closeRequested()
+        } else {
+            reader.act(action)
+        }
+    }
+
     // Filed away, the message leaves the list: the reader closes on it.
     function act(action, target) {
         if (reader.rowKeys && !target)
@@ -295,6 +313,7 @@ Panel {
         reader.hoveredLink = ""
         reader.imagesLoading = false
         reader.linkWarned = ""
+        reader.askingFolder = false
         // Read off the window's thread, so that a large or hostile message
         // never holds the window: `messageRead` brings it.
         reader.reading = null
@@ -322,6 +341,13 @@ Panel {
             reader.reading = JSON.parse(reading || "null")
             reader.missing = reader.reading === null
             reader.invite = JSON.parse(invitation || "null")
+            // Read again once the folder for usurped mail was set while choosing Usurped: the move
+            // asked is under way, with Undo, and the message leaves the list.
+            if (reader.askingFolder && reader.reading && reader.reading.standing && reader.reading.standing.folder !== "") {
+                reader.askingFolder = false
+                reader.closeRequested()
+                return
+            }
             // Read again with its pictures, or opened with them coming by themselves (`images_auto`).
             reader.imagesLoading = first && reader.reading !== null && reader.reading.images_auto === true && reader.remoteImages.length > 0
             if (!first)
@@ -394,7 +420,7 @@ Panel {
                     // The actions shown, side by side, ⋮ included: the space between the two
                     // groups takes the rest of a line they fit on, nothing once they wrap.
                     readonly property real used: {
-                        const shown = [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, junkButton, unsubscribeButton, moreButton].filter(b => b.visible)
+                        const shown = [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton, moreButton].filter(b => b.visible)
                         return shown.reduce((sum, b) => sum + b.implicitWidth, 0) + shown.length * actionRow.spacing
                     }
 
@@ -494,37 +520,6 @@ Panel {
                         iconName: "user-trash"
                         label: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-trash")
                         onClicked: reader.act("trash")
-                    }
-                    // Into the Junk folder, for a message nothing flagged. One your filter
-                    // flagged, one in the review queue or one in the Junk is settled by the
-                    // foot's Spam and Not spam, the same acts (mail.rs, `action_of`): not
-                    // offered twice, as the mailbox's row does (13 December 2026).
-                    ActionButton {
-                        id: junkButton
-
-                        objectName: "act:junk"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 8
-                        offered: !reader.spamBelow
-                        iconName: "mail-mark-junk"
-                        label: reader.sioul.text("ui-junk")
-                        onClicked: reader.act("junk")
-                    }
-                    // Not from who it claims to be, on your word: into the account's folder for
-                    // forged mail once one is chosen (docs/porch.md, "Forged mail"); in that
-                    // folder, genuine. A message Sioul found forged says it in its banner instead.
-                    ActionButton {
-                        id: forgedButton
-
-                        objectName: "readerForged"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: reader.role === "forged" ? 1 : 9
-                        offered: reader.reading !== null && (reader.role === "forged" ? !reader.reading.forged : (!!reader.reading.forged_folder && !reader.reading.forged))
-                        iconName: reader.role === "forged" ? "mail-mark-notjunk" : "mail-mark-junk"
-                        label: reader.role === "forged" ? reader.sioul.text("forged-genuine") : reader.sioul.text("forged-mark")
-                        onClicked: reader.act(reader.role === "forged" ? "genuine" : "forged")
                     }
                     // Leaving the list this message comes from, in one click (docs/client.md,
                     // "Unsubscribing"): only for mail that names a way out. When nothing
@@ -1079,6 +1074,14 @@ Panel {
                             Item {
                                 Layout.fillWidth: true
                             }
+                            // Legitimate, usurped or spam: one quiet control at the line's end
+                            // (the words of 15 December 2026: three exclusive states, an unobtrusive spot).
+                            StandingControl {
+                                sioul: reader.sioul
+                                theme: reader.theme
+                                standing: reader.reading ? reader.reading.standing || null : null
+                                onChosen: state => reader.choose(state)
+                            }
                             TopicMenu {
                                 id: readerTopics
 
@@ -1181,15 +1184,21 @@ Panel {
                             sioul: reader.sioul
                             theme: reader.theme
                             forged: reader.reading ? (reader.reading.forged || null) : null
-                            role: reader.role
-                            onActed: action => {
-                                if (action === "block") {
-                                    reader.sioul.blockFrom(reader.reading.forged.block, reader.key)
-                                    reader.closeRequested()
-                                } else {
-                                    reader.act(action)
-                                }
+                            onBlocked: {
+                                reader.sioul.blockFrom(reader.reading.forged.block, reader.key)
+                                reader.closeRequested()
                             }
+                        }
+                        // Usurped chosen, its account with no folder for it yet: where it goes.
+                        UsurpedFolder {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            visible: reader.askingFolder
+                            sioul: reader.sioul
+                            theme: reader.theme
+                            standing: reader.reading ? reader.reading.standing || null : null
+                            messageKey: reader.key
+                            onCancelled: reader.askingFolder = false
                         }
                     }
                 }
@@ -1772,16 +1781,14 @@ Panel {
             }
         }
 
-        // What settles the message (Let in, Spam, Not spam); none applying, the
-        // row is gone and the message reaches the card's bottom. On more lines
-        // when the screen is narrow (a phone, in French): never wider than it.
-        // Shown by what its buttons ask, never by its own height: a hidden row
-        // tells nothing of its buttons coming back.
+        // Letting in someone new; nothing else waits there, the row is gone and the
+        // message reaches the card's bottom. Spam and Not spam are the card's one control
+        // (StandingControl.qml).
         Flow {
             id: readerFoot
 
             objectName: "readerFoot"
-            visible: (reader.item !== null && (!!reader.item.review || !!reader.item.spam || (!!reader.item.screener && reader.item.address !== ""))) || reader.settles
+            visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             spacing: reader.theme.gap
@@ -1791,26 +1798,6 @@ Panel {
                 visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
                 text: reader.sioul.text("ui-let-in")
                 onClicked: reader.sioul.letIn(reader.item.address)
-            }
-            // Your word on a message your filter flagged (probably spam, maybe
-            // spam, probably not spam), your provider's word on it, or one in a
-            // junk folder, as in the review queue: Spam (into the Junk folder,
-            // or kept there), or Not spam (back in its lane, from the Junk
-            // folder into the inbox); for good, with ten seconds to undo;
-            // `$Junk` or `$NotJunk` told to the server, the act kept in this
-            // device's label log, which every device and the next training read.
-            // Set aside as spam by your provider on the Porch: Not spam alone.
-            Button {
-                objectName: "act:spam"
-                visible: reader.spamBelow
-                text: reader.sioul.text("ui-spam")
-                onClicked: reader.act("spam")
-            }
-            Button {
-                objectName: "act:not-spam"
-                visible: reader.settles || (reader.item !== null && !!reader.item.spam)
-                text: reader.sioul.text("ui-not-spam")
-                onClicked: reader.act("not-spam")
             }
         }
     }

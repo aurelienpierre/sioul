@@ -683,10 +683,20 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md,
     // "Composed tasks"): only for a step done for good (a repeating one's turn comes back open),
     // and as far as agents may change them, worked out before anything is written.
-    let (closing, too) = if sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
+    let for_good = sioul_core::composed::done_for_good(&text);
+    let module = for_good && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, done_at.as_ref().unwrap_or(&now).timestamp().as_second());
+    let (closing, too) = if module {
         super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?
     } else {
         (sioul_core::composed::Change::default(), None)
+    };
+    // From phase 12 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
+    // pass, said there with Undo: nothing of it runs inside an agent's call (review of bindings-1, M6). The agent
+    // is told of a bigger task it may see.
+    let soon = if for_good && !module && sioul_core::composed::closes_bigger(&s.config) {
+        super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).ok().and_then(|(_, title)| title)
+    } else {
+        None
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
@@ -694,9 +704,10 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
     let after = Desk::read(s);
-    let effect = match too.filter(|_| !closing.is_empty()) {
-        Some(whole) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
-        None => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
+    let effect = match (too.filter(|_| !closing.is_empty()), soon) {
+        (Some(whole), _) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
+        (None, Some(whole)) => s.say("composed-closes-soon", &[("whole", one_line(&whole))]),
+        (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
     let comes_back = !task.repeat.is_empty();
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");

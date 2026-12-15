@@ -947,6 +947,14 @@ impl Rule {
         if declare::proposes(&self.then.kind, &self.then.action, &self.then.with) {
             needs = needs.max(declare::PROPOSES);
         }
+        // A task's date following its appointment's day: a Sioul of phase 10 knows no such parameter.
+        if (self.then.kind.as_str(), self.then.action.as_str()) == ("task", "set-date") && self.then.with.contains_key("day") {
+            needs = needs.max(declare::FOLLOWING);
+        }
+        // A task closed by its own last step: a Sioul of phase 10 would close the tasks tied to it instead.
+        if declare::on_itself(&self.when.kind, &self.when.event, &self.then.kind, &self.then.action) {
+            needs = needs.max(declare::ITSELF);
+        }
         needs
     }
 }

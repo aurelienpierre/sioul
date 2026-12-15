@@ -95,8 +95,8 @@ msgstr "**Ce qui vous joint** est ce qui vous joint dans **Du temps pour vous**,
 
 #. item
 #: docs/guide/time-for-you.md:28
-msgid "**The day** shows it as a soft band at its place, titled Time for you, your words under it, with no box, no timer and no hours written on it. Show's switch for meals and the night shows or hides it with them."
-msgstr "**La journée** le montre comme une bande douce à sa place, avec le titre Du temps pour vous, vos mots dessous, sans case à cocher, sans minuteur et sans heures écrites dessus. L’interrupteur d’Afficher pour les repas et la nuit le montre ou le cache avec eux."
+msgid "**The day** keeps its place as a band with no words written on it, so that it never adds noise under your cards: no box, no timer and no hours either. Rest the pointer on it to read \"Time for you\" and your words; a screen reader says them. Its menu stays ([below](#one-day-differs)). Show's switch for meals and the night shows or hides it with them."
+msgstr "**La journée** lui garde sa place, une bande sans mots écrits dessus, pour qu’elle n’ajoute jamais de bruit sous vos cartes : ni case à cocher, ni minuteur, ni heures non plus. Laissez le pointeur dessus pour lire « Du temps pour vous » et vos mots ; un lecteur d’écran les dit. Son menu reste ([plus bas](#one-day-differs)). L’interrupteur d’Afficher pour les repas et la nuit le montre ou le cache avec eux."
 
 #. heading
 #: docs/guide/time-for-you.md:30
@@ -312,3 +312,6 @@ msgstr "Le temps de concentration de Google Agenda est un événement avec un d�
 #: docs/guide/time-for-you.md:90
 msgid "As of December 2026, from each product's own pages ([the research](../dev/research/protected-time.md), §6)."
 msgstr "En décembre 2026, d’après les pages de chaque produit ([la recherche](../dev/research/protected-time.md), §6)."
+
+#~ msgid "**The day** shows it as a soft band at its place, titled Time for you, your words under it, with no box, no timer and no hours written on it. Show's switch for meals and the night shows or hides it with them."
+#~ msgstr "**La journée** le montre comme une bande douce à sa place, avec le titre Du temps pour vous, vos mots dessous, sans case à cocher, sans minuteur et sans heures écrites dessus. L’interrupteur d’Afficher pour les repas et la nuit le montre ou le cache avec eux."

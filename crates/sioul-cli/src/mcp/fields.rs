@@ -650,6 +650,7 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
                 .map_or(Value::Null, |a| json!({ "event": links::event_uri(&a.appointment), "side": a.side, "timetable": a.timetable, "unconfirmed": a.unconfirmed.is_some() })),
             "recurring" => json!(reference.recurring),
             "created" => json!(reference.created),
+            "modified" => json!(reference.modified),
             _ => default_of(&field.shape),
         };
         record.insert(field.name, value);
