@@ -254,6 +254,28 @@ mod tests {
         assert_eq!(here.said("home", "").as_deref(), Some("home: sorted on this device"), "taken over");
     }
 
+    /// Forged mail moves into its folder only where the account is sorted now,
+    /// before the spam filter, through this module's one function: the window
+    /// and the phone's step never move it themselves (the merge of next-0.5.5
+    /// into phone-sorts: each called `spam::forged_after_fetch` on its own
+    /// arrivals before). Read from the sources, comments left out.
+    #[test]
+    fn forged_mail_moves_only_where_the_account_is_sorted() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let code = |path: &str| std::fs::read_to_string(root.join(path)).unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        let sorting = code("src/sorting.rs");
+        let body = sorting.split("pub(crate) fn after_fetch(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        // From the decision on: an account's first fetch sorts nothing and returns before it.
+        let decided = &body[body.find("if decided.sorts {").expect("the sorting's branch")..];
+        let (sorts, elsewhere) = decided.split_once("} else {").unwrap();
+        let (forged, spam, filters) = (sorts.find("spam::forged_after_fetch(").unwrap(), sorts.find("spam::after_fetch(").unwrap(), sorts.find("filters::after_fetch(").unwrap());
+        assert!(forged < spam && spam < filters, "{sorts}");
+        assert!(!elsewhere.contains("forged_after_fetch"), "a device that does not sort moves no forged mail");
+        for path in ["src/backend.rs", "src/steps.rs"] {
+            assert!(!code(path).contains("forged_after_fetch("), "{path} moves forged mail outside the sorting");
+        }
+    }
+
     /// Only a computer and a phone's background service claim (S5): Sioul's
     /// window on a phone reads the claims, whatever its setting says.
     #[test]
