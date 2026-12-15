@@ -58,13 +58,15 @@ Rectangle {
 
     // The thing shown with these buttons: the one Ctrl+G opens the ties of.
     function told() {
-        if (actions.visible && actions.uri !== "" && actions.window !== null && actions.window.thingShown !== undefined)
+        if (actions.visible && actions.source !== null && (actions.source.uri || "") !== "" && actions.window !== null && actions.window.thingShown !== undefined)
             actions.window.thingShown = actions.source
     }
 
     // Its ties counted again.
+    // (From `source` itself: `uri`, bound to it, may not have followed yet when its change is told.)
     function count() {
-        const read = actions.uri !== "" && typeof actions.sioul.related === "function" ? JSON.parse(actions.sioul.related(actions.uri) || "[]") : []
+        const uri = actions.source !== null ? actions.source.uri || "" : ""
+        const read = uri !== "" && typeof actions.sioul.related === "function" ? JSON.parse(actions.sioul.related(uri) || "[]") : []
         actions.links = read.length
     }
 
@@ -108,13 +110,13 @@ Rectangle {
 
     // One action: its icon, its word beside it where the width allows; on a
     // phone its word shown at a long press, and always said to a screen reader.
+    // Drawn by the button's own icon and label (no item of its own for them): a
+    // card keeps its objects few (tst_cards.qml, the budget).
     component Action: ToolButton {
         id: action
 
         property string iconName: ""
         property string word: ""
-        // A number over its icon's corner (Links); 0 for none.
-        property int badge: 0
         // Shown faint: it cannot act here (Delete on a thing that cannot be deleted).
         property bool greyed: false
         // A long press held: its word shown, for a moment.
@@ -126,7 +128,12 @@ Rectangle {
         flat: true
         text: action.word
         display: actions.iconsOnly ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
-        Accessible.name: action.word + (action.badge > 0 ? " (" + action.badge + ")" : "")
+        icon.name: action.iconName
+        icon.width: 22
+        icon.height: 22
+        icon.color: action.enabled && !action.greyed ? actions.theme.text : actions.theme.muted
+        opacity: action.enabled && !action.greyed ? 1 : 0.6
+        Accessible.name: action.word
         ToolTip.text: actions.theme.plain(action.word)
         ToolTip.visible: (action.hovered && !actions.iconsOnly && action.greyed) || action.held
         ToolTip.delay: action.held ? 0 : 600
@@ -145,62 +152,6 @@ Rectangle {
         background: Rectangle {
             color: action.down ? actions.theme.pressed : action.hovered ? actions.theme.hover : "transparent"
             border.color: action.visualFocus ? actions.theme.focus : "transparent"
-        }
-
-        contentItem: Item {
-            implicitWidth: row.implicitWidth
-            implicitHeight: row.implicitHeight
-
-            RowLayout {
-                id: row
-
-                anchors.centerIn: parent
-                width: Math.min(implicitWidth, parent.width)
-                spacing: 6
-
-                Item {
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
-
-                    Icon {
-                        anchors.centerIn: parent
-                        iconName: action.iconName
-                        size: 22
-                        color: action.enabled && !action.greyed ? actions.theme.text : actions.theme.muted
-                        opacity: action.enabled && !action.greyed ? 1 : 0.45
-                    }
-                    // Its ties' number, over the icon's corner; none at 0.
-                    Rectangle {
-                        objectName: "thingTiesCount"
-                        visible: action.badge > 0
-                        x: 12
-                        y: -8
-                        width: Math.max(18, badgeText.implicitWidth + 8)
-                        height: 18
-                        radius: 9
-                        color: actions.theme.accent
-
-                        Label {
-                            id: badgeText
-
-                            anchors.centerIn: parent
-                            text: String(action.badge)
-                            textFormat: Text.PlainText
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            color: actions.theme.accentText
-                        }
-                    }
-                }
-                Label {
-                    visible: !actions.iconsOnly
-                    Layout.fillWidth: true
-                    text: action.word
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: action.enabled && !action.greyed ? actions.theme.text : actions.theme.muted
-                }
-            }
         }
     }
 
@@ -240,9 +191,35 @@ Rectangle {
             objectName: "thingTies"
             iconName: "view-list-tree"
             word: actions.sioul.text("ui-ties")
-            badge: actions.links
+            Accessible.name: tiesButton.word + (actions.links > 0 ? " (" + actions.links + ")" : "")
             enabled: actions.uri !== ""
             onClicked: actions.window.openChain(actions.uri)
+
+            // Its ties' number, over its icon's corner; made only when it has some.
+            Loader {
+                active: actions.links > 0
+                x: tiesButton.width / 2 + 2
+                y: 4
+
+                sourceComponent: Rectangle {
+                    objectName: "thingTiesCount"
+                    width: Math.max(18, badgeText.implicitWidth + 8)
+                    height: 18
+                    radius: 9
+                    color: actions.theme.accent
+
+                    Label {
+                        id: badgeText
+
+                        anchors.centerIn: parent
+                        text: String(actions.links)
+                        textFormat: Text.PlainText
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        color: actions.theme.accentText
+                    }
+                }
+            }
         }
         // Delete, set apart: never red (docs/client.md, rule 6).
         Rectangle {

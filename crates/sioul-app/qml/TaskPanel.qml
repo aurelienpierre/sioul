@@ -1669,6 +1669,8 @@ Panel {
                     objectName: "taskNotes"
                     visible: panel.detail !== null && notesBlock.shown
                     Layout.fillWidth: true
+                    // As wide as the card: the notes inside keep their own readable measure.
+                    Layout.maximumWidth: column.width
                     sioul: panel.sioul
                     theme: panel.theme
                     window: panel.window

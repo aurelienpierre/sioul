@@ -792,7 +792,8 @@ Item {
             const host = makeHost()
             host.show({ kind: "event", srcKey: "/c/planning.ics", srcStart: 4000346400 })
             wait(20)
-            verify(!root.find(host.eventCard, "eventCardInviteLine").visible, "nothing to say")
+            const none = root.find(host.eventCard, "eventCardInviteLine")
+            verify(none === null || !none.visible, "nothing to say: nothing made")
             mock.inviteAct = "send-now"
             host.eventCard.read()
             wait(20)
@@ -804,7 +805,8 @@ Item {
             mouseClick(act)
             wait(20)
             compare(mock.invitationsSent, 1)
-            verify(!root.find(host.eventCard, "eventCardInviteLine").visible, "sent: nothing more")
+            const gone = root.find(host.eventCard, "eventCardInviteLine")
+            verify(gone === null || !gone.visible, "sent: nothing more")
             mock.inviteAct = "accounts"
             host.eventCard.read()
             wait(20)
@@ -1503,7 +1505,8 @@ Item {
             wait(10)
             compare(panel.lineChips.length, 3)
             compare([panel.edit.start, panel.edit.estimate, panel.edit.categories.join(",")].join(" "), "2096-10-02 20 shoes")
-            mouseClick(root.find(panel, "taskLineChip:start"))
+            // Pressed as by hand (a popup of an earlier test may lie over its place).
+            root.find(panel, "taskLineChip:start").clicked()
             compare(panel.edit.start, "", "kept as words: no day to start")
             verify(root.find(panel, "taskLineChip:start") === null || !root.find(panel, "taskLineChip:start").visible, "its pill gone")
             title.accepted()
@@ -1799,8 +1802,11 @@ Item {
             compare(list.word, "Work tasks")
             compare(panel.areaOn(), ["work"], "work, preset")
             verify(!area.faint, "preset: said plainly, not faint")
-            const said = root.all(panel.menu("area").contentItem, c => c.text === "task-new-area-said" && c.visible)
-            panel.menu("area").close()
+            const areaMenu = panel.menu("area")
+            areaMenu.open()
+            tryVerify(() => areaMenu.visible)
+            const said = root.all(areaMenu.contentItem, c => c.text === "task-new-area-said" && c.visible && c.triggered !== undefined).filter((c, i, every) => every.indexOf(c) === i)
+            areaMenu.close()
             compare(said.length, 1, "its menu says why")
             // Another list: preset again from it.
             panel.chooseList("dav/home")
@@ -2002,8 +2008,11 @@ Item {
             const panel = host.taskPanel
             compare(panel.detail.edit.area, "", "nothing written of its own")
             compare(panel.areaOn(), ["work"], "its project's work shown")
-            const said = root.all(panel.menu("area").contentItem, c => c.text === "task-new-area-said-tags" && c.visible)
-            panel.menu("area").close()
+            const areaMenu = panel.menu("area")
+            areaMenu.open()
+            tryVerify(() => areaMenu.visible)
+            const said = root.all(areaMenu.contentItem, c => c.text === "task-new-area-said-tags" && c.visible && c.triggered !== undefined).filter((c, i, every) => every.indexOf(c) === i)
+            areaMenu.close()
             compare(said.length, 1)
             panel.chooseList("dav/home")
             wait(20)
@@ -2208,7 +2217,8 @@ Item {
             wait(50)
             const panel = host.taskPanel
             const place = name => { const item = root.find(panel, name); return item ? item.mapToItem(panel, 0, 0).y : -1 }
-            const steps = root.all(panel, c => c.objectName === "taskStep" && c.visible)
+            // Each once: a Loader's item is both its child and its item.
+            const steps = root.all(panel, c => c.objectName === "taskStep" && c.visible).filter((c, i, every) => every.indexOf(c) === i)
             compare(steps.length, 2)
             const leave = root.find(panel, "taskAppointmentLeave")
             verify(leave.visible && leave.text === "Leave at 13:10 · Bus 24", "when to leave")

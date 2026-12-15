@@ -308,18 +308,26 @@ Item {
     // The links toolbar, fixed at the bottom of a budget open (the light cards, 15 December
     // 2026): Add, Link to…, Links; a budget is removed from its form (Edit), so Delete is
     // greyed here, with why.
-    ThingActions {
+    // Made only while a budget is open: the page keeps its objects few.
+    Loader {
         id: budgetToolbar
 
-        visible: page.openId !== ""
+        objectName: "budgetToolbar"
+        active: page.openId !== ""
+        visible: active
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        sioul: page.sioul
-        theme: page.theme
-        window: page.window
-        source: page.openId !== "" ? { uri: "sioul:budget/" + encodeURIComponent(page.openId), kind: "budget", key: page.openId, title: page.openTitle } : null
-        deleteWhy: page.sioul.text("budget-delete-where")
+
+        sourceComponent: Component {
+            ThingActions {
+                sioul: page.sioul
+                theme: page.theme
+                window: page.window
+                source: page.openId !== "" ? { uri: "sioul:budget/" + encodeURIComponent(page.openId), kind: "budget", key: page.openId, title: page.openTitle } : null
+                deleteWhy: page.sioul.text("budget-delete-where")
+            }
+        }
     }
 
     ColumnLayout {

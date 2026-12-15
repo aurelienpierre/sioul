@@ -436,19 +436,27 @@ Item {
     // 2026): Add, Link to…, Links (its ties as a chain, ChainPage.qml), and Delete, its removal
     // by what it is made from (asked once for a deletion; each with Undo); greyed for one put
     // aside already, or one that cannot be removed.
-    ThingActions {
+    // Made only while a movement is open: the page keeps its objects few.
+    Loader {
         id: movementToolbar
 
-        visible: tab.detail !== null && (tab.detail.address || "") !== ""
+        objectName: "movementToolbar"
+        active: tab.detail !== null && (tab.detail.address || "") !== ""
+        visible: active
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        sioul: tab.sioul
-        theme: tab.theme
-        window: tab.window
-        source: tab.detail !== null && (tab.detail.address || "") !== "" ? { uri: tab.detail.address, kind: "budget", key: tab.detail.address, title: tab.detail.who } : null
-        deletable: tab.detail !== null && !!tab.detail.allowed && !!tab.detail.allowed.removal && tab.detail.gone !== true
-        onDeleteAsked: actions.removeRow(tab.detail)
+
+        sourceComponent: Component {
+            ThingActions {
+                sioul: tab.sioul
+                theme: tab.theme
+                window: tab.window
+                source: tab.detail !== null && (tab.detail.address || "") !== "" ? { uri: tab.detail.address, kind: "budget", key: tab.detail.address, title: tab.detail.who } : null
+                deletable: tab.detail !== null && !!tab.detail.allowed && !!tab.detail.allowed.removal && tab.detail.gone !== true
+                onDeleteAsked: actions.removeRow(tab.detail)
+            }
+        }
     }
 
     // A movement opened: every field, its sources, what it carried, its acts.

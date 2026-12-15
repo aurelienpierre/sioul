@@ -50,6 +50,8 @@ Panel {
     // Delete offered on the toolbar; else greyed, `deleteWhy` saying why.
     property bool deletable: false
     property string deleteWhy: ""
+    // "‹ Doctor": the card it was opened from, on a computer.
+    readonly property bool backShown: frame.host.previous !== null && !frame.host.window.compact
     // The body scrolled: the title on two lines at most.
     readonly property bool scrolled: (scroll.contentItem as Flickable) !== null && (scroll.contentItem as Flickable).contentY > 2
 
@@ -69,7 +71,8 @@ Panel {
         // Space too (it was words a screen reader could not reach; accessibility pass 1). A light
         // card's own actions beside it, at its top.
         RowLayout {
-            visible: back.visible || (frame.light && actionsRow.implicitHeight > 0)
+            // Never from what it holds: hidden, it would hide them, and their size with them.
+            visible: frame.backShown || frame.light
             Layout.fillWidth: true
             spacing: 8
 
@@ -77,7 +80,7 @@ Panel {
                 id: back
 
                 objectName: "cardBack"
-                visible: frame.host.previous !== null && !frame.host.window.compact
+                visible: frame.backShown
                 Layout.fillWidth: true
                 theme: frame.theme
                 text: "‹  " + (frame.host.previous ? frame.host.previous.title || "" : "")
@@ -153,47 +156,14 @@ Panel {
 
             font.pixelSize: 20
         }
-        CopyText {
-            objectName: frame.light ? "" : "cardWhen"
-            visible: frame.when !== "" && !frame.light
+        // When, where it comes from, its state, and why nothing can be changed here (in Edit's
+        // place): in the head; on a light card, under its title in the body (`lightLines`).
+        // Made in one place only: a card keeps its objects few.
+        Loader {
+            active: !frame.light
+            visible: active
             Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            kind: "date"
-            text: frame.when
-            wrapMode: TextEdit.Wrap
-        }
-        CopyText {
-            visible: frame.from !== "" && !frame.light
-            Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            text: frame.from
-            wrapMode: TextEdit.Wrap
-            color: frame.theme.muted
-        }
-        CopyText {
-            objectName: frame.light ? "" : "cardState"
-            visible: frame.stateLine !== "" && !frame.light
-            Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            copyButton: false
-            text: frame.stateLine
-            wrapMode: TextEdit.Wrap
-            color: frame.theme.muted
-        }
-        // Where nothing can be changed here, why, in Edit's place.
-        CopyText {
-            objectName: frame.light ? "" : "cardWhy"
-            visible: !frame.editable && frame.why !== "" && !frame.light
-            Layout.fillWidth: true
-            sioul: frame.sioul
-            theme: frame.theme
-            copyButton: false
-            text: frame.why
-            wrapMode: TextEdit.Wrap
-            color: frame.theme.muted
+            sourceComponent: lines
         }
         ScrollView {
             id: scroll
@@ -205,60 +175,18 @@ Panel {
             clip: true
 
             ColumnLayout {
+                id: bodyColumn
+
                 width: scroll.availableWidth
                 spacing: 8
 
                 // A light card's when, where it comes from, its state and why nothing changes
-                // here: under its title, scrolling with the body.
-                CopyText {
-                    // Its head's name on a light card, where it shows.
-                    objectName: frame.light ? "cardWhen" : ""
-                    visible: frame.light && frame.when !== ""
+                // here: under its title, scrolling with the body, before the kind's own body.
+                Loader {
+                    active: frame.light
+                    visible: active
                     Layout.fillWidth: true
-                    sioul: frame.sioul
-                    theme: frame.theme
-                    kind: "date"
-                    text: frame.when
-                    wrapMode: TextEdit.Wrap
-                }
-                CopyText {
-                    visible: frame.light && frame.from !== ""
-                    Layout.fillWidth: true
-                    sioul: frame.sioul
-                    theme: frame.theme
-                    text: frame.from
-                    wrapMode: TextEdit.Wrap
-                    color: frame.theme.muted
-                }
-                CopyText {
-                    // Its head's name on a light card, where it shows.
-                    objectName: frame.light ? "cardState" : ""
-                    visible: frame.light && frame.stateLine !== ""
-                    Layout.fillWidth: true
-                    sioul: frame.sioul
-                    theme: frame.theme
-                    copyButton: false
-                    text: frame.stateLine
-                    wrapMode: TextEdit.Wrap
-                    color: frame.theme.muted
-                }
-                CopyText {
-                    // Its head's name on a light card, where it shows.
-                    objectName: frame.light ? "cardWhy" : ""
-                    visible: frame.light && !frame.editable && frame.why !== ""
-                    Layout.fillWidth: true
-                    sioul: frame.sioul
-                    theme: frame.theme
-                    copyButton: false
-                    text: frame.why
-                    wrapMode: TextEdit.Wrap
-                    color: frame.theme.muted
-                }
-                ColumnLayout {
-                    id: bodyColumn
-
-                    Layout.fillWidth: true
-                    spacing: 8
+                    sourceComponent: lines
                 }
             }
         }
@@ -306,5 +234,57 @@ Panel {
         width: parent ? parent.width : 0
         spacing: 6
         layoutDirection: frame.light ? Qt.RightToLeft : Qt.LeftToRight
+    }
+
+    // The lines under the title (`when`, `from`, `stateLine`, `why`), each shown when it says something.
+    Component {
+        id: lines
+
+        ColumnLayout {
+            spacing: 8
+
+                CopyText {
+                    objectName: "cardWhen"
+                    visible: frame.when !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    kind: "date"
+                    text: frame.when
+                    wrapMode: TextEdit.Wrap
+                }
+                CopyText {
+                    visible: frame.from !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    text: frame.from
+                    wrapMode: TextEdit.Wrap
+                    color: frame.theme.muted
+                }
+                CopyText {
+                    objectName: "cardState"
+                    visible: frame.stateLine !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    copyButton: false
+                    text: frame.stateLine
+                    wrapMode: TextEdit.Wrap
+                    color: frame.theme.muted
+                }
+                // Where nothing can be changed here, why, in Edit's place.
+                CopyText {
+                    objectName: "cardWhy"
+                    visible: !frame.editable && frame.why !== ""
+                    Layout.fillWidth: true
+                    sioul: frame.sioul
+                    theme: frame.theme
+                    copyButton: false
+                    text: frame.why
+                    wrapMode: TextEdit.Wrap
+                    color: frame.theme.muted
+                }
+        }
     }
 }
