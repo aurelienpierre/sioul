@@ -140,9 +140,11 @@ fn files_readable() -> bool {
 /// hurry (its notes and papers wait for the next), then waited for.
 fn quietly<T>(work: impl FnOnce() -> T) -> T {
     use std::sync::atomic::Ordering;
+    let waiting = sioul_core::stages::enter("waiting for the exchange running");
     HURRY.store(true, Ordering::Relaxed);
     let busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     HURRY.store(false, Ordering::Relaxed);
+    drop(waiting);
     let done = work();
     drop(busy);
     done
@@ -168,10 +170,12 @@ fn between_exchanges<T>(work: impl FnOnce() -> T) -> T {
 /// waited for the whole of it.
 fn after_exchange<T>(work: impl FnOnce() -> T) -> T {
     use std::sync::atomic::Ordering;
+    let waiting = sioul_core::stages::enter("waiting for the exchange running");
     HURRY.store(true, Ordering::Relaxed);
     let busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     HURRY.store(false, Ordering::Relaxed);
     drop(busy);
+    drop(waiting);
     work()
 }
 
@@ -2208,9 +2212,13 @@ pub(crate) fn closing() {
     let memory = memory_path();
     {
         // What was marked goes out; notes and papers wait for the next start.
+        crate::stagewatch::start();
+        let closing = sioul_core::stages::enter("closing: waiting for the exchange running");
         HURRY.store(true, std::sync::atomic::Ordering::Relaxed);
         let _busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         HURRY.store(false, std::sync::atomic::Ordering::Relaxed);
+        drop(closing);
+        let _closing = sioul_core::stages::enter("closing: exchanging");
         let stores = stores_here(&here);
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: false, hurry: None };
         let began = jiff::Timestamp::now().as_millisecond();
@@ -2854,6 +2862,9 @@ pub(crate) fn exchange_tick(qt: &QtThread, shared: &Arc<Shared>) {
 fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     {
+        // Its steps said in the log once one lasts (`stagewatch`): the window's exchange may hold `BUSY` long.
+        crate::stagewatch::start();
+        let _window = sioul_core::stages::enter("the window's exchange");
         // Sioul keeping the folder itself: the server looked through first; else
         // the other devices' files from the server too, when due, before they are read.
         let mirror = mirrored().is_some();
@@ -2882,7 +2893,10 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             }
         }
         // Waits for one running (a dose's alarm, Sioul closing): what was asked is never dropped.
+        let waiting = sioul_core::stages::enter("waiting for the exchange running");
         let busy = BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        drop(waiting);
+        let _held = sioul_core::stages::enter("exchanging");
         let here = here();
         let Some((folder, key)) = sealed(here.folder_path()) else { return };
         // A phone's calls copied into its own log first, so that they go now (`calls`).
