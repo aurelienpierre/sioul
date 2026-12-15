@@ -134,8 +134,8 @@ msgstr "**Nouvelle tâche**, en tête de la page, ouvre à droite une nouvelle t
 
 #. item
 #: docs/guide/tasks.md:46
-msgid "**One line**: \"Polish the shoes tomorrow ~20m\". What the line says besides the title is read as you type it, as for [a step in one line](#making-a-task-in-one-line): a day to start, `~` how long, `#` a project or a category, `{…}` the date asked. Enter makes the task."
-msgstr "**Une ligne** : « Cirer les chaussures demain ~20m ». Ce que la ligne dit en plus du titre se lit pendant que vous tapez, comme pour [une étape en une ligne](#making-a-task-in-one-line) : un jour pour commencer, `~` combien de temps, `#` un projet ou une catégorie, `{…}` la date demandée. Entrée crée la tâche."
+msgid "**One line**: \"Polish the shoes tomorrow ~20m\". What the line says besides the title is read as you type it, as for [a step in one line](#making-a-task-in-one-line): a day to start, `~` how long, `#` a project or a category (added to those it has), `{…}` the date asked. Each thing understood shows as a pill with ✕: a tap on it puts its words back into the title, for good. A number stays in the title (\"chapter 2.3\", \"order #12345\"), and so does a title Sioul gives (a message's subject): only what you type after it is read. Words you delete take what they set with them, unless you changed it by hand. Enter makes the task."
+msgstr "**Une ligne** : « Cirer les chaussures demain ~20m ». Ce que la ligne dit en plus du titre se lit pendant que vous tapez, comme pour [une étape en une ligne](#making-a-task-in-one-line) : un jour pour commencer, `~` combien de temps, `#` un projet ou une catégorie (ajoutés à ceux qu’elle a), `{…}` la date demandée. Chaque chose comprise s’affiche en étiquette avec ✕ : une touche dessus remet ses mots dans le titre, pour de bon. Un nombre reste dans le titre (« chapitre 2.3 », « commande #12345 »), tout comme un titre que Sioul donne (le sujet d’un courriel) : seul ce que vous tapez après se lit. Les mots que vous effacez emportent ce qu’ils avaient réglé, sauf si vous l’avez changé vous-même. Entrée crée la tâche."
 
 #. item
 #: docs/guide/tasks.md:47
@@ -154,8 +154,8 @@ msgstr "Dans le ⚙ de Tâches, **Les nouvelles tâches vont dans** règle la li
 
 #. item
 #: docs/guide/tasks.md:50
-msgid "The task is made as soon as its line is given: press Enter, or go elsewhere. From then on, each change is kept as you make it, as for any task."
-msgstr "La tâche est créée dès que sa ligne est donnée : Entrée, ou ailleurs. Ensuite, chaque changement est gardé au fur et à mesure, comme pour toute tâche."
+msgid "The task is made when you press Enter, or when you leave its card with something typed; never by a tap on a pill, so its list can be chosen until then. Sioul going to the background on a phone keeps the line as it is. From then on, each change is kept as you make it, as for any task."
+msgstr "La tâche est créée quand vous appuyez sur Entrée, ou quand vous quittez sa fiche avec quelque chose de tapé ; jamais par une touche sur une étiquette, si bien que sa liste se choisit jusque-là. Sioul qui passe à l’arrière-plan sur un téléphone garde la ligne telle quelle. Ensuite, chaque changement est gardé au fur et à mesure, comme pour toute tâche."
 
 #. item
 #: docs/guide/tasks.md:51
@@ -306,8 +306,8 @@ msgstr "Le plan part toujours d’aujourd’hui. Un nouveau jour commence sans r
 
 #. paragraph
 #: docs/guide/tasks.md:89
-msgid "**Not now** and **Not today** are honoured without argument. **Not now** puts the step back for later today: the day's other steps come first, and it is offered again once they are done or put off. **Not today** puts it off until tomorrow, with the steps tied to it (those that wait for it, or that are part of the same task), so that the next step comes from something else. A task that is [not negotiable](#not-negotiable) has no **Not today**."
-msgstr "**Pas maintenant** et **Pas aujourd’hui** sont respectés sans discussion. **Pas maintenant** remet l’étape à plus tard dans la journée : les autres étapes du jour passent d’abord, et elle revient une fois qu’elles sont faites ou remises. **Pas aujourd’hui** la remet à demain, avec les étapes qui y sont liées (celles qui l’attendent, ou qui font partie de la même tâche), pour que l’étape suivante vienne d’autre chose. Une tâche [non négociable](#not-negotiable) n’a pas de **Pas aujourd’hui**."
+msgid "**Not now** and **Not today** are honoured without argument. **Not now** puts the step back for later today: the day's other steps come first, its sibling steps too, and it is offered again once they are done or put off; it keeps the day the plan gives it, never past its date asked. On a task with steps, both act on its open steps. **Not today** puts it off until tomorrow, with the steps tied to it (those that wait for it, or that are part of the same task), so that the next step comes from something else. A task that is [not negotiable](#not-negotiable) has no **Not today**."
+msgstr "**Pas maintenant** et **Pas aujourd’hui** sont respectés sans discussion. **Pas maintenant** remet l’étape à plus tard dans la journée : les autres étapes du jour passent d’abord, ses étapes sœurs aussi, et elle revient une fois qu’elles sont faites ou remises ; elle garde le jour que le plan lui donne, jamais après sa date demandée. Sur une tâche avec des étapes, les deux agissent sur ses étapes ouvertes. **Pas aujourd’hui** la remet à demain, avec les étapes qui y sont liées (celles qui l’attendent, ou qui font partie de la même tâche), pour que l’étape suivante vienne d’autre chose. Une tâche [non négociable](#not-negotiable) n’a pas de **Pas aujourd’hui**."
 
 #. paragraph
 #: docs/guide/tasks.md:91
@@ -609,8 +609,8 @@ msgstr "La fiche montre ce que la tâche a, jamais les champs qu’elle pourrait
 
 #. item
 #: docs/guide/tasks.md:199
-msgid "**At the top**: **‹ Tasks**, which goes back (to the card you came from, when you opened it from another), then **Start**, **Done** and **Put off…**, each with its words, on a phone too. **Put off…** opens four lines, each saying what it does: **Not now** (later today), **Not today** (back tomorrow; absent when the task is [not negotiable](#not-negotiable)), **Do at…** (choose the time: [pinned to a time](#pinned-to-a-time)) and, set apart, **Give up** (kept struck out, out of the plan; **Open again** brings it back). Giving up says so on the status line, with **Undo**; on a task that comes back, its words say it will not come back. A task with steps has no **Start** nor **Done**: its steps are started and done one by one. A task done or given up has **Open again**."
-msgstr "**En haut** : **‹ Tâches**, qui revient en arrière (à la fiche d’où vous venez, quand vous l’avez ouverte depuis une autre), puis **Commencer**, **Fait** et **Temporiser…**, chacun avec ses mots, sur un téléphone aussi. **Temporiser…** ouvre quatre lignes, chacune disant ce qu’elle fait : **Pas maintenant** (plus tard aujourd’hui), **Pas aujourd’hui** (revient demain ; absent quand la tâche est [non négociable](#not-negotiable)), **Faire à…** (choisir l’heure : [fixée à une heure](#pinned-to-a-time)) et, à part, **Abandonner** (gardée barrée, hors du plan ; **Rouvrir** la ramène). Abandonner se dit dans la ligne d’état, avec **Annuler** ; sur une tâche qui revient, ses mots disent qu’elle ne reviendra plus. Une tâche avec des étapes n’a ni **Commencer** ni **Fait** : ses étapes se commencent et se font une à une. Une tâche faite ou abandonnée a **Rouvrir**."
+msgid "**At the top**: **‹ Tasks**, which goes back (to the card you came from, when you opened it from another), then **Start**, **Done** and **Put off…**, each with its words, on a phone too. **Put off…** opens four lines, each saying what it does: **Not now** (later today), **Not today** (back tomorrow; absent when the task is [not negotiable](#not-negotiable)), **Do at…** (choose the time: [pinned to a time](#pinned-to-a-time)) and, set apart, **Give up** (kept struck out, out of the plan; **Open again** brings it back). Giving up says so on the status line, with **Undo**, which also puts back its time blocks; on a task that comes back, its words say it will not come back; on a task with steps, its open steps are given up with it, and the line says how many. A task with steps has no **Start** nor **Done**: its steps are started and done one by one. A task done or given up has **Open again**."
+msgstr "**En haut** : **‹ Tâches**, qui revient en arrière (à la fiche d’où vous venez, quand vous l’avez ouverte depuis une autre), puis **Commencer**, **Fait** et **Temporiser…**, chacun avec ses mots, sur un téléphone aussi. **Temporiser…** ouvre quatre lignes, chacune disant ce qu’elle fait : **Pas maintenant** (plus tard aujourd’hui), **Pas aujourd’hui** (revient demain ; absent quand la tâche est [non négociable](#not-negotiable)), **Faire à…** (choisir l’heure : [fixée à une heure](#pinned-to-a-time)) et, à part, **Abandonner** (gardée barrée, hors du plan ; **Rouvrir** la ramène). Abandonner se dit dans la ligne d’état, avec **Annuler**, qui remet aussi ses créneaux ; sur une tâche qui revient, ses mots disent qu’elle ne reviendra plus ; sur une tâche avec des étapes, ses étapes ouvertes sont abandonnées avec elle, et la ligne dit combien. Une tâche avec des étapes n’a ni **Commencer** ni **Fait** : ses étapes se commencent et se font une à une. Une tâche faite ou abandonnée a **Rouvrir**."
 
 #. item
 #: docs/guide/tasks.md:200
@@ -629,8 +629,8 @@ msgstr "Entre elles, dans une seule zone qui défile :"
 
 #. item
 #: docs/guide/tasks.md:205
-msgid "**Its pills**, always in the same order: what files the task first, its **list** (hidden when you have one list only), what it is **for** and its **category** (a faint \"Category\" while it has none: typed, or chosen among those in use, as for contacts and mail); then its time: how long it takes (lengths only, or **Another length…**), its date asked or how it comes back, and **+**, which adds a detail. A tap on a pill changes it where it is. The pill of the date holds the date asked and its hour ([A date asked and its hour](#a-date-asked-and-its-hour)), the day it can start, how it comes back, and **Not negotiable**;"
-msgstr "**Ses étiquettes**, toujours dans le même ordre : ce qui classe la tâche d’abord, sa **liste** (absente quand vous n’avez qu’une liste), ce à quoi elle **sert** et sa **catégorie** (« Catégorie » en pâle tant qu’elle n’en a pas : tapée, ou choisie parmi celles en usage, comme pour les contacts et le courrier) ; puis son temps : combien de temps elle prend (des durées seulement, ou **Autre durée…**), sa date demandée ou comment elle revient, et **+**, qui ajoute un détail. Une touche sur une étiquette la change là où elle est. L’étiquette de la date garde la date demandée et son heure ([Une date demandée et son heure](#a-date-asked-and-its-hour)), le jour où elle peut commencer, comment elle revient, et **Non négociable** ;"
+msgid "**Its pills**, always in the same order: what files the task first, its **list** (hidden when you have one list only), what it is **for** and its **category** (a faint \"Category\" while it has none: typed, or chosen among those in use, as for contacts and mail; a task with several shows each, a tap changes that one, and **No category** takes them all away, with **Undo**); then its time: how long it takes (lengths only, or **Another length…**), its date asked or how it comes back, and **+**, which adds a detail. A tap on a pill changes it where it is. The pill of the date holds the date asked and its hour ([A date asked and its hour](#a-date-asked-and-its-hour)), the day it can start, how it comes back, and **Not negotiable**;"
+msgstr "**Ses étiquettes**, toujours dans le même ordre : ce qui classe la tâche d’abord, sa **liste** (absente quand vous n’avez qu’une liste), ce à quoi elle **sert** et sa **catégorie** (« Catégorie » en pâle tant qu’elle n’en a pas : tapée, ou choisie parmi celles en usage, comme pour les contacts et le courrier ; une tâche qui en a plusieurs les montre chacune, une touche change celle-là, et **Sans catégorie** les retire toutes, avec **Annuler**) ; puis son temps : combien de temps elle prend (des durées seulement, ou **Autre durée…**), sa date demandée ou comment elle revient, et **+**, qui ajoute un détail. Une touche sur une étiquette la change là où elle est. L’étiquette de la date garde la date demandée et son heure ([Une date demandée et son heure](#a-date-asked-and-its-hour)), le jour où elle peut commencer, comment elle revient, et **Non négociable** ;"
 
 #. item
 #: docs/guide/tasks.md:206
@@ -639,8 +639,8 @@ msgstr "le rendez-vous qu’elle prépare, avec dessous l’heure de partir («�
 
 #. item
 #: docs/guide/tasks.md:207
-msgid "**its description**, with its list to tick: a tap on a box ticks it, and the card stays where it is. A double tap on the words, or **+ ▸ Notes**, writes them in place, in Markdown, with **Add a list to tick** and **Back to reading** under them; Escape goes back to reading too. What you typed is kept as you leave it, with **Undo**;"
-msgstr "**sa description**, avec sa liste à cocher : une touche sur une case la coche, et la fiche reste où elle est. Une double touche sur les mots, ou **+ ▸ Notes**, les écrit sur place, en Markdown, avec **Ajouter une liste à cocher** et **Revenir à la lecture** dessous ; Échap revient aussi à la lecture. Ce que vous avez tapé est gardé quand vous le quittez, avec **Annuler** ;"
+msgid "**its description**, with its list to tick: a tap on a box ticks it, and the card stays where it is. A double tap on the words, or **+ ▸ Notes**, writes them in place, in Markdown, with **Add a list to tick** and **Back to reading** under them; Escape goes back to reading too. What you typed is kept as you leave it, with **Undo**; when the notes changed meanwhile on another device, its ticks are kept on what you typed, and any other change is said, its **Undo** bringing the other version back. Closing the window or quitting keeps what you were typing;"
+msgstr "**sa description**, avec sa liste à cocher : une touche sur une case la coche, et la fiche reste où elle est. Une double touche sur les mots, ou **+ ▸ Notes**, les écrit sur place, en Markdown, avec **Ajouter une liste à cocher** et **Revenir à la lecture** dessous ; Échap revient aussi à la lecture. Ce que vous avez tapé est gardé quand vous le quittez, avec **Annuler** ; quand les notes ont changé entre-temps sur un autre appareil, leurs coches sont gardées sur ce que vous avez tapé, et tout autre changement est dit, son **Annuler** ramenant l’autre version. Fermer la fenêtre ou quitter garde ce que vous tapiez ;"
 
 #. item
 #: docs/guide/tasks.md:208
@@ -3287,7 +3287,7 @@ msgid ""
 "sioul tasks list [--by project|list] [--done] [words]\n"
 "sioul tasks board | timeline [--project <id>] | show <task>\n"
 "sioul tasks add \"Call the tax office tomorrow ~15m #taxes\" [--list <account/id>] [--parent <task>] [--after <task>]\n"
-"sioul tasks done | start | not-now | not-today <task>\n"
+"sioul tasks done | start | not-now | not-today | again <task>\n"
 "sioul tasks weather clear|haze|fog\n"
 "sioul tasks lists | new-list <account|local> <name> [--events]\n"
 "sioul tasks import <file.toml> [--dry-run] [--no-sync]\n"
@@ -3297,7 +3297,7 @@ msgstr ""
 "sioul tasks list [--by project|list] [--done] [words]\n"
 "sioul tasks board | timeline [--project <id>] | show <task>\n"
 "sioul tasks add \"Call the tax office tomorrow ~15m #taxes\" [--list <account/id>] [--parent <task>] [--after <task>]\n"
-"sioul tasks done | start | not-now | not-today <task>\n"
+"sioul tasks done | start | not-now | not-today | again <task>\n"
 "sioul tasks weather clear|haze|fog\n"
 "sioul tasks lists | new-list <account|local> <name> [--events]\n"
 "sioul tasks import <file.toml> [--dry-run] [--no-sync]\n"
@@ -3307,6 +3307,12 @@ msgstr ""
 #: docs/guide/tasks.md:756
 msgid "A task is named by its UID or the start of its title. `sioul tasks import` takes a plan written as a TOML file, waits with a gap included: [its format](../dev/tasks.md#importing)."
 msgstr "Une tâche se nomme par son UID ou le début de son titre. `sioul tasks import` prend un plan écrit dans un fichier TOML, attentes avec délai comprises : [son format (en anglais)](../dev/tasks.md#importing)."
+
+#~ msgid "**One line**: \"Polish the shoes tomorrow ~20m\". What the line says besides the title is read as you type it, as for [a step in one line](#making-a-task-in-one-line): a day to start, `~` how long, `#` a project or a category, `{…}` the date asked. Enter makes the task."
+#~ msgstr "**Une ligne** : « Cirer les chaussures demain ~20m ». Ce que la ligne dit en plus du titre se lit pendant que vous tapez, comme pour [une étape en une ligne](#making-a-task-in-one-line) : un jour pour commencer, `~` combien de temps, `#` un projet ou une catégorie, `{…}` la date demandée. Entrée crée la tâche."
+
+#~ msgid "The task is made as soon as its line is given: press Enter, or go elsewhere. From then on, each change is kept as you make it, as for any task."
+#~ msgstr "La tâche est créée dès que sa ligne est donnée : Entrée, ou ailleurs. Ensuite, chaque changement est gardé au fur et à mesure, comme pour toute tâche."
 
 #~ msgid "Every other field is there at once: the dates, how long it takes, what it waits for, the time before and after, what it costs and what it gives back, the notes."
 #~ msgstr "Tous les autres champs sont là d’un coup : les dates, le temps qu’elle prend, ce qu’elle attend, le temps avant et après, ce qu’elle demande et ce qu’elle apporte, les notes."
