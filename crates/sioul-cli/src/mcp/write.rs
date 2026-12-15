@@ -947,22 +947,36 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("task")?;
     let until = args.text("until")?.unwrap_or_else(|| "later".to_string());
-    if until != "later" && until != "tomorrow" {
-        return Err("“until” is “later” (later today) or “tomorrow”.".into());
+    if !matches!(until.as_str(), "later" | "tomorrow" | "now") {
+        return Err("“until” is “later” (later today), “tomorrow”, or “now” (offered again now).".into());
     }
     let desk = Desk::read(s);
     // Only the tasks an agent may see are found: one kept from agents is never put off by one.
     let open = desk.open_tasks();
     let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
+    // Not negotiable: it stays on its date asked, as the card says (review of the light cards, 9).
+    if until == "tomorrow" && task.non_negotiable {
+        return Err(s.tr.text("task-not-today-firm", None));
+    }
     let path = sioul_core::today::Today::default_path();
     let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
-    if until == "tomorrow" {
-        today.put_off(&task.uid);
-    } else {
-        today.put_back(&task.uid);
+    // A bigger task: its open steps with it, the ones the plan proposes (5).
+    for each in sioul_core::today::with_open_steps(&desk.loaded.tasks, &task.uid) {
+        match until.as_str() {
+            "tomorrow" => today.put_off(&each),
+            "now" => today.bring_back(&each),
+            _ => today.put_back(&each),
+        }
     }
     today.save(&path)?;
-    let said = s.tr.text(if until == "tomorrow" { "task-set-aside" } else { "task-set-later" }, None);
+    let said = s.tr.text(
+        match until.as_str() {
+            "tomorrow" => "task-set-aside",
+            "now" => "task-brought-back",
+            _ => "task-set-later",
+        },
+        None,
+    );
     Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid) }) })
 }
 

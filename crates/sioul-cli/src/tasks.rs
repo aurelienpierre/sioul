@@ -144,8 +144,10 @@ pub(crate) enum TasksCommand {
     Start { task: String },
     /// Puts a task back until after the day's other steps: offered again later today.
     NotNow { task: String },
-    /// Puts a task, and the tasks tied to it, off until tomorrow.
+    /// Puts a task, and the tasks tied to it, off until tomorrow (refused for a task that is not negotiable).
     NotToday { task: String },
+    /// Offers a task put off or put back again now: the way back of not-now and not-today.
+    Again { task: String },
     /// How today is: clear, haze or fog.
     Weather { weather: String },
     /// The task lists.
@@ -337,8 +339,9 @@ pub(crate) fn run(s: &Session, command: TasksCommand) -> Result<(), String> {
         TasksCommand::Attach { task, event, on, no_sync } => attach(s, &task, &event, on.as_deref(), no_sync),
         TasksCommand::Done { task } => set_status(s, &task, Status::Completed),
         TasksCommand::Start { task } => set_status(s, &task, Status::InProcess),
-        TasksCommand::NotNow { task } => put_off(s, &task, false),
-        TasksCommand::NotToday { task } => put_off(s, &task, true),
+        TasksCommand::NotNow { task } => put_off(s, &task, "later"),
+        TasksCommand::NotToday { task } => put_off(s, &task, "tomorrow"),
+        TasksCommand::Again { task } => put_off(s, &task, "now"),
         TasksCommand::Weather { weather } => set_weather(s, &weather),
         TasksCommand::Lists => lists(s),
         TasksCommand::NewList { account, name, color, events } => new_list(s, &account, &name, color.as_deref(), events),
@@ -732,16 +735,25 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     write_task(s, task, &text)
 }
 
-/// "Not now" (`until_tomorrow` false): back after the day's other steps;
-/// "Not today": off until tomorrow, its stream with it (docs/tasks.md, principle 3).
-fn put_off(s: &Session, wanted: &str, until_tomorrow: bool) -> Result<(), String> {
+/// "Not now" (`until` "later"): back after the day's other steps; "Not today"
+/// ("tomorrow"): off until tomorrow, its stream with it, refused for a task that is
+/// not negotiable; "now": offered again now (docs/tasks.md, principle 3). A bigger
+/// task's open steps with it.
+fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
     let desk = Desk::read(s);
-    let uid = desk.find(s, wanted)?.uid.clone();
+    let task = desk.find(s, wanted)?;
+    if until == "tomorrow" && task.non_negotiable {
+        return Err(s.tr.text("task-not-today-firm", None));
+    }
+    let uid = task.uid.clone();
+    let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
     let mut today = desk.today;
-    if until_tomorrow {
-        today.put_off(&uid);
-    } else {
-        today.put_back(&uid);
+    for each in all {
+        match until {
+            "tomorrow" => today.put_off(&each),
+            "now" => today.bring_back(&each),
+            _ => today.put_back(&each),
+        }
     }
     said_moved(s, today.save(&Today::default_path())?);
     Ok(())

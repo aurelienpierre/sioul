@@ -3644,8 +3644,18 @@ fn an_agent_puts_a_task_off_later_today_or_until_tomorrow() {
     assert_eq!((tomorrow["structuredContent"]["later"].as_bool(), tomorrow["structuredContent"]["aside"].as_bool()), (Some(false), Some(true)), "{tomorrow}");
     let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
     assert!(now["structuredContent"]["aside"].as_array().is_some_and(|l| l.iter().any(|u| u.as_str() == Some(uid.as_str()))), "{now}");
-    assert_eq!(call(&mut server, "put_off", json!({ "task": uid, "until": "never" }))["isError"], true, "a word other than the two");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid, "until": "never" }))["isError"], true, "a word other than the three");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "the task's file is never written");
+    // The way back (review of the light cards, 9): offered again now, out of both lists.
+    let again = call(&mut server, "put_off", json!({ "task": uid, "until": "now" }));
+    assert_eq!((again["isError"].as_bool(), again["structuredContent"]["later"].as_bool(), again["structuredContent"]["aside"].as_bool()), (Some(false), Some(false), Some(false)), "{again}");
+    // Not negotiable: "tomorrow" refused, with why; "later" still taken.
+    let firm = call(&mut server, "update_task", json!({ "task": uid, "fields": { "non_negotiable": true } }));
+    assert_eq!(firm["isError"], false, "{firm}");
+    let refused = call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }));
+    let why = |language: &str| sioul_core::i18n::Translator::new(language).text("task-not-today-firm", None);
+    assert!(refused["isError"] == true && (text(&refused).contains(&why("en")) || text(&refused).contains(&why("fr"))), "{refused}");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid }))["isError"], false);
     // Left as found for the other tests: today's choices, and the task.
     let path = sioul_core::today::Today::default_path();
     let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());

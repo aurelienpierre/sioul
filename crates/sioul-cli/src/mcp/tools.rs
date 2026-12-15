@@ -1322,11 +1322,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "put_off",
         title: "Put a task off: later today, or tomorrow",
-        description: "As the task card's Put off… says it. `until` \"later\" (Not now, the default): the task comes back after the day's other steps, offered again later today; \"tomorrow\" (Not today): it and the tasks tied to it (what they wait for, the steps of the same task) wait until tomorrow. This changes only today's own choices (today.toml), never the task, its file or its dates; a new day starts clean. `list_tasks` with `view` \"now\" gives both lists back: `later` and `aside`.",
+        description: "As the task card's Put off… says it. `until` \"later\" (Not now, the default): the task comes back after the day's other steps, offered again later today; \"tomorrow\" (Not today): it and the tasks tied to it (what they wait for, the steps of the same task) wait until tomorrow, refused for a task that is not negotiable, as on the card; \"now\" takes it out of both, offered again now. A task with steps: its open steps with it. This changes only today's own choices (today.toml), never the task, its file or its dates; a new day starts clean. `list_tasks` with `view` \"now\" gives both lists back: `later` and `aside`.",
         writes: true,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "until": { "type": "string", "enum": ["later", "tomorrow"], "description": "\"later\" (later today, the default) or \"tomorrow\"." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "until": { "type": "string", "enum": ["later", "tomorrow", "now"], "description": "\"later\" (later today, the default), \"tomorrow\", or \"now\" (the way back: offered again now)." } }), &["task"]),
         run: write::put_off,
     },
     Tool {

@@ -746,7 +746,7 @@ sioul tasks [now]                      the next step, why, and the one after it
 sioul tasks list [--by project|list] [--done] [words]
 sioul tasks board | timeline [--project <id>] | show <task>
 sioul tasks add "Call the tax office tomorrow ~15m #taxes" [--list <account/id>] [--parent <task>] [--after <task>]
-sioul tasks done | start | not-now | not-today <task>
+sioul tasks done | start | not-now | not-today | again <task>
 sioul tasks weather clear|haze|fog
 sioul tasks lists | new-list <account|local> <name> [--events]
 sioul tasks import <file.toml> [--dry-run] [--no-sync]
