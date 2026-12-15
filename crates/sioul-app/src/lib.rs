@@ -809,6 +809,9 @@ pub fn run() -> i32 {
     // that it still makes is counted (docs/store.md, "Threads"), and said
     // with SIOUL_STORE_WINDOW=1, so that none is left on it.
     sioul_core::sealed::mark_window_thread();
+    // The last view this device showed, read now while the QML engine reads the window's
+    // files, for the window's `start` to set before the first frame (lastview.rs).
+    lastview::read_early();
     after_store();
     timing("the store's upkeep at start done");
     crate::spawn_named("sioul-app", read_ahead);

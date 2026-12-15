@@ -27,6 +27,9 @@
 //!
 //! Written off the window's thread, `GATHER` after the views changed (one
 //! write for a burst of publishes), and at once when the phone puts Sioul away.
+//! Read as soon as the store is open (`read_early`), while the QML engine
+//! reads the window's files, and set by the window's `start`, before its
+//! first frame.
 
 use crate::backend::{QtThread, Shared};
 use serde::{Deserialize, Serialize};
@@ -194,33 +197,55 @@ pub(crate) fn write_now(shared: &Shared) {
 /// it showed before there was a last view, rather than wait for ever.
 pub(crate) const STALE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(120);
 
-/// At the start (`Sioul::start`): the last view read off the window's
-/// thread, then each of its views set where the window has none yet, said
-/// as filled from the last view (`perf`); any still shown `STALE_AT_MOST`
-/// later is taken away.
-pub(crate) fn show_at_start(qt: &QtThread) {
+/// The last view read at the process's start (`read_early`), handed to the
+/// window's `start` (`show_at_start`): taken once. A hand-off between `run`,
+/// which starts the read as soon as the store is open, and the window's
+/// object, which QML makes some 800 ms later on a phone, as `NOT_SEALED` is.
+static EARLY: std::sync::Mutex<Option<std::sync::mpsc::Receiver<Option<Shown>>>> = std::sync::Mutex::new(None);
+
+/// How long the window's `start` waits for the early read before its first
+/// frame, at most; past it, the views are set when the read ends, after the frame.
+pub(crate) const EARLY_WAIT: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// At the process's start, as soon as the store is open (`run`): the last
+/// view read, checked and marked (`shown`) on a thread of its own, while the
+/// QML engine reads the window's files, so that the window's `start` finds it
+/// ready and sets it before the first frame (on 15 December 2026 it was read
+/// from `start` and set 600 ms after the first frame).
+pub(crate) fn read_early() {
+    let (sent, taken) = std::sync::mpsc::channel();
+    if let Ok(mut early) = EARLY.lock() {
+        *early = Some(taken);
+    }
+    crate::spawn_named("lastview", move || {
+        let _ = sent.send(read(&Here::now()).map(|kept| kept.shown()));
+    });
+}
+
+/// The window's `start`: the last view's views set where the window has none
+/// yet, said as filled from the last view (`perf`). Before the first frame
+/// when the early read is done within `EARLY_WAIT` (it began some 800 ms
+/// before); else as soon as it ends. Any view still from the last view
+/// `STALE_AT_MOST` later is taken away.
+pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, qt: &QtThread) {
+    let taken = EARLY.lock().ok().and_then(|mut early| early.take());
+    let Some(taken) = taken else { return };
+    match taken.recv_timeout(EARLY_WAIT) {
+        Ok(Some(shown)) => apply(sioul, shown),
+        Ok(None) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            let qt = qt.clone();
+            crate::spawn_named("lastview", move || {
+                if let Ok(Some(shown)) = taken.recv() {
+                    let _ = qt.queue(move |sioul| apply(sioul, shown));
+                }
+            });
+        }
+    }
     let qt = qt.clone();
     crate::spawn_named("lastview", move || {
-        let Some(kept) = read(&Here::now()) else { return };
-        let shown = kept.shown();
-        let later = qt.clone();
-        let _ = qt.queue(move |mut sioul| {
-            let shared = sioul.shared();
-            if let Some(porch) = shown.porch.filter(|_| sioul.porch().is_empty()) {
-                sioul.as_mut().set_porch(cxx_qt_lib::QString::from(&porch));
-                crate::perf::filled(&shared.start, crate::perf::View::Porch, true);
-            }
-            if let Some(tasks) = shown.tasks.filter(|_| sioul.tasks().is_empty()) {
-                sioul.as_mut().set_tasks(cxx_qt_lib::QString::from(&tasks));
-                crate::perf::filled(&shared.start, crate::perf::View::Tasks, true);
-            }
-            if let Some(overlaps) = shown.overlaps.filter(|_| sioul.overlaps().is_empty()) {
-                sioul.as_mut().set_overlaps(cxx_qt_lib::QString::from(&overlaps));
-                crate::perf::filled(&shared.start, crate::perf::View::Overlaps, true);
-            }
-        });
         std::thread::sleep(STALE_AT_MOST);
-        let _ = later.queue(|mut sioul| {
+        let _ = qt.queue(|mut sioul| {
             let shared = sioul.shared();
             let empty = cxx_qt_lib::QString::default();
             for view in [crate::perf::View::Porch, crate::perf::View::Tasks, crate::perf::View::Overlaps] {
@@ -237,6 +262,25 @@ pub(crate) fn show_at_start(qt: &QtThread) {
             }
         });
     });
+}
+
+/// The last view's views set on the window, each only where it has none yet
+/// (a fresh view that came first is never covered).
+fn apply(mut sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, shown: Shown) {
+    let shared = sioul.shared();
+    let empty = (sioul.porch().is_empty(), sioul.tasks().is_empty(), sioul.overlaps().is_empty());
+    if let Some(porch) = shown.porch.filter(|_| empty.0) {
+        sioul.as_mut().set_porch(cxx_qt_lib::QString::from(&porch));
+        crate::perf::filled(&shared.start, crate::perf::View::Porch, true);
+    }
+    if let Some(tasks) = shown.tasks.filter(|_| empty.1) {
+        sioul.as_mut().set_tasks(cxx_qt_lib::QString::from(&tasks));
+        crate::perf::filled(&shared.start, crate::perf::View::Tasks, true);
+    }
+    if let Some(overlaps) = shown.overlaps.filter(|_| empty.2) {
+        sioul.as_mut().set_overlaps(cxx_qt_lib::QString::from(&overlaps));
+        crate::perf::filled(&shared.start, crate::perf::View::Overlaps, true);
+    }
 }
 
 #[cfg(test)]

@@ -4623,6 +4623,8 @@ pub(crate) struct Shared {
     /// The views the window shows now, kept for the next start (`lastview::fresh`), and whether their write is asked.
     pub(crate) last_view: Mutex<crate::lastview::LastView>,
     pub(crate) last_view_writing: AtomicBool,
+    /// Mail reports' changes waiting `REPORTS_GATHER` to make the views once (`settled`).
+    pub(crate) reports_settling: Arc<AtomicBool>,
 }
 
 /// The window's `Shared` (`SioulRust`), made as QML makes the window's
@@ -5400,6 +5402,8 @@ fn compute(shared: &Shared) -> Views {
     // One look at the mail: the Porch, then the money lines, each message parsed once (`maildir::CardsKept`).
     let _cards = sioul_core::maildir::CardsKept::begin();
     let world = World::load();
+    // Each account's mail as these views begin to read it: its next report that brings nothing leaves them be.
+    note_mail_seen(&world.config);
     let now = sioul_core::zone::now();
     let hidden = mail::hidden_files(shared);
     let mut items = world.gather(&PorchState::load(&PorchState::default_path()));
@@ -5935,7 +5939,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_accounts(QString::from(&accounts)));
         return;
     }
-    show(qt, shared);
+    // Several accounts report together (the start, a return): their changes made into the views once.
+    let (later, views) = (qt.clone(), Arc::clone(shared));
+    settled(&shared.reports_settling, REPORTS_GATHER, move || show(&later, &views));
 }
 
 /// How often the views are made again at least while mail accounts report
@@ -5978,6 +5984,41 @@ static CODES_UNTIL: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64:
 /// The first time a code of `items` in "Right now" expires (`porch::expired`'s rule); 0: none.
 fn codes_until(items: &[Triaged]) -> i64 {
     items.iter().filter(|t| t.lane == sioul_core::porch::Lane::RightNow).filter_map(|t| t.code.as_ref().zip(porch::sent(&t.card)).map(|(code, sent)| sent + i64::from(code.lasts_minutes()) * 60 + 1)).min().unwrap_or(0)
+}
+
+/// Each syncing account's Maildir noted as the views begin to read it
+/// (`compute`), as a report notes it (`mail_unchanged`): the first report of
+/// an account in this process, with nothing new and its Maildir as these
+/// views read it, then leaves the views as they are, as any later report
+/// does. Until 16 December 2026 each account's first report made them again,
+/// since nothing was noted yet: at a phone's start, five accounts' first
+/// reports made the Porch again four times within a second of its first
+/// making (2.3 s), for nothing.
+fn note_mail_seen(config: &Config) {
+    for account in config.accounts.iter().filter(|a| a.syncs()) {
+        let _ = mail_unchanged(&account.id, &account.maildir_path());
+    }
+}
+
+/// How long the views wait after a mail report that changes them, so that
+/// the reports of several accounts, which come together at the start and on
+/// each return, make them once (`settled`).
+const REPORTS_GATHER: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// `then` run once `after` the first of a burst of calls, on a thread of its
+/// own: the calls made meanwhile (while `waiting` is set) are the same run.
+/// Whether this call began the wait.
+pub(crate) fn settled(waiting: &Arc<AtomicBool>, after: std::time::Duration, then: impl FnOnce() + Send + 'static) -> bool {
+    if waiting.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    let waiting = Arc::clone(waiting);
+    crate::spawn_named("backend", move || {
+        std::thread::sleep(after);
+        waiting.store(false, Ordering::SeqCst);
+        then();
+    });
+    true
 }
 
 /// Whether an account's Maildir is as its last look left it; noted as it is now.
@@ -6693,7 +6734,7 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         // The Porch, its overlaps and the tasks' lists as this device last showed them, with the
         // first frame, until the fresh ones below replace them in place (lastview.rs).
-        crate::lastview::show_at_start(&qt);
+        crate::lastview::show_at_start(self.as_mut(), &qt);
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
         work::show_work(&qt, &shared);
@@ -12104,6 +12145,54 @@ impl qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A burst of mail reports makes the views once (`settled`): five calls
+    /// within the wait, one run; a call after it, another.
+    #[test]
+    fn a_burst_of_reports_makes_the_views_once() {
+        use std::sync::atomic::AtomicUsize;
+        let waiting = Arc::new(AtomicBool::new(false));
+        let runs = Arc::new(AtomicUsize::new(0));
+        let call = || {
+            let runs = Arc::clone(&runs);
+            settled(&waiting, std::time::Duration::from_millis(200), move || {
+                runs.fetch_add(1, Ordering::SeqCst);
+            })
+        };
+        assert!(call(), "the first begins the wait");
+        for _ in 0..4 {
+            assert!(!call(), "the others join it");
+        }
+        let began = std::time::Instant::now();
+        while runs.load(Ordering::SeqCst) == 0 && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(runs.load(Ordering::SeqCst), 1, "five reports: once");
+        assert!(call(), "after it, a new wait");
+        while runs.load(Ordering::SeqCst) == 1 && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+    }
+
+    /// The views' making notes each account's mail as it reads it: the
+    /// account's first report with its Maildir as read finds it unchanged; a
+    /// message come since, changed.
+    #[test]
+    fn the_views_note_the_mail_they_read() {
+        let root = std::env::temp_dir().join(format!("sioul-views-seen-{}", std::process::id()));
+        for part in ["new", "cur", "tmp"] {
+            std::fs::create_dir_all(root.join(part)).unwrap();
+        }
+        let account = format!("views-seen-{}", std::process::id());
+        assert!(!mail_unchanged(&account, &root), "nothing noted: changed");
+        assert!(mail_unchanged(&account, &root), "noted, the same");
+        // A message come: the folder's time moves (a second later, for coarse clocks).
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::fs::write(root.join("new").join("1797000000.M1P1.here"), "Subject: x\r\n\r\n").unwrap();
+        assert!(!mail_unchanged(&account, &root), "a message come: changed");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// One change, one run (`coalesced`): a job asked once runs once; asked
     /// ten times while a run goes on, it runs once more after it, with
