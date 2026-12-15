@@ -127,12 +127,14 @@ pub struct Moment {
     pub free: bool,
     /// Free time's "Nothing at all": the states' rows wait, Always through aside.
     pub nothing: bool,
+    /// A time for you (`quiet::Reason::ForYou`): the matrix's layer of time for you.
+    pub for_you: bool,
 }
 
 impl Moment {
     /// From the time now (`quiet::mode`), and Free time's "Nothing at all" (`pause::nothing_now`).
     pub fn of(mode: &Mode, nothing: bool) -> Moment {
-        Moment { time: mode.time, week: mode.week, paused: mode.paused(), free: mode.free(), nothing }
+        Moment { time: mode.time, week: mode.week, paused: mode.paused(), free: mode.free(), nothing, for_you: mode.reason == crate::quiet::Reason::ForYou }
     }
 }
 
@@ -163,6 +165,10 @@ pub struct Clock {
     /// gives are this device's (`Mode::on`). As made, nothing said: the
     /// person's own hours. Calls never read it (`Moment` carries none).
     lines: crate::areas::Lines,
+    /// The times for you of the settings (`Config::for_you`), with the day's
+    /// changes in the overrides, and the events that count as time for you.
+    for_you: Vec<crate::for_you::ForYou>,
+    marked: Vec<Kept>,
 }
 
 impl Clock {
@@ -170,7 +176,13 @@ impl Clock {
     /// and each day's changes, the events' spans with their margins (`plan::event_spans`).
     pub fn new(config: &Config, overrides: Overrides, needs: Needs, days: Days, held: Vec<(i64, i64)>) -> Clock {
         let nothing = crate::pause::nothing_now(&overrides, &config.free_time);
-        Clock { windows: config.week_hours(), days_off: crate::vacations::DaysOff::of(config), overrides, needs, days, held, nothing, lines: crate::areas::Lines::default() }
+        Clock { windows: config.week_hours(), days_off: crate::vacations::DaysOff::of(config), overrides, needs, days, held, nothing, lines: crate::areas::Lines::default(), for_you: config.for_you.clone(), marked: Vec::new() }
+    }
+
+    /// The same clock with the events that count as time for you (`for_you::of_events`).
+    pub fn with_marked(mut self, marked: Vec<Kept>) -> Clock {
+        self.marked = marked;
+        self
     }
 
     /// The same clock on this device, by what the person said each device is
@@ -190,12 +202,13 @@ impl Clock {
         let days = Days::load(&Days::default_path());
         let stamp = now.timestamp().as_second();
         let events = crate::agenda::occurrences(stamp - 86_400, stamp + (HORIZON_DAYS + 1) * 86_400);
-        Clock::new(config, overrides, needs, days, crate::plan::event_spans(&events, 0))
+        Clock::new(config, overrides, needs, days, crate::plan::event_spans(&events, 0)).with_marked(crate::for_you::of_events(&events))
     }
 
-    /// Health's blocks around `at`: its day's and the next.
+    /// Health's blocks around `at`: its day's and the next; the times for you
+    /// around it (`Blocks::with_for_you`).
     pub fn blocks(&self, at: &Zoned) -> Blocks {
-        Blocks::of(&self.needs, &self.days, &self.held, at)
+        Blocks::of(&self.needs, &self.days, &self.held, at).with_for_you(&self.for_you, &self.overrides.for_you, &self.marked, at)
     }
 
     /// The time at `at`.

@@ -1035,22 +1035,30 @@ SioulWindow {
             window.agendaShown().load()
     }
 
+    // A thing's card where you are (CardHost.qml): a dose's too, its doses marked there
+    // (DoseCard.qml, 14 December 2026); Health is a link away on it (`openHealthDay`).
     function openCard(ref, fromCard) {
         // A message: through the one opener, in Mail's reader (decision 5), never a card.
         if (ref.kind === "mail") {
             window.openMail(ref)
             return
         }
-        if (ref.kind === "dose") {
-            window.page = 10
-            healthPage.openRow(ref.date, ref.srcKey)
-        } else if (ref.kind === "day-off") {
+        if (ref.kind === "day-off") {
             window.showParameters("time_off")
         } else if (fromCard === true) {
             cardHost.follow(ref)
         } else {
             cardHost.show(ref)
         }
+    }
+
+    // A dose's day in Health, its row lit there (a dose's card, "Open in Health"); on a
+    // phone the card over the page closes first, so that Health shows.
+    function openHealthDay(date, key) {
+        cardHost.leave()
+        window.page = 10
+        if (window.healthPage)
+            window.healthPage.openRow(date, key)
     }
 
     // Whatever a link leads to: a task's or an event's card where you are
@@ -8194,12 +8202,12 @@ SioulWindow {
     }
     // Recents' picture of Sioul kept out while a health card is open (Android
     // 13 and later; RecentsGuard.qml): the Health page, a dose's question, a
-    // prescription's date in the card host, an errand's task card there.
+    // dose's card, a prescription's date in the card host, an errand's task
+    // card there (`cardHost.healthShown`).
     RecentsGuard {
         sioul: sioul
         health: window.page === 10 || (doseTaken.item !== null && doseTaken.item.opened)
-                || (cardHost.open && cardHost.ref.card === "dated" && ["prescription-ends", "runs-out"].indexOf(cardHost.ref.datedKind) >= 0)
-                || (cardHost.open && cardHost.ref.card === "task" && sioul.isErrand(cardHost.ref.owner || ""))
+                || cardHost.healthShown
                 // The chain of ties showing an errand, its appointment or a prescription's date.
                 || (window.page === 16 && window.chainPage !== null && window.chainPage.health)
     }
@@ -8251,6 +8259,9 @@ SioulWindow {
                 window.healthPage.reload()
             if (window.porchPage)
                 window.porchPage.reloadDoses()
+            // A dose's card open: its reading asked again, whichever page is made.
+            if (cardHost.open && cardHost.ref.card === "dose")
+                sioul.refreshHealth()
         }
     }
     Loader {

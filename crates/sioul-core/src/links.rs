@@ -1158,6 +1158,22 @@ fn points_at(world: &World, line: &str, other: &str) -> bool {
     }
 }
 
+/// `text`, a task's (`kind` Task) or an event's, with the LINK line that
+/// points at `other` written again with `label` and `rel` (its address as it
+/// was, one line for the tie), its other lines as they are, a task's stamps
+/// renewed; None when no LINK line points at `other`, or a pairing's own does.
+pub fn relabelled(world: &World, kind: Kind, text: &str, other: &str, label: &str, rel: &str, now: &jiff::Zoned) -> Option<String> {
+    let holds = |l: &str| crate::lines::name(l) == "LINK" && points_at(world, l, other) && !crate::pairs::is_pair_link(&crate::tasks::link_of(l));
+    let first = crate::lines::unfold(text).into_iter().find(|l| holds(l))?;
+    let was = crate::tasks::link_of(&first);
+    let line = crate::tasks::link_line(&crate::tasks::Link { uri: was.uri, label: label.trim().to_string(), rel: rel.trim().to_string() });
+    match kind {
+        Kind::Task => crate::tasks::replace_lines(text, holds, vec![line], now).ok(),
+        Kind::Event => crate::agenda::remove_lines(text, holds).and_then(|less| crate::agenda::add_lines(&less, &[line])),
+        _ => None,
+    }
+}
+
 /// A file to write so that a tie is made or undone: the thing that holds it, and its new text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rewrite {
@@ -1349,6 +1365,91 @@ impl Loaded {
             }
         }
         out
+    }
+
+    /// A task's or an event's file that may hold a tie (`tie_link`,
+    /// `relabel`): its path and its text; with `writable`, only one Sioul
+    /// may write (a task of a list that can be written, an event that is no
+    /// meeting with others, of a calendar that can be written).
+    fn holder_text(&self, holder: &str, writable: bool) -> Option<(PathBuf, String)> {
+        let id = id_of(holder);
+        match kind_of(holder) {
+            Kind::Task => {
+                let task = self.tasks.iter().find(|t| t.uid == id).filter(|t| !writable || !t.read_only)?;
+                let path = PathBuf::from(&task.key);
+                let text = crate::files::read_to_string(&path).ok()?;
+                Some((path, text))
+            }
+            Kind::Event if writable => {
+                let path = self.writable_event(&id)?;
+                let text = crate::files::read_to_string(&path).ok()?;
+                Some((path, text))
+            }
+            Kind::Event => self.event_file(&id).map(|(path, text, _)| (path, text)),
+            _ => None,
+        }
+    }
+
+    /// The LINK line that holds a tie between `a` and `b` in a task or an
+    /// event: the holder's kind and the link as its line writes it (its
+    /// address, label and relation); None when no LINK line of either end
+    /// holds it (a tie kept in Sioul's own file, a note's front matter, a
+    /// contact's or a project's line, a step, a wait).
+    pub fn tie_link(&self, a: &str, b: &str) -> Option<(Kind, crate::tasks::Link)> {
+        let world = self.world();
+        let (a, b) = (world.canonical(a), world.canonical(b));
+        for (holder, other) in [(&a, &b), (&b, &a)] {
+            let Some((_, text)) = self.holder_text(holder, false) else { continue };
+            if let Some(line) = crate::lines::unfold(&text).into_iter().find(|l| crate::lines::name(l) == "LINK" && points_at(&world, l, other) && !crate::pairs::is_pair_link(&crate::tasks::link_of(l))) {
+                return Some((kind_of(holder), crate::tasks::link_of(&line)));
+            }
+        }
+        None
+    }
+
+    /// Where a tie between `a` and `b` is written: "task" or "event" (its
+    /// LINK line), "sioul" (Sioul's own file), "note" (a note's front
+    /// matter), or "" when another line holds it (a contact, a project, a
+    /// step, a wait) or none does.
+    pub fn tie_held_in(&self, a: &str, b: &str) -> &'static str {
+        let world = self.world();
+        let (a, b) = (world.canonical(a), world.canonical(b));
+        if let Some((kind, _)) = self.tie_link(&a, &b) {
+            return if kind == Kind::Task { "task" } else { "event" };
+        }
+        let between = |e: &Edge| {
+            let (from, to) = (world.canonical(&e.from), world.canonical(&e.to));
+            (from == a && to == b) || (from == b && to == a)
+        };
+        if self.local.links.iter().any(between) {
+            return "sioul";
+        }
+        for (holder, other) in [(&a, &b), (&b, &a)] {
+            if kind_of(holder) == Kind::Note
+                && let Some(vault) = self.vault.as_ref()
+                && let Some(path) = notes::path_of(holder).and_then(|p| vault.file(&p))
+                && let Ok(text) = crate::files::read_to_string(&path)
+                && notes::remove_front_link(&text, |v| world.canonical(v) == **other).1
+            {
+                return "note";
+            }
+        }
+        ""
+    }
+
+    /// The tie between `a` and `b` given `label` and `rel`, in the LINK line
+    /// that holds it in a task or an event Sioul may write (`relabelled`);
+    /// None when no such line holds it.
+    pub fn relabel(&self, a: &str, b: &str, label: &str, rel: &str, now: &jiff::Zoned) -> Option<Rewrite> {
+        let world = self.world();
+        let (a, b) = (world.canonical(a), world.canonical(b));
+        for (holder, other) in [(&a, &b), (&b, &a)] {
+            let Some((path, text)) = self.holder_text(holder, true) else { continue };
+            if let Some(text) = relabelled(&world, kind_of(holder), &text, other, label, rel, now) {
+                return Some(Rewrite { kind: kind_of(holder), path, text });
+            }
+        }
+        None
     }
 
     /// Reads every task, event, contact, draft and link, the notes of the notes

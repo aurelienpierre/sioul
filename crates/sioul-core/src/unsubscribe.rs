@@ -145,7 +145,7 @@ fn way(card: &Card, headers: &RawHeaders, values: &[&str], first: &str, trusted_
     // forged it that your address is read. "Not spam" brings the button back:
     // said not spam, the message is protected, your filter no longer judges it
     // (`porch::protected`).
-    if !verified && (reasons.iter().any(Reason::is_spam) || *lane == Lane::SetAside) {
+    if !verified && (reasons.iter().any(Reason::is_spam) || matches!(lane, Lane::SetAside | Lane::Forged)) {
         return Err(Refusal::Spam);
     }
     if !verified && reasons.iter().any(|r| matches!(r, Reason::Unsure { .. })) {
@@ -562,7 +562,8 @@ pub fn spam_lists(said: &[crate::spam::labels::Entry], copies: &[SaidCopy], reco
     let mut found = SpamLists::default();
     let mut by_list: BTreeMap<&str, Messages> = BTreeMap::new();
     for (id, entry) in &newest {
-        if word(id, entry.label) != Label::Spam {
+        // "It is forged" is no word about spam: nothing is ever asked of a forged message's list (review of the second build, SF2).
+        if word(id, entry.label) != Label::Spam || !entry.source.of_spam() {
             continue;
         }
         let Some(copies) = by_id.get(id) else {
@@ -898,6 +899,8 @@ mod tests {
         assert_eq!(found.not, NONE_LEFT);
         // A sender blocked from the message says it too.
         assert_eq!(spam_lists(&[word("m1", 100, Source::Block)], &copies, &Record::default()).lists.len(), 1);
+        // "It is forged", newest: no word about spam, nothing asked of its list (review of the second build, SF2).
+        assert_eq!(spam_lists(&[word("m1", 100, Source::Junk), word("m1", 200, Source::Forged)], &copies, &Record::default()), SpamLists::default());
         // In a Junk folder, or flagged, with no word of yours: not left, not even counted.
         let found = spam_lists(&[], &copies, &Record::default());
         assert_eq!(found, SpamLists::default());

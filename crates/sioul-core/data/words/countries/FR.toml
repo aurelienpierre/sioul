@@ -3,7 +3,7 @@
 # Your own changes go in config.toml under [words], never here: a newer Sioul's words still reach you.
 
 country = "FR"
-checked = "2026-10-09"
+checked = "2026-12-12"
 
 
 # Other apps' notifications that hand a code over or ask for an approval now (appnotes.rs): never held.
@@ -95,3 +95,10 @@ LCL = ["lcl.fr"]
 "Banque Populaire" = ["banquepopulaire.fr"]
 "Credit Mutuel" = ["creditmutuel.fr"]
 Boursorama = ["boursorama.com", "boursobank.com", "boursorama.fr"]
+# CIC's card payments are sent by its Monetico service.
+CIC = ["cic.fr", "monetico-services.com"]
+Fortuneo = ["fortuneo.fr"]
+"Hello bank" = ["hellobank.fr"]
+Monabanq = ["monabanq.com"]
+# Web hosts, whose fakes ask for the password of the mailbox that receives every reset link.
+o2switch = ["o2switch.fr", "o2switch.net"]

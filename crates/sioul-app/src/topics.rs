@@ -114,6 +114,32 @@ pub(crate) fn tag(qt: &QtThread, shared: &Arc<Shared>, rows: &[Vec<String>], id:
     offer(qt, shared, line, undo, String::new);
 }
 
+/// An AI agent's topic for one message (`sioul_core::agentmail`, asked
+/// through `sioul mcp`), by its bare Message-ID: written now in this
+/// device's log of the person's word, as Topic… writes it; `topic` its id,
+/// "" for none. Returns the acts that write the word back as it was, for
+/// its Undo (`agent_untag`), or what went wrong.
+pub(crate) fn agent_tag(id: &str, topic: &str) -> Result<Vec<Act>, String> {
+    let config = load_config();
+    if !topic.is_empty() && topic_named(&config, topic).is_none() {
+        return Err(tr().text("topics-gone", None));
+    }
+    let ids = vec![id.to_string()];
+    let undo = Said::load().restoring(&ids, now());
+    labels::append(&log(), &labels::tagging(&ids, (!topic.is_empty()).then_some(topic), now()))?;
+    Ok(undo)
+}
+
+/// Undo of an agent's topic: the person's word on its message written back
+/// as it was, after the agent's; "" once done, else what went wrong.
+pub(crate) fn agent_untag(qt: &QtThread, shared: &Arc<Shared>, undo: &[Act]) -> String {
+    let at = now() + 1;
+    let acts: Vec<Act> = undo.iter().cloned().map(|act| at_time(act, at)).collect();
+    let problem = labels::append(&log(), &acts).err().unwrap_or_default();
+    crate::mail::show_mail(qt, shared);
+    problem
+}
+
 /// "+ Topic" (or "New topic…"): a topic made from `name`, and the messages of
 /// `rows` given it, in one act; Undo takes both back. Returns what went wrong, else "".
 pub(crate) fn new_topic(qt: &QtThread, shared: &Arc<Shared>, rows: &[Vec<String>], name: &str) -> String {

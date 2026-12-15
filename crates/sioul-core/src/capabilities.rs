@@ -52,7 +52,7 @@ pub fn task_fields_lost(provider: Provider, is_step: bool) -> Vec<&'static str> 
     if provider != Provider::GoogleTasks {
         return Vec::new();
     }
-    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs"];
+    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "non_negotiable", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs"];
     if is_step {
         lost.push("steps");
     }
@@ -99,6 +99,8 @@ pub fn task_losses(task: &Task, to: Provider) -> Vec<&'static str> {
     add(!task.repeat.is_empty(), "repeat");
     add(task.priority > 0, "priority");
     add(!task.kind.is_empty() || task.office_hours, "kind");
+    // Not negotiable: a concept line of Sioul's own, which Google Tasks does not keep.
+    add(task.non_negotiable, "non-negotiable");
     add(task.estimate > 0, "estimate");
     add(!task.links.is_empty(), "links");
     // Tied to an appointment: Google keeps no link, so the tie is undone with the move (part E0.9).
@@ -167,5 +169,10 @@ mod tests {
         assert_eq!(task_losses(&assigned, Provider::GoogleTasks), vec!["assigned"]);
         assert!(task_losses(&assigned, Provider::Dav).is_empty());
         assert!(task_fields_lost(Provider::GoogleTasks, false).contains(&"assigned_to"));
+        // Not negotiable: kept by CalDAV, not by Google Tasks, said before a move and greyed in the form there.
+        let held = Task { non_negotiable: true, ..Task::default() };
+        assert_eq!(task_losses(&held, Provider::GoogleTasks), vec!["non-negotiable"]);
+        assert!(task_losses(&held, Provider::Dav).is_empty());
+        assert!(task_fields_lost(Provider::GoogleTasks, false).contains(&"non_negotiable"));
     }
 }

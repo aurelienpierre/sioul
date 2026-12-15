@@ -59,6 +59,8 @@ At the pharmacy or with a doctor, **Show to a doctor or pharmacist**, under your
 
 Each dose of the day, in the day's list with **Taken**, and in the agenda's Day as a mark. A dose taken says when; one click takes it back. A dose not marked is simply not marked. Another day shows its doses plainly: no record of the past.
 
+**From the agenda**, without coming here: one press on a dose in the Day, the Week, What comes or Tasks ▸ The day opens [its card](agenda.md#a-dose-s-card), with the medicine, its amount and its time, what is known of it as this page says it, **Taken** in one press, then **Undo**, and **Open in Health**.
+
 **Taken late**: more than half an hour past its time, **Taken…** asks when you took it (now, unless you change it), or lets you say it was not taken.
 
 **Two kinds of medicines.** Those taken at set times of the day keep their times. Those taken every few hours keep the hours between two doses, which the body needs to clear one before the next: each dose you mark, on time, early or late, sets the next one that many hours after it. Taking the mark back puts the doses back.

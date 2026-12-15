@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// A routine played: a small panel on top, one step at a time, its time
-// draining in a neutral colour, the next one said before it comes, the whole
-// routine as a row of dots. When a step's time is up, the routine moves on by
-// itself if it was asked to; else it waits, saying so, never ringing. Done,
+// Step by step (« Pas à pas »; docs/tasks.md, "Step by step"): a sequence
+// played in a small panel on top, one step at a time, the next one said
+// before it comes, the whole sequence as a row of dots. A step given minutes
+// has its time draining in a neutral colour; when it is up, the sequence
+// moves on by itself if it was asked to, else it waits, saying so, never
+// ringing. A step without minutes has no timer at all: Done moves on (a
+// countdown is pressure for someone who avoids demands; design 11.4). Done,
 // skip, five more minutes, pause, stop: none of them is counted. On a
 // computer in a window of its own (RoutinePlayer.qml), on a phone over the
 // main window's pages (main.qml), so that a phone's Sioul never has a second
@@ -37,10 +40,12 @@ Item {
     readonly property bool finished: player.routine !== null && player.index >= player.steps.length
     readonly property bool paused: player.pausedAt > 0
     readonly property real elapsed: ((player.paused ? player.pausedAt : player.now) - player.stepStart - player.pausedFor) / 1000
-    // At least a second: a step written "0 min" would share its time by zero.
+    // A step with minutes (or given five more) has a timer; one without has none.
+    readonly property bool timed: player.step !== null && (player.step.minutes > 0 || player.extra > 0)
+    // At least a second: a timer's time is shared by its length.
     readonly property real length: player.step ? Math.max(1, player.step.minutes * 60 + player.extra) : 1
     readonly property real remaining: player.length - player.elapsed
-    readonly property bool over: player.step !== null && player.remaining <= 0
+    readonly property bool over: player.timed && player.remaining <= 0
 
     // What a step opens: "porch", "sioul:task/<UID>".
     signal openThing(string what)
@@ -86,7 +91,7 @@ Item {
     visible: false
 
     Timer {
-        running: player.visible && player.step !== null && !player.paused
+        running: player.visible && player.timed && !player.paused
         interval: 1000
         repeat: true
         onTriggered: {
@@ -150,9 +155,10 @@ Item {
                 font.pixelSize: 18
                 color: player.theme.text
             }
-            // The time left, draining; neutral, whatever is left.
+            // The time left, draining; neutral, whatever is left. None without minutes.
             Rectangle {
-                visible: !player.finished
+                objectName: "routineDrain"
+                visible: !player.finished && player.timed
                 Layout.fillWidth: true
                 Layout.preferredHeight: 6
                 radius: 3
@@ -167,7 +173,8 @@ Item {
                 }
             }
             Label {
-                visible: !player.finished
+                objectName: "routineLeft"
+                visible: !player.finished && player.timed
                 Layout.fillWidth: true
                 text: player.paused ? player.sioul.text("focus-paused") : player.over ? player.sioul.text("routine-over") : player.sioul.textWith("routine-left", "minutes", String(Math.max(1, Math.ceil(player.remaining / 60))))
                 textFormat: Text.PlainText
@@ -190,6 +197,7 @@ Item {
                 spacing: 6
 
                 Button {
+                    objectName: "routineDone"
                     highlighted: true
                     text: player.sioul.text("routine-done")
                     onClicked: player.begin(player.index + 1)
@@ -200,6 +208,8 @@ Item {
                     onClicked: player.openThing(player.step.open)
                 }
                 Button {
+                    objectName: "routineMore"
+                    visible: player.timed
                     flat: true
                     text: player.sioul.text("routine-more")
                     onClicked: player.extra += 300
@@ -216,7 +226,8 @@ Item {
                     onClicked: player.begin(player.index + 1)
                 }
                 Button {
-                    visible: !player.finished
+                    objectName: "routinePause"
+                    visible: !player.finished && player.timed
                     flat: true
                     text: player.sioul.text(player.paused ? "routine-resume" : "routine-pause")
                     onClicked: player.pause()

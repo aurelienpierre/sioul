@@ -142,10 +142,12 @@ pub(crate) fn screens_here() -> bool {
 
 /// What the table is made of, as the files' times say it, with the day: the
 /// same, nothing to make again before ten minutes.
-type Inputs = (jiff::civil::Date, Vec<Option<SystemTime>>);
+type Inputs = (jiff::civil::Date, Vec<Option<(SystemTime, u64)>>);
 
-fn changed(path: &Path) -> Option<SystemTime> {
-    crate::files::metadata(path).and_then(|m| m.modified()).ok()
+/// When a file last changed, with its length: a file's time may not move
+/// between two writes close together (Windows' and the store's coarse clocks).
+fn changed(path: &Path) -> Option<(SystemTime, u64)> {
+    crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
 fn inputs(config: &Config, now: &Zoned) -> Inputs {
@@ -167,9 +169,9 @@ fn inputs(config: &Config, now: &Zoned) -> Inputs {
         // A focus session: do-not-disturb while it counts, when set so (a layer of the frames).
         sioul_core::timelog::folder().join("running.toml"),
     ];
-    let mut times: Vec<Option<SystemTime>> = files.iter().map(|f| changed(f)).collect();
+    let mut times: Vec<Option<(SystemTime, u64)>> = files.iter().map(|f| changed(f)).collect();
     // This phone's own press of Expecting a call, among Java's files.
-    times.push(crate::kept::stamp(&java_file(rules::THROUGH_HERE)).map(|(_, at)| at));
+    times.push(crate::kept::stamp(&java_file(rules::THROUGH_HERE)).map(|(len, at)| (at, len)));
     (now.date(), times)
 }
 
@@ -1276,7 +1278,7 @@ fn moment_at(config: &Config, at: i64) -> Option<sioul_core::calls_line::When> {
 fn voicemails(config: &Config, region: Option<&'static sioul_core::phones::Region>) -> Vec<Voicemail> {
     // A folder's time when listed, its voicemails, every letter listed (their
     // memos kept), and when one of its letters that did not read is read again.
-    type Folder = (Option<SystemTime>, Vec<Voicemail>, Vec<String>, Option<Instant>);
+    type Folder = (Option<(SystemTime, u64)>, Vec<Voicemail>, Vec<String>, Option<Instant>);
     static FOLDERS: Mutex<BTreeMap<PathBuf, Folder>> = Mutex::new(BTreeMap::new());
     static LETTERS: Mutex<BTreeMap<String, Memo>> = Mutex::new(BTreeMap::new());
     static READ_WITH: Mutex<Option<sioul_core::words::VoicemailWords>> = Mutex::new(None);

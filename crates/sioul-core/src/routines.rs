@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Routines (docs/tasks.md, "Routines"): a sequence of timed steps played one
-//! at a time, the next one said before it comes, so nothing is decided while
-//! doing (Routinery). Moving on when a step's time is up is each routine's
-//! choice: it helps some and pressures others. Skipping costs nothing and is
-//! never counted. Kept in the configuration (`[[routine]]`), so they travel
-//! with your settings.
+//! Step by step (« Pas à pas »; docs/tasks.md, "Step by step"; once named
+//! Routines): a sequence of steps played one at a time, the next one said
+//! before it comes, so nothing is decided while doing (Routinery). A step
+//! given minutes has a timer, one without has none: a countdown is pressure
+//! for someone who avoids demands (docs/research/protected-time.md, KT24).
+//! Moving on when a step's time is up is each sequence's choice: it helps
+//! some and pressures others. Skipping costs nothing and is never counted.
+//! Kept in the configuration (`[[routine]]`), so they travel with your
+//! settings. A task's own steps play the same way, nothing written.
 
 use serde::{Deserialize, Serialize};
 
 /// One step: what, for how long, and what it opens (`porch`, `sioul:task/<UID>`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Step {
-    /// What to do in this step, shown while its timer runs.
+    /// What to do in this step, shown while it lasts.
     pub title: String,
+    /// Its minutes, for a timer; 0, none: Done moves on. An older Sioul (up
+    /// to 0.5.x) plays a step of 0 minutes as one whose time is up at once,
+    /// asking "done, or a few more minutes?".
     #[serde(default)]
     pub minutes: u32,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -75,12 +81,14 @@ fn parse_step(line: &str) -> Step {
     {
         return Step { title: words[..n - 1].join(" "), minutes, open: String::new() };
     }
-    Step { title: line.to_string(), minutes: 5, open: String::new() }
+    // No minutes said: no timer (design 11.4, part 2; until 13 December 2026, five minutes).
+    Step { title: line.to_string(), minutes: 0, open: String::new() }
 }
 
-/// The steps as one line each, as the form shows them: "10 min Open the Porch".
+/// The steps as one line each, as the form shows them: "10 min Open the Porch",
+/// a step without a timer by its words alone.
 pub fn steps_text(steps: &[Step]) -> String {
-    steps.iter().map(|s| format!("{} min {}", s.minutes, s.title)).collect::<Vec<_>>().join("\n")
+    steps.iter().map(|s| if s.minutes == 0 { s.title.clone() } else { format!("{} min {}", s.minutes, s.title) }).collect::<Vec<_>>().join("\n")
 }
 
 /// The routines as the configuration holds them now, changed by `change` and
@@ -159,8 +167,9 @@ mod tests {
     fn steps_read_from_lines() {
         let steps = parse_steps("10 min Open the Porch\nAnswer the two cards 20\nFile ~5m\nMake tea (3)\n\n2h Deep clean\nJust this");
         let pairs: Vec<(&str, u32)> = steps.iter().map(|s| (s.title.as_str(), s.minutes)).collect();
-        assert_eq!(pairs, vec![("Open the Porch", 10), ("Answer the two cards", 20), ("File", 5), ("Make tea", 3), ("Deep clean", 120), ("Just this", 5)]);
+        assert_eq!(pairs, vec![("Open the Porch", 10), ("Answer the two cards", 20), ("File", 5), ("Make tea", 3), ("Deep clean", 120), ("Just this", 0)], "no minutes said: no timer");
         assert_eq!(parse_steps(&steps_text(&steps)), steps);
+        assert_eq!(steps_text(&parse_steps("Just this\n5 min Water")), "Just this\n5 min Water", "a step without a timer by its words alone");
     }
 
     #[test]
@@ -183,7 +192,7 @@ mod tests {
             assert!(save(&path, std::slice::from_ref(&routine)).is_err());
             assert_eq!(std::fs::read(&path).unwrap(), broken);
         }
-        assert_eq!(parse_steps("Rest 99999999h"), vec![Step { title: "Rest 99999999h".into(), minutes: 5, open: String::new() }], "too long: no time read");
+        assert_eq!(parse_steps("Rest 99999999h"), vec![Step { title: "Rest 99999999h".into(), minutes: 0, open: String::new() }], "too long: no time read, no timer");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

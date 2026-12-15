@@ -294,7 +294,7 @@ pub fn worked_away(work: &[AdminWindow], held: &[(i64, i64)], date: Date, zone: 
 /// meals and admin hours go around it), never past the earliest of the
 /// wind-down less an hour, the usual end and the latest end setting, the last
 /// moment that still leaves the evening's slot for you its room before the
-/// night, and midnight. (usual end, new end), Unix seconds; none without
+/// night, the start of the evening's time for you, and midnight. (usual end, new end), Unix seconds; none without
 /// working hours that day.
 pub fn extend(evening: &Evening, date: Date, zone: &TimeZone, lost: u32) -> Option<(i64, i64)> {
     let (_, closing) = crate::window::hours_on(evening.work, date, zone)?;
@@ -307,6 +307,10 @@ pub fn extend(evening: &Evening, date: Date, zone: &TimeZone, lost: u32) -> Opti
     let mut cap = (usual + i64::from(evening.latest_after) * 60).min(midnight);
     if let Some(night) = night {
         cap = cap.min(night - WIND_DOWN_BUFFER * 60);
+    }
+    // A time for you after the usual end (docs/areas.md, "Time for you"): the moved end never enters it.
+    if let Some(kept) = evening.blocks.kept.iter().filter(|k| k.kind == crate::for_you::KIND && k.end > usual).map(|k| k.start.max(usual)).min() {
+        cap = cap.min(kept);
     }
     // What the evening holds: events, meals, and admin's hours.
     let mut busy = evening.held.to_vec();
@@ -839,6 +843,15 @@ mod tests {
         let none = Blocks::default();
         let no_night = Evening { latest_after: 600, blocks: &none, ..evening(&work, &held, &blocks) };
         assert_eq!(extend(&no_night, date, zone, 600).map(|(_, e)| hm(e)), Some("00:00".into()));
+        // A time for you at 17:30 (docs/areas.md, "Time for you"): the moved end never enters it.
+        let list = [crate::for_you::ForYou { id: "m".into(), from: "17:30".into(), to: "18:30".into(), ..crate::for_you::ForYou::default() }];
+        let kept_for_you = health(&now).with_for_you(&list, &std::collections::BTreeMap::new(), &[], &now);
+        let for_you = Evening { blocks: &kept_for_you, ..evening(&work, &held, &blocks) };
+        assert_eq!(extend(&for_you, date, zone, 60).map(|(_, e)| hm(e)), Some("17:30".into()), "stopped where it begins");
+        // One going on at the usual end: nothing moves.
+        let early = [crate::for_you::ForYou { from: "16:30".into(), ..list[0].clone() }];
+        let kept_early = health(&now).with_for_you(&early, &std::collections::BTreeMap::new(), &[], &now);
+        assert_eq!(extend(&Evening { blocks: &kept_early, ..evening(&work, &held, &blocks) }, date, zone, 60).map(|(_, e)| hm(e)), Some("17:00".into()));
     }
 
     #[test]
