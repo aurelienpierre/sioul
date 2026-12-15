@@ -1,0 +1,18 @@
+# A monthly account checked on the 15th: done on the day, the next turn is
+# the 15th of the next month.
+scenario: A monthly turn done on its day comes back the same day of the next month
+start: 2026-03-15 10:00
+
+task account: Check the household account
+    repeat: monthly
+    start: 2026-03-15
+    due: 2026-03-15
+    length: 15 min
+
+2026-03-15 10:00 done account
+    account: starts 2026-04-15
+    account: due 2026-04-15
+    account: waiting until 2026-04-15
+2026-04-15 09:00
+    account: free
+    account: laid today

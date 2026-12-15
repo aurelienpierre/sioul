@@ -1,0 +1,35 @@
+# « Not today » on the laundry while the ironing waits for the same turn
+# of washing: the washing stays required, laid and offered.
+scenario: Not today on the laundry while the ironing waits for the same washing: the washing stays required
+bug: 15m
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+task iron: Iron the shirts
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 20 min
+    waits for: wash
+
+2026-03-02 08:30 not today hang
+    hang: not offered
+    wash: offered
+    wash: laid today
+    wash: not optional
+    iron: waiting for wash

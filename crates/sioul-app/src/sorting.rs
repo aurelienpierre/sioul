@@ -219,8 +219,9 @@ pub(crate) fn takes_over(here: &Mutex<Here>, account: &Account, active: i64) -> 
 pub(crate) struct Sorted {
     /// Moved by your own spam filter into the Junk folder, and forged mail into its folder.
     pub(crate) moved: usize,
-    /// The forged mail moved into its folder, for the window's line with Undo (`spam::forged_back`).
-    pub(crate) forged: Vec<sioul_core::forged::Moved>,
+    /// The forged mail moved into its folder, for the window's line with Undo (`spam::forged_back`),
+    /// and whether some stayed for want of the other devices' words, which the window says (`ForgedFetched::moved_or_said`).
+    pub(crate) forged: crate::spam::ForgedFetched,
     /// What your mail filters did, could not do, and what is to be told all the same.
     pub(crate) filtered: crate::filters::Filtered,
 }
@@ -265,7 +266,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
     let mark = if decided.sorts && !runs_here_now(&config) { None } else { decided.mark };
     let sorted = if decided.sorts {
         let forged = crate::spam::forged_held_after_fetch(account, &decided.files, read_words);
-        let moved = forged.len() + crate::spam::after_fetch(account, &decided.files, false);
+        let moved = forged.moved.len() + crate::spam::after_fetch(account, &decided.files, false);
         let filtered = crate::filters::after_fetch(account, &decided.files, false);
         if filtered.replies_failed > 0 {
             here.lock().unwrap_or_else(std::sync::PoisonError::into_inner).send_failed.insert(account.id.clone(), jiff::Timestamp::now().as_second());
@@ -275,7 +276,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
         // Never the new arrivals: the device that sorts them does, forged mail included. What this device owes, retries
         // or held goes on: forged mail held here for want of the words (M1), the spam filter's failed moves, the filters'.
         let forged = crate::spam::forged_held_after_fetch(account, &[], read_words);
-        let moved = forged.len() + crate::spam::after_fetch(account, &[], false);
+        let moved = forged.moved.len() + crate::spam::after_fetch(account, &[], false);
         Sorted { moved, forged, filtered: crate::filters::after_fetch(account, &[], false) }
     };
     // Raised once sorted: a process stopped before this line sorts it again at its next fetch.

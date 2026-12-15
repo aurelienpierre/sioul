@@ -42,6 +42,9 @@ pub struct MessageEdit {
     /// Said spam: in its address's junk folder, or flagged spam where it lies, as the window's Spam and Not spam say it.
     #[serde(default)]
     pub junk: bool,
+    /// Legitimate, usurped or spam: three exclusive states of one message, as the card's one control says and changes them (`standing`).
+    #[serde(default)]
+    pub standing: String,
     /// Its topic, by its id ("" for none): the person's word on it, as the window's Topic… gives it.
     #[serde(default)]
     pub topic_id: String,
@@ -49,8 +52,10 @@ pub struct MessageEdit {
 
 /// One act asked of a message, in the window's own words (`mail::act`):
 /// read, unread, flag, unflag, archive, trash, junk, not-junk, not-spam,
-/// move (into `target`, a folder's server name); topic (`target` its id,
-/// "" for none).
+/// move (into `target`, a folder's server name); forged (into `target`, the
+/// address's folder for usurped mail, the word "It is forged"); genuine
+/// (the word "It is genuine", out of that folder back to the inbox); topic
+/// (`target` its id, "" for none).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Act {
     pub act: String,
@@ -66,12 +71,12 @@ impl Act {
     /// Whether it takes the message out of its folder (a move, the archive,
     /// the trash, the junk and back): done last, after its marks.
     pub fn moves(&self) -> bool {
-        matches!(self.act.as_str(), "archive" | "trash" | "junk" | "not-junk" | "not-spam" | "move")
+        matches!(self.act.as_str(), "archive" | "trash" | "junk" | "not-junk" | "not-spam" | "move" | "forged" | "genuine")
     }
 }
 
 /// The acts the window takes from an agent, by their words.
-pub const ACTS: &[&str] = &["read", "unread", "flag", "unflag", "archive", "trash", "junk", "not-junk", "not-spam", "move", "topic"];
+pub const ACTS: &[&str] = &["read", "unread", "flag", "unflag", "archive", "trash", "junk", "not-junk", "not-spam", "move", "forged", "genuine", "topic"];
 
 /// What an agent asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -454,13 +454,71 @@ pub fn turned_on(path: &Path, config: &Config, phases: &std::collections::BTreeM
 /// Sioul's (it then runs nothing), its phase run here, and the moment no
 /// earlier than the preset acts from (`Moved::since`).
 pub fn by_rules(config: &Config, preset: &str, from: i64) -> bool {
-    let Some(phase) = declare::moved_in(preset) else { return false };
-    if moved_at(phase).is_none() || Rules::load(&store::path()).is_ok_and(|r| r.read_only()) {
-        return false;
+    Claims::here(config).claims(preset, from)
+}
+
+/// What the engine claims of the moved presets on this device, read once
+/// (the rules' list, the presets' switches and the moments they act from)
+/// and asked as often as a module needs: once per re-plan rather than once
+/// per block or per preparation (review of bindings-1, L1).
+#[derive(Debug, Clone, Default)]
+pub struct Claims {
+    /// The phases this device ran and the moments the moved presets act
+    /// from; none when this device's rules' list is a newer Sioul's (its
+    /// engine runs nothing, so the modules keep everything).
+    moved: Option<Moved>,
+    /// The moved presets switched on, whatever the engine runs.
+    on: std::collections::BTreeSet<String>,
+    /// When it was read (Unix seconds).
+    now: i64,
+}
+
+impl Claims {
+    /// As this device has them now.
+    pub fn here(config: &Config) -> Claims {
+        let now = crate::zone::now().timestamp().as_second();
+        let on = declare::presets().iter().filter(|p| declare::moved_in(p.id).is_some() && crate::wiring::call::preset_on(config, p.id)).map(|p| p.id.to_string()).collect();
+        if Rules::load(&store::path()).is_ok_and(|r| r.read_only()) {
+            return Claims { moved: None, on, now };
+        }
+        let phases: std::collections::BTreeMap<u8, i64> = declare::MOVED_PHASES.iter().filter_map(|p| moved_at(*p).map(|at| (*p, at))).collect();
+        let moved = Moved { on: turned_on(&turned_on_path(), config, &phases, now), phases };
+        Claims { moved: Some(moved), on, now }
     }
-    let phases: std::collections::BTreeMap<u8, i64> = declare::MOVED_PHASES.iter().filter_map(|p| moved_at(*p).map(|at| (*p, at))).collect();
-    let moved = Moved { on: turned_on(&turned_on_path(), config, &phases, crate::zone::now().timestamp().as_second()), phases };
-    moved.since(preset).is_some_and(|since| from >= since)
+
+    /// Made from what a test gives: `moved` as the engine has it, the presets on, read at `now`.
+    #[cfg(test)]
+    pub fn of(moved: Option<Moved>, on: &[&str], now: i64) -> Claims {
+        Claims { moved, on: on.iter().map(|id| (*id).to_string()).collect(), now }
+    }
+
+    /// Whether a moved preset's moment that begins at `from` (Unix seconds)
+    /// is the engine's on this device: the preset on, its phase run here,
+    /// and the moment no earlier than the preset acts from (`Moved::since`).
+    pub fn claims(&self, preset: &str, from: i64) -> bool {
+        let (Some(moved), Some(phase)) = (&self.moved, declare::moved_in(preset)) else { return false };
+        moved.phases.contains_key(&phase) && moved.since(preset).is_some_and(|since| from >= since)
+    }
+
+    /// `claims`, and the moment within the week the engine reads (`NEWEST`):
+    /// what the engine will act on itself. Older, it is the module's, so
+    /// that nothing falls between the two (a step's completion dated two
+    /// weeks back, a device off for longer than a week).
+    pub fn engine_does(&self, preset: &str, from: i64) -> bool {
+        self.claims(preset, from) && from >= self.now - NEWEST
+    }
+
+    /// Whether the module a preset left does this moment itself: the preset
+    /// on (off means off, whoever would do it: review of bindings-1, H1) and
+    /// the engine not doing it (`engine_does`).
+    pub fn module_does(&self, preset: &str, from: i64) -> bool {
+        self.is_on(preset) && !self.engine_does(preset, from)
+    }
+
+    /// Whether a moved preset is switched on.
+    pub fn is_on(&self, preset: &str) -> bool {
+        self.on.contains(preset)
+    }
 }
 
 /// The same, acting from `since` (an engine's `presets_since`, read once when
@@ -489,6 +547,26 @@ pub fn moved_since(phase: u8) -> i64 {
 /// modules they left keep telling everything until then).
 pub fn moved_at(phase: u8) -> Option<i64> {
     crate::files::read_to_string(&crate::config::state_dir().join("rules").join(format!("presets-since-{phase}"))).ok().and_then(|t| t.trim().parse().ok())
+}
+
+/// The file where the sharing's job keeps whether every other device runs
+/// `phase` of the rules (`say_every_device_runs`).
+fn every_device_path(phase: u8) -> PathBuf {
+    crate::config::state_dir().join("rules").join(format!("every-device-runs-{phase}"))
+}
+
+/// Whether every other device that counts runs `phase` of the rules, as the
+/// sharing's job last found it after an exchange (as `supplies::compat_retired`
+/// reads phase 5's); never found yet: no. The window offers the Undo of an act
+/// an older device would do again (`declare::OLDER_REDOES`) only then.
+pub fn every_device_runs_here(phase: u8) -> bool {
+    crate::supplies::engine_only_in(&every_device_path(phase))
+}
+
+/// `every_device_runs_here`'s answer, said by the sharing's job after each
+/// exchange; written only when it changes.
+pub fn say_every_device_runs(phase: u8, every: bool) {
+    crate::supplies::say_engine_only_in(&every_device_path(phase), every);
 }
 
 /// A preset's rule with the parameters you changed (`[presets.<id>] params`),
@@ -682,6 +760,16 @@ pub struct Engine<'a> {
     /// The mail folders the index is built from, when an action needs it
     /// (a code to join, a message sent to find): your accounts'.
     pub mail_roots: Vec<crate::mailindex::Root>,
+    /// How this device's own calendars and lists read for a pull (`moves::Pull::of_with`):
+    /// the window and the phone give the sharing's last exchange that went through whole,
+    /// while the sharing carries them (`share::local_pull`), so that a step done on another
+    /// device and not exchanged yet is waited for, never set aside over (review of
+    /// bindings-1, M3); else, as for a test or the command line, they follow at once.
+    pub local_pull: crate::moves::Pull,
+    /// Every task file of this device's lists by UID, read once per engine (one pass) the
+    /// first time a task is not found as `<UID>.ics` (`task_path`); a UID it lacks, or whose
+    /// file is gone, reads the lists again (review of bindings-1, L1).
+    pub task_index: std::cell::RefCell<Option<std::collections::BTreeMap<String, (Collection, PathBuf)>>>,
 }
 
 impl Engine<'static> {
@@ -748,6 +836,8 @@ impl<'a> Engine<'a> {
             now: now.clone(),
             mail_roots: crate::mailindex::MailIndex::roots_of(config),
             reread: Box::new(crate::wiring::items::read),
+            local_pull: crate::moves::Pull::default(),
+            task_index: std::cell::RefCell::new(None),
             config: config.clone(),
             rules,
             store,
@@ -1145,14 +1235,18 @@ impl<'a> Engine<'a> {
 
     /// Mark done the tasks the object is for: after a message you sent, those
     /// its draft was tied to, as Send wrote it (`SENT_FOR`: the sent message
-    /// `source` of the task); after anything else, the tasks tied to it
-    /// (`links.toml`). Each open and in a list you can write, closed once,
-    /// stamped by the moment, its Undo opens it again while it is as the
-    /// rule left it. None tied: nothing to do (refused, never waiting).
+    /// `source` of the task); after a task's last step done, that task itself
+    /// (`declare::on_itself`, phase 12: a bigger task closes with its last
+    /// step); after anything else, the tasks tied to it (`links.toml`). Each
+    /// open and in a list you can write, closed once, stamped by the moment
+    /// (the last step's own completion for a bigger task, the same on every
+    /// device), its Undo opens it again while it is as the rule left it. None
+    /// tied: nothing to do (refused, never waiting).
     pub(crate) fn mark_done(&self, c: &mut Call) -> Result<Vec<Doing>, &'static str> {
         let object = crate::wiring::objects::base_of(&c.base.object).to_string();
         let tied: Vec<String> = match c.subject.seen() {
             Some(seen) if c.event == "is-sent" => seen.tasks.clone(),
+            _ if declare::on_itself(c.subject.kind(), c.event, "task", "mark-done") => vec![object.clone()],
             _ => c.work.tied_of(&object, links::Kind::Task).into_iter().filter(|t| *t != object).collect(),
         };
         let tasks: Vec<String> = tied.iter().map(|t| links::id_of(t)).collect();
@@ -1164,7 +1258,7 @@ impl<'a> Engine<'a> {
         // only read, open steps) leaves them all as they were, never some written and none recorded.
         let mut planned = Vec::new();
         for uid in tasks {
-            let Some((list, path)) = task_in((self.all_lists)(), &uid) else {
+            let Some((list, path)) = self.task_path(&uid) else {
                 continue;
             };
             if list.read_only {
@@ -1188,10 +1282,41 @@ impl<'a> Engine<'a> {
             if c.mode != Mode::Preview {
                 crate::vdir::write_item(&path, &done).map_err(|_| "rules-refused-write")?;
             }
-            let act = Act { act: "closed".into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
+            // A bigger task closed with its last step says so (`whole-done`), another task tied to the object `closed`.
+            let name = if declare::on_itself(c.subject.kind(), c.event, "task", "mark-done") { "whole-done" } else { "closed" };
+            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), ..c.base.clone() };
             doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(done) }], ..Doing::default() });
         }
         Ok(doings)
+    }
+
+    /// A task's file by its UID among this device's lists, and its list:
+    /// `<UID>.ics` first, as a rule names what it makes; else the file that
+    /// holds that UID, from an index of every task file read once for this
+    /// engine (`task_index`), read again for a UID it lacks or a file gone.
+    pub(crate) fn task_path(&self, uid: &str) -> Option<(Collection, PathBuf)> {
+        let lists = (self.all_lists)();
+        let name = format!("{uid}.ics");
+        if let Some(found) = lists.iter().find_map(|l| {
+            let path = l.dir.join(&name);
+            path.present().then(|| (l.clone(), path))
+        }) {
+            return Some(found);
+        }
+        if let Some(found) = self.task_index.borrow().as_ref().and_then(|index| index.get(uid)).filter(|(_, path)| path.present()).cloned() {
+            return Some(found);
+        }
+        let mut index: std::collections::BTreeMap<String, (Collection, PathBuf)> = std::collections::BTreeMap::new();
+        for list in lists {
+            for path in list.items() {
+                if let Some(held) = crate::files::read_to_string(&path).ok().and_then(|text| crate::holders::uid_of(&text)) {
+                    index.entry(held).or_insert_with(|| (list.clone(), path));
+                }
+            }
+        }
+        let found = index.get(uid).cloned();
+        *self.task_index.borrow_mut() = Some(index);
+        found
     }
 
     /// Whether a task has a step still open (a task whose PARENT it is) or
@@ -1704,7 +1829,7 @@ pub(crate) fn task_in(lists: Vec<Collection>, uid: &str) -> Option<(Collection, 
 /// The acts whose change lives in a file that travels by itself (CalDAV,
 /// CardDAV, the notes' folder): put back on the device where Undo is
 /// pressed, never a second time by the device that wrote it (`undo`).
-pub const TRAVELS: &[&str] = &["done", "closed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made"];
+pub const TRAVELS: &[&str] = &["done", "closed", "whole-done", "prepared", "ended", "unblocked", "followed", "dated", "tagged", "aside", "listed", "shifted", "categorised", "grouped", "note-tag", "note-tie", "paper-for", "letter-project", "letter-done", "planned", "same", "placed", "contract-made"];
 
 /// An act put back while it is as the rule left it (`put_back`), and the
 /// rule never does it again for that object either way. Put back (or gone

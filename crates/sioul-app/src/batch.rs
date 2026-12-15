@@ -119,8 +119,9 @@ fn run(qt: &QtThread, shared: &Arc<Shared>, things: &[Thing], asked: &Asked) -> 
     };
     // Done or dropped: their blocks not begun go, as one task's do (`blocks`).
     if matches!(asked.status.as_deref(), Some("completed" | "cancelled")) {
+        let done = asked.status.as_deref() == Some("completed");
         for uid in &changed {
-            crate::blocks::closed(qt, shared, uid, jiff::Timestamp::now().as_second());
+            crate::blocks::closed(qt, shared, uid, jiff::Timestamp::now().as_second(), done);
         }
     }
     let accounts: BTreeSet<String> = files.iter().filter_map(|f| pim::account_of(&f.path)).collect();

@@ -641,6 +641,13 @@ pub fn run() -> i32 {
     }
     steady_heap();
     STARTED.get_or_init(std::time::Instant::now);
+    // The time zone's keeper, given to the window's thread and to every thread
+    // started from it (`sioul_core::zone`, docs/architecture.md, "Threads and
+    // I/O"): they read the zone it shows and no file. It follows once what
+    // Sioul keeps is open (below); until its first look, each thread reads the
+    // zone itself.
+    let zone = sioul_core::zone::Zone::new();
+    sioul_core::zone::install(Some(zone.clone()));
     if let Some(age) = process_age().filter(|_| timed()) {
         eprintln!("Sioul: the process started {} ms before Sioul did", age.as_millis());
     }
@@ -736,6 +743,8 @@ pub fn run() -> i32 {
         }
     }
     outside::release();
+    // What Sioul keeps is open: the configuration's setting can be read, on the keeper's own thread.
+    zone.follow();
     if !addresses.is_empty() {
         outside::hand(&addresses);
     }

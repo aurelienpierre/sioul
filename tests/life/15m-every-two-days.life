@@ -1,0 +1,32 @@
+# The washing every two days, the folding every day. The folding waits for
+# the last turn of washing on or before its own day: on the day without
+# washing it waits for nothing.
+scenario: Washing every two days, folding every day: on a day without washing, the folding is free
+bug: 15m
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: every 2 days
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task fold: Fold the dry laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+    waits for: wash
+
+2026-03-02 09:00 done wash
+    wash: starts 2026-03-04
+    fold: free
+10:00 done fold
+    fold: starts 2026-03-03
+next day 08:00
+    fold: free
+    fold: laid today
+10:00 done fold
+next day 08:00
+    wash: free
+    fold: waiting for wash

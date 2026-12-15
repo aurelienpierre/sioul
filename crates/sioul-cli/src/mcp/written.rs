@@ -8,6 +8,13 @@
 //! frozen, never rendered); an address checked against the country format
 //! and its envelopes' windows, on this computer, never sent anywhere.
 //!
+//! A draft's attachments (docs/letters.md, "Attachments") are given whole,
+//! in order: those beside it already by their name, with their options
+//! changed or not, and files to copy in by a path on this computer or a
+//! paper's or a letter's address (refused when kept from agents); those left
+//! out are taken off. A picture added without a turn is turned upright by
+//! Tesseract's orientation model when this computer has it.
+//!
 //! Agents never send: no tool here posts, prints or signs. Each writing is
 //! said in the window with Undo of the list and of the source. Consent holds
 //! as for `add_letter`: a draft goes only where agents may write, and a
@@ -20,10 +27,11 @@ use super::write;
 use crate::Session;
 use serde_json::{Value, json};
 use sioul_core::agentwrites::FileChange;
+use sioul_core::letter::attach::{self, Attachment};
 use sioul_core::letter::{self, Context, Header, NoProfile, Recipient, Remark, written};
 use sioul_core::letters::{Letters, State};
 use sioul_core::links::{self, Kind, Loaded};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The household's profile, for `from: me/home`: you, and the persons of
 /// the household opened to agents, whose details `profile` gives agents
@@ -179,6 +187,209 @@ fn header_fields(args: &Args, h: &mut Header) -> Result<(), String> {
     Ok(())
 }
 
+/// One attachment as an agent gives it: one beside the letter already
+/// (`file`), or a file to copy in (`add`), with the options it changes.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Wanted {
+    file: String,
+    add: String,
+    pages: Option<String>,
+    fit: Option<String>,
+    layout: Option<String>,
+    turn: Option<u16>,
+}
+
+impl Wanted {
+    /// Its options over an attachment's.
+    fn over(&self, mut a: Attachment) -> Attachment {
+        if let Some(pages) = &self.pages {
+            a.pages = pages.clone();
+        }
+        if let Some(fit) = &self.fit {
+            a.fit = fit.clone();
+        }
+        if let Some(layout) = &self.layout {
+            a.layout = layout.clone();
+        }
+        if let Some(turn) = self.turn {
+            a.turn = turn;
+        }
+        a
+    }
+}
+
+/// The attachments given, when given: each a name, or { file | add, pages, fit, layout, turn }.
+fn wanted_attachments(args: &Args) -> Result<Option<Vec<Wanted>>, String> {
+    let Some(given) = args.raw("attachments") else { return Ok(None) };
+    let items: Vec<Value> = match given {
+        Value::Array(items) => items.clone(),
+        Value::Null => Vec::new(),
+        other => vec![other.clone()],
+    };
+    let mut out = Vec::new();
+    for item in items {
+        match item {
+            Value::String(text) => out.push(Wanted { file: text.trim().to_string(), ..Wanted::default() }),
+            Value::Object(map) => {
+                let text = |k: &str| map.get(k).and_then(Value::as_str).map(|t| t.trim().to_string());
+                let pages = match map.get("pages") {
+                    Some(Value::Number(n)) => Some(n.to_string()),
+                    _ => text("pages"),
+                };
+                let fit = text("fit").map(|f| f.to_lowercase());
+                if fit.as_deref().is_some_and(|f| !["", "resize", "keep"].contains(&f)) {
+                    return Err("“fit” is resize (pages of another size scaled to the letter's paper) or keep (their own size).".into());
+                }
+                let layout = text("layout").map(|l| l.to_lowercase());
+                if layout.as_deref().is_some_and(|l| !["", "page", "packed"].contains(&l)) {
+                    return Err("“layout” is page (one picture per page) or packed (the fewest pages).".into());
+                }
+                let turn = match map.get("turn") {
+                    None | Some(Value::Null) => None,
+                    Some(value) => Some(value.as_i64().filter(|t| t % 90 == 0).ok_or("“turn” is 0, 90, 180 or 270, clockwise.")?.rem_euclid(360) as u16),
+                };
+                let wanted = Wanted {
+                    file: text("file").unwrap_or_default(),
+                    add: text("add").unwrap_or_default(),
+                    pages,
+                    fit: fit.map(|f| if f == "keep" { String::new() } else { f }),
+                    layout: layout.map(|l| if l == "page" { String::new() } else { l }),
+                    turn,
+                };
+                if wanted.file.is_empty() == wanted.add.is_empty() {
+                    return Err("Each attachment names either “file” (one beside the letter already) or “add” (a file to copy in), not both.".into());
+                }
+                out.push(wanted);
+            }
+            _ => return Err("“attachments” is a list: each { file } (one beside the letter) or { add } (a path, sioul:paper/…, sioul:letter/…), with pages, fit, layout, turn.".into()),
+        }
+    }
+    Ok(Some(out))
+}
+
+/// What becomes of each attachment given: one beside the letter kept, or a file's bytes to copy in.
+enum Step {
+    Keep(Wanted),
+    Add { bytes: Vec<u8>, name: String, from: String, wanted: Wanted },
+}
+
+/// The file an agent adds: a paper's or a letter's file by its address
+/// (refused when kept from agents), else a whole path on this computer.
+fn source_of(places: &sioul_core::storage::Places, consent: &sioul_core::consent::Consent, add: &str) -> Result<(PathBuf, String), String> {
+    if add.starts_with("sioul:paper/") {
+        let id = links::id_of(add);
+        let uri = links::paper_uri(&id);
+        if !consent.allows(&uri) {
+            return Err(access::kept("That paper"));
+        }
+        let wallet = sioul_core::papers::Wallet::load_at(places)?;
+        let paper = wallet.get(&id).ok_or_else(|| format!("No paper is at <{uri}>: papers gives their addresses."))?;
+        if paper.file.trim().is_empty() {
+            return Err(format!("The paper at <{uri}> has no file to attach."));
+        }
+        return Ok((wallet.docs.path_of(&paper.file), uri));
+    }
+    if add.starts_with("sioul:letter/") {
+        let id = links::id_of(add);
+        let uri = links::letter_uri(&id);
+        let all = Letters::load_at(places)?;
+        let letter = all.get(&id).ok_or_else(|| format!("No letter is at <{uri}>: letters gives their addresses."))?;
+        if !consent.allows_projects([letter.project.as_str()]) || consent.keeps_for_persons(&uri) {
+            return Err(access::kept("That letter"));
+        }
+        return Ok((all.docs.path_of(&letter.file), uri));
+    }
+    let path = PathBuf::from(add);
+    if !path.is_absolute() {
+        return Err("“add” is a file's whole path on this computer, or a paper's or a letter's address (sioul:paper/…, sioul:letter/…).".into());
+    }
+    Ok((path, add.to_string()))
+}
+
+/// The attachments given, resolved against a draft's (`current`) before
+/// anything changes: each kept or read to be copied in, a picture added
+/// without a turn turned upright by Tesseract when it can tell.
+fn resolve(places: &sioul_core::storage::Places, consent: &sioul_core::consent::Consent, current: &[Attachment], wanted: Vec<Wanted>) -> Result<Vec<Step>, String> {
+    let mut steps = Vec::new();
+    for mut w in wanted {
+        if w.add.is_empty() && current.iter().any(|a| a.file == w.file) {
+            steps.push(Step::Keep(w));
+            continue;
+        }
+        if w.add.is_empty() {
+            // A name alone that is no attachment of this letter: a file to copy in when it is a path or an address.
+            if !(w.file.starts_with("sioul:") || Path::new(&w.file).is_absolute()) {
+                return Err(format!("This letter has no attachment “{}”: render_letter lists them; give add to attach a file.", crate::one_line(&w.file)));
+            }
+            w.add = std::mem::take(&mut w.file);
+        }
+        let (path, from) = source_of(places, consent, &w.add)?;
+        let bytes = crate::files::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if attach::Kind::of(&bytes) == attach::Kind::Unknown {
+            return Err(format!("{}: only a PDF or a picture (JPEG, PNG, WebP, GIF) is attached to a letter.", path.display()));
+        }
+        if w.turn.is_none() && attach::Kind::of(&bytes).is_picture() {
+            w.turn = sioul_sync::ocr::upright(&path).map(|rotate| attach::turn_from_osd(rotate, &bytes));
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        steps.push(Step::Add { bytes, name, from, wanted: w });
+    }
+    Ok(steps)
+}
+
+/// The steps applied to a draft's header (its source at `md`): the list
+/// made again in the order given, those kept with their options changed and
+/// the files added copied in; then the attachments not given taken off
+/// (their copies removed, their enclosure lines when no other gives them).
+/// Copies are made before anything is removed, so that a failure removes
+/// nothing. The copies made, for Undo.
+fn apply(md: &Path, h: &mut Header, steps: Vec<Step>) -> Result<Vec<PathBuf>, String> {
+    let before = h.attachments.clone();
+    let mut list: Vec<Attachment> = Vec::new();
+    let mut made = Vec::new();
+    for step in steps {
+        match step {
+            Step::Keep(w) => {
+                if let Some(a) = before.iter().find(|a| a.file == w.file) {
+                    list.push(w.over(a.clone()));
+                }
+            }
+            Step::Add { bytes, name, from, wanted } => {
+                let file = written::attach(md, h, &bytes, &name, wanted.over(Attachment { from, ..Attachment::default() }))?;
+                made.push(written::Beside::source(md).path(&file));
+                list.extend(h.attachments.pop());
+            }
+        }
+    }
+    let gone: Vec<Attachment> = before.into_iter().filter(|a| !list.iter().any(|kept| kept.file == a.file)).collect();
+    h.attachments = list;
+    h.attachments.extend(gone.iter().cloned());
+    for a in &gone {
+        written::detach(md, h, &a.file)?;
+    }
+    Ok(made)
+}
+
+/// The attachments as rendered, as data: each with its line in the person's words.
+fn attachments_of(s: &Session, rendered: &letter::Rendered) -> Value {
+    json!(
+        rendered
+            .attachments
+            .iter()
+            .map(|l| {
+                let mut v = serde_json::to_value(l).unwrap_or(Value::Null);
+                v["said"] = json!(l.say(&s.tr, &rendered.paper));
+                v
+            })
+            .collect::<Vec<_>>()
+    )
+}
+
+/// The attachments said in an answer's text, one line each.
+fn attachments_said(s: &Session, rendered: &letter::Rendered) -> String {
+    rendered.attachments.iter().map(|l| format!("\n- Attached: {} ({})", crate::one_line(&l.file), l.say(&s.tr, &rendered.paper))).collect()
+}
+
 /// The remarks said in the configuration's language, and as data.
 fn remarks_of(s: &Session, remarks: &[Remark]) -> (Vec<String>, Value) {
     let said: Vec<String> = remarks.iter().map(|r| r.say(&s.tr)).collect();
@@ -248,12 +459,23 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     write::may_write(&consent, &projects)?;
     let body = args.body("body")?;
+    let steps = match wanted_attachments(args)? {
+        Some(wanted) => resolve(&places, &consent, &[], wanted)?,
+        None => Vec::new(),
+    };
     let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
     let was = before(&manifest);
     let me = profile(s);
     let ctx = context(s, &me);
+    let mut made: Vec<PathBuf> = Vec::new();
     let (letter, rendered) = Letters::try_change_at(&places, |all| {
-        let (mut letter, rendered) = written::create(all, h.clone(), &body, &folder, &ctx)?;
+        let (mut letter, mut rendered) = written::create(all, h.clone(), &body, &folder, &ctx)?;
+        if !steps.is_empty() {
+            let md = all.docs.path_of(&letter.markdown);
+            let (mut with, body) = written::read(all, &letter)?;
+            made = apply(&md, &mut with, steps)?;
+            (letter, rendered) = written::save(all, &letter.id, &with, &body, &ctx)?;
+        }
         letter.project = project.clone();
         all.put(letter.clone());
         Ok((letter, rendered))
@@ -265,13 +487,18 @@ pub fn draft_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let to = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
     let md = places.letters.path_of(&letter.markdown);
-    say_in_window(s.say("agent-letter-drafted", &[("to", to.clone())]), undo_of(vec![was, (md, None)]));
+    let mut undo = undo_of(vec![was, (md, None)]);
+    // Its PDF and the attachments' copies, made by this draft: Undo removes them with its source.
+    undo.push(FileChange::of(&places.letters.path_of(&letter.file), None));
+    undo.extend(made.iter().map(|p| FileChange::of(p, None)));
+    say_in_window(s.say("agent-letter-drafted", &[("to", to.clone())]), undo);
     let (said, remarks) = remarks_of(s, &rendered.remarks);
     let mut text = format!("Draft letter to {} written: <{uri}>. Its source: {}; its PDF: {} ({} page{}). Nothing was sent: the person prints or sends it.", crate::one_line(&to), letter.markdown, letter.file, rendered.pages, if rendered.pages == 1 { "" } else { "s" });
+    text.push_str(&attachments_said(s, &rendered));
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    Ok(Answer { text, data: json!({ "letter": uri, "state": letter.state.id(), "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "tied": ties, "project": letter.project }) })
+    Ok(Answer { text, data: json!({ "letter": uri, "state": letter.state.id(), "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "tied": ties, "project": letter.project, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) }) })
 }
 
 /// The letter of an address, refused when kept from agents.
@@ -308,20 +535,33 @@ pub fn update_letter_draft(s: &Session, args: &Args) -> Result<Answer, String> {
     if args.has("body") {
         body = args.body("body")?;
     }
+    let steps = match wanted_attachments(args)? {
+        Some(wanted) => Some(resolve(&places, &consent, &h.attachments, wanted)?),
+        None => None,
+    };
     let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
     let md = places.letters.path_of(&letter.markdown);
     let was = vec![before(&manifest), before(&md)];
     let me = profile(s);
     let ctx = context(s, &me);
-    let (letter, rendered) = Letters::try_change_at(&places, |all| written::save(all, &id, &h, &body, &ctx))?;
+    let mut made: Vec<PathBuf> = Vec::new();
+    let (letter, rendered) = Letters::try_change_at(&places, |all| {
+        if let Some(steps) = steps {
+            made = apply(&md, &mut h, steps)?;
+        }
+        written::save(all, &id, &h, &body, &ctx)
+    })?;
     let to = if letter.reading.sender.is_empty() { "?".to_string() } else { letter.reading.sender.clone() };
-    say_in_window(s.say("agent-letter-redrafted", &[("to", to.clone())]), undo_of(was));
+    let mut undo = undo_of(was);
+    undo.extend(made.iter().map(|p| FileChange::of(p, None)));
+    say_in_window(s.say("agent-letter-redrafted", &[("to", to.clone())]), undo);
     let (said, remarks) = remarks_of(s, &rendered.remarks);
     let mut text = format!("Draft letter to {} changed and rendered again: <{uri}>, {} page{}.", crate::one_line(&to), rendered.pages, if rendered.pages == 1 { "" } else { "s" });
+    text.push_str(&attachments_said(s, &rendered));
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    Ok(Answer { text, data: json!({ "letter": uri, "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address }) })
+    Ok(Answer { text, data: json!({ "letter": uri, "source": letter.markdown, "pdf": letter.file, "pages": rendered.pages, "remarks": remarks, "address": rendered.address, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) }) })
 }
 
 pub fn render_letter(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -341,10 +581,11 @@ pub fn render_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     } else {
         format!("Rendered: {} ({} page{}).", pdf.display(), rendered.pages, if rendered.pages == 1 { "" } else { "s" })
     };
+    text.push_str(&attachments_said(s, &rendered));
     for line in &said {
         text.push_str(&format!("\n- {line}"));
     }
-    let mut data = json!({ "letter": uri, "pdf": pdf.display().to_string(), "pages": rendered.pages, "frozen": frozen, "remarks": remarks });
+    let mut data = json!({ "letter": uri, "pdf": pdf.display().to_string(), "pages": rendered.pages, "frozen": frozen, "remarks": remarks, "paper": rendered.paper, "attachments": attachments_of(s, &rendered) });
     if args.flag("placed")? {
         data["placed"] = placed_of(&rendered);
     }

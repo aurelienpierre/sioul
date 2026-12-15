@@ -232,9 +232,10 @@ pub(crate) fn set_background(on: bool) -> Result<(), String> {
     let config = load_config();
     sioul_core::settings::apply(&crate::backend::config_path(), &config, "dnd.background", &sioul_core::config::SettingValue::Bool(on))?;
     follow_setting();
-    // Off: the sorting of new mail given back at once, your computers sort it (`sorting`).
+    // Off: the sorting of new mail given back at once, your computers sort it (`sorting`), on a thread of
+    // its own: it writes in the sharing folder, never on the window's thread (I/O on its own thread).
     if !on {
-        crate::sorting::close();
+        crate::spawn_named("sorting", crate::sorting::close);
     }
     Ok(())
 }
@@ -558,11 +559,12 @@ impl Exchanged {
     }
 }
 
-/// Whether an exchange (`share::exchange_here`'s answer) read the shared
-/// folder, and with it the other devices' words: sharing off, there are none
-/// to read.
+/// Whether an exchange (`share::exchange_here`'s answer) read every other
+/// device's words, as the window judges its own (`share::words_read`: an
+/// exchange that went through but left a device unread did not; third
+/// review, 3); sharing off, there are none to read.
 fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>) -> bool {
-    !matches!(exchanged, Some(Err(_)))
+    crate::share::words_read(exchanged.as_ref())
 }
 
 /// The inbox of each account fetched, every account at once (each in a
@@ -612,6 +614,11 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged, codes: bool) -> Fetched {
                         // Forged mail first, into its folder once chosen (docs/porch.md, "Forged mail"), only on the
                         // other devices' words this exchange read (review of the second build, SF3).
                         let filtered = crate::sorting::after_fetch(&SORTING, account, &report.new, report.first, 0, || read).filtered;
+                        // What this phone moved there that you said since is genuine: back where it came from,
+                        // whoever sorts the account now (third review, 6).
+                        if read {
+                            crate::spam::forged_bring_back(account);
+                        }
                         written.fetch_or(filtered.claims_written, Ordering::Relaxed);
                         if !filtered.problem.is_empty() {
                             eprintln!("sioul: steps: {}: {}", account.id, filtered.problem);
@@ -1872,7 +1879,7 @@ mod tests {
         let (off, closed, renewed, exchange) = (body.find("if !config.dnd.background {").unwrap(), body.find("crate::sorting::close();").unwrap(), body.find("crate::sorting::renew(&SORTING, 0);").unwrap(), body.find("exchange_here(fetch_first)").unwrap());
         assert!(off < closed && closed < renewed && renewed < exchange, "given back when off; renewed before the exchange");
         let switch = source.split("pub(crate) fn set_background(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(switch.contains("if !on {") && switch.contains("crate::sorting::close();"));
+        assert!(switch.contains("if !on {") && switch.contains("crate::spawn_named(\"sorting\", crate::sorting::close)"), "given back off the window's thread");
     }
 
     /// A file the sync app wrote that the pull brought already, the same

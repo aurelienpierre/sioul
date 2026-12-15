@@ -3584,6 +3584,10 @@ pub struct EventRef {
     /// When it was made (CREATED; never DTSTAMP, which every change rewrites), Unix seconds; 0 when unsaid:
     /// what "an event is made" is read by (`wiring::items`).
     pub created: i64,
+    /// When it last changed (LAST-MODIFIED, else DTSTAMP, which Sioul's writers
+    /// and most programs rewrite at each change), Unix seconds; 0 when unsaid:
+    /// what a move is named by in the rules (`wiring::objects::change_stamp`).
+    pub modified: i64,
 }
 
 /// The ties of one event's text; None when it holds no event. A file of
@@ -3600,6 +3604,7 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
         None => (event_ranges(&source).into_iter().next()?, true),
     };
     let mut found = EventRef { key: key.to_string(), recurring: times_alone, ..EventRef::default() };
+    let (mut last_modified, mut stamped): (Option<i64>, Option<i64>) = (None, None);
     let mut nested = 0usize;
     for line in &source[master.start + 1..master.end - 1] {
         let name = lines::name(line);
@@ -3628,11 +3633,14 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
             }
             "RRULE" | "RDATE" => found.recurring = true,
             "CREATED" => found.created = crate::tasks::zoned_line(line, zone).map_or(found.created, |z| z.timestamp().as_second()),
+            "LAST-MODIFIED" => last_modified = crate::tasks::zoned_line(line, zone).map(|z| z.timestamp().as_second()),
+            "DTSTAMP" => stamped = crate::tasks::zoned_line(line, zone).map(|z| z.timestamp().as_second()),
             name if name == crate::blocks::TASK => found.task = lines::value(line).trim().to_string(),
             _ => {}
         }
     }
     found.anchor = crate::anchors::parse(text);
+    found.modified = last_modified.or(stamped).unwrap_or(0);
     if times_alone {
         if let Some(first) = turns(text, i64::MIN, i64::MAX, zone).into_iter().next() {
             (found.start, found.end, found.all_day) = (first.start, first.end, first.all_day);
@@ -3652,8 +3660,13 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
 
 /// The ties of every event, in every calendar.
 pub fn event_refs() -> Vec<EventRef> {
+    event_refs_of(&vdir::collections(Kind::Calendars))
+}
+
+/// The ties of every event of `calendars` alone.
+pub fn event_refs_of(calendars: &[Collection]) -> Vec<EventRef> {
     let zone = crate::zone::current();
-    vdir::collections(Kind::Calendars)
+    calendars
         .iter()
         .flat_map(|c| c.items())
         .filter_map(|path| {
