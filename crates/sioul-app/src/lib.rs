@@ -336,6 +336,11 @@ unsafe extern "C" {
 /// When Sioul started, for `timing`.
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
+/// How long since Sioul started (`STARTED`); nothing before it is set.
+pub(crate) fn since_start() -> std::time::Duration {
+    STARTED.get().map_or(std::time::Duration::ZERO, std::time::Instant::elapsed)
+}
+
 /// How long the start has taken so far, written to stderr (logcat on Android)
 /// on Android and when SIOUL_TIMING is set: what to make faster, measured.
 pub(crate) fn timing(what: &str) {

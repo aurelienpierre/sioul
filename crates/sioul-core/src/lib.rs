@@ -302,6 +302,8 @@ pub mod looks;
 pub mod lines;
 pub mod letter;
 pub mod letters;
+// What links reach and the tie index, kept and updated from what changed (docs/database.md, "The local index").
+pub mod kept;
 pub mod links;
 pub mod lookalike;
 pub mod mailcache;

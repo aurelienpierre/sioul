@@ -1115,8 +1115,14 @@ pub fn all() -> Vec<Contact> {
         .iter()
         .flat_map(|book| book.items().into_iter().filter_map(|path| read(&path, book)).collect::<Vec<_>>())
         .collect();
-    contacts.sort_by_key(|c| sort_key(&c.name));
+    sort_by_name(&mut contacts);
     contacts
+}
+
+/// Contacts in the one order `all` gives, by name, accents and case aside;
+/// those named alike as their address books and files come.
+pub fn sort_by_name(contacts: &mut [Contact]) {
+    contacts.sort_by_key(|c| sort_key(&c.name));
 }
 
 /// Names sort without their accents and case: "Émile" next to "Emma".

@@ -1,0 +1,972 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! What links reach (`links::Loaded`) and the tie index (`ties::TieIndex`)
+//! kept from one change to the next, each updated from what changed
+//! (docs/database.md, "The local index", phase 1): until December 2026 both
+//! were thrown away at every change and read again from every file, a task
+//! changed costing a read of every task, event, contact, note, draft and
+//! mailbox index, and of the sealed stores the index reads.
+//!
+//! - **The files stay the truth.** Nothing here is ever written anywhere:
+//!   not to a file, the sharing nor a log line (it holds the sealed stores'
+//!   ties, `ties`). A writer reads its file itself under its lock, as before.
+//! - **Told first** (`Told`): the writers say the kind and the items they
+//!   wrote (`changes::said_of`: a task's or an event's file and UID, a
+//!   note's path), and the exchange the files it wrote; each file named is
+//!   read again alone and its things replaced.
+//! - **Then stamped** (`Stamp`): each file's size, time and identity (in the
+//!   sealed store its generation, which every write changes; in clear its
+//!   inode and change time), taken from the folder's listing as the file is
+//!   read. A kind said with no item named, and everything at the window's
+//!   start, when it comes back to the front and after an exchange
+//!   (`Told::everything`), is looked at by its stamps: only the files whose
+//!   stamp moved are read again. A file written less than two seconds before
+//!   it was stamped is read again at the next look, its time not trusted yet.
+//! - **Rebuilt** when the configuration or the time zone changed, at the
+//!   first reading, and for the tie index when more than `BOUND` things
+//!   changed at once or two things share a key.
+//!
+//! The rule every test checks: after any sequence of changes, what is kept
+//! equals what a full read gives (`Loaded::read`, `TieIndex::build`),
+//! order included (`kept_tests`).
+//!
+//! The window holds one, behind a lock no thread of the window's own ever
+//! takes: the window reads the `Arc<Loaded>` and the `Arc<Built>` it
+//! publishes, never waits for an update, and no store's lock is held while
+//! one runs.
+
+#[allow(unused_imports)]
+use crate::files::Probe as _;
+use crate::agenda::EventRef;
+use crate::changes::Kind as Said;
+use crate::compose::Draft;
+use crate::config::Config;
+use crate::contacts::Contact;
+use crate::links::{BudgetRef, Loaded, LocalLinks};
+use crate::mailindex::MailIndex;
+use crate::notes::{Births, Listed, Note, NoteLink, Vault};
+use crate::projects::Project;
+use crate::tasks::Task;
+use crate::ties::{Built, Changed, Gates, Parts, SourcePart, Sources, TextSource};
+use crate::vdir::Collection;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
+
+/// A file written less than this before it was stamped is read again at
+/// the next look: a file system may keep its time to the second, or two.
+const SURE: Duration = Duration::from_secs(2);
+
+/// More things than this changed at once: the tie index is built again
+/// whole rather than part by part (a sync's first run, a folder moved).
+pub const BOUND: usize = 512;
+
+/// Every file is looked at by its stamp at least this often, said or not:
+/// what a writer forgot to say, or a program no watch hears, shows within it.
+pub const LOOK_EVERY: Duration = Duration::from_secs(60);
+
+/// The Porch's checks are kept at most this long across readings: what they
+/// say of a message may change with the time (`porch::Gate`).
+const GATE_KEPT: Duration = Duration::from_secs(300);
+
+/// What tells that a file changed, without reading it: its size, its time,
+/// and its identity (`filelock::identity`: in the sealed store, its
+/// generation, which every write changes; in clear, its inode and the time
+/// it last changed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stamp {
+    len: u64,
+    modified: Option<SystemTime>,
+    identity: (u64, i128),
+}
+
+impl Stamp {
+    /// A file's stamp from what a look at it said.
+    pub fn of(path: &Path, metadata: &crate::files::Metadata) -> Stamp {
+        Stamp { len: metadata.len(), modified: metadata.modified().ok(), identity: crate::filelock::identity(path, metadata) }
+    }
+
+    /// A file's stamp, looked at now; none when it is not there.
+    pub fn read(path: &Path) -> Option<Stamp> {
+        crate::files::metadata(path).ok().map(|m| Stamp::of(path, &m))
+    }
+
+    /// Whether it can be trusted from `now` on: written at least `SURE` before.
+    pub fn sure_at(&self, now: SystemTime) -> bool {
+        self.modified.is_some_and(|m| now.duration_since(m).is_ok_and(|d| d >= SURE))
+    }
+}
+
+/// What a group of files says, without reading them (`stamps`): each
+/// file's stamp, none for one that is not there; a folder's files below it.
+pub type Stamps = Vec<(PathBuf, Option<Stamp>)>;
+
+/// The stamps of `paths`: a file's own, a folder's files' below it (four
+/// levels at most), in one order.
+pub fn stamps(paths: &[PathBuf]) -> Stamps {
+    fn into(path: &Path, depth: usize, out: &mut Stamps) {
+        match crate::files::metadata(path) {
+            Ok(meta) if meta.is_dir() => {
+                if depth >= 4 {
+                    return;
+                }
+                let mut below: Vec<PathBuf> = crate::files::read_dir(path).map(|entries| entries.filter_map(Result::ok).map(|e| e.path()).collect()).unwrap_or_default();
+                below.sort();
+                for path in below {
+                    into(&path, depth + 1, out);
+                }
+            }
+            Ok(meta) => out.push((path.to_path_buf(), Some(Stamp::of(path, &meta)))),
+            Err(_) => out.push((path.to_path_buf(), None)),
+        }
+    }
+    let mut out = Vec::new();
+    for path in paths {
+        into(path, 0, &mut out);
+    }
+    out
+}
+
+/// Whether every stamp can be trusted from `now` on (`Stamp::sure_at`); a file not there can.
+fn all_sure(stamps: &Stamps, now: SystemTime) -> bool {
+    stamps.iter().all(|(_, stamp)| stamp.is_none_or(|s| s.sure_at(now)))
+}
+
+/// A part read whole from a few files, with their stamps when it was read.
+#[derive(Debug, Clone, Default)]
+struct Piece<T> {
+    value: T,
+    stamps: Stamps,
+    sure: bool,
+    read: bool,
+}
+
+impl<T> Piece<T> {
+    /// Read again (`read`) when `forced`, never read, or its files' stamps
+    /// moved or could not be trusted; whether it was.
+    fn refresh(&mut self, paths: &[PathBuf], forced: bool, read: impl FnOnce() -> T) -> bool {
+        let now = stamps(paths);
+        if self.read && !forced && self.sure && now == self.stamps {
+            return false;
+        }
+        self.value = read();
+        self.sure = all_sure(&now, SystemTime::now());
+        self.stamps = now;
+        self.read = true;
+        true
+    }
+}
+
+/// A calendar's file as read: its task, its event (a file may hold both), its stamp.
+#[derive(Debug, Clone)]
+struct CalFile {
+    stamp: Option<Stamp>,
+    sure: bool,
+    task: Option<Task>,
+    event: Option<EventRef>,
+}
+
+/// An address book's file as read.
+#[derive(Debug, Clone)]
+struct CardFile {
+    stamp: Option<Stamp>,
+    sure: bool,
+    contact: Option<Contact>,
+}
+
+/// A file of the notes as the last walk listed it, and its note as its text said.
+#[derive(Debug, Clone)]
+struct NoteFile {
+    listed: Listed,
+    stamp: Option<Stamp>,
+    sure: bool,
+    parsed: Option<Note>,
+}
+
+/// A draft's file as read.
+#[derive(Debug, Clone)]
+struct DraftFile {
+    stamp: Option<Stamp>,
+    sure: bool,
+    modified: Option<SystemTime>,
+    draft: Option<Draft>,
+}
+
+/// What was said changed since the last update (`changes::listen` and
+/// `changes::listen_items` in the window; the exchange's files).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Told {
+    /// Each kind said, how many times.
+    said: BTreeMap<Said, u32>,
+    /// Each kind's items named, how many times, and their names: a file's
+    /// path, a UID, a note's path in the notes, a draft's id.
+    named: BTreeMap<Said, (u32, BTreeSet<String>)>,
+    /// Files written by the exchange: read again whatever their stamps say.
+    pub files: BTreeSet<PathBuf>,
+    /// Everything looked at by its stamps.
+    pub all: bool,
+}
+
+impl Told {
+    /// Everything looked at by its stamps: the window's start, Sioul back
+    /// to the front, after an exchange, and where no watch tells of other
+    /// programs' changes.
+    pub fn everything() -> Told {
+        Told { all: true, ..Told::default() }
+    }
+
+    /// `kind` said (`changes::listen`).
+    pub fn said(&mut self, kind: Said) {
+        *self.said.entry(kind).or_default() += 1;
+    }
+
+    /// Items of `kind` named (`changes::listen_items`). In the window a kind
+    /// said with names is heard twice, once without them (`listen`) and once
+    /// with (`listen_items`): `unnamed` compares the counts.
+    pub fn named(&mut self, kind: Kind, ids: &[String]) {
+        let named = self.named.entry(kind).or_default();
+        named.0 += 1;
+        named.1.extend(ids.iter().cloned());
+    }
+
+    /// Whether `kind` was said at least once without naming its items: its files are looked at.
+    pub fn unnamed(&self, kind: Kind) -> bool {
+        self.said.get(&kind).copied().unwrap_or(0) > self.named.get(&kind).map_or(0, |n| n.0)
+    }
+
+    /// Whether `kind` was said at all, named or not, or everything is looked at.
+    pub fn any(&self, kind: Kind) -> bool {
+        self.all || self.heard(kind)
+    }
+
+    /// Whether `kind` itself was said, named or not.
+    pub fn heard(&self, kind: Kind) -> bool {
+        self.said.contains_key(&kind) || self.named.contains_key(&kind)
+    }
+
+    /// The names said of `kind`'s items.
+    pub fn names(&self, kind: Kind) -> impl Iterator<Item = &String> + '_ {
+        self.named.get(&kind).into_iter().flat_map(|n| n.1.iter())
+    }
+
+    /// Nothing said.
+    pub fn is_empty(&self) -> bool {
+        !self.all && self.said.is_empty() && self.named.is_empty() && self.files.is_empty()
+    }
+
+    /// `other` said too.
+    pub fn add(&mut self, other: &Told) {
+        for (kind, n) in &other.said {
+            *self.said.entry(*kind).or_default() += n;
+        }
+        for (kind, (n, ids)) in &other.named {
+            let named = self.named.entry(*kind).or_default();
+            named.0 += n;
+            named.1.extend(ids.iter().cloned());
+        }
+        self.files.extend(other.files.iter().cloned());
+        self.all |= other.all;
+    }
+}
+
+/// The kinds `changes` says (`changes::Kind`), under the name this module reads best.
+pub type Kind = Said;
+
+/// How much an update read, for the `sioul-perf` line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Refreshed {
+    /// Read whole: the first reading, the configuration or the time zone changed.
+    pub whole: bool,
+    /// Files read again: a calendar's, an address book's, a note, a draft.
+    pub files: usize,
+    /// Parts read whole again: the mail's index, the budget's lines, the projects, `links.toml`.
+    pub pieces: usize,
+    pub took: Duration,
+}
+
+impl Refreshed {
+    /// Its line: counts and times only.
+    pub fn line(&self, loaded: &Loaded) -> String {
+        format!(
+            "sioul-perf: kept: everything updated in {} ms{}: {} files and {} parts read again; {} tasks, {} events, {} contacts, {} notes, {} drafts, {} messages",
+            self.took.as_millis(),
+            if self.whole { ", read whole" } else { "" },
+            self.files,
+            self.pieces,
+            loaded.tasks.len(),
+            loaded.events.len(),
+            loaded.contacts.len(),
+            loaded.vault.as_ref().map_or(0, |v| v.notes.len()),
+            loaded.drafts.len(),
+            loaded.mail.len()
+        )
+    }
+}
+
+/// The tie index as kept: its parts, the stores it read with their stamps,
+/// the reading it was made for, and what was said since.
+struct KeptTies {
+    sources: Sources,
+    stamps: BTreeMap<SourcePart, (Stamps, bool)>,
+    parts: Parts,
+    gate: Option<(Instant, Arc<crate::porch::Gate>)>,
+    /// The reading it was made from: the next update compares with it (`Changed::between`).
+    of: Arc<Loaded>,
+    built: Arc<Built>,
+    /// What was said since it was made, and whether the mail's index or the money was read again.
+    told: Told,
+    mail: bool,
+    money: bool,
+}
+
+/// Everything links reach and the tie index, kept and updated (the module's doc).
+#[derive(Default)]
+pub struct Kept {
+    zone: String,
+    day: Option<jiff::civil::Date>,
+    config: Option<Stamp>,
+    config_sure: bool,
+    calendars: Vec<Collection>,
+    cal: BTreeMap<PathBuf, CalFile>,
+    books: Vec<Collection>,
+    cards: BTreeMap<PathBuf, CardFile>,
+    notes_root: Option<PathBuf>,
+    notes: BTreeMap<String, NoteFile>,
+    folders: Vec<String>,
+    births: Piece<Births>,
+    /// Notes read again since the last assembly: their links are resolved again.
+    reparsed: BTreeSet<String>,
+    /// Each note's links as last resolved, and the paths and aliases they were resolved among.
+    resolved: BTreeMap<String, Vec<NoteLink>>,
+    resolution: Vec<(String, Vec<String>)>,
+    drafts: BTreeMap<PathBuf, DraftFile>,
+    /// The mail's roots as configured, and the times of each folder's `cur` and `new`.
+    mail_roots: String,
+    mail: Piece<MailIndex>,
+    budget: Piece<Vec<BudgetRef>>,
+    projects: Piece<Vec<Project>>,
+    local: Piece<LocalLinks>,
+    loaded: Option<Arc<Loaded>>,
+    ties: Option<KeptTies>,
+    /// When every file was last looked at by its stamp.
+    looked: Option<Instant>,
+}
+
+/// A time zone by its name, as compared between updates.
+fn zone_name(zone: &jiff::tz::TimeZone) -> String {
+    zone.iana_name().map_or_else(|| format!("{zone:?}"), str::to_string)
+}
+
+/// The files the books and the budget's lines are made from (`movements::books`' own stamp).
+fn money_paths(root: &Path) -> Vec<PathBuf> {
+    vec![
+        root.join(crate::budget::LEDGER),
+        root.join(crate::bank::MANIFEST),
+        root.join(crate::contracts::MANIFEST),
+        crate::letters::Letters::folder(root).join(crate::letters::MANIFEST),
+        crate::movements::Store::path(root),
+    ]
+}
+
+/// A calendar's file read: its task when its calendar holds tasks
+/// (`tasks::read`), its event (`agenda::event_refs`).
+fn calendar_file(path: &Path, calendar: &Collection, stamp: Option<Stamp>, now: SystemTime, zone: &jiff::tz::TimeZone) -> CalFile {
+    let text = crate::files::read_to_string(path).ok();
+    let task = text.as_deref().filter(|_| calendar.holds("VTODO")).and_then(|text| crate::tasks::of_file(path, text, calendar, zone));
+    let event = text.as_deref().filter(|text| text.to_ascii_uppercase().contains("BEGIN:VEVENT")).and_then(|text| crate::agenda::event_ref(text, &path.display().to_string(), zone));
+    CalFile { sure: stamp.is_some_and(|s| s.sure_at(now)), stamp, task, event }
+}
+
+/// An item of a calendar or an address book named by a writer: its file
+/// when the name is a path, else none (a UID).
+fn named_path(name: &str) -> Option<PathBuf> {
+    let path = Path::new(name);
+    path.is_absolute().then(|| path.to_path_buf())
+}
+
+impl Kept {
+    /// Nothing kept yet: the first update reads everything.
+    pub fn new() -> Kept {
+        Kept::default()
+    }
+
+    /// The reading last made, if any.
+    pub fn loaded(&self) -> Option<Arc<Loaded>> {
+        self.loaded.clone()
+    }
+
+    /// Everything links reach as the files are now, read again only where
+    /// `told` and the stamps say something changed; `hidden`, the files
+    /// waiting ten seconds to be deleted (their tasks and events left out,
+    /// as the window's reading leaves them). Equal to `Loaded::read` with
+    /// those left out, but for `read_at`.
+    pub fn refresh(&mut self, config: &Config, told: &Told, hidden: &BTreeSet<PathBuf>) -> (Arc<Loaded>, Refreshed) {
+        let began = Instant::now();
+        // A look at every file at least each `LOOK_EVERY`, said or not.
+        let mut told = told.clone();
+        told.all |= self.looked.is_none_or(|at| at.elapsed() >= LOOK_EVERY);
+        let told = &told;
+        let read_at = SystemTime::now();
+        let zone = crate::zone::current();
+        let day = crate::zone::now().date();
+        // The settings: as their writers say them, and at each look by the file's stamp (a hand edit).
+        let config_stamp = Stamp::read(&crate::config::default_path());
+        let settings_said = [Kind::Settings, Kind::Accounts, Kind::Agendas, Kind::Language, Kind::Sites].iter().any(|k| told.heard(*k));
+        let config_moved = told.all && (config_stamp != self.config || !self.config_sure);
+        let whole = self.loaded.is_none() || zone_name(&zone) != self.zone || settings_said || config_moved;
+        if whole {
+            // The tie index too: a setting may change what its stores say (the words, the agendas).
+            *self = Kept::default();
+            self.zone = zone_name(&zone);
+            self.config = config_stamp;
+            self.config_sure = config_stamp.is_none_or(|s| s.sure_at(read_at));
+        }
+        let mut refreshed = Refreshed { whole, ..Refreshed::default() };
+        let look = |kind: Kind| whole || told.all || told.unnamed(kind);
+
+        // Calendars: every file by its stamp, or the files named alone.
+        let mut cal_named: BTreeSet<PathBuf> = told.names(Kind::Calendars).filter_map(|n| named_path(n)).collect();
+        cal_named.extend(told.files.iter().filter(|f| self.calendars.iter().any(|c| f.parent() == Some(c.dir.as_path()))).cloned());
+        // UIDs alone, no file named with them (Sioul's writers name both, `vdir::item_ids`): found in what is kept.
+        let uids: Vec<&String> = if cal_named.is_empty() { told.names(Kind::Calendars).filter(|n| named_path(n).is_none()).collect() } else { Vec::new() };
+        // Said without names, or everything looked at: every file by its stamp.
+        let mut cal_look = look(Kind::Calendars);
+        // A UID named whose file is not known here: a new item, found by a look.
+        for uid in &uids {
+            match self.cal.iter().find(|(_, f)| f.task.as_ref().is_some_and(|t| t.uid == **uid) || f.event.as_ref().is_some_and(|e| e.uid == **uid)) {
+                Some((path, _)) => {
+                    cal_named.insert(path.clone());
+                }
+                None => cal_look = true,
+            }
+        }
+        if cal_look {
+            refreshed.files += self.look_calendars(whole, &cal_named, &zone);
+        } else if !cal_named.is_empty() {
+            match self.reread_calendars(&cal_named, &zone) {
+                Some(read) => refreshed.files += read,
+                None => refreshed.files += self.look_calendars(false, &cal_named, &zone),
+            }
+        }
+
+        // Address books, the same way.
+        let mut card_named: BTreeSet<PathBuf> = told.names(Kind::Contacts).filter_map(|n| named_path(n)).collect();
+        card_named.extend(told.files.iter().filter(|f| self.books.iter().any(|b| f.parent() == Some(b.dir.as_path()))).cloned());
+        let card_uids = card_named.is_empty() && told.names(Kind::Contacts).any(|n| named_path(n).is_none());
+        if look(Kind::Contacts) || card_uids {
+            refreshed.files += self.look_cards(whole, &card_named);
+        } else if !card_named.is_empty() {
+            match self.reread_cards(&card_named) {
+                Some(read) => refreshed.files += read,
+                None => refreshed.files += self.look_cards(false, &card_named),
+            }
+        }
+
+        // The notes: every file by its stamp, or the notes named alone.
+        let root = config.notes_root_path();
+        if root != self.notes_root {
+            self.notes.clear();
+            self.folders.clear();
+            self.resolved.clear();
+            self.resolution.clear();
+            self.notes_root = root.clone();
+        }
+        if let Some(root) = root.as_deref() {
+            let mut named: BTreeSet<String> = told.names(Kind::Notes).cloned().collect();
+            named.extend(told.files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")));
+            let notes_look = look(Kind::Notes) || (self.notes.is_empty() && self.folders.is_empty());
+            if notes_look || !named.is_empty() {
+                refreshed.files += self.look_notes(root, whole, notes_look, &named);
+            }
+            if self.births.refresh(&[Births::path()], whole, Births::read) {
+                refreshed.pieces += 1;
+            }
+        }
+
+        // Drafts: one folder, looked at whenever they are said.
+        if whole || told.any(Kind::Drafts) || told.files.iter().any(|f| f.parent() == Some(Draft::folder().as_path())) {
+            refreshed.files += self.look_drafts(whole);
+        }
+
+        // The mail's index: the folders' times, when mail or an account is said.
+        let roots = crate::mailindex::MailIndex::roots_of(config);
+        let roots_said = format!("{roots:?}");
+        if whole || told.any(Kind::Mail) || roots_said != self.mail_roots {
+            let mut dirs = Vec::new();
+            for root in &roots {
+                for local in crate::mailcache::folders(&root.path) {
+                    let dir = if local.is_empty() { root.path.clone() } else { root.path.join(&local) };
+                    dirs.push(dir.join("cur"));
+                    dirs.push(dir.join("new"));
+                }
+            }
+            let forced = roots_said != self.mail_roots;
+            self.mail_roots = roots_said;
+            // A folder's own stamp, not its files': its time moves with any message come, gone or flagged.
+            let now: Stamps = dirs.iter().map(|d| (d.clone(), Stamp::read(d))).collect();
+            if !self.mail.read || forced || whole || !self.mail.sure || now != self.mail.stamps {
+                self.mail.value = MailIndex::build_ranked(&roots);
+                self.mail.sure = all_sure(&now, SystemTime::now());
+                self.mail.stamps = now;
+                self.mail.read = true;
+                refreshed.pieces += 1;
+                if let Some(ties) = self.ties.as_mut() {
+                    ties.mail = true;
+                }
+            }
+        }
+
+        // The budget's lines, the projects, `links.toml`: a few stamps, looked at every time.
+        let records = config.records_root();
+        // Files under the records' folder, none without one.
+        fn under(records: Option<&Path>, of: impl Fn(&Path) -> Vec<PathBuf>) -> Vec<PathBuf> {
+            records.map(of).unwrap_or_default()
+        }
+        let day_moved = self.day != Some(day);
+        self.day = Some(day);
+        if self.budget.refresh(&under(records.as_deref(), money_paths), whole || day_moved || told.any(Kind::Money), || crate::links::budget_refs(records.as_deref(), config)) {
+            refreshed.pieces += 1;
+        }
+        if self.projects.refresh(&under(records.as_deref(), |r: &Path| vec![r.join(crate::projects::FILE), r.join(crate::projects::OLD_FILE)]), whole || told.any(Kind::Projects), || {
+            records.as_deref().and_then(|r| crate::projects::ProjectStore::load(r).ok()).map(|s| s.projects).unwrap_or_default()
+        }) {
+            refreshed.pieces += 1;
+        }
+        if self.local.refresh(&[LocalLinks::default_path()], whole || told.any(Kind::Links), || LocalLinks::load(&LocalLinks::default_path())) {
+            refreshed.pieces += 1;
+        }
+        if let Some(ties) = self.ties.as_mut() {
+            ties.told.add(told);
+            ties.money |= day_moved;
+        }
+
+        let loaded = Arc::new(self.assemble(config, hidden, read_at));
+        self.loaded = Some(Arc::clone(&loaded));
+        if told.all || whole {
+            self.looked = Some(began);
+        }
+        refreshed.took = began.elapsed();
+        (loaded, refreshed)
+    }
+
+    /// Every calendar's files looked at by their stamps; those that moved,
+    /// could not be trusted, are `named`, or all when `forced` or the
+    /// calendars themselves changed, read again. How many were read.
+    fn look_calendars(&mut self, forced: bool, named: &BTreeSet<PathBuf>, zone: &jiff::tz::TimeZone) -> usize {
+        let calendars = crate::vdir::collections(crate::vdir::Kind::Calendars);
+        let all = forced || calendars != self.calendars;
+        let now = SystemTime::now();
+        let mut next = BTreeMap::new();
+        let mut read = 0;
+        for calendar in &calendars {
+            for (path, meta) in calendar.items_with_metadata() {
+                let stamp = Stamp::of(&path, &meta);
+                let file = match self.cal.remove(&path) {
+                    Some(file) if !all && file.sure && file.stamp == Some(stamp) && !named.contains(&path) => file,
+                    _ => {
+                        read += 1;
+                        calendar_file(&path, calendar, Some(stamp), now, zone)
+                    }
+                };
+                next.insert(path, file);
+            }
+        }
+        self.cal = next;
+        self.calendars = calendars;
+        read
+    }
+
+    /// The calendars' files `named` read again alone; none when one is in no
+    /// calendar known here (a look finds where it goes).
+    fn reread_calendars(&mut self, named: &BTreeSet<PathBuf>, zone: &jiff::tz::TimeZone) -> Option<usize> {
+        let now = SystemTime::now();
+        let mut read = 0;
+        for path in named {
+            let calendar = self.calendars.iter().find(|c| path.parent() == Some(c.dir.as_path()))?.clone();
+            if path.extension().is_none_or(|x| x != calendar.kind.extension()) {
+                continue;
+            }
+            match crate::files::metadata(path) {
+                Ok(meta) => {
+                    read += 1;
+                    let file = calendar_file(path, &calendar, Some(Stamp::of(path, &meta)), now, zone);
+                    self.cal.insert(path.clone(), file);
+                }
+                Err(_) => {
+                    self.cal.remove(path);
+                }
+            }
+        }
+        Some(read)
+    }
+
+    /// Every address book's files looked at by their stamps (`look_calendars`).
+    fn look_cards(&mut self, forced: bool, named: &BTreeSet<PathBuf>) -> usize {
+        let books = crate::vdir::collections(crate::vdir::Kind::Contacts);
+        let all = forced || books != self.books;
+        let now = SystemTime::now();
+        let mut next = BTreeMap::new();
+        let mut read = 0;
+        for book in &books {
+            for (path, meta) in book.items_with_metadata() {
+                let stamp = Stamp::of(&path, &meta);
+                let file = match self.cards.remove(&path) {
+                    Some(file) if !all && file.sure && file.stamp == Some(stamp) && !named.contains(&path) => file,
+                    _ => {
+                        read += 1;
+                        CardFile { sure: stamp.sure_at(now), stamp: Some(stamp), contact: crate::contacts::read(&path, book) }
+                    }
+                };
+                next.insert(path, file);
+            }
+        }
+        self.cards = next;
+        self.books = books;
+        read
+    }
+
+    /// The address books' files `named` read again alone (`reread_calendars`).
+    fn reread_cards(&mut self, named: &BTreeSet<PathBuf>) -> Option<usize> {
+        let now = SystemTime::now();
+        let mut read = 0;
+        for path in named {
+            let book = self.books.iter().find(|b| path.parent() == Some(b.dir.as_path()))?.clone();
+            if path.extension().is_none_or(|x| x != book.kind.extension()) {
+                continue;
+            }
+            match crate::files::metadata(path) {
+                Ok(meta) => {
+                    read += 1;
+                    let stamp = Stamp::of(path, &meta);
+                    self.cards.insert(path.clone(), CardFile { sure: stamp.sure_at(now), stamp: Some(stamp), contact: crate::contacts::read(path, &book) });
+                }
+                Err(_) => {
+                    self.cards.remove(path);
+                }
+            }
+        }
+        Some(read)
+    }
+
+    /// The notes under `root`: walked whole when `walk` (each file by its
+    /// stamp, those `named` or all when `forced` read again), else the notes
+    /// `named` read again alone, a walk when one is not known here or gone.
+    fn look_notes(&mut self, root: &Path, forced: bool, walk: bool, named: &BTreeSet<String>) -> usize {
+        let now = SystemTime::now();
+        if !walk {
+            let mut read = 0;
+            for relative in named {
+                let Some(file) = self.notes.get_mut(relative) else { return self.look_notes(root, forced, true, named) };
+                let Ok(meta) = crate::files::symlink_metadata(&file.listed.path) else { return self.look_notes(root, forced, true, named) };
+                if !meta.file_type().present_file() {
+                    return self.look_notes(root, forced, true, named);
+                }
+                let stamp = Stamp::of(&file.listed.path, &meta);
+                file.listed.metadata = Some(meta);
+                file.stamp = Some(stamp);
+                file.sure = stamp.sure_at(now);
+                file.parsed = file.listed.parsed();
+                self.reparsed.insert(relative.clone());
+                read += 1;
+            }
+            return read;
+        }
+        let found = Vault::walk(root);
+        let mut next = BTreeMap::new();
+        let mut read = 0;
+        for listed in found.files {
+            let stamp = listed.metadata.as_ref().map(|m| Stamp::of(&listed.path, m));
+            let file = match self.notes.remove(&listed.relative) {
+                Some(mut file) if !forced && file.sure && file.stamp == stamp && stamp.is_some() && !named.contains(&listed.relative) => {
+                    // The same file: its listing's look kept, which dates it.
+                    file.listed = listed;
+                    file
+                }
+                _ => {
+                    read += 1;
+                    self.reparsed.insert(listed.relative.clone());
+                    NoteFile { sure: stamp.is_some_and(|s| s.sure_at(now)), stamp, parsed: listed.parsed(), listed }
+                }
+            };
+            next.insert(file.listed.relative.clone(), file);
+        }
+        self.notes = next;
+        self.folders = found.folders;
+        read
+    }
+
+    /// The drafts' folder looked at: each file by its stamp.
+    fn look_drafts(&mut self, forced: bool) -> usize {
+        let now = SystemTime::now();
+        let mut next = BTreeMap::new();
+        let mut read = 0;
+        for (path, meta) in Draft::listed() {
+            let stamp = Stamp::of(&path, &meta);
+            let file = match self.drafts.remove(&path) {
+                Some(file) if !forced && file.sure && file.stamp == Some(stamp) => file,
+                _ => {
+                    read += 1;
+                    DraftFile { sure: stamp.sure_at(now), stamp: Some(stamp), modified: meta.modified().ok(), draft: Draft::load(&path) }
+                }
+            };
+            next.insert(path, file);
+        }
+        self.drafts = next;
+        read
+    }
+
+    /// The reading made of what is kept, in the order `Loaded::read` gives.
+    fn assemble(&mut self, config: &Config, hidden: &BTreeSet<PathBuf>, read_at: SystemTime) -> Loaded {
+        // Tasks and events: calendar by calendar, each one's files in their order (`vdir::Collection::items`).
+        let (mut tasks, mut events) = (Vec::new(), Vec::new());
+        for calendar in &self.calendars {
+            let holds_tasks = calendar.holds("VTODO");
+            for (path, file) in self.cal.range(calendar.dir.clone()..).take_while(|(path, _)| path.starts_with(&calendar.dir)) {
+                if path.parent() != Some(calendar.dir.as_path()) {
+                    continue;
+                }
+                if holds_tasks && let Some(task) = &file.task {
+                    tasks.push(task.clone());
+                }
+                if let Some(event) = &file.event {
+                    events.push(event.clone());
+                }
+            }
+        }
+        // Marked as the whole list says, then what waits to be deleted left out (as `work::read_loaded`).
+        crate::tasks::mark_all(&mut tasks);
+        tasks.retain(|t| !hidden.contains(Path::new(&t.key)));
+        events.retain(|e| !hidden.contains(Path::new(&e.key)));
+
+        let mut contacts = Vec::new();
+        for book in &self.books {
+            for (path, file) in self.cards.range(book.dir.clone()..).take_while(|(path, _)| path.starts_with(&book.dir)) {
+                if path.parent() == Some(book.dir.as_path())
+                    && let Some(contact) = &file.contact
+                {
+                    contacts.push(contact.clone());
+                }
+            }
+        }
+        crate::contacts::sort_by_name(&mut contacts);
+
+        let vault = self.notes_root.clone().map(|root| {
+            let notes: Vec<Note> = self.notes.values().filter_map(|file| Some(file.listed.dated(file.parsed.clone()?, &root, &self.births.value))).collect();
+            let mut vault = Vault::unresolved(&root, notes, self.folders.clone());
+            // Links are resolved among the notes' paths and aliases alone: while those stay, a note not read again keeps its own.
+            let resolution: Vec<(String, Vec<String>)> = vault.notes.iter().map(|n| (n.path.clone(), n.aliases.clone())).collect();
+            let same = resolution == self.resolution;
+            let links: Vec<Vec<NoteLink>> = vault
+                .notes
+                .iter()
+                .map(|note| match self.resolved.get(&note.path) {
+                    Some(links) if same && !self.reparsed.contains(&note.path) => links.clone(),
+                    _ => vault.resolved_links(note),
+                })
+                .collect();
+            for (note, links) in vault.notes.iter_mut().zip(links) {
+                note.links = links;
+            }
+            self.resolved = vault.notes.iter().map(|n| (n.path.clone(), n.links.clone())).collect();
+            self.resolution = resolution;
+            vault
+        });
+        self.reparsed.clear();
+
+        let drafts = Draft::in_order(self.drafts.iter().filter_map(|(path, file)| Some((file.modified?, path.clone(), file.draft.clone()?))).collect());
+
+        Loaded {
+            tasks,
+            events,
+            contacts,
+            vault,
+            places: config.places(),
+            drafts,
+            mail: self.mail.value.clone(),
+            projects: self.projects.value.clone(),
+            budget: self.budget.value.clone(),
+            local: self.local.value.clone(),
+            sites: crate::sites::sites(config),
+            read_at: Some(read_at),
+        }
+    }
+
+    /// The tie index of `loaded`, the reading this last gave (`refresh`):
+    /// updated from what changed since the index was last made, part by
+    /// part (`ties::Parts::update`), its stores read again where their
+    /// stamps moved or their kind was said; made whole the first time, for
+    /// another reading, or past `BOUND` changes. `texts`: the phones' texts
+    /// the window reads (`Built::of_with`). `told`: what was said since the
+    /// reading was made (a store the index alone reads, the persons, said
+    /// without the reading being made again). The index and how it was made.
+    pub fn ties(&mut self, config: &Config, loaded: &Arc<Loaded>, texts: Vec<TextSource>, told: &Told) -> (Arc<Built>, TiesMade) {
+        let began = Instant::now();
+        let current = self.loaded.as_ref().is_some_and(|l| Arc::ptr_eq(l, loaded));
+        if let Some(ties) = self.ties.as_ref().filter(|t| Arc::ptr_eq(&t.of, loaded) && told.is_empty()) {
+            return (Arc::clone(&ties.built), TiesMade::default());
+        }
+        // Another reading than the last one (an older one a page still holds): made whole for
+        // it alone, the index kept for the last reading left as it is.
+        let kept = if current { self.ties.take() } else { None };
+        let Some(mut ties) = kept else {
+            // Made whole: its stores read, each with its stamps.
+            let mut sources = Sources::default();
+            let mut stamped: BTreeMap<SourcePart, (Stamps, bool)> = BTreeMap::new();
+            let now = SystemTime::now();
+            for part in SourcePart::ALL {
+                // Stamped before it is read: a file written meanwhile is read again next time.
+                let taken = stamps(&source_paths(part, config));
+                sources.read_part(part, config, loaded);
+                let sure = all_sure(&taken, now);
+                stamped.insert(part, (taken, sure));
+            }
+            sources.texts = texts;
+            let read_in = began.elapsed();
+            let parts = Parts::of(&loaded.world(), &sources);
+            let index = parts.assemble();
+            let gate = Arc::new(crate::porch::Gate::load(config, crate::zone::now().timestamp().as_second()));
+            let gates = Gates::with_gate(config, loaded, &sources, Arc::clone(&gate));
+            let mut index = index;
+            index.built_in = began.elapsed();
+            let built = Arc::new(Built { index, gates, read_in });
+            if current {
+                self.ties = Some(KeptTies { sources, stamps: stamped, parts, gate: Some((Instant::now(), gate)), of: Arc::clone(loaded), built: Arc::clone(&built), told: Told::default(), mail: false, money: false });
+            }
+            return (built, TiesMade { made: true, whole: true, took: began.elapsed(), read_in, ..TiesMade::default() });
+        };
+        // Updated: the stores whose files moved or whose kind was said, then the parts.
+        let mut changed = Changed::between(&ties.of, loaded);
+        changed.mail = ties.mail;
+        ties.told.add(told);
+        let told = std::mem::take(&mut ties.told);
+        let events_moved = !changed.events.is_empty();
+        let mut read_again: BTreeSet<SourcePart> = BTreeSet::new();
+        let now = SystemTime::now();
+        for part in SourcePart::ALL {
+            let taken = stamps(&source_paths(part, config));
+            let (was, sure) = ties.stamps.get(&part).cloned().unwrap_or_default();
+            // Said by its writers (a look at everything is made by the stamps here, not by reading every store).
+            let said = |kinds: &[Kind]| kinds.iter().any(|k| told.heard(*k));
+            let before = |p: SourcePart| read_again.contains(&p);
+            let needed = !sure
+                || taken != was
+                || match part {
+                    SourcePart::Money => ties.money || said(&[Kind::Money]),
+                    SourcePart::Papers => said(&[Kind::Papers]),
+                    SourcePart::Persons => before(SourcePart::Papers) || said(&[Kind::Persons, Kind::Agendas]),
+                    SourcePart::Agendas => events_moved || before(SourcePart::Persons) || said(&[Kind::Agendas, Kind::Persons]),
+                    SourcePart::Calls => !changed.tasks.is_empty() || changed.contacts || ties.money,
+                    SourcePart::Invoices => said(&[Kind::Invoices, Kind::Issued]),
+                    SourcePart::Clients => before(SourcePart::Invoices) || changed.contacts || events_moved || changed.projects || said(&[Kind::Clients, Kind::Invoices, Kind::Issued]),
+                    // In the sealed store, which no stamp here reaches: read at each update, as every build did.
+                    SourcePart::Bookmarks => true,
+                    SourcePart::Supplies => said(&[Kind::Supplies]),
+                    SourcePart::Letters => said(&[Kind::Letters]),
+                    SourcePart::Contracts => said(&[Kind::Money]),
+                    SourcePart::Sessions => said(&[Kind::Calendars]),
+                };
+            if needed {
+                ties.sources.read_part(part, config, loaded);
+                ties.stamps.insert(part, (taken.clone(), all_sure(&taken, now)));
+                read_again.insert(part);
+            }
+        }
+        changed.money = ties.money || read_again.contains(&SourcePart::Money);
+        ties.sources.texts = texts;
+        let read_in = began.elapsed();
+        let world = loaded.world();
+        let items = changed.tasks.len() + changed.events.len() + changed.notes.len() + changed.drafts.len();
+        let remade = if items > BOUND {
+            ties.parts = Parts::of(&world, &ties.sources);
+            None
+        } else {
+            Some(ties.parts.update(&world, &ties.sources, &changed))
+        };
+        let mut index = ties.parts.assemble();
+        index.built_in = began.elapsed();
+        // The Porch's checks kept while what they read stays, for five minutes at most.
+        let porch_said = [Kind::Mail, Kind::Contacts, Kind::Persons, Kind::Projects, Kind::Links, Kind::Topics, Kind::Accounts].iter().any(|k| told.heard(*k));
+        let gate = match ties.gate.take() {
+            Some((made, gate)) if !porch_said && made.elapsed() < GATE_KEPT => (made, gate),
+            _ => (Instant::now(), Arc::new(crate::porch::Gate::load(config, crate::zone::now().timestamp().as_second()))),
+        };
+        let gates = Gates::with_gate(config, loaded, &ties.sources, Arc::clone(&gate.1));
+        ties.gate = Some(gate);
+        let built = Arc::new(Built { index, gates, read_in });
+        ties.built = Arc::clone(&built);
+        ties.of = Arc::clone(loaded);
+        ties.mail = false;
+        ties.money = false;
+        self.ties = Some(ties);
+        let made = TiesMade { made: true, whole: remade.is_none(), remade: remade.unwrap_or_default(), stores: read_again.len(), changed: items, took: began.elapsed(), read_in };
+        (built, made)
+    }
+}
+
+/// How the tie index was made (`Kept::ties`), for the `sioul-perf` line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TiesMade {
+    /// Made or updated by this call; false when the index kept was current.
+    pub made: bool,
+    /// Made whole: the first time, another reading, past `BOUND`.
+    pub whole: bool,
+    pub remade: crate::ties::Remade,
+    /// Stores read again (`SourcePart`).
+    pub stores: usize,
+    /// Things changed since the index was last made.
+    pub changed: usize,
+    pub took: Duration,
+    /// Of which reading the stores.
+    pub read_in: Duration,
+}
+
+impl TiesMade {
+    /// Its line: counts and times only. Made whole, the line `ties::Built`
+    /// has always said; updated, what was made again.
+    pub fn line(&self, built: &Built) -> String {
+        if self.whole {
+            return format!("sioul-perf: ties: {} built in {} ms ({} ms reading their stores), about {} KB, {} things", built.index.len(), self.took.as_millis(), self.read_in.as_millis(), built.index.bytes() / 1024, built.index.things());
+        }
+        format!(
+            "sioul-perf: ties: {} kept in {} ms ({} ms reading {} stores again): {} things changed, {} of {} items' ties made again{}{}{}, about {} KB, {} things",
+            built.index.len(),
+            self.took.as_millis(),
+            self.read_in.as_millis(),
+            self.stores,
+            self.changed,
+            self.remade.items,
+            self.remade.of,
+            if self.remade.all_items { " (all: what they read across things changed)" } else { "" },
+            if self.remade.movements { ", the movements" } else { "" },
+            if self.remade.mail { ", the mail" } else { "" },
+            built.index.bytes() / 1024,
+            built.index.things()
+        )
+    }
+}
+
+/// The files a store of the index is read from, looked at by their stamps
+/// (`Kept::ties`): none for one read at each update.
+fn source_paths(part: SourcePart, config: &Config) -> Vec<PathBuf> {
+    let root = config.places().map(|p| p.records);
+    let records = config.records_root();
+    let at = |name: &str| root.as_deref().map(|r| vec![r.join(name)]).unwrap_or_default();
+    match part {
+        SourcePart::Money => root.as_deref().map(money_paths).unwrap_or_default(),
+        SourcePart::Papers => at(crate::papers::MANIFEST),
+        SourcePart::Persons => vec![crate::persons::Persons::default_path(), crate::config::default_path()],
+        SourcePart::Agendas | SourcePart::Clients | SourcePart::Bookmarks => Vec::new(),
+        SourcePart::Calls => vec![crate::calls::folder()],
+        SourcePart::Invoices => vec![crate::invoice::folder()],
+        SourcePart::Supplies => records.as_deref().map(|r| vec![r.join(crate::supplies::FILE), r.join("sioul-supplies-moves")]).unwrap_or_default(),
+        SourcePart::Letters => root.as_deref().map(|r| vec![crate::letters::Letters::folder(r).join(crate::letters::MANIFEST)]).unwrap_or_default(),
+        SourcePart::Contracts => at(crate::contracts::MANIFEST),
+        SourcePart::Sessions => vec![crate::timelog::folder()],
+    }
+}
+
+#[cfg(test)]
+#[path = "kept_tests.rs"]
+mod tests;

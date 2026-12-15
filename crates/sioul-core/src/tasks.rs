@@ -2084,15 +2084,26 @@ pub fn of_file(path: &Path, text: &str, list: &Collection, zone: &TimeZone) -> O
 /// Every task of every list.
 pub fn all(zone: &TimeZone) -> Vec<Task> {
     let mut tasks: Vec<Task> = lists().iter().flat_map(|list| list.items().into_iter().filter_map(|path| read(&path, list, zone)).collect::<Vec<_>>()).collect();
+    mark_all(&mut tasks);
+    tasks
+}
+
+/// Every task as read, marked as the whole list says: whose a child's task
+/// is, and whether a task is given to others. Each mark is made anew from
+/// the tasks as read (`elsewhere` back to false first), so that the kept
+/// index (`kept`) marks the same list the same way, however often.
+pub fn mark_all(tasks: &mut [Task]) {
+    for task in tasks.iter_mut() {
+        task.elsewhere = false;
+    }
     // A child's task is in your plan when you take it (several agendas, part 3).
     let config = crate::agendas::read_config();
     let children: std::collections::BTreeSet<String> = config.agenda.calendars.iter().filter(|(_, said)| said.whose_word() == Some(crate::agendas::Whose::Child)).map(|(place, _)| place.clone()).collect();
     if !children.is_empty() {
-        crate::holders::mark_tasks(&mut tasks, &children, &crate::agenda::own_addresses());
+        crate::holders::mark_tasks(tasks, &children, &crate::agenda::own_addresses());
     }
     // A task assigned to others alone is not yours to plan (docs/tasks.md, "Assigned to").
-    mark_given(&mut tasks, &Me::here(), &children);
-    tasks
+    mark_given(tasks, &Me::here(), &children);
 }
 
 /// Where a new task goes: the list chosen in Tasks ⚙ ("New tasks go into",

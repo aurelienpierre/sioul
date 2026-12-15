@@ -789,6 +789,63 @@ fn tags_in(line: &str) -> Vec<String> {
 }
 
 /// Every note of a vault, with what links where.
+/// A file of the notes as a walk found it (`Vault::walk`), not read yet.
+#[derive(Debug, Clone)]
+pub struct Listed {
+    pub path: PathBuf,
+    /// Its path in the notes, `/` between folders.
+    pub relative: String,
+    /// Its file's name.
+    pub name: String,
+    pub kind: NoteKind,
+    /// What the walk's listing said of it: when it changed and was made, its size.
+    pub metadata: Option<crate::files::Metadata>,
+}
+
+/// The notes folder as one walk found it.
+#[derive(Debug, Clone, Default)]
+pub struct Walk {
+    pub files: Vec<Listed>,
+    /// Every folder, empty ones too, as `Vault::folders`.
+    pub folders: Vec<String>,
+}
+
+/// A path under `root` as the notes name it: `/` between folders.
+fn relative_in(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root).unwrap_or(path).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")
+}
+
+impl Listed {
+    /// Its note as its text says (`read`), not dated yet; a picture, a PDF
+    /// or a sound by its name. None when a text's file does not read.
+    pub fn parsed(&self) -> Option<Note> {
+        if self.kind == NoteKind::Text {
+            let text = crate::files::read_to_string(&self.path).ok()?;
+            Some(read(&self.relative, &text))
+        } else {
+            let title = self.name.rsplit_once('.').map_or(self.name.as_str(), |(stem, _)| stem).to_string();
+            Some(Note { path: self.relative.clone(), kind: self.kind, title, ..Note::default() })
+        }
+    }
+
+    /// `note` with when it was last changed and made, from the walk's look
+    /// at its file and the days kept (`Births`): its own front matter's day first.
+    pub fn dated(&self, mut note: Note, root: &Path, births: &Births) -> Note {
+        let metadata = self.metadata.as_ref();
+        note.modified = metadata.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
+        if note.created.is_none() {
+            // Its file's day, or an earlier one kept when Sioul wrote it again.
+            let file = metadata.and_then(born);
+            let kept = births.of(&root.join(&note.path));
+            note.created = match (file, kept) {
+                (Some(file), Some(kept)) => Some(file.min(kept)),
+                (file, kept) => file.or(kept),
+            };
+        }
+        note
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Vault {
     pub root: PathBuf,
@@ -805,8 +862,15 @@ impl Vault {
     /// Linux gives both).
     pub fn open(root: &Path) -> Vault {
         let births = Births::read();
-        let mut notes = Vec::new();
-        let mut folders = Vec::new();
+        let walk = Vault::walk(root);
+        let notes = walk.files.iter().filter_map(|file| Some(file.dated(file.parsed()?, root, &births))).collect();
+        Vault::of_notes(root, notes, walk.folders)
+    }
+
+    /// The files and folders under `root` as `open` finds them, no file read:
+    /// the kept index's look at the notes (docs/database.md, "The local index").
+    pub fn walk(root: &Path) -> Walk {
+        let mut walk = Walk::default();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
             let Ok(entries) = crate::files::read_dir(&dir) else { continue };
@@ -818,49 +882,57 @@ impl Vault {
                 }
                 let Ok(kind) = entry.file_type() else { continue };
                 if kind.present_dir() {
-                    folders.push(path.strip_prefix(root).unwrap_or(&path).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/"));
+                    walk.folders.push(relative_in(root, &path));
                     stack.push(path);
-                } else if kind.present_file() && let Some(file_kind) = kind_of_file(&name) {
-                    let relative = path.strip_prefix(root).unwrap_or(&path).components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/");
-                    let mut note = if file_kind == NoteKind::Text {
-                        let Ok(text) = crate::files::read_to_string(&path) else { continue };
-                        read(&relative, &text)
-                    } else {
-                        let title = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem).to_string();
-                        Note { path: relative, kind: file_kind, title, ..Note::default() }
-                    };
-                    let metadata = entry.metadata().ok();
-                    note.modified = metadata.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
-                    if note.created.is_none() {
-                        // Its file's day, or an earlier one kept when Sioul wrote it again.
-                        let file = metadata.as_ref().and_then(born);
-                        let kept = births.of(&root.join(&note.path));
-                        note.created = match (file, kept) {
-                            (Some(file), Some(kept)) => Some(file.min(kept)),
-                            (file, kept) => file.or(kept),
-                        };
-                    }
-                    notes.push(note);
+                } else if kind.present_file()
+                    && let Some(file_kind) = kind_of_file(&name)
+                {
+                    walk.files.push(Listed { relative: relative_in(root, &path), metadata: entry.metadata().ok(), path, name, kind: file_kind });
                 }
             }
         }
-        notes.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
-        folders.sort_by_key(|f| f.to_lowercase());
-        let mut vault = Vault { root: root.to_path_buf(), notes, folders };
+        walk
+    }
+
+    /// The notes of `root` in their one order, their links made into vault
+    /// paths (`resolve_all`).
+    pub fn of_notes(root: &Path, notes: Vec<Note>, folders: Vec<String>) -> Vault {
+        let mut vault = Vault::unresolved(root, notes, folders);
         vault.resolve_all();
         vault
     }
 
+    /// `of_notes` before its links are made into vault paths: sorted by
+    /// path, case aside, then as written (two notes whose names differ by
+    /// case alone keep one order whatever the disk lists first).
+    pub fn unresolved(root: &Path, mut notes: Vec<Note>, mut folders: Vec<String>) -> Vault {
+        notes.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()).then_with(|| a.path.cmp(&b.path)));
+        folders.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+        Vault { root: root.to_path_buf(), notes, folders }
+    }
+
     /// Links to notes, made into vault paths: "wiki:letters" and "../admin/letters.md" → "sioul:note/admin/letters.md".
     fn resolve_all(&mut self) {
-        let resolved: Vec<Vec<Option<String>>> = self.notes.iter().map(|note| note.links.iter().map(|l| self.resolve(note.folder(), &l.target)).collect()).collect();
-        for (note, targets) in self.notes.iter_mut().zip(resolved) {
-            for (link, target) in note.links.iter_mut().zip(targets) {
-                if let Some(path) = target {
+        let resolved: Vec<Vec<NoteLink>> = self.notes.iter().map(|note| self.resolved_links(note)).collect();
+        for (note, links) in self.notes.iter_mut().zip(resolved) {
+            note.links = links;
+        }
+    }
+
+    /// A note's links, those to notes made into vault paths (`resolve_all`,
+    /// one note): what they become reads only the notes' paths and aliases
+    /// (`resolve`), so a note whose text alone changed is resolved alone.
+    pub fn resolved_links(&self, note: &Note) -> Vec<NoteLink> {
+        note.links
+            .iter()
+            .map(|link| {
+                let mut link = link.clone();
+                if let Some(path) = self.resolve(note.folder(), &link.target) {
                     link.target = uri_of(&path);
                 }
-            }
-        }
+                link
+            })
+            .collect()
     }
 
     /// The vault path a link from a note in `folder` points at, when it is a note.

@@ -4510,6 +4510,15 @@ pub(crate) struct Shared {
     pub(crate) focus_said: AtomicU64,
     /// Everything links reach, read after the last change.
     pub(crate) loaded: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
+    /// What links reach and the tie index, kept between changes and updated
+    /// from what changed (`sioul_core::kept`, docs/database.md "The local
+    /// index"): locked by the threads that read for the pages, never by the
+    /// window's own, which reads the `Arc`s it gives (`loaded`, `ties`).
+    pub(crate) kept: Mutex<sioul_core::kept::Kept>,
+    /// What was said changed since the kept reading was last updated
+    /// (`changes::listen`, the exchange's files, Sioul back in front): held
+    /// only to add to it or take it, never while anything is read.
+    pub(crate) told: Mutex<sioul_core::kept::Told>,
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
@@ -8778,6 +8787,8 @@ impl qobject::Sioul {
 
     fn first_frame(&self) {
         crate::timing("the first frame drawn");
+        // On every system, timed or not (docs/building.md, "Timing lines").
+        eprintln!("sioul-perf: the first frame drawn {} ms after the start", crate::since_start().as_millis());
     }
 
     fn mark(&self, what: &QString) {
@@ -9775,6 +9786,10 @@ impl qobject::Sioul {
             crate::share::stir();
         }
         let shared = self.shared();
+        // Shown again: the kept reading's next update looks at every file by its stamp.
+        if !hidden {
+            crate::work::look_at_everything(&shared);
+        }
         if !hidden && shared.views_job.deferred.swap(false, Ordering::SeqCst) {
             show(&self.qt_thread(), &shared);
         }
@@ -9788,6 +9803,8 @@ impl qobject::Sioul {
         crate::spawn_named("backend", crate::eventalarms::seen);
         // What was asked while away, computed once now.
         let (qt, shared) = (self.qt_thread(), self.shared());
+        // What another program or a sync app wrote meanwhile: found by the stamps at the next update.
+        crate::work::look_at_everything(&shared);
         if shared.views_job.deferred.swap(false, Ordering::SeqCst) | shared.mail_job.deferred.swap(false, Ordering::SeqCst) {
             show(&qt, &shared);
         }
