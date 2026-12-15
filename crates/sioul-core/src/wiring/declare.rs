@@ -28,8 +28,11 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs.
-pub const PHASE: u8 = 11;
+/// Sioul of phase 10 does not know and never runs. Phase 12 (15 December
+/// 2026): an invoice issued at another service that an extension brought is
+/// a type of its own (`external-invoice`: its event `is-updated`, its three
+/// ties, presets F.9), which a Sioul of phase 11 keeps and never runs.
+pub const PHASE: u8 = 12;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -1145,12 +1148,12 @@ const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
     id: "external-invoice",
     feature: None,
     group: "money",
-    phase: 10,
+    phase: 12,
     read: Some(super::external::externals_here),
     happened: Some(super::external::external_happened),
     yours: true,
-    events: &[event("is-updated", 10)],
-    fields: &[later("source", SAME_TEXT, 10), FieldDecl { id: "document", tests: CHOICE_TESTS, choices: DOCUMENTS, open: false, proof: false, phase: 10 }],
+    events: &[event("is-updated", 12)],
+    fields: &[later("source", SAME_TEXT, 12), FieldDecl { id: "document", tests: CHOICE_TESTS, choices: DOCUMENTS, open: false, proof: false, phase: 12 }],
     actions: &[
         ActionDecl {
             id: "tie-to-client",
@@ -1160,7 +1163,7 @@ const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
             undo: true,
             once: "rules-once-tie",
             refuses: &["rules-refused-external-gone"],
-            phase: 10,
+            phase: 12,
             run: Some(super::external::run_tie_client),
             back: Some(super::external::back_tie),
             records: &["external-client"],
@@ -1173,7 +1176,7 @@ const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
             undo: true,
             once: "rules-once-tie",
             refuses: &["rules-refused-external-gone"],
-            phase: 10,
+            phase: 12,
             run: Some(super::external::run_tie_project),
             back: Some(super::external::back_tie),
             records: &["external-project"],
@@ -1186,7 +1189,7 @@ const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
             undo: true,
             once: "rules-once-tie",
             refuses: &["rules-refused-external-gone"],
-            phase: 10,
+            phase: 12,
             run: Some(super::external::run_tie_event),
             back: Some(super::external::back_tie),
             records: &["external-event"],
@@ -2135,9 +2138,9 @@ const PRESETS: &[PresetDecl] = &[
     // A file a secure mailbox offers (a bank's statement, the tax office's notice) kept as a paper, without its card: off until you turn it on.
     PresetDecl { conditions: &[("type", "is", &["mailbox"])], ..preset("site-file-kept", "G.3", ("site", "offers-file"), ("paper", "keep"), 4) },
     // An invoice issued at a service, tied by proof alone (the standing rule of 14 December 2026: every automatic tie a rule).
-    preset("external-invoice-client", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-client"), 10),
-    preset("external-invoice-project", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-project"), 10),
-    preset("external-invoice-event", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-event"), 10),
+    preset("external-invoice-client", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-client"), 12),
+    preset("external-invoice-project", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-project"), 12),
+    preset("external-invoice-event", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-event"), 12),
 ];
 
 /// Presets the engine could run but whose own module runs them already:
