@@ -700,6 +700,9 @@ pub struct Plan {
     /// The days on which what is not negotiable took room that other steps
     /// would have had: they went to later days. Said once, calmly.
     pub eased: BTreeSet<Date>,
+    /// The tasks put back for later today ("Not now", `Settings::later`): Now
+    /// proposes them after the others, by name (`taskview::now`).
+    pub later: BTreeSet<String>,
 }
 
 /// The time budget until a date asked (Shovel's "cushion"): what must be done
@@ -928,8 +931,6 @@ fn loops(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
     set_aside: bool,
-    /// Put back for later today ("Not now"): after the day's other steps.
-    later: bool,
     waiting: bool,
     /// Not negotiable and kept today (`Firm`): first, the earliest hour first;
     /// before a heavy step's place in fog and before a task started.
@@ -1178,7 +1179,6 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let must_start_today = |i: usize| latest[i].is_some_and(|d| d <= today);
     let rank = |i: usize| Rank {
         set_aside: set_aside.contains(&tasks[i].uid),
-        later: settings.later.contains(&tasks[i].uid),
         waiting: column(i) == Column::Waiting,
         not_firm_today: match edge[i] {
             Some(firm) if firm.date == today => (false, firm.at.unwrap_or(i64::MAX)),
@@ -1238,6 +1238,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let mut ready: Vec<usize> = (0..n).filter(|&i| open[i] && open_steps[i] == 0 && free_now(i) && (column(i) == Column::Doing || (column(i) == Column::Ready && !optional[i]))).collect();
     let best_ready = best_of(&ready);
     ready.sort_by_key(|&i| keyed(&best_ready, i));
+    // "Not now" (`Settings::later`): after the other tasks free now, by name, a step before its
+    // free siblings too; the plan's order and its days are left as they are, so that the task
+    // keeps its day and never goes past its date asked (the light cards, review 3 and 8).
+    let later = |i: usize| settings.later.contains(&tasks[i].uid);
+    ready.sort_by_key(|&i| later(i));
     // Streams: tasks tied by waiting or by being steps of one bigger task (union-find).
     let mut root: Vec<usize> = (0..n).collect();
     fn find(root: &mut [usize], mut i: usize) -> usize {
@@ -1606,7 +1611,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             slack.insert(date, kept);
         }
     }
-    let Layout { start, finish, on_start, days: placed_days, eased, .. } = placed;
+    let Layout { start, finish, on_start, days: mut placed_days, eased, .. } = placed;
+    // "Not now": last of today, when today holds it; else where the plan laid it.
+    if let Some(steps) = placed_days.get_mut(&today) {
+        steps.sort_by_key(|&(i, _)| later(i));
+    }
 
     let depth = |i: usize| graph.ancestors(i).len();
     let mut items = BTreeMap::new();
@@ -1652,6 +1661,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         pins: pins.iter().enumerate().filter_map(|(i, pin)| pin.map(|pin| (tasks[i].uid.clone(), pin.clone()))).collect(),
         firm: edge.iter().enumerate().filter_map(|(i, firm)| firm.map(|firm| (tasks[i].uid.clone(), firm))).collect(),
         eased,
+        later: settings.later.iter().filter(|uid| index.contains_key(uid.as_str())).cloned().collect(),
     }
 }
 
@@ -1816,6 +1826,40 @@ mod tests {
         // The others done: offered again.
         let alone = vec![Task { due: "2026-10-05".into(), ..task("shoes") }];
         assert_eq!(plan(&alone, today, &later, &BTreeMap::new(), &none).next.as_deref(), Some("shoes"));
+    }
+
+    /// Regression (review of light-cards, 3 and 8): "Not now" on a step whose sibling is free
+    /// came straight back, its group's rank masking it; and on a full plan it laid the task
+    /// after every other task of the horizon, past its date asked. The step now comes after
+    /// its free siblings, by name; the plan's order and days are left as they are, so the
+    /// task keeps its day and its date; today it comes last.
+    #[test]
+    fn not_now_passes_a_step_s_free_siblings_and_keeps_its_day() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
+        let step = |uid: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 }], ..task(uid) };
+        let tasks = vec![task("case"), step("socks"), step("shirts")];
+        let none = BTreeSet::new();
+        let plain = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &none);
+        assert_eq!(plain.next.as_deref(), Some("socks"), "its first step first, as usual");
+        let later = Settings { later: ["socks".to_string()].into(), ..Settings::default() };
+        let put_back = plan(&tasks, today, &later, &BTreeMap::new(), &none);
+        assert_eq!(put_back.next.as_deref(), Some("shirts"), "its free sibling first");
+        assert!(put_back.later.contains("socks"));
+        assert_eq!(put_back.order, plain.order, "the plan's order untouched");
+        // A full plan: the task put back keeps the day the plan gives it, never past its date asked.
+        let mut full: Vec<Task> = (0..40).map(|n| Task { estimate: 60, ..task(&format!("t{n}")) }).collect();
+        full.push(Task { due: "2026-10-06".into(), estimate: 30, ..task("form") });
+        let without = plan(&full, today, &Settings::default(), &BTreeMap::new(), &none);
+        let with = plan(&full, today, &Settings { later: ["form".to_string()].into(), ..Settings::default() }, &BTreeMap::new(), &none);
+        assert_eq!(with.items["form"].start, without.items["form"].start, "the same day");
+        assert!(with.items["form"].start.is_some_and(|d| d <= "2026-10-06".parse().unwrap()), "never past its date asked");
+        // Laid today: last of today.
+        if let Some(day) = with.days.get(&today) {
+            if day.iter().any(|(uid, _)| uid == "form") {
+                assert_eq!(day.last().map(|(uid, _)| uid.as_str()), Some("form"), "last of today");
+            }
+        }
     }
     use crate::tasks::Relation;
 

@@ -824,6 +824,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         view.tied_note = cx.tr.text("task-only-tied", None);
     }
     let free: Vec<&Task> = if others.is_empty() { not_aside } else { others };
+    // "Not now" (`Plan::later`): after the others, by name, a step before its free siblings
+    // too, and on a fog day as well (the light cards, review 3).
+    let (put_back, kept): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.later.contains(&t.uid));
+    let free: Vec<&Task> = kept.into_iter().chain(put_back).collect();
     // A step pinned to a time later (its block, `blocks`; or a time given today
     // by a drag before blocks) waits for it: the others come first; it is still
     // proposed when nothing else is free.
@@ -838,7 +842,8 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         if !held.is_empty() {
             held
         } else if small.is_empty() {
-            free.iter().copied().min_by_key(|t| cx.planned(&t.uid).map_or(u32::MAX, |p| p.left)).into_iter().collect()
+            // The smallest; one put back for later only when nothing else is free.
+            free.iter().copied().min_by_key(|t| (cx.plan.later.contains(&t.uid), cx.planned(&t.uid).map_or(u32::MAX, |p| p.left))).into_iter().collect()
         } else {
             small
         }
@@ -2093,6 +2098,27 @@ mod tests {
         let cx = Context { tasks: &loose, plan: &plan, tr: &tr, ..cx };
         let view = now(&cx, Weather::Fog, &BTreeSet::new());
         assert_eq!((view.firm_note.as_str(), view.now.as_ref().map(|c| c.title.as_str())), ("", Some("Water the plant")));
+    }
+
+    /// Regression (review of light-cards, 3): Now proposed again at once a step put back
+    /// "Not now" when its sibling was free, and on a fog day a task not negotiable today
+    /// whatever its "later". It is now proposed after the others, by name.
+    #[test]
+    fn now_proposes_a_step_put_back_after_the_others() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let mut socks = task("socks", "Socks");
+        socks.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 });
+        let mut shirts = task("shirts", "Shirts");
+        shirts.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 });
+        let tasks = vec![task("case", "Pack the case"), socks, shirts];
+        let later = Settings { later: ["socks".to_string()].into(), ..Settings::default() };
+        let planned = plan(&tasks, today, &later, &BTreeMap::new(), &BTreeSet::new());
+        let tr = Translator::new("en");
+        let everything = Filter::default();
+        let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &planned, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        for weather in [Weather::Clear, Weather::Fog] {
+            assert_eq!(now(&cx, weather, &BTreeSet::new()).now.map(|c| c.uid).as_deref(), Some("shirts"), "{weather:?}");
+        }
     }
 
     /// The time spent after a card's title (the light cards, 15 December
