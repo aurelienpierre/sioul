@@ -1,0 +1,17 @@
+# The plants due on Monday, watered on Thursday: the next turn is the first
+# one after the day it was done, Friday; the turns in between are not owed.
+scenario: A daily turn done three days late comes back the next day, nothing owed
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+2026-03-05 10:00
+    plants: free
+    plants: due 2026-03-02
+10:05 done plants
+    plants: starts 2026-03-06
+    plants: due 2026-03-06

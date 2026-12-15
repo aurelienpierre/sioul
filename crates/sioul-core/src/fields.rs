@@ -184,6 +184,7 @@ const EVENT_FACTS: &[Fact] = &[
     ("leg_of", ReadOnly, "Option<Anchor>", "For a leg (a ride or a walk), the appointment it is before or after.", "Made by add_event with anchor; it moves with its appointment.", ""),
     ("recurring", ReadOnly, "bool", "It comes back (RRULE, RDATE).", "Computed from repeat and the dates another program added.", ""),
     ("created", ReadOnly, "i64", "When it was made (CREATED), Unix seconds; 0 when unsaid.", "Stamped by Sioul when the event is made.", ""),
+    ("modified", ReadOnly, "i64", "When it was last changed (LAST-MODIFIED, else DTSTAMP), Unix seconds; 0 when unsaid: what the rules name a move by.", "Stamped by Sioul, and by most programs, at each change.", ""),
 ];
 
 /// The event's read fields (`agenda::EventRef`) under another name in the record.
@@ -498,6 +499,7 @@ const MESSAGE_FORM: &[FormRule] = &[
     ("flagged", ReadWrite, "", "Asked of Sioul's window (update_message), which flags it or takes its flag off as the menu's Flag does, with Undo first, then on its server."),
     ("folder", ReadWrite, "", "Asked of Sioul's window (update_message), which moves it as its Move, Archive and Delete do, with Undo first: a folder of its address by its server's name, or inbox, archive, trash, junk. In the trash already, it would go for good: delete_message, closed to agents."),
     ("junk", ReadWrite, "", "Asked of Sioul's window (update_message), as its Spam and Not spam: true, into the junk folder, marked $Junk; false, back to the inbox from the junk, else marked $NotJunk where it lies. Never leaves a list: unsubscribing is sending."),
+    ("standing", ReadWrite, "", "Asked of Sioul's window (update_message), as the card's one control of legitimate, usurped or spam does it, with Undo first: spam is Spam; usurped is \"It is forged\", into the address's folder for usurped mail (refused while none is chosen); legitimate is \"It is genuine\" on usurped mail, Not spam otherwise. Read as the card reads it: the person's newest word, else the folder it lies in, else the Porch's verdict."),
     ("topic_id", ReadWrite, "", "Asked of Sioul's window (update_message), which writes the person's word on it as its Topic… does, with Undo: a topic's id among the person's, \"\" for none."),
 ];
 
@@ -1003,7 +1005,7 @@ mod tests {
                 assert!(names.contains(key), "{kind}: {key}");
             }
         };
-        check("message", serde_json::to_value(crate::agentmail::MessageEdit { read: true, flagged: true, folder: "Archive".into(), junk: true, topic_id: "choir".into() }).unwrap());
+        check("message", serde_json::to_value(crate::agentmail::MessageEdit { read: true, flagged: true, folder: "Archive".into(), junk: true, standing: "spam".into(), topic_id: "choir".into() }).unwrap());
         let draft = crate::compose::Draft {
             id: "d1".into(),
             account: "home".into(),
@@ -1032,7 +1034,7 @@ mod tests {
             taken_from: "w1".into(),
         };
         check("draft", serde_json::to_value(draft).unwrap());
-        assert_eq!(writable("message"), ["read", "flagged", "folder", "junk", "topic_id"]);
+        assert_eq!(writable("message"), ["read", "flagged", "folder", "junk", "standing", "topic_id"]);
         for written in ["account", "to", "cc", "bcc", "subject", "body", "attachments", "dropped", "sign", "encrypt", "links"] {
             assert!(writable("draft").iter().any(|w| w == written), "draft: {written}");
         }

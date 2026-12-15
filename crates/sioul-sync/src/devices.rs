@@ -363,8 +363,9 @@ pub struct Entry {
     pub left: bool,
     /// The parts it shares (`share::PARTS`: "settings", "health"…), as
     /// chosen on it and never anywhere else (`share::Here::parts`), so that
-    /// the others can show them (Settings ▸ Devices, `device_table`): shown
-    /// only, no device reads them to decide anything. Said by every build
+    /// the others can show them (Settings ▸ Devices, `device_table`), and
+    /// so that forged mail moves by itself only where every device's words
+    /// on mail travel (`all_share`, third review, 4). Said by every build
     /// that has the field, an empty list when it shares no part (`[]`);
     /// none from an older Sioul, which says nothing of them, so that the two
     /// are told apart (the review of phase 1, R6). Written again when it
@@ -666,6 +667,16 @@ pub const RESTATED: i64 = 60 * 60;
 pub fn others_in_use(entries: &[Entry], own: &str, now: i64, asleep: bool) -> bool {
     use sioul_core::health::{FRESH, SKEW};
     entries.iter().any(|e| e.id != own && e.working && !e.left && now - e.exported <= FRESH + SKEW && (!asleep || e.active != Some(false)))
+}
+
+/// Whether every other device still sharing (`entries`, but `own` and those
+/// that left) shares the part `part`, so that what is said there of it
+/// reaches this device: one whose Sioul does not say (`parts` none, an older
+/// one) counts as sharing it, as parts are shared unless said otherwise
+/// (`share::shared_by_default`). Forged mail moves by itself only then
+/// (third review, 4).
+pub fn all_share(entries: &[Entry], own: &str, part: &str) -> bool {
+    entries.iter().filter(|e| e.id != own && !e.left).all(|e| e.parts.as_ref().is_none_or(|parts| parts.iter().any(|p| p == part)))
 }
 
 /// Whether a person is at one of their computers now, as a phone reads the
@@ -1067,6 +1078,21 @@ mod tests {
     /// of battery part C: the sleep column alone). One that says nothing of it
     /// (an older Sioul, a system that cannot tell) counts by Sioul running, as
     /// before, asleep too.
+    /// Every other device still sharing shares the part, or does not say
+    /// (an older Sioul): only then do its words on mail reach this device
+    /// (third review, 4). One that left, or this device itself, does not count.
+    #[test]
+    fn a_part_is_shared_by_every_other_device() {
+        let device = |id: &str, parts: Option<&[&str]>| Entry { id: id.into(), parts: parts.map(|p| p.iter().map(|s| s.to_string()).collect()), ..Entry::default() };
+        let spam: &[&str] = &["settings", "spam"];
+        assert!(all_share(&[], "desk", "spam"), "alone");
+        assert!(all_share(&[device("desk", Some(&[])), device("phone", Some(spam))], "desk", "spam"), "itself not counted");
+        assert!(all_share(&[device("phone", None)], "desk", "spam"), "an older Sioul says nothing: shared by default");
+        assert!(!all_share(&[device("phone", Some(&["settings"])), device("tablet", Some(spam))], "desk", "spam"), "the phone keeps its words");
+        assert!(!all_share(&[device("phone", Some(&[]))], "desk", "spam"), "it shares nothing");
+        assert!(all_share(&[Entry { left: true, ..device("phone", Some(&["settings"])) }], "desk", "spam"), "it left the sharing");
+    }
+
     #[test]
     fn a_computer_counts_in_use_for_a_phones_rhythm_while_someone_is_at_it() {
         use sioul_core::health::{FRESH, SKEW};

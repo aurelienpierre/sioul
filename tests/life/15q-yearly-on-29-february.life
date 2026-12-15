@@ -1,0 +1,21 @@
+# The boiler's yearly check, first asked for 29 February 2028. In the years
+# without a 29 February the turn falls on the 28th; in 2032 it is the 29th
+# again. Today it stays on the 28th for good once it got there.
+scenario: A yearly turn on 29 February falls on the 28th in other years, and on the 29th again in a leap year
+bug: 15q
+start: 2028-02-29 09:00
+
+task boiler: Have the boiler checked
+    repeat: yearly
+    start: 2028-02-29
+    due: 2028-02-29
+    length: 1 h
+
+2028-02-29 10:00 done boiler
+    boiler: due 2029-02-28
+2029-02-28 10:00 done boiler
+    boiler: due 2030-02-28
+2030-02-28 10:00 done boiler
+    boiler: due 2031-02-28
+2031-02-28 10:00 done boiler
+    boiler: due 2032-02-29

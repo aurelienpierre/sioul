@@ -131,6 +131,28 @@ fn make_demo(repo: &Path, profile: &Path) {
     panic!("make-demo.py did not make the demo profile ({})", tried.join("; "));
 }
 
+/// The demo's doses (07:30, 12:30 and 20:00, `make-demo.py`) moved ten to
+/// twelve hours away from now, before the window first opens the profile.
+/// A dose's reminder due while the minute is measured is no idle minute: on a
+/// runner with no notification server it is tried again and again, its record
+/// written at each try (CI run 49359678508 at 20:05 UTC: 19 writes by the
+/// thread `notify`, 44 in all), so that the count depended on the hour the
+/// test ran. Its times as quoted strings (`times`, `amounts`'s keys).
+fn doses_away_from_now(profile: &Path) {
+    let path = profile.join("data").join("sioul").join("health.toml");
+    let text = std::fs::read_to_string(&path).expect("the demo's health.toml");
+    assert!(text.contains("\"20:00\""), "the demo's doses as this test knows them: {text}");
+    let now = jiff::Zoned::now();
+    let times = ["07:30", "12:30", "20:00"];
+    // Each marked first, then each written: a time moved never stands for another one still to move.
+    let marked = times.iter().enumerate().fold(text, |text, (n, at)| text.replace(&format!("\"{at}\""), &format!("\"@dose-{n}@\"")));
+    let moved = (0..times.len()).fold(marked, |text, n| {
+        let hour = (i64::from(now.hour()) + 10 + n as i64) % 24;
+        text.replace(&format!("\"@dose-{n}@\""), &format!("\"{hour:02}:{:02}\"", now.minute()))
+    });
+    std::fs::write(&path, moved).expect("the demo's health.toml, its doses moved");
+}
+
 #[test]
 fn an_idle_minute_costs_few_calls_of_what_sioul_keeps() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
@@ -139,6 +161,7 @@ fn an_idle_minute_costs_few_calls_of_what_sioul_keeps() {
     let (profile, shots) = (base.join("profile"), base.join("shots"));
     std::fs::create_dir_all(&shots).expect("the pictures' folder");
     make_demo(&repo, &profile);
+    doses_away_from_now(&profile);
     let mut window = Command::new(env!("CARGO_BIN_EXE_sioul-app"));
     for (variable, folder) in FOLDERS {
         let path: PathBuf = profile.join(folder);

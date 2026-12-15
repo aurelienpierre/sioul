@@ -1,0 +1,24 @@
+# A shelf painted once, the books put back two days after: the two days
+# count from the day it was painted, and a reminder comes when they are over.
+scenario: A wait with a delay after a task done once: counted from the day it was done, reminded then
+start: 2026-03-02 08:00
+
+task paint: Paint the shelf
+    length: 1 h
+
+task books: Put the books back on the shelf
+    length: 20 min
+    waits for: paint, 2 days after
+
+2026-03-02 08:00
+    books: waiting for paint
+10:00 done paint
+    paint: done
+    books: waiting until 2026-03-04
+    books: laid on 2026-03-04
+    books: not reminded
+    books: reminded on 2026-03-04
+2026-03-04 10:30
+    books: free
+    books: laid today
+    books: reminded

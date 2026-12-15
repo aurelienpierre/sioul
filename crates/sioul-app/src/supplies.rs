@@ -921,6 +921,11 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
     if let Err(refused) = supplies::migrate(&root, &device, now.timestamp().as_second()) {
         eprintln!("sioul: supplies: {}", refused.sentence(tr()));
     }
+    // No sharing set up: no other device, so nothing waits for an older one (row 18, `supplies::compat_retired`);
+    // with one, the sharing's job says it after each exchange (`share::supplies_by_rules`).
+    if sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id.is_empty() {
+        supplies::say_engine_only(true);
+    }
     if let Err(e) = supplies::settle(&root, &device, tasks, now.timestamp().as_second()) {
         eprintln!("sioul: supplies: {e}");
     }
