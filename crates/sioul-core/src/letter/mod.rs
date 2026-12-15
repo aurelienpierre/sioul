@@ -333,8 +333,16 @@ pub fn file_stem(header: &Header, day: Date) -> String {
 
 /// A new letter's id, as a scan's: its day, then eight hexadecimal digits
 /// from what makes it unique here (`seed`: the file's name and the time).
+/// Eight decimal digits after the day would make sixteen, which read as a
+/// payment card's number once in a while (Luhn's check right, about one id
+/// in four hundred) and were masked wherever an answer is masked, the
+/// letter's own address with it (CI 49534624006): then the first of them
+/// becomes a letter, so that no id is ever a card's shape.
 pub fn new_id(day: Date, seed: &str) -> String {
-    format!("{day}-{:08x}", seed.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193)))
+    let hash = seed.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    let hex = format!("{hash:08x}");
+    let hex = if hex.bytes().all(|b| b.is_ascii_digit()) { format!("{:08x}", (hash & 0x0fff_ffff) | 0xa000_0000) } else { hex };
+    format!("{day}-{hex}")
 }
 
 /// The header written out for sending: whatever was still taken from the

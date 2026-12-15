@@ -544,3 +544,19 @@ fn a_place_in_fields_is_set_by_the_format() {
     let sent = written_out(&h, &context(&InFields), date(2026, 12, 14), "post", "");
     assert_eq!(sent.from.address, "Example Studio\n742 Evergreen Terrace\nSPRINGFIELD IL 62704");
 }
+
+/// A new letter's id never has a payment card's shape (CI 49534624006: an id
+/// of the day and eight decimal digits passed Luhn's check, and the masks
+/// hid the letter's own address from the agent that had just written it).
+/// The seed below hashes to eight decimal digits that make such a number;
+/// an id with a hexadecimal letter in it stays as it was.
+#[test]
+fn a_new_letter_s_id_never_reads_as_a_card_number() {
+    let day = date(2026, 12, 12);
+    let digits = new_id(day, "seed-1332");
+    assert_eq!(digits, "2026-12-12-a9510092");
+    let address = format!("sioul:letter/{digits}");
+    assert_eq!(crate::masking::text(&address), address, "never masked");
+    assert!(crate::masking::text("sioul:letter/2026-12-12-39510092").contains("[card"), "the shape it would have had");
+    assert_eq!(new_id(day, "seed-0"), "2026-12-12-d771e419", "ids with a letter in them as before");
+}
