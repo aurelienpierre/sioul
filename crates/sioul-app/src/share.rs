@@ -2145,6 +2145,8 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
     crate::devices::exported(outcome);
     // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
     let _ = legs_as_steps();
+    supplies_by_rules();
+    following_by_rules();
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
     crate::storage::tidy();
     if crate::alarms::health_written(outcome) {
@@ -2370,6 +2372,48 @@ pub(crate) fn legs_as_steps() -> bool {
     offered
 }
 
+/// Whether the supplies' compatibility path retires here (row 18 of the
+/// bindings audit, `supplies::compat_retired`): every other device that counts
+/// runs the rules' phase 5, when B.1 and B.2 moved into the engine. No sharing
+/// set up: alone, retired; a sharing whose folder is not here yet: not yet.
+/// Run by the sharing's own job after each exchange, as `legs_as_steps`; its
+/// answer kept for the window, `sioul` and `sioul mcp` (`supplies::say_engine_only`).
+pub(crate) fn supplies_by_rules() -> bool {
+    let retired = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), sioul_core::supplies::ENGINE_ONLY_PHASE),
+    };
+    sioul_core::supplies::say_engine_only(retired);
+    retired
+}
+
+/// Whether every other device that counts runs the rules' phase in which
+/// what followed a task or an appointment moved into the engine
+/// (`declare::FOLLOWING`): until then, an older device's module would do again
+/// an act whose Undo you press (a time block ended again: review of
+/// bindings-1, M5), so that Undo is not offered (`following_undo_offered`).
+/// Run by the sharing's own job after each exchange, as `supplies_by_rules`.
+pub(crate) fn following_by_rules() -> bool {
+    let phase = sioul_core::wiring::declare::FOLLOWING;
+    let every = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), u32::from(phase)),
+    };
+    sioul_core::wiring::engine::say_every_device_runs(phase, every);
+    every
+}
+
+/// Whether the Undo of an act an older device would do again
+/// (`declare::OLDER_REDOES`) is offered here: no sharing set up (no other
+/// device), or every other device runs the phase that moved it into the engine.
+pub(crate) fn following_undo_offered(act: &str) -> bool {
+    !sioul_core::wiring::declare::OLDER_REDOES.contains(&act)
+        || sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id.is_empty()
+        || sioul_core::wiring::engine::every_device_runs_here(sioul_core::wiring::declare::FOLLOWING)
+}
+
 /// Whether mail's filters may fold into the rules' list here: every other
 /// device that counts runs the rules' phase 7 (`share::filters_as_rules`);
 /// no sharing set up, no other Sioul is known here; a sharing whose folder
@@ -2453,7 +2497,7 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
 /// comes at the sync app's own pace, later, and doubts say so meanwhile.
 /// Each is asked; one not installed hears nothing. Add others the same way,
 /// with the source that shows their receiver (and its package in the
-/// manifest's <queries>).
+/// manifest's `<queries>`).
 #[cfg(target_os = "android")]
 const CARRIERS: &[(&str, &str, &str)] = &[
     // Murena's eDrive (/e/OS) looks every half hour; its "force scan" receiver
@@ -4567,7 +4611,7 @@ mod tests {
     /// time: this device's row has a cell for each time its week has (work
     /// and admin hours set, Health's meals and sleep not), in words, as the
     /// hours say while nothing is said of it; a cell said in the window
-    /// ("at.<time>") is written into the settings and shows at once, marked
+    /// (`"at.<time>"`) is written into the settings and shows at once, marked
     /// as changed; "none" is your word for nothing; "" puts it back; a time
     /// that is none of the five, or words that name no area, are refused in
     /// words, nothing written. Alone, what this device is not for is said to

@@ -1080,7 +1080,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let desk = Desk::new(fresh, &shared);
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
-        if crate::blocks::upkeep(&shared, &desk.loaded.tasks, &sioul_core::zone::now()) {
+        // What the rules' engine claims of the presets that left this re-plan (phase 12), read once for it.
+        let claims = sioul_core::wiring::engine::Claims::here(&load_config());
+        if crate::blocks::upkeep(&shared, &desk.loaded.tasks, &sioul_core::zone::now(), &claims) {
             show_work(&qt, &shared);
             pim::show_pim(&qt, &shared);
         }
@@ -1088,18 +1090,26 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // day the pairing wrote (`pairs`), and its legs (`anchors`), by one rule.
         let now = sioul_core::zone::now();
         // Only a move this device saw (`moves::Seen`), and again at once only after a write that succeeded (F4, F12).
-        let mut seen = sioul_core::moves::Seen::load();
-        let before = seen.clone();
-        // What closes by itself, from the first pass on only (kept, never moved): the past at the
-        // install is never set aside; a clock behind this build starts nothing (`Seen::closing_since`).
-        let closing_from = seen.closing_since(now.timestamp().as_second());
         // The pages' events alone: a copy left in an account switched off never moves a date (F15).
         // This device's own calendars, which the sharing may carry, read as its last exchange.
         let local = crate::share::local_pull();
-        let moved = sioul_core::moves::upkeep_with(&desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
-        if seen != before {
-            let _ = seen.save();
-        }
+        // Read, changed and saved under its lock: the rules' engine writes it too when it follows a move
+        // (`wiring::kept`), and a save from either never drops the other's (review of bindings-1, L5). A memory
+        // of what was seen, saved whole: without the lock it is written all the same.
+        let (closing_from, moved) = sioul_core::filelock::with_lock_or_unlocked(&sioul_core::moves::Seen::path(), || {
+            let mut seen = sioul_core::moves::Seen::load();
+            let before = seen.clone();
+            // What closes by itself, from the first pass on only (kept, never moved): the past at the
+            // install is never set aside; a clock behind this build starts nothing (`Seen::closing_since`).
+            let closing_from = seen.closing_since(now.timestamp().as_second());
+            // From phase 12 the rules' engine follows each move it sees (preset `paired-task-follows`); this
+            // module the times of repeating events, and what the engine does not do; nothing while it is off.
+            let moved = sioul_core::moves::module_upkeep(&claims, &desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
+            if seen != before {
+                let _ = seen.save();
+            }
+            (closing_from, moved)
+        });
         // What the children's holder lines ask of your agendas (several agendas, part 3): your
         // stand-ins made, following their child event or taken out, the follow-ups, each said once.
         crate::children::upkeep(&qt, &shared, &desk.loaded.events);
@@ -1114,9 +1124,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         crate::servers::availability_upkeep(&qt, &shared);
         // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
         let mut moved = moved;
-        // Its preset turned off on the Rules page: nothing set aside, closed nor given back.
-        let closing_from = closing_from.filter(|_| sioul_core::pairs::sets_aside(&load_config()));
-        let closed = closing_from.map(|from| sioul_core::pairs::closing_with(&desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
+        // Each preset turned off on the Rules page does nothing: nothing set aside nor closed (D.1), nothing
+        // given back (D.2). From phase 12 the rules' engine does it for what ends after this device first ran it
+        // (`wiring::kept::run_set_aside_preparation`); this module what the engine does not do (`pairs::module_closing`).
+        let closed = closing_from.map(|from| sioul_core::pairs::module_closing(&claims, &desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
         if !closed.is_empty()
             && let Ok(files) = closed.write()
         {
@@ -2541,12 +2552,19 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     if status == Status::Completed {
         next_turn(qt, shared, &before.loaded.tasks, uid);
     }
+    // A step done: the rules' pass at once rather than at the next minute (its bigger task closed with it,
+    // `bigger-task-closes`, phase 12), said with Undo as every rule's act (`arrivals::items_tick`).
+    if status == Status::Completed && before.loaded.tasks.iter().any(|t| t.uid == uid && t.parent().is_some()) {
+        crate::arrivals::items_tick(qt, shared);
+    }
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks"): said, with Undo.
-    // Only a step done for good: a repeating one's turn comes back open, and closes nothing.
+    // Only a step done for good: a repeating one's turn comes back open, and closes nothing. From phase 12 the rules'
+    // engine does it (preset `bigger-task-closes`, its pass a moment later), and this window only where it does not
+    // (`composed::module_closes`: before this device ran phase 12, and health's errands).
     let for_good = step_was.as_ref().and_then(|(path, _)| crate::files::read_to_string(path).ok()).is_some_and(|text| sioul_core::composed::done_for_good(&text));
     if status == Status::Completed
         && for_good
-        && sioul_core::composed::closes_bigger(&load_config())
+        && sioul_core::composed::module_closes(&load_config(), &before.loaded.tasks, uid, sioul_core::zone::now().timestamp().as_second())
         && let Ok(closing) = sioul_core::composed::close_with(&before.loaded.tasks, uid, &sioul_core::zone::now())
         && !closing.is_empty()
         && let Ok(mut files) = closing.write()
@@ -2558,7 +2576,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
         }
         // Done, their blocks not begun go, as any task's (`blocks`).
         for done in std::iter::once(uid).chain(wholes.iter().map(|t| t.uid.as_str())) {
-            crate::blocks::closed(qt, shared, done, Timestamp::now().as_second());
+            crate::blocks::closed(qt, shared, done, Timestamp::now().as_second(), true);
         }
         let line = say("composed-done-too", &[("whole", whole)]);
         crate::agents::say(qt, shared, sioul_core::agentwrites::Said { at: 0, line: line.clone(), files });
@@ -2578,7 +2596,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     // Done or dropped (a repeating one's turn done): its blocks not begun go, one under way ends now (`blocks`).
     if matches!(status, Status::Completed | Status::Cancelled) {
         for done in &giving_up {
-            crate::blocks::closed(qt, shared, done, Timestamp::now().as_second());
+            crate::blocks::closed(qt, shared, done, Timestamp::now().as_second(), status == Status::Completed);
         }
     }
     // Given up (« Abandonner », TODO 15j): said, with Undo, which opens each again as it was

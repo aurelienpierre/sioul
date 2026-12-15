@@ -334,6 +334,8 @@ sioul-core/src/supplies.rs	change	1	write_whole(&file, &written)
 sioul-core/src/supplies.rs	edit_list	1	write_whole(file, &written)
 sioul-core/src/supplies.rs	write_whole	1	crate::files::write_whole(file, &temporary, text)
 sioul-core/src/supplies.rs	record	1	write_whole(&file, &doc.to_string())
+# sioul-core/src/supplies.rs: whether every other device runs a phase of the rules, as the sharing's job found it (state, this device's own; supplies' gate and phase 12's): no item.
+sioul-core/src/supplies.rs	say_engine_only_in	1	crate::files::write(path, format!("{word}\n"))
 
 # sioul-core/src/own_time.rs: your own time around meetings with others (data), by their UID: no calendar's item.
 sioul-core/src/own_time.rs	set_locked	1	crate::filelock::replace(path, bytes.as_bytes())

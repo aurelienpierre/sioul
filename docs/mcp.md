@@ -179,6 +179,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `leg_of` | read only | Made by add_event with `anchor`. |
 | `recurring` | read only | Computed. |
 | `created` | read only | Stamped by Sioul. |
+| `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. |
 
 #### A contact's fields
 

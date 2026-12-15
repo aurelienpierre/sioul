@@ -182,8 +182,10 @@ Panel {
     readonly property var timer: typeof panel.sioul.focusSession === "string" && panel.sioul.focusSession !== "" ? JSON.parse(panel.sioul.focusSession) : null
     // This task's timer runs (another task's leaves Start as it is).
     readonly property bool timerHere: panel.timer !== null && panel.uid !== "" && panel.timer.task === panel.uid
-    // Now, moved on each half minute while this task's timer runs.
+    // Now, moved on each half minute while this task's timer runs, and at once when the timer
+    // changes (a stale now counted a minute short).
     property real timerNow: Date.now() / 1000
+    onTimerChanged: panel.timerNow = Date.now() / 1000
     // Its minutes so far, pauses left out.
     readonly property int timerMinutes: panel.timerHere ? Math.floor(Math.max(0, (panel.timer.paused_at ? panel.timer.paused_at : panel.timerNow) - panel.timer.start - (panel.timer.paused || 0)) / 60) : 0
     // Its time, as the Start button says it: « En cours · 12 min », « En pause · 12 min ».

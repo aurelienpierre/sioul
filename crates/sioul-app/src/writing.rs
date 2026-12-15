@@ -205,7 +205,7 @@ fn paper_of(h: &Header) -> (String, (f32, f32)) {
 }
 
 /// A file about to be attached to a letter (`source`), or one beside it
-/// already (`url` "attached:<name>", beside the letter `id`), looked at
+/// already (`url` `"attached:<name>"`, beside the letter `id`), looked at
 /// with its pages `pages` kept: `{name, kind ("pdf", "picture", "tiff",
 /// "unknown"), pages_in_file, sizes, kept, differ, annotations, paper,
 /// other (the paper the letter could take instead, when every page that
