@@ -220,6 +220,8 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         let moment_config = config.clone();
         engine.moment = Box::new(move |notice: &Notice| moment(&moment_config, notice));
         engine.reread = Box::new(with_texts);
+        // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
+        engine.local_pull = crate::share::local_pull();
         let uids: BTreeSet<String> = crate::work::loaded_known(&shared).map(|l| l.tasks.iter().map(|t| t.uid.clone()).collect()).unwrap_or_default();
         engine.known = Box::new(move |uid: &str| uids.contains(uid));
         let out = engine.on_items_here(tr());
@@ -284,6 +286,8 @@ fn engine_here(config: &sioul_core::config::Config) -> Option<Engine<'static>> {
     let config = config.clone();
     engine.moment = Box::new(move |notice: &Notice| moment(&config, notice));
     engine.reread = Box::new(with_texts);
+    // This device's own lists and calendars read as the sharing last exchanged them (review of bindings-1, M3).
+    engine.local_pull = crate::share::local_pull();
     Some(engine)
 }
 
@@ -352,6 +356,15 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
         crate::pim::nudge(shared, account);
     }
     lines.splice(0..0, done.iter().map(|d| d.line.clone()));
+    // Undo takes back all but what has no Undo of its own (`declare::NO_UNDO`: what followed an appointment
+    // moved) and a time block an older device would free again (`share::following_undo_offered`). With none
+    // left, the lines are said alone.
+    let done: Vec<engine::Done> = done.into_iter().filter(|d| !sioul_core::wiring::declare::NO_UNDO.contains(&d.act.act.as_str()) && crate::share::following_undo_offered(&d.act.act)).collect();
+    if done.is_empty() {
+        crate::backend::tell(qt, shared, lines.join(" "));
+        crate::work::show_work(qt, shared);
+        return;
+    }
     let place = Place::here(device);
     crate::mail::offer_back(qt, shared, lines.join(" "), move |qt, shared| {
         let places = load_config().places();

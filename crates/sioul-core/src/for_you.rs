@@ -98,7 +98,7 @@ impl Default for ForYou {
 }
 
 impl ForYou {
-    /// Its key among the day's kept blocks: "for-you:<id>".
+    /// Its key among the day's kept blocks: `for-you:<id>`.
     pub fn key(&self) -> String {
         format!("{KEY_PREFIX}{}", self.id)
     }

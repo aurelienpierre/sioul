@@ -1,0 +1,30 @@
+# « Not today » on the laundry: the washing it waits for becomes optional
+# for today: still offered, never laid, nothing said about it. The laundry's
+# own turn moves to its next date.
+# Today the washing goes aside with the laundry (one stream).
+scenario: Not today on the laundry: the washing is optional for today, still offered and never laid
+bug: 15m
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 08:30 not today hang
+    hang: not offered
+    wash: offered
+    wash: not laid today
+next day 08:00
+    hang: due 2026-03-03

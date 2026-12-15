@@ -1,0 +1,29 @@
+# The basil repotted every month, and fed a week after: the week counts
+# from the day the turn was done, and its reminder comes then.
+# Today the delay never starts: both need a date done, which a turn does
+# not leave (the turn comes back open instead).
+scenario: A wait with a delay after a turn: the delay counts from the turn done, and its reminder comes
+bug: 15m
+start: 2026-03-02 08:00
+
+task repot: Repot the basil
+    repeat: monthly
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 30 min
+
+task feed: Feed the basil
+    repeat: monthly
+    start: 2026-03-02
+    due: 2026-03-09
+    length: 5 min
+    waits for: repot, 7 days after
+
+2026-03-02 10:00 done repot
+    repot: starts 2026-04-02
+    feed: waiting until 2026-03-09
+    feed: not reminded
+    feed: reminded on 2026-03-09
+2026-03-09 10:30
+    feed: free
+    feed: reminded

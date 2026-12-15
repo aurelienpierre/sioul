@@ -473,11 +473,17 @@ pub fn version(root: &Path, part: &str, file: &str, stamp: &str) -> Option<Kept>
 pub fn prune(root: &Path, now_ms: i64, cap: u64, here: &dyn Fn(&str, &str) -> bool) {
     let mut copies: Vec<(i64, PathBuf, u64)> = Vec::new();
     let mut set_aside: Vec<(i64, PathBuf, u64)> = Vec::new();
+    // Each step said in the log once it lasts, with how far it is (`sioul_core::stages`).
+    let mut _stage = sioul_core::stages::enter("history: files listed");
     for entry in crate::files::read_dir(root).into_iter().flatten().filter_map(Result::ok).filter(|e| e.file_type().is_ok_and(|t| t.present_dir())) {
         let part = entry.file_name().to_string_lossy().to_string();
         let mut listed = Vec::new();
+        _stage = sioul_core::stages::enter("history: files listed");
         walk(&entry.path(), &entry.path(), &mut listed);
-        for (file, _) in listed {
+        _stage = sioul_core::stages::enter("history: each file's versions pruned");
+        let all = listed.len() as u64;
+        for (done, (file, _)) in listed.into_iter().enumerate() {
+            _stage.progress(done as u64, all);
             let Some(dir) = below(root, &part, &file) else { continue };
             crate::share::clean_leftovers(&dir);
             // Your versions of your calendars' and contacts' items are kept as
@@ -495,6 +501,7 @@ pub fn prune(root: &Path, now_ms: i64, cap: u64, here: &dyn Fn(&str, &str) -> bo
             copies.extend(versions_in(&dir).into_iter().filter(|v| v.sealed.is_none()).map(|v| (v.at, dir.join(&v.stamp), v.size)));
         }
     }
+    _stage = sioul_core::stages::enter("history: the oldest copies past the cap taken out");
     for (mut copies, cap) in [(copies, cap), (set_aside, ACCOUNTS_CAP)] {
         let mut total: u64 = copies.iter().map(|(_, _, size)| size).sum();
         copies.sort_by_key(|(at, _, _)| *at);

@@ -74,6 +74,17 @@ pub struct Item {
     /// A task Sioul made for a health errand, by its own mark
     /// (`health::ERRAND`); never by a category or a title.
     pub errand: bool,
+    /// A task with steps: when the latest of its steps done was done (Unix
+    /// seconds), none while none of them is done (all open or set aside), or
+    /// while one was set aside after it (its file's stamp).
+    /// What "its last step done" is stamped with, the same on every device;
+    /// outside its digest, so that reading it changes nothing ("changes").
+    pub steps_done_at: Option<i64>,
+    /// A task or an event: when its file says it last changed (LAST-MODIFIED,
+    /// else DTSTAMP), Unix seconds, 0 unsaid; outside its digest. What a task
+    /// set aside and an appointment moved are stamped and named with
+    /// (`change_stamp`), the same on every device.
+    pub modified: i64,
     /// Every field its declaration names, by the field's id, as words: what
     /// a condition reads (`holds`). A flag is `["yes"]` when it holds, absent otherwise.
     pub fields: BTreeMap<&'static str, Vec<String>>,
@@ -171,6 +182,7 @@ pub fn of_task(task: &Task) -> Item {
         due: task.due.get(..10).and_then(|d| d.parse().ok()),
         cancelled: task.status == Status::Cancelled,
         errand: !task.errand.is_empty(),
+        modified: task.modified,
         fields,
         memo,
         ..Item::default()
@@ -208,6 +220,7 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
         end: event.end,
         recurring: event.recurring,
         cancelled: event.cancelled,
+        modified: event.modified,
         fields,
         memo,
         ..Item::default()
@@ -300,7 +313,9 @@ pub fn errand_event(event: &EventRef, errands: &BTreeSet<String>) -> bool {
 
 /// Tasks as rules read them, with their steps counted among `tasks`.
 pub fn steps_counted(tasks: &[Task]) -> Vec<Item> {
-    let mut steps: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    // Each bigger task's steps: how many, how many open, when the latest done was done, when the latest set
+    // aside was set aside (its file's stamp).
+    let mut steps: BTreeMap<&str, (usize, usize, Option<i64>, Option<i64>)> = BTreeMap::new();
     for t in tasks {
         for parent in t.relations.iter().filter(|r| r.kind.eq_ignore_ascii_case("PARENT")) {
             let entry = steps.entry(parent.uid.as_str()).or_default();
@@ -308,15 +323,24 @@ pub fn steps_counted(tasks: &[Task]) -> Vec<Item> {
             if matches!(t.status, Status::NeedsAction | Status::InProcess) {
                 entry.1 += 1;
             }
+            // Done: its completion, else its file's stamp (a program that writes no COMPLETED).
+            if t.status == Status::Completed {
+                entry.2 = entry.2.max(Some(t.completed.filter(|at| *at > 0).unwrap_or(t.modified)));
+            }
+            if t.status == Status::Cancelled {
+                entry.3 = entry.3.max(Some(t.modified));
+            }
         }
     }
     tasks
         .iter()
         .map(|t| {
             let mut item = of_task(t);
-            if let Some((all, open)) = steps.get(t.uid.as_str()) {
+            if let Some((all, open, done_at, aside_at)) = steps.get(t.uid.as_str()) {
                 item.memo.insert("steps", all.to_string());
                 item.memo.insert("steps-open", open.to_string());
+                // The last step closed was set aside, after the last one done: no last step done (L2).
+                item.steps_done_at = done_at.filter(|done| aside_at.is_none_or(|aside| *done >= aside));
             }
             item
         })
@@ -481,6 +505,16 @@ impl Happening {
     }
 }
 
+/// When an object changed, as every device reads it: its file's own stamp
+/// of its last change (LAST-MODIFIED, else DTSTAMP), when it says one no
+/// later than `now` and within the week the engine reads (`engine::NEWEST`);
+/// else `now`, this device's pass. What a move and a task set aside are
+/// stamped and named with (review of bindings-1, H2 and L3), so that two
+/// devices name one change alike and the next change is another.
+pub fn change_stamp(modified: i64, now: i64) -> i64 {
+    if modified > 0 && modified <= now && now - modified <= crate::wiring::engine::NEWEST { modified } else { now }
+}
+
 /// How long before an appointment "it starts soon": a quarter of an hour.
 pub const SOON: i64 = 15 * 60;
 
@@ -492,6 +526,12 @@ pub const BIRTHDAY_DAYS: i64 = 7;
 /// the next one acts again and two devices that both see one act once.
 pub fn moment_object(address: &str, event: &str, key: &str) -> String {
     if event == "moves" { format!("{address}#moved-{key}") } else { format!("{address}#{event}-{key}") }
+}
+
+/// The moment a moment's own act names (`dispatch::once_object`: the part
+/// after its last `#` ends in `-at-<at>`); none for any other object.
+pub fn at_of(object: &str) -> Option<i64> {
+    object.rsplit_once('#').and_then(|(_, tail)| tail.rsplit_once("-at-")).and_then(|(_, at)| at.parse().ok())
 }
 
 /// The thing an object names: a moment's object.
@@ -545,12 +585,21 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     {
         out.push(Happening::of("is-put-off", moment.now, moment_object(&item.address, "is-put-off", &now.to_string())));
     }
+    // Set aside: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if item.cancelled && memo_of(before, "status").is_some_and(|s| s != "Cancelled") {
-        out.push(Happening::of("is-set-aside", moment.now, moment_object(&item.address, "is-set-aside", &item.digest())));
+        out.push(Happening::of("is-set-aside", change_stamp(item.modified, moment.now), moment_object(&item.address, "is-set-aside", &item.digest())));
     }
+    // Its last step done: a state, read from what the task is now on every device, whatever this device saw
+    // before (review of bindings-1, M1): the task open, its steps all closed, the last of them closed a step
+    // done (`steps_done_at`: steps all set aside, or a step set aside after the last one done, are no last step
+    // done, as its words say: L2). Stamped with when the latest of them was done, the same on every device.
     let open_steps = |m: Option<&str>| m.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
-    if item.memo.get("steps").is_some_and(|n| n != "0") && open_steps(item.memo.get("steps-open").map(String::as_str)) == 0 && open_steps(memo_of(before, "steps-open")) > 0 {
-        out.push(Happening::of("last-step-done", moment.now, moment_object(&item.address, "last-step-done", &item.digest())));
+    if let Some(at) = item.steps_done_at.filter(|at| *at > 0)
+        && item.open
+        && item.memo.get("steps").is_some_and(|n| n != "0")
+        && open_steps(item.memo.get("steps-open").map(String::as_str)) == 0
+    {
+        out.push(Happening::of("last-step-done", at, moment_object(&item.address, "last-step-done", &item.digest())));
     }
     out
 }
@@ -562,8 +611,9 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     let mut out = lifecycle(item, before, moment);
     let once = !item.recurring && !item.cancelled && item.start > 0;
     let was = memo_of(before, "start").and_then(|s| s.parse::<i64>().ok());
+    // Moved: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if was.is_some_and(|was| once && was != item.start) {
-        out.push(Happening::of("moves", moment.now, moment_object(&item.address, "moves", &item.start.to_string())));
+        out.push(Happening::of("moves", change_stamp(item.modified, moment.now), moment_object(&item.address, "moves", &item.start.to_string())));
     }
     if once && item.end > 0 && item.end <= moment.now {
         out.push(Happening::of("is-over", item.end, item.address.clone()));
