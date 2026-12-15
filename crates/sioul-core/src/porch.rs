@@ -22,7 +22,7 @@ use crate::trust::{self, Proof, Trust};
 use std::path::{Path, PathBuf};
 
 /// Where a message waits.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Lane {
     /// A one-time code, a password, a reset, a link you asked for: shown at
     /// once, the one exception to the windows (with a warning when its sender is not verified).
@@ -57,7 +57,7 @@ pub enum Lane {
 }
 
 /// Why a message is where it is.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub enum Reason {
     /// A shielded address's message read as hostile: insults, harassment, threats.
     Hostile,
@@ -104,6 +104,72 @@ pub enum Reason {
     KnownPerson,
     /// It came through an account you ranked below the others.
     LowPriority,
+}
+
+/// A reason as the triages kept for the next start write it (`Reason`'s
+/// own shape), read back: the spam verdict's source as a name of its own
+/// (`Reason` holds it as one of the names Sioul reads, `&'static str`, which
+/// a reading cannot borrow for good).
+#[derive(serde::Deserialize)]
+enum ReasonKept {
+    Hostile,
+    Public(crate::shield::Topic),
+    Trust(Proof),
+    Forged,
+    Spam { source: String, score: Option<f32> },
+    LearnedSpam { p: f32 },
+    Unsure { p: f32 },
+    LearnedHam { p: f32 },
+    MovedToJunk,
+    Blocked,
+    Impersonation { brand: String, domain: String },
+    ExpiresSoon(CodeKind),
+    UnverifiedCode(CodeKind),
+    FromYourself,
+    OwnAddress,
+    Project { project_id: String, matched: Vec<RouteMatch> },
+    Newsletter,
+    Automatic,
+    FirstMessage,
+    NotAuthenticated,
+    KnownPerson,
+    LowPriority,
+}
+
+impl From<ReasonKept> for Reason {
+    fn from(kept: ReasonKept) -> Reason {
+        match kept {
+            ReasonKept::Hostile => Reason::Hostile,
+            ReasonKept::Public(topic) => Reason::Public(topic),
+            ReasonKept::Trust(proof) => Reason::Trust(proof),
+            ReasonKept::Forged => Reason::Forged,
+            // The names `trust::read_spam_verdict` gives; another reads as SpamAssassin's, the usual one.
+            ReasonKept::Spam { source, score } => Reason::Spam { source: if source == "rspamd" { "rspamd" } else { "SpamAssassin" }, score },
+            ReasonKept::LearnedSpam { p } => Reason::LearnedSpam { p },
+            ReasonKept::Unsure { p } => Reason::Unsure { p },
+            ReasonKept::LearnedHam { p } => Reason::LearnedHam { p },
+            ReasonKept::MovedToJunk => Reason::MovedToJunk,
+            ReasonKept::Blocked => Reason::Blocked,
+            ReasonKept::Impersonation { brand, domain } => Reason::Impersonation { brand, domain },
+            ReasonKept::ExpiresSoon(kind) => Reason::ExpiresSoon(kind),
+            ReasonKept::UnverifiedCode(kind) => Reason::UnverifiedCode(kind),
+            ReasonKept::FromYourself => Reason::FromYourself,
+            ReasonKept::OwnAddress => Reason::OwnAddress,
+            ReasonKept::Project { project_id, matched } => Reason::Project { project_id, matched },
+            ReasonKept::Newsletter => Reason::Newsletter,
+            ReasonKept::Automatic => Reason::Automatic,
+            ReasonKept::FirstMessage => Reason::FirstMessage,
+            ReasonKept::NotAuthenticated => Reason::NotAuthenticated,
+            ReasonKept::KnownPerson => Reason::KnownPerson,
+            ReasonKept::LowPriority => Reason::LowPriority,
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Reason {
+    fn deserialize<D: serde::Deserializer<'de>>(reading: D) -> Result<Reason, D::Error> {
+        <ReasonKept as serde::Deserialize>::deserialize(reading).map(Reason::from)
+    }
 }
 
 impl Reason {
@@ -1901,7 +1967,7 @@ thread_local! {
 }
 
 /// What a message's triage found, but the message itself (`Triaged` less its card).
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Verdict {
     lane: Lane,
     trust: Trust,
@@ -1934,6 +2000,68 @@ struct Verdict {
 /// November 2026 each making kept the triages of the messages it met alone,
 /// and each look triaged again what the other making had taken out.
 static TRIAGED: std::sync::Mutex<Option<(u64, std::collections::HashMap<FileKey, Verdict>)>> = std::sync::Mutex::new(None);
+
+/// The triages kept (`TRIAGED`) as a copy for the next start (`triages_copy`,
+/// `restore_triages`): the build that made them, which reads them back alone
+/// (another may triage otherwise), the seal they were made under, and each
+/// message's verdict by its file (its times as text, which JSON numbers do not hold).
+#[derive(serde::Serialize, serde::Deserialize)]
+struct TriagesKept {
+    version: u32,
+    build: String,
+    seal: u64,
+    verdicts: Vec<((String, u64, String, u64, String), Verdict)>,
+}
+
+/// The shape of `TriagesKept`: another, and a copy is not read.
+const TRIAGES_KEPT_VERSION: u32 = 1;
+
+fn key_kept(key: &FileKey) -> Option<(String, u64, String, u64, String)> {
+    Some((key.0.to_str()?.to_string(), key.1, key.2.to_string(), key.3, key.4.to_string()))
+}
+
+fn key_back((path, size, time, inode, changed): (String, u64, String, u64, String)) -> Option<FileKey> {
+    Some((PathBuf::from(path), size, time.parse().ok()?, inode, changed.parse().ok()?))
+}
+
+/// The triages kept now (`TRIAGED`), as a copy for the next start
+/// (`restore_triages`): the Porch's first making after a start triaged every
+/// inbox message again, some seconds on a phone (16 December 2026: 2.8 and
+/// 5.4 s). None when none is kept.
+pub fn triages_copy() -> Option<Vec<u8>> {
+    let copy = {
+        let kept = TRIAGED.lock().ok()?;
+        let (seal, all) = kept.as_ref()?;
+        TriagesKept { version: TRIAGES_KEPT_VERSION, build: crate::build::DESCRIBED.to_string(), seal: *seal, verdicts: all.iter().filter_map(|(key, verdict)| Some((key_kept(key)?, verdict.clone()))).collect() }
+    };
+    serde_json::to_vec(&copy).ok()
+}
+
+/// The triages a copy holds (`triages_copy`), taken as this run's when none
+/// is kept yet and the copy is this build's: the first making then triages
+/// only the messages whose file, own inputs or seal changed since, as any
+/// later making does. Whether it was taken.
+pub fn restore_triages(bytes: &[u8]) -> bool {
+    let Ok(copy) = serde_json::from_slice::<TriagesKept>(bytes) else { return false };
+    if copy.version != TRIAGES_KEPT_VERSION || copy.build != crate::build::DESCRIBED {
+        return false;
+    }
+    let Ok(mut kept) = TRIAGED.lock() else { return false };
+    if kept.is_some() {
+        return false;
+    }
+    let all = copy
+        .verdicts
+        .into_iter()
+        .filter_map(|(key, mut verdict)| {
+            // Met by no making of this run yet: the first keeps those it meets.
+            verdict.met = 0;
+            Some((key_back(key)?, verdict))
+        })
+        .collect();
+    *kept = Some((copy.seal, all));
+    true
+}
 
 /// Messages' triages kept at most (`TRIAGED`): past them, the memory starts
 /// again. Each making keeps those the last makings met (`gather`): a file
@@ -2084,7 +2212,7 @@ fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64)
 /// own inputs and the seal stay (`TRIAGED`), else made now. As `maildir::read_messages_where`
 /// then `triage` would give them, the card's account set first. `making`:
 /// this making's number (`cards_making`), said of each card and triage it meets.
-fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::card::ImapOrigin>) -> bool, take: impl Fn(&Card) -> bool, ctx: &Context, seal: u64, making: u64) -> Vec<Triaged> {
+fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::card::ImapOrigin>) -> bool, take: impl Fn(&Card) -> bool, ctx: &Context, seal: u64, making: u64, times: &std::cell::Cell<GatherTimes>) -> Vec<Triaged> {
     let stamp_id = trust::own_stamp_id();
     let maildir = [dir.join("new"), dir.join("cur")];
     let folders: Vec<PathBuf> = if maildir.iter().any(|d| d.present_dir()) { maildir.into_iter().filter(|d| d.present_dir()).collect() } else { vec![dir.to_path_buf()] };
@@ -2097,7 +2225,17 @@ fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::
                 continue;
             }
             let key = file_key(&path, &meta);
-            let Some(mut card) = kept_card(&path, &key, &stamp_id, making) else { continue };
+            let reading = std::time::Instant::now();
+            let kept_before = CARDS.lock().ok().is_some_and(|kept| kept.as_ref().is_some_and(|k| k.stamp_id == stamp_id && k.cards.contains_key(&key)));
+            let card = kept_card(&path, &key, &stamp_id, making);
+            let mut counted = times.get();
+            counted.messages += 1;
+            if !kept_before {
+                counted.cards_read += 1;
+                counted.read += reading.elapsed();
+            }
+            times.set(counted);
+            let Some(mut card) = card else { continue };
             card.account = account.cloned();
             if !take(&card) {
                 continue;
@@ -2112,7 +2250,12 @@ fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::
                 out.push(Triaged { card, lane: v.lane, trust: v.trust, code: None, reasons: v.reasons, priority: v.priority, checks: v.checks, assessment: v.assessment });
                 continue;
             }
+            let triaging = std::time::Instant::now();
             let triaged = triage(card, ctx);
+            let mut counted = times.get();
+            counted.triaged += 1;
+            counted.triage += triaging.elapsed();
+            times.set(counted);
             // Kept only when what decided it was what its stamp says: your
             // words on spam are read again every two seconds at most
             // (`spam::labels::kept`), and a log come between the stamp and
@@ -2141,8 +2284,28 @@ fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::
 /// Messages already done are skipped by their file name, without being read.
 /// Mail from senders you blocked is left out: never shown, never counted.
 pub fn gather(sources: &[Source], projects: Option<&ProjectStore>, known: &SenderList, senders: &Senders, state: &PorchState, now: i64) -> Vec<Triaged> {
+    gather_timed(sources, projects, known, senders, state, now).0
+}
+
+/// What one making of the Porch met, read and decided (`gather_timed`):
+/// counts and times only, for the window's timing line.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct GatherTimes {
+    /// The inbox messages met.
+    pub messages: usize,
+    /// Their cards read and parsed now (not kept from an earlier making, `CARDS`), and in what time.
+    pub cards_read: usize,
+    pub read: std::time::Duration,
+    /// Their triages made now (not kept, `TRIAGED`), and in what time.
+    pub triaged: usize,
+    pub triage: std::time::Duration,
+}
+
+/// `gather`, with what it met, read and decided (`GatherTimes`).
+pub fn gather_timed(sources: &[Source], projects: Option<&ProjectStore>, known: &SenderList, senders: &Senders, state: &PorchState, now: i64) -> (Vec<Triaged>, GatherTimes) {
     #[cfg(test)]
     crate::config::stand_ins_only();
+    let times = std::cell::Cell::new(GatherTimes::default());
     let own = own_domains(sources);
     let own_addresses = own_addresses(sources);
     let own_domains = own.as_slice();
@@ -2163,7 +2326,7 @@ pub fn gather(sources: &[Source], projects: Option<&ProjectStore>, known: &Sende
             let fresh = account.is_some_and(|a| !state.done.contains_key(a));
             let since = now - i64::from(crate::config::DEFAULT_SYNC_DAYS) * 86_400;
             let take = |card: &Card| (!fresh || card.date.is_none_or(|d| d >= since)) && senders.who_of(card) != crate::reach::Who::Blocked;
-            triaged_in(&src.folder, src.account.as_ref(), |origin| !state.is_done(account, origin), take, &ctx, seal, making)
+            triaged_in(&src.folder, src.account.as_ref(), |origin| !state.is_done(account, origin), take, &ctx, seal, making, &times)
                 .into_iter()
                 .chain(flagged_since(src, &ctx, state, senders, now))
                 .chain(account.filter(|_| !moved.is_empty()).map_or_else(Vec::new, |a| moved_items(src, &ctx, &crate::folders::saved(a), &moved, &said)))
@@ -2186,7 +2349,7 @@ pub fn gather(sources: &[Source], projects: Option<&ProjectStore>, known: &Sende
     replies_are_not_borrowed(&mut items, || sent_ids(sources));
     follow_conversations(&mut items);
     items.sort_by_key(|t| t.card.date.unwrap_or(0));
-    items
+    (items, times.get())
 }
 
 /// How long a message your filter flagged waits in the review queue after
@@ -2661,6 +2824,41 @@ pub fn summarise(items: &[Triaged]) -> Summary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The triages kept for the next start read back as they were written:
+    /// each reason, the spam verdict's source among them, its lane, trust and
+    /// checks; each message's file by its key, its times as text; a copy of
+    /// another build, another shape, or none, is not taken.
+    #[test]
+    fn the_triages_kept_read_back_as_written() {
+        let reasons = vec![
+            Reason::Trust(Proof::DmarcFailList { by: "lists.example.org".into(), sealed: true }),
+            Reason::Spam { source: "rspamd", score: Some(7.5) },
+            Reason::Spam { source: "SpamAssassin", score: None },
+            Reason::Impersonation { brand: "Banque Exemple".into(), domain: "example.net".into() },
+            Reason::ExpiresSoon(CodeKind::SignInLink),
+            Reason::Public(crate::shield::Topic::Work),
+            Reason::Project { project_id: "garden".into(), matched: vec![RouteMatch { field: crate::projects::RouteField::Subject, value: "seeds".into() }] },
+            Reason::LearnedHam { p: 0.25 },
+            Reason::LowPriority,
+        ];
+        let verdict = Verdict { lane: Lane::Project("garden".into()), trust: Trust::Verified, reasons: reasons.clone(), priority: Priority::Below, checks: Some(trust::AuthResults { authserv_id: "mx.example.org".into(), dkim: Some(trust::Outcome::Pass), ..Default::default() }), assessment: None, own: 42, met: 3 };
+        let key: FileKey = (PathBuf::from("/stand-in/mail/a/cur/1797000000.M1P1.here:2,S"), 1234, 1_797_000_000_123_456_789, 77, -5);
+        let copy = TriagesKept { version: TRIAGES_KEPT_VERSION, build: crate::build::DESCRIBED.to_string(), seal: 9, verdicts: vec![(key_kept(&key).unwrap(), verdict)] };
+        let text = serde_json::to_vec(&copy).unwrap();
+        let back: TriagesKept = serde_json::from_slice(&text).unwrap();
+        let ((kept_key, kept), seal) = (back.verdicts.into_iter().next().unwrap(), back.seal);
+        assert_eq!(key_back(kept_key), Some(key), "the file's key, its times whole");
+        assert_eq!((seal, kept.lane, kept.trust, kept.priority, kept.own), (9, Lane::Project("garden".into()), Trust::Verified, Priority::Below, 42));
+        assert_eq!(kept.reasons, reasons, "every reason as it was, the spam's source too");
+        assert_eq!(kept.checks.map(|c| (c.authserv_id, c.dkim)), Some(("mx.example.org".to_string(), Some(trust::Outcome::Pass))));
+        // Another build's copy, or another shape: not taken (nothing kept changes).
+        let other = TriagesKept { version: TRIAGES_KEPT_VERSION, build: "0.0.0 (another)".into(), seal: 9, verdicts: Vec::new() };
+        assert!(!restore_triages(&serde_json::to_vec(&other).unwrap()));
+        let shape = TriagesKept { version: TRIAGES_KEPT_VERSION + 1, build: crate::build::DESCRIBED.to_string(), seal: 9, verdicts: Vec::new() };
+        assert!(!restore_triages(&serde_json::to_vec(&shape).unwrap()));
+        assert!(!restore_triages(b"not a copy"));
+    }
 
     fn triaged(from: &str, known: &SenderList, blocked: &SenderList) -> Triaged {
         let raw = format!("From: {from}\r\nSubject: Votre abonnement\r\nDate: Thu, 01 Oct 2026 10:00:00 +0200\r\n\r\nVotre abonnement a été renouvelé : 69,90 €.\r\n");

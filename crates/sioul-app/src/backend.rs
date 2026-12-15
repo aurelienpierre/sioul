@@ -4634,6 +4634,11 @@ pub(crate) struct Shared {
     /// object was made (`WindowShared`, `lastview::read_early`): its
     /// receiving end, taken once by `start` (`lastview::show_at_start`).
     pub(crate) last_view_early: Mutex<Option<std::sync::mpsc::Receiver<Option<crate::lastview::Shown>>>>,
+    /// The Porch's triages kept for the next start (`porchcopy`): read back
+    /// once, a making since the last write, and the write waiting `porchcopy::GATHER`.
+    pub(crate) triages_restored: AtomicBool,
+    pub(crate) triages_dirty: AtomicBool,
+    pub(crate) triages_saving: Arc<AtomicBool>,
     /// Mail reports' changes waiting `REPORTS_GATHER` to make the views once (`settled`).
     pub(crate) reports_settling: Arc<AtomicBool>,
 }
@@ -5181,8 +5186,13 @@ impl World {
 
     /// The mail waiting in the Porch; with `state` empty, all the mail kept.
     fn gather(&self, state: &PorchState) -> Vec<Triaged> {
+        self.gather_timed(state).0
+    }
+
+    /// `gather`, with what the making met, read and decided (`porch::GatherTimes`).
+    fn gather_timed(&self, state: &PorchState) -> (Vec<Triaged>, porch::GatherTimes) {
         let now = sioul_core::zone::now().timestamp().as_second();
-        porch::gather(&self.config.mail_sources(), self.store.as_ref(), &self.known, &self.senders, state, now)
+        porch::gather_timed(&self.config.mail_sources(), self.store.as_ref(), &self.known, &self.senders, state, now)
     }
 
     fn ledger(&self) -> Option<Ledger> {
@@ -5409,18 +5419,27 @@ fn for_you_now(config: &sioul_core::config::Config, now: &jiff::Zoned) -> serde_
     serde_json::json!({ "words": block.name, "open": open, "kind": if open.is_empty() { serde_json::Value::Null } else { serde_json::to_value(sioul_core::links::kind_of(&open)).unwrap_or_default() } })
 }
 
-fn compute(shared: &Shared) -> Views {
+/// One making of the views, timed by step: the world read, the Porch's
+/// messages gathered (what was read and triaged anew, `porch::GatherTimes`),
+/// the Porch made, then the budgets (`views_line`). `porch_made` hears the
+/// Porch as soon as it is made, before the budgets and the money lines,
+/// which the Porch never waits for.
+fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrigin>)) -> Views {
+    let began = std::time::Instant::now();
     if let Ok(mut made) = VIEWS_MADE.lock() {
         *made = Some(std::time::Instant::now());
     }
     // One look at the mail: the Porch, then the money lines, each message parsed once (`maildir::CardsKept`).
     let _cards = sioul_core::maildir::CardsKept::begin();
     let world = World::load();
+    let world_in = began.elapsed();
     // Each account's mail as these views begin to read it: its next report that brings nothing leaves them be.
     note_mail_seen(&world.config);
     let now = sioul_core::zone::now();
     let hidden = mail::hidden_files(shared);
-    let mut items = world.gather(&PorchState::load(&PorchState::default_path()));
+    let gathering = std::time::Instant::now();
+    let (mut items, gathered) = world.gather_timed(&PorchState::load(&PorchState::default_path()));
+    let gather_in = gathering.elapsed();
     items.retain(|t| t.card.path.as_ref().is_none_or(|p| !hidden.contains(p)));
     // Every message's notice, whatever the hour shows: what the words said of them are kept for (`notices::forget`).
     let notices: Vec<String> = items.iter().map(|t| sioul_core::notices::mail_id_of(&t.card)).collect();
@@ -5471,6 +5490,11 @@ fn compute(shared: &Shared) -> Views {
     let another = |t: &Triaged| t.card.account.as_deref().and_then(|id| world.config.account(id)).is_some_and(|account| crate::mail::read_here_only(account, &mode));
     let ours: Vec<Triaged> = items.iter().filter(|t| !another(t)).cloned().collect();
     let shown = if porch.open { PorchState::newest_shown(&ours) } else { BTreeMap::new() };
+    // On a phone, a line on other apps' notifications held and come back (docs/android.md).
+    let porch = crate::appnotes::with_line(json(&porch));
+    porch_made(&porch, &shown);
+    let porch_in = began.elapsed();
+    let budgeting = std::time::Instant::now();
     let budgets = world.config.records_root().filter(|root| sioul_core::budget::Ledger::load(root).is_ok()).map_or_else(String::new, |root| {
         // The money read once (`movements::books`, made again only when a file changed).
         let words = sioul_core::words::Words::of(&world.config);
@@ -5494,14 +5518,30 @@ fn compute(shared: &Shared) -> Views {
     });
     let statuses = shared.statuses.lock().map(|s| s.clone()).unwrap_or_default();
     let wanted = passwords_wanted(shared, &world.config);
+    eprintln!("{}", views_line(world_in, gather_in, &gathered, porch_in, budgeting.elapsed()));
     Views {
-        // On a phone, a line on other apps' notifications held and come back (docs/android.md).
-        porch: crate::appnotes::with_line(json(&porch)),
+        porch,
         budgets,
         accounts: json(&view::accounts(&world.config, tr(), &statuses, &wanted)),
         blocked: json(&world.senders.blocked.entries()),
         shown,
     }
+}
+
+/// One making of the views' timing line (`compute`): counts and times only.
+fn views_line(world: std::time::Duration, gather: std::time::Duration, gathered: &porch::GatherTimes, porch: std::time::Duration, budgets: std::time::Duration) -> String {
+    format!(
+        "sioul-perf: views: world read {} ms; {} inbox messages gathered in {} ms ({} cards read in {} ms, {} triaged in {} ms, the rest kept); the Porch sent {} ms after the making began; budgets {} ms",
+        world.as_millis(),
+        gathered.messages,
+        gather.as_millis(),
+        gathered.cards_read,
+        gathered.read.as_millis(),
+        gathered.triaged,
+        gathered.triage.as_millis(),
+        porch.as_millis(),
+        budgets.as_millis()
+    )
 }
 
 /// Computes the views on a thread and shows them, unless newer ones came first.
@@ -5532,9 +5572,30 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
         // page shows (the inbox, most often) is parsed once for both, not once
         // each (the question was whether the phone parses each message once).
         let _cards = sioul_core::maildir::CardsKept::begin();
-        mail::show_mail_here(&qt, shared);
+        // The triages the last run kept, before the first making: it triages only what changed since.
+        crate::porchcopy::restore_once(shared);
         let generation = shared.generation.fetch_add(1, Ordering::Relaxed) + 1;
-        let views = compute(shared);
+        // The Porch shown as soon as it is made, before the budgets and the Mail page's look.
+        let early = qt.clone();
+        let porch_made = move |porch: &str, shown: &BTreeMap<String, ImapOrigin>| {
+            let (porch, shown) = (porch.to_string(), shown.clone());
+            let _ = early.queue(move |mut sioul| {
+                let shared = Arc::clone(&sioul.rust().shared.0);
+                if shared.generation.load(Ordering::Relaxed) != generation || shared.shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
+                    return;
+                }
+                if let Ok(mut kept) = shared.shown.lock() {
+                    *kept = shown;
+                }
+                sioul.as_mut().set_porch(QString::from(&porch));
+                crate::perf::filled(&shared.start, crate::perf::View::Porch, false);
+                crate::lastview::fresh(&shared, crate::lastview::Part::Porch, &porch);
+            });
+        };
+        let views = compute(shared, &porch_made);
+        crate::porchcopy::made(shared);
+        // The Mail page's look, after the Porch: the cards the Porch read are kept for it (`CardsKept`).
+        mail::show_mail_here(&qt, shared);
         let _ = qt.queue(move |mut sioul| {
             let shared = Arc::clone(&sioul.rust().shared.0);
             // Only the newest: results queued while the window was frozen (a phone
@@ -9893,10 +9954,14 @@ impl qobject::Sioul {
         self.as_mut().set_away(true);
         AWAY.store(true, Ordering::SeqCst);
         crate::spawn_named("backend", crate::alarms::schedule);
-        // The views as Sioul leaves them, kept now for the next start: Android may end Sioul put away (lastview.rs).
+        // The views as Sioul leaves them, and the Porch's triages, kept now for the next start:
+        // Android may end Sioul put away (lastview.rs, porchcopy.rs).
         {
             let shared = self.shared();
-            crate::spawn_named("lastview", move || crate::lastview::write_now(&shared));
+            crate::spawn_named("lastview", move || {
+                crate::lastview::write_now(&shared);
+                crate::porchcopy::write_now(&shared);
+            });
         }
         // The events' reminders as they are, for Android's alarm clock (`eventalarms`).
         crate::spawn_named("backend", crate::eventalarms::schedule);

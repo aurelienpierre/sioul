@@ -232,6 +232,8 @@ mod texts;
 mod thingsearch;
 mod wiring;
 mod pim;
+// The Porch's triages kept for the next start: its first making triages only what changed.
+mod porchcopy;
 // Notes, papers and letters as plain files on your server (docs/database.md, "Plain files on your server").
 mod plainsync;
 mod projects;
