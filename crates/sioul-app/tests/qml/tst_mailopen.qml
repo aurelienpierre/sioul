@@ -259,6 +259,11 @@ Item {
             find(row, "act:add").clicked()
             out.add = menuActs("add:task")
             out.foot = all(find(shown, "readerFoot"), i => i.visible && /^act:/.test(i.objectName)).map(i => i.objectName)
+            // The links toolbar at the card's bottom (the light cards): Add…, Link to…, and Delete as Trash.
+            out.toolbar = [["thingAdd", "act:add"], ["thingLink", "act:link"], ["thingDelete", "act:trash"]].filter(p => {
+                const button = find(shown, p[0])
+                return button !== null && button.visible
+            }).map(p => p[1])
             return out
         }
 
@@ -270,7 +275,7 @@ Item {
         // Each act in one place: ⋮ acts on the message, Add… makes something new, nothing
         // named twice across the row, ⋮, Add… and the foot; every entry named by its act.
         function checkOnce(acts, said) {
-            const every = acts.row.concat(acts.more, acts.add, acts.foot)
+            const every = acts.row.concat(acts.more, acts.add, acts.foot, acts.toolbar || [])
             for (const name of every)
                 verify(/^(act|add):/.test(name), said + ": an entry not named by its act: '" + name + "'")
             for (const name of acts.more)
@@ -432,7 +437,9 @@ Item {
             verify(find(shown, "readerActions").visible)
             verify(!find(shown, "readerFoot").visible, "nothing to settle: no foot")
             verify(!find(shown, "readerLinkLine").visible, "no line of words under it")
-            compare(CardCheck.problems(shown, { body: find(shown, "readerBody") }), [], "the message down to the card's bottom")
+            const toolbar = find(shown, "thingActions")
+            verify(toolbar.visible, "the links toolbar at its bottom")
+            compare(CardCheck.problems(shown, { body: find(shown, "readerBody"), slack: 40 + toolbar.height }), [], "the message down to the toolbar")
             // Spam to settle: the foot, without Close.
             shown.item = { spam: "probably", review: true, server: false }
             wait(10)
@@ -456,8 +463,8 @@ Item {
             const shown = createTemporaryObject(readerComponent, root)
             shown.key = "/stand-in/mail/alice/cur/2"
             tryCompare(shown, "opening", false)
-            const link = find(shown, "act:link")
-            verify(link !== null, "the reader's Link to…")
+            const link = find(shown, "thingLink")
+            verify(link !== null && link.visible, "the reader's Link to…, on the links toolbar")
             tryVerify(() => link.enabled, 5000, "enabled once the message has its address")
             fakeWindow.linked = []
             link.clicked()
@@ -521,7 +528,7 @@ Item {
                 const acts = readerActs(shown)
                 const every = checkOnce(acts, data.tag)
                 if (data.touch)
-                    verify(acts.more.indexOf("act:add") >= 0 && acts.row.length < 9, "a phone folds part of the row into ⋮: " + JSON.stringify(acts))
+                    verify(acts.toolbar.indexOf("act:add") >= 0 && acts.row.length < 9, "a phone: Add… on the toolbar, part of the row folded into ⋮: " + JSON.stringify(acts))
                 for (const was of readerBefore)
                     verify(every.indexOf(was[1]) >= 0, data.tag + ": " + was[0] + " is still there, as " + was[1])
                 // None of what Add… makes waits in ⋮ any more.

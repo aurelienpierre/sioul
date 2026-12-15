@@ -276,10 +276,14 @@ Item {
         visible: page.openId !== ""
         anchors.fill: parent
         anchors.margins: page.theme.gap
+        // The links toolbar under it, fixed (the light cards).
+        anchors.bottomMargin: page.theme.gap + (budgetToolbar.visible ? budgetToolbar.height : 0)
         contentWidth: availableWidth
 
         // Made with the first budget opened, then kept.
         Loader {
+            id: detailLoader
+
             width: opened.availableWidth
             active: page.detailMade
 
@@ -293,6 +297,23 @@ Item {
                 }
             }
         }
+    }
+
+    // The links toolbar, fixed at the bottom of a budget open (the light cards, 15 December
+    // 2026): Add, Link to…, Links; a budget is removed from its form (Edit), so Delete is
+    // greyed here, with why.
+    ThingActions {
+        id: budgetToolbar
+
+        visible: page.openId !== ""
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        sioul: page.sioul
+        theme: page.theme
+        window: page.window
+        source: page.openId !== "" ? { uri: "sioul:budget/" + encodeURIComponent(page.openId), kind: "budget", key: page.openId, title: detailLoader.item && detailLoader.item.shown ? detailLoader.item.shown.card.title : "" } : null
+        deleteWhy: page.sioul.text("budget-delete-where")
     }
 
     ColumnLayout {
