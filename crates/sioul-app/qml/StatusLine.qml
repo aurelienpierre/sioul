@@ -62,6 +62,13 @@ Item {
     implicitHeight: 36
 
     // The moment's menu: from its line, or Free time's right click or long press.
+    // Whether the next time for you begins before `end` (Unix seconds): an extension of work
+    // that runs into it stops there, and its menu says so (docs/areas.md, "Time for you").
+    function forYouBefore(end) {
+        const next = line.moment.for_you_next
+        return next !== undefined && next !== null && end > 0 && next.at < end && next.at > Date.now() / 1000
+    }
+
     function openModeMenu() {
         modeMenu.active = true
         const menu = modeMenu.item as SioulMenu
@@ -356,7 +363,8 @@ Item {
             theme: line.theme
             compact: line.compact
             icon.name: "chronometer-start"
-            text: line.sioul.text("mode-work-now")
+            // During a time for you, said as what it does: over this time (docs/areas.md, "Time for you").
+            text: line.sioul.text(line.moment.reason === "for-you" ? "mode-work-now-for-you" : "mode-work-now")
             tip: line.theme.plain(line.sioul.textWith("mode-work-now-tip", "until", line.moment.work_now_until || ""))
             onChosen: line.sioul.workNow()
         }
@@ -540,18 +548,20 @@ Item {
             // rests by day; not during a meal or sleep, which come first.
             MenuItem {
                 objectName: "work-until-tonight"
-                visible: line.moment.quiet && line.moment.time !== "meals" && line.moment.time !== "sleep" && line.moment.reason !== "free-time" && line.moment.dnd !== undefined && line.moment.dnd.reach_at_night !== true && (line.moment.dnd.reach_tonight || 0) > 0
+                visible: line.moment.quiet && line.moment.time !== "meals" && line.moment.time !== "sleep" && line.moment.reason !== "free-time" && line.moment.reason !== "for-you" && line.moment.dnd !== undefined && line.moment.dnd.reach_at_night !== true && (line.moment.dnd.reach_tonight || 0) > 0
                 height: visible ? implicitHeight : 0
-                text: line.theme.plain(line.sioul.textWith("mode-work-until-tonight", "time", line.moment.dnd !== undefined ? (line.moment.dnd.reach_tonight_time || "") : ""))
+                text: line.theme.plain(line.forYouBefore(line.moment.dnd !== undefined ? (line.moment.dnd.reach_tonight || 0) : 0) ? line.sioul.textWith("mode-work-then-for-you", "time", line.moment.for_you_next.said) : line.sioul.textWith("mode-work-until-tonight", "time", line.moment.dnd !== undefined ? (line.moment.dnd.reach_tonight_time || "") : ""))
                 onTriggered: line.sioul.workUntilTonight()
             }
             Repeater {
-                model: line.moment.quiet && line.moment.time !== "meals" && line.moment.time !== "sleep" && line.moment.reason !== "free-time" && !(line.moment.reason === "done-for-the-day" && line.moment.today) ? [30, 60, 120, 240] : []
+                // Not during a time for you, which holds as a meal holds (docs/areas.md, "Time for you").
+                model: line.moment.quiet && line.moment.time !== "meals" && line.moment.time !== "sleep" && line.moment.reason !== "free-time" && line.moment.reason !== "for-you" && !(line.moment.reason === "done-for-the-day" && line.moment.today) ? [30, 60, 120, 240] : []
 
                 delegate: MenuItem {
                     required property int modelData
 
-                    text: line.sioul.text("mode-work-" + modelData)
+                    // A time for you inside it: said where it stops, and that the time for you follows.
+                    text: line.forYouBefore(Date.now() / 1000 + modelData * 60) ? line.theme.plain(line.sioul.textWith("mode-work-then-for-you", "time", line.moment.for_you_next.said)) : line.sioul.text("mode-work-" + modelData)
                     onTriggered: line.sioul.workAWhile(modelData)
                 }
             }

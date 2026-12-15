@@ -355,6 +355,17 @@
             android:name="com.aurelienpierre.sioul.SealService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- The cards' buttons that act in Sioul's own process (CardPress.java;
+             docs/android.md, "The cards' buttons"): the alarm's Stop and 10 min
+             later, "Let everything through", the time running's buttons, a
+             code's Copy. Started by the press itself, never a broadcast, which
+             would wait behind those this process holds open while Rust answers.
+             Read before the first unlock, as the ringer is. Sioul's own
+             notifications alone start it. -->
+        <service
+            android:name="com.aurelienpierre.sioul.CardPress"
+            android:exported="false"
+            android:directBootAware="true" />
         <!-- The ring itself, in the foreground while it rings (WakeRinger.java). -->
         <service
             android:name="com.aurelienpierre.sioul.WakeRinger"

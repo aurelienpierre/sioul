@@ -67,8 +67,8 @@ summary-filed = { $Countf } { $n ->
        *[other] infolettres et notifications ont été rangées
     }.
 summary-set-aside = { $Count } { $n ->
-        [one] courriel falsifié ou indésirable a été mis
-       *[other] courriels falsifiés ou indésirables ont été mis
+        [one] courriel indésirable a été mis
+       *[other] courriels indésirables ont été mis
     } de côté.
 
 ## Pourquoi un courriel est là où il est.
@@ -2356,6 +2356,9 @@ task-weather = Comment est aujourd’hui ?
 task-weather-clear = Clair
 task-weather-haze = Brume
 task-weather-fog = Brouillard
+task-plan-steady = L’ordre du jour reste celui du premier plan.
+task-plan-again = Refaire le plan
+task-plan-again-said = La journée est replanifiée à partir de maintenant.
 task-start = Commencer
 task-done = Fait
 task-not-now = Pas maintenant
@@ -2481,6 +2484,23 @@ agent-attached-time = Un agent d’IA a lié « { $title } » à « { $eve
 agent-detached = Un agent d’IA a délié « { $title } » de son rendez-vous.
 agent-meal-started = Un agent d’IA a commencé le repas « { $name } » maintenant, à votre demande, jusqu’à { $until }.
 agent-meal-ended = Un agent d’IA a terminé le repas « { $name } » à { $time }, à votre demande.
+agent-time-noted = Un agent d’IA a noté { $minutes } min pour « { $what } ».
+agent-time-changed = Un agent d’IA a changé le temps noté pour « { $what } ».
+agent-time-taken-out = Un agent d’IA a retiré { $minutes } min notées pour « { $what } ».
+agent-timer-started = Un agent d’IA a lancé le minuteur sur « { $what } ».
+agent-timer-paused = Un agent d’IA a mis en pause le minuteur sur « { $what } ».
+agent-timer-resumed = Un agent d’IA a relancé le minuteur sur « { $what } ».
+agent-timer-extended = Un agent d’IA a donné { $minutes } min de plus au minuteur sur « { $what } ».
+agent-timer-stopped = Un agent d’IA a arrêté le minuteur sur « { $what } » : { $minutes } min notées.
+agent-routine-made = Un agent d’IA a ajouté la routine « { $title } ».
+agent-routine-changed = Un agent d’IA a changé la routine « { $title } ».
+agent-routine-taken-out = Un agent d’IA a retiré la routine « { $title } ».
+agent-reminder-told = Un agent d’IA a marqué le rappel « { $title } » comme dit : il ne viendra pas.
+agent-reminder-again = Un agent d’IA a ôté la marque du rappel « { $title } » : il viendra à son heure.
+agent-tie-changed = Un agent d’IA a changé le lien entre « { $from } » et « { $to } ».
+agent-calendar-changed = Un agent d’IA a changé l’agenda « { $name } ».
+agent-calendar-made = Un agent d’IA a créé l’agenda « { $name } », sous le nom que vous avez donné.
+agent-project-made = Un agent d’IA a ajouté le projet « { $project } ».
 pair-event-not-found = Aucun événement ne correspond à « { $what } ».
 pair-event-ambiguous = Plusieurs événements correspondent à « { $what } » : { $titles }. Donnez son UID.
 pair-event-no-time = « { $event } » n’a pas de date « { $what } » : donnez l’une de ses prochaines dates (2026-11-10) ou heures (2026-11-10T11:00).
@@ -2549,6 +2569,7 @@ focus-plus-five = Cinq minutes de plus
 focus-keep-going = Continuer
 focus-stop-counts = S’arrêter ici, cela compte
 focus-stop = Arrêter
+focus-not-started = Le minuteur n’a pas démarré : { $why }
 focus-breadcrumb = La prochaine fois, commencer par…
 focus-done = Fait
 focus-keep = Garder
@@ -2626,6 +2647,10 @@ set-account-fetch = Relever toutes les
 set-account-fetch-help = 0 suit les autres adresses. Une adresse publique peut être relevée moins souvent : deux fois par jour, c’est 720.
 set-account-shield = Protégée contre le harcèlement
 set-account-shield-help = Pour une adresse publique qui peut amener des insultes : ses courriels sont lus d’abord ; les courriels hostiles sont mis de côté sans montrer leur texte, le reste est résumé par sujet.
+set-account-forged-move = Ranger les usurpations dans leur dossier dès leur arrivée
+set-account-forged-move-help = Désactivé, une usurpation reste là où elle arrive : marquée, avec son bandeau, dans la file Usurpations du Porche, et elle ne bouge que quand vous dites que c’en est une. Activé, elle va dans son dossier dès son arrivée, sur chaque appareil qui relève cette adresse et partage la partie « Filtre à indésirables », une fois que cet appareil a lu ce que vous avez dit sur les autres ; dans la fenêtre, chaque déplacement est dit avec Annuler, et ceux que le téléphone fait en arrière-plan attendent dans la file Usurpations du Porche. Les courriels qui échouent seulement à la vérification de leur domaine, les listes de diffusion et les réponses à vos propres courriels ne bougent jamais d’eux-mêmes.
+set-account-mark-phishing = Signaler à vos autres applications ce que vous dites usurpé
+set-account-mark-phishing-help = Quand vous dites qu’un courriel est une usurpation, il est aussi marqué comme hameçonnage sur le serveur ($Phishing), pour que vos autres applications de courriel le voient. Jamais pour ce que Sioul a trouvé de lui-même.
 set-account-shield-ai = Laisser l’IA le lire d’abord
 set-account-shield-ai-help = Une IA (Claude, le modèle d’Anthropic, avec votre propre clé) lit les nouveaux courriels de cette adresse pour en dire le ton et le sujet, plus finement que des listes de mots. Le texte quitte cet appareil pour Anthropic, selon ses conditions d’utilisation de son API, ses codes, ses liens de connexion et ses numéros de compte et de carte cachés, comme pour un agent.
 set-day-start = La journée commence à
@@ -2645,6 +2670,10 @@ set-planning-even = Des journées égales
 set-planning-even-help = La charge de la semaine répartie pour que chaque jour en tienne à peu près autant, plutôt que des journées pleines et d’autres vides. Cela aide avec une maladie qui limite l’énergie.
 set-planning-gain-slots = Du temps pour vous
 set-planning-gain-slots-help = Deux moments par jour, l’un après l’étape la plus lourde, l’autre le soir, gardés libres et calmes : remplissez-les comme vous voulez, ou laissez-les vides.
+set-planning-pace = Comment le plan suit les changements
+set-planning-pace-help = Adaptatif : le plan suit chaque changement tout de suite (une nouvelle tâche, un événement, une étape qui dure plus). Stable : l’ordre du jour reste celui du premier plan ; seule une étape qui doit commencer aujourd’hui pour tenir sa date passe avant, et Refaire le plan, dans Tâches ▸ Maintenant, replanifie la journée.
+set-planning-pace-adaptive = Adaptatif
+set-planning-pace-steady = Stable
 set-task-list = Les nouvelles tâches vont dans
 set-task-list-help = La liste sur laquelle s’ouvre le formulaire d’une nouvelle tâche, et où vont les nouvelles tâches des agents. La liste décide qui peut voir une tâche, puisqu’une liste peut être partagée.
 set-task-list-first = La première liste faite pour les tâches
@@ -3400,6 +3429,27 @@ project-invoices = Factures
 project-timeline = Sur une ligne de temps
 project-coming = À venir
 project-before = Avant
+project-standing = Où en sont les choses
+project-outcome = Une fois fini
+project-next = Prochaine étape
+project-next-none = Aucune étape ne peut commencer maintenant.
+project-next-no-task = Pas encore d’étape : Ajouter… en crée une.
+project-blocker = En attente de
+project-blocker-task = Attend « { $task } ».
+project-blocker-other = Attend une autre tâche.
+project-blocker-until = Attend jusqu’au { $day }.
+project-blocker-loop = Attend une tâche qui l’attend elle-même.
+project-blocker-appointment = Attend la date de son rendez-vous.
+project-waiting-said = En attente
+project-waiting-derived = En attente : chacune de ses tâches ouvertes attend quelque chose.
+project-look-again = À revoir le { $day }.
+project-look-now = C’est le moment d’y revenir.
+project-row-look-now = c’est le moment d’y revenir
+project-next-date = Prochaine date
+project-record = Note ou fichier principal
+project-record-missing = Introuvable sur cet appareil.
+project-record-none = Pas encore de note ni de fichier principal : son formulaire en nomme un.
+project-others = Ses autres notes et fichiers
 invoice-make = Faire la facture
 invoice-paid = Payée
 invoice-print = Imprimer à nouveau
@@ -3689,6 +3739,17 @@ area-personal = Personnel
 project-field-area = À quoi il sert
 project-area-help = Les pages Projets et Temps le montrent à ces heures-là, et ses tâches y viennent sauf si elles disent les leurs. Personnel vient dans vos heures de démarches et de loisirs : votre temps à vous.
 project-area-unsaid = Rien de coché : il ne compte pour aucune d’elles, qu’il ait un client ou non. Les pages Projets et Temps ne le montrent que quand les trois domaines sont cochés (Tous les domaines), et ses tâches viennent selon ce qu’elles disent elles-mêmes.
+project-field-outcome = Une fois fini
+project-field-outcome-hint = Qu’est-ce qui doit être vrai une fois que c’est fini ?
+project-field-waiting-for = En attente de
+project-field-waiting-for-hint = Ce qu’il attend, quand aucune de ses tâches ne le dit
+project-field-look-again = À revoir le
+project-field-look-again-hint = Un jour, par exemple 2027-01-15
+project-field-record = Note ou fichier principal
+project-field-record-hint = Un chemin dans votre dossier de notes
+project-field-record-choose = Choisir…
+project-standing-help = Facultatif. La page dit le reste d’elle-même : la prochaine étape, ce qu’il attend et la prochaine date viennent de ses tâches et de ses événements.
+project-look-again-wrong = « { $text } » n’est pas un jour : écrivez-le 2027-01-15.
 projects-filter-help = Les projets s’affichent selon leur usage, d’après vos heures : ceux du travail pendant vos heures de travail, ceux des démarches pendant vos heures de démarches, ceux des loisirs pendant votre temps libre. Cochez-en d’autres un moment. Un projet dont l’usage n’est pas dit, avec un client ou non, ne s’affiche que quand les trois sont cochés (Tous les domaines), quel que soit l’usage de ses tâches. La page Temps partage ces cases.
 projects-none-ticked = Aucun projet pour ce qui est coché.
 time-filter-help = Le temps s’affiche selon l’usage de son projet, d’après vos heures : celui du travail pendant vos heures de travail, celui des démarches pendant vos heures de démarches, celui des loisirs pendant votre temps libre. Cochez-en d’autres un moment ; la page Projets partage ces cases. Le temps sans projet compte selon sa tâche ; le temps noté sur rien s’affiche toujours. Ce qui est replié compte dans le total entier, à côté, et ce qui reste à facturer ne se replie jamais.
@@ -3706,6 +3767,7 @@ project-mail-or = ou
 budget-mail = Les courriels qui comptent ici
 budget-mail-in = Entrée d’argent
 budget-mail-out = Sortie d’argent
+budget-mail-way = Dans quel sens va l’argent
 project-mail-more = Plus : d’une adresse, des mots de son texte, le nom d’une pièce jointe
 project-mail-take-off = Retirer « { $value } »
 project-mail-make-task = Faire une tâche de chaque courriel…
@@ -3985,6 +4047,34 @@ weather-privacy = Demande à Open-Meteo, avec les seules coordonnées de ce lieu
 weather-none = Pas encore de prévision.
 weather-tip = Le temps qu’il fait à { $place }. Cliquez pour les heures et les jours à venir, et pour changer de lieu.
 weather-tip-hours = Le temps à { $place } : maintenant, puis heure par heure pour les deux prochaines heures. Cliquez pour les heures et les jours à venir, et pour changer de lieu.
+air-good = Air bon
+air-fair = Air moyen
+air-moderate = Air dégradé
+air-poor = Air mauvais
+air-very-poor = Air très mauvais
+air-extremely-poor = Air extrêmement mauvais
+air-word-good = bon
+air-word-fair = moyen
+air-word-moderate = dégradé
+air-word-poor = mauvais
+air-word-very-poor = très mauvais
+air-word-extremely-poor = extrêmement mauvais
+air-advice-as-usual = roulez comme d’habitude
+air-advice-easy = roulez tranquille, sur des trajets courts
+air-advice-less = roulez moins, court et tranquille
+air-line = { $band } : { $advice }.
+air-line-until = { $band } jusqu’à { $time } : { $advice }.
+air-line-from = { $band } à partir de { $time } : { $advice }.
+air-mostly = Surtout { $pollutant }.
+air-fine-particles = les particules fines (PM2,5)
+air-particles = les particules (PM10)
+air-nitrogen-dioxide = le dioxyde d’azote (NO₂)
+air-ozone = l’ozone (O₃)
+air-sulphur-dioxide = le dioxyde de soufre (SO₂)
+air-credit = Qualité de l’air par Open-Meteo.com, produite à partir des informations du service Copernicus de surveillance de l’atmosphère { $year }
+air-show = Afficher la qualité de l’air
+air-privacy = Demande aussi au service de qualité de l’air d’Open-Meteo, avec les mêmes coordonnées.
+air-none = Pas encore de prévision de la qualité de l’air.
 sounds-title = Sons
 sounds-focus = Pour se concentrer
 sounds-white = Bruit blanc
@@ -4138,7 +4228,7 @@ lane-about-people = Les courriels de vos carnets d’adresses, des expéditeurs 
 lane-about-screener = Laissez chacun entrer, ou bloquez-le : d’ici là, son courriel attend ici.
 lane-about-filed = Les expéditeurs automatiques et les infolettres, à lire quand vous voulez.
 lane-about-low = Les courriels reçus aux adresses que vous avez classées sous les autres.
-lane-about-set-aside = Falsifié, empruntant un nom, indésirable ou bloqué. Rien n’est supprimé.
+lane-about-set-aside = Les indésirables que votre fournisseur a trouvés, ou les expéditeurs bloqués. Rien n’est supprimé.
 lane-about-review = Ce que votre filtre à indésirables a retenu attend ici, sans notification. Sioul en apprend tel quel ; si l’un n’est pas indésirable, « Pas indésirable » le remet à sa place et l’apprend au filtre.
 lane-about-hostile = Insultes, harcèlement ou menaces envoyés à votre adresse publique. Leurs mots restent cachés.
 lane-yourself = De vous-même
@@ -4670,6 +4760,20 @@ task-assigned-add = quelqu’un
 task-assigned-remove = Retirer { $name } de cette tâche
 task-filter-assignee = Assigné à
 task-filter-assignee-any = Tout le monde
+# Dit une fois au-dessus des vues complètes des tâches tant que des tâches confiées à d’autres seulement en sont laissées hors (docs/tasks.md, « Assigned to ») : $people vaut 1 quand une personne est nommée ($name), 2 pour plusieurs.
+task-others-left = { $people ->
+        [one] { $n ->
+            [one] Une tâche confiée à { $name } n’est pas dans votre plan.
+           *[other] { $Countf } tâches confiées à { $name } ne sont pas dans votre plan.
+        }
+       *[other] { $n ->
+            [one] Une tâche confiée à d’autres n’est pas dans votre plan.
+           *[other] { $Countf } tâches confiées à d’autres ne sont pas dans votre plan.
+        }
+    }
+task-others-show = Les voir
+task-others-shown = Les tâches confiées à d’autres. Elles ne sont pas dans votre plan.
+task-others-back = Revenir à vos tâches
 task-tag-remove = Retirer l’étiquette { $tag }
 note-folder-new = Nouveau dossier
 note-folder-new-inside = Nouveau dossier dedans…
@@ -4813,7 +4917,7 @@ share-part-phone-messages-carries = Tirés des notifications des applications qu
 share-part-texts = SMS
 share-part-texts-carries = Les SMS de votre téléphone, tout l’historique avec les images, sons et vidéos des messages multimédias, lus sur le téléphone et gardés sur vos ordinateurs comme une archive qui ne fait que grandir ; les SMS que vous écrivez sur un ordinateur pour que votre téléphone les envoie, et ce qu’il est advenu de chacun. Scellés, sur chaque appareil aussi : la copie d’un ordinateur ne s’ouvre qu’avec votre clé de partage. Désactivé tant que vous ne l’activez pas : sur votre téléphone, et sur chaque ordinateur qui doit les lire ou les écrire.
 share-part-spam = Filtre à indésirables
-share-part-spam-carries = La table que fait l’apprentissage sur votre ordinateur, pour que chaque appareil juge les courriels pareil, et ce que vous avez dit indésirable ou pas sur chaque appareil (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
+share-part-spam-carries = La table que fait l’apprentissage sur votre ordinateur, pour que chaque appareil juge les courriels pareil, et ce que vous avez dit indésirable ou pas, authentique ou usurpé, sur chaque appareil, et les usurpations que chacun a rangées (quel courriel, où et quand ; jamais un mot de lui), pour qu’aucun appareil ne signale ou ne range à nouveau ce que vous avez corrigé sur un autre : scellés. Jamais les courriels dont il a appris, ni les mots qu’il a appris.
 share-part-health = Santé
 share-part-health-carries = Les médicaments, les ordonnances et les prises.
 share-part-time = Temps
@@ -5436,6 +5540,15 @@ task-new-title = Titre de la nouvelle tâche
 task-new-made-when = Créée dès qu’elle a un titre ; chaque champ est ensuite gardé au fur et à mesure.
 task-new-tied = Liée à : { $title }
 task-why-heavy-fog = Une lourde, un jour de brouillard : rien de plus léger n’est libre. Ses deux premières minutes suffisent peut-être.
+task-why-firm = Elle ne peut pas attendre : avant { $time }.
+task-why-firm-day = Elle ne peut pas attendre : aujourd’hui.
+task-firm-note = Avant { $time }, ce qui ne peut pas attendre passe en premier.
+task-firm-note-day = Aujourd’hui, ce qui ne peut pas attendre passe en premier.
+task-firm-eased = Pour faire de la place, le plan a déplacé d’autres étapes d’aujourd’hui à des jours suivants.
+task-non-negotiable = Non négociable
+task-non-negotiable-help = Gardée à sa date demandée et avant son heure, quoi que contienne la journée et quelle que soit votre forme ; ses étapes viennent dans leur ordre. Le reste de ce jour s’allège d’autant.
+task-non-negotiable-no-date = Donnez-lui une date demandée, avec une heure si elle doit être faite avant : sans date, rien ne la retient.
+loss-non-negotiable = qu’elle est non négociable
 task-rest-offer = Après quelque chose de lourd, quelque chose qui recharge :
 task-mode-day = La journée
 day-all-day = Toute la journée : { $what }
@@ -6049,12 +6162,12 @@ routine-admin-porch = Le Porche : ce qui est venu
 routine-admin-next = L’étape suivante : { $title }
 routine-admin-stop = Où vous vous arrêtez, en une ligne
 routine-no-title = Un nom, s’il vous plaît.
-routine-no-steps = Une étape par ligne, avec ses minutes : « 10 min Ouvrir le Porche ».
-routines = Routines
-routines-what = Une routine est une suite que vous refaites souvent, dans le même ordre : se préparer à sortir, commencer la journée de travail, vos heures de démarches. Vous en écrivez les étapes une fois, chacune avec ses minutes ; Sioul les joue ensuite une à une sur un minuteur et dit l’étape suivante avant qu’elle vienne : l’ordre et l’heure ne sont plus à garder en tête. Ce n’est pas une tâche : rien n’est planifié, compté ni en retard, et vous pouvez vous arrêter à n’importe quelle étape.
-routines-help = Une étape par ligne, avec ses minutes : « 10 min Ouvrir le Porche », « Faire un thé 5 ».
-routines-tip = Des étapes que vous refaites souvent, jouées une à une sur un minuteur
-routines-new = Une nouvelle routine
+routine-no-steps = Une étape par ligne : « Ouvrir le Porche », ou avec des minutes pour un minuteur : « 10 min Ouvrir le Porche ».
+routines = Pas à pas
+routines-what = Quand le plus dur est de commencer, ou de garder l’ordre en tête : Sioul montre une étape à la fois et dit la suivante. Vous appuyez sur Jouer, rien ne démarre tout seul. Rien n’est compté. Écrivez une fois les étapes d’une séquence, une par ligne ; donnez des minutes à une étape seulement si vous voulez un minuteur. Une tâche qui a des étapes se fait de même depuis sa carte, sans rien écrire.
+routines-help = Une étape par ligne ; des minutes seulement pour un minuteur : « 10 min Ouvrir le Porche », « Faire un thé ».
+routines-tip = Une étape à la fois, la suivante dite : quand le plus dur est de commencer
+routines-new = Une nouvelle séquence
 routines-play = Jouer
 routines-change = Changer
 routines-remove = Retirer
@@ -9422,6 +9535,12 @@ agent-letter-made = Un agent IA a classé une lettre de { $sender }.
 agent-letter-changed = Un agent IA a modifié la lettre de { $sender }.
 agent-letter-drafted = Un agent IA a écrit un brouillon de lettre à { $to }.
 agent-letter-redrafted = Un agent IA a modifié le brouillon de lettre à { $to }.
+agent-contract-made = Un agent IA a ajouté le contrat « { $title } ».
+agent-contract-changed = Un agent IA a modifié le contrat « { $title } ».
+agent-supply-made = Un agent IA a ajouté l’article « { $name } ».
+agent-supply-changed = Un agent IA a modifié l’article « { $name } ».
+agent-supply-received = Un agent IA a noté l’arrivée de { $quantity } « { $name } ».
+agent-supply-counted = Un agent IA a noté qu’il y a maintenant { $quantity } « { $name } ».
 agent-movement-apart = Un agent IA a dit que « { $who } » et « { $other } » ne sont pas le même paiement.
 agent-budget-made = Un agent d’IA a créé le budget « { $name } ».
 agent-budget-changed = Un agent d’IA a modifié le budget « { $name } ».
@@ -9476,7 +9595,14 @@ agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a 
 agent-rule-added = Un agent d’IA a ajouté une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-changed = Un agent d’IA a modifié une règle ; elle reste éteinte jusqu’à ce que vous l’allumiez dans Règles : { $rule }
 agent-rule-off = Un agent d’IA a éteint une règle : { $rule }
+agent-budget-mail-kept = Un agent d’IA a gardé les règles de courriel du budget { $budget } dans le fichier des budgets : elles proposent toujours leurs lignes, et ne deviennent pas des règles d’elles-mêmes.
+agent-budget-mail-let-go = Un agent d’IA a laissé les règles de courriel du budget { $budget } devenir des règles : elles proposent toujours leurs lignes, et deviennent des règles à la prochaine relève du courrier.
+agent-budget-mail-rule-kept = Un agent d’IA a gardé une règle de courriel du budget { $budget } dans le fichier des budgets : elle propose toujours sa ligne, et ne devient pas une règle d’elle-même.
+agent-budget-mail-rule-let-go = Un agent d’IA a laissé une règle de courriel du budget { $budget } devenir une règle : elle propose toujours sa ligne, et devient une règle à la prochaine relève du courrier.
+agent-preset-on = Un agent d’IA a allumé une règle de Sioul : { $sentence }
+agent-preset-off = Un agent d’IA a éteint une règle de Sioul : { $sentence }
 agent-project-state = Un agent d’IA a marqué le projet « { $project } » comme { $state }.
+agent-project-changed = Un agent d’IA a changé le projet « { $project } » : { $fields }.
 agent-profile-changed = Un agent d’IA a changé { $who }, comme vous l’avez demandé.
 agent-profile-yours = vos coordonnées
 agent-task-made = Un agent d’IA a ajouté la tâche « { $title } ».
@@ -9484,6 +9610,25 @@ agent-event-made = Un agent d’IA a ajouté l’événement « { $title } �
 agent-own-time-changed = Un agent d’IA a réglé votre temps autour de la réunion « { $title } » : gardé dans votre propre fichier, jamais dans la réunion.
 agent-tied = Un agent d’IA a lié « { $from } » à « { $to } ».
 agent-untied = Un agent d’IA a défait le lien entre « { $from } » et « { $to } ».
+agent-contact-made = Un agent d’IA a ajouté le contact « { $name } ».
+agent-contact-changed = Un agent d’IA a modifié le contact « { $name } ».
+agent-contact-moved = Un agent d’IA a déplacé le contact « { $name } » dans { $book }.
+agent-mail-asked = Un agent d’IA a changé « { $subject } » : { $what }.
+agent-mail-act-read = marqué lu
+agent-mail-act-unread = marqué non lu
+agent-mail-act-flag = marqué suivi
+agent-mail-act-unflag = n’est plus suivi
+agent-mail-act-archive = archivé
+agent-mail-act-trash = mis à la corbeille
+agent-mail-act-gone = supprimé définitivement
+agent-mail-act-junk = signalé indésirable
+agent-mail-act-not-junk = signalé non indésirable, de retour dans la boîte de réception
+agent-mail-act-not-spam = signalé non indésirable
+agent-mail-act-move = déplacé vers { $folder }
+agent-mail-act-topic = classé dans le thème { $topic }
+agent-mail-act-no-topic = son thème retiré
+agent-draft-changed = Un agent d’IA a changé le brouillon « { $subject } » : il n’est pas envoyé.
+agent-draft-deleted = Un agent d’IA a supprimé le brouillon « { $subject } ».
 rules-by-agent = Un agent d’IA a écrit cette règle : elle n’agit que sur des projets ouverts aux agents, et s’arrête quand ils se ferment.
 rules-agent-reach = La règle d’un agent d’IA ne change jamais ce qui vous parvient (courriels marqués, déplacés ou cachés, appels, ne pas déranger, pauses).
 rules-agent-unheld = La règle d’un agent d’IA demande une condition « le projet est … » que toutes les autres conditions accompagnent, pour n’agir que sur des projets ouverts aux agents.
@@ -9561,6 +9706,10 @@ card-pinned = Fixée : { $when }
 card-plan-places = Le plan la place ici : { $when }. Elle bouge quand les jours changent.
 card-needs-usual = Vos repas et siestes habituels…
 card-typed-back = Vos changements de { $time } sont revenus.
+# La carte d’une prise (DoseCard.qml) : plusieurs prises à une même minute ; Annuler sur son bouton « Pris » ; son jour dans Santé.
+dose-card-doses-at = Prises à { $time }
+dose-card-undo = Annuler « Pris » pour { $name }
+dose-card-open-health = Ouvrir dans Santé
 card-width = Largeur de la fiche
 card-width-help = Faites glisser ce bord pour régler la largeur de la fiche ; au clavier, ← et →. Entrée ou un double appui lui rend sa propre largeur.
 agenda-doses-unread = Vos médicaments n’ont pas pu être lus ici : leurs prises ne sont pas montrées.
@@ -10356,6 +10505,11 @@ cli-spam-import--remove = Retire cette source : le prochain entraînement appr
 cli-spam-why = Pourquoi le filtre juge un courriel comme il le fait : les mots et les faits d’en-tête qui ont pesé (pour vous : il montre les mots du courriel)
 cli-topics = Les thèmes des courriels mesurés sur cet ordinateur : les thèmes que proposeraient vos dossiers, vos projets et les catégories de vos contacts, et comment un modèle de ces thèmes trie vos courriels
 cli-topics-train = Entraîne le modèle des thèmes sur chaque courriel gardé ici, vos thèmes et ce que vous en avez dit (ce que fait la tâche de chaque semaine après le filtre à indésirables) : les thèmes qui passent le seuil (20 courriels de 3 expéditeurs, ou 50 d’un seul organisme) appris, la table remplacée seulement si elle n’est pas moins bonne, puis les courriels gardés ici jugés par elle. --no-replace mesure sans rien écrire
+cli-forged = Les courriels usurpés, pas de qui ils disent venir : ce que chaque compte en a, déplacés dans un dossier à eux à l’écart des indésirables, leur dossier choisi ou créé, les déplacements annulés, un courriel dit authentique
+cli-forged-scan = Ce que le Porche trouve usurpé dans la réception, les indésirables, les archives et vos propres dossiers de chaque compte, avec ses premières lignes ; avec --move, déplacé dans le dossier des usurpations du compte (`sioul forged folder`), à l’écart des indésirables. Rien ne bouge sans --move
+cli-forged-folder = Le dossier où vont les usurpations d’un compte : dit avec les dossiers qu’il pourrait être, choisi parmi ceux du serveur (--use), ou créé sous le nom que vous tapez (--create)
+cli-forged-undo = Remet là où ils étaient les courriels que le dernier passage a déplacés (--all : chaque déplacement gardé)
+cli-forged-genuine = Un courriel est authentique : de retour dans la boîte de réception de son compte, et le domaine de son expéditeur passe pour l’identité qu’il nommait, sur chaque appareil
 cli-rules = Vos règles : les anciens réglages (les routes des projets et leurs tâches, les expéditeurs des thèmes, les règles qu’un Sioul plus ancien a enregistrées) convertis en règles de la liste, `migrate --dry-run` disant ce qui change ; les règles qui font ce qu’une autre fait, listées par `twins --dry-run` et retirées par `twins`
 cli-rules-migrate = Les anciens réglages (les routes des projets et leurs tâches, les expéditeurs des thèmes, les règles qu’un Sioul plus ancien a enregistrées) deviennent des règles de la liste, chacune faisant ce qu’il faisait ; ce qui ne le peut pas reste où il est, et dit pourquoi. Rien ne change avec --dry-run
 cli-rules-twins = Les règles qui font exactement ce qu’une autre fait (deux appareils convertissant les mêmes réglages en ont fait) : chacune dite avec celle gardée, puis retirée. Celle gardée est celle qui agit. Rien ne change avec --dry-run
@@ -12039,6 +12193,7 @@ rules-changed = Règle modifiée : { $sentence }
 rules-saved-under = Règle enregistrée sous « { $section } » : { $sentence }
 rules-face-gone = Cette règle a été retirée entre-temps, peut-être sur un autre appareil.
 rules-face-out-of-shape = Cette règle a été changée sur la page Règles en quelque chose que cette fiche ne sait pas montrer : changez-la là-bas.
+rules-face-not-settable = Cette fiche ne sait pas régler cela ici : changez-le sur la page Règles.
 rules-changed-under = Règle modifiée. Elle est maintenant sous « { $section } ».
 rules-landed-hidden = Votre recherche la cache.
 rules-show-it = La montrer
@@ -12052,6 +12207,7 @@ rules-not-this-one-said = Cette règle laisse celui-ci tranquille désormais.
 mail-rule-like-this = Pour les prochains courriels comme celui-ci…
 rules-kept-project = Gardée avec le projet { $project }, parmi ses routes ; elle se change sur sa page.
 rules-kept-budget = Gardée avec le budget { $budget }, parmi les courriels qui deviennent ses lignes ; aucune page ne la change encore.
+rules-kept-budget-stays = Gardée avec le budget { $budget }, comme vous l’avez choisi en annulant son passage en règle ; elle propose toujours sa ligne, et la fiche de son budget en refait une règle.
 rules-kept-filters = Gardée parmi les filtres des courriels ; elle se change dans Courriels ⚙ ▸ Filtres, où leur ordre est gardé aussi.
 rules-kept-filters-stop = Les filtres suivants ne sont plus consultés une fois qu’il agit.
 rules-kept-topics = Gardée avec le thème { $topic } ; elle se change dans Courriels ⚙ ▸ Thèmes.
@@ -12246,6 +12402,7 @@ rule-preset-name-contract-notice-told = Le jour de préavis d’un contrat, dit
 rule-preset-name-site-file-kept = Le fichier d’un site, gardé comme papier
 rule-preset-name-invoice-due-told = L’échéance d’une facture impayée, dite
 rule-preset-name-supplies-used = Ce qu’une tâche finie a utilisé, retiré
+rule-preset-name-letter-task-done = Une lettre traitée une fois sa tâche faite
 rule-preset-name-resupply-task = Une fourniture qui s’épuise, rachetée
 rules-presets-fold = Partir d’un préréglage · { $n }
 rules-presets-fold-under = Préréglages sous « { $name } » · { $n }
@@ -12657,6 +12814,14 @@ rule-do-letter-read = { $same ->
         [no] lire sa lettre
        *[yes] la lire
     }
+rule-do-letter-mark-done = { $same ->
+        [no] marquer la lettre pour laquelle elle a été faite comme traitée
+       *[yes] la marquer comme traitée
+    }
+rule-if-task-letter = { $test ->
+        [missing] sans lettre
+       *[exists] pour une lettre
+    }
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
 rule-a-paper = sa pièce jointe
@@ -12865,6 +13030,7 @@ rules-voicemail-none = l’historique des appels de cet appareil n’a jamais te
 rules-stays-never-topic = Il reste dans Courriels ⚙ ▸ Thèmes : une règle ne sait pas encore écarter un thème.
 rules-stays-filter = Il reste dans Courriels ⚙ ▸ Filtres, appliqué à chaque relève dans son ordre, jusqu’à ce que chaque appareil qui partage vos règles ait cette version de Sioul : il devient alors une règle, à la même place.
 rules-stays-mail-rule = Elle reste avec son budget jusqu’à ce que chacun de vos appareils ait cette version de Sioul ; elle devient alors une règle d’elle-même, qui propose sa ligne comme maintenant.
+rules-stays-mail-rule-kept = Elle reste avec son budget, comme vous l’avez choisi en annulant son passage en règle ; la fiche de son budget en refait une règle.
 rules-stays-unknown = Il reste où il est : ce Sioul ne sait pas le dire en règle.
 rules-migrate-offer = { $count ->
         [one] Un ancien réglage peut devenir une règle.
@@ -12901,6 +13067,7 @@ rule-preset-budget-presets-counted = Quand vient le jour d’un paiement réguli
 rule-preset-contract-notice-told = Quand le jour de préavis d’un contrat approche, un rappel vient.
 rule-preset-invoice-due-told = Quand une facture que vous avez émise arrive à échéance sans être encore payée, vous le savez le jour de son échéance.
 rule-preset-letter-read = Quand un scan arrive dans la boîte des lettres, il est lu et montré comme une lettre.
+rule-preset-letter-task-done = Quand la tâche faite pour une lettre est faite, la lettre est traitée : elle quitte le Porche et reste dans le Courrier, parmi les lettres classées.
 rule-preset-paper-renewal-told = Quand un papier est bientôt à renouveler, un rappel vient.
 rule-preset-away-reply = Pendant vos jours de congé, tout courriel qui vous est adressé et qui n’est ni une lettre d’information, ni un pourriel, ni celui d’une liste ou d’un robot reçoit une réponse automatique, une fois par expéditeur tous les 7 jours. Elle reste éteinte tant que vous ne l’allumez pas ; une réponse envoyée ne se reprend pas.
 rule-preset-site-file-kept = Quand un site propose un fichier, il est gardé là où vous l’avez demandé, et tout de suite comme papier.
@@ -13624,6 +13791,7 @@ rules-field-task-place = son lieu
 rules-field-task-billable = son temps facturé
 rules-field-task-notes = ses notes
 rules-field-task-supplies = des fournitures prévues
+rules-field-task-letter = une lettre pour laquelle elle a été faite
 rules-field-event-place = son lieu
 rules-field-event-category = sa catégorie
 rules-field-event-all-day = qu’il dure toute la journée
@@ -13791,9 +13959,11 @@ rules-choice-file-type-video = une vidéo
 rules-choice-file-type-text = un texte
 rules-action-paper-set-for = dire pour qui il est
 rules-action-letter-tie-to-project = la relier à un projet
+rules-action-letter-mark-done = la marquer comme traitée
 rules-once-paper-kept = Chaque fichier gardé une fois, selon la règle, ce qui l’a proposé et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
 rules-refused-no-file = Il n’a pas de fichier à garder.
 rules-refused-letter-gone = La lettre n’est plus là.
+rules-refused-no-letter = Aucune lettre ne lui est liée.
 rules-refused-paper-gone = Le papier n’est plus là.
 rules-refused-infected-file = L’antivirus a refusé son fichier : il n’est pas gardé.
 rules-tell-title-item = Pour l’une de vos règles
@@ -13808,6 +13978,10 @@ rule-act-paper-for = { $wrote ->
 rule-act-letter-project = { $wrote ->
         [no] { $Subject } était déjà dans le projet { $project }.
        *[yes] { $Subject } : reliée au projet { $project }.
+    }
+rule-act-letter-done = { $wrote ->
+        [no] { $Subject } : sa lettre était déjà traitée.
+       *[yes] { $Subject } : sa lettre est traitée, hors du Porche.
     }
 
 # Règles, phase 5 : argent, factures, contrats, fournitures (wiring::money).
@@ -14015,6 +14189,10 @@ rules-reply-default-undated =
     Cette réponse est automatique.
 mail-filters-folded = Vos filtres de courriel sont maintenant des règles, dans le même ordre, toujours appliquées sur le serveur à chaque relève : Réglages ▸ Règles.
 budget-mail-rules-folded = Les règles de courriel de vos budgets sont maintenant des règles : chacune propose toujours sa ligne parmi les courriels d’argent, et se change sur son budget ou dans Réglages ▸ Règles.
+budget-mail-stays = Gardées dans le fichier des budgets depuis que leur passage en règles a été annulé : elles proposent toujours leurs lignes, et aucune page ne les change.
+budget-mail-make-rules = En faire des règles
+budget-mail-made-rules = Les règles de courriel de ce budget sont maintenant des règles : chacune propose toujours sa ligne, et se change ici ou dans Réglages ▸ Règles.
+budget-mail-rules-wait = Les règles de courriel de ce budget deviennent des règles dès que chacun de vos appareils a Sioul 0.5.1 ou une version plus récente ; d’ici là, elles proposent leurs lignes comme maintenant.
 budget-mail-rules-unread = Sioul ne peut pas lire la liste de vos règles : les règles qui proposent une ligne de budget depuis les courriels ne proposent rien tant qu’elle ne se lit pas de nouveau.
 mail-filters-fold-waiting = Vos filtres deviennent des règles dès que chaque appareil qui partage vos règles a cette version de Sioul. D’ici là, ils restent ici.
 mail-filters-open-rules = Ouvrir les règles de vos courriels
@@ -14250,3 +14428,126 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
+lane-forged = Usurpations
+lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
+rule-forged-folder = Une fois un dossier choisi pour les usurpations d’un compte, elles y sont déplacées sur le serveur, à l’écart des indésirables, pour que votre filtre à indésirables n’en apprenne jamais rien.
+rule-forged-genuine = Si un courriel d’ici est authentique, « C’est authentique » le remet dans la boîte de réception, et le domaine de son expéditeur passe pour ce nom désormais.
+folder-forged = Usurpations
+forged-folder-name = Usurpations
+forged-folder-missing = Le dossier « { $folder } » n’est pas sur le serveur. Choisissez-en un qu’il a, ou créez-en un avec --create.
+forged-folder-purpose = Le dossier « { $folder } » a déjà un rôle (réception, indésirables, corbeille, archives, envoyés ou brouillons) : les usurpations ont besoin d’un dossier à elles.
+forged-folder-typed-empty = Tapez un nom pour le nouveau dossier.
+forged-folder-chosen = Les usurpations vont dans le dossier « { $folder } ».
+forged-folder-none = Aucun dossier n’est encore choisi pour les usurpations : elles restent là où elles sont arrivées. Choisissez un des dossiers ci-dessous avec --use, ou créez-en un avec --create { $name } (sioul forged folder { $id }).
+forged-genuine-nothing = Rien dans ce courriel ne nomme une identité à retenir.
+forged-says-it-is = se dit { $brand } ; vient de { $domain }
+forged-disowned = { $domain } dit ne pas l’avoir envoyé
+forged-scan-account = { $account } : { $n ->
+    [0] aucune usurpation à ranger
+    [one] une usurpation à ranger
+   *[other] { $n } usurpations à ranger
+}
+forged-scan-more = …et { $n } de plus.
+forged-scan-marked = { $n ->
+    [one] Une autre est une usurpation mais reste là où elle est, marquée : seule la vérification de son domaine a échoué, elle vient d’une liste de diffusion, elle répond à l’un de vos courriels, elle n’a pas de Message-ID, ou elle a déjà été rangée.
+   *[other] { $n } autres sont des usurpations mais restent là où elles sont, marquées : seule la vérification de leur domaine a échoué, elles viennent d’une liste de diffusion, elles répondent à l’un de vos courriels, elles n’ont pas de Message-ID, ou elles ont déjà été rangées.
+}
+forged-scan-no-folder = Aucun dossier n’est choisi pour les usurpations de ce compte, donc rien ne bouge. Choisissez-en ou créez-en un avec : sioul forged folder { $id }
+forged-scan-would-move = Avec --move, ils iraient dans « { $folder } ».
+forged-scan-moved = { $n ->
+    [0] Rien n’a été déplacé dans « { $folder } ».
+    [one] Un courriel déplacé dans « { $folder } ».
+   *[other] { $n } courriels déplacés dans « { $folder } ».
+}
+forged-undo-none = Rien à remettre en place.
+forged-undo-done = { $n ->
+    [0] Rien n’a été remis en place.
+    [one] Un courriel est revenu là où il était.
+   *[other] { $n } courriels sont revenus là où ils étaient.
+}
+forged-banner-title = Ce courriel emprunte le nom { $brand }.
+forged-banner-name = Son nom dit { $brand }, mais il vient de { $domain }.
+forged-banner-subject = Son objet dit qu’il vient de { $brand }, mais il vient de { $domain }.
+forged-banner-name-domain = Son nom affiche { $brand }, mais il vient de { $domain }.
+forged-banner-theirs = { $brand } écrit depuis { $domains }.
+forged-banner-disowned-title = La vérification de { $domain } a échoué pour ce courriel.
+forged-banner-disowned = Son domaine dit ne pas l’avoir envoyé. Les listes de diffusion, les transferts et certains services d’envoi le provoquent aussi, il peut donc être authentique : il reste là où il est.
+forged-banner-aside = Sioul l’a mis de côté ; rien n’a été supprimé.
+forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
+forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
+forged-genuine = C’est authentique
+forged-block = Bloquer { $who }
+forged-mark = C’est une usurpation
+forged-move = Le ranger avec les usurpations
+forged-folder-choose = Choisir où vont les usurpations…
+forged-folder-ask = Choisir un dossier pour les usurpations de cette adresse, à l’écart des indésirables, vous permet d’y ranger un courriel quand vous dites que c’en est une. Rien n’y va de soi-même : c’est un réglage à part, sur la fiche de cette adresse. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
+forged-folder-use = Prendre ce dossier
+forged-folder-create = Créer ce dossier
+forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous dites que c’en est une.
+forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez un courriel usurpé et appuyez sur « Choisir où vont les usurpations… ».
+forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
+undo-forged = Déplacé dans « { $folder } ».
+undo-genuine = De retour dans la boîte de réception.
+forged-moved-by-itself = { $n ->
+    [one] Une usurpation rangée dans « { $folder } ».
+   *[other] { $n } usurpations rangées dans « { $folder } ».
+}
+forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
+mailbox-forged = usurpé
+forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
+forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.
+forged-genuine-said = Dit authentique, sur tous vos appareils.
+forged-genuine-said-subject = « { $subject } » est dit authentique, sur tous vos appareils.
+forged-genuine-vouched = Dit authentique. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
+
+## Du temps pour vous (docs/areas.md, « Time for you ») : des heures gardées pour ce qui vous plaît.
+set-for-you = Du temps pour vous
+set-for-you-help = Des heures que Sioul garde libres pour ce qui vous plaît : le plan n’y met rien, et le travail attend. Ce que vous en faites vous appartient. Sioul ne demande rien et ne compte rien.
+for-you-reason = Quand le travail presse, le temps à soi part en premier. Gardé d’avance, il est encore là ces jours-là.
+for-you-keep = Garder un moment
+for-you-name = Pour quoi, si vous voulez le dire
+for-you-name-hint = De la musique, une marche, rien de particulier
+for-you-from = De
+for-you-to = À
+for-you-wide = Prévoyez large : le temps est gardé, et le moment où vous commencez vous appartient.
+for-you-before = Un mot avant, sur le travail
+for-you-before-help = Un quart d’heure avant, Sioul dit « Pas de nouvelle grosse tâche ». Il ne dit rien de ce à quoi sert ce temps.
+for-you-opening = Un mot discret quand il commence
+for-you-remove = Retirer ce moment
+mode-for-you-until-name = Du temps pour vous jusqu’à { $until } : { $name }.
+mode-for-you-name = Du temps pour vous : { $name }.
+mode-for-you-until = Du temps pour vous jusqu’à { $until } : le travail attend.
+mode-for-you = Du temps pour vous : le travail attend.
+for-you-move = Déplacer aujourd’hui…
+for-you-move-day = Déplacer ce jour-là…
+for-you-move-title = Déplacer ce moment, ce jour-là seulement. L’heure habituelle reste comme elle est.
+for-you-usual = Changer l’heure habituelle…
+for-you-said-moved = Du temps pour vous à partir de { $from }, ce jour-là seulement.
+for-you-said-off = Du temps pour vous retiré de ce jour-là : le temps revient au plan.
+for-you-said-back = Du temps pour vous à son heure habituelle ce jour-là.
+for-you-gone = Ce moment n’est plus dans Paramètres ▸ Heures.
+for-you-times-wrong = Deux heures différentes, comme 20:00 et 21:30.
+for-you-notice-before = Du temps pour vous à partir de { $time }.
+for-you-notice-opening = Du temps pour vous.
+mode-work-then-for-you = Travailler jusqu’à { $time }, puis du temps pour vous
+mode-work-now-for-you = Travailler maintenant, sur ce temps pour vous
+for-you-event-falls = Cela tombe dans votre temps pour vous (de { $from } à { $to }).
+for-you-event-counts = Compte comme du temps pour vous : un rendez-vous tout de même.
+availability-for-you = Le temps pour vous compte comme occupé
+event-for-you = Compte comme du temps pour vous
+event-for-you-help = Un rendez-vous tout de même, avec ses rappels et ses invités. Pendant qu’il dure, le travail et les démarches attendent, et ce qui vous parvient est ce qui vous parvient pendant Du temps pour vous.
+agent-event-for-you = Un agent d’IA a dit que l’événement « { $title } » compte comme du temps pour vous.
+agent-event-not-for-you = Un agent d’IA a dit que l’événement « { $title } » ne compte plus comme du temps pour vous.
+agent-for-you-added = Un agent d’IA a gardé un moment pour vous dans Paramètres ▸ Heures.
+agent-for-you-changed = Un agent d’IA a modifié un moment pour vous dans Paramètres ▸ Heures.
+agent-for-you-removed = Un agent d’IA a retiré un moment pour vous de Paramètres ▸ Heures.
+agent-for-you-day = Un agent d’IA a modifié un moment pour vous pour le { $day } seulement.
+for-you-open = Ouvrir { $words }
+for-you-opens = Ses mots ouvrent
+for-you-opens-none = rien
+for-you-choose = Choisir…
+for-you-opens-clear = N’ouvrir rien
+agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent comme occupés dans une disponibilité partagée.
+agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.
+task-step-by-step = La faire pas à pas

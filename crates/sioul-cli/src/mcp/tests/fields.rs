@@ -11,9 +11,13 @@
 //! fails here until the tools read and write it, or until the type's table
 //! gives the reason it is read only (`sioul_core::fields`). The types without
 //! a table yet are the known gaps, each with the step of the plan that
-//! brings it.
+//! brings it. A contact card and a person of the household are guarded the
+//! same way (step 3 of the plan): a card as a CardDAV server gives one,
+//! written as the window writes a card, every line it does not change kept
+//! byte for byte; a person through the household's own writer, their
+//! switches for agents never written.
 
-use super::{call, home, said_about, server, text, with_own_blocks};
+use super::{call, home, persons_lock, said_about, server, text, with_own_blocks, write_config_with};
 use jiff::ToSpan;
 use serde_json::{Map, Value, json};
 use sioul_core::agenda::{self, EventEdit};
@@ -23,7 +27,7 @@ use sioul_core::tasks::{self, Assignee, ContactRef, Link, Status, TaskEdit};
 use sioul_core::vdir::{self, Kind};
 
 /// The types this file guards: every type with a table (`fields::table`).
-const GUARDED: &[&str] = &["task", "event"];
+const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft"];
 
 /// Every type is guarded here once it has a table, else it is a known gap,
 /// with the step that brings its table.
@@ -31,7 +35,8 @@ const GUARDED: &[&str] = &["task", "event"];
 fn every_type_with_a_table_is_guarded_and_the_others_are_known_gaps() {
     for kind in fields::TYPES {
         match fields::table(kind) {
-            Some(_) => assert!(GUARDED.contains(kind) || super::fields_money::GUARDED.contains(kind), "{kind} has a table: guard it here, as tasks and events are, or in fields_money"),
+            // A message and a draft are guarded in tests/fields_mail.rs (step 7).
+            Some(_) => assert!(GUARDED.contains(kind) || super::fields_money::GUARDED.contains(kind) || super::fields_kept::GUARDED.contains(kind) || super::fields_filed::GUARDED.contains(kind), "{kind} has a table: guard it here, as tasks and events are, or in fields_money, fields_kept or fields_filed"),
             None => assert!(fields::KNOWN_GAPS.iter().any(|(gap, _)| gap == kind), "{kind}: no table, and not a known gap"),
         }
     }
@@ -41,7 +46,7 @@ fn every_type_with_a_table_is_guarded_and_the_others_are_known_gaps() {
 /// `fields`, described from the field's documentation.
 #[test]
 fn the_writing_tools_take_every_field_they_write() {
-    for (tool, kind) in [("add_task", "task"), ("update_task", "task"), ("add_event", "event"), ("update_event", "event")] {
+    for (tool, kind) in [("add_task", "task"), ("update_task", "task"), ("add_event", "event"), ("update_event", "event"), ("add_contact", "contact"), ("update_contact", "contact"), ("update_profile", "person")] {
         let schema = (super::super::tools::find(tool).unwrap().schema)();
         let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
         for name in fields::writable(kind) {
@@ -136,6 +141,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         categories: vec!["paperwork".into()],
         kind: "call".into(),
         office_hours: true,
+        non_negotiable: true,
         office_times: "mo-fr 09:00-12:00".into(),
         area: "admin".into(),
         billable: Some(true),
@@ -177,6 +183,7 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "categories": ["paperwork", "calls"],
         "kind": "write",
         "office_hours": false,
+        "non_negotiable": false,
         "office_times": "",
         "area": "work",
         "billable": false,
@@ -199,8 +206,10 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     changed["wait_months"] = Value::Object(Map::from_iter([(waited_a.clone(), json!(2))]));
     let changed = changed.as_object().unwrap().clone();
     // Written apart, below: when it was done (a task done), and the errand's mark (a task
-    // with it is health, kept from agents until the person opens their health).
-    let apart = ["done_on", "errand"];
+    // with it is health, kept from agents until the person opens their health); who takes a
+    // child's task, in a child's list (`a_child_s_task_says_who_takes_it`).
+    // What it used, for a task done, is written apart too: tests/fields_filed.rs, with the supplies.
+    let apart = ["done_on", "errand", "holder", "supplies_used"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -278,6 +287,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         clock: String::new(),
         geo: "48.856600;2.352200".into(),
         busy: Some(false),
+        for_you: false,
     };
     let text = agenda::new_event(&sample, &zone).unwrap();
     let text = agenda::with_lists(&text, Some(&["Music".to_string()][..]), Some(&["zz-fields".to_string()][..])).unwrap();
@@ -318,6 +328,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "clock": clock,
         "geo": "40.712800;-74.006000",
         "busy": true,
+        "for_you": true,
         "status": "confirmed",
         "categories": ["Music", "Evenings"],
         "projects": [],
@@ -448,4 +459,445 @@ fn a_tie_is_made_and_undone_with_undo() {
     let none = call(&mut server, "unlink", json!({ "from": task, "to": "https://example.org/never" }));
     assert_eq!(none["structuredContent"]["undone"], false, "{none}");
     let _ = std::fs::remove_file(&file);
+}
+
+/// Who takes a child's task (`holder`, the standing rule's step 3): written
+/// as the child's page answers it, in a child's list alone, for the person
+/// or the child's other parent, its line taken off with null, put back by
+/// Undo; a stranger, or a task in no child's list, refused.
+#[test]
+fn a_child_s_task_says_who_takes_it() {
+    let _home = super::home_lock();
+    let home = home();
+    let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Zz fields child", None, &["VTODO"]).unwrap();
+    let path = home.root.join(format!("config/sioul/{}.toml", list.id));
+    let config = format!("{}\n[agenda.calendars.\"local/{}\"]\nwhose = \"child\"\nname = \"Tilda\"\nperson = \"p-tilda\"\nparent = \"Sam\"\nparent_address = \"sam.parent@example.net\"\n", std::fs::read_to_string(&home.config).unwrap(), list.id);
+    std::fs::write(&path, config).unwrap();
+    sioul_core::agenda::own_addresses_here(Some(&["jane@example.org"][..]));
+    let mut server = super::super::protocol::Server::new(&path, "en");
+    let added = call(&mut server, "add_task", json!({ "title": "Zz fields, the school trip form", "list": format!("local/{}", list.id) }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let first = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert!(first["holder"].is_null(), "nobody yet: {first:?}");
+    let file = task_file(&uid);
+    // The person takes it.
+    let taken = call(&mut server, "update_task", json!({ "task": uid, "fields": { "holder": { "name": "Jane", "address": "jane@example.org", "answer": "accepted" } } }));
+    assert_eq!(taken["isError"], false, "{taken}");
+    let read = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert_eq!((read["holder"]["address"].as_str(), read["holder"]["answer"].as_str(), read["holder"]["since"].is_i64()), (Some("jane@example.org"), Some("accepted"), true), "{read:?}");
+    // Its lines unfolded: a holder line is longer than a line of the file.
+    let unfolded = |path: &std::path::Path| sioul_core::lines::unfold(&std::fs::read_to_string(path).unwrap()).join("\n");
+    let line = unfolded(file.as_path());
+    assert!(line.contains("X-SIOUL-TAKEN-BY;CN=Jane;PARTSTAT=ACCEPTED;SINCE=") && line.contains(":mailto:jane@example.org"), "{line}");
+    // The other parent asked, the merge over the holder read; then a stranger refused, nothing written.
+    let asked = call(&mut server, "update_task", json!({ "task": uid, "fields": { "holder": { "name": "Sam", "address": "sam.parent@example.net", "answer": "needs-action" } } }));
+    assert_eq!(asked["isError"], false, "{asked}");
+    let asked_text = std::fs::read_to_string(&file).unwrap();
+    let line = unfolded(file.as_path());
+    assert!(line.contains("CN=Sam;PARTSTAT=NEEDS-ACTION") && line.contains("mailto:sam.parent@example.net") && !line.contains("mailto:jane@example.org"), "{line}");
+    let stranger = call(&mut server, "update_task", json!({ "task": uid, "fields": { "holder": { "address": "someone@example.com" } } }));
+    assert!(stranger["isError"] == true && text(&stranger).contains("the child's other parent"), "{stranger}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), asked_text, "nothing written");
+    // Taken off with null; Undo puts the line back.
+    let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "holder": null } }));
+    assert_eq!(off["isError"], false, "{off}");
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("X-SIOUL-TAKEN-BY"), "taken off");
+    assert!(said_about("Zz fields, the school trip form").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), asked_text, "put back");
+    // A task in no child's list has no holder to write.
+    let plain = call(&mut server, "add_task", json!({ "title": "Zz fields, a task of one's own" }));
+    let plain_uid = plain["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let refused = call(&mut server, "update_task", json!({ "task": plain_uid, "fields": { "holder": { "name": "Jane", "address": "jane@example.org", "answer": "accepted" } } }));
+    assert!(refused["isError"] == true && text(&refused).contains("in no child's list"), "{refused}");
+    sioul_core::agenda::own_addresses_here(None);
+    for gone in [file, task_file(&plain_uid)] {
+        let _ = std::fs::remove_file(gone);
+    }
+}
+
+/// A card as a CardDAV server gives one, with what Sioul shows and what it
+/// does not: vCard 3.0, Apple's grouped label, another program's lines,
+/// a picture, office hours of Sioul's own, its stamp.
+fn sample_card(uid: &str) -> String {
+    let uid_line = format!("UID:{uid}");
+    [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "PRODID:-//Example//Phone 1.0//EN",
+        uid_line.as_str(),
+        "FN:Zz Fields Camille",
+        "N:Fields;Zz;Camille;Dr;Jr",
+        "ORG:Exemple Studio",
+        "TITLE:Architect",
+        "EMAIL;TYPE=INTERNET,WORK:camille@example.org",
+        "item1.EMAIL;TYPE=INTERNET:camille.club@example.net",
+        "item1.X-ABLabel:club",
+        "TEL;TYPE=CELL:+33 6 00 00 00 10",
+        "ADR;TYPE=HOME:;;1 rue de l'Exemple;Lyon;;69000;France",
+        "BDAY:1984-05-12",
+        "NOTE:Met at the market",
+        "URL:https://example.org/camille",
+        "CATEGORIES:Friends,Choir",
+        "NICKNAME:Cam",
+        "X-OTHER-APP;X-PARAM=1:keep me",
+        "PHOTO;ENCODING=b;TYPE=PNG:aGVsbG8=",
+        "X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-20:Mo-Fr 09:00-12:00\\; PH off",
+        "REV:20261001T120000Z",
+        "END:VCARD",
+    ]
+    .join("\r\n")
+        + "\r\n"
+}
+
+/// A card's lines but those named (unfolded): what a change of these alone must leave as it was.
+fn lines_but(text: &str, names: &[&str]) -> Vec<String> {
+    sioul_core::lines::unfold(text).into_iter().filter(|l| !names.contains(&sioul_core::lines::raw_name(l).as_str())).collect()
+}
+
+/// Every field of a contact card (the standing rule of 12 December 2026,
+/// step 3): a card as a CardDAV server gives one reads back whole through
+/// `get_contact`; every field the table writes changes through
+/// `update_contact`'s `fields` at once and reads back as written, the card
+/// moved to another address book through the journal, its other lines kept
+/// byte for byte; the whole record given back changes nothing; Undo puts the
+/// card back where it was, byte for byte. A change of its notes alone
+/// leaves every other line as the server wrote it.
+#[test]
+fn every_field_of_a_contact_is_read_and_written_through_mcp() {
+    // Undo walks every file a change touched: one change at a time with the others that write the shared home.
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let other = vdir::create(Kind::Contacts, vdir::LOCAL, "Zz fields book", None, &[]).unwrap();
+    let file = book.dir.join("zz-fields-card.vcf");
+    let card = sample_card("zz-fields-card");
+    vdir::write_item(&file, &card).unwrap();
+    let uri = "sioul:contact/zz-fields-card";
+    let first = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    assert_eq!((first["name"].as_str(), first["org"].as_str(), first["title"].as_str(), first["birthday"].as_str(), first["notes"].as_str()), (Some("Zz Fields Camille"), Some("Exemple Studio"), Some("Architect"), Some("1984-05-12"), Some("Met at the market")), "{first:?}");
+    assert_eq!(first["parts"], json!({ "prefix": "Dr", "given": "Zz", "family": "Fields", "suffix": "Jr", "additional": "Camille" }), "{first:?}");
+    assert_eq!(first["emails"], json!([{ "label": "work", "value": "camille@example.org" }, { "label": "", "value": "camille.club@example.net" }]), "{first:?}");
+    assert_eq!((first["categories"].clone(), first["urls"].clone(), first["kind"].as_str(), first["book"].as_str()), (json!(["Friends", "Choir"]), json!(["https://example.org/camille"]), Some("person"), Some(format!("{}/{}", book.account, book.id).as_str())), "{first:?}");
+    assert_eq!(first["hours"]["open"]["value"].as_str(), Some("Mo-Fr 09:00-12:00; PH off"), "{first:?}");
+    assert!(first["photo"].as_str().is_some_and(|p| p.starts_with("file://")), "its picture, as a reference: {first:?}");
+    for line in ["NICKNAME:Cam", "X-OTHER-APP;X-PARAM=1:keep me", "item1.X-ABLabel:club"] {
+        assert!(first["other_lines"].as_array().unwrap().contains(&json!(line)), "{line}: {first:?}");
+    }
+    assert!(!first["other_lines"].to_string().contains("PHOTO") && !first.contains_key("file"), "its picture's line and its file are not other lines");
+    // A change of its notes alone: every other line as the server wrote it, its stamp renewed.
+    let noted = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "notes": "Met at the market, twice." } }));
+    assert_eq!(noted["isError"], false, "{noted}");
+    let after = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(lines_but(&after, &["NOTE", "REV"]), lines_but(&card, &["NOTE", "REV"]), "the CardDAV form kept byte for byte where unchanged:\n{after}");
+    assert!(after.contains("\r\nNOTE:Met at the market\\, twice.\r\n"), "{after}");
+    assert!(said_about("Zz Fields Camille").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
+    // Every field the table writes, changed at once.
+    let changed = json!({
+        "name": "Zz Fields Camille B.",
+        "parts": { "prefix": "Mme", "given": "Zz", "family": "Fields-Moreau", "suffix": "", "additional": "" },
+        "emails": [{ "label": "home", "value": "camille@example.org" }, { "label": "", "value": "camille.club@example.net" }],
+        "phones": [{ "label": "work", "value": "+33 4 00 00 00 20" }],
+        "org": "Exemple Atelier",
+        "title": "Engineer",
+        "addresses": [{ "label": "work", "value": "2 place du Square\n69001 Lyon\nFrance" }],
+        "birthday": "--05-12",
+        "notes": "Met at the market, twice.",
+        "urls": ["https://example.org/camille-b"],
+        "categories": ["Friends"],
+        "book": format!("{}/{}", other.account, other.id),
+        "hours": { "open": { "value": "Mo-Sa 10:00-18:00; PH off", "source": "typed", "checked": "2026-12-01", "holidays_open": false }, "phone": { "value": "Mo-Fr 09:00-10:00; PH off", "source": "", "checked": "", "holidays_open": false }, "note": "By appointment" },
+        "kind": "org",
+    });
+    let changed = changed.as_object().unwrap().clone();
+    for name in fields::writable("contact") {
+        assert!(changed.contains_key(&name), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
+    }
+    for (key, value) in &changed {
+        assert_ne!(&first[key.as_str()], value, "the guard's change of {key} changes nothing");
+    }
+    let answer = call(&mut server, "update_contact", json!({ "contact": uri, "fields": changed }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    assert!(!file.exists() && other.items().len() == 1, "moved once, through the journal");
+    let second = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    reads_as_written(&second, &changed, "the card");
+    let moved = std::fs::read_to_string(&other.items()[0]).unwrap();
+    for line in ["PRODID:-//Example//Phone 1.0//EN", "NICKNAME:Cam", "X-OTHER-APP;X-PARAM=1:keep me", "PHOTO;ENCODING=b;TYPE=PNG:aGVsbG8=", "item1.EMAIL;TYPE=INTERNET:camille.club@example.net", "item1.X-ABLabel:club"] {
+        assert!(sioul_core::lines::unfold(&moved).contains(&line.to_string()), "{line} kept byte for byte:\n{moved}");
+    }
+    // The whole record given back as read changes nothing; Undo puts it back where it was.
+    let same = call(&mut server, "update_contact", json!({ "contact": uri, "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    assert!(said_about("Zz Fields Camille B.").put_back(), "Undo");
+    assert!(other.items().is_empty(), "back where it was");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
+    let _ = std::fs::remove_file(&file);
+}
+
+/// What a card's `fields` refuse, nothing written: a card kept from agents
+/// (a closed project's client), a read-only field (its reason), a mark
+/// other than an organisation's, a birthday that is no day, a card left with
+/// neither name nor address, a book that is gone, a card in a book that can
+/// only be read. What a new card takes, said with Undo; hours a card gets
+/// for the first time tick its open calls, as the window ticks them; a new
+/// card refused while things in no project are closed to agents.
+#[test]
+fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
+    let _home = super::home_lock();
+    let home = home();
+    let mut server = server();
+    for tool in [json!({ "contact": "sioul:contact/zeugma-ltd" })] {
+        let refused = call(&mut server, "get_contact", tool.clone());
+        assert!(refused["isError"] == true && text(&refused).contains("kept from agents") && !refused.to_string().contains("Zeugma"), "{refused}");
+    }
+    let kept = call(&mut server, "update_contact", json!({ "contact": "sioul:contact/zeugma-ltd", "fields": { "notes": "x" } }));
+    assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{kept}");
+    // A new card, in the book new contacts go into, said with Undo.
+    let made = call(&mut server, "add_contact", json!({ "fields": { "name": "Zz Fields Office", "phones": [{ "label": "work", "value": "+33 1 00 00 00 40" }], "categories": ["Offices"] } }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uri = made["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let card = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    assert_eq!((card["name"].as_str(), card["categories"].clone(), card["phones"][0]["value"].as_str()), (Some("Zz Fields Office"), json!(["Offices"]), Some("+33 1 00 00 00 40")), "{card:?}");
+    let made_said = said_about("Zz Fields Office");
+    assert!(made_said.line.contains("added the contact"), "{}", made_said.line);
+    let path = made_said.files[0].path.clone();
+    let text_before = std::fs::read_to_string(&path).unwrap();
+    for (asked, said) in [
+        (json!({ "uid": "another" }), "is read only"),
+        (json!({ "photo": "file:///elsewhere.png" }), "never writes a card's picture"),
+        (json!({ "other_lines": ["X-NEW:1"] }), "is read only"),
+        (json!({ "kind": "person" }), "written “org” alone"),
+        (json!({ "birthday": "someday" }), "“birthday” is a day"),
+        (json!({ "name": "", "parts": { "prefix": "", "given": "", "family": "", "suffix": "", "additional": "" }, "emails": [] }), "needs a name or an address"),
+        (json!({ "book": "local/no-such-book" }), "no longer here"),
+        (json!({ "colour": "red" }), "takes no field “colour”"),
+        (json!({ "notes": "The code is [code hidden]" }), "what Sioul hides from agents"),
+    ] {
+        let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": asked }));
+        assert_eq!(refused["isError"], true, "{asked}: {refused}");
+        assert!(text(&refused).contains(said), "{asked}: {}", text(&refused));
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "nothing written");
+    // Hours it gets for the first time: its open call tied to it ticked "Needs an open office", one Undo for both.
+    let call_task = call(&mut server, "add_task", json!({ "title": "Zz fields, call the office", "kind": "call", "fields": { "contacts": [{ "name": "Zz Fields Office", "uri": uri }] } }));
+    assert_eq!(call_task["isError"], false, "{call_task}");
+    let task_uid = call_task["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let hours = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "hours": { "open": { "value": "Mo-Fr 09:00-12:00; PH off", "source": "typed", "checked": "2026-12-13", "holidays_open": false } } } }));
+    assert_eq!(hours["isError"], false, "{hours}");
+    assert_eq!(hours["structuredContent"]["ticked"], 1, "{hours}");
+    let task = record(&call(&mut server, "get_task", json!({ "task": task_uid })), "task");
+    assert_eq!(task["office_hours"].as_bool(), Some(true), "{task:?}");
+    assert!(said_about("Zz Fields Office").put_back(), "Undo");
+    assert_eq!(record(&call(&mut server, "get_task", json!({ "task": task_uid })), "task")["office_hours"].as_bool(), Some(false), "the tick put back");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "the card put back");
+    // A card in a book that can only be read is never written.
+    vdir::prepare(Kind::Contacts, "zzbooks", "readonly", "Zz read only", None).unwrap();
+    let state = vdir::state_path("zzbooks", Kind::Contacts, "readonly");
+    let mut read_only = vdir::State::load(&state);
+    read_only.read_only = true;
+    read_only.save(&state).unwrap();
+    let locked = Kind::Contacts.root().join("zzbooks/readonly/zz-fields-locked.vcf");
+    let locked_text = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-fields-locked\r\nFN:Zz Fields Locked\r\nEND:VCARD\r\n";
+    vdir::store_item(&locked, locked_text).unwrap();
+    let refused = call(&mut server, "update_contact", json!({ "contact": "sioul:contact/zz-fields-locked", "fields": { "notes": "x" } }));
+    assert!(refused["isError"] == true && text(&refused).contains("can only be read"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&locked).unwrap(), locked_text, "nothing written");
+    // Undo of the new card takes it away; a new card refused while things in no project are closed.
+    assert!(made_said.put_back(), "Undo of the new card");
+    assert!(!path.exists(), "the new card gone");
+    let closed = home.root.join("config/sioul/zz-fields-outside-closed.toml");
+    write_config_with(&closed, &std::fs::read_to_string(&home.config).unwrap(), "mcp.outside_projects", "false");
+    let mut closed_server = super::super::protocol::Server::new(&closed, "en");
+    let outside = call(&mut closed_server, "add_contact", json!({ "fields": { "name": "Zz Fields Never" } }));
+    assert!(outside["isError"] == true && text(&outside).contains("Things in no project are closed"), "{outside}");
+    let _ = std::fs::remove_file(task_file(&task_uid));
+    let _ = std::fs::remove_file(&locked);
+}
+
+/// A person's whole record, as `profile` gives it for one person.
+fn person_record(answer: &Value) -> Map<String, Value> {
+    assert_eq!(answer["isError"], false, "{answer}");
+    let fields = answer["structuredContent"]["persons"][0]["fields"].as_object().cloned().unwrap_or_else(|| panic!("no fields: {answer}"));
+    for name in fields::readable("person") {
+        assert!(fields.contains_key(&name), "person: {name} is not read through MCP: {answer}");
+    }
+    for name in fields.keys() {
+        assert!(fields::readable("person").contains(name), "person: {name} is read but not in the table");
+    }
+    fields
+}
+
+/// Every field of a person of the household (the standing rule of 12
+/// December 2026, step 3): a sample with every field set, written by the
+/// household's own writer, reads back whole through `profile`; every field
+/// the table writes changes through `update_profile`'s `fields` at once and
+/// reads back as written (a card given here leaves whoever had it); the
+/// whole record given back changes nothing; Undo puts the store back byte for
+/// byte. Their switches for agents, and every other field read only, are
+/// refused, as a card or a child kept from agents is; what the agent may
+/// not see stays in what it writes.
+#[test]
+fn every_field_of_a_person_is_read_and_written_through_mcp() {
+    use sioul_core::persons::{self, Persons, Person, Place, Reach};
+    use std::collections::BTreeMap;
+    // The shared home's lock first, then the household's, always in this order.
+    let _home = super::home_lock();
+    let _persons = persons_lock();
+    home();
+    let mut server = server();
+    let path = Persons::default_path();
+    let was = std::fs::read(&path).unwrap();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    for uid in ["zz-person-a", "zz-person-b"] {
+        std::fs::write(book.dir.join(format!("{uid}.vcf")), format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{uid}\r\nFN:Zz {uid}\r\nEND:VCARD\r\n")).unwrap();
+    }
+    let day = |text: &str| text.parse::<jiff::civil::Date>().ok();
+    let reach = |label: &str, value: &str| Reach { label: label.into(), value: value.into(), ..Reach::default() };
+    persons::change(&path, |store| {
+        store.put(Person {
+            id: "p-zz-fields".into(),
+            name: "Zz Fields".into(),
+            full_name: "Zz Fields Example".into(),
+            relation: "kin".into(),
+            born: day("1970-03-04"),
+            lives_with: Some(true),
+            cards: vec!["zz-person-a".into()],
+            since: day("2001-01-01"),
+            until: day("2040-01-01"),
+            agents: true,
+            usual_name: "Zz".into(),
+            phones: BTreeMap::from([("ph-1".to_string(), reach("mobile", "+33 6 00 00 00 30"))]),
+            emails: BTreeMap::from([("em-1".to_string(), reach("personal", "zz.fields@example.org"))]),
+            places: BTreeMap::from([("pl-1".to_string(), Place { label: "home".into(), lines: vec!["1 Example Lane".into()], postcode: "69000".into(), city: "Lyon".into(), country: "FR".into(), ..Place::default() })]),
+            ..Person::default()
+        });
+        // Another of the household holding a card the change gives away, and one kept from agents.
+        store.put(Person { id: "p-zz-other".into(), name: "Zz Other".into(), relation: "kin".into(), cards: vec!["zz-person-b".into(), "zeugma-ltd".into()], agents: true, ..Person::default() });
+    })
+    .unwrap();
+    let ask = |server: &mut super::super::protocol::Server, id: &str| person_record(&call(server, "profile", json!({ "person": format!("sioul:person/{id}") })));
+    let first = ask(&mut server, "p-zz-fields");
+    assert_eq!((first["born"].as_str(), first["lives_with"].as_bool(), first["cards"].clone(), first["relation"].as_str(), first["agents"].as_bool()), (Some("1970-03-04"), Some(true), json!(["zz-person-a"]), Some("kin"), Some(true)), "{first:?}");
+    assert_eq!(first["phones"], json!({ "ph-1": { "label": "mobile", "value": "+33 6 00 00 00 30" } }), "{first:?}");
+    assert_eq!(ask(&mut server, "p-zz-other")["cards"], json!(["zz-person-b"]), "a card kept from agents left out");
+    let before = std::fs::read(&path).unwrap();
+    // Every field the table writes, changed at once.
+    let changed = json!({
+        "name": "Zz Fields Two",
+        "full_name": "Zz Fields Example-Two",
+        "usual_name": "Zed",
+        "relation": "other-parent",
+        "born": "1971-04-05",
+        "lives_with": false,
+        "cards": ["zz-person-a", "zz-person-b"],
+        "of": ["p-tilda"],
+        "since": "2002-02-02",
+        "until": "2041-02-02",
+        "phones": { "ph-1": { "label": "work", "value": "+33 1 00 00 00 31" } },
+        "emails": { "em-1": { "label": "work", "value": "zz.two@example.org" } },
+        "places": { "pl-1": { "label": "work", "name": "Zz Office", "lines": ["3 Example Road"], "postcode": "10001", "city": "New York", "state": "NY", "country": "US" } },
+    });
+    let changed = changed.as_object().unwrap().clone();
+    for name in fields::writable("person") {
+        assert!(changed.contains_key(&name), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
+    }
+    for (key, value) in &changed {
+        assert_ne!(&first[key.as_str()], value, "the guard's change of {key} changes nothing");
+    }
+    let answer = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "fields": changed }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let second = ask(&mut server, "p-zz-fields");
+    reads_as_written(&second, &changed, "the person");
+    let store = Persons::load(&path);
+    assert_eq!(store.get("p-zz-other").map(|p| p.cards.clone()), Some(vec!["zeugma-ltd".to_string()]), "the card left whoever had it; the one kept from agents stayed");
+    let same = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "fields": second }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    assert!(said_about("Zz Fields Two").put_back(), "Undo");
+    assert_eq!(std::fs::read(&path).unwrap(), before, "the store put back byte for byte");
+    // A new entry gets an id of its own; the kept card stays when the agent empties the list.
+    let added = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "fields": { "phones": { "new": { "label": "home", "value": "+33 4 00 00 00 32" } } } }));
+    assert_eq!(added["isError"], false, "{added}");
+    let phones = Persons::load(&path).get("p-zz-fields").map(|p| p.phones.clone()).unwrap();
+    assert!(phones.len() == 2 && phones.contains_key("ph-1") && !phones.contains_key("new"), "{phones:?}");
+    let emptied = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-other", "fields": { "cards": [] } }));
+    assert_eq!(emptied["isError"], false, "{emptied}");
+    assert_eq!(Persons::load(&path).get("p-zz-other").map(|p| p.cards.clone()), Some(vec!["zeugma-ltd".to_string()]), "what the agent cannot see stays");
+    // Refused, nothing written: their switches and every other read-only field, what is kept from agents, a word Sioul does not know.
+    let kept_now = std::fs::read(&path).unwrap();
+    for (person, asked, said) in [
+        ("p-zz-fields", json!({ "agents": false }), "agents never change their own access"),
+        ("p-zz-fields", json!({ "agents_health": true }), "agents never change their own access"),
+        ("p-zz-fields", json!({ "handed": 18 }), "is read only"),
+        ("p-zz-fields", json!({ "other": { "x": 1 } }), "is read only"),
+        ("p-zz-fields", json!({ "id": "p-elsewhere" }), "is read only"),
+        ("p-zz-fields", json!({ "cards": ["zeugma-ltd"] }), "kept from agents"),
+        ("p-zz-fields", json!({ "relation": "other-parent", "of": ["p-quorvelle"] }), "no child of the household open to agents"),
+        ("p-zz-fields", json!({ "relation": "boss" }), "“relation” is child, parent"),
+        ("p-zz-fields", json!({ "name": "Odile" }), "already among"),
+        ("p-zz-fields", json!({ "born": "someday" }), "“born” is a day"),
+        ("me", json!({ "relation": "kin" }), "never changed"),
+    ] {
+        let refused = call(&mut server, "update_profile", json!({ "person": format!("sioul:person/{person}"), "fields": asked }));
+        assert_eq!(refused["isError"], true, "{asked}: {refused}");
+        assert!(text(&refused).contains(said), "{asked}: {}", text(&refused));
+    }
+    let twice = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-fields", "born": "1972-01-01", "fields": { "born": "1973-01-01" } }));
+    assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
+    assert_eq!(std::fs::read(&path).unwrap(), kept_now, "nothing written");
+    // The switches are in no tool's schema: only read.
+    let tools = super::ask(&mut server, "tools/list", json!({}));
+    assert!(!tools.to_string().contains("agents_health"), "no tool takes the switch");
+    std::fs::write(&path, was).unwrap();
+    for uid in ["zz-person-a", "zz-person-b"] {
+        let _ = std::fs::remove_file(book.dir.join(format!("{uid}.vcf")));
+    }
+}
+
+/// A person renamed through MCP renames what named them by their old name,
+/// as their page does (the window's `rename_texts`): a paper's holder text,
+/// in the wallet under its lock, in the same Undo as the household's store;
+/// someone an agenda names is refused here, the agenda's words living in
+/// config.toml, written only through the sealed store's door, nothing written.
+#[test]
+fn a_person_renamed_renames_the_texts_that_named_them() {
+    use sioul_core::papers::{Paper, Wallet};
+    use sioul_core::persons::{self, Person, Persons};
+    // The shared home's lock first, then the household's, always in this order.
+    let _home = super::home_lock();
+    let _persons = persons_lock();
+    let home = home();
+    // A notes folder of its own: its wallet apart from the other tests'.
+    let store = home.root.join("zz-rename-store");
+    std::fs::create_dir_all(&store).unwrap();
+    let mut wallet = Wallet::load(&store).unwrap();
+    wallet.put(Paper { id: "zz-rename-paper".into(), title: "Zz library card".into(), holder: "Zz Rename".into(), ..Default::default() });
+    wallet.save().unwrap();
+    let path = home.root.join("config/sioul/zz-rename.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "case_store", &format!("\"{}\"", store.display().to_string().replace('\\', "\\\\")));
+    let mut server = super::super::protocol::Server::new(&path, "en");
+    let persons_path = Persons::default_path();
+    let was = std::fs::read(&persons_path).unwrap();
+    persons::change(&persons_path, |store| {
+        store.put(Person { id: "p-zz-rename".into(), name: "Zz Rename".into(), relation: "kin".into(), agents: true, ..Person::default() });
+    })
+    .unwrap();
+    let manifest = store.join(sioul_core::papers::MANIFEST);
+    let wallet_before = std::fs::read_to_string(&manifest).unwrap();
+    let persons_before = std::fs::read(&persons_path).unwrap();
+    let renamed = call(&mut server, "update_profile", json!({ "person": "sioul:person/p-zz-rename", "fields": { "name": "Zz Renamed" } }));
+    assert_eq!(renamed["isError"], false, "{renamed}");
+    assert_eq!(Wallet::load(&store).unwrap().get("zz-rename-paper").map(|p| p.holder.clone()), Some("Zz Renamed".to_string()), "the holder text follows the name");
+    assert!(said_about("Zz Renamed").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&manifest).unwrap(), wallet_before, "the wallet put back");
+    assert_eq!(std::fs::read(&persons_path).unwrap(), persons_before, "the store put back");
+    // Someone an agenda names: its words would go into config.toml, which a custom configuration never writes.
+    let agenda = home.root.join("config/sioul/zz-rename-agenda.toml");
+    std::fs::write(&agenda, format!("{}\n[agenda.calendars.\"local/zz-rename-agenda\"]\nwhose = \"someone\"\nperson = \"p-zz-rename\"\nname = \"Zz Rename\"\n", std::fs::read_to_string(&path).unwrap())).unwrap();
+    let mut agenda_server = super::super::protocol::Server::new(&agenda, "en");
+    let refused = call(&mut agenda_server, "update_profile", json!({ "person": "sioul:person/p-zz-rename", "name": "Zz Renamed" }));
+    assert!(refused["isError"] == true && text(&refused).contains("rename them on their page"), "{refused}");
+    assert_eq!(std::fs::read(&persons_path).unwrap(), persons_before, "nothing written");
+    std::fs::write(&persons_path, was).unwrap();
 }

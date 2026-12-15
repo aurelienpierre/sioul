@@ -423,7 +423,7 @@ const EXCHANGE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(60)
 /// (review of phase 2, M3); then what waited and may come now ("The Porch
 /// opens"), and a few hundred messages more read for money, so that From
 /// mail opens on what is found.
-fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
+fn mail_round(exchanged: std::sync::mpsc::Receiver<bool>) {
     crate::mailnote::hold();
     // The accounts fetched beside the exchange; what follows a fetch (your rules first)
     // waits for the exchange, which brings what other devices did and undid (`Exchanged`).
@@ -432,8 +432,9 @@ fn mail_round(exchanged: std::sync::mpsc::Receiver<()>) {
         let done = std::sync::Arc::clone(&done);
         crate::spawn_named("steps", move || fetch_mail(&load_config(), &done))
     };
-    let _ = exchanged.recv_timeout(EXCHANGE_AT_MOST);
-    done.say();
+    // Whether it read the other devices' words: given up waiting for, it did not.
+    let read = exchanged.recv_timeout(EXCHANGE_AT_MOST).unwrap_or(false);
+    done.say(read);
     // The logbook of claims written by your rules' pass: sent now, not at the next step, so
     // that the others hear this phone's claims and acknowledgements within its quarter of an hour.
     if fetching.join().is_ok_and(|fetched| fetched.claims_written) {
@@ -470,31 +471,44 @@ const DRAFTS_AT_MOST: std::time::Duration = std::time::Duration::from_secs(20);
 #[derive(Default)]
 struct Exchanged {
     done: Mutex<bool>,
+    /// The exchange read the other devices' words (`exchange_read`).
+    read: std::sync::atomic::AtomicBool,
     said: std::sync::Condvar,
 }
 
 impl Exchanged {
-    fn say(&self) {
+    fn say(&self, read: bool) {
+        self.read.store(read, Ordering::Relaxed);
         if let Ok(mut done) = self.done.lock() {
             *done = true;
         }
         self.said.notify_all();
     }
 
-    fn wait(&self) {
-        let Ok(mut done) = self.done.lock() else { return };
+    /// Waits for the exchange; whether it read the other devices' words
+    /// (forged mail moves on them alone: review of the second build, SF3).
+    fn wait(&self) -> bool {
+        let Ok(mut done) = self.done.lock() else { return false };
         while !*done {
             match self.said.wait_timeout(done, EXCHANGE_AT_MOST) {
                 Ok((next, timeout)) => {
                     done = next;
-                    if timeout.timed_out() {
-                        return;
+                    if timeout.timed_out() && !*done {
+                        return false;
                     }
                 }
-                Err(_) => return,
+                Err(_) => return false,
             }
         }
+        self.read.load(Ordering::Relaxed)
     }
+}
+
+/// Whether an exchange (`share::exchange_here`'s answer) read the shared
+/// folder, and with it the other devices' words: sharing off, there are none
+/// to read.
+fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>) -> bool {
+    !matches!(exchanged, Some(Err(_)))
 }
 
 /// The inbox of each account fetched, every account at once (each in a
@@ -523,8 +537,12 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                         // Its ties to projects, the tasks routes make of it, your rules, as the
                         // window does them (`arrivals`): once the step's exchange brought what
                         // other devices did and undid, before your spam filter moves anything.
-                        exchanged.wait();
+                        let read = exchanged.wait();
                         crate::arrivals::in_background(&report.new, report.first);
+                        // Forged mail into its folder once chosen (docs/porch.md, "Forged mail"), only on the
+                        // other devices' words this exchange read (review of the second build, SF3); then what
+                        // your spam filter moves.
+                        crate::spam::forged_after_fetch(account, &report.new, report.first, || read);
                         crate::spam::after_fetch(account, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
@@ -724,7 +742,7 @@ fn step(reason: &str) -> serde_json::Value {
     // it on): for ten minutes while it stays in use, a code may be on its way (`code_expected`).
     let unlocked = if code_fetch(&config) { unlocked_at() } else { 0 };
     let expecting = code_expected(unlocked, started, unlocked > 0 && phone_in_use());
-    let (exchanged_said, exchanged) = std::sync::mpsc::channel::<()>();
+    let (exchanged_said, exchanged) = std::sync::mpsc::channel::<bool>();
     let due = mail_due(&config, started, MAILED.load(Ordering::Relaxed), tells) || (expecting && code_round_due(&config, started, MAILED.load(Ordering::Relaxed)));
     let mut mail = due.then(|| {
         MAILED.store(started, Ordering::Relaxed);
@@ -757,7 +775,9 @@ fn step(reason: &str) -> serde_json::Value {
     let exchanged = crate::share::exchange_here(fetch_first);
     // Notes, papers and letters as plain files on your server, where the sharing runs, when due (`plainsync`).
     let plain = crate::spawn_named("steps", crate::plainsync::background_step);
-    // The exchange done: the mail round may tell what it fetched, what another device told now known.
+    // The exchange done: the mail round may tell what it fetched, what another device told now known,
+    // and move forged mail when it read the other devices' words.
+    let _ = exchanged_said.send(exchange_read(&exchanged));
     drop(exchanged_said);
     // New mail's notification taken away once each message it told is settled on any device, at
     // every step, a mail round or not (review of phase 2, M1): the words this exchange brought.
@@ -772,7 +792,8 @@ fn step(reason: &str) -> serde_json::Value {
         let now = jiff::Timestamp::now().as_second();
         if mail_due(&config, now, MAILED.load(Ordering::Relaxed), tellable(&config)) {
             MAILED.store(now, Ordering::Relaxed);
-            let (done, said) = std::sync::mpsc::channel::<()>();
+            let (done, said) = std::sync::mpsc::channel::<bool>();
+            let _ = done.send(exchange_read(&exchanged));
             drop(done);
             mail = Some(crate::spawn_named("steps", move || mail_round(said)));
         }
@@ -898,6 +919,18 @@ pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *m
     let reason = if reason.is_null() { String::new() } else { unsafe { std::ffi::CStr::from_ptr(reason) }.to_string_lossy().to_string() };
     let answer = std::panic::catch_unwind(|| step(&reason)).unwrap_or_else(|_| serde_json::json!({ "next": STEP_AWAKE }));
     crate::alarms::handed(answer.to_string())
+}
+
+/// The background service's card's words now, without a step
+/// (StepService.nativeNote, in the service's own process, on a thread of
+/// Java's): `note`. A press of the card's calls' buttons shows at once, since
+/// `calls::words` reads the press Java has just written; the step that shares
+/// it may wait behind a step under way, and runs none while the window shows.
+// SAFETY: no other symbol of the program has this name.
+#[unsafe(no_mangle)]
+pub extern "C" fn sioul_steps_note() -> *mut std::ffi::c_char {
+    let answer = std::panic::catch_unwind(|| note().to_string()).unwrap_or_default();
+    crate::alarms::handed(answer)
 }
 
 /// Java says this process is the background service's: Android's modes are
@@ -1046,6 +1079,26 @@ mod tests {
             let open = through_words(Some(sioul_core::everywhere::Reach { until: None, open: true, ..reach }), &now, &tr);
             assert_eq!(open["line"], tr.text("through-line-open", None));
         }
+    }
+
+    /// The card's words asked without a step (StepService.nativeNote, after
+    /// a press of its calls' buttons, 15 December 2026): the whole of what a
+    /// step says of the card, in one JSON text Java reads, made now.
+    #[test]
+    fn the_card_s_words_come_without_a_step() {
+        let before = jiff::Timestamp::now().as_millisecond();
+        let text = sioul_steps_note();
+        assert!(!text.is_null());
+        // SAFETY: just handed by `sioul_steps_note`, a C string, given back below.
+        let said = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy().to_string();
+        // SAFETY: handed by `sioul_steps_note` and not used after.
+        unsafe { crate::alarms::sioul_string_free(text) };
+        let note: serde_json::Value = serde_json::from_str(&said).expect("JSON Java reads");
+        assert!(note["at"].as_i64().unwrap_or(0) >= before, "made now: never left aside as older than the words shown");
+        assert_eq!(note["title"], tr().text("dnd-steps-note", None));
+        assert!(note["text"].is_string());
+        assert!(note["calls"].is_object(), "the calls' buttons' words, empty where this device screens no call");
+        assert_eq!(note["through"]["quarter"], through_words(None, &sioul_core::zone::now(), tr())["quarter"]);
     }
 
     #[test]

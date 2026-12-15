@@ -524,9 +524,13 @@ jobs:
             $py tools/affected-tests.py --ci --part tests --cargo-arg=--release --cargo-arg=--locked --all
           fi
 
-  # The window's three tests that need no display, with each system's own Qt:
-  # every icon the window names is in its bundled themes, as Qt reads them
-  # with no theme of the system's, and every bundled icon draws
+  # The window's unit tests (every #[cfg(test)] module of
+  # crates/sioul-app/src: `cargo test -p sioul-app --lib`, filtered by module
+  # on a push, every one on a whole run; before 14 December 2026 CI never ran
+  # them), on Linux inside a D-Bus session of their own (dbus-run-session), as
+  # on a computer. Then, with no bus as their bounds were measured, the window's three tests that need no display, with
+  # each system's own Qt: every icon the window names is in its bundled
+  # themes, as Qt reads them with no theme of the system's, and every bundled icon draws
   # (crates/sioul-app/tests/icons.rs): a name missing there shows nothing on
   # Windows, macOS and phones, while a Linux desktop draws it from its own
   # theme. And what a computer attaches to a text, made fit for a multimedia
@@ -569,7 +573,8 @@ jobs:
 
       # As the programs' job, and the libraries Qt WebEngine loads with (NSS,
       # ALSA, X11's extensions, GBM): the icons' test runs a program linked
-      # with it; most come with the runner's browsers.
+      # with it; most come with the runner's browsers. And dbus-run-session
+      # (package dbus), the unit tests' session bus.
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
@@ -577,7 +582,7 @@ jobs:
           # and failed the update; nothing installed here comes from it.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev libvulkan-dev libxkbcommon-dev lld dbus
           sudo apt-get install -y --no-install-recommends libnss3 libasound2t64 libxkbfile1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libgbm1 libxshmfence1
 
       - name: Qt
@@ -631,7 +636,10 @@ jobs:
           fi
           exit $failed
 
-      - name: Icons and attachments
+      # tools/affected-tests.py --part app: the unit tests' command, then the
+      # icons, attach and idle tests', in release as the programs' cache is;
+      # on Linux the unit tests inside dbus-run-session.
+      - name: Unit tests, icons, attachments and rest
         shell: bash
         env:
           BASE: ${{ needs.scope.outputs.base }}

@@ -105,11 +105,14 @@ impl Kind {
 }
 
 /// One contract.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Contract {
+    /// Its id, made once from its title: its address is `sioul:contract/<id>`.
     pub id: String,
+    /// What it is: rent, energy, telecom, insurance, health, subscription, hosting, bank, other (`Kind`).
     #[serde(default)]
     pub kind: Kind,
+    /// Its title, as the Budgets page shows it.
     pub title: String,
     /// Who it is with: "EDF", "MAIF".
     #[serde(default)]
@@ -120,6 +123,7 @@ pub struct Contract {
     /// The budget preset that pays it, by id.
     #[serde(default)]
     pub preset: String,
+    /// The day it started.
     #[serde(default, deserialize_with = "crate::budget::dates::optional")]
     pub started: Option<Date>,
     /// When it renews by itself (its anniversary), if it does.
@@ -137,6 +141,7 @@ pub struct Contract {
     /// What it covers (an insurance: legal protection, liability…).
     #[serde(default)]
     pub covers: String,
+    /// The person's own notes about it.
     #[serde(default)]
     pub notes: String,
     /// The paper holding it, in the papers wallet.

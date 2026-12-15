@@ -94,6 +94,10 @@ pub mod qobject {
         // views read them.
         #[qproperty(QString, dose_marks)]
         #[qproperty(f64, dose_read_at)]
+        // Today's doses for their card (`health::dose_cards_of`, DoseCard.qml):
+        // each as Health's list has it, whether marked and the doubt, with its
+        // medicine named in full; from the same read as the marks.
+        #[qproperty(QString, dose_cards)]
         #[qproperty(QString, tasks)]
         // The tasks whose writes are under way or failed, by UID (`taskwrites::shown`):
         // {saving, problem, failed}; "" when none, the usual case.
@@ -619,9 +623,17 @@ pub mod qobject {
 
         /// Does something to a message: "read", "unread", "flag", "unflag" at once;
         /// "archive", "trash", "junk", "not-junk", "not-spam" (mail set aside as
-        /// spam, back in its lane), "move" (to `target`) after ten seconds to undo.
+        /// spam, back in its lane), "move" (to `target`) after ten seconds to undo;
+        /// "forged" (into its account's folder for forged mail) and "genuine"
+        /// (its sender passes for the name it used, back in the inbox).
         #[qinvokable]
         fn act(self: Pin<&mut Sioul>, key: &QString, action: &QString, target: &QString);
+
+        /// The folder forged mail of `account` goes into: one of its folders
+        /// (`name`), or one made under the name typed (`create`). Never made
+        /// by Sioul by itself (docs/porch.md, "Forged mail").
+        #[qinvokable]
+        fn forged_folder(self: Pin<&mut Sioul>, account: &QString, name: &QString, create: bool);
 
         /// The same act on several messages (a JSON list of keys; a mailbox row's
         /// keys as a list within it, one message), under one "Undo".
@@ -1000,6 +1012,12 @@ pub mod qobject {
         /// (`health::need_item`): pure reads, no dose record.
         #[qinvokable]
         fn need_item(self: &Sioul, date: &QString, key: &QString) -> QString;
+
+        /// The doses of a day other than today, for their card
+        /// (`health::dose_day`): the health file alone, plainly; "{}" for
+        /// today, whose doses come from the Health job (`dose_cards`).
+        #[qinvokable]
+        fn dose_day(self: &Sioul, date: &QString) -> QString;
 
         /// A date asked's card (the unified agenda, part 4: `dated::card`):
         /// a letter's, a contract's notice day, a paper's, a payment's, an
@@ -1549,6 +1567,11 @@ pub mod qobject {
         #[qinvokable]
         fn forget_new_tasks(self: Pin<&mut Sioul>);
 
+        /// The full task views show the tasks assigned to others alone (`on`), or yours again
+        /// (docs/tasks.md, "Assigned to"): never kept, yours again once the page is left.
+        #[qinvokable]
+        fn show_tasks_of_others(self: Pin<&mut Sioul>, on: bool);
+
         /// One task in full, with its steps and what it is tied to, as JSON.
         #[qinvokable]
         fn task(self: &Sioul, uid: &QString) -> QString;
@@ -1622,6 +1645,11 @@ pub mod qobject {
         #[qinvokable]
         fn set_weather(self: Pin<&mut Sioul>, weather: &QString);
 
+        /// Plan again, in a steady plan: today's order forgotten and kept
+        /// again from the plan made now (`work::plan_again`).
+        #[qinvokable]
+        fn plan_again(self: Pin<&mut Sioul>);
+
         /// Deletes a task after ten seconds to undo.
         #[qinvokable]
         fn delete_task(self: Pin<&mut Sioul>, uid: &QString);
@@ -1645,9 +1673,9 @@ pub mod qobject {
         fn search_tasks(self: &Sioul, query: &QString, except: &QString) -> QString;
 
 
-        /// Starts a focus session on a task.
+        /// Starts a focus session on a task, shown at once; returns what went wrong, else "".
         #[qinvokable]
-        fn focus_start(self: Pin<&mut Sioul>, uid: &QString, minutes: i32);
+        fn focus_start(self: Pin<&mut Sioul>, uid: &QString, minutes: i32) -> QString;
 
         /// Pauses the focus session, or goes on.
         #[qinvokable]
@@ -1917,6 +1945,11 @@ pub mod qobject {
         #[qinvokable]
         fn set_weather_place(self: Pin<&mut Sioul>, name: &QString, latitude: f64, longitude: f64);
 
+        /// The air quality beside the weather, shown and asked for, or not
+        /// (`[weather] air_quality`); off, its forecast kept is removed.
+        #[qinvokable]
+        fn set_weather_air(self: Pin<&mut Sioul>, on: bool);
+
         /// The health page: the week of the day shown, the medicines, the prescriptions, as JSON.
         #[qinvokable]
         fn health_page(self: &Sioul) -> QString;
@@ -2053,6 +2086,12 @@ pub mod qobject {
         /// The same, by a drag on the timeline: "Undo" offered (`health::drag_need`).
         #[qinvokable]
         fn drag_need(self: Pin<&mut Sioul>, edit: &QString) -> QString;
+
+        /// A time for you's day changed from its band's menu (JSON: key, date,
+        /// action "move" with from and to, "off", "back"; `foryou::change_day`):
+        /// "Undo" offered; returns what went wrong, else "".
+        #[qinvokable]
+        fn for_you_day(self: Pin<&mut Sioul>, edit: &QString) -> QString;
 
         /// A meal or a nap had already, today, before its time (JSON: date, key,
         /// from, "" for ending now): "Undo" offered (`health::had_need`).
@@ -2977,9 +3016,16 @@ pub mod qobject {
         fn budget_mail(self: &Sioul, budget: &QString) -> QString;
 
         /// A block of a budget's mail card written (its lists, JSON by field), or a new one
-        /// made (`id` empty), with Undo in the status line; {id, error} as JSON.
+        /// made (`id` empty), its way set when `way` is given ("debit" money out, "credit"
+        /// money in, "" as it is), with Undo in the status line; {id, error} as JSON.
         #[qinvokable]
-        fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString) -> QString;
+        fn set_budget_mail(self: Pin<&mut Sioul>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString;
+
+        /// A budget's mail rules kept in the budgets' file by your choice (the fold's Undo)
+        /// made rules again, said with Undo: at once when every device runs phase 10,
+        /// else once they do. "" when done, else what went wrong.
+        #[qinvokable]
+        fn fold_budget_mail(self: Pin<&mut Sioul>, budget: &QString) -> QString;
 
         /// The older settings converted into rules, as one act, said with Undo.
         #[qinvokable]
@@ -3884,6 +3930,13 @@ pub mod qobject {
         #[qinvokable]
         fn clock_line(self: &Sioul, start: &QString, end: &QString, clock: &QString) -> QString;
 
+        /// The line said where an event's hours are typed when they fall in a
+        /// time for you (`for_you::falls_line`): "This falls in your time for
+        /// you (18:00 to 19:30)."; "" otherwise. `start` and `end` as the form
+        /// gives them, on `clock` ("" the time zone shown).
+        #[qinvokable]
+        fn for_you_falls(self: &Sioul, start: &QString, end: &QString, clock: &QString) -> QString;
+
         /// The time zones whose name holds `query`, at most twelve, as a JSON list (`zone::matching`).
         #[qinvokable]
         fn zone_names(self: &Sioul, query: &QString) -> QString;
@@ -4331,6 +4384,7 @@ pub struct SioulRust {
     needs_view: QString,
     dose_marks: QString,
     dose_read_at: f64,
+    dose_cards: QString,
     tasks: QString,
     task_saves: QString,
     notes: QString,
@@ -4360,6 +4414,10 @@ pub struct SioulRust {
 /// What the background threads and the window share.
 #[derive(Default)]
 pub(crate) struct Shared {
+    /// Settings ▸ Extensions' choices of a calendar, an address book or a
+    /// task list, made off the window's thread one after the other
+    /// (`extensions::Choices`).
+    pub(crate) extension_choices: crate::extensions::Choices,
     /// The last "I'm eating now" pressed here, for "Dinner instead" to put
     /// back the meal it started (`health::eat_now`): in memory only.
     pub(crate) meal_pressed: Mutex<Option<crate::health::MealPressed>>,
@@ -4444,6 +4502,9 @@ pub(crate) struct Shared {
     pub(crate) work: Mutex<work::WorkState>,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
+    /// Each time the time running was shown at once (`work::focus_said`): a
+    /// plan read before it never sets the focus window back to what it read.
+    pub(crate) focus_said: AtomicU64,
     /// Everything links reach, read after the last change.
     pub(crate) loaded: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
     /// The last read of everything, kept when the cache is emptied: what the
@@ -5108,45 +5169,70 @@ const TOUR_LISTS: [&str; 8] = ["tour", "tour-pages", "tour-panels", "tour-settin
 
 /// Where the forecast is kept between fetches (the phone's card reads it too, `homecard`).
 pub(crate) fn weather_cache() -> PathBuf {
-    config::state_dir().join("weather.json")
+    sioul_core::weather::cache_in(&config::state_dir())
+}
+
+/// Where the air forecast is kept between fetches (the phone's card reads it too).
+pub(crate) fn air_cache() -> PathBuf {
+    sioul_core::air::cache_in(&config::state_dir())
 }
 
 /// A forecast is kept half an hour.
 const WEATHER_FRESH: i64 = 30 * 60;
 
 /// The weather applet, from the forecast kept, fetched again when it is half
-/// an hour old; nothing without a place.
+/// an hour old; nothing without a place. The air quality with it, unless
+/// `[weather] air_quality = false`: its forecast kept beside, fetched in the
+/// same round as the weather's, never alone (two services, two hosts: one
+/// request each).
 pub(crate) fn update_weather(qt: &QtThread, shared: &Arc<Shared>) {
     let config = load_config();
     let (Some(place), Some(latitude), Some(longitude)) = (config.weather.place.clone(), config.weather.latitude, config.weather.longitude) else {
         let _ = qt.queue(|mut sioul| sioul.as_mut().set_forecast(QString::default()));
         return;
     };
+    let air_on = config.weather.air();
     let now = sioul_core::zone::now();
     let kept: Option<sioul_core::weather::Forecast> = crate::files::read_to_string(weather_cache()).ok().and_then(|t| serde_json::from_str(&t).ok());
-    let shown = move |forecast: &sioul_core::weather::Forecast| {
-        let view = sioul_core::weather::view(forecast, &sioul_core::zone::now(), tr());
-        serde_json::json!({ "place": place, "view": view, "credit": tr().text("weather-credit", None) }).to_string()
+    let kept_air: Option<sioul_core::air::AirForecast> = air_on.then(|| crate::files::read_to_string(air_cache()).ok().and_then(|t| serde_json::from_str(&t).ok())).flatten();
+    let shown = move |forecast: &sioul_core::weather::Forecast, air: Option<&sioul_core::air::AirForecast>| {
+        let view = sioul_core::weather::view(forecast, air, &sioul_core::zone::now(), tr());
+        serde_json::json!({ "place": place, "view": view, "credit": tr().text("weather-credit", None), "air_on": air_on }).to_string()
     };
     if let Some(forecast) = kept.as_ref() {
-        let line = shown(forecast);
+        let line = shown(forecast, kept_air.as_ref());
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_forecast(QString::from(&line)));
     }
-    let stale = kept.as_ref().is_none_or(|f| now.timestamp().as_second() - f.fetched >= WEATHER_FRESH);
+    let old = |fetched: i64| now.timestamp().as_second() - fetched >= WEATHER_FRESH;
+    let stale = kept.as_ref().is_none_or(|f| old(f.fetched)) || (air_on && kept_air.as_ref().is_none_or(|a| old(a.fetched)));
     if !stale || offline() || shared.weather_fetching.swap(true, Ordering::Relaxed) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("backend", move || {
-        if let Ok(forecast) = sioul_sync::weather::forecast(latitude, longitude, sioul_core::zone::now().timestamp().as_second()) {
-            if let Ok(text) = serde_json::to_string(&forecast) {
+        let stamp = sioul_core::zone::now().timestamp().as_second();
+        let write = |path: PathBuf, text: Result<String, serde_json::Error>| {
+            if let Ok(text) = text {
                 let _ = crate::files::create_dir_all(config::state_dir());
-                let _ = crate::files::write(weather_cache(), text);
+                let _ = crate::files::write(path, text);
             }
+        };
+        let fetched = sioul_sync::weather::forecast(latitude, longitude, stamp).ok();
+        if let Some(forecast) = fetched.as_ref() {
+            write(weather_cache(), serde_json::to_string(forecast));
+        }
+        // The air in the same round, when it is asked for.
+        let new_air = if air_on { sioul_sync::weather::air(latitude, longitude, stamp).ok() } else { None };
+        if let Some(air) = new_air.as_ref() {
+            write(air_cache(), serde_json::to_string(air));
+        }
+        if fetched.is_some() || new_air.is_some() {
             // The phone's card shows it too, hour by hour.
             crate::homecard::weather_seen();
-            let line = shown(&forecast);
-            let _ = qt.queue(move |mut sioul| sioul.as_mut().set_forecast(QString::from(&line)));
+            if let Some(forecast) = fetched.as_ref().or(kept.as_ref()) {
+                let line = shown(forecast, new_air.as_ref().or(kept_air.as_ref()));
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().set_forecast(QString::from(&line)));
+            }
         }
         shared.weather_fetching.store(false, Ordering::Relaxed);
     });
@@ -5187,6 +5273,8 @@ pub(crate) fn mode_json() -> String {
         Reason::FreeTime => tr().text(if sioul_core::pause::nothing_now(&overrides, &config.free_time) { "mode-free-time-nothing" } else { "mode-free-time" }, None),
         Reason::Paused => tr().text("mode-paused", None),
         Reason::Extended => String::new(),
+        // A time for you (docs/areas.md, "Time for you"): its words, and its end only when something else begins then.
+        Reason::ForYou => sioul_core::quiet::for_you_line(tr(), &mode, mode.until.as_ref().map(crate::hours::mode_at).as_ref(), &now),
     };
     // Where this device, and not the hour, keeps what the time brings back: said after the
     // time's own sentence (docs/areas.md, "What each device is for").
@@ -5199,6 +5287,9 @@ pub(crate) fn mode_json() -> String {
     let today = overrides.closed_today(&now);
     // Which hours are set, and the night: the Porch asks for them while they are not.
     let set = |kind: &str| config.windows.iter().any(|w| w.kind() == kind);
+    // A time for you going on, and the next one (docs/areas.md, "Time for you"); set apart: the macro below reaches its depth.
+    let for_you = for_you_now(&config, &now);
+    let for_you_next = crate::hours::blocks(&now).next_for_you(now.timestamp().as_second()).and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|at| serde_json::json!({ "at": at.as_second(), "said": sioul_core::quiet::until_text(tr(), &at.to_zoned(now.time_zone().clone()), &now) }));
     serde_json::json!({
         "quiet": mode.quiet,
         "sleep": mode.sleeps(),
@@ -5222,12 +5313,27 @@ pub(crate) fn mode_json() -> String {
         "pauses": crate::pauses::moment(&config, &overrides, &now),
         // "I'm eating now": the meal going on, the one a press starts, today's meals (docs/health.md).
         "meal": crate::health::meal_moment(&now),
+        // The time for you going on: the person's words, and what they open when one was given (a note, a project…).
+        "for_you": for_you,
+        // The next time for you (docs/areas.md, "Time for you"): where an extension of work stops, said in its menu.
+        "for_you_next": for_you_next,
         // Do-not-disturb on every device (docs/do-not-disturb.md): its switch and where it holds.
         "dnd": crate::everywhere::moment(),
         // Expecting a call, while a phone of yours screens calls (docs/android.md, "Calls").
         "calls": crate::calls::moment()
     })
     .to_string()
+}
+
+/// The time for you going on at `now` (docs/areas.md, "Time for you"): its
+/// words, and the address they open with its kind (`links::kind_of`), when
+/// one of the settings gave one; none outside one. An event that counts as
+/// time for you opens nothing here: its card is the agenda's.
+fn for_you_now(config: &sioul_core::config::Config, now: &jiff::Zoned) -> serde_json::Value {
+    let blocks = crate::hours::blocks(now);
+    let Some((block, _)) = blocks.for_you_at(now.timestamp().as_second()) else { return serde_json::Value::Null };
+    let open = config.for_you.iter().find(|f| f.key() == block.key).map(|f| f.open.clone()).unwrap_or_default();
+    serde_json::json!({ "words": block.name, "open": open, "kind": if open.is_empty() { serde_json::Value::Null } else { serde_json::to_value(sioul_core::links::kind_of(&open)).unwrap_or_default() } })
 }
 
 fn compute(shared: &Shared) -> Views {
@@ -5839,20 +5945,36 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
     let (account, qt, shared) = (account.clone(), qt.clone(), Arc::clone(shared));
     let window = crate::mailnote::Window { active: shared.active.load(Ordering::Relaxed) };
     crate::spawn_named("backend", move || {
-        let moved = crate::spam::after_fetch(&account, &new, false);
+        // Forged mail first, into its folder when the address says so (docs/porch.md, "Forged mail"):
+        // never judged as spam, each move said with Undo, which brings it back as your word that it is genuine;
+        // only once an exchange asked now read every device's latest words (review of the second build, SF3).
+        let forged = crate::spam::forged_after_fetch(&account, &new, false, || crate::share::words_read_now(&qt, &shared));
+        if !forged.is_empty() {
+            let line = crate::mail::forged_moved_line(&account, &forged);
+            let (account, forged) = (account.clone(), forged.clone());
+            crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::spam::forged_back(&account, &forged));
+        }
+        let moved = forged.len() + crate::spam::after_fetch(&account, &new, false);
         // Mail's topics: the new mail judged by the topics' table (docs/topics.md, "The model").
         if crate::topics::after_fetch(&account, &new) > 0 {
             crate::mail::show_mail(&qt, &shared);
         }
         let filtered = crate::filters::after_fetch(&account, &new, false);
-        if !filtered.problem.is_empty() {
-            set_status(&qt, filtered.problem.clone());
-        } else if !filtered.trashed.is_empty() {
-            // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
-            let (trashed, account) = (filtered.trashed.clone(), account.clone());
-            crate::mail::offer_back(&qt, &shared, filtered.said.clone(), move |_, _| crate::filters::untrash(&account, &trashed));
-        } else if !filtered.said.is_empty() {
-            set_status(&qt, filtered.said.clone());
+        // Each act its own line and its own Undo (`filters::told`).
+        for told in crate::filters::told(&filtered) {
+            match told {
+                crate::filters::Told::Say(line) => set_status(&qt, line),
+                // Mail a rule put in the trash: Undo puts it back, while it is where the rule left it.
+                crate::filters::Told::UndoTrash(line) => {
+                    let (trashed, account) = (filtered.trashed.clone(), account.clone());
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::filters::untrash(&account, &trashed));
+                }
+                // The budgets' mail rules made rules: Undo puts them back in the budgets' file, kept there.
+                crate::filters::Told::UndoFold(line) => {
+                    let Some(fold) = filtered.budget_fold.clone() else { continue };
+                    crate::mail::offer_back(&qt, &shared, line, move |_, _| crate::ledger::unfold_mail_rules(&fold));
+                }
+            }
         }
         crate::mailnote::unfiltered_in_window(window, &account.id, &filtered.tell);
         if moved + filtered.acted > 0 {
@@ -6120,7 +6242,7 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
     crate::spawn_named("backend", move || {
         let world = World::load();
         // Set aside, a message's attachments are not opened.
-        let judged = world.judge(&key).filter(|(_, t)| t.lane != porch::Lane::SetAside);
+        let judged = world.judge(&key).filter(|(_, t)| !matches!(t.lane, porch::Lane::SetAside | porch::Lane::Forged));
         let subject = judged.as_ref().map(|(_, t)| sioul_core::subject::shown(&sioul_core::words::current(), &t.card.subject).to_string()).unwrap_or_default();
         let found = judged.and_then(|(path, _)| reading::attachment_from(&crypto::readable(&path)?, u32::try_from(index).ok()?));
         let Some((name, bytes)) = found else {
@@ -6345,11 +6467,12 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
         // tell its sender that the encrypted message was read (review N3).
         let decrypted = opened.is_some();
         let mut shown = view::message_from(opened.as_deref().unwrap_or(&raw), &path, &triaged, &own, tr(), protection, Some(fetched))?;
-        shown.role = mail::locate(key).and_then(|(account, file)| sioul_sync::mailbox::folder_of(&account, &file)).map(|f| f.role);
+        let located = mail::locate(key);
+        shown.role = located.as_ref().and_then(|(account, file)| sioul_sync::mailbox::folder_of(account, file)).map(|f| f.role);
         // Pictures of the network (docs/client.md, "Pictures"): as Mail's settings say; without
         // asking only for mail that may be trusted with it, never from the junk or the trash.
         shown.images = world.config.mail.images();
-        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash));
+        shown.images_trusted = shown.images_trusted && !matches!(shown.role, Some(sioul_core::folders::Role::Junk | sioul_core::folders::Role::Trash | sioul_core::folders::Role::Forged));
         shown.images_sender = shown.images_sender && shown.images_trusted && shown.sender_judgeable && !shown.from_address.is_empty();
         // Without a click only over the networks Mail's settings allow pictures on
         // (`[mail] pictures_network`, as the faces); "Load them" still brings them.
@@ -6358,6 +6481,19 @@ fn message_view(key: &str, fetched: HashMap<String, Vec<u8>>) -> Option<view::Me
             && (shown.images == "always" || (shown.images == "ask" && shown.images_sender && world.config.mail.images_always_from(&shown.from_address)))
             && crate::faces::network_allows(&world.config);
         shown.unsubscribe = mail::unsubscribe_view(&world.config, &world.senders, &triaged);
+        // Forged: its banner, with its account's folder for forged mail, or the first-time question (docs/porch.md, "Forged mail").
+        let in_folder = shown.role == Some(sioul_core::folders::Role::Forged);
+        shown.forged_folder = located.as_ref().and_then(|(account, _)| account.forged_folder.clone()).unwrap_or_default();
+        shown.forged = view::forged_view(&triaged, &sioul_core::words::Words::of(&world.config), in_folder, tr()).map(|mut banner| {
+            if let Some((account, _)) = &located {
+                let listed = sioul_sync::mailbox::folders(&account.id);
+                banner.account = account.id.clone();
+                banner.folder = account.forged_folder.clone().unwrap_or_default();
+                banner.choices = listed.iter().filter(|f| sioul_core::forged::refused(&listed, &f.name).is_none()).map(|f| (f.name.clone(), f.display.clone())).collect();
+                banner.suggested = sioul_core::forged::suggested(tr());
+            }
+            banner
+        });
         // Sent and not delivered: the delivery report tied to it, which the mark opens (`view::undelivered`).
         if !shown.uri.is_empty() {
             shown.undelivered = view::undelivered(&sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path())).remove(&shown.uri).unwrap_or_default();
@@ -7381,6 +7517,10 @@ impl qobject::Sioul {
         mail::act(&self.qt_thread(), &self.shared(), &key.to_string(), &action.to_string(), &target.to_string());
     }
 
+    fn forged_folder(self: Pin<&mut Self>, account: &QString, name: &QString, create: bool) {
+        mail::forged_folder(&self.qt_thread(), &self.shared(), account.to_string(), name.to_string(), create);
+    }
+
     fn act_many(self: Pin<&mut Self>, keys: &QString, action: &QString) {
         mail::act_many(&self.qt_thread(), &self.shared(), &mail::rows_of(&keys.to_string()), &action.to_string());
     }
@@ -7768,6 +7908,10 @@ impl qobject::Sioul {
 
     fn need_item(&self, date: &QString, key: &QString) -> QString {
         QString::from(&crate::health::need_item(&date.to_string(), &key.to_string()))
+    }
+
+    fn dose_day(&self, date: &QString) -> QString {
+        QString::from(&crate::health::dose_day(&date.to_string()))
     }
 
     fn appointment_view(&self, key: &QString, start: f64) -> QString {
@@ -8379,6 +8523,10 @@ impl qobject::Sioul {
         work::forget_fresh(&self.qt_thread(), &self.shared());
     }
 
+    fn show_tasks_of_others(self: Pin<&mut Self>, on: bool) {
+        work::show_others(&self.qt_thread(), &self.shared(), on);
+    }
+
     fn fold_task(self: Pin<&mut Self>, uid: &QString, open: bool) {
         work::fold_task(&self.qt_thread(), &self.shared(), &uid.to_string(), open);
     }
@@ -8464,6 +8612,10 @@ impl qobject::Sioul {
         work::not_now(&self.qt_thread(), &self.shared(), &uid.to_string());
     }
 
+    fn plan_again(self: Pin<&mut Self>) {
+        work::plan_again(&self.qt_thread(), &self.shared());
+    }
+
     fn set_weather(self: Pin<&mut Self>, weather: &QString) {
         work::set_weather(&self.qt_thread(), &self.shared(), &weather.to_string());
         // The morning's weather, kept with the day's reviews.
@@ -8486,8 +8638,8 @@ impl qobject::Sioul {
         QString::from(&work::search(&self.shared(), &query.to_string(), &except.to_string()))
     }
 
-    fn focus_start(self: Pin<&mut Self>, uid: &QString, minutes: i32) {
-        work::focus_start(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes);
+    fn focus_start(self: Pin<&mut Self>, uid: &QString, minutes: i32) -> QString {
+        QString::from(&work::focus_start(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes))
     }
 
     fn focus_pause(self: Pin<&mut Self>) {
@@ -9270,9 +9422,23 @@ impl qobject::Sioul {
             self.as_mut().set_status(QString::from(&e));
         }
         let _ = crate::files::remove_file(weather_cache());
+        let _ = crate::files::remove_file(air_cache());
         self.as_mut().set_forecast(QString::default());
         update_weather(&self.qt_thread(), &self.shared());
         // The phone's card: no place, where to choose one; a new place, its forecast once fetched.
+        crate::homecard::weather_seen();
+    }
+
+    fn set_weather_air(mut self: Pin<&mut Self>, on: bool) {
+        if let Err(e) = config::set_value(&config_path(), "weather.air_quality", &config::SettingValue::Bool(on)) {
+            self.as_mut().set_status(QString::from(&e));
+            return;
+        }
+        if !on {
+            // Nothing kept of what is no longer asked for.
+            let _ = crate::files::remove_file(air_cache());
+        }
+        update_weather(&self.qt_thread(), &self.shared());
         crate::homecard::weather_seen();
     }
 
@@ -9513,6 +9679,10 @@ impl qobject::Sioul {
 
     fn map_tiles(&self) -> QString {
         QString::from(&crate::map::tiles())
+    }
+
+    fn for_you_day(self: Pin<&mut Self>, edit: &QString) -> QString {
+        QString::from(&crate::foryou::change_day(&self.qt_thread(), &self.shared(), &edit.to_string()))
     }
 
     fn change_need(self: Pin<&mut Self>, edit: &QString) -> QString {
@@ -9998,10 +10168,10 @@ impl qobject::Sioul {
         // Doses to remind, errands to make: off the window's thread.
         let (qt, shared_tick) = (self.qt_thread(), self.shared());
         crate::spawn_named("health-tick", move || crate::health::tick(&qt, &shared_tick));
-        // The time running's notification: what changed elsewhere (another
-        // device, the command line), or while a phone had Sioul put away.
+        // The time running, in the focus window and its notification: what changed
+        // elsewhere (another device, the command line), or while a phone had Sioul put away.
         let (qt_time, shared_time) = (self.qt_thread(), self.shared());
-        crate::spawn_named("time-note", move || crate::timenote::follow(&qt_time, &shared_time));
+        crate::spawn_named("time-note", move || crate::work::focus_said(&qt_time, &shared_time));
         // The spam filter trains again by itself, plugged in and idle, on the computer that made its table.
         let qt_spam = self.qt_thread();
         crate::spawn_named("spam-by-itself", move || crate::spam::by_itself(qt_spam));
@@ -10900,8 +11070,12 @@ impl qobject::Sioul {
             crate::homecard::now();
         }
         // Hours or days off changed: what the time is for now, and what the Porch asks.
-        if key.starts_with("window") || key == "time_off" {
+        if key.starts_with("window") || key == "time_off" || key == "for_you" {
             self.as_mut().set_mode(QString::from(&mode_json()));
+        }
+        // A time for you changed (docs/areas.md, "Time for you"): the plan lays the day around it again.
+        if key == "for_you" {
+            work::show_work(&qt, &shared);
         }
         if key.starts_with("mail.") {
             mail::show_mail(&qt, &shared);
@@ -11012,6 +11186,13 @@ impl qobject::Sioul {
 
     fn clock_line(&self, start: &QString, end: &QString, clock: &QString) -> QString {
         QString::from(&sioul_core::agenda::clock_line(&start.to_string(), &end.to_string(), &clock.to_string(), &sioul_core::zone::current(), tr()))
+    }
+
+    fn for_you_falls(&self, start: &QString, end: &QString, clock: &QString) -> QString {
+        let zone = sioul_core::zone::current();
+        let own = sioul_core::agenda::clock_zone(&clock.to_string()).unwrap_or_else(|| zone.clone());
+        let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+        QString::from(&sioul_core::for_you::falls_line(&load_config().for_you, &changes, &start.to_string(), &end.to_string(), &own, &zone, tr()))
     }
 
     fn zone_names(&self, query: &QString) -> QString {
@@ -11685,8 +11866,12 @@ impl qobject::Sioul {
         QString::from(&crate::wiring::budget_mail(&self.shared(), &budget.to_string()))
     }
 
-    fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString) -> QString {
-        QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string()))
+    fn set_budget_mail(self: Pin<&mut Self>, budget: &QString, id: &QString, lists: &QString, way: &QString) -> QString {
+        QString::from(&crate::wiring::set_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string(), &id.to_string(), &lists.to_string(), &way.to_string()))
+    }
+
+    fn fold_budget_mail(self: Pin<&mut Self>, budget: &QString) -> QString {
+        QString::from(&crate::wiring::fold_budget_mail(&self.qt_thread(), &self.shared(), &budget.to_string()))
     }
 
     fn rules_migrate(self: Pin<&mut Self>) {
@@ -12065,6 +12250,9 @@ mod tests {
     /// address's Maildir stays as its last report left it: a message come,
     /// flagged elsewhere (renamed), gone or a folder made, and they are made
     /// again; and at least every `VIEWS_AGAIN` whatever (`mail_as_before`).
+    /// Unix only: it sets the time of directories, which Windows opens only
+    /// with flags of their own, and renames to the Unix flags' names.
+    #[cfg(unix)]
     #[test]
     fn a_quiet_report_leaves_the_views_while_the_mail_stays() {
         let root = std::env::temp_dir().join(format!("sioul-mail-as-before-{}", std::process::id()));
@@ -12140,10 +12328,14 @@ mod tests {
 
     #[test]
     fn file_addresses_reach_the_file() {
-        assert_eq!(file_url(Path::new("/tmp/Réunion #2 100%.pdf")), "file:///tmp/R%C3%A9union%20%232%20100%25.pdf");
-        assert_eq!(local_path(&file_url(Path::new("/tmp/Réunion #2 100%.pdf"))), PathBuf::from("/tmp/Réunion #2 100%.pdf"));
-        assert_eq!(local_path("file://localhost/tmp/a%20b"), PathBuf::from("/tmp/a b"));
-        assert_eq!(local_path("/tmp/plain"), PathBuf::from("/tmp/plain"));
+        // Unix paths: Windows' have a drive, and are said below.
+        #[cfg(unix)]
+        {
+            assert_eq!(file_url(Path::new("/tmp/Réunion #2 100%.pdf")), "file:///tmp/R%C3%A9union%20%232%20100%25.pdf");
+            assert_eq!(local_path(&file_url(Path::new("/tmp/Réunion #2 100%.pdf"))), PathBuf::from("/tmp/Réunion #2 100%.pdf"));
+            assert_eq!(local_path("file://localhost/tmp/a%20b"), PathBuf::from("/tmp/a b"));
+            assert_eq!(local_path("/tmp/plain"), PathBuf::from("/tmp/plain"));
+        }
         // Windows' forms, both ways.
         assert_eq!(windows_slashed(r"C:\Users\me\a b.pdf"), "/C:/Users/me/a b.pdf");
         assert_eq!(windows_slashed(r"\\?\C:\Users\me"), "/C:/Users/me");

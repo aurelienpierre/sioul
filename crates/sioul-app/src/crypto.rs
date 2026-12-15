@@ -612,7 +612,7 @@ mod tests {
         let source = |file: &str| std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
         let body = |text: &str, start: &str| text.split(start).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_else(|| panic!("{start}")).to_string();
         let share = source("src/share.rs");
-        let alarm = body(&share, "\npub(crate) fn exchange_here(");
+        let alarm = body(&share, "\npub(crate) fn exchange_here_within(");
         assert!(!alarm.contains("seal_clear_drafts(") && !alarm.contains("seal_clear_drafts_if_idle") && !alarm.contains("Keys::load"), "the alarm's path looks at the copies");
         let window = body(&share, "\nfn exchange_now(");
         let (look, busy) = (window.find("crate::crypto::seal_clear_drafts();").expect("the window's exchange looks"), window.find("BUSY.lock()").unwrap());

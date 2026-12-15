@@ -1,0 +1,314 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/time-for-you.md:2
+msgctxt "front:description"
+msgid "Time for you in Sioul - hours you keep for what you enjoy, set once in Settings ▸ Hours; the plan lays nothing in them, work and admin wait, and Sioul says nothing about what you do with them, counts nothing, and asks nothing; an appointment can count as time for you too."
+msgstr "Du temps pour vous dans Sioul - des heures que vous gardez pour ce qui vous plaît, réglées une fois dans Paramètres ▸ Heures ; le plan n’y met rien, le travail et les démarches attendent, et Sioul ne dit rien de ce que vous en faites, ne compte rien et ne demande rien ; un rendez-vous peut aussi compter comme du temps pour vous."
+
+#. heading
+#: docs/guide/time-for-you.md:5
+msgid "Time for you: hours kept for what you enjoy"
+msgstr "Du temps pour vous : des heures gardées pour ce qui vous plaît"
+
+#. paragraph
+#: docs/guide/time-for-you.md:7
+msgid "Some things are worth doing for themselves: playing an instrument, a walk, drawing, nothing in particular. Written as tasks, they become one more thing to tick. Left to the day, they go first when work presses. **Time for you** keeps the time and leaves the activity alone: you set the hours once, the plan lays nothing in them, work and admin wait, and what you do with them is yours. Sioul does not ask and counts nothing."
+msgstr "Certaines choses valent d’être faites pour elles-mêmes : jouer d’un instrument, une marche, dessiner, rien de particulier. Écrites comme des tâches, elles deviennent une chose de plus à cocher. Laissées à la journée, elles partent les premières quand le travail presse. **Du temps pour vous** garde le temps et laisse l’activité tranquille : vous réglez les heures une fois, le plan n’y met rien, le travail et les démarches attendent, et ce que vous en faites vous appartient. Sioul ne demande rien et ne compte rien."
+
+#. heading
+#: docs/guide/time-for-you.md:9
+msgid "Keeping a time"
+msgstr "Garder un moment"
+
+#. paragraph
+#: docs/guide/time-for-you.md:11
+msgid "In **Settings ▸ Hours**, under your working hours and your admin hours, **Time for you** lists the times you keep. **Keep a time** opens a card:"
+msgstr "Dans **Paramètres ▸ Heures**, sous vos heures de travail et vos heures de démarches, **Du temps pour vous** liste les moments que vous gardez. **Garder un moment** ouvre une carte :"
+
+#. item
+#: docs/guide/time-for-you.md:13
+msgid "**From** and **To**: hours on the clock. A time may pass midnight."
+msgstr "**De** et **À** : des heures sur l’horloge. Un moment peut passer minuit."
+
+#. item
+#: docs/guide/time-for-you.md:14
+msgid "**Its days**: the weekdays it comes on, every day at first."
+msgstr "**Ses jours** : les jours de la semaine où il vient, chaque jour au départ."
+
+#. item
+#: docs/guide/time-for-you.md:15
+msgid "**What for, if you want to say**: a few words of your own, such as \"Music, a walk, nothing in particular\". None is needed."
+msgstr "**Pour quoi, si vous voulez le dire** : quelques mots à vous, comme « De la musique, une marche, rien de particulier ». Aucun n’est nécessaire."
+
+#. item
+#: docs/guide/time-for-you.md:16
+msgid "**A word before, about the work** (on): a quarter of an hour before, while work or admin is what now is for, Sioul says \"No new big task\". It says nothing of what the time is for."
+msgstr "**Un mot avant, sur le travail** (activé) : un quart d’heure avant, quand ce moment est au travail ou aux démarches, Sioul dit « Pas de nouvelle grosse tâche ». Il ne dit rien de ce à quoi sert ce temps."
+
+#. item
+#: docs/guide/time-for-you.md:17
+msgid "**A quiet word when it opens** (off): one quiet notice, \"Time for you.\", at its start."
+msgstr "**Un mot discret quand il commence** (désactivé) : un seul avis discret, « Du temps pour vous. », à son début."
+
+#. item
+#: docs/guide/time-for-you.md:18
+msgid "**Its words open** (none): a note, a project or a task, chosen among what Sioul keeps, which its words then open."
+msgstr "**Ses mots ouvrent** (rien) : une note, un projet ou une tâche, choisi parmi ce que Sioul garde, que ses mots ouvrent alors."
+
+#. paragraph
+#: docs/guide/time-for-you.md:20
+msgid "Set it wide: the time is kept, and when you begin is yours. Sioul never proposes one, and a new Sioul has none."
+msgstr "Prévoyez large : le temps est gardé, et le moment où vous commencez vous appartient. Sioul n’en propose jamais, et un Sioul neuf n’en a aucun."
+
+#. heading
+#: docs/guide/time-for-you.md:22
+msgid "While it lasts"
+msgstr "Pendant qu’il dure"
+
+#. item
+#: docs/guide/time-for-you.md:24
+msgid "**The status line** says it as it says every time: \"Time for you until 19:30: music.\" The hour is said only when something else begins then (work, admin, a meal, the night); when leisure follows, it says \"Time for you: music.\" With no words given: \"Time for you: work waits.\""
+msgstr "**La ligne d’état** le dit comme elle dit chaque moment : « Du temps pour vous jusqu’à 19:30 : musique. » L’heure n’est dite que si autre chose commence alors (le travail, les démarches, un repas, la nuit) ; quand les loisirs suivent, elle dit « Du temps pour vous : musique. » Sans mots donnés : « Du temps pour vous : le travail attend. »"
+
+#. item
+#: docs/guide/time-for-you.md:25
+msgid "**The plan lays nothing in it**, as in a meal: the work is planned around it, and on a heavy day it is never shortened to make room. The plan's own evening slot of time for you stands back on a day that holds one of half an hour or more after your hours."
+msgstr "**Le plan n’y met rien**, comme pendant un repas : le travail est planifié autour, et un jour chargé ne le raccourcit jamais pour faire de la place. Le moment pour vous que le plan place de lui-même le soir s’efface un jour qui en a un d’une demi-heure ou plus après vos heures."
+
+#. item
+#: docs/guide/time-for-you.md:26
+msgid "**Work and admin wait**: Tasks ▸ Now shows what it shows in leisure, titled Time for you, and your words, when they open something, are a link to it. No button starts anything, and no session or timer starts by itself."
+msgstr "**Le travail et les démarches attendent** : Tâches ▸ Maintenant montre ce qu’il montre pendant les loisirs, avec le titre Du temps pour vous, et vos mots, quand ils ouvrent quelque chose, en sont le lien. Aucun bouton ne lance quoi que ce soit, et aucune séance ni aucun minuteur ne démarre tout seul."
+
+#. item
+#: docs/guide/time-for-you.md:27
+msgid "**What reaches you** is what reaches you in **Time for you**, the column of [What reaches you](notifications.md) you already set: the same cells, the same exceptions."
+msgstr "**Ce qui vous joint** est ce qui vous joint dans **Du temps pour vous**, la colonne de [Ce qui vous joint](notifications.md) que vous avez déjà réglée : les mêmes cases, les mêmes exceptions."
+
+#. item
+#: docs/guide/time-for-you.md:28
+msgid "**The day** shows it as a soft band at its place, titled Time for you, your words under it, with no box, no timer and no hours written on it. Show's switch for meals and the night shows or hides it with them."
+msgstr "**La journée** le montre comme une bande douce à sa place, avec le titre Du temps pour vous, vos mots dessous, sans case à cocher, sans minuteur et sans heures écrites dessus. L’interrupteur d’Afficher pour les repas et la nuit le montre ou le cache avec eux."
+
+#. heading
+#: docs/guide/time-for-you.md:30
+msgid "Against overwork"
+msgstr "Contre le surmenage"
+
+#. paragraph
+#: docs/guide/time-for-you.md:32
+msgid "It holds as a meal holds. Nothing is refused, and nothing is recorded."
+msgstr "Il tient comme tient un repas. Rien n’est refusé, et rien n’est enregistré."
+
+#. item
+#: docs/guide/time-for-you.md:34
+msgid "**Work an hour more** (and half an hour, two, four, until tonight) stops where a time for you begins, and its menu says so: \"Work until 18:00, then time for you\". If it runs past it, work comes back after it. During it, they are not offered."
+msgstr "**Travailler encore une heure** (et une demi-heure, deux, quatre, jusqu’à ce soir) s’arrête là où commence un moment pour vous, et son menu le dit : « Travailler jusqu’à 18:00, puis du temps pour vous ». S’il va au-delà, le travail revient après lui. Pendant ce moment, ils ne sont pas proposés."
+
+#. item
+#: docs/guide/time-for-you.md:35
+msgid "**Work now** is the one press that goes over it, until it ends: during one it reads \"Work now, over this time for you\". **Back to the usual hours** ends it."
+msgstr "**Travailler maintenant** est le seul appui qui passe par-dessus, jusqu’à sa fin : pendant un moment pour vous, il se lit « Travailler maintenant, sur ce temps pour vous ». **Revenir aux heures habituelles** y met fin."
+
+#. item
+#: docs/guide/time-for-you.md:36
+msgid "**Free time** never moves the end of your work day into a time for you ([Pauses](pauses.md#the-end-of-the-work-day))."
+msgstr "**Temps libre** ne déplace jamais la fin de votre journée de travail dans un moment pour vous ([Les pauses](pauses.md#the-end-of-the-work-day))."
+
+#. heading
+#: docs/guide/time-for-you.md:38
+msgid "One day differs"
+msgstr "Un jour diffère"
+
+#. paragraph
+#: docs/guide/time-for-you.md:40
+msgid "A right click or a long press on its band in the agenda's Day or Week: **Move today…** (from, to), **Remove from today**, **Put back** once it was moved, **Change the usual time…** (its card in Settings ▸ Hours), and **Open**, when its words open something. Each is one tap, said with Undo. A change is for that day only: the next day is as usual, and a time given back is never owed."
+msgstr "Un clic droit ou un appui long sur sa bande dans le Jour ou la Semaine de l’agenda : **Déplacer aujourd’hui…** (de, à), **Retirer d’aujourd’hui**, **Remettre** une fois déplacé, **Changer l’heure habituelle…** (sa carte dans Paramètres ▸ Heures), et **Ouvrir**, quand ses mots ouvrent quelque chose. Chacun est un seul appui, dit avec Annuler. Un changement ne vaut que pour ce jour-là : le lendemain est comme d’habitude, et un moment rendu n’est jamais dû."
+
+#. heading
+#: docs/guide/time-for-you.md:42
+msgid "An appointment over it"
+msgstr "Un rendez-vous par-dessus"
+
+#. paragraph
+#: docs/guide/time-for-you.md:44
+msgid "Where you type an event's hours, one line says it once when they fall in a time for you: \"This falls in your time for you (18:00 to 19:30).\" Nothing to confirm: that day the event holds, and what is left of the time for you stays kept. An invitation from someone else says the same line on its card; Sioul answers nothing by itself."
+msgstr "Là où vous saisissez les heures d’un événement, une ligne le dit une fois quand elles tombent dans un moment pour vous : « Cela tombe dans votre temps pour vous (de 18:00 à 19:30). » Rien à confirmer : ce jour-là, l’événement tient, et ce qui reste du moment pour vous reste gardé. Une invitation de quelqu’un d’autre dit la même ligne sur sa carte ; Sioul ne répond rien de lui-même."
+
+#. heading
+#: docs/guide/time-for-you.md:46
+msgid "An appointment that counts as time for you"
+msgstr "Un rendez-vous qui compte comme du temps pour vous"
+
+#. paragraph
+#: docs/guide/time-for-you.md:48
+msgid "A guided meditation at a set time, a lesson you enjoy: in the event's form, **Counts as time for you**. It stays an appointment in every way: in your agenda, with its reminders and its guests, and its server is told nothing new. While it lasts, it is kept as time for you: work and admin wait, Work an hour more stops before it and says so, the plan lays nothing in it, and what reaches you is what reaches you in Time for you. It counts in your day as time for you, and it never moves the times you set."
+msgstr "Une méditation guidée à heure fixe, un cours qui vous plaît : dans le formulaire de l’événement, **Compte comme du temps pour vous**. Il reste un rendez-vous en tout : dans votre agenda, avec ses rappels et ses invités, et son serveur n’apprend rien de nouveau. Pendant qu’il dure, il est gardé comme du temps pour vous : le travail et les démarches attendent, Travailler encore une heure s’arrête avant lui et le dit, le plan n’y met rien, et ce qui vous joint est ce qui vous joint pendant Du temps pour vous. Il compte dans votre journée comme du temps pour vous, et il ne déplace jamais les moments que vous avez réglés."
+
+#. paragraph
+#: docs/guide/time-for-you.md:50
+msgid "The mark is a field of its own, never a word or a category you type. Sioul writes it into your own event as a line of its own (`X-SIOUL-FOR-YOU`), which other apps keep. A meeting with others is never written: there the mark stays in your own file on your devices."
+msgstr "La marque est un champ à elle, jamais un mot ou une catégorie que vous saisissez. Sioul l’écrit dans votre propre événement comme une ligne à lui (`X-SIOUL-FOR-YOU`), que les autres applications gardent. Une réunion avec d’autres n’est jamais écrite : la marque y reste dans votre propre fichier, sur vos appareils."
+
+#. heading
+#: docs/guide/time-for-you.md:52
+msgid "Notices"
+msgstr "Les avis"
+
+#. cell
+#: docs/guide/time-for-you.md:54
+msgctxt "table: When"
+msgid "When"
+msgstr "Quand"
+
+#. cell
+#: docs/guide/time-for-you.md:54
+msgctxt "table: When"
+msgid "What"
+msgstr "Quoi"
+
+#. cell
+#: docs/guide/time-for-you.md:54
+msgctxt "table: When"
+msgid "Unless"
+msgstr "Sauf si"
+
+#. cell
+#: docs/guide/time-for-you.md:56
+msgctxt "column: When"
+msgid "A quarter of an hour before, while work or admin is what now is for"
+msgstr "Un quart d’heure avant, quand ce moment est au travail ou aux démarches"
+
+#. cell
+#: docs/guide/time-for-you.md:56
+msgctxt "column: What"
+msgid "\"No new big task\", then \"Time for you from 18:00.\" It never names what the time is for: a lock screen shows it."
+msgstr "« Pas de nouvelle grosse tâche », puis « Du temps pour vous à partir de 18:00. » Il ne dit jamais à quoi sert ce temps : un écran verrouillé le montre."
+
+#. cell
+#: docs/guide/time-for-you.md:56
+msgctxt "column: Unless"
+msgid "you switch **A word before, about the work** off"
+msgstr "vous désactivez **Un mot avant, sur le travail**"
+
+#. cell
+#: docs/guide/time-for-you.md:57
+msgctxt "column: When"
+msgid "At its opening"
+msgstr "À son début"
+
+#. cell
+#: docs/guide/time-for-you.md:57
+msgctxt "column: What"
+msgid "Nothing, unless you switch **A quiet word when it opens** on: one quiet \"Time for you.\""
+msgstr "Rien, sauf si vous activez **Un mot discret quand il commence** : un seul « Du temps pour vous. » discret."
+
+#. cell
+#: docs/guide/time-for-you.md:58
+msgctxt "column: When"
+msgid "During it, at its end, after it, or when it passes unused"
+msgstr "Pendant, à sa fin, après, ou quand il passe sans servir"
+
+#. cell
+#: docs/guide/time-for-you.md:58
+msgctxt "column: What"
+msgid "Nothing."
+msgstr "Rien."
+
+#. heading
+#: docs/guide/time-for-you.md:60
+msgid "When it is not used"
+msgstr "Quand il ne sert pas"
+
+#. paragraph
+#: docs/guide/time-for-you.md:62
+msgid "Nothing. Sioul cannot know whether you played, walked or stared at the ceiling, and does not ask. Nothing is written, the day's review does not name it, the Time page does not count it, and tomorrow's is the same as if today's had been used."
+msgstr "Rien. Sioul ne peut pas savoir si vous avez joué, marché ou regardé le plafond, et ne demande pas. Rien n’est écrit, le bilan de la journée ne le nomme pas, la page Temps ne le compte pas, et celui du lendemain est le même que si celui du jour avait servi."
+
+#. heading
+#: docs/guide/time-for-you.md:64
+msgid "Shared availability"
+msgstr "Disponibilité partagée"
+
+#. paragraph
+#: docs/guide/time-for-you.md:66
+msgid "When you share your availability, a time for you counts as busy, without saying why. Each availability has its switch, **Time for you counts as busy**, in Agenda ⚙ ▸ [Your availability](agenda.md#your-availability). A time for you travels between your own devices with your settings; nothing of it goes to anyone else."
+msgstr "Quand vous partagez votre disponibilité, un moment pour vous compte comme occupé, sans dire pourquoi. Chaque disponibilité a son interrupteur, **Le temps pour vous compte comme occupé**, dans Agenda ⚙ ▸ [Vos disponibilités](agenda.md#your-availability). Un moment pour vous voyage entre vos propres appareils avec vos paramètres ; rien n’en va à quelqu’un d’autre."
+
+#. heading
+#: docs/guide/time-for-you.md:68
+msgid "AI agents"
+msgstr "Les agents d’IA"
+
+#. paragraph
+#: docs/guide/time-for-you.md:70
+msgid "An agent connected to Sioul is told, with what now is for, that this time is yours: it does not remind you of what it is for and does not ask whether it was used. It may list and change your times for you, or one day of one, only when you ask, each change said with Undo; it may say whether an appointment counts as time for you. Its instructions say once: \"Time for you is the person's own: never propose work in it, never remind them of it, never count it.\" See [Using an AI agent](ai-agent.md)."
+msgstr "Un agent connecté à Sioul apprend, avec ce à quoi sert le moment, que ce temps est le vôtre : il ne vous rappelle pas à quoi il sert et ne demande pas s’il a servi. Il peut lister et changer vos moments pour vous, ou un jour de l’un d’eux, seulement quand vous le demandez, chaque changement dit avec Annuler ; il peut dire si un rendez-vous compte comme du temps pour vous. Ses consignes le disent une fois : « Time for you is the person’s own : never propose work in it, never remind them of it, never count it. » Voir [Utiliser un agent d’IA](ai-agent.md)."
+
+#. heading
+#: docs/guide/time-for-you.md:72
+msgid "Step by step"
+msgstr "Pas à pas"
+
+#. paragraph
+#: docs/guide/time-for-you.md:74
+msgid "Step by step (once called Routines) is something else: it shows the steps of a sequence one at a time, for when starting is the hard part ([Tasks](tasks.md#routines)). A time for you is never played as timed steps; its words may open a sequence, if you want a run-up of your own."
+msgstr "Pas à pas (autrefois Routines) est autre chose : il montre les étapes d’une séquence une à une, pour quand le plus dur est de commencer ([Les tâches](tasks.md#routines)). Un moment pour vous n’est jamais joué en étapes minutées ; ses mots peuvent ouvrir une séquence, si vous voulez un élan à vous."
+
+#. heading
+#: docs/guide/time-for-you.md:76
+msgid "Why it works this way"
+msgstr "Pourquoi ça marche ainsi"
+
+#. item
+#: docs/guide/time-for-you.md:78
+msgid "In thirteen studies, giving a leisure activity a set start time made it feel more like work and less enjoyed; a rough plan (\"any time between 18:00 and 20:00\") took the whole penalty away (Tonietto & Malkoc 2016). So a time for you is a window, not an appointment, and nothing tells you to start."
+msgstr "Dans treize études, donner une heure de début fixe à un loisir le faisait vivre davantage comme un travail et moins apprécier ; un plan approximatif (« à n’importe quel moment entre 18:00 et 20:00 ») enlevait toute la pénalité (Tonietto & Malkoc 2016). Un moment pour vous est donc une fenêtre, pas un rendez-vous, et rien ne vous dit de commencer."
+
+#. item
+#: docs/guide/time-for-you.md:79
+msgid "The same field test shows the cost: with a window, half as many people came. What a planner can still remove is the other reason for skipping: the time being taken by work. So the plan never fills it, and an extension of work stops where it begins."
+msgstr "Le même essai sur le terrain montre le prix : avec une fenêtre, deux fois moins de personnes venaient. Ce qu’un planificateur peut encore enlever, c’est l’autre raison de s’en passer : le temps pris par le travail. Le plan ne le remplit donc jamais, et une prolongation du travail s’arrête là où il commence."
+
+#. item
+#: docs/guide/time-for-you.md:80
+msgid "Recovery is dropped on the days it is most needed (Sonnentag 2018), and people who know they always choose work bind themselves to pleasure in advance when they can (Kivetz & Simonson 2002). So it is set once, on a calm day, and holds on the pressed day."
+msgstr "La récupération est abandonnée les jours où elle est le plus nécessaire (Sonnentag 2018), et les personnes qui savent qu’elles choisissent toujours le travail s’engagent d’avance au plaisir quand elles le peuvent (Kivetz & Simonson 2002). Il se règle donc une fois, un jour calme, et tient le jour pressé."
+
+#. item
+#: docs/guide/time-for-you.md:81
+msgid "Rewards, deadlines, evaluation and surveillance lower the wish to do something for itself (Deci, Koestner & Ryan 1999); \"you have to\" and \"you should\" are controlling (Vansteenkiste, Lens & Deci 2006); counting an enjoyed activity lowers the enjoyment (Etkin 2016), and a broken streak lowers what follows (Silverman & Barasch 2022). So there is no tick, no count, no streak, and no word when it passes unused."
+msgstr "Les récompenses, les échéances, l’évaluation et la surveillance réduisent l’envie de faire quelque chose pour soi-même (Deci, Koestner & Ryan 1999) ; « vous devez » et « vous devriez » sont contrôlants (Vansteenkiste, Lens & Deci 2006) ; compter une activité appréciée en réduit le plaisir (Etkin 2016), et une série rompue réduit ce qui suit (Silverman & Barasch 2022). Il n’y a donc ni case à cocher, ni compte, ni série, ni mot quand il passe sans servir."
+
+#. item
+#: docs/guide/time-for-you.md:82
+msgid "A lock would be one more control, and no study compares one with an informed choice. So working over it stays one press away, never refused."
+msgstr "Un verrou serait un contrôle de plus, et aucune étude n’en compare un avec un choix éclairé. Travailler par-dessus reste donc à un appui, jamais refusé."
+
+#. paragraph
+#: docs/guide/time-for-you.md:84
+msgid "More in [the research behind it](../dev/research/protected-time.md)."
+msgstr "Plus dans [la recherche derrière](../dev/research/protected-time.md)."
+
+#. heading
+#: docs/guide/time-for-you.md:86
+msgid "Compared with other apps"
+msgstr "Comparé à d’autres applications"
+
+#. paragraph
+#: docs/guide/time-for-you.md:88
+msgid "Google Calendar's Focus time is an event with a set start and end, which can decline meetings and mute chat, for work and school accounts. Reclaim's Habits are recurring blocks with an ideal time and a window they may move within, defending themselves as the day fills: the nearest mechanism, but each is a habit to keep. Streaks counts the days a task was done and sets the count back to zero on a missed day. None of them separates \"the time is kept\" from \"the activity is expected\", and none has a published study of its effect that was found; neither has Sioul's."
+msgstr "Le temps de concentration de Google Agenda est un événement avec un début et une fin fixes, qui peut refuser des réunions et couper la messagerie, pour les comptes professionnels et scolaires. Les Habits de Reclaim sont des blocs récurrents avec une heure idéale et une fenêtre où ils peuvent bouger, qui se défendent à mesure que la journée se remplit : le mécanisme le plus proche, mais chacun est une habitude à tenir. Streaks compte les jours où une tâche a été faite et remet le compte à zéro un jour manqué. Aucun ne sépare « le temps est gardé » de « l’activité est attendue », et aucun n’a d’étude publiée de son effet qui ait été trouvée ; celui de Sioul non plus."
+
+#. paragraph
+#: docs/guide/time-for-you.md:90
+msgid "As of December 2026, from each product's own pages ([the research](../dev/research/protected-time.md), §6)."
+msgstr "En décembre 2026, d’après les pages de chaque produit ([la recherche](../dev/research/protected-time.md), §6)."

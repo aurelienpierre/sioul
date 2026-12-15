@@ -877,14 +877,14 @@ msgstr "Open-Meteo"
 #. cell
 #: docs/guide/privacy-security.md:224
 msgctxt "column: What"
-msgid "the coordinates of the place you chose, rounded to two decimals, or the name of a town you search"
-msgstr "les coordonnées du lieu choisi, arrondies à deux décimales, ou le nom d’une ville que vous cherchez"
+msgid "the coordinates of the place you chose, rounded to two decimals, or the name of a town you search; the same coordinates to its air quality service"
+msgstr "les coordonnées du lieu choisi, arrondies à deux décimales, ou le nom d’une ville que vous cherchez ; les mêmes coordonnées à son service de qualité de l’air"
 
 #. cell
 #: docs/guide/privacy-security.md:224
 msgctxt "column: When"
-msgid "only if you choose a place for the weather; every half hour at most"
-msgstr "seulement si vous choisissez un lieu pour la météo ; toutes les demi-heures au plus"
+msgid "only if you choose a place for the weather; every half hour at most; the air only while **Show the air quality** is ticked ([The weather and the air](weather.md#what-leaves-your-device))"
+msgstr "seulement si vous choisissez un lieu pour la météo ; toutes les demi-heures au plus ; l’air seulement tant que **Afficher la qualité de l’air** est coché ([La météo et l’air](weather.md#what-leaves-your-device))"
 
 #. cell
 #: docs/guide/privacy-security.md:225
@@ -2507,6 +2507,10 @@ msgstr "**Ce qui a été essayé** : l’antivirus sous Windows (AMSI, le serv
 #: docs/guide/privacy-security.md:464
 msgid "**The code** is free software, under the GPL-3.0-or-later licence, so that all of this can be checked: [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). The Android package is signed with Sioul's own key; the Windows installer is not signed yet, and the macOS image is not notarised yet."
 msgstr "**Le code** est un logiciel libre, sous licence GPL-3.0-or-later, pour que tout cela puisse être vérifié : [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). Le paquet Android est signé avec la propre clé de Sioul ; l’installateur Windows n’est pas encore signé, et l’image macOS pas encore notariée."
+
+#~ msgctxt "column: When"
+#~ msgid "only if you choose a place for the weather; every half hour at most"
+#~ msgstr "seulement si vous choisissez un lieu pour la météo ; toutes les demi-heures au plus"
 
 #~ msgid "Sioul has no analytics, no advertising, no crash reports and no update checks."
 #~ msgstr "Sioul n’a ni mesure d’audience, ni publicité, ni rapports de plantage, ni vérification de mise à jour."

@@ -16,11 +16,44 @@
 //! Library" or "Apple Pie Bakery" borrow nothing; any other brand counts
 //! anywhere in a name ("Crédit Agricole Nord de France", "PayPal Kundendienst").
 
+//!
+//! Three places carry a claim (docs/porch.md, "Forged mail"): the display
+//! name, its words apart or run together ("ServiceExemple", "lnfoAmeIi": a
+//! brand and the words of a service written as one); a domain or an address
+//! written in the display name that is not the sender's ("Exemple.gouv.example"
+//! from elsewhere); and the subject's leading tag (`[EXEMPLE] …`, `Exemple: …`).
+//! A brand named later in a subject is no claim: genuine mail names other
+//! brands all the time ("your payment at Exemple").
+
 /// A display name claiming a brand, or one of your own domains, that its address does not belong to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Impersonation {
     pub brand: String,
     pub domain: String,
+    /// Where the claim was read.
+    pub claim: Claim,
+}
+
+/// Where a message claims an identity that is not its sender's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Claim {
+    /// Its display name names a brand or one of your domains.
+    Name,
+    /// Its display name shows another domain, or an address at one.
+    NameDomain,
+    /// Its subject opens with a brand's tag: `[Exemple] …`, `Exemple: …`.
+    Subject,
+}
+
+impl Claim {
+    /// The word naming it, for messages and the command line: "name", "name-domain", "subject".
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Claim::Name => "name",
+            Claim::NameDomain => "name-domain",
+            Claim::Subject => "subject",
+        }
+    }
 }
 
 /// The domains of your own addresses that can be impersonated: not those of
@@ -43,8 +76,10 @@ pub fn own_domains<'a>(shared: &[String], addresses: impl IntoIterator<Item = &'
 /// it is genuine), and the words of a service, which a fake name wraps a brand
 /// or a domain in ("PayPal Service", "janedoe.example Mail Admin";
 /// `words::BrandWords`). A brand is claimed when its words are in the name
-/// (`names`); an everyday one, when its name stands alone or beside such
-/// words only (`borrows`).
+/// (`names`), apart or run together with words of a service ("ServiceExemple");
+/// an everyday one, when its name stands alone or beside such words only
+/// (`borrows`). A name that shows a domain, or an address at one, whose
+/// registered domain is not the sender's claims that domain (`written_domain`).
 pub fn impersonation(brands: &crate::words::BrandWords, name: Option<&str>, domain: Option<&str>, own: &[String]) -> Option<Impersonation> {
     let name = name?;
     let domain = domain?.to_ascii_lowercase();
@@ -52,19 +87,199 @@ pub fn impersonation(brands: &crate::words::BrandWords, name: Option<&str>, doma
     let words: Vec<String> = raw.iter().map(|w| skeleton(w)).collect();
     let service: Vec<String> = brands.service_words.iter().map(|w| skeleton(w)).collect();
     let everyday: Vec<String> = brands.everyday.iter().map(|b| crate::words::folded(b)).collect();
-    let claims = |brand: &str, domains: &[String]| if everyday.contains(&crate::words::folded(brand)) { borrows(&raw, &words, brand, domains, &service) } else { names(&words, brand) };
-    let inside = |domains: &[String]| domains.iter().map(|d| d.trim().to_ascii_lowercase()).any(|d| !d.is_empty() && (domain == d || domain.ends_with(&format!(".{d}"))));
+    let claims = |brand: &str, domains: &[String]| {
+        let fillers = fillers_for(brands, brand, domains, &service, &words);
+        if everyday.contains(&crate::words::folded(brand)) { borrows(&raw, &words, brand, domains, &service, &fillers) } else { names(&words, brand, &fillers) }
+    };
     let brand = brands
         .brands
         .iter()
         .filter(|(brand, domains)| claims(brand, domains))
-        .find(|(_, domains)| !inside(domains))
-        .map(|(brand, _)| Impersonation { brand: brand.to_string(), domain: domain.clone() });
-    brand.or_else(|| {
-        own.iter()
-            .find(|mine| !inside(std::slice::from_ref(mine)) && claims_own(&brands.service_words, &words, mine))
-            .map(|mine| Impersonation { brand: mine.clone(), domain: domain.clone() })
+        .find(|(_, domains)| !inside(&domain, domains))
+        .map(|(brand, _)| Impersonation { brand: brand.to_string(), domain: domain.clone(), claim: Claim::Name });
+    brand
+        .or_else(|| {
+            own.iter()
+                .find(|mine| !inside(&domain, std::slice::from_ref(mine)) && claims_own(&brands.service_words, &words, mine))
+                .map(|mine| Impersonation { brand: mine.clone(), domain: domain.clone(), claim: Claim::Name })
+        })
+        .or_else(|| written_domain(brands, name, &domain).map(|written| Impersonation { brand: written, domain: domain.clone(), claim: Claim::NameDomain }))
+}
+
+/// `impersonation`, then the subject's leading tag (`subject_claim`): what the
+/// Porch asks of a stranger's message. Mail of a mailing list (`list`)
+/// claims by its name's words alone: a list writes its posters' addresses
+/// in its names ("'jane@corp.example' via Group") and its own tag at the
+/// start of every subject, neither of which is the list claiming anyone.
+pub fn claimed(brands: &crate::words::BrandWords, name: Option<&str>, subject: &str, domain: Option<&str>, own: &[String], list: bool) -> Option<Impersonation> {
+    if list {
+        let named = impersonation(brands, name, domain, own)?;
+        return (named.claim == Claim::Name).then_some(named);
+    }
+    impersonation(brands, name, domain, own).or_else(|| {
+        let domain = domain?.to_ascii_lowercase();
+        subject_claim(brands, subject, &domain).map(|brand| Impersonation { brand, domain, claim: Claim::Subject })
     })
+}
+
+/// A stranger's display name that is one of your own addresses: the whole
+/// address written in it, or, as one word, its part before the "@" (dots
+/// and the like aside, six letters or digits at least: "janedoe42",
+/// "jane.doe.42"), from an address that is not yours (`from`). The fake
+/// "your account will be deleted" signs with your own name at a provider
+/// millions share, where your domain is nobody's. A name of several words
+/// ("Jane Doe") is a person's, never a claim.
+pub fn own_address_claimed(name: Option<&str>, from: Option<&str>, own_addresses: &[String]) -> Option<Impersonation> {
+    let name = name?.trim();
+    let from = from?.trim().to_ascii_lowercase();
+    let domain = from.rsplit_once('@').map(|(_, d)| d.to_string())?;
+    if name.is_empty() || own_addresses.iter().any(|a| a.trim().eq_ignore_ascii_case(&from)) {
+        return None;
+    }
+    let lower = name.to_lowercase();
+    let compact = |text: &str| -> String { skeleton(&text.chars().filter(|c| c.is_alphanumeric()).collect::<String>()) };
+    let one_word = !name.chars().any(char::is_whitespace);
+    own_addresses
+        .iter()
+        .map(|a| a.trim().to_ascii_lowercase())
+        .find(|mine| {
+            let local = mine.rsplit_once('@').map_or("", |(l, _)| l);
+            let local = compact(local);
+            lower.contains(mine.as_str()) || (one_word && local.chars().count() >= 6 && compact(name) == local)
+        })
+        .map(|mine| Impersonation { brand: mine, domain, claim: Claim::Name })
+}
+
+/// Whether `domain` is one of `domains` or below one.
+fn inside(domain: &str, domains: &[String]) -> bool {
+    domains.iter().map(|d| d.trim().to_ascii_lowercase()).any(|d| !d.is_empty() && (domain == d || domain.ends_with(&format!(".{d}"))))
+}
+
+/// `fillers`, only where a word of the name holds the brand's name with
+/// more around it: nothing to make for the other brands.
+fn fillers_for(brands: &crate::words::BrandWords, brand: &str, domains: &[String], service: &[String], words: &[String]) -> Vec<String> {
+    let joined = words_of_brand(brand).concat();
+    let inside_a_word = !joined.is_empty() && words.iter().any(|w| w.len() > joined.len() && w.contains(&joined));
+    if inside_a_word { fillers(brands, domains, service) } else { Vec::new() }
+}
+
+/// What may stand run together with a brand's name in one word: the words
+/// of a service of four letters or more ("info", "support", "service"; a
+/// shorter one would make "Amelia" Ameli and "a"), and the names of the
+/// brands that share its domains ("PrimeAMZ": both Amazon's), as skeletons.
+fn fillers(brands: &crate::words::BrandWords, domains: &[String], service: &[String]) -> Vec<String> {
+    let mut fillers: Vec<String> = service.iter().filter(|w| w.chars().count() >= 4).cloned().collect();
+    let shares = |theirs: &[String]| theirs.iter().any(|d| domains.iter().any(|m| m.trim().eq_ignore_ascii_case(d.trim())));
+    fillers.extend(brands.brands.iter().filter(|(_, theirs)| shares(theirs)).map(|(name, _)| words_of_brand(name).concat()).filter(|n| !n.is_empty()));
+    fillers.sort();
+    fillers.dedup();
+    fillers
+}
+
+/// Whether `word` is `brand` and `fillers` written as one, the brand at least
+/// once, a run of digits anywhere ("ServiceExemple", "lnfoAmeIi",
+/// "Exemple24"; 0, 1 and 5 are letters to the skeleton): "Amélie" is not
+/// Ameli, "Orangescrum" not Orange.
+fn run_together(word: &str, brand: &str, fillers: &[String]) -> bool {
+    if brand.is_empty() || word.len() <= brand.len() || !word.contains(brand) {
+        return false;
+    }
+    // Reached at each byte: without the brand yet, and with it.
+    let mut reached = vec![[false, false]; word.len() + 1];
+    reached[0][0] = true;
+    for at in 0..word.len() {
+        for seen in [false, true] {
+            if !reached[at][usize::from(seen)] {
+                continue;
+            }
+            let rest = &word[at..];
+            if rest.starts_with(brand) {
+                reached[at + brand.len()][1] = true;
+            }
+            for filler in fillers.iter().filter(|f| !f.is_empty() && rest.starts_with(f.as_str())) {
+                reached[at + filler.len()][usize::from(seen)] = true;
+            }
+            let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+            if digits > 0 {
+                reached[at + digits][usize::from(seen)] = true;
+            }
+        }
+    }
+    reached[word.len()][1]
+}
+
+/// The identity a display name claims by writing one of its domains, or an
+/// address at one, when the sender is outside that identity's domains:
+/// "Antai.gouv.example" from elsewhere claims the identity listing
+/// `antai.gouv.example`. A domain no identity lists claims nothing ("Shop.com"
+/// sending from the shop's new name, "Ansel.photos" from its host, one of
+/// your own domains: about you, not a claim), and the identity that lists
+/// the sender's domain too clears it ("impots.gouv.example" from
+/// `dgfip.finances.gouv.example`, both its own). Only a name under a known
+/// public suffix counts ("Mr.Smith" is a name), never one whose first label
+/// is one letter ("E.Exemple": an initial).
+fn written_domain(brands: &crate::words::BrandWords, name: &str, domain: &str) -> Option<String> {
+    name.split(|c: char| c.is_whitespace() || "<>()[]{}|,;\"'«»".contains(c))
+        .map(|token| token.rsplit('@').next().unwrap_or(token).trim_matches(|c: char| c == '.' || c == ':' || c == '!').to_lowercase())
+        .filter(|token| looks_like_domain(token) && !inside(domain, std::slice::from_ref(token)))
+        .find_map(|written| brands.brands.iter().find(|(_, theirs)| inside(&written, theirs) && !inside(domain, theirs)).map(|(brand, _)| brand.clone()))
+}
+
+/// Labels of letters, digits and hyphens joined by dots, under a suffix the
+/// Public Suffix List knows, the first label longer than one letter.
+fn looks_like_domain(token: &str) -> bool {
+    let labels: Vec<&str> = token.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|l| !l.is_empty() && l.len() <= 63 && l.chars().all(|c| c.is_alphanumeric() || c == '-') && !l.starts_with('-') && !l.ends_with('-'))
+        && labels[0].chars().count() > 1
+        && labels.last().is_some_and(|top| top.chars().any(char::is_alphabetic))
+        && psl::suffix(token.as_bytes()).is_some_and(|s| s.is_known())
+}
+
+/// The brand a subject's leading tag claims from outside its domains: text
+/// in brackets at its start (`[EXEMPLE] Votre compte`), or a few words
+/// before a colon ("Exemple: votre boîte mail", "EXEMPLE : avis"), after any
+/// spam tag your provider wrote ("***SPAM*** "). A reply's or a forward's
+/// prefix ("Re:", "Fwd:") is no brand, and a brand named further on claims
+/// nothing.
+pub fn subject_claim(brands: &crate::words::BrandWords, subject: &str, domain: &str) -> Option<String> {
+    let tag = leading_tag(subject)?;
+    let raw = words(&tag);
+    let words: Vec<String> = raw.iter().map(|w| skeleton(w)).collect();
+    let service: Vec<String> = brands.service_words.iter().map(|w| skeleton(w)).collect();
+    let everyday: Vec<String> = brands.everyday.iter().map(|b| crate::words::folded(b)).collect();
+    brands
+        .brands
+        .iter()
+        .filter(|(brand, domains)| {
+            let fillers = fillers_for(brands, brand, domains, &service, &words);
+            if everyday.contains(&crate::words::folded(brand)) { borrows(&raw, &words, brand, domains, &service, &fillers) } else { names(&words, brand, &fillers) }
+        })
+        .find(|(_, domains)| !inside(domain, domains))
+        .map(|(brand, _)| brand.clone())
+}
+
+/// The subject's leading tag (`subject_claim`): its text, or none.
+fn leading_tag(subject: &str) -> Option<String> {
+    let mut rest = subject.trim_start();
+    // A provider's spam tag first: "***SPAM*** ", "***Potentiel-SPAM*** ".
+    while let Some(after) = rest.strip_prefix('*') {
+        let stars = after.trim_start_matches('*');
+        let close = stars.find('*')?;
+        rest = stars[close..].trim_start_matches('*').trim_start();
+    }
+    if let Some(inside) = rest.strip_prefix('[') {
+        let close = inside.find(']')?;
+        return (close <= 60).then(|| inside[..close].to_string());
+    }
+    // "Exemple: …" is a sender naming itself; "Exemple : …", French typography's space
+    // before the colon, is how French headlines and notes name a topic ("Apple : la
+    // keynote", "URSSAF : échéance du 5"): no claim.
+    let colon = rest.find(':')?;
+    let spaced = rest[..colon].ends_with(char::is_whitespace);
+    let head = rest[..colon].trim();
+    let fits = !spaced && !head.is_empty() && head.len() <= 40 && head.split_whitespace().count() <= 4 && !head.contains(['[', ']', '(', ')']);
+    fits.then(|| head.to_string())
 }
 
 /// A name made of nothing but your domain and service words: "janedoe",
@@ -77,13 +292,17 @@ fn claims_own(service_words: &[String], words: &[String], domain: &str) -> bool 
     words.iter().any(|w| w == main) && words.iter().all(|w| labels.contains(w) || generic.contains(w))
 }
 
-/// Whether the brand's words appear in the name: one after the other, or run together.
-fn names(words: &[String], brand: &str) -> bool {
+/// Whether the brand's words appear in the name: one after the other, run
+/// together, or run together with `fillers` (`run_together`: "ServiceExemple").
+fn names(words: &[String], brand: &str, fillers: &[String]) -> bool {
     let wanted: Vec<String> = words_of_brand(brand);
+    if wanted.is_empty() {
+        return false;
+    }
     let joined = wanted.concat();
     let as_sequence = words.windows(wanted.len()).any(|w| w == wanted.as_slice());
-    let run_together = words.iter().any(|w| *w == joined);
-    as_sequence || run_together
+    let together = words.iter().any(|w| *w == joined || run_together(w, &joined, fillers));
+    as_sequence || together
 }
 
 /// Whether a name claims an everyday brand: its words are there, one after the other
@@ -93,7 +312,7 @@ fn names(words: &[String], brand: &str) -> bool {
 /// "PayPal.fr"). The brand's name standing among other words ("Orange County
 /// Library", "Apple Pie Bakery", "Café de la Poste") is someone else's name.
 /// `raw`: the name's words as written; `words`: their skeletons.
-fn borrows(raw: &[String], words: &[String], brand: &str, domains: &[String], service: &[String]) -> bool {
+fn borrows(raw: &[String], words: &[String], brand: &str, domains: &[String], service: &[String], fillers: &[String]) -> bool {
     let wanted: Vec<String> = words_of_brand(brand);
     if wanted.is_empty() {
         return false;
@@ -107,7 +326,7 @@ fn borrows(raw: &[String], words: &[String], brand: &str, domains: &[String], se
             theirs[at..at + wanted.len()].iter_mut().for_each(|t| *t = true);
             at += wanted.len();
         } else {
-            theirs[at] |= words[at] == joined;
+            theirs[at] |= words[at] == joined || run_together(&words[at], &joined, fillers);
             at += 1;
         }
     }
@@ -231,6 +450,156 @@ mod tests {
         let yours = crate::words::Words::of(&config);
         assert!(super::impersonation(&yours.brands, Some("Banque Exemple Bakery"), Some("bakery.example"), &[]).is_none());
         assert!(super::impersonation(&yours.brands, Some("Banque Exemple Support"), Some("phish.example"), &[]).is_some());
+    }
+
+    /// An invented brand, "Exemple", and its short name "XMPL" (an everyday
+    /// one, sharing its domains), as a pack gives them; French and English
+    /// words of a service.
+    fn exemple() -> std::sync::Arc<crate::words::Words> {
+        let config: crate::config::Config = toml::from_str(
+            "[words]\nlanguages = [\"en\", \"fr\"]\ncountries = []\n[words.brands.brands]\nadd = { Exemple = [\"exemple.example\"], XMPL = [\"exemple.example\"], \"Banque Exemple\" = [\"banque-exemple.example\"], \"Agence Exemple\" = [\"agence.example.org\", \"finances.example.net\"] }\n[words.brands.everyday]\nadd = [\"XMPL\"]\n",
+        )
+        .unwrap();
+        crate::words::Words::of(&config)
+    }
+
+    /// Run-together names: a brand written as one word with the words of a
+    /// service, or with a short name of its own ("ExempleXMPL"), is claimed;
+    /// a brand that is only the start of another word ("Exempleton",
+    /// "Exemplea": a letter or two more is a name) is not.
+    #[test]
+    fn run_together_names_claim_a_brand() {
+        let words = exemple();
+        let claim = |name: &str| super::impersonation(&words.brands, Some(name), Some("phish.example"), &[]);
+        // Digits that read as letters (0, 1, 5) are letters to the skeleton: "Exemple24" holds none.
+        for name in ["ServiceExemple", "ExempleSupportTeam", "lnfoExempIe", "ExempleXMPL", "Exemple24", "Service Exemple"] {
+            let found = claim(name).unwrap_or_else(|| panic!("{name}"));
+            assert!(matches!(found.brand.as_str(), "Exemple" | "XMPL") && found.claim == Claim::Name, "{name}: {found:?}");
+        }
+        for name in ["Exempleton Bakery", "Exemplea Durand", "Exemplary Club"] {
+            assert_eq!(claim(name), None, "{name}");
+        }
+        // From the brand's own domain: genuine.
+        assert_eq!(super::impersonation(&words.brands, Some("ExempleSupportTeam"), Some("news.exemple.example"), &[]), None);
+    }
+
+    /// A short name that is an everyday word counts alone or beside the words
+    /// of a service only, run together too: "Client XMPL", "XMPL Actu",
+    /// "ServiceXMPL" are claims; "XMPL d'activité" (another meaning of the
+    /// word) is not.
+    #[test]
+    fn an_everyday_short_name_counts_with_service_words_only() {
+        let words = exemple();
+        let claim = |name: &str| super::impersonation(&words.brands, Some(name), Some("phish.example"), &[]);
+        for name in ["XMPL", "Client XMPL", "XMPL Actu", "ServiceXMPL", "XMPL Membership Service", "XMPL France"] {
+            assert!(claim(name).is_some(), "{name}");
+        }
+        for name in ["XMPL d'activité", "XMPL Logistics", "Jean XMPL"] {
+            assert_eq!(claim(name), None, "{name}");
+        }
+    }
+
+    /// A domain, or an address, that an identity lists, written in the
+    /// display name of a sender outside that identity's domains, claims the
+    /// identity; a domain no identity lists claims nothing ("Shop.example.com"
+    /// from the shop's other name, a host's "Ansel.photos"); the identity's
+    /// own other domain clears it; an initial or a dotted name is no domain.
+    #[test]
+    fn a_domain_written_in_the_name_is_a_claim() {
+        let words = exemple();
+        let claim = |name: &str, from: &str| super::impersonation(&words.brands, Some(name), Some(from), &[]);
+        let found = claim("Notices.Agence.Example.org", "mailer.unrelated.example").unwrap();
+        assert_eq!((found.brand.as_str(), found.claim), ("Agence Exemple", Claim::NameDomain));
+        assert_eq!(claim("contact@agence.example.org", "floral.example").map(|f| f.brand), Some("Agence Exemple".to_string()));
+        assert_eq!(claim("Avis <agence.example.org>", "relay.example").map(|f| f.claim), Some(Claim::NameDomain));
+        for (name, from) in [
+            ("Shop.example.com", "newname.example"),
+            ("Ansel.photos", "server.host.example"),
+            ("Agence.example.org", "dgfip.finances.example.net"),
+            ("J.Net Durand", "shop.example"),
+            ("Jean.Exemplaire", "shop.example"),
+            ("Example.org", "news.example.org"),
+            ("billing@example.com", "example.com"),
+        ] {
+            assert_eq!(claim(name, from), None, "{name} from {from}");
+        }
+        // Your own domain written by your host is about you: left to the stricter rule of your own domains.
+        let own = vec!["example.com".to_string()];
+        assert_eq!(super::impersonation(&words.brands, Some("Hosting Co - example.com"), Some("host.example"), &own), None);
+        assert!(super::impersonation(&words.brands, Some("example.com Mail Admin"), Some("host.example"), &own).is_some());
+    }
+
+    /// The subject's leading tag claims a brand (`[EXEMPLE] …`, `Exemple: …`,
+    /// after a provider's "***SPAM***"); a brand named further on, a reply's
+    /// prefix, or the brand's own domain, claim nothing.
+    #[test]
+    fn the_subject_s_leading_tag_is_a_claim() {
+        let words = exemple();
+        let tag = |subject: &str, from: &str| super::subject_claim(&words.brands, subject, from);
+        for subject in ["[EXEMPLE] Votre domaine expire", "[SAS-EXEMPLE] Votre certificat a expiré", "Exemple: votre boîte mail expire bientôt", "***SPAM*** [Exemple] Votre compte", "XMPL: votre abonnement"] {
+            assert_eq!(tag(subject, "phish.example").as_deref().map(|b| b == "Exemple" || b == "XMPL"), Some(true), "{subject}");
+        }
+        // French typography's space before the colon names a topic, as headlines and notes do.
+        for subject in ["Votre crédit en 4 fois chez EXEMPLE", "Re: Exemple: la facture", "XMPL Bakery: new bread", "Exemple newsletter", "[Club] Exemple de menu", "EXEMPLE : avis de recouvrement", "XMPL : votre abonnement", "Exemple : ce qu'il faut retenir de la keynote"] {
+            assert_eq!(tag(subject, "phish.example"), None, "{subject}");
+        }
+        assert_eq!(tag("[EXEMPLE] Votre facture", "mail.exemple.example"), None);
+        // With a name that claims no one ("service client"), the subject decides.
+        let found = super::claimed(&words.brands, Some("service client"), "[SAS-EXEMPLE] Votre domaine", Some("web.example"), &[], false).unwrap();
+        assert_eq!((found.brand.as_str(), found.claim), ("Exemple", Claim::Subject));
+        assert_eq!(super::claimed(&words.brands, Some("service client"), "Votre domaine", Some("web.example"), &[], false), None);
+        // A mailing list's tag and its posters' addresses in its names claim nothing; its name's words still do.
+        assert_eq!(super::claimed(&words.brands, Some("service client"), "[SAS-EXEMPLE] Votre domaine", Some("web.example"), &[], true), None);
+        assert_eq!(super::claimed(&words.brands, Some("'jean@agence.example.org' via Groupe"), "Réunion", Some("groups.example"), &[], true), None);
+        assert!(super::claimed(&words.brands, Some("Exemple Support"), "Votre compte", Some("web.example"), &[], true).is_some());
+    }
+
+    /// One of your own addresses as a stranger's name: its part before the
+    /// "@" as one word, or the whole address; never your own mail, nor a
+    /// name of several words, nor a short part.
+    #[test]
+    fn your_own_address_as_a_name() {
+        let own = vec!["jean.exemple.42@gmail.com".to_string(), "jo@jeanexemple.example".to_string()];
+        let found = own_address_claimed(Some("jeanexemple42"), Some("x@random.example"), &own).unwrap();
+        assert_eq!((found.brand.as_str(), found.domain.as_str()), ("jean.exemple.42@gmail.com", "random.example"));
+        assert!(own_address_claimed(Some("Jean.Exemple.42"), Some("x@random.example"), &own).is_some());
+        assert!(own_address_claimed(Some("Support jean.exemple.42@gmail.com"), Some("x@random.example"), &own).is_some());
+        assert_eq!(own_address_claimed(Some("Jean Exemple 42"), Some("x@random.example"), &own), None, "a person's name");
+        assert_eq!(own_address_claimed(Some("jo"), Some("x@random.example"), &own), None, "too short to be yours alone");
+        assert_eq!(own_address_claimed(Some("jeanexemple42"), Some("jean.exemple.42@gmail.com"), &own), None, "your own mail");
+        assert_eq!(own_address_claimed(Some("Lettre"), Some("x@random.example"), &own), None);
+    }
+
+    /// A name that claims no identity ("Ma Banque", "Cloud Storage") is no
+    /// claim: no identity to compare with (left to the spam filter).
+    #[test]
+    fn a_generic_name_claims_no_one() {
+        let words = exemple();
+        for name in ["Ma Banque", "Cloud Storage", "Service client"] {
+            assert_eq!(super::claimed(&words.brands, Some(name), "Avis de virement", Some("phish.example"), &[], false), None, "{name}");
+        }
+    }
+
+    /// The mail host of an account is an identity (`words::mail_hosts`): its
+    /// name in a subject's tag from elsewhere is a claim, its own servers'
+    /// mail is genuine; a shared provider's server is no identity of yours.
+    #[test]
+    fn your_mail_host_is_an_identity() {
+        let config: crate::config::Config = toml::from_str(
+            "[words]\nlanguages = [\"fr\"]\ncountries = []\n[[account]]\nid = \"home\"\naddress = \"me@me.example\"\nhost = \"imap.hostexemple.example\"\n[[account]]\nid = \"g\"\naddress = \"me@gmail.com\"\nhost = \"imap.gmail.com\"\n",
+        )
+        .unwrap();
+        let words = crate::words::Words::of(&config);
+        assert!(words.brands.brands.iter().any(|(n, d)| n == "hostexemple" && d == &["hostexemple.example".to_string()]), "{:?}", words.brands.brands.iter().map(|(n, _)| n).collect::<Vec<_>>());
+        assert!(!words.brands.brands.iter().any(|(n, _)| n == "gmail"), "a shared provider is no host of yours");
+        let found = super::claimed(&words.brands, Some("service client"), "Hostexemple: votre boîte mail expire", Some("web.example"), &[], false).unwrap();
+        assert_eq!(found.brand, "hostexemple");
+        assert_eq!(super::claimed(&words.brands, Some("Hostexemple"), "[Let's Encrypt SSL] renewed", Some("server1.hostexemple.example"), &[], false), None);
+        // A host on your own domain is you, never another's brand (review of dde0aba0, B4).
+        let mine: crate::config::Config = toml::from_str("[words]\nlanguages = [\"en\"]\ncountries = []\n[[account]]\nid = \"home\"\naddress = \"me@janedoe.example\"\nhost = \"mail.janedoe.example\"\n").unwrap();
+        let words = crate::words::Words::of(&mine);
+        assert!(!words.brands.brands.iter().any(|(n, _)| crate::words::folded(n) == "janedoe"), "{:?}", words.brands.brands.iter().map(|(n, _)| n).collect::<Vec<_>>());
+        assert_eq!(super::claimed(&words.brands, Some("GitHub"), "[janedoe/project] Run failed: build", Some("notifications.github.example"), &[], false), None);
     }
 
     #[test]

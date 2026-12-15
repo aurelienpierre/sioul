@@ -2,7 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! Every field of a task and an event, read and written by agents (the
-//! standing rule of 12 December 2026; docs/mcp.md, "Every field"):
+//! standing rule of 12 December 2026; docs/mcp.md, "Every field"); a
+//! contact's and a person's are in `contacts` and `profile`, on the helpers
+//! here (`schema`, `changed`, `read`).
 //! `get_task` and `get_event` give the whole record in `fields`, and
 //! `add_task`, `update_task`, `add_event` and `update_event` take a `fields`
 //! object merged over it (RFC 7396: an object's keys one by one, null for a
@@ -39,11 +41,11 @@ fn shape_schema(field: &Field) -> Value {
         "bool" => json!({ "type": "boolean" }),
         "u8" | "u32" | "u64" | "i64" | "usize" => json!({ "type": "integer" }),
         "Option<bool>" => json!({ "type": ["boolean", "null"] }),
-        "Option<String>" => json!({ "type": ["string", "null"] }),
+        "Option<String>" | "Option<Date>" => json!({ "type": ["string", "null"] }),
         "Option<u32>" | "Option<i64>" => json!({ "type": ["integer", "null"] }),
-        "Vec<String>" => json!({ "type": "array", "items": { "type": "string" } }),
+        "Vec<String>" | "Option<Vec<String>>" => json!({ "type": "array", "items": { "type": "string" } }),
         other if other.starts_with("Vec<") => json!({ "type": "array" }),
-        other if other.starts_with("BTreeMap<") || other.ends_with("Margins") || other.ends_with("Demands") => json!({ "type": "object" }),
+        other if other.starts_with("BTreeMap<") || other.ends_with("Margins") || other.ends_with("Demands") || other.ends_with("CardHours") || other.ends_with("NameParts>") || other.ends_with("Holder>") => json!({ "type": "object" }),
         _ => json!({}),
     };
     let words: String = table::described(field).chars().take(240).collect();
@@ -56,11 +58,22 @@ fn shape_schema(field: &Field) -> Value {
 /// unchanged, so that a whole record read can be given back.
 pub(super) fn schema(kind: &str) -> Value {
     let properties: Map<String, Value> = table::table(kind).unwrap_or_default().iter().filter(|f| f.access == Access::ReadWrite).map(|f| (f.name.clone(), shape_schema(f))).collect();
+    // The tool that reads the type's whole record: its own get_…, the profile for a person.
+    let reader = if kind == "person" { "profile".to_string() } else { format!("get_{kind}") };
     json!({
         "type": "object",
-        "description": format!("Any field of the {kind}, as `fields` of get_{kind} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."),
+        "description": format!("Any field of the {kind}, as `fields` of {reader} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."),
         "properties": properties,
     })
+}
+
+/// The `fields` argument of a tool that writes a record Sioul keeps in its
+/// own files (`kind`: time, a routine, a reminder, a project, a calendar, a
+/// tie), whose whole record `reader` gives: as `schema`.
+pub(super) fn schema_read_by(kind: &str, reader: &str) -> Value {
+    let mut schema = schema(kind);
+    schema["description"] = json!(format!("Any field of the {kind}, as `fields` of {reader} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."));
+    schema
 }
 
 /// The `fields` given, an object; None when not given.
@@ -231,6 +244,11 @@ pub(super) struct TaskAsked {
     /// The tasks that come first, each with its wait written there (a gap)
     /// or taken away there (None), as the window writes a wait (`work::set_waits`).
     pub others: Vec<(String, Option<Gap>)>,
+    /// Who takes a child's task, as asked (`holder`): Some(None) takes the line off.
+    pub holder: Option<Option<sioul_core::holders::Holder>>,
+    /// What a task done used, said anew (`supplies_used`), as the window's
+    /// "What it used" puts it right (`supplies::with_used`).
+    pub used: Option<Vec<sioul_core::supplies::Use>>,
 }
 
 /// The task fields written through an argument of their own, each by the argument's name.
@@ -293,6 +311,7 @@ const EVENT_NAMED_UPDATE: &[(&str, &[&str])] = &[
     ("margins", &["before", "after"]),
     ("calendar", &["calendar"]),
     ("clock", &["clock"]),
+    ("for_you", &["for_you"]),
 ];
 
 /// Each field with the named arguments of `add_event` that say it too.
@@ -307,6 +326,7 @@ const EVENT_NAMED_ADD: &[(&str, &[&str])] = &[
     ("every", &["every"]),
     ("calendar", &["calendar"]),
     ("clock", &["clock"]),
+    ("for_you", &["for_you"]),
 ];
 
 /// Refuses a field given in `fields` that a named argument given says too:
@@ -351,6 +371,15 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         }
         match key.as_str() {
             "felt" => asked.felt = Some(read("felt", value)?),
+            // Merged over the holder read, as any object of a record: {"answer": "declined"} alone says it.
+            "holder" => asked.holder = Some(if value.is_null() { None } else { Some(read("holder", &table::merged(shown.get("holder").unwrap_or(&Value::Null), value))?) }),
+            // A new task's [] (a record read given back) says nothing: only a task done used something.
+            "supplies_used" => {
+                let used = uses_given(value)?;
+                if record.is_some() || !used.is_empty() {
+                    asked.used = Some(used);
+                }
+            }
             "waits_for" | "wait_gaps" | "wait_months" => {}
             _ => {
                 patch.insert(key.clone(), value.clone());
@@ -370,6 +399,57 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         asked.others = waits_asked(loaded, consent, shown, record.map(|(_, h)| h), &own_waits, &changed, edit)?;
     }
     Ok((arguments, asked))
+}
+
+/// A child's task's holder line (`holder`, `holders::with_taken`) written
+/// as the child's page answers who takes it: only in a child's list
+/// (`agendas::Whose::Child`), for the person (one of their own addresses) or
+/// the child's other parent (the agenda's), its `since` stamped now when the
+/// holder or the answer changes; none takes the line off. Who brings the
+/// child back (`PART=BACK`) stays as it is, unless it is now the same one.
+/// The other parent is never asked by mail from here: the window drafts that
+/// invitation when the person chooses them on the child's page.
+pub(super) fn holder_written(s: &Session, list_id: &str, text: &str, holder: Option<&sioul_core::holders::Holder>) -> Result<String, String> {
+    use sioul_core::holders::{self, Holder};
+    let agenda = sioul_core::agendas::all(&s.config).into_iter().find(|a| a.id == list_id && a.whose == sioul_core::agendas::Whose::Child);
+    let Some(agenda) = agenda else {
+        return Err("“holder” says who takes a child's task: this task is in no child's list (agenda_settings gives each agenda's whose).".into());
+    };
+    let zone = sioul_core::zone::current();
+    let mut taken = holders::taken(text, None, &zone);
+    match holder {
+        None => taken.to = None,
+        Some(asked) => {
+            let address = asked.address.trim().trim_start_matches("mailto:").trim().to_string();
+            let own = sioul_core::agenda::own_addresses();
+            let parent = agenda.parent_address.trim();
+            if !own.iter().any(|a| a.trim().eq_ignore_ascii_case(&address)) && !(!parent.is_empty() && parent.eq_ignore_ascii_case(&address)) {
+                return Err(format!("“holder” is the person (one of their own addresses) or the child's other parent ({}); not “{}”.", if parent.is_empty() { "none said in the child's agenda".to_string() } else { parent.to_string() }, one_line(&address)));
+            }
+            let same = taken.to.as_ref().is_some_and(|h| h.is(&address) && h.answer == asked.answer);
+            let since = if same { taken.to.as_ref().and_then(|h| h.since) } else { Some(sioul_core::zone::now().timestamp().as_second()) };
+            taken.to = Some(Holder { name: one_line(asked.name.trim()), address, answer: asked.answer, since, back: false });
+        }
+    }
+    if taken.back.as_ref().zip(taken.to.as_ref()).is_some_and(|(b, t)| b.is(&t.address)) {
+        taken.back = None;
+    }
+    holders::with_taken(text, None, &taken, &zone).ok_or_else(|| "This task's file does not read.".to_string())
+}
+
+/// What a task used, as given in `supplies_used`: each supply by its id
+/// with a quantity, none below 0; null or [] for nothing (each supply it
+/// planned then said used at 0, as the window says it).
+fn uses_given(value: &Value) -> Result<Vec<sioul_core::supplies::Use>, String> {
+    use sioul_core::supplies::{self, Qty};
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let uses: Vec<supplies::Use> = read("supplies_used", value)?;
+    match uses.iter().find(|u| !supplies::is_id(u.id.trim()) || u.quantity < Qty::ZERO) {
+        Some(wrong) => Err(format!("“supplies_used” is a list of {{id, quantity}}, each a supply's id (supplies gives them) and a quantity of 0 or more; not “{}”.", one_line(&wrong.id))),
+        None => Ok(uses.into_iter().map(|u| supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
+    }
 }
 
 /// Each new value of a task's form checked as the window and the named
@@ -546,6 +626,8 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
     };
     record.insert("clock".into(), json!(clock));
     record.insert("busy".into(), json!(shown.busy));
+    // Said false too: its form writes it only when true.
+    record.insert("for_you".into(), json!(shown.for_you));
     let zone = sioul_core::zone::current();
     let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).unwrap_or_default();
     for field in table::table("event").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
@@ -606,7 +688,7 @@ impl EventAsked {
 
 /// The fields of a meeting with others that the person's own file holds
 /// (`own_time`), never the meeting's: the only ones written for one.
-pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind"];
+pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you"];
 
 /// The fields of an event written through an argument of their own.
 const EVENT_ARGUMENTS: &[&str] = &["calendar"];

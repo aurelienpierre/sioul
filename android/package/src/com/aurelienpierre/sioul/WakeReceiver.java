@@ -21,7 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * seconds (Sioul may be frozen while another device changed the night); a
  * try ("Try the alarm"), rung the same way and nothing else; a waking
  * another device rings, shown here silently (QUIET); Stop and 10 min
- * later; and the phone's own moments: started (before its first
+ * later from a card an older Sioul posted (since 0.5.5 they start
+ * CardPress: as a broadcast they waited behind the ring's own, held open
+ * here while Rust answers); and the phone's own moments: started (before its first
  * unlock, then after), Sioul updated, the time or the zone changed, "Alarms &amp;
  * reminders" allowed again, each giving the alarms again. Rust is asked on a
  * thread of its own, the broadcast held open meanwhile (goAsync) and let go
@@ -67,6 +69,7 @@ public final class WakeReceiver extends BroadcastReceiver
             ask(app, true, "looked");
             return;
         case WakeAlarms.STOP:
+            // A card posted by Sioul 0.5.4 or older, whose buttons were broadcasts; since, CardPress.
             WakeRinger.stop(app, false, intent.getBooleanExtra(WakeAlarms.TRIAL, false));
             return;
         case WakeAlarms.LATER:

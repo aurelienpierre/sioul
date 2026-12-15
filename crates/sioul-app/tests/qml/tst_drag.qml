@@ -8,8 +8,8 @@
 // its end dragged, a repeating one asking first, one that can only be read
 // or a meeting with others staying, a step pinned to a time; each kind by its
 // own writer (Paths.qml). On the agenda's timeline too: a publish changing
-// one thing in place, the doses' marks under a fake clock. Run by
-// tools/qml-test.sh.
+// one thing in place, the doses' marks under a fake clock, a tap and the
+// keyboard opening a mark's card (DoseCard.qml). Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -542,6 +542,41 @@ Item {
             verify(opened !== null, "opened")
             compare(opened.kind, "dose")
             compare(opened.srcKey, "m@5")
+            // Its card's reference: its day, every dose due at its minute, its time (DoseCard.qml).
+            compare([opened.date, opened.keys.join(" "), opened.when].join(" | "), "2099-01-06 | m@5 | 05:00")
+        }
+
+        // The keyboard reaches the doses' marks (DoseCard.qml, 14 December 2026): ↓ goes
+        // from thing to thing in time order, the marks among them, a ring on the one it is
+        // on and its words said; Enter opens its card with every dose due at its minute;
+        // Alt+↓ never moves a dose.
+        function test_agenda_dose_marks_by_keyboard() {
+            const days = week()
+            days[1].today = true
+            days[1].doses = [dose("m@12", days[1], 720), dose("n@12", days[1], 720)]
+            const planning = makeWeek({ days: days, today: "2099-01-06", now: days[1].start + 600 * 60, marks: null, readAt: 0 })
+            let opened = null
+            planning.open.connect(row => opened = row)
+            planning.forceActiveFocus()
+            const ring = root.find(root.flickIn(planning).contentItem, "doseMarkFocus")
+            verify(ring !== null)
+            verify(!ring.visible, "no ring before the keyboard reaches a mark")
+            let steps = 0
+            while (!planning.focusKey.startsWith("dose|") && steps < 20) {
+                keyClick(Qt.Key_Down)
+                steps++
+            }
+            compare(planning.focusKey, "dose|2099-01-06|720", "a dose's mark reached, in time order")
+            const before = planning.ordered().map(r => r.key)
+            verify(before.indexOf("dose|2099-01-06|720") > before.indexOf(planning.ordered().find(r => r.kind === "step").key), "after the morning's step")
+            verify(ring.visible, "its ring")
+            const box = planning.markBox(planning.focused())
+            compare([ring.x + 2, ring.y + 2].join(" "), [box.x, box.y].join(" "))
+            keyClick(Qt.Key_Down, Qt.AltModifier)
+            compare(planning.nudge, null, "a dose is never moved")
+            keyClick(Qt.Key_Return)
+            verify(opened !== null, "Enter opens it")
+            compare([opened.kind, opened.date, opened.keys.slice().sort().join(" "), opened.when].join(" | "), "dose | 2099-01-06 | m@12 n@12 | 12:00")
         }
 
         // A card taken by the hand fades where it was while it moves (review of 3a2fbd4, later 6).
@@ -605,6 +640,48 @@ Item {
             planning.days = twins
             wait(20)
             compare(kinds(), "event meal night night step")
+        }
+
+        // A time for you (docs/areas.md, "Time for you"): a soft band at its place, titled
+        // Time for you with the person's words under it, its hours never written on it; no
+        // box, no grip, nothing dragged; shown and hidden with meals and the night; on a
+        // computer and on a phone.
+        function test_agenda_a_time_for_you_is_a_soft_band_data() {
+            return [{ tag: "computer", width: 900 }, { tag: "phone", width: 412 }]
+        }
+
+        function test_agenda_a_time_for_you_is_a_soft_band(data) {
+            const days = week()
+            const band = placed({ id: "for-you:" + days[1].date + "/m", kind: "for-you", time: span(days[1], 1080, 1170), certainty: "usual", source: { type: "frame" }, can: { edit: "none", drag: "none" }, privacy: "frame", title: "capacity-gain-slot", line: "Music", owner: "for-you:m", tone: "quiet" }, days[1], 1080, 1170)
+            days[1].timed.push(band)
+            const planning = makeWeek({ width: data.width, days: days, today: days[1].date })
+            const repeater = root.find(planning, "planningThings")
+            let card = null
+            for (let i = 0; i < repeater.count; i++) {
+                if (repeater.itemAt(i).kind === "for-you")
+                    card = repeater.itemAt(i)
+            }
+            verify(card !== null, "drawn")
+            verify(card.isQuiet, "a soft band, as the plan's time for you")
+            const words = root.all(card, c => c.visible && c.text !== undefined && String(c.text).indexOf("Music") >= 0)
+            verify(words.length > 0, "the person's words on it")
+            const hours = root.all(card, c => c.visible && c.text !== undefined && /18:00|19:30/.test(String(c.text)))
+            compare(hours.length, 0, "its hours are not written on it")
+            // Nothing to drag: pressed and moved, it asks nothing.
+            const from = planningPoint(planning, data.width < 600 ? 0 : 1, 1100)
+            drag(planning, from, Qt.point(from.x, from.y + 60))
+            compare(mock.calls.length, 0, "nothing moved")
+            // With meals and the night.
+            const kinds = () => {
+                const out = []
+                for (let i = 0; i < repeater.count; i++)
+                    out.push(repeater.itemAt(i).kind)
+                return out
+            }
+            planning.hide = { steps: true }
+            verify(kinds().indexOf("for-you") >= 0, "not a step")
+            planning.hide = { needs: true }
+            verify(kinds().indexOf("for-you") < 0, "hidden with meals and the night")
         }
 
         // On a phone the Week is a day planner (the person's word of 26 November, built 6 December
