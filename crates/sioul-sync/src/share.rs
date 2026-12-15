@@ -15738,3 +15738,7 @@ mod probe {
         println!("unknown: {:?}", found.unknown);
     }
 }
+
+#[cfg(test)]
+#[path = "share_spin_tests.rs"]
+mod spin_tests;
