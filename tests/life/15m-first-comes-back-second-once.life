@@ -2,7 +2,6 @@
 # glasses wait for one turn of the dishwasher done since they were added:
 # once it is done, they are free. Today they wait for ever.
 scenario: A chore that comes back, a task done once waiting for it: free once a turn is done
-bug: 15m
 start: 2026-03-02 08:00
 
 task empty: Empty the dishwasher

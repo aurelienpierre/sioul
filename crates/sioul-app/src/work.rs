@@ -341,7 +341,7 @@ impl Desk {
         let date = now.date();
         let today = Today::load(&Today::default_path(), date);
         let sessions = timelog::sessions();
-        let spent = timelog::spent(&sessions, 0, i64::MAX);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
         let situation = situation(&loaded);
         // The plan's one read of the calendars (`read`), kept as read; the plan leaves out what waits for Undo.
@@ -1286,7 +1286,7 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let date = now.date();
     let today = Today::load(&Today::default_path(), date);
     let sessions = timelog::sessions();
-    let spent = timelog::spent(&sessions, 0, i64::MAX);
+    let spent = timelog::spent_now(&sessions, &loaded.tasks);
     let mut situation = situation(&loaded);
     // The calendars read once for both plans, what waits for Undo left out (`Desk::new`).
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
@@ -2537,6 +2537,10 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let step_was = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|t| (PathBuf::from(&t.key), crate::files::read_to_string(&t.key).ok()));
     let result = change(qt, shared, uid, |text| tasks::set_status(text, status, &sioul_core::zone::current(), &sioul_core::zone::now()));
     result?;
+    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    if status == Status::Completed {
+        next_turn(qt, shared, &before.loaded.tasks, uid);
+    }
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks"): said, with Undo.
     // Only a step done for good: a repeating one's turn comes back open, and closes nothing.
     let for_good = step_was.as_ref().and_then(|(path, _)| crate::files::read_to_string(path).ok()).is_some_and(|text| sioul_core::composed::done_for_good(&text));
@@ -2713,7 +2717,35 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
         tell(qt, shared, tr().text("task-not-today-firm", None));
         return;
     }
-    let mut today = Today::load(&Today::default_path(), sioul_core::zone::now().date());
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway, or
+    // when it says it can be skipped on a tight day (`turns::not_today`, TODO 15m): its next turn
+    // comes, said with Undo; the rules hear « a turn is skipped ».
+    let now = sioul_core::zone::now();
+    if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) && sioul_core::turns::not_today(task, now.date()) == sioul_core::turns::NotToday::SkipTurn {
+        let was = crate::files::read_to_string(&task.key).ok();
+        if let Err(e) = change(qt, shared, uid, |text| tasks::skip_turn(text, &sioul_core::zone::current(), &now)) {
+            tell(qt, shared, e);
+            return;
+        }
+        next_turn(qt, shared, tasks, uid);
+        let line = tr().text("task-turn-skipped", None);
+        match was {
+            Some(was) => {
+                let back_uid = uid.to_string();
+                mail::offer_back_quietly(qt, shared, line, move |qt, shared| match change(qt, shared, &back_uid, |_| Ok(was.clone())) {
+                    Ok(()) => {
+                        show_work(qt, shared);
+                        String::new()
+                    }
+                    Err(e) => e,
+                });
+            }
+            None => tell(qt, shared, line),
+        }
+        show_work(qt, shared);
+        return;
+    }
+    let mut today = Today::load(&Today::default_path(), now.date());
     // A bigger task: its open steps with it, the ones the plan proposes (review 5).
     for each in sioul_core::today::with_open_steps(tasks, uid) {
         if until_tomorrow {
@@ -2727,6 +2759,27 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), said);
     tell(qt, shared, line);
     show_work(qt, shared);
+}
+
+/// After a turn of `uid` ended (done or skipped): the turn kept in the record
+/// (`turns::keep`), and its steps opened again for the next turn
+/// (`turns::steps_reopened`, TODO 15r). `before` holds the tasks as they were.
+fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
+    let Some(was) = before.iter().find(|t| t.uid == uid && !t.repeat.is_empty()) else { return };
+    let zone = sioul_core::zone::current();
+    let Ok(text) = crate::files::read_to_string(&was.key) else { return };
+    if let Err(e) = sioul_core::turns::keep(was, &text, &zone) {
+        tell(qt, shared, e);
+    }
+    let Some(now_task) = tasks::task_of_text(&text, &zone) else { return };
+    if !now_task.status.is_open() {
+        return;
+    }
+    for (path, reopened) in sioul_core::turns::steps_reopened(before, &Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
+        if let Err(e) = write(qt, shared, &path, &reopened) {
+            tell(qt, shared, e);
+        }
+    }
 }
 
 /// Plan again, in a steady plan: today's order forgotten, the plan made

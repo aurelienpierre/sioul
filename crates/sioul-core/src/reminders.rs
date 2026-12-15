@@ -717,13 +717,18 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
         // waits for, was made after: told at once, it would be news of the past
         // (docs/reminders.md; the check's low 11).
         let waits = waits_for.get(task.uid.as_str()).map(Vec::as_slice).unwrap_or_default();
-        if settings.waits
-            && waits.iter().any(|(_, gap)| gap.minutes > 0)
-            && waits.iter().all(|(first, _)| first.status == Status::Completed && first.completed.is_some())
-        {
+        // A task that comes back is waited for one turn at a time (`turns`, TODO 15m): its last
+        // turn done, after this task's previous turn, ends the wait as a task done does.
+        let ended = |first: &Task, gap: crate::tasks::Gap| -> Option<i64> {
+            if first.status == Status::Completed {
+                return gap.end_after(first.completed?, &zone);
+            }
+            crate::turns::end_after_turn(task, first, gap, &zone).filter(|_| !crate::turns::waits_for_turn(task, first, now.date()))
+        };
+        if settings.waits && waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(first, *gap).is_some()) {
             // The gap is the task file's: one too long to be a time waits for nothing; one in
             // calendar months ends that many months on, at the same hour (`Gap::end_after`).
-            let ends: Option<Vec<(i64, &Task)>> = waits.iter().map(|(first, gap)| Some((gap.end_after(first.completed?, &zone)?, *first))).collect();
+            let ends: Option<Vec<(i64, &Task)>> = waits.iter().map(|(first, gap)| Some((ended(first, *gap)?, *first))).collect();
             if let Some((end, last)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _)| *end))
                 && task.created <= end
                 && waits.iter().all(|(first, _)| first.created <= end)

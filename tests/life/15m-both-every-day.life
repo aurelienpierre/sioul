@@ -4,7 +4,6 @@
 # (TODO 15m: today the laundry waits for ever, since the washing never
 # closes for good: ticked, it comes back at its next turn.)
 scenario: Both come back every day: the laundry is free once this day's washing is done
-bug: 15m
 start: 2026-03-02 08:00
 
 task wash: Run the washing machine

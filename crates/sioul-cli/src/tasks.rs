@@ -261,7 +261,7 @@ impl Desk {
         let date = sioul_core::zone::now().date();
         let today = Today::load(&Today::default_path(), date);
         let sessions = timelog::sessions();
-        let spent = timelog::spent(&sessions, 0, i64::MAX);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks);
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let now = sioul_core::zone::now();
@@ -703,6 +703,20 @@ pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: b
     }
 }
 
+/// After a turn of `was` ended, `text` its file now: the turn kept, its steps open again (TODO 15f, 15r).
+pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> Result<(), String> {
+    let zone = sioul_core::zone::current();
+    if was.repeat.is_empty() {
+        return Ok(());
+    }
+    sioul_core::turns::keep(was, text, &zone)?;
+    let Some(now_task) = tasks::task_of_text(text, &zone).filter(|t| t.status.is_open()) else { return Ok(()) };
+    for (path, reopened) in sioul_core::turns::steps_reopened(all, &tasks::Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
+        vdir::write_item(&path, &reopened)?;
+    }
+    Ok(())
+}
+
 fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
@@ -712,6 +726,10 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let text = tasks::set_status(&current, status, &sioul_core::zone::current(), &sioul_core::zone::now())?;
     vdir::write_item(Path::new(&task.key), &text)?;
+    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    if status == Status::Completed {
+        next_turn(&desk.loaded.tasks, task, &text)?;
+    }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.
     let used = supplies_after(s, task, &text, status == Status::Completed && task.status != Status::Completed);
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
@@ -746,6 +764,16 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
         return Err(s.tr.text("task-not-today-firm", None));
     }
     let uid = task.uid.clone();
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
+    // (`turns::not_today`, TODO 15m), as the window does it.
+    if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let text = tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+        vdir::write_item(Path::new(&task.key), &text)?;
+        next_turn(&desk.loaded.tasks, task, &text)?;
+        println!("{}", s.tr.text("task-turn-skipped", None));
+        return Ok(());
+    }
     let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
     let mut today = desk.today;
     for each in all {

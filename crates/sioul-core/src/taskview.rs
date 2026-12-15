@@ -941,8 +941,15 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     view.loops = cx.plan.loops.iter().map(|l| cx.say("task-loop", &[("titles", l.iter().map(|u| cx.title(u)).collect::<Vec<_>>().join(", "))])).collect();
     let week_start = cx.today.checked_sub(Span::new().days(i64::from(cx.today.weekday().to_monday_zero_offset()))).unwrap_or(cx.today);
     let from = week_start.to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
-    let mut done: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::Completed && t.completed.is_some_and(|c| c >= from) && cx.filter.wants(t)).collect();
-    done.sort_by_key(|t| std::cmp::Reverse(t.completed));
+    // A task that comes back shows its turn done this week (TODO 15f): its file keeps the trace.
+    let done_at = |t: &Task| -> Option<i64> {
+        if t.status == Status::Completed {
+            return t.completed;
+        }
+        t.turn.filter(|turn| turn.how == crate::tasks::TurnEnd::Done).map(|turn| turn.at)
+    };
+    let mut done: Vec<&Task> = cx.tasks.iter().filter(|t| done_at(t).is_some_and(|c| c >= from) && cx.filter.wants(t)).collect();
+    done.sort_by_key(|t| std::cmp::Reverse(done_at(t)));
     view.done_week = done.iter().map(|t| card(cx, t)).collect();
     // What you do for joy (`words.tasks.joy`).
     let joy = crate::words::current().tasks.joy.clone();

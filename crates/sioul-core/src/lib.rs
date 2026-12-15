@@ -414,6 +414,7 @@ pub mod timelog;
 pub mod timereport;
 pub mod today;
 pub mod trust;
+pub mod turns;
 pub mod unsubscribe;
 // Your days off, and why: one answer for every reader (docs/areas.md).
 pub mod vacations;

@@ -926,6 +926,8 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
+    // A turn of a task that comes back ended: kept, its steps open again (TODO 15f, 15r).
+    crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
@@ -957,6 +959,16 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     // Not negotiable: it stays on its date asked, as the card says (review of the light cards, 9).
     if until == "tomorrow" && task.non_negotiable {
         return Err(s.tr.text("task-not-today-firm", None));
+    }
+    // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway
+    // (`turns::not_today`, TODO 15m), as the card does it.
+    if until == "tomorrow" && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let text = sioul_core::tasks::skip_turn(&current, &sioul_core::zone::current(), &sioul_core::zone::now())?;
+        vdir::write_item(Path::new(&task.key), &text)?;
+        crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
+        let after = sioul_core::tasks::task_of_text(&text, &sioul_core::zone::current()).unwrap_or_default();
+        return Ok(Answer { text: format!("{} {}  [{}]", s.tr.text("task-turn-skipped", None), one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "skipped": true, "due": after.due, "start": after.start }) });
     }
     let path = sioul_core::today::Today::default_path();
     let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());

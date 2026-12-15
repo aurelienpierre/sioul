@@ -2217,6 +2217,7 @@ focus-stopped = { $n ->
 note-not-found = No note at { $path }.
 task-no-list-yet = No task list yet. One can be made on the Tasks page.
 task-gone = This task is no longer there.
+task-turn-skipped = This turn is skipped: it comes back at its next date.
 task-set-aside = Set aside until tomorrow.
 undo-task-deleted = Task deleted.
 note-untitled = Untitled note

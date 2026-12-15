@@ -555,6 +555,90 @@ fn interval_of(rule: &str) -> u32 {
     rule.split(';').find_map(|p| p.trim().to_ascii_uppercase().strip_prefix("INTERVAL=").and_then(|n| n.parse::<u32>().ok())).unwrap_or(1).max(1)
 }
 
+/// What a tight day does to a turn of a task that comes back (`X-SIOUL-TIGHT`,
+/// TODO 15g; tasks-model/model.md §3.2): it waits for a day with room, or it
+/// is skipped. Unsaid, it waits, as every task did before.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Tight {
+    #[default]
+    Unsaid,
+    Waits,
+    Skips,
+}
+
+impl Tight {
+    pub fn word(self) -> &'static str {
+        match self {
+            Tight::Unsaid => "",
+            Tight::Waits => "waits",
+            Tight::Skips => "skips",
+        }
+    }
+
+    pub fn parse(word: &str) -> Tight {
+        match word.trim().to_ascii_lowercase().as_str() {
+            "waits" => Tight::Waits,
+            "skips" => Tight::Skips,
+            _ => Tight::Unsaid,
+        }
+    }
+}
+
+/// The tight day's line (`Tight`).
+pub const TIGHT: &str = "X-SIOUL-TIGHT";
+
+/// Self-care or chore (TODO 15g): said by her, never assumed. For a task
+/// done once it is the task's (`X-SIOUL-MEANING:CARE`); for a task that
+/// comes back it is one turn's, dated (`X-SIOUL-MEANING;X-SIOUL-ON=20261215:CARE`),
+/// and the next turn starts with nothing said.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Meaning {
+    #[default]
+    Unsaid,
+    Care,
+    Chore,
+}
+
+impl Meaning {
+    pub fn word(self) -> &'static str {
+        match self {
+            Meaning::Unsaid => "",
+            Meaning::Care => "care",
+            Meaning::Chore => "chore",
+        }
+    }
+
+    pub fn parse(word: &str) -> Meaning {
+        match word.trim().to_ascii_lowercase().as_str() {
+            "care" | "self-care" => Meaning::Care,
+            "chore" => Meaning::Chore,
+            _ => Meaning::Unsaid,
+        }
+    }
+}
+
+/// The meaning's line (`Meaning`).
+pub const MEANING: &str = "X-SIOUL-MEANING";
+
+/// The long version's length, in minutes (`X-SIOUL-ESTIMATE-LONG:PT45M`, TODO 15g);
+/// the short one is `ESTIMATED-DURATION`.
+pub const ESTIMATE_LONG: &str = "X-SIOUL-ESTIMATE-LONG";
+
+/// The version chosen for one turn (`X-SIOUL-LENGTH;X-SIOUL-ON=20261215:LONG`, TODO 15g).
+pub const LENGTH: &str = "X-SIOUL-LENGTH";
+
+/// A day a task is free for (`X-SIOUL-OPTIONAL-ON:20260302`, TODO 15m): what
+/// waited for its turn skipped its own, so it is still offered and never
+/// laid that day; nothing else changes.
+pub const OPTIONAL_ON: &str = "X-SIOUL-OPTIONAL-ON";
+
+/// The day a dated line is for (`X-SIOUL-ON=20261215`).
+fn on_day(line: &str) -> Option<Date> {
+    lines::param(line, "X-SIOUL-ON").and_then(|d| Date::strptime("%Y%m%d", d.trim()).ok())
+}
+
 /// One task, as read from its file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Task {
@@ -636,6 +720,18 @@ pub struct Task {
     pub series_day: Option<Date>,
     /// Its last turn, once one ended (`TURN_ENDED`).
     pub turn: Option<Turn>,
+    /// What a tight day does to its turn (`TIGHT`).
+    pub tight: Tight,
+    /// Self-care or chore, for a task done once (`MEANING`, undated).
+    pub meaning: Meaning,
+    /// Self-care or chore said for one turn: its day and its word (`MEANING` dated).
+    pub meaning_on: Option<(Date, Meaning)>,
+    /// The long version's length, minutes; 0 when unsaid (`ESTIMATE_LONG`).
+    pub estimate_long: u32,
+    /// The version chosen for one turn: its day, and true for the long one (`LENGTH`).
+    pub long_on: Option<(Date, bool)>,
+    /// The day it is free for (`OPTIONAL_ON`).
+    pub optional_on: Option<Date>,
     /// When it was made (CREATED, else DTSTAMP), in Unix seconds: the order among equals.
     pub created: i64,
     /// When it was last changed (LAST-MODIFIED, else DTSTAMP), in Unix seconds; 0 when unsaid.
@@ -1168,6 +1264,14 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             RHYTHM => task.rhythm = Rhythm::parse(value),
             SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
             TURN_ENDED => task.turn = turn_of(line),
+            TIGHT => task.tight = Tight::parse(value),
+            MEANING => match on_day(line) {
+                Some(day) => task.meaning_on = Some((day, Meaning::parse(value))),
+                None => task.meaning = Meaning::parse(value),
+            },
+            ESTIMATE_LONG => task.estimate_long = minutes_of(value).map_or(0, |m| u32::try_from(m.max(0)).unwrap_or(u32::MAX)),
+            LENGTH => task.long_on = on_day(line).map(|day| (day, value.trim().eq_ignore_ascii_case("LONG"))),
+            OPTIONAL_ON => task.optional_on = Date::strptime("%Y%m%d", value.trim()).ok(),
             "CREATED" => task.created = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             "LAST-MODIFIED" => task.modified = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             crate::pairs::UNTIED => task.untied.push(value.trim().to_string()),
@@ -1324,6 +1428,15 @@ pub struct TaskEdit {
     /// How its next turn is counted (TODO 15y).
     #[serde(default)]
     pub rhythm: Rhythm,
+    /// What a tight day does to its turn (TODO 15g).
+    #[serde(default)]
+    pub tight: Tight,
+    /// Self-care or chore, for a task done once (TODO 15g); a turn's is said by `set_meaning_on`.
+    #[serde(default)]
+    pub meaning: Meaning,
+    /// The long version's length, minutes; 0 for none (TODO 15g).
+    #[serde(default)]
+    pub estimate_long: u32,
     /// The gaps the form gave its waits, in minutes, by the UID waited for
     /// ("the answer comes within two weeks"): such a wait goes in the task
     /// waited for, as FINISHTOSTART with its GAP (`set_gap`, written by the
@@ -1430,6 +1543,9 @@ impl TaskEdit {
             repeat: task.repeat.clone(),
             every: task.every,
             rhythm: task.rhythm,
+            tight: task.tight,
+            meaning: task.meaning,
+            estimate_long: task.estimate_long,
             wait_gaps: BTreeMap::new(),
             wait_months: BTreeMap::new(),
             sort_order: None,
@@ -1743,6 +1859,8 @@ struct Changed {
     margins: bool,
     demands: bool,
     repeat: bool,
+    meaning: bool,
+    estimate_long: bool,
     supplies: bool,
     errand: bool,
 }
@@ -1770,14 +1888,16 @@ impl Changed {
             energy: old.energy != new.energy,
             margins: old.margins != new.margins,
             demands: old.demands != new.demands,
-            repeat: old.repeat != new.repeat || old.every.max(1) != new.every.max(1) || old.rhythm != new.rhythm,
+            repeat: old.repeat != new.repeat || old.every.max(1) != new.every.max(1) || old.rhythm != new.rhythm || old.tight != new.tight,
+            meaning: old.meaning != new.meaning,
+            estimate_long: old.estimate_long != new.estimate_long,
             supplies: old.supplies != new.supplies,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, supplies: true, errand: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -1799,7 +1919,8 @@ impl Changed {
             "X-SIOUL-AREA" => self.area,
             crate::demands::BEFORE | crate::demands::AFTER => self.margins,
             crate::demands::COST | crate::demands::GAIN => self.demands,
-            "RRULE" | RHYTHM => self.repeat,
+            "RRULE" | RHYTHM | TIGHT => self.repeat,
+            ESTIMATE_LONG => self.estimate_long,
             // A new series starts from the dates then given (TODO 15q).
             SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
@@ -1885,6 +2006,15 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
         if edit.rhythm == Rhythm::SinceDone {
             out.push(format!("{RHYTHM}:SINCE-DONE"));
         }
+        if edit.tight != Tight::Unsaid {
+            out.push(format!("{TIGHT}:{}", edit.tight.word().to_ascii_uppercase()));
+        }
+    }
+    if changed.meaning && edit.meaning != Meaning::Unsaid {
+        out.push(format!("{MEANING}:{}", edit.meaning.word().to_ascii_uppercase()));
+    }
+    if changed.estimate_long && edit.estimate_long > 0 {
+        out.push(format!("{ESTIMATE_LONG}:PT{}M", edit.estimate_long));
     }
     if changed.supplies {
         out.extend(edit.supplies.iter().map(|u| crate::supplies::use_line(crate::supplies::PLANNED, u)));
@@ -2032,6 +2162,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 edit.assigned_to.iter().any(|a| a.same(&written))
             },
             "REFID" => edit.projects.contains(&lines::unescape(lines::value(line).trim())),
+            // The task's own meaning is written again; a turn's, dated, stays (`set_meaning_on`).
+            MEANING => !(changed.meaning && on_day(line).is_none()),
             // Only Sioul's own concepts, the kind, the office hours and the mark "not negotiable", are written again; others stay.
             "CONCEPT" => {
                 let value = lines::value(line);
@@ -2173,6 +2305,60 @@ fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
         format!("{day}{}", text.get(10..).unwrap_or(""))
     };
     NextTurn { start: moved(&task.start), due: moved(&task.due), series }
+}
+
+/// A dated line of one turn (`name;X-SIOUL-ON=<day>:<value>`) set for `day`:
+/// the line of every other day dropped, since one turn is open at a time;
+/// `value` None takes it away.
+fn set_on(text: &str, name: &str, day: Date, value: Option<&str>, now: &Zoned) -> Result<String, String> {
+    let added = value.map(|v| vec![format!("{name};X-SIOUL-ON={}:{v}", day.strftime("%Y%m%d"))]).unwrap_or_default();
+    replace_lines(text, |l| lines::name(l) == name && on_day(l).is_some(), added, now)
+}
+
+/// Self-care or chore said for the turn of `day` (TODO 15g); Unsaid takes it away.
+pub fn set_meaning_on(text: &str, day: Date, meaning: Meaning, now: &Zoned) -> Result<String, String> {
+    let word = meaning.word().to_ascii_uppercase();
+    set_on(text, MEANING, day, (meaning != Meaning::Unsaid).then_some(word.as_str()), now)
+}
+
+/// The short or the long version chosen for the turn of `day` (TODO 15g); None takes the choice away.
+pub fn set_long_on(text: &str, day: Date, long: Option<bool>, now: &Zoned) -> Result<String, String> {
+    set_on(text, LENGTH, day, long.map(|l| if l { "LONG" } else { "SHORT" }), now)
+}
+
+/// The day a task is free for (TODO 15m), or none.
+pub fn set_optional_on(text: &str, day: Option<Date>, now: &Zoned) -> Result<String, String> {
+    let added = day.map(|d| vec![format!("{OPTIONAL_ON}:{}", d.strftime("%Y%m%d"))]).unwrap_or_default();
+    replace_lines(text, |l| lines::name(l) == OPTIONAL_ON, added, now)
+}
+
+impl Task {
+    /// Self-care or chore, as said for the turn of `day` (a task that comes
+    /// back), else for the task itself (a task done once).
+    pub fn meaning_for(&self, day: Date) -> Meaning {
+        if self.repeat.is_empty() {
+            return self.meaning;
+        }
+        self.meaning_on.filter(|(d, _)| *d == day).map_or(Meaning::Unsaid, |(_, m)| m)
+    }
+
+    /// Whether the long version holds for the turn of `day`: chosen so,
+    /// else following the meaning (self-care takes the long one), and only
+    /// when a long length is said (TODO 15g).
+    pub fn long_for(&self, day: Date) -> bool {
+        if self.estimate_long == 0 {
+            return false;
+        }
+        match self.long_on.filter(|(d, _)| *d == day) {
+            Some((_, long)) => long,
+            None => self.meaning_for(day) == Meaning::Care,
+        }
+    }
+
+    /// The minutes of the version that holds on `day`.
+    pub fn estimate_for(&self, day: Date) -> u32 {
+        if self.long_for(day) { self.estimate_long } else { self.estimate }
+    }
 }
 
 /// The felt ratings kept in a task's file: the newest five days.

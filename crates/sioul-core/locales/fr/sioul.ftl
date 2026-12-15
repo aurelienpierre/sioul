@@ -2239,6 +2239,7 @@ focus-stopped = { $n ->
 note-not-found = Aucune note à { $path }.
 task-no-list-yet = Pas encore de liste de tâches. La page Tâches peut en créer une.
 task-gone = Cette tâche n’est plus là.
+task-turn-skipped = Ce tour est sauté : la tâche revient à sa prochaine date.
 task-set-aside = Mise de côté jusqu’à demain.
 undo-task-deleted = Tâche supprimée.
 note-untitled = Note sans titre

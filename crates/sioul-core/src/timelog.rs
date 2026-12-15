@@ -249,6 +249,29 @@ pub fn spent(sessions: &[Session], from: i64, to: i64) -> BTreeMap<String, u32> 
     out
 }
 
+/// Minutes spent on each task in its current turn (TODO 15k): for a task
+/// that comes back, the sessions since its last turn ended (a step, since
+/// its bigger task's); for any other, all of them. The window, the command
+/// line, MCP and the plan all count so, so that a daily task timed once is
+/// never laid shorter on the days after.
+pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task]) -> BTreeMap<String, u32> {
+    let turn_of = |uid: &str| tasks.iter().find(|t| t.uid == uid).filter(|t| !t.repeat.is_empty()).and_then(|t| t.turn).map(|turn| turn.at);
+    let since: BTreeMap<&str, i64> = tasks
+        .iter()
+        .filter_map(|t| {
+            let own = turn_of(&t.uid);
+            let parent = t.parent().and_then(turn_of);
+            own.or(parent).map(|at| (t.uid.as_str(), at))
+        })
+        .collect();
+    let mut out: BTreeMap<String, u32> = BTreeMap::new();
+    for s in sessions.iter().filter(|s| since.get(s.task.as_str()).is_none_or(|from| s.start >= *from)) {
+        let minutes = out.entry(s.task.clone()).or_default();
+        *minutes = minutes.saturating_add(s.minutes);
+    }
+    out
+}
+
 /// The focus session running now.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Running {
@@ -713,4 +736,17 @@ mod tests {
         assert_eq!(finish_in(&dir, start + 10 * 3600, false).unwrap().unwrap().minutes, 25);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// TODO 15k: a task that comes back counts its minutes since its last turn ended; a task done once, all of them.
+    #[test]
+    fn minutes_count_for_the_turn_under_way() {
+        use crate::tasks::{Task, Turn, TurnEnd};
+        let session = |task: &str, start: i64, minutes: u32| Session { task: task.into(), start, minutes, ..Session::default() };
+        let sessions = vec![session("litter", 100, 20), session("litter", 5_000, 5), session("once", 100, 30)];
+        let litter = Task { uid: "litter".into(), repeat: "daily".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
+        let once = Task { uid: "once".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
+        let spent = spent_now(&sessions, &[litter, once]);
+        assert_eq!((spent.get("litter").copied(), spent.get("once").copied()), (Some(5), Some(30)));
+    }
+
 }

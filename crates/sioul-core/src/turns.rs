@@ -1,0 +1,345 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The turns of tasks that come back (TODO 15f, 15m; docs/tasks.md, « A task
+//! that comes back »).
+//!
+//! A task that comes back is one task with many turns: its file holds the
+//! open turn (its dates) and the trace of the last one that ended
+//! (`tasks::TURN_ENDED`). What waits for such a task waits for one of its
+//! turns, never for the series: the last turn on or before the day of the
+//! one that waits, and after that one's previous turn (`waits_for_turn`).
+//! The plan, the reminders, the projects and the rules all ask here, so that
+//! they agree.
+//!
+//! Two effects of a turn skipped are presets of the rules
+//! (`wiring::declare`, `turn-skipped-skips-waiters` and
+//! `turn-skipped-frees-first`): this module only says which tasks they reach
+//! (`skipped_with`, `freed_by`), and the actions write through `tasks`.
+//!
+//! The turns that ended are kept, one line a turn, in `turns/<year>.toml`
+//! of Sioul's own data (`record_in`), in the sharing's part "time": a file of
+//! its own, so that an older Sioul, which does not know it, reads every
+//! month of time as before.
+
+use crate::tasks::{Status, Task, TurnEnd, turn_day};
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// The day a task's open turn counts as, for what waits for it or what it
+/// waits for: its date asked, else its start, never before `today`; today
+/// for a task without dates.
+pub fn day_now(task: &Task, today: Date) -> Date {
+    turn_day(task).map_or(today, |d| d.max(today))
+}
+
+/// The day of the waiter's previous turn, when it comes back and one ended.
+fn previous(waiter: &Task) -> Option<Date> {
+    waiter.turn.and_then(|t| t.day)
+}
+
+/// Whether `waiter` waits for the open turn of `first`, a task that comes
+/// back (TODO 15m): that turn is on or before the waiter's day, and after
+/// the waiter's previous turn. A waiter done once and without a date waits
+/// until one turn of `first` is done after it was made. False when `first`
+/// does not come back or is not open: the plan reads such a wait as before.
+pub fn waits_for_turn(waiter: &Task, first: &Task, today: Date) -> bool {
+    if first.repeat.is_empty() || !first.status.is_open() {
+        return false;
+    }
+    if waiter.repeat.is_empty() && turn_day(waiter).is_none() && first.turn.is_some_and(|t| t.how == TurnEnd::Done && t.at >= waiter.created) {
+        return false;
+    }
+    let Some(open) = turn_day(first) else { return true };
+    if previous(waiter).is_some_and(|prev| open <= prev) {
+        return false;
+    }
+    open <= day_now(waiter, today)
+}
+
+/// The day a wait with a delay after `first`, a task that comes back, ends
+/// for `waiter`: the day the last turn of `first` was done, after the
+/// waiter's previous turn, plus `gap` (TODO 15m: « the delay of a wait counts
+/// from the day of the turn done »). None when no such turn was done.
+pub fn free_after_turn(waiter: &Task, first: &Task, gap: crate::tasks::Gap, zone: &jiff::tz::TimeZone) -> Option<Date> {
+    let turn = first.turn.filter(|t| t.how == TurnEnd::Done)?;
+    if first.repeat.is_empty() || previous(waiter).zip(turn.day).is_some_and(|(prev, day)| day <= prev) {
+        return None;
+    }
+    let done = jiff::Timestamp::from_second(turn.at).ok()?.to_zoned(zone.clone()).date();
+    Some(gap.after(done))
+}
+
+/// The instant a wait with a delay after the last turn of `first` ends, for
+/// the reminder of a wait over (`free_after_turn`, to the minute).
+pub fn end_after_turn(waiter: &Task, first: &Task, gap: crate::tasks::Gap, zone: &jiff::tz::TimeZone) -> Option<i64> {
+    let turn = first.turn.filter(|t| t.how == TurnEnd::Done)?;
+    if first.repeat.is_empty() || previous(waiter).zip(turn.day).is_some_and(|(prev, day)| day <= prev) {
+        return None;
+    }
+    gap.end_after(turn.at, zone)
+}
+
+/// The tasks that wait for `first` (DEPENDS-ON in them, or a wait with a
+/// delay written in `first`), among `tasks`.
+pub fn waiters<'a>(tasks: &'a [Task], first: &Task) -> Vec<&'a Task> {
+    tasks
+        .iter()
+        .filter(|t| t.uid != first.uid && (t.depends_on().any(|r| r.uid == first.uid) || first.relations.iter().any(|r| r.kind == "FINISHTOSTART" && r.uid == t.uid)))
+        .collect()
+}
+
+/// What `waiter` waits for, among `tasks`.
+pub fn firsts<'a>(tasks: &'a [Task], waiter: &Task) -> Vec<&'a Task> {
+    tasks
+        .iter()
+        .filter(|t| t.uid != waiter.uid && (waiter.depends_on().any(|r| r.uid == t.uid) || t.relations.iter().any(|r| r.kind == "FINISHTOSTART" && r.uid == waiter.uid)))
+        .collect()
+}
+
+/// The tasks whose turn waited for the turn of `first` that was just skipped
+/// (`before` is `first` as it was, `after` as it is now), and wait for none
+/// of its turns now: they lose their turn too (the preset « Un tour sauté
+/// fait sauter ce qui l'attendait »). A task that has another turn of
+/// `first` before its own day waits for that one, and is not reached.
+pub fn skipped_with<'a>(tasks: &'a [Task], before: &Task, after: &Task, today: Date) -> Vec<&'a Task> {
+    waiters(tasks, after).into_iter().filter(|w| !w.repeat.is_empty() && w.status.is_open() && waits_for_turn(w, before, today) && !waits_for_turn(w, after, today)).collect()
+}
+
+/// The tasks whose open turn `waiter` waited for before its own turn was
+/// skipped (`before` is the waiter as it was), and that nothing else waits
+/// for now: free for today, still offered, never laid (the preset « Un tour
+/// sauté rend facultatif ce qu'il attendait »). Never a task not negotiable,
+/// nor one another task still waits for.
+pub fn freed_by<'a>(tasks: &'a [Task], before: &Task, today: Date) -> Vec<&'a Task> {
+    firsts(tasks, before)
+        .into_iter()
+        .filter(|first| first.status.is_open() && !first.non_negotiable && waits_for_turn(before, first, today))
+        .filter(|first| !waiters(tasks, first).into_iter().any(|other| other.uid != before.uid && other.status.is_open() && (waits_for_turn(other, first, today) || (first.repeat.is_empty()))))
+        .collect()
+}
+
+/// What « Pas aujourd'hui » does to a task (TODO 15m, 15y): a turn of a
+/// task that comes back is skipped when its next turn would come by
+/// tomorrow anyway (turns never pile up) or when it says it can be skipped
+/// on a tight day; any other task is put aside until tomorrow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotToday {
+    SkipTurn,
+    Aside,
+}
+
+/// `NotToday` for `task` on `today`.
+pub fn not_today(task: &Task, today: Date) -> NotToday {
+    if task.repeat.is_empty() || !task.status.is_open() {
+        return NotToday::Aside;
+    }
+    if task.tight == crate::tasks::Tight::Skips {
+        return NotToday::SkipTurn;
+    }
+    let every = i64::from(task.every.max(1));
+    let tomorrow = today.tomorrow().unwrap_or(today);
+    // The next turn counted from today: by tomorrow, the turn is skipped.
+    let next = match task.repeat.as_str() {
+        "daily" => jiff::Span::new().try_days(every).ok().and_then(|s| today.checked_add(s).ok()),
+        _ => None,
+    };
+    if next.is_some_and(|d| d <= tomorrow) { NotToday::SkipTurn } else { NotToday::Aside }
+}
+
+/// One turn that ended, as the record keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ended {
+    /// The task's UID.
+    pub task: String,
+    /// The day the turn was for, "" for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub day: String,
+    /// "done" or "skipped".
+    pub how: String,
+    /// When it ended, Unix seconds.
+    pub at: i64,
+    /// What was ticked in its checklist, by its words (TODO 15r).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ticked: Vec<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Year {
+    #[serde(default, rename = "turn")]
+    turns: Vec<Ended>,
+}
+
+/// Sioul's folder of turns.
+pub fn folder() -> PathBuf {
+    crate::config::data_dir().join("turns")
+}
+
+/// The record of a turn, from the task as it was before its turn ended and the trace it left.
+pub fn ended(before: &Task, after: &Task) -> Option<Ended> {
+    let turn = after.turn?;
+    if before.turn == after.turn {
+        return None;
+    }
+    let how = match turn.how {
+        TurnEnd::Done => "done",
+        TurnEnd::Skipped => "skipped",
+    };
+    Some(Ended { task: after.uid.clone(), day: turn.day.map(|d| d.to_string()).unwrap_or_default(), how: how.into(), at: turn.at, ticked: crate::checklist::done_items(&before.notes) })
+}
+
+/// The turn kept in its year's file (`turns/<year>.toml`), under that file's
+/// lock; the same turn twice (same task, same instant) is kept once.
+pub fn record_in(dir: &Path, turn: &Ended) -> Result<(), String> {
+    let year = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).year()).unwrap_or(1970);
+    crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join(format!("{year}.toml"));
+    crate::filelock::with_lock(&path, || -> Result<(), String> {
+        let mut kept: Year = crate::files::read_to_string(&path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+        if kept.turns.iter().any(|t| t.task == turn.task && t.at == turn.at) {
+            return Ok(());
+        }
+        kept.turns.push(turn.clone());
+        let text = toml::to_string(&kept).map_err(|e| e.to_string())?;
+        crate::files::write_whole(&path, &path.with_extension("toml.new"), text).map_err(|e| format!("{}: {e}", path.display()))
+    })
+}
+
+/// `record_in`, in Sioul's own folder.
+pub fn record(turn: &Ended) -> Result<(), String> {
+    record_in(&folder(), turn)
+}
+
+/// Every turn kept in `dir`, the oldest first.
+pub fn all_in(dir: &Path) -> Vec<Ended> {
+    let Ok(entries) = crate::files::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<Ended> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .filter_map(|p| crate::files::read_to_string(&p).ok())
+        .filter_map(|t| toml::from_str::<Year>(&t).ok())
+        .flat_map(|y| y.turns)
+        .collect();
+    out.sort_by_key(|t| t.at);
+    out
+}
+
+/// After a turn of `before` ended, `after_text` being its file now: the
+/// turn kept in the record (`record`). Nothing when no turn ended.
+pub fn keep(before: &Task, after_text: &str, zone: &jiff::tz::TimeZone) -> Result<(), String> {
+    let Some(after) = crate::tasks::task_of_text(after_text, zone) else { return Ok(()) };
+    match ended(before, &after) {
+        Some(turn) => record(&turn),
+        None => Ok(()),
+    }
+}
+
+/// The steps of `parent`, a task that comes back whose turn just ended,
+/// opened again for its next turn (TODO 15r): each step done or given up
+/// with its file's new text, for the caller to write. A task that does not
+/// come back opens nothing.
+pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Vec<(PathBuf, String)> {
+    if parent.repeat.is_empty() {
+        return Vec::new();
+    }
+    crate::tasks::steps_of(tasks, &parent.uid)
+        .into_iter()
+        .filter(|step| !step.status.is_open() && !step.key.is_empty())
+        .filter_map(|step| {
+            let text = crate::files::read_to_string(&step.key).ok()?;
+            Some((PathBuf::from(&step.key), reopen_text(&text, zone, now).ok()?))
+        })
+        .collect()
+}
+
+/// One step's file opened again for a new turn: to do, its checklist open.
+pub fn reopen_text(text: &str, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<String, String> {
+    let open = crate::tasks::set_status(text, Status::NeedsAction, zone, now)?;
+    let Some(task) = crate::tasks::task_of_text(&open, zone) else { return Ok(open) };
+    let notes = crate::checklist::reopened(&task.notes);
+    if notes == task.notes {
+        return Ok(open);
+    }
+    crate::tasks::apply(&open, &crate::tasks::TaskEdit { notes, ..crate::tasks::TaskEdit::of(&task) }, zone, now)
+}
+
+/// Whether a task given up for good holds what waits for it (TODO 15m,
+/// decided on 15 December 2026): its waiters are no longer offered until she
+/// gives them up too or says they no longer need it. A task set aside
+/// (its appointment over) is not given up.
+pub fn given_up(task: &Task) -> bool {
+    task.status == Status::Cancelled && task.set_aside.is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tasks::{Relation, Turn};
+
+    fn day(s: &str) -> Date {
+        s.parse().unwrap()
+    }
+
+    fn daily(uid: &str, on: &str) -> Task {
+        Task { uid: uid.into(), title: uid.into(), repeat: "daily".into(), every: 1, start: on.into(), due: on.into(), ..Task::default() }
+    }
+
+    fn waiting(mut t: Task, on: &str) -> Task {
+        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0 });
+        t
+    }
+
+    /// The shaving and the makeup, every day: the makeup waits for this
+    /// day's shaving, never for tomorrow's; once done, it is free.
+    #[test]
+    fn a_waiter_waits_for_one_turn() {
+        let today = day("2026-03-02");
+        let wash = daily("wash", "2026-03-02");
+        let hang = waiting(daily("hang", "2026-03-02"), "wash");
+        assert!(waits_for_turn(&hang, &wash, today));
+        let done = Task { start: "2026-03-03".into(), due: "2026-03-03".into(), turn: Some(Turn { how: TurnEnd::Done, at: 0, day: Some(today) }), ..wash.clone() };
+        assert!(!waits_for_turn(&hang, &done, today), "this day's washing done");
+        // The next day, the laundry's turn done the day before: it waits for that day's washing.
+        let hang_next = Task { start: "2026-03-03".into(), due: "2026-03-03".into(), turn: Some(Turn { how: TurnEnd::Done, at: 0, day: Some(today) }), ..hang.clone() };
+        assert!(waits_for_turn(&hang_next, &done, day("2026-03-03")));
+        // Every three days, the next washing comes first: the sheets wait for it.
+        let sheets = waiting(Task { repeat: "daily".into(), every: 3, start: "2026-03-04".into(), due: "2026-03-04".into(), ..daily("sheets", "2026-03-04") }, "wash");
+        let skipped = Task { start: "2026-03-03".into(), due: "2026-03-03".into(), turn: Some(Turn { how: TurnEnd::Skipped, at: 0, day: Some(today) }), ..wash.clone() };
+        assert!(skipped_with(&[wash.clone(), sheets.clone(), hang.clone()], &wash, &skipped, today).iter().map(|t| t.uid.as_str()).eq(["hang"]), "the laundry skips, the sheets do not");
+        // Not today on the laundry: the washing is free for today, unless the ironing still waits for it.
+        assert!(freed_by(&[wash.clone(), hang.clone()], &hang, today).iter().map(|t| t.uid.as_str()).eq(["wash"]));
+        let iron = waiting(daily("iron", "2026-03-02"), "wash");
+        assert!(freed_by(&[wash.clone(), hang.clone(), iron], &hang, today).is_empty());
+        let firm = Task { non_negotiable: true, ..wash.clone() };
+        assert!(freed_by(&[firm, hang.clone()], &hang, today).is_empty(), "not negotiable: stays required");
+    }
+
+    /// « Pas aujourd'hui » skips a daily turn, and puts a weekly one aside until tomorrow.
+    #[test]
+    fn not_today_skips_a_turn_that_would_come_back_by_tomorrow() {
+        let today = day("2026-03-02");
+        assert_eq!(not_today(&daily("wash", "2026-03-02"), today), NotToday::SkipTurn);
+        let weekly = Task { repeat: "weekly".into(), ..daily("bins", "2026-03-02") };
+        assert_eq!(not_today(&weekly, today), NotToday::Aside);
+        assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Skips, ..weekly }, today), NotToday::SkipTurn);
+        assert_eq!(not_today(&Task { uid: "once".into(), ..Task::default() }, today), NotToday::Aside);
+    }
+
+    /// A turn's record is kept once per task and instant, in its year's file.
+    #[test]
+    fn a_turn_is_recorded_once() {
+        let dir = std::env::temp_dir().join(format!("sioul-turns-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let before = Task { notes: "- [x] Towel\n- [ ] Goggles".into(), ..daily("bag", "2026-03-02") };
+        let after = Task { turn: Some(Turn { how: TurnEnd::Done, at: 1_772_438_400, day: Some(day("2026-03-02")) }), ..before.clone() };
+        let turn = ended(&before, &after).unwrap();
+        assert_eq!((turn.how.as_str(), turn.day.as_str(), turn.ticked.clone()), ("done", "2026-03-02", vec!["Towel".to_string()]));
+        record_in(&dir, &turn).unwrap();
+        record_in(&dir, &turn).unwrap();
+        assert_eq!(all_in(&dir), vec![turn]);
+        assert!(ended(&after, &after).is_none(), "no new turn: nothing to keep");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

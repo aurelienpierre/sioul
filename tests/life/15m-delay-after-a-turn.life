@@ -3,7 +3,6 @@
 # Today the delay never starts: both need a date done, which a turn does
 # not leave (the turn comes back open instead).
 scenario: A wait with a delay after a turn: the delay counts from the turn done, and its reminder comes
-bug: 15m
 start: 2026-03-02 08:00
 
 task repot: Repot the basil

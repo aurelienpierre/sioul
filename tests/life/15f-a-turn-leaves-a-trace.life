@@ -3,7 +3,6 @@
 # never « is put off » (its date moved on because it was done).
 # Today the turn is reset to « to do » and leaves nothing.
 scenario: A turn done leaves a trace: shown as done this week, and heard by the rules as done
-bug: 15f
 start: 2026-03-02 08:00
 
 task plants: Water the plants
