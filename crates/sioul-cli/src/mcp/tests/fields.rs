@@ -610,9 +610,9 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
         "book": format!("{}/{}", other.account, other.id),
         // Every field of its hours (15 December 2026): the source's own day and its reference, and another source's beside them.
         "hours": {
-            "open": { "value": "Mo-Sa 10:00-18:00; PH off", "source": "service-public.gouv.fr", "checked": "2026-12-01", "holidays_open": false, "updated": "2026-11-28", "reference": "ex-record-7" },
-            "phone": { "value": "Mo-Fr 09:00-10:00; PH off", "source": "", "checked": "", "holidays_open": false, "updated": "", "reference": "" },
-            "other": { "value": "Mo-Fr 08:00-12:00; PH off", "source": "mairie.example.org", "checked": "2026-12-01", "holidays_open": false, "updated": "", "reference": "" },
+            "open": { "value": "Mo-Sa 10:00-18:00; PH off", "source": "service-public.gouv.fr", "checked": "2026-12-01", "holidays_open": false, "updated": "2026-11-28", "reference": "ex-record-7", "page": "https://lannuaire.service-public.gouv.fr/example/ex-record-7" },
+            "phone": { "value": "Mo-Fr 09:00-10:00; PH off", "source": "", "checked": "", "holidays_open": false, "updated": "", "reference": "", "page": "" },
+            "other": { "value": "Mo-Fr 08:00-12:00; PH off", "source": "mairie.example.org", "checked": "2026-12-01", "holidays_open": false, "updated": "", "reference": "", "page": "" },
             "note": "By appointment"
         },
         "kind": "org",

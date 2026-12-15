@@ -181,7 +181,7 @@ mod tests {
     }
 
     fn town_hall() -> Asked {
-        Asked { name: "Mairie de Exempleville".into(), place: "1 place de l'Exemple\n99999 Exempleville".into(), france: true }
+        Asked { name: "Mairie de Exempleville".into(), place: "1 place de l'Exemple\n99999 Exempleville".into(), france: true, town_hall: false }
     }
 
     fn state(name: &str) -> std::path::PathBuf {

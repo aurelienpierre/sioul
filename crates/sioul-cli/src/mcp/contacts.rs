@@ -183,7 +183,11 @@ fn hours_asked(was: Option<&Value>, value: &Value) -> Result<CardHours, String> 
         if !reference.is_empty() && sioul_core::hourslookup::reference_of(&reference).is_none() {
             return Err(format!("“hours.{name}.reference” is the source's reference of its record (letters, digits and hyphens, as the directory's id), or \"\"; not “{}”.", one_line(&reference)));
         }
-        Ok(Some(Hours { value, source: one_line(hours.source.trim()).trim().to_string(), checked, holidays_open: hours.holidays_open, updated, reference }).filter(|h| !h.value.is_empty()))
+        let page = hours.page.trim().to_string();
+        if !page.is_empty() && !opening::web_page(&page) {
+            return Err(format!("“hours.{name}.page” is the record's page on its source's site, an https address on one line, or \"\"; not “{}”.", one_line(&page)));
+        }
+        Ok(Some(Hours { value, source: one_line(hours.source.trim()).trim().to_string(), checked, holidays_open: hours.holidays_open, updated, reference, page }).filter(|h| !h.value.is_empty()))
     };
     let note = one_line(given.note.trim()).trim().to_string();
     if note.chars().count() > opening::MOST_NOTE {

@@ -56,6 +56,9 @@ pub const UPDATED: &str = "X-SIOUL-UPDATED";
 /// The source's own reference of its record (a parameter of its line): the
 /// directory's id, which a refresh asks again by.
 pub const REF: &str = "X-SIOUL-REF";
+/// The record's page on the source's site (a parameter of its line, quoted):
+/// "See its page".
+pub const PAGE: &str = "X-SIOUL-PAGE";
 /// Hours another source gives that differ from those followed (the
 /// directory's beside hours you typed): shown beside them, never counted,
 /// until you follow them instead (decided 15 December 2026).
@@ -96,6 +99,9 @@ pub struct Hours {
     /// id; "" unsaid.
     #[serde(default)]
     pub reference: String,
+    /// The record's page on the source's site (`X-SIOUL-PAGE`), https; "" unsaid.
+    #[serde(default)]
+    pub page: String,
 }
 
 impl Hours {
@@ -156,6 +162,9 @@ impl Hours {
         if !self.reference.trim().is_empty() {
             head.push_str(&format!(";{REF}={}", crate::lines::param_value(self.reference.trim())));
         }
+        if web_page(&self.page) {
+            head.push_str(&format!(";{PAGE}={}", crate::lines::param_value(self.page.trim())));
+        }
         format!("{head}:{}", crate::lines::escape(self.value.trim()))
     }
 
@@ -167,8 +176,15 @@ impl Hours {
             holidays_open: crate::lines::param(line, HOLIDAYS).is_some_and(|v| v.trim().eq_ignore_ascii_case("open")),
             updated: crate::lines::param(line, UPDATED).unwrap_or_default().trim().to_string(),
             reference: crate::lines::param(line, REF).unwrap_or_default().trim().to_string(),
+            page: crate::lines::param(line, PAGE).map(|p| p.trim().to_string()).filter(|p| web_page(p)).unwrap_or_default(),
         }
     }
+}
+
+/// A page a card may link to: https alone, one line, no space.
+pub fn web_page(text: &str) -> bool {
+    let text = text.trim();
+    text.to_ascii_lowercase().starts_with("https://") && !text.contains(char::is_whitespace) && text.len() < 500
 }
 
 /// What a card says of its hours: when it is open, when it answers the
@@ -977,6 +993,11 @@ pub fn source_line(hours: &Hours, tr: &crate::i18n::Translator) -> String {
     let day = hours.checked_on().map(|d| format!("{} {}", tr.day_month(d), d.year())).unwrap_or_default();
     args.set("date", day.clone());
     args.set("source", hours.source.clone());
+    // The State's directory with its own day (15 December 2026): both dates, the licence's credit.
+    if let (DIRECTORY, Some(updated), false) = (hours.source.as_str(), hours.updated_on(), day.is_empty()) {
+        args.set("updated", format!("{} {}", tr.day_month(updated), updated.year()));
+        return tr.text("hours-source-directory-dated", Some(&args));
+    }
     let id = match (hours.source.as_str(), day.is_empty()) {
         (TYPED | "", true) => "hours-source-typed",
         (TYPED | "", false) => "hours-source-typed-on",

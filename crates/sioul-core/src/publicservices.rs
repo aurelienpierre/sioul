@@ -501,6 +501,7 @@ pub fn written(card: &CardHours, found: &Found, today: jiff::civil::Date) -> Opt
         holidays_open: found.holidays_open,
         updated: found.updated.clone(),
         reference: found.reference.clone(),
+        page: found.page.clone(),
     };
     let same_hours = |h: &Hours| h.read().windows == theirs.read().windows && h.holidays_off() == theirs.holidays_off();
     let mut out = card.clone();
@@ -511,10 +512,10 @@ pub fn written(card: &CardHours, found: &Found, today: jiff::civil::Date) -> Opt
         }
         Some(open) if same_hours(open) && open.updated == theirs.updated => {
             let recent = open.checked_on().is_some_and(|d| i64::from((today - d).get_days()) < CHECK_RENEWED_DAYS);
-            if recent && open.reference == theirs.reference {
+            if recent && open.reference == theirs.reference && open.page == theirs.page {
                 return None;
             }
-            out.open = Some(Hours { checked: today.to_string(), reference: theirs.reference.clone(), ..open.clone() });
+            out.open = Some(Hours { checked: today.to_string(), reference: theirs.reference.clone(), page: theirs.page.clone(), ..open.clone() });
         }
         _ => {
             out.open = Some(theirs);
