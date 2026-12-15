@@ -737,7 +737,7 @@ pub fn day_records(tasks: &[Task], sessions: &[Session], events: &[Occurrence], 
     }
     // Done with no time of yours on it: counted at its length, yours alone; a task assigned
     // to others alone, done so, is their work, never your day's (14 December 2026).
-    for task in tasks.iter().filter(|t| t.status == Status::Completed && !t.for_others && !worked.contains(t.uid.as_str())) {
+    for task in tasks.iter().filter(|t| t.status == Status::Completed && !t.not_yours && !worked.contains(t.uid.as_str())) {
         let Some(date) = task.completed.and_then(day_of) else { continue };
         let Some(day) = record(&mut days, date, from, to) else { continue };
         day.count(&rates_on(task, date), corrected(task));
@@ -1827,7 +1827,7 @@ mod tests {
         let zone = TimeZone::UTC;
         let on = day("2026-10-05");
         let at = |h: i8| on.at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
-        let theirs = Task { uid: "theirs".into(), title: "Theirs".into(), estimate: 60, status: Status::Completed, completed: Some(at(15)), for_others: true, ..Task::default() };
+        let theirs = Task { uid: "theirs".into(), title: "Theirs".into(), estimate: 60, status: Status::Completed, completed: Some(at(15)), for_others: true, not_yours: true, ..Task::default() };
         let helped = Task { uid: "helped".into(), completed: Some(at(16)), ..theirs.clone() };
         let sessions = vec![Session { task: "helped".into(), start: at(10), minutes: 45, kind: Some(Kind::Measured), ..Session::default() }];
         let total = |tasks: &[Task]| day_records(tasks, &sessions, &[], &FeltIndex::of(tasks), &|t| t.estimate.max(30), &BTreeMap::new(), on, on, &zone).first().map_or(0.0, |r| r.load[TOTAL]);

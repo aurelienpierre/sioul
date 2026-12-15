@@ -522,6 +522,9 @@ struct TasksShown {
     categories: Vec<String>,
     /// The people open tasks are assigned to, the most assigned first (`taskview::assignees_of`).
     assignees: Vec<AssigneeChoice>,
+    /// How many open tasks are not the person's (`Task::not_yours`): the person filter offers
+    /// « Everyone » while there is one.
+    not_yours: usize,
     /// The tasks assigned to others alone: the line said once above the full views, and its button.
     others: OthersShown,
     weather: Weather,
@@ -1169,6 +1172,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             kinds: kinds_offered(),
             categories,
             assignees: taskview::assignees_of(&desk.loaded.tasks).into_iter().map(|(id, name)| AssigneeChoice { id, name }).collect(),
+            not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
             others: others_shown(&desk.loaded.tasks, &full_filter.lists_off, state.filter.others, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())),
             weather: desk.today.weather,
             now: taskview::now(&cx, desk.today.weather, &desk.today.aside),
@@ -4258,7 +4262,7 @@ mod tests {
     fn the_tasks_given_to_others_are_said_as_your_household_names_them() {
         let by_card = tasks::Assignee { name: "A. Martin".into(), address: String::new(), contact: "urn:uuid:alex-card".into() };
         let by_address = tasks::Assignee { name: "S. Durand".into(), address: "sam@example.org".into(), contact: String::new() };
-        let theirs = |uid: &str, who: &tasks::Assignee| Task { uid: uid.into(), title: uid.into(), for_others: true, assigned_to: vec![who.clone()], ..Task::default() };
+        let theirs = |uid: &str, who: &tasks::Assignee| Task { uid: uid.into(), title: uid.into(), for_others: true, not_yours: true, assigned_to: vec![who.clone()], ..Task::default() };
         let mut household = sioul_core::persons::Persons::default();
         household.put(sioul_core::persons::Person { id: "p-alex".into(), name: "Alex".into(), cards: vec!["alex-card".into()], ..Default::default() });
         household.put(sioul_core::persons::Person {

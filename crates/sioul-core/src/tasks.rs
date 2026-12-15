@@ -782,6 +782,12 @@ pub struct Task {
     /// (`taskview::Others`); kept, synced, changed and done as any task.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub for_others: bool,
+    /// Not the person's (`mark_yours`): assigned to others alone
+    /// (`for_others`), or assigned to nobody in a list someone else shares
+    /// with the person. Out of the plan and of the task views unless the
+    /// person filter asks for everyone or names someone (`taskview::Filter`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_yours: bool,
     /// The supplies it plans to use (`supplies::PLANNED`), each once.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub supplies: Vec<crate::supplies::Use>,
@@ -2468,7 +2474,54 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
     }
     // A task assigned to others alone is not yours to plan (docs/tasks.md, "Assigned to").
     mark_given(&mut tasks, &Me::here(), &children);
+    // Nor one assigned to nobody in a list someone else shares with you.
+    let shared: std::collections::BTreeSet<String> = lists().iter().filter(|l| shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
+    mark_yours(&mut tasks, &shared, &children);
     tasks
+}
+
+/// Whether a list is someone else's, shared with you: its server says its
+/// owner is another (`vdir::State::owned`), or, unsaid, Nextcloud names it
+/// so (`…_shared_by_<owner>`).
+pub fn shared_with_you(list: &Collection) -> bool {
+    match vdir::State::load(&list.state_path()).owned {
+        Some(owned) => !owned,
+        None => named_shared(&list.id),
+    }
+}
+
+/// Nextcloud's name for a list shared with you: `…_shared_by_<owner>`.
+fn named_shared(id: &str) -> bool {
+    id.contains("_shared_by_")
+}
+
+/// Each task that is not the person's marked (`Task::not_yours`): one
+/// assigned to others alone (`for_others`), or one that names nobody, up its
+/// bigger tasks, in a list someone else shares with the person (`shared`, by
+/// "account/id"). A task naming nobody in a list of the person's own is
+/// theirs, as before. A child's list keeps its holder's rule alone.
+pub fn mark_yours(tasks: &mut [Task], shared: &std::collections::BTreeSet<String>, child_lists: &std::collections::BTreeSet<String>) {
+    let index: std::collections::BTreeMap<String, usize> = tasks.iter().enumerate().map(|(i, t)| (t.uid.clone(), i)).collect();
+    let names_nobody: Vec<bool> = (0..tasks.len())
+        .map(|i| {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut at = Some(i);
+            while let Some(j) = at {
+                if !seen.insert(j) {
+                    return true;
+                }
+                if !tasks[j].assigned_to.is_empty() {
+                    return false;
+                }
+                at = tasks[j].parent().and_then(|p| index.get(p).copied());
+            }
+            true
+        })
+        .collect();
+    for (task, nobody) in tasks.iter_mut().zip(names_nobody) {
+        let list = task.list_id.clone();
+        task.not_yours = !child_lists.contains(&list) && (task.for_others || (nobody && shared.contains(&list)));
+    }
 }
 
 /// Where a new task goes: the list chosen in Tasks ⚙ ("New tasks go into",
@@ -3011,6 +3064,33 @@ mod tests {
         let mut two = vec![task("by-card", &[&card_alone]), task("by-address", &[&sam])];
         mark_given(&mut two, &Me { cards: Vec::new(), addresses: vec!["camille@example.org".into()] }, &children);
         assert_eq!(two.iter().map(|t| t.for_others).collect::<Vec<_>>(), [false, true]);
+    }
+
+    /// Not yours (15 December 2026: the tasks of a list another person shares
+    /// still showed in the owner's lists): a task given to others alone, and
+    /// one naming nobody (up its bigger tasks) in a list someone else shares;
+    /// one naming nobody in a list of yours stays yours, and a child's list
+    /// keeps its holder's rule.
+    #[test]
+    fn a_task_of_nobody_in_a_list_shared_with_you_is_not_yours() {
+        let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+        let me = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
+        let task = |uid: &str, list: &str, people: &[&Assignee]| Task { uid: uid.into(), list_id: list.into(), assigned_to: people.iter().map(|a| (*a).clone()).collect(), ..Task::default() };
+        let mut tasks = vec![
+            task("theirs", "dav/mine", &[&alex]),
+            task("nobody-mine", "dav/mine", &[]),
+            task("nobody-shared", "dav/alex-list", &[]),
+            task("mine-shared", "dav/alex-list", &[&me]),
+            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "mine-shared".into(), gap: 0, months: 0 }], ..task("step-of-mine", "dav/alex-list", &[]) },
+            task("child", "family/tom", &[]),
+        ];
+        let children: std::collections::BTreeSet<String> = ["family/tom".to_string()].into();
+        mark_given(&mut tasks, &Me { cards: Vec::new(), addresses: vec!["camille@example.org".into()] }, &children);
+        let shared: std::collections::BTreeSet<String> = ["dav/alex-list".to_string(), "family/tom".to_string()].into();
+        mark_yours(&mut tasks, &shared, &children);
+        let not_yours: Vec<&str> = tasks.iter().filter(|t| t.not_yours).map(|t| t.uid.as_str()).collect();
+        assert_eq!(not_yours, ["theirs", "nobody-shared"]);
+        assert!(named_shared("garden_shared_by_someone") && !named_shared("plan"), "Nextcloud's name, the server unsaid");
     }
 
     /// Another client's assignee (jtx Board, Thunderbird: a CN and an

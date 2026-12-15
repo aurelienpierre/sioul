@@ -879,6 +879,8 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.text("view")?.unwrap_or_else(|| "list".into());
     let query = args.text("query")?.unwrap_or_default();
     let done = args.flag("done")?;
+    // Whose tasks (decided on 15 December 2026): the person's by default, everyone's only when asked.
+    let assigned = args.text("assigned")?.map(|a| a.trim().to_string()).filter(|a| !a.is_empty()).unwrap_or_else(|| "me".into());
     // "case", the word before the one name, reads as "project".
     let by = args.text("by")?.map(|by| if by == "case" { "project".to_string() } else { by }).unwrap_or_else(|| "project".into());
     if !matches!(by.as_str(), "project" | "list" | "deadline") {
@@ -894,7 +896,7 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(match wanted.as_str() {
         "now" => tasks_now(s, &desk),
         "today" => tasks_today(s, &desk),
-        _ => tasks_list(s, &desk, &by, done, &query),
+        _ => tasks_list_of(s, &desk, &by, done, &query, &assigned),
     })
 }
 
@@ -1043,11 +1045,27 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
 }
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {
+    tasks_list_of(s, desk, by, done, query, "anyone")
+}
+
+/// The person filter of list_tasks' `assigned` (decided on 15 December 2026, as the
+/// Tasks page's): "me" the person's own (assigned to them, or to nobody in a list of
+/// theirs), "anyone" every task whoever it is assigned to, else someone's address or card.
+pub(super) fn assigned_filter(assigned: &str) -> Filter {
+    match assigned {
+        "me" => Filter::default(),
+        "anyone" | "everyone" | "*" => Filter { assignee: sioul_core::taskview::ANYONE.into(), others: sioul_core::taskview::Others::Too, ..Filter::default() },
+        who => Filter { assignee: who.trim().trim_start_matches("mailto:").to_lowercase(), ..Filter::default() },
+    }
+}
+
+pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, query: &str, assigned: &str) -> Answer {
     // The tasks as data whatever the hour (27 October 2026: in the evening,
-    // the window's quiet time hid the work tasks from agents too), those
-    // assigned to others alone included, as `assigned_to` says (14 December
-    // 2026: `now` and `today` follow the plan, which never takes them).
-    let every = Filter { others: sioul_core::taskview::Others::Too, ..Filter::default() };
+    // the window's quiet time hid the work tasks from agents too); whose, as
+    // `assigned` asks (`assigned_filter`): those not the person's are listed
+    // only for "anyone" or the person they are assigned to (14 December 2026:
+    // `now` and `today` follow the plan, which never takes them).
+    let every = assigned_filter(assigned);
     let mut view = taskview::list(&desk.context_with(s, &every), by, done, query, taskview::Fold::Open);
     // Tasks kept from agents, and a group that held only them: left out, counted.
     let mut closed = 0;
