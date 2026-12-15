@@ -1060,11 +1060,11 @@ sioul-sync/src/remote.rs	round	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	begin_as	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	blobs_looked	1	crate::files::remove_file(&path)
 sioul-sync/src/remote.rs	fetch_wanted_into_copy	1	crate::files::remove_file(temporary)
-sioul-sync/src/remote.rs	fetch_wanted_into_copy	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	place_fetched	1	crate::files::rename(temporary, folder.join(relative))
 sioul-sync/src/remote.rs	save	1	crate::share::write_atomically(&lane.memory(memory), format!("# Sioul: this device's files sent to the sharing folder's server beside the sync app (docs/database.md). Never shared.\n{text}").as_bytes())
 sioul-sync/src/remote.rs	place_urgent	1	crate::files::remove_file(&target)
 sioul-sync/src/remote.rs	place_urgent	1	crate::share::write_atomically(&target, &bytes)
+sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&temporary)
 
 # sioul-sync/src/hostclock.rs: the servers that asked this device to wait or refused its password (state, its own): no item.
 sioul-sync/src/hostclock.rs	save	1	crate::files::remove_file(&path)
