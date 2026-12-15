@@ -1,0 +1,28 @@
+# The washing given up for good (its whole series): what waited for it is
+# no longer offered; its card says it waits for a task given up, with two
+# buttons, « Give up too » and « No longer needs it » (settled by the owner
+# on 15 December 2026). Today the laundry silently becomes free.
+scenario: The washing given up for good: the laundry is no longer offered
+bug: 15m
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 09:00 given up wash
+    wash: given up
+    hang: not offered
+    hang: not laid today

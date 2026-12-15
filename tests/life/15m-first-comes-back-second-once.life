@@ -1,0 +1,25 @@
+# The dishwasher emptied every day; the new glasses put away once. The
+# glasses wait for one turn of the dishwasher done since they were added:
+# once it is done, they are free. Today they wait for ever.
+scenario: A chore that comes back, a task done once waiting for it: free once a turn is done
+bug: 15m
+start: 2026-03-02 08:00
+
+task empty: Empty the dishwasher
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task glasses: Put the new glasses away
+    length: 10 min
+    waits for: empty
+
+2026-03-02 08:00
+    glasses: waiting for empty
+09:00 done empty
+    empty: starts 2026-03-03
+    glasses: free
+    glasses: laid today
+10:00 done glasses
+    glasses: done
