@@ -12246,6 +12246,9 @@ mod tests {
     /// address's Maildir stays as its last report left it: a message come,
     /// flagged elsewhere (renamed), gone or a folder made, and they are made
     /// again; and at least every `VIEWS_AGAIN` whatever (`mail_as_before`).
+    /// Unix only: it sets the time of directories, which Windows opens only
+    /// with flags of their own, and renames to the Unix flags' names.
+    #[cfg(unix)]
     #[test]
     fn a_quiet_report_leaves_the_views_while_the_mail_stays() {
         let root = std::env::temp_dir().join(format!("sioul-mail-as-before-{}", std::process::id()));
@@ -12321,10 +12324,14 @@ mod tests {
 
     #[test]
     fn file_addresses_reach_the_file() {
-        assert_eq!(file_url(Path::new("/tmp/Réunion #2 100%.pdf")), "file:///tmp/R%C3%A9union%20%232%20100%25.pdf");
-        assert_eq!(local_path(&file_url(Path::new("/tmp/Réunion #2 100%.pdf"))), PathBuf::from("/tmp/Réunion #2 100%.pdf"));
-        assert_eq!(local_path("file://localhost/tmp/a%20b"), PathBuf::from("/tmp/a b"));
-        assert_eq!(local_path("/tmp/plain"), PathBuf::from("/tmp/plain"));
+        // Unix paths: Windows' have a drive, and are said below.
+        #[cfg(unix)]
+        {
+            assert_eq!(file_url(Path::new("/tmp/Réunion #2 100%.pdf")), "file:///tmp/R%C3%A9union%20%232%20100%25.pdf");
+            assert_eq!(local_path(&file_url(Path::new("/tmp/Réunion #2 100%.pdf"))), PathBuf::from("/tmp/Réunion #2 100%.pdf"));
+            assert_eq!(local_path("file://localhost/tmp/a%20b"), PathBuf::from("/tmp/a b"));
+            assert_eq!(local_path("/tmp/plain"), PathBuf::from("/tmp/plain"));
+        }
         // Windows' forms, both ways.
         assert_eq!(windows_slashed(r"C:\Users\me\a b.pdf"), "/C:/Users/me/a b.pdf");
         assert_eq!(windows_slashed(r"\\?\C:\Users\me"), "/C:/Users/me");
