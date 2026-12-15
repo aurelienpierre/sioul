@@ -176,6 +176,27 @@ Panel {
     readonly property bool skippable: false
     // The lists that keep tasks: its list's pill is hidden when there is one only.
     readonly property int listCount: panel.detail && panel.detail.lists ? panel.detail.lists.filter(l => l.tasks).length : 0
+    // The timer running, as Sioul keeps it (`focusSession`: {task, start, planned, paused_at,
+    // paused}); null when none runs. Read again at once when it changes anywhere (a press on
+    // its notification, another device: `focus_said`).
+    readonly property var timer: typeof panel.sioul.focusSession === "string" && panel.sioul.focusSession !== "" ? JSON.parse(panel.sioul.focusSession) : null
+    // This task's timer runs (another task's leaves Start as it is).
+    readonly property bool timerHere: panel.timer !== null && panel.uid !== "" && panel.timer.task === panel.uid
+    // Now, moved on each half minute while this task's timer runs.
+    property real timerNow: Date.now() / 1000
+    // Its minutes so far, pauses left out.
+    readonly property int timerMinutes: panel.timerHere ? Math.floor(Math.max(0, (panel.timer.paused_at ? panel.timer.paused_at : panel.timerNow) - panel.timer.start - (panel.timer.paused || 0)) / 60) : 0
+    // Its time, as the Start button says it: « En cours · 12 min », « En pause · 12 min ».
+    readonly property string timerTime: panel.timerMinutes === 0 ? "0 min" : panel.minutesText(panel.timerMinutes)
+
+    Timer {
+        interval: 30000
+        repeat: true
+        running: panel.timerHere && !panel.timer.paused_at
+        triggeredOnStart: true
+        onTriggered: panel.timerNow = Date.now() / 1000
+    }
+
     // The time spent, said after the title while the card is not scrolled: "12 min spent".
     readonly property string spentShown: !panel.scrolled && !panel.making && panel.detail !== null ? (panel.detail.spent_said || "") : ""
     // The lines of « + Detail »: each a detail the card shows once chosen or once the task has it.
@@ -1127,20 +1148,65 @@ Panel {
                     visible: !panel.making && panel.card !== null
                     spacing: 6
 
-                    // Start: its focus menu (two minutes, 15, 25, 45, open-ended).
+                    // Start: its focus menu (two minutes, 15, 25, 45, open-ended). While this task's
+                    // timer runs (here, from its notification, on another device), it says so,
+                    // « En cours · 12 min » or « En pause · 12 min », and a press stops it, as the
+                    // notification's Stop does (`focusStop`, said with Undo). Another task's timer
+                    // leaves it Start. Its width is the wider of its two states: nothing jumps.
                     Button {
                         id: startButton
 
+                        readonly property string startWords: panel.sioul.text("task-start")
+                        // Room for the words of its state beside the time (« En pause · 12 min »);
+                        // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
+                        readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
+                        readonly property real room: topBar.width - 2 * (panel.pad - 4) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
+                        readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
+                        readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
+
                         objectName: "taskStart"
                         visible: !panel.done && panel.card !== null && !panel.card.has_steps
-                        text: panel.sioul.text("task-start")
-                        icon.name: "chronometer-start"
+                        text: panel.timerHere ? panel.theme.plain(panel.sioul.textWith(startButton.roomy ? startButton.timerKey : startButton.timerKey + "-short", "time", panel.timerTime)) : panel.sioul.text("task-start")
+                        icon.name: panel.timerHere ? "media-playback-stop" : "chronometer-start"
                         icon.color: panel.theme.accentText
                         highlighted: true
                         enabled: panel.canEdit
-                        onClicked: startMenu.now().popup(startButton, 0, startButton.height)
+                        // The wider of its states as they are said here: nothing jumps.
+                        Layout.preferredWidth: Math.ceil(Math.max(startWidth.advanceWidth, startButton.roomy ? timerWidth.advanceWidth : shortWidth.advanceWidth)) + startButton.around
+                        Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : startButton.startWords
+                        onClicked: {
+                            if (panel.timerHere)
+                                panel.sioul.focusStop(false, "")
+                            else
+                                startMenu.now().popup(startButton, 0, startButton.height)
+                        }
+
+                        TextMetrics {
+                            id: startWidth
+
+                            font: startButton.font
+                            text: startButton.startWords
+                        }
+                        // The widest its running states read: their words with "88 min".
+                        TextMetrics {
+                            id: timerWidth
+
+                            readonly property string running: panel.sioul.textWith("task-timer-running", "time", "88 min")
+                            readonly property string paused: panel.sioul.textWith("task-timer-paused", "time", "88 min")
+
+                            font: startButton.font
+                            text: timerWidth.paused.length > timerWidth.running.length ? timerWidth.paused : timerWidth.running
+                        }
+                        TextMetrics {
+                            id: shortWidth
+
+                            font: startButton.font
+                            text: panel.sioul.textWith("task-timer-paused-short", "time", "88 min")
+                        }
                     }
                     Button {
+                        id: doneButton
+
                         objectName: "taskDone"
                         visible: !panel.done && panel.card !== null && !panel.card.has_steps
                         text: panel.sioul.text("task-done")

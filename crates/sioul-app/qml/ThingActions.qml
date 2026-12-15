@@ -126,7 +126,8 @@ Rectangle {
         Layout.fillHeight: true
         Layout.preferredWidth: 1
         flat: true
-        text: action.word
+        // Its word as plain text (a Button guesses rich text).
+        text: actions.theme.plain(action.word)
         display: actions.iconsOnly ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
         icon.name: action.iconName
         icon.width: 22

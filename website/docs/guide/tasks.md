@@ -107,6 +107,8 @@ Starting is the hard part, so it is helped. **Start** offers **Just two minutes*
 
 The focus window stays on top while you work elsewhere (on a phone, it floats over the page at its bottom right corner, and steps aside while you write a message). It shows the moment you choose how long; if the timer cannot start, the task's card says why. A disc drains, in a neutral colour, without ticking and without sound. On Linux and on Android, a notification also shows the time running, with **Pause** and **Stop** ([Time](time.md#where-time-comes-from)).
 
+On a task's card, **Start** itself shows its timer while it runs: *Running · 12 min*, or *Paused · 12 min* (the time alone where a phone's width is short), and follows at once a press on the notification or on another device. Pressed then, it stops the timer, as the notification's **Stop** does, said on the status line with **Undo**. While another task's timer runs, **Start** stays as it is, and starts this one.
+
 - While it runs: **Pause** (**Go on** once paused), **Five more minutes** when the session has an end, and **Stop**.
 - Two minutes before the end: "Two minutes left: time to find a stopping point."
 - At the end: **Keep going**, or **Stop here, it counts**.

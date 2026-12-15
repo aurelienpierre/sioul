@@ -124,7 +124,14 @@ Item {
         // The line of a time for you its hours fall in (`for_you::falls_line`): none here.
         function forYouFalls(start, end, clock) { return "" }
         function clockLine(start, end, clock) { return "" }
-        function textWith(key, name, value) { return mock.french && key === "wake-this-nap" ? "Réveil à la fin de cette sieste, à " + value : key + ":" + value }
+        function textWith(key, name, value) {
+            // The timer's words on Start, as they read (their width is what the bar is about).
+            const timer = mock.french ? { "task-timer-running": "En cours · ", "task-timer-paused": "En pause · ", "task-timer-running-short": "", "task-timer-paused-short": "‖ " }
+                                      : { "task-timer-running": "Running · ", "task-timer-paused": "Paused · ", "task-timer-running-short": "", "task-timer-paused-short": "‖ " }
+            if (timer[key] !== undefined)
+                return timer[key] + value
+            return mock.french && key === "wake-this-nap" ? "Réveil à la fin de cette sieste, à " + value : key + ":" + value
+        }
         // The French sentence of a nap's alarm, the longest of the card's foot.
         property bool french: false
         function textArgs(key, args) { return key }
@@ -499,7 +506,16 @@ Item {
         property string focusAnswer: ""
         function focusStart(uid, minutes) {
             mock.calls.push({ what: "focusStart", uid: uid, minutes: minutes })
+            if (mock.focusAnswer === "")
+                mock.focusSession = JSON.stringify({ task: uid, title: "", start: Math.floor(Date.now() / 1000) - 12 * 60, planned: minutes * 60, paused_at: null, paused: 0, stopped: false })
             return mock.focusAnswer
+        }
+        // The timer running, as `focus_said` writes it; "" when none runs. Stop clears it.
+        property string focusSession: ""
+        function focusStop(done, note) {
+            mock.calls.push({ what: "focusStop", done: done, note: note })
+            mock.focusSession = ""
+            return ""
         }
         // What the task card's top bar and Put off… ask (the light cards): recorded.
         function setTaskStatus(uid, status) {
@@ -667,6 +683,7 @@ Item {
             mock.withAside = false
             mock.letterTask = ""
             mock.calls = []
+            mock.focusSession = ""
             mock.status = ""
             mock.past = false
             mock.ahead = false
@@ -1777,6 +1794,92 @@ Item {
             compare(said.text, "The change could not be saved.")
             mock.focusAnswer = ""
             said.text = ""
+        }
+
+        // Start shows the task's timer (15 December 2026: on a phone the timer ran in its
+        // notification, and nothing in the app said so; Start was pressed again and again).
+        // Started, the button says « En cours · 12 min »; pressed again, it stops the timer as
+        // the notification's Stop does (`focusStop`), and says Start again. Its width stays.
+        function test_start_shows_the_running_timer_and_stops_it() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const start = root.find(panel, "taskStart")
+            verify(start !== null && start.visible)
+            compare(start.text, "task-start")
+            compare(start.Accessible.name, "task-start")
+            const width = start.width
+            mock.calls = []
+            panel.focusRequested("t1", 25)
+            compare(mock.calls.filter(c => c.what === "focusStart").length, 1)
+            compare(start.text, "Running · 12 min")
+            compare(start.icon.name, "media-playback-stop")
+            compare(start.Accessible.name, "task-timer-running-stop:12 min")
+            compare(start.width, width, "the button keeps its width")
+            // Pressed again: the timer stops, no menu, and Start comes back.
+            start.clicked()
+            const stopped = mock.calls.filter(c => c.what === "focusStop")
+            compare(stopped.length, 1, JSON.stringify(mock.calls))
+            compare(stopped[0].done, false, "stopped, not marked done")
+            compare(start.text, "task-start")
+            compare(start.icon.name, "chronometer-start")
+            compare(start.width, width)
+        }
+
+        // On a phone, in French, the bar keeps its three buttons with their words: Start says
+        // the time alone while it runs when « En pause · 12 min » would not fit, and keeps its width.
+        function test_start_s_timer_fits_a_phone() {
+            mock.french = true
+            const host = phoneHost()
+            try {
+                host.show({ kind: "step", owner: "t1" })
+                wait(50)
+                const panel = host.taskPanel
+                const bar = root.find(panel, "taskTopBar")
+                const start = root.find(bar, "taskStart")
+                const width = start.width
+                const now = Math.floor(Date.now() / 1000)
+                mock.focusSession = JSON.stringify({ task: "t1", title: "", start: now - 40 * 60, planned: 0, paused_at: now - 10 * 60, paused: 5 * 60, stopped: false })
+                verify(start.text === "En pause · 25 min" || start.text === "‖ 25 min", start.text)
+                compare(start.width, width, "the button keeps its width")
+                for (const name of ["taskStart", "taskDone", "taskPutOff"]) {
+                    const button = root.find(bar, name)
+                    verify(button.mapToItem(host, button.width, 0).x <= host.width + 0.5, name + " within the phone's width")
+                }
+            } finally {
+                mock.focusSession = ""
+                mock.french = false
+                leavePhone()
+            }
+        }
+
+        // A change made elsewhere (the notification's Pause, another device) shows on the card
+        // without a press: Sioul says it through `focusSession`. Another task's timer leaves
+        // Start as it is, and a press then opens the menu to start this one.
+        function test_start_follows_the_timer_changed_elsewhere() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const start = root.find(panel, "taskStart")
+            const now = Math.floor(Date.now() / 1000)
+            mock.focusSession = JSON.stringify({ task: "t1", title: "", start: now - 40 * 60, planned: 0, paused_at: now - 10 * 60, paused: 5 * 60, stopped: false })
+            compare(start.text, "Paused · 25 min")
+            compare(start.Accessible.name, "task-timer-paused-stop:25 min")
+            mock.focusSession = JSON.stringify({ task: "t1", title: "", start: now - 3 * 60, planned: 0, paused_at: null, paused: 0, stopped: false })
+            compare(start.text, "Running · 3 min")
+            mock.focusSession = ""
+            compare(start.text, "task-start")
+            // Another task's timer: Start, and a press opens the menu (no Stop).
+            mock.focusSession = JSON.stringify({ task: "t2", title: "", start: now - 60, planned: 0, paused_at: null, paused: 0, stopped: false })
+            compare(start.text, "task-start")
+            mock.calls = []
+            start.clicked()
+            compare(mock.calls.filter(c => c.what === "focusStop").length, 0)
+            const menu = panel.menu("start")
+            verify(menu !== null && (menu.opened || menu.visible), "the menu to start this one")
+            menu.close()
         }
 
         // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as
