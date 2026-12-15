@@ -198,12 +198,17 @@ fn read_loaded(shared: &Shared) -> Arc<Loaded> {
         }
         told = sioul_core::kept::Told::default();
     }
+    // A phone's notes, on its shared storage, take seconds to stamp: looked at away from this lock.
+    kept.notes_away = cfg!(target_os = "android") && !cfg!(test);
     let (loaded, refreshed) = kept.refresh(&config, &told, &removed);
     let copy = kept.snapshot_due();
     drop(kept);
     eprintln!("{}", refreshed.line(&loaded));
     if refreshed.restored {
         shared.kept_look_due.store(true, Ordering::SeqCst);
+    }
+    if refreshed.notes_look_due {
+        shared.notes_check_due.store(true, Ordering::SeqCst);
     }
     // The copy for the next run, written off every lock, at most twice a minute.
     if let Some(bytes) = copy {
@@ -1299,6 +1304,19 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
     if shared.kept_look_due.swap(false, Ordering::SeqCst) {
         look_at_everything(shared);
         show_work(&qt, shared);
+    }
+    // The notes looked at by their stamps on a thread of their own, never under the kept
+    // reading's lock (a phone's notes folder takes seconds): the plan made again only when
+    // something moved (`sioul_core::kept::check_notes`).
+    if shared.notes_check_due.swap(false, Ordering::SeqCst) && !shared.notes_checking.swap(true, Ordering::SeqCst) {
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("kept-notes", move || {
+            let moved = sioul_core::kept::check_notes(&shared.kept);
+            shared.notes_checking.store(false, Ordering::SeqCst);
+            if moved {
+                show_work(&qt, &shared);
+            }
+        });
     }
 }
 

@@ -116,6 +116,35 @@ fn ties_same(kept: &mut Kept, config: &Config, loaded: &Arc<Loaded>, said: &str)
     panic!("{said}: the kept index differs from a build: {last}");
 }
 
+/// The notes looked at away from the lock, as the window does after an
+/// update that asks it (`check_notes`); whether something moved.
+fn notes_looked(kept: &mut Kept) -> bool {
+    let shared = std::sync::Mutex::new(std::mem::take(kept));
+    let moved = check_notes(&shared);
+    *kept = shared.into_inner().unwrap();
+    moved
+}
+
+/// Every kind said without names: a look at their files, as `Told::everything`
+/// asks, without its look at the settings' file, which other tests write meanwhile.
+fn looks() -> Told {
+    let mut told = Told::default();
+    for kind in [Kind::Calendars, Kind::Contacts, Kind::Notes, Kind::Drafts, Kind::Mail] {
+        told.said(kind);
+    }
+    told
+}
+
+/// Kept as on a phone: the notes looked at away from the lock (`check_notes`).
+fn away() -> Kept {
+    Kept { notes_away: true, ..Kept::new() }
+}
+
+/// A file's time set an hour back: its stamp can be trusted at once.
+fn settled(path: &Path) {
+    std::fs::File::options().write(true).open(path).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
+}
+
 /// A change said by its writer (`changes::said_of`, a task's file named):
 /// that file alone is read again, and the reading and the index equal a
 /// full read's; nothing else is read.
@@ -127,7 +156,7 @@ fn a_change_said_by_its_writer_reads_that_file_alone() {
     place.event("dentist", "Dentist");
     place.card("mina", "Mina Okafor", "mina@landlord.example");
     place.note("flat/lease.md", "# Lease\n");
-    let mut kept = Kept::new();
+    let mut kept = away();
     let (first, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     assert!(done.whole, "the first reading is whole");
     place.same(&first, "first");
@@ -150,7 +179,7 @@ fn a_change_said_by_its_writer_reads_that_file_alone() {
 fn a_change_the_exchange_wrote_is_read_again() {
     let place = Place::new("exchange");
     let rent = place.task("rent", "Pay the rent", None);
-    let mut kept = Kept::new();
+    let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Rent paid by the other device")).unwrap();
     let told = Told { files: BTreeSet::from([rent.clone()]), ..Told::default() };
@@ -171,7 +200,7 @@ fn a_change_nobody_said_is_found_by_its_stamp() {
         place.task(&format!("other-{i}"), "Another task", None);
     }
     let lease = place.note("flat/lease.md", "# Lease\n\nSigned.\n");
-    let mut kept = Kept::new();
+    let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     // Nothing said: nothing read, the same reading.
     let (quiet, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
@@ -180,8 +209,11 @@ fn a_change_nobody_said_is_found_by_its_stamp() {
     // The same size, at once: the stamp's identity or its doubt (written under two seconds ago) tells it.
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Pay the tent")).unwrap();
     std::fs::write(&lease, "# Lease\n\nBroken.\n").unwrap();
-    let (after, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
-    assert!(done.files >= 2, "the two files at least: {done:?}");
+    let (_, done) = kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(done.files >= 1 && done.notes_look_due, "the task by its stamp; the notes asked a look: {done:?}");
+    assert!(notes_looked(&mut kept), "the note's stamp moved");
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "the note alone: {done:?}");
     place.same(&after, "two files changed, said by nobody");
     assert!(after.tasks.iter().any(|t| t.title == "Pay the tent"));
 }
@@ -194,7 +226,7 @@ fn a_file_removed_leaves_the_reading_and_the_index() {
     let dentist = place.event("dentist", "Dentist");
     let card = place.card("mina", "Mina Okafor", "mina@landlord.example");
     let lease = place.note("flat/lease.md", "# Lease\n");
-    let mut kept = Kept::new();
+    let mut kept = away();
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     ties_same(&mut kept, &place.config, &first, "first");
     std::fs::remove_file(&rent).unwrap();
@@ -205,7 +237,9 @@ fn a_file_removed_leaves_the_reading_and_the_index() {
     for file in [&dentist, &card, &lease] {
         std::fs::remove_file(file).unwrap();
     }
-    let (after, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(notes_looked(&mut kept), "a note gone");
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
     place.same(&after, "an event, a card and a note removed, said by nobody");
     ties_same(&mut kept, &place.config, &after, "an event, a card and a note removed");
 }
@@ -217,7 +251,7 @@ fn a_file_removed_leaves_the_reading_and_the_index() {
 fn a_store_of_the_index_changed_is_read_again() {
     let place = Place::new("stores");
     place.task("rent", "Pay the rent", None);
-    let mut kept = Kept::new();
+    let mut kept = away();
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     ties_same(&mut kept, &place.config, &first, "first");
     let path = crate::persons::Persons::default_path();
@@ -244,7 +278,7 @@ fn a_store_of_the_index_changed_is_read_again() {
 fn a_store_said_changed_updates_the_same_reading_s_index() {
     let place = Place::new("said-store");
     place.task("rent", "Pay the rent", None);
-    let mut kept = Kept::new();
+    let mut kept = away();
     let (reading, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     let (first, _) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
     let (again, made) = kept.ties(&place.config, &reading, Vec::new(), &Told::default());
@@ -272,7 +306,7 @@ fn a_store_said_changed_updates_the_same_reading_s_index() {
 fn another_process_writing_while_the_window_reads() {
     let place = Place::new("background");
     let paths: Vec<PathBuf> = (0..12).map(|i| place.task(&format!("bg-{i}"), "Written by the window", None)).collect();
-    let mut kept = Kept::new();
+    let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let writer = {
@@ -329,7 +363,7 @@ fn another_process_writing_while_the_window_reads() {
 fn files_waiting_to_be_deleted_are_left_out() {
     let place = Place::new("hidden");
     let rent = place.task("rent", "Pay the rent", None);
-    let mut kept = Kept::new();
+    let mut kept = away();
     let hidden = BTreeSet::from([rent.clone()]);
     let (reading, _) = kept.refresh(&place.config, &Told::default(), &hidden);
     assert!(!reading.tasks.iter().any(|t| t.key == rent.display().to_string()));
@@ -379,7 +413,7 @@ fn one_task_changed_bench() {
         place.note(&format!("n{i}.md"), &format!("# Note {i}\n\n[[lease]] and [a task](sioul:task/{}-t{i}).\n", place.mark));
     }
     place.note("flat/lease.md", "# Lease\n");
-    let mut kept = Kept::new();
+    let mut kept = away();
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     kept.ties(&place.config, &first, Vec::new(), &Told::default());
 
@@ -411,10 +445,11 @@ fn a_restart_from_the_kept_copy_gives_the_full_read_s_reading() {
     place.event("dentist", "Dentist");
     place.card("mina", "Mina Okafor", "mina@landlord.example");
     place.note("flat/lease.md", "# Lease\n\n[[rent]] and [the task](sioul:task/x).\n");
-    let mut kept = Kept::new();
+    let mut kept = away();
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     let bytes = kept.snapshot().expect("a copy");
     let mut again = Kept::restore(&bytes).expect("the copy reads back");
+    again.notes_away = true;
     assert!(again.restored());
     let (restored, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
     assert!(done.restored && !done.whole && done.files == 0, "{done:?}");
@@ -434,31 +469,91 @@ fn a_change_missed_while_stopped_is_found_after_a_restart() {
     let place = Place::new("missed");
     let rent = place.task("rent", "Pay the rent", None);
     let lease = place.note("flat/lease.md", "# Lease\n");
-    let mut kept = Kept::new();
+    let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     let bytes = kept.snapshot().unwrap();
     std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Rent paid while away")).unwrap();
     std::fs::remove_file(&lease).unwrap();
     place.note("flat/new.md", "# New\n");
     let mut again = Kept::restore(&bytes).unwrap();
+    again.notes_away = true;
     let (first, _) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
     assert!(first.tasks.iter().any(|t| t.title == "Pay the rent"), "the copy's reading first");
-    let (looked, done) = again.refresh(&place.config, &Told::everything(), &BTreeSet::new());
-    assert!(done.files >= 2, "{done:?}");
+    let (_, done) = again.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(done.files >= 1 && done.notes_look_due, "{done:?}");
+    assert!(notes_looked(&mut again), "a note gone, one made");
+    let (looked, _) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
     place.same(&looked, "the changes missed, found by the look");
     assert!(looked.tasks.iter().any(|t| t.title == "Rent paid while away"));
 }
 
-/// A copy of another format or another Sioul is never read: the reading is made whole.
+/// A copy of another format is never read; one of another build is read,
+/// its notes read again at the look that follows (once after an install).
 #[test]
-fn a_copy_of_another_version_is_not_read() {
+fn a_copy_of_another_build_is_read_its_notes_read_again() {
     assert!(Kept::restore(b"{}").is_none());
     assert!(Kept::restore(b"not a copy").is_none());
-    let mut kept = Kept::new();
-    let place = Place::new("version");
+    let place = Place::new("build");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    settled(&lease);
+    let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
-    let text = String::from_utf8(kept.snapshot().unwrap()).unwrap().replace(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION")), "\"version\":\"0.0.1\"");
-    assert!(Kept::restore(text.as_bytes()).is_none());
+    let text = String::from_utf8(kept.snapshot().unwrap()).unwrap();
+    let other = text.replace(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION")), "\"version\":\"0.0.1\"");
+    let format = text.replace("\"format\":1", "\"format\":999");
+    assert!(Kept::restore(format.as_bytes()).is_none(), "another format");
+    let mut again = Kept::restore(other.as_bytes()).expect("another build's copy reads");
+    again.notes_away = true;
+    let (first, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.restored);
+    place.same(&first, "another build's copy");
+    assert!(notes_looked(&mut again), "its notes to be read again");
+    let (_, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "the one note, read again by this build");
+}
+
+/// A look at the notes when nothing changed reads no note and hands
+/// nothing in; one note changed is read again alone; a note named by its
+/// writer, made or gone, is read alone without a walk.
+#[test]
+fn a_look_with_nothing_changed_reads_no_note() {
+    let place = Place::new("notes-look");
+    let mut files = Vec::new();
+    for i in 0..30 {
+        files.push(place.note(&format!("n{i}.md"), &format!("# Note {i}\n\n[[n{}]]\n", (i + 1) % 30)));
+    }
+    files.push(place.note("flat/lease.md", "# Lease\n"));
+    for file in &files {
+        settled(file);
+    }
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (_, done) = kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert!(done.notes_look_due, "a look asks the notes' look away from the lock");
+    assert!(!notes_looked(&mut kept), "nothing moved: nothing handed in");
+    let (quiet, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 0, "{done:?}");
+    place.same(&quiet, "nothing changed");
+
+    // One note changed: read again alone.
+    std::fs::write(&files[3], "# Note 3, changed\n\n[[lease]]\n").unwrap();
+    assert!(notes_looked(&mut kept));
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "{done:?}");
+    place.same(&after, "one note changed");
+
+    // Named by its writer: made in a new folder, then gone, no walk.
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &["work/plan.md".to_string()]);
+    std::fs::create_dir_all(place.notes.join("work")).unwrap();
+    place.note("work/plan.md", "# Plan\n");
+    let (after, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!(done.files, 1, "{done:?}");
+    place.same(&after, "a note made, named");
+    std::fs::remove_file(place.notes.join("work/plan.md")).unwrap();
+    let (after, _) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert!(after.vault.as_ref().is_some_and(|v| !v.notes.iter().any(|n| n.path == "work/plan.md")), "gone");
 }
 
 /// One message come into one folder: that folder alone is read again, and
@@ -485,7 +580,7 @@ fn a_mail_folder_changed_is_read_again_alone() {
     settle("");
     settle(".Archives");
     let roots = [crate::mailindex::Root { account: format!("kept-{}", std::process::id()), path: base.clone(), folders: Vec::new() }];
-    let mut kept = Kept::new();
+    let mut kept = away();
     assert_eq!(kept.look_mail(&roots, true), 2);
     assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
     assert_eq!(kept.look_mail(&roots, false), 0, "nothing moved: nothing read");
