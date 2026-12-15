@@ -2966,7 +2966,19 @@ pub(crate) fn focus_stop(qt: &QtThread, shared: &Arc<Shared>, done: bool, note: 
         }
         return kept;
     }
-    tell(qt, shared, kept.clone());
+    // Said with Undo (the light cards, 15 December 2026): the window's Stop, a task card's,
+    // the notification's go this one way; Undo runs it on as it was, while nothing else runs.
+    let (back_session, back_running) = (session.clone(), running.clone());
+    mail::offer_back_quietly(qt, shared, kept.clone(), move |qt, shared| match timelog::unstop_in(&timelog::folder(), &back_session, &back_running) {
+        Ok(true) => {
+            focus_said(qt, shared);
+            crate::calls::timer_changed();
+            show_work(qt, shared);
+            String::new()
+        }
+        Ok(false) => tr().text("undo-too-late", None),
+        Err(e) => e,
+    });
     show_work(qt, shared);
     kept
 }
@@ -5100,6 +5112,26 @@ mod tests {
         assert!(tick.contains("crate::work::focus_said(&qt_time, &shared_time)"), "the window's minute shows what changed elsewhere");
         let host = include_str!("../qml/CardHost.qml");
         assert!(host.contains("panel.focusSaid(host.sioul.focusStart(uid, minutes))"), "the card says why a start failed");
+    }
+
+    /// Stop said with Undo (the light cards, 15 December 2026): a task card's Start
+    /// stops its running timer, as the window's Stop and the notification's do,
+    /// through this one path (`timelog::stop_in`); Undo runs the session on as it
+    /// was (`timelog::unstop_in`), shown at once and on the notification.
+    #[test]
+    fn a_stop_is_said_with_undo_on_one_path() {
+        let source = include_str!("work.rs");
+        let from = source.find("pub(crate) fn focus_stop(").expect("focus_stop");
+        let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
+        assert!(body.contains("timelog::stop_in("), "one Stop path");
+        let undo = body.find("mail::offer_back_quietly(").expect("said with Undo");
+        let back = &body[undo..];
+        assert!(back.contains("timelog::unstop_in("), "Undo runs the session on");
+        assert!(back.contains("focus_said(qt, shared)") && back.contains("crate::calls::timer_changed()"), "the undone session shows at once, here and on the notification");
+        let note = include_str!("timenote.rs");
+        assert!(note.contains("timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, \"\"))"), "the notification's Stop goes the same way");
+        let card = include_str!("../qml/TaskPanel.qml");
+        assert!(card.contains("panel.sioul.focusStop(false, \"\")"), "the card's Start stops the same way");
     }
 
     /// Start shown with no plan made (review S2): the session as written and

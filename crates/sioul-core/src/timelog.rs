@@ -416,6 +416,27 @@ pub fn stop_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str) -> 
     finish_noted_in(dir, now, done, &left)
 }
 
+/// The Undo of a Stop (the window's, a notification's, a task card's: one
+/// path): the session `stopped` taken back out of the record and `running`
+/// running again as it was, its pauses with it. Only while nothing else runs:
+/// a Start since keeps its own, and nothing is undone. Whether it was.
+pub fn unstop_in(dir: &Path, stopped: &Session, running: &Running) -> Result<bool, String> {
+    if running_in(dir).is_some() {
+        return Ok(false);
+    }
+    if remove_in(dir, &[stopped.key()])? == 0 {
+        return Ok(false);
+    }
+    // Running again, or the record put back: its time is never lost, nor counted twice.
+    if let Err(e) = keep_running_in(dir, Some(running)) {
+        return Err(match record_in(dir, stopped) {
+            Ok(()) => e,
+            Err(again) => format!("{e}; {again}"),
+        });
+    }
+    Ok(true)
+}
+
 /// A press on the time running, from a button that may come a moment
 /// behind (a notification's, while another device paused meanwhile).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -636,6 +657,29 @@ mod tests {
         keep_running_in(&dir, Some(&Running { task: "t3".into(), start: start + 3000, planned: 0, ..Running::default() })).unwrap();
         assert_eq!(stop_in(&dir, &stopped, start + 3600, false, "").unwrap().map(|s| s.note), Some(String::new()));
         assert_eq!((Press::of("pause"), Press::of("resume"), Press::of("stop"), Press::of("jump")), (Some(Press::Pause), Some(Press::Resume), Some(Press::Stop), None));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A Stop undone (the light cards, 15 December 2026: Stop on a task's card and on the
+    /// notification, said with Undo): the session taken back out of the record, running
+    /// again as it was, its pause with it; once something else runs, nothing is undone.
+    #[test]
+    fn a_stop_undone_runs_on_as_it_was() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-unstop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869;
+        let running = Running { task: "t1".into(), start, planned: 25, paused_at: Some(start + 600), paused: 60, ..Running::default() };
+        keep_running_in(&dir, Some(&running)).unwrap();
+        let session = stop_in(&dir, &stopped, start + 900, false, "").unwrap().unwrap();
+        assert_eq!((sessions_in(&dir).len(), running_in(&dir)), (1, None));
+        assert!(unstop_in(&dir, &session, &running).unwrap());
+        assert_eq!((sessions_in(&dir).len(), running_in(&dir)), (0, Some(running.clone())), "running again, recorded nowhere");
+        // Stopped again, then something else started: too late, nothing undone.
+        let again = stop_in(&dir, &stopped, start + 1200, false, "").unwrap().unwrap();
+        keep_running_in(&dir, Some(&Running { task: "t2".into(), start: start + 1300, planned: 0, ..Running::default() })).unwrap();
+        assert!(!unstop_in(&dir, &again, &running).unwrap());
+        assert_eq!((sessions_in(&dir).len(), running_in(&dir).map(|r| r.task)), (1, Some("t2".to_string())));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
