@@ -24,6 +24,8 @@ LineButton {
     required property var sioul
     // Its pop-up under it, the line at the window's top (a computer's title bar); else above it.
     property bool below: false
+    // The status line it sits in: its pop-up never covers it (LinePopup.qml).
+    property Item bar: null
     readonly property var shown: applet.sioul.forecast ? JSON.parse(applet.sioul.forecast) : null
     readonly property var now: applet.shown && applet.shown.view.now ? applet.shown.view.now : null
     // Now alone in the line, on every width (the redesign of « now », choice 10); the hours on a click.
@@ -137,231 +139,218 @@ LineButton {
         id: popupLoader
 
         active: false
-        sourceComponent: Popup {
+        sourceComponent: LinePopup {
             id: popup
 
-            y: applet.below ? applet.height + 6 : -height - 6
-            x: Math.min(0, applet.parent ? applet.parent.width - applet.x - width : 0)
-            // Wider with the air's words beside each hour, never wider than the window.
-            width: Math.min(applet.air ? 420 : 360, Math.max(280, applet.Window.width - 16))
-            padding: 12
-            modal: false
-            // Escape, and a phone's Back, close it first (SafePopup.qml).
-            focus: true
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            theme: applet.theme
+            anchor: applet
+            edgeItem: applet.bar
+            below: applet.below
+            // Wider with the air's words beside each hour; inside the window always (LinePopup.qml).
+            wanted: applet.air ? 420 : 360
             onClosed: applet.choosing = false
 
-            background: Rectangle {
-                color: applet.theme.surface
-                radius: applet.theme.radius
-                border.color: applet.theme.line
-            }
+            // The forecast.
+            ColumnLayout {
+                visible: !applet.choosing && applet.shown !== null
+                Layout.fillWidth: true
+                spacing: 4
 
-            contentItem: ColumnLayout {
-                spacing: 6
-
-                // The forecast.
-                ColumnLayout {
-                    visible: !applet.choosing && applet.shown !== null
+                Label {
                     Layout.fillWidth: true
-                    spacing: 4
+                    text: applet.shown ? applet.shown.place : ""
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.weight: Font.DemiBold
+                    color: applet.theme.text
+                }
+                Repeater {
+                    model: applet.shown ? (applet.now ? [applet.now] : []).concat(applet.shown.view.hours).concat(applet.shown.view.parts) : []
 
-                    Label {
+                    delegate: RowLayout {
+                        id: slot
+
+                        required property var modelData
+
                         Layout.fillWidth: true
-                        text: applet.shown ? applet.shown.place : ""
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.weight: Font.DemiBold
-                        color: applet.theme.text
-                    }
-                    Repeater {
-                        model: applet.shown ? (applet.now ? [applet.now] : []).concat(applet.shown.view.hours).concat(applet.shown.view.parts) : []
+                        spacing: 8
 
-                        delegate: RowLayout {
-                            id: slot
-
-                            required property var modelData
-
+                        Label {
+                            Layout.preferredWidth: applet.air ? 130 : 150
+                            text: slot.modelData.label
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: applet.theme.muted
+                        }
+                        Icon {
+                            iconName: slot.modelData.icon
+                            color: applet.theme.text
+                            size: 16
+                            tip: slot.modelData.words
+                        }
+                        Label {
                             Layout.fillWidth: true
-                            spacing: 8
-
-                            Label {
-                                Layout.preferredWidth: applet.air ? 130 : 150
-                                text: slot.modelData.label
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                color: applet.theme.muted
-                            }
-                            Icon {
-                                iconName: slot.modelData.icon
-                                color: applet.theme.text
-                                size: 16
-                                tip: slot.modelData.words
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: slot.modelData.temperature
-                                textFormat: Text.PlainText
-                                color: applet.theme.text
-                                font.features: { "tnum": 1 }
-                            }
-                            Label {
-                                text: slot.modelData.rain
-                                textFormat: Text.PlainText
-                                color: applet.theme.muted
-                                font.features: { "tnum": 1 }
-                            }
-                            // The air then, in a word; over a part of a day, its worst hour's.
-                            Label {
-                                objectName: "airWord"
-                                visible: applet.air !== null
-                                Layout.preferredWidth: 84
-                                text: slot.modelData.air || ""
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font.pixelSize: 11
-                                color: applet.theme.muted
-                            }
+                            text: slot.modelData.temperature
+                            textFormat: Text.PlainText
+                            color: applet.theme.text
+                            font.features: { "tnum": 1 }
                         }
-                    }
-                    Label {
-                        visible: applet.shown !== null && applet.now === null
-                        text: applet.sioul.text("weather-none")
-                        color: applet.theme.muted
-                    }
-                    // The air over the next hours, for cycling, in one calm line.
-                    Label {
-                        objectName: "airLine"
-                        visible: applet.air !== null
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        text: applet.air ? applet.air.line : ""
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: applet.theme.text
-                    }
-                    // What sets it, while it asks for an easy ride.
-                    Label {
-                        objectName: "airMostly"
-                        visible: applet.air !== null && applet.air.matters && applet.air.mostly !== ""
-                        Layout.fillWidth: true
-                        text: applet.air ? applet.air.mostly : ""
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 11
-                        color: applet.theme.muted
-                    }
-                    Label {
-                        objectName: "airNone"
-                        visible: applet.airOn && applet.air === null && applet.now !== null
-                        Layout.fillWidth: true
-                        text: applet.sioul.text("air-none")
-                        wrapMode: Text.Wrap
-                        color: applet.theme.muted
-                    }
-                    // Credited where shown, as its licence asks.
-                    Label {
-                        Layout.topMargin: 4
-                        text: "<a href=\"https://open-meteo.com/\">" + applet.theme.escaped(applet.shown ? applet.shown.credit : "") + "</a>"
-                        textFormat: Text.RichText
-                        font.pixelSize: 11
-                        color: applet.theme.muted
-                        linkColor: applet.theme.muted
-                        onLinkActivated: link => Qt.openUrlExternally(link)
-                    }
-                    // Credited where shown, as the air's licences ask.
-                    Label {
-                        visible: applet.air !== null
-                        Layout.fillWidth: true
-                        text: "<a href=\"https://open-meteo.com/en/docs/air-quality-api\">" + applet.theme.escaped(applet.air ? applet.air.credit : "") + "</a>"
-                        textFormat: Text.RichText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 11
-                        color: applet.theme.muted
-                        linkColor: applet.theme.muted
-                        onLinkActivated: link => Qt.openUrlExternally(link)
-                    }
-                    // The one place of this setting: where the air is shown.
-                    WrapCheckBox {
-                        id: airSwitch
-
-                        objectName: "airSwitch"
-                        Layout.fillWidth: true
-                        text: applet.sioul.text("air-show")
-                        checked: applet.airOn
-                        onToggled: {
-                            applet.sioul.setWeatherAir(airSwitch.checked)
-                            // The setting says, as written: back to it.
-                            airSwitch.checked = Qt.binding(() => applet.airOn)
+                        Label {
+                            text: slot.modelData.rain
+                            textFormat: Text.PlainText
+                            color: applet.theme.muted
+                            font.features: { "tnum": 1 }
                         }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: applet.sioul.text("air-privacy")
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 11
-                        color: applet.theme.muted
-                    }
-                    Button {
-                        flat: true
-                        text: applet.sioul.text("weather-change")
-                        onClicked: applet.choosing = true
+                        // The air then, in a word; over a part of a day, its worst hour's.
+                        Label {
+                            objectName: "airWord"
+                            visible: applet.air !== null
+                            Layout.preferredWidth: 84
+                            text: slot.modelData.air || ""
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 11
+                            color: applet.theme.muted
+                        }
                     }
                 }
-
-                // Choosing a place: a name, then the place among its namesakes.
-                ColumnLayout {
-                    visible: applet.choosing || applet.shown === null
+                Label {
+                    visible: applet.shown !== null && applet.now === null
+                    text: applet.sioul.text("weather-none")
+                    color: applet.theme.muted
+                }
+                // The air over the next hours, for cycling, in one calm line.
+                Label {
+                    objectName: "airLine"
+                    visible: applet.air !== null
                     Layout.fillWidth: true
-                    spacing: 6
+                    Layout.topMargin: 4
+                    text: applet.air ? applet.air.line : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: applet.theme.text
+                }
+                // What sets it, while it asks for an easy ride.
+                Label {
+                    objectName: "airMostly"
+                    visible: applet.air !== null && applet.air.matters && applet.air.mostly !== ""
+                    Layout.fillWidth: true
+                    text: applet.air ? applet.air.mostly : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: applet.theme.muted
+                }
+                Label {
+                    objectName: "airNone"
+                    visible: applet.airOn && applet.air === null && applet.now !== null
+                    Layout.fillWidth: true
+                    text: applet.sioul.text("air-none")
+                    wrapMode: Text.Wrap
+                    color: applet.theme.muted
+                }
+                // Credited where shown, as its licence asks.
+                Label {
+                    Layout.topMargin: 4
+                    text: "<a href=\"https://open-meteo.com/\">" + applet.theme.escaped(applet.shown ? applet.shown.credit : "") + "</a>"
+                    textFormat: Text.RichText
+                    font.pixelSize: 11
+                    color: applet.theme.muted
+                    linkColor: applet.theme.muted
+                    onLinkActivated: link => Qt.openUrlExternally(link)
+                }
+                // Credited where shown, as the air's licences ask.
+                Label {
+                    visible: applet.air !== null
+                    Layout.fillWidth: true
+                    text: "<a href=\"https://open-meteo.com/en/docs/air-quality-api\">" + applet.theme.escaped(applet.air ? applet.air.credit : "") + "</a>"
+                    textFormat: Text.RichText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: applet.theme.muted
+                    linkColor: applet.theme.muted
+                    onLinkActivated: link => Qt.openUrlExternally(link)
+                }
+                // The one place of this setting: where the air is shown.
+                WrapCheckBox {
+                    id: airSwitch
 
-                    Label {
-                        text: applet.sioul.text("weather-choose")
-                        font.weight: Font.DemiBold
-                        color: applet.theme.text
+                    objectName: "airSwitch"
+                    Layout.fillWidth: true
+                    text: applet.sioul.text("air-show")
+                    checked: applet.airOn
+                    onToggled: {
+                        applet.sioul.setWeatherAir(airSwitch.checked)
+                        // The setting says, as written: back to it.
+                        airSwitch.checked = Qt.binding(() => applet.airOn)
                     }
-                    TextField {
-                        id: placeName
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: applet.sioul.text("air-privacy")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: applet.theme.muted
+                }
+                Button {
+                    flat: true
+                    text: applet.sioul.text("weather-change")
+                    onClicked: applet.choosing = true
+                }
+            }
+
+            // Choosing a place: a name, then the place among its namesakes.
+            ColumnLayout {
+                visible: applet.choosing || applet.shown === null
+                Layout.fillWidth: true
+                spacing: 6
+
+                Label {
+                    text: applet.sioul.text("weather-choose")
+                    font.weight: Font.DemiBold
+                    color: applet.theme.text
+                }
+                TextField {
+                    id: placeName
+
+                    Layout.fillWidth: true
+                    placeholderText: applet.sioul.text("weather-search")
+                    onAccepted: {
+                        if (placeName.text.trim() !== "")
+                            applet.sioul.findPlaces(placeName.text.trim())
+                    }
+                }
+                Repeater {
+                    model: Array.isArray(applet.places) ? applet.places : []
+
+                    delegate: ItemDelegate {
+                        id: found
+
+                        required property var modelData
 
                         Layout.fillWidth: true
-                        placeholderText: applet.sioul.text("weather-search")
-                        onAccepted: {
-                            if (placeName.text.trim() !== "")
-                                applet.sioul.findPlaces(placeName.text.trim())
+                        text: applet.theme.plain(found.modelData.name).replace(/&/g, "&&")
+                        onClicked: {
+                            applet.sioul.setWeatherPlace(found.modelData.name, found.modelData.latitude, found.modelData.longitude)
+                            applet.choosing = false
+                            popup.close()
                         }
                     }
-                    Repeater {
-                        model: Array.isArray(applet.places) ? applet.places : []
-
-                        delegate: ItemDelegate {
-                            id: found
-
-                            required property var modelData
-
-                            Layout.fillWidth: true
-                            text: applet.theme.plain(found.modelData.name).replace(/&/g, "&&")
-                            onClicked: {
-                                applet.sioul.setWeatherPlace(found.modelData.name, found.modelData.latitude, found.modelData.longitude)
-                                applet.choosing = false
-                                popup.close()
-                            }
-                        }
-                    }
-                    Label {
-                        visible: !Array.isArray(applet.places) && applet.places.error !== undefined
-                        Layout.fillWidth: true
-                        text: Array.isArray(applet.places) ? "" : applet.places.error || ""
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: applet.theme.warm
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: applet.sioul.text("weather-privacy")
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 11
-                        color: applet.theme.muted
-                    }
+                }
+                Label {
+                    visible: !Array.isArray(applet.places) && applet.places.error !== undefined
+                    Layout.fillWidth: true
+                    text: Array.isArray(applet.places) ? "" : applet.places.error || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: applet.theme.warm
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: applet.sioul.text("weather-privacy")
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 11
+                    color: applet.theme.muted
                 }
             }
         }

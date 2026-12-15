@@ -27,6 +27,8 @@ LineButton {
     required property var window
     // At the window's top (a computer's title bar): the card opens under it.
     property bool below: false
+    // The status line it sits in: the card never covers it.
+    property Item bar: null
     readonly property var moment: door.window && door.window.moment ? door.window.moment : ({})
     readonly property var now: door.moment.now || ({ short: "", then: "", kind: "any" })
     readonly property var dnd: door.moment.dnd || ({ on: false, state: "usual", reachable: null, paused: false })
@@ -152,6 +154,7 @@ LineButton {
             below: door.below
             window: door.window
             compact: door.compact
+            edgeItem: door.bar
             onSoundsAsked: door.soundsAsked()
         }
     }

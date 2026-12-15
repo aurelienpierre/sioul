@@ -220,6 +220,7 @@ Item {
             window: line.window
             compact: line.compact
             below: line.atTop
+            bar: line
             onSoundsAsked: line.openSounds()
         }
         // What happened last: on a computer, after the door, giving way first.
@@ -315,6 +316,7 @@ Item {
             theme: line.theme
             compact: line.compact
             below: line.atTop
+            bar: line
         }
         // The weather, in one colour, at the place you chose: now alone, its hours on a click.
         WeatherApplet {
@@ -324,6 +326,7 @@ Item {
             theme: line.theme
             compact: line.compact
             below: line.atTop
+            bar: line
         }
     }
 

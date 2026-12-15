@@ -122,20 +122,25 @@ Popup {
     parent: card.overlay
     width: Math.min(440, card.room - 2 * card.theme.gap)
     // A narrow window (a phone's): across its width; a wide one: under the door, at its start.
-    x: {
-        if (card.room < 600 || !card.overlay)
-            return Math.round((card.room - card.width) / 2)
-        const at = card.anchor.mapToItem(card.overlay, 0, 0)
-        return Math.max(card.theme.gap, Math.min(at.x, card.room - card.width - card.theme.gap))
-    }
-    y: {
-        if (!card.overlay)
-            return 0
-        const at = card.anchor.mapToItem(card.overlay, 0, 0)
-        const wanted = card.below ? at.y + card.anchor.height + 6 : at.y - card.height - 6
-        return Math.max(card.theme.gap, Math.min(wanted, card.overlay.height - card.height - card.theme.gap))
-    }
-    height: Math.min(column.implicitHeight + card.topPadding + card.bottomPadding, (card.overlay ? card.overlay.height : 800) - 2 * card.theme.gap - card.anchor.height - 6)
+    x: card.room < 600 || !card.overlay ? Math.round((card.room - card.width) / 2) : Math.max(card.theme.gap, Math.min(card.at.x, card.room - card.width - card.theme.gap))
+    // The door's place in the window, read again whenever the card is placed.
+    readonly property point at: card.opened || card.visible || card.room > 0 ? card.anchor.mapToItem(card.overlay, 0, 0) : Qt.point(0, 0)
+    // What it keeps clear of, above or under: the whole status line (NowDoor's `bar`), else the door.
+    property Item edgeItem: null
+    readonly property Item edge2: card.edgeItem ? card.edgeItem : card.anchor
+    readonly property point edgeAt: card.opened || card.visible || card.room > 0 ? card.edge2.mapToItem(card.overlay, 0, 0) : Qt.point(0, 0)
+    // The room above the door (a bottom line), or under it (a title bar): never over the line.
+    readonly property var safe: card.overlay ? card.overlay.SafeArea.margins : null
+    readonly property real spaceUnder: (card.overlay ? card.overlay.height : 800) - (card.edgeAt.y + card.edge2.height + 6) - card.theme.gap - (card.safe ? card.safe.bottom : 0)
+    readonly property real spaceOver: card.edgeAt.y - 6 - card.theme.gap - (card.safe ? card.safe.top : 0)
+    readonly property real needed: column.implicitHeight + card.topPadding + card.bottomPadding
+    // Its side: the one asked, unless the other has more room and this one is too short.
+    readonly property bool under: card.below ? (card.spaceUnder >= card.needed || card.spaceUnder >= card.spaceOver) : !(card.spaceOver >= card.needed || card.spaceOver >= card.spaceUnder)
+    readonly property real space: card.under ? card.spaceUnder : card.spaceOver
+    y: card.under ? card.edgeAt.y + card.edge2.height + 6 : card.edgeAt.y - card.height - 6
+    height: Math.max(0, Math.min(card.needed, card.space))
+    // Qt's own guard as well: nothing of it past the window's edges (LinePopup.qml).
+    margins: card.theme.gap
     padding: 12
     modal: false
     focus: true

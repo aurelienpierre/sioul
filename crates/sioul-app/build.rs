@@ -334,6 +334,8 @@ fn main() {
         "qml/NowDoor.qml",
         "qml/NowCard.qml",
         "qml/ReachPart.qml",
+        // A pop-up of the status line, kept inside the window (the weather's, the sounds').
+        "qml/LinePopup.qml",
         "qml/DndSetup.qml",
         "qml/AppNotesSetup.qml",
         "qml/CallsSection.qml",
