@@ -4539,6 +4539,10 @@ pub(crate) struct Shared {
     /// reads beyond it changes (persons, papers, letters, money, agendas,
     /// sites: `changes::listen`). Never written anywhere.
     pub(crate) ties: Mutex<Option<(std::sync::Weak<sioul_core::links::Loaded>, Arc<sioul_core::ties::Built>)>>,
+    /// The job that makes it (`work::make_ties`), one run for every list
+    /// that asked meanwhile, and the word it tells them once it is made.
+    pub(crate) ties_job: Job,
+    pub(crate) ties_told: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// Real time: every folder each minute, the Porch open.
     pub(crate) realtime: AtomicBool,
     /// When Real time ends by itself at the latest (Unix seconds; 0 none:
@@ -9855,6 +9859,9 @@ impl qobject::Sioul {
         if shared.projects_job.deferred.swap(false, Ordering::SeqCst) {
             crate::projects::show_page(&qt, &shared);
         }
+        if shared.ties_job.deferred.swap(false, Ordering::SeqCst) {
+            crate::work::make_ties(&shared);
+        }
         crate::share::set_shown(true);
         // Something shared to Sioul, a mailto: link opened with it: its draft (docs/android.md, "Sharing").
         crate::outside::take(self.as_mut());
@@ -12049,6 +12056,56 @@ impl qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One change, one run (`coalesced`): a job asked once runs once; asked
+    /// ten times while a run goes on, it runs once more after it, with
+    /// everything asked meanwhile, never once per ask; and each run says who
+    /// asked it (`perf::Askers`), here this test's two places.
+    #[test]
+    fn a_job_asked_many_times_while_it_runs_runs_once_more() {
+        use std::sync::atomic::AtomicUsize;
+        let shared = Arc::new(Shared::default());
+        let runs = Arc::new(AtomicUsize::new(0));
+        // The first run waits here until the asks are made.
+        let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let (entered, first) = std::sync::mpsc::channel::<()>();
+        let entered = Arc::new(Mutex::new(entered));
+        let ask = || {
+            let (runs, gate, entered) = (Arc::clone(&runs), Arc::clone(&gate), Arc::clone(&entered));
+            coalesced(&shared, "test", |s| &s.ties_job, move |_| {
+                if runs.fetch_add(1, Ordering::SeqCst) == 0 {
+                    let _ = entered.lock().map(|e| e.send(()));
+                    let (open, opened) = &*gate;
+                    let mut open = open.lock().unwrap();
+                    while !*open {
+                        open = opened.wait(open).unwrap();
+                    }
+                }
+            });
+        };
+        let rest = || {
+            let began = std::time::Instant::now();
+            while shared.ties_job.busy() && began.elapsed() < std::time::Duration::from_secs(60) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        ask();
+        first.recv_timeout(std::time::Duration::from_secs(60)).expect("the first run began");
+        for _ in 0..10 {
+            ask();
+        }
+        assert_eq!(shared.ties_job.asked_by.take().1, 10, "the ten asks made meanwhile, counted for the next run's line");
+        {
+            let (open, opened) = &*gate;
+            *open.lock().unwrap() = true;
+            opened.notify_all();
+        }
+        rest();
+        assert_eq!(runs.load(Ordering::SeqCst), 2, "ten asks while it ran: one run more");
+        ask();
+        rest();
+        assert_eq!(runs.load(Ordering::SeqCst), 3, "asked once at rest: once");
+    }
 
     /// The issue of 9 December 2026 (a Yahoo account said its password was
     /// refused, and Accounts offered no Password…): a refused password stays

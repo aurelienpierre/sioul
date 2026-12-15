@@ -3300,21 +3300,40 @@ pub(crate) fn related(shared: &Arc<Shared>, uri: &str, told: impl FnOnce() + Sen
 }
 
 /// The tie index of this reading (`Shared::ties`) when it is made; else made
-/// now on a worker thread, never the window's, for the next ask, and `told`
-/// once it is: what asked got the ties the things hold alone (without the
-/// papers', the money's, the letters' own), and nothing else would ask again.
+/// by the ties' job, never on the window's thread, for the next ask, and
+/// `told` once it is: what asked got the ties the things hold alone (without
+/// the papers', the money's, the letters' own), and nothing else would ask
+/// again. Every list of ties on screen asks at once when a reading changes
+/// (each card's, each row's): one run makes the index of the newest reading
+/// for all of them, and one word tells them all (`make_ties`).
 fn ties_made(shared: &Arc<Shared>, loaded: &Arc<Loaded>, told: impl FnOnce() + Send + 'static) -> Option<Arc<sioul_core::ties::Built>> {
     if let Some(made) = kept_ties(shared, loaded) {
         return Some(made);
     }
-    let (shared, loaded) = (Arc::clone(shared), Arc::clone(loaded));
-    crate::spawn_named("work", move || {
-        // Made by another ask meanwhile: that one tells.
-        if made_ties(&shared, &loaded).1 {
+    // Every asker's word is the same, the lists' `ties_read` (each list asks again): one is kept.
+    if let Ok(mut waiting) = shared.ties_told.lock()
+        && waiting.is_none()
+    {
+        let word: Box<dyn FnOnce() + Send> = Box::new(told);
+        *waiting = Some(word);
+    }
+    make_ties(shared);
+    None
+}
+
+/// The ties' job (`backend::coalesced`): the tie index of the newest reading
+/// made (`made_ties`), however many lists asked meanwhile, then the word
+/// waiting told, once, whether this run or an earlier one made it: an ask
+/// that came while a run was ending is never left without its word.
+pub(crate) fn make_ties(shared: &Arc<Shared>) {
+    crate::backend::coalesced(shared, "ties", |s| &s.ties_job, |shared| {
+        let newest = loaded(shared);
+        let _ = made_ties(shared, &newest);
+        let told = shared.ties_told.lock().ok().and_then(|mut waiting| waiting.take());
+        if let Some(told) = told {
             told();
         }
     });
-    None
 }
 
 /// The tie index kept for this very reading, if any.
@@ -4744,6 +4763,39 @@ mod tests {
             }
             self.told.load(Ordering::SeqCst)
         }
+    }
+
+    /// One change, one run: every list of ties on screen asks as a reading
+    /// changes; the tie index of that reading is made once, by the ties' job,
+    /// and the lists are told once, whichever asked first; asked again once
+    /// it is made, nothing more is made nor told.
+    #[test]
+    fn many_lists_asking_make_the_tie_index_once() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let reading = loaded(&shared);
+        let lists: Vec<CardTies> = (0..8).map(|_| CardTies::new()).collect();
+        for list in &lists {
+            let _ = list.ask(&shared, "sioul:task/nothing-here");
+        }
+        let began = std::time::Instant::now();
+        while kept_ties(&shared, &reading).is_none() && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(kept_ties(&shared, &reading).is_some(), "made for the reading the lists read");
+        let began = std::time::Instant::now();
+        while shared.ties_job.busy() && began.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let told = |lists: &[CardTies]| lists.iter().map(|l| l.told.load(Ordering::SeqCst)).sum::<usize>();
+        assert_eq!(told(&lists), 1, "eight lists asked: told once");
+        assert_eq!(lists[0].told.load(Ordering::SeqCst), 1, "the first ask's word kept");
+        for list in &lists {
+            let _ = list.ask(&shared, "sioul:task/nothing-here");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!shared.ties_job.busy());
+        assert_eq!(told(&lists), 1, "made already: nothing told again");
     }
 
     /// Whether a card's rows hold `uri`, tied `how` (`how-<id>`, in the words of the running language).

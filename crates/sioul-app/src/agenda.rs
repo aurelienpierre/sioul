@@ -1874,6 +1874,10 @@ fn run(shared: &Shared) -> Run {
 /// shows them: whenever the plan or a calendar changes.
 #[track_caller]
 pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
+    // One change, one run: a re-plan asked and not begun asks the agenda as it ends.
+    if left_to_the_replan(shared) {
+        return;
+    }
     let qt = qt.clone();
     crate::backend::coalesced(shared, "agenda", |s| &s.agenda_job, move |shared| {
         // A kept filter on agendas that are gone (a chosen set none of whose agendas is
@@ -1909,6 +1913,18 @@ pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
+/// Whether an ask of the agenda is left to the re-plan asked meanwhile: a
+/// re-plan asked and not begun yet (`Shared::work_replan`) ends by asking
+/// the agenda itself (`work::replan_now`, published or not; the next one when
+/// yet another is asked meanwhile), and that run reads the calendars after
+/// it, so it holds whatever this ask was for. A write, an exchange or a sync
+/// asks both, the agenda first: run then, it made the overlaps again for
+/// nothing, then once more after the plan. Never before the agenda was shown
+/// once: at the start, the Porch's overlaps do not wait for the first plan.
+pub(crate) fn left_to_the_replan(shared: &Shared) -> bool {
+    shared.work_replan.load(Ordering::SeqCst) && shared.agenda_shown_generation.load(Ordering::Relaxed) > 0
+}
+
 /// The days the agenda page shows from now on (`show_days`): it has asked.
 pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
     shared.agenda_asked.store(true, Ordering::Relaxed);
@@ -1919,6 +1935,28 @@ pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
 pub(crate) mod tests {
     use super::*;
     use sioul_core::vdir::{self, Kind};
+
+    /// One change, one run: an ask of the agenda while a re-plan is asked
+    /// and not begun is left to it (it asks the agenda as it ends), but never
+    /// before the agenda was shown once (the start's overlaps), nor once the
+    /// re-plan began.
+    #[test]
+    fn an_ask_is_left_to_the_replan_asked_meanwhile() {
+        let shared = Shared::default();
+        assert!(!left_to_the_replan(&shared), "nothing asked");
+        shared.work_replan.store(true, Ordering::SeqCst);
+        assert!(!left_to_the_replan(&shared), "the start: the Porch's overlaps never wait for the first plan");
+        shared.agenda_shown_generation.store(1, Ordering::Relaxed);
+        assert!(left_to_the_replan(&shared), "shown once, a re-plan asked: it asks the agenda as it ends");
+        shared.work_replan.store(false, Ordering::SeqCst);
+        assert!(!left_to_the_replan(&shared), "the re-plan began (or none asked): the agenda runs");
+        // The re-plan asks the agenda however it ends: published, or not (`ReplanDue`).
+        let work = include_str!("work.rs");
+        let replan = &work[work.find("fn replan_now(").unwrap()..];
+        let replan = &replan[..replan.find("\n}\n").unwrap()];
+        assert!(replan.contains("if !published {\n            crate::agenda::show_agenda(&qt, shared);"), "not published: the agenda asked");
+        assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, &shared);"), "published: the agenda asked");
+    }
 
     /// 0c (13 December 2026): the agenda filter's kept word on agendas that
     /// are gone. A set chosen by its button none of whose agendas is left is
