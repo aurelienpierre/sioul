@@ -4479,6 +4479,17 @@ mod tests {
         assert!(older.texts.is_empty() && older.numbers.get("agenda-hour") == Some(&60.0));
     }
 
+    /// The list by date asked (TODO 15bd, 16 December 2026): the chooser's choice is this
+    /// device's, kept in its view file (`set_view` saves it), and read back at the next start.
+    #[test]
+    fn the_list_by_date_asked_is_kept_across_starts() {
+        // As `save` writes it and `load` reads it, without the file other tests write meanwhile.
+        let state = WorkState { by: "deadline".into(), done: true, ..WorkState::default() };
+        let again: WorkState = toml::from_str(&toml::to_string(&state).unwrap()).unwrap();
+        assert_eq!((again.by.as_str(), again.done), ("deadline", true));
+        assert!(WorkState::path().starts_with(sioul_core::config::state_dir()), "this device's own, never shared");
+    }
+
     /// A kept filter on a category removed from every task (12 December 2026): the view
     /// loads with every task, the filter dropped and saved, its name given to be said once;
     /// a category still on a task is kept, and read back from the file as kept.

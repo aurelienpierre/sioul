@@ -2569,7 +2569,8 @@ note-open-lines = Lines not ticked
 note-make-task = Make it a task
 task-group-joy = If you want
 task-group-someday = When you say so
-task-group-deadline = With a date asked, the nearest first
+task-group-date-passed = Date passed
+task-group-date-coming = Coming up
 task-joy = If you want
 
 ## Settings, each where it applies (one sentence each).

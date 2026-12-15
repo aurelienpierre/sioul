@@ -1060,8 +1060,9 @@ pub struct ListView {
 /// row unless opened (`folded`, composed tasks §7.2), its steps not listed but
 /// those set aside when `done` is asked; a search opens every task.
 ///
-/// "deadline" (8 November 2026): only the tasks with a date asked, in one
-/// group, the nearest date first, each on its own row whatever its steps.
+/// "deadline" (8 November 2026): only the tasks with a date asked, the
+/// oldest date first, each on its own row whatever its steps, under two quiet
+/// headings (16 December 2026): « Date passed », « Coming » (`by_deadline`).
 pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> ListView {
     if by == "deadline" {
         return by_deadline(cx, done, query);
@@ -1167,8 +1168,12 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     ListView { groups }
 }
 
-/// The tasks with a date asked, the nearest first (`list`'s "deadline"); the
-/// done ones of the last two weeks after them when `done` is asked.
+/// The tasks with a date asked, the oldest first (`list`'s "deadline"),
+/// under two headings: « Date passed » (asked before today) and « Coming »
+/// (today on), with no colour, no count and no word of lateness: nothing is
+/// overdue. The done ones of the last two weeks come after the open ones
+/// when `done` is asked, at the end of the last heading shown, under the one
+/// of their own date when no open task has a date.
 fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
@@ -1183,10 +1188,29 @@ fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     // "2026-11-12" before "2026-11-12T09:00": a whole day, then its hours; open before done.
     dated.sort_by(|a, b| (!a.status.is_open(), a.due_date(), a.due.len(), &a.due, &a.title).cmp(&(!b.status.is_open(), b.due_date(), b.due.len(), &b.due, &b.title)));
     // Each its own row: a step says its bigger task in its line ("Part of: …"), never by its place.
-    let rows: Vec<CardView> = dated.into_iter().map(|t| CardView { depth: 0, ..card(cx, t) }).collect();
-    let groups = if rows.is_empty() { Vec::new() } else { vec![GroupView { id: "\u{1}deadline".to_string(), title: cx.tr.text("task-group-deadline", None), rows }] };
+    let row = |t: &Task| CardView { depth: 0, ..card(cx, t) };
+    let passed = |t: &Task| t.due_date().is_some_and(|d| d < cx.today);
+    let (open, done): (Vec<&Task>, Vec<&Task>) = dated.into_iter().partition(|t| t.status.is_open());
+    let mut before: Vec<CardView> = open.iter().filter(|t| passed(t)).map(|t| row(t)).collect();
+    let mut coming: Vec<CardView> = open.iter().filter(|t| !passed(t)).map(|t| row(t)).collect();
+    // The done ones after them all: under « Coming » when it shows, else « Date passed ».
+    let done_rows = done.iter().map(|t| row(t));
+    if !coming.is_empty() || (before.is_empty() && done.first().is_some_and(|t| !passed(t))) {
+        coming.extend(done_rows);
+    } else {
+        before.extend(done_rows);
+    }
+    let groups = [(DEADLINE_PASSED, "task-group-date-passed", before), (DEADLINE_COMING, "task-group-date-coming", coming)]
+        .into_iter()
+        .filter(|(_, _, rows)| !rows.is_empty())
+        .map(|(id, title, rows)| GroupView { id: id.to_string(), title: cx.tr.text(title, None), rows })
+        .collect();
     ListView { groups }
 }
+
+/// The two headings of the list by date asked (`by_deadline`).
+const DEADLINE_PASSED: &str = "\u{1}deadline-passed";
+const DEADLINE_COMING: &str = "\u{1}deadline-coming";
 
 /// The groups of the list that hold optional tasks.
 const OPTIONAL_JOY: &str = "\u{1}joy";
@@ -1818,15 +1842,29 @@ mod tests {
             Task { due: "2026-11-12".into(), ..task("day", "Fill the form") },
             task("none", "Read the book"),
             Task { due: "2026-11-01".into(), status: Status::Completed, completed: Some(4_102_444_800), ..task("done", "Pay the rent") },
+            Task { due: "2026-11-03".into(), ..task("passed", "Return the form") },
         ];
         let plan = plan(&tasks, "2026-11-08".parse().unwrap(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let filter = Filter::default();
         let (spent, stopped, outings) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
         let cx = Context { filter: &filter, offices: Offices::always(), tasks: &tasks, plan: &plan, today: "2026-11-08".parse().unwrap(), tr: &tr, projects: &[], spent: &spent, stopped: &stopped, outings: &outings };
-        let uids = |done: bool| list(&cx, "deadline", done, "", Fold::Open).groups.iter().flat_map(|g| g.rows.iter().map(|r| r.uid.clone())).collect::<Vec<_>>();
-        assert_eq!(uids(false), ["day", "hour", "late"], "a whole day, then its hours; none without a date");
-        assert_eq!(uids(true), ["day", "hour", "late", "done"], "the done ones after");
-        assert_eq!(list(&cx, "deadline", false, "", Fold::Open).groups[0].title, "With a date asked, the nearest first");
+        // Two quiet headings (16 December 2026): the date passed, then what comes; no count, no lateness.
+        fn headed(cx: &Context, done: bool) -> Vec<(String, Vec<String>)> {
+            list(cx, "deadline", done, "", Fold::Open).groups.iter().map(|g| (g.title.clone(), g.rows.iter().map(|r| r.uid.clone()).collect())).collect()
+        }
+        let said = |title: &str, uids: &[&str]| (title.to_string(), uids.iter().map(|u| u.to_string()).collect::<Vec<_>>());
+        assert_eq!(headed(&cx, false), [said("Date passed", &["passed"]), said("Coming up", &["day", "hour", "late"])], "a whole day, then its hours; none without a date");
+        assert_eq!(headed(&cx, true), [said("Date passed", &["passed"]), said("Coming up", &["day", "hour", "late", "done"])], "the done ones after them all");
+        // Asked for today: coming up.
+        let on_the_day = Context { today: "2026-11-12".parse().unwrap(), offices: Offices::always(), ..cx };
+        assert_eq!(headed(&on_the_day, false)[1].1, ["day", "hour", "late"]);
+        // Nothing coming: the done ones end « Date passed ».
+        let few: Vec<Task> = tasks.iter().filter(|t| ["passed", "done"].contains(&t.uid.as_str())).cloned().collect();
+        let fr = Translator::new("fr");
+        let past = Context { tasks: &few, offices: Offices::always(), ..on_the_day };
+        assert_eq!(headed(&past, true), [said("Date passed", &["passed", "done"])]);
+        let french = Context { tr: &fr, offices: Offices::always(), ..past };
+        assert_eq!(list(&french, "deadline", false, "", Fold::Open).groups[0].title, "Date passée");
     }
 
     #[test]

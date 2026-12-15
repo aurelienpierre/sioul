@@ -2600,7 +2600,8 @@ note-open-lines = Lignes non cochées
 note-make-task = En faire une tâche
 task-group-joy = Si vous en avez envie
 task-group-someday = Quand vous le direz
-task-group-deadline = Avec une date demandée, la plus proche d’abord
+task-group-date-passed = Date passée
+task-group-date-coming = À venir
 task-joy = Si vous en avez envie
 
 ## Réglages, chacun là où il s’applique (une phrase chacun).
@@ -10370,7 +10371,7 @@ cli-verify--again = Vérifier à nouveau tous les courriels, en remplaçant les 
 cli-tasks = Les tâches : la prochaine étape, la liste, le tableau, la frise ; ajouter, importer
 cli-tasks-now = La prochaine étape, pourquoi, et celle d’après
 cli-tasks-list = Chaque tâche ouverte, une tâche plus grande suivie de ses étapes, dans l’ordre du plan
-cli-tasks-list--by = "project" (par défaut), "list", ou "deadline" (seulement les tâches avec une date demandée, la plus proche d’abord) ; "case", le mot d’avant, se lit "project"
+cli-tasks-list--by = "project" (par défaut), "list", ou "deadline" (seulement les tâches avec une date demandée, la plus ancienne d’abord, les dates passées puis celles à venir) ; "case", le mot d’avant, se lit "project"
 cli-tasks-list--done = Aussi les tâches faites ces deux dernières semaines
 cli-tasks-search = Les tâches et les événements par mots et par filtres, quelle que soit l’heure (le moteur de l’onglet Recherche, `thingsearch`) : ce qui vient d’abord, puis le passé, puis ce qui n’a pas de date
 cli-tasks-search--words = Des mots, chacun dans le titre, les notes ou le lieu
