@@ -140,6 +140,10 @@ ColumnLayout {
 
     // The thing whose times show over it, chosen by a click, a tap or the keyboard: its row's key.
     property string timesKey: ""
+    // The quiet band under the pointer (time for you, the time kept free), which draws no
+    // words: its row's key, for its words in a tip; else "". Read by the timeline's one
+    // set of handlers (`TimeDrag`), as the pointer's look is.
+    property string tipKey: ""
     // The "+" of an empty stretch: {column, minute, length}, its start on the quarter; null without.
     property var plus: null
     // A move by the keyboard, drawn where it goes until the keys rest: {row, part, shift}.
@@ -2184,7 +2188,7 @@ ColumnLayout {
                     required property real until
                     required property real end
                     required property string owner
-                    // A line of its own under its title: a time for you's words.
+                    // A time for you's words: said on hover and to screen readers, never drawn.
                     required property string line
 
                     readonly property var row: ({ kind: card.kind, day: card.day, from: card.from, to: card.to, lead: card.lead, tail: card.tail, column: card.column, columns: card.columns, edge: card.edge })
@@ -2216,8 +2220,9 @@ ColumnLayout {
                     z: card.isNight ? 0 : card.isQuiet ? 1 : card.isLeg ? 3 : 2
                     opacity: card.away ? 0.3 : card.tentative || card.done ? 0.6 : 1
                     Accessible.role: Accessible.Button
-                    // Its name and its times, which the card itself never writes.
-                    Accessible.name: card.title + ", " + card.when + (card.location !== "" ? ", " + card.location : "")
+                    // Its name and its times, which the card itself never writes; a time for you's
+                    // words too, which its band no longer draws.
+                    Accessible.name: card.title + (card.isQuiet && card.line !== "" ? ", " + card.line : "") + ", " + card.when + (card.location !== "" ? ", " + card.location : "")
 
                     // Two layers for every kind, so that a week of cards stays light: the
                     // whole, lighter (what is kept around the thing: getting there and back,
@@ -2287,6 +2292,24 @@ ColumnLayout {
                             }
                         }
                     }
+                    // A quiet band (time for you, the time kept free in case steps take longer)
+                    // draws no words: they sat behind the cards laid over it and added noise (the
+                    // person's word of 15 December 2026). Its words show in a tip while the pointer
+                    // rests on it (`tipKey`), and its name goes to screen readers (above); made
+                    // only for such a band.
+                    Loader {
+                        active: card.isQuiet
+                        anchors.fill: parent
+
+                        sourceComponent: Component {
+                            Item {
+                                objectName: "quietBandTip"
+                                ToolTip.visible: planning.tipKey === card.key
+                                ToolTip.delay: 600
+                                ToolTip.text: planning.theme.plain(card.title + (card.line !== "" ? " · " + card.line : ""))
+                            }
+                        }
+                    }
                     ColumnLayout {
                         id: words
 
@@ -2294,12 +2317,12 @@ ColumnLayout {
                         // its slot starts within it (`crowded`): its words never run under that one.
                         readonly property real room: planning.crowded[card.key] !== undefined ? Math.min(card.height, planning.crowded[card.key]) : card.height
 
-                        // Every card says its title: meals, naps and the night by their names (the night
-                        // right of the doses' lane, which runs through it); time for you, quiet words.
+                        // Every card says its title but a quiet band: meals, naps and the night by
+                        // their names (the night right of the doses' lane, which runs through it).
                         // Never its times, which a click shows over it (`timesKey`).
                         // A card with no room for a line under its top margin says it by its name to
                         // screen readers alone.
-                        visible: words.room - words.anchors.topMargin >= planning.titleLine
+                        visible: !card.isQuiet && words.room - words.anchors.topMargin >= planning.titleLine
                         // As tall as its room: the words, centred in it as before, never below the next card.
                         anchors.left: parent.left
                         anchors.right: parent.right
@@ -2319,28 +2342,16 @@ ColumnLayout {
                             wrapMode: planning.wordsFit(text, width) ? Text.WordWrap : Text.NoWrap
                             maximumLineCount: Math.max(1, Math.floor((words.room - Math.max(planning.cardPadding, words.anchors.topMargin)) / planning.titleLine))
                             font.pixelSize: card.isLeg ? 11 : 12
-                            font.italic: card.isQuiet || (card.isLeg && card.certainty === "unconfirmed")
+                            font.italic: card.isLeg && card.certainty === "unconfirmed"
                             font.strikeout: card.cancelled
                             font.weight: card.underWay ? Font.DemiBold : Font.Normal
-                            color: card.isQuiet || card.done || card.isLeg || card.busy ? planning.theme.muted : card.isNight ? planning.theme.muted : planning.theme.text
-                        }
-                        // A time for you's own words, under its title (docs/areas.md, "Time for you"); never its hours.
-                        Label {
-                            objectName: "forYouWords"
-                            visible: card.kind === "for-you" && card.line !== "" && card.edge === "" && words.room >= planning.cardPadding + planning.titleLine + planning.timeLine
-                            Layout.fillWidth: true
-                            text: card.line
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.pixelSize: 11
-                            font.italic: true
-                            color: planning.theme.muted
+                            color: card.done || card.isLeg || card.busy ? planning.theme.muted : card.isNight ? planning.theme.muted : planning.theme.text
                         }
                         // Its place, or its task's list, when it fits whole; never its times.
                         Label {
                             readonly property string beside: card.location !== "" ? card.location : card.list !== "" ? planning.sioul.textWith("agenda-task-of", "list", card.list) : ""
 
-                            visible: beside !== "" && card.edge === "" && !card.isQuiet && words.room >= planning.cardPadding + planning.titleLine + planning.timeLine && !!timeFont.font && timeFont.advanceWidth(beside) <= card.width - 8
+                            visible: beside !== "" && card.edge === "" && words.room >= planning.cardPadding + planning.titleLine + planning.timeLine && !!timeFont.font && timeFont.advanceWidth(beside) <= card.width - 8
                             Layout.fillWidth: true
                             text: beside
                             textFormat: Text.PlainText
@@ -2657,6 +2668,7 @@ ColumnLayout {
                 gripAt: position => planning.gripAt(position) !== null
                 onHovered: position => {
                     const thing = position.x < 0 ? null : planning.thingAt(position)
+                    planning.tipKey = thing && planning.empty(thing.row) ? thing.row.key : ""
                     drag.cursorShape = !thing || planning.empty(thing.row) ? Qt.ArrowCursor : !planning.movable(thing.row) ? Qt.PointingHandCursor : thing.part !== "body" ? Qt.SizeVerCursor : Qt.OpenHandCursor
                 }
                 // A click: a thing chosen, its times shown over it; on an empty stretch,
@@ -2718,6 +2730,7 @@ ColumnLayout {
                     drag.pickUp(false)
                 }
                 onStarted: position => {
+                    planning.tipKey = ""
                     // A finger took it when held; a mouse takes what it pressed on.
                     if (drag.holding)
                         return

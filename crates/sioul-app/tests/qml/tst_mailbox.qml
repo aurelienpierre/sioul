@@ -551,11 +551,16 @@ Item {
             verify(menuItem(page, "ui-spam") !== null && menuItem(page, "ui-junk") === null)
             menuItem(page, "ui-not-spam").triggered()
             compare(mock.acted[mock.acted.length - 1].action, "not-spam")
-            // The reader: both, too.
+            // The reader: its one control of legitimate, usurped or spam (the words of 15 December 2026), no Spam button beside it.
+            const before = mock.reading
+            mock.reading = JSON.stringify(Object.assign(JSON.parse(before), { standing: { now: "spam", by: "sioul", acts: { legitimate: "not-spam", usurped: "forged", spam: "spam" }, note: "", account: "work", folder: "", choices: [], suggested: "Usurpations" } }))
             page.clickRow(0, page.listItems[0].key, 0)
             tryVerify(() => find(page, "mailReader") !== null && find(page, "mailReader").item !== null)
             const reader = find(page, "mailReader")
-            tryVerify(() => find(reader, "act:spam") !== null && find(reader, "act:spam").visible && find(reader, "act:not-spam").visible)
+            tryVerify(() => find(reader, "readerStanding") !== null && find(reader, "readerStanding").visible)
+            compare(find(reader, "readerStanding").text, "standing-spam")
+            verify(find(reader, "act:spam") === null && find(reader, "act:not-spam") === null, "one control, not two buttons")
+            mock.reading = before
             page.back()
             // A row not flagged: no word to settle, Junk in its menu.
             find(page, "chip:all").clicked()

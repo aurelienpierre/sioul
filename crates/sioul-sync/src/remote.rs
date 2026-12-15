@@ -105,6 +105,12 @@ pub const LOOK_AGAIN: i64 = 6 * 3600;
 const SEAL_AGAIN: i64 = 6 * 3600;
 /// A folder whose ETag did not change is looked through again after this long all the same (seconds).
 const LIST_AGAIN: i64 = 10 * 60;
+/// The sharing folder whose own ETag (`Server::folder`, `Depth: 0`) did not
+/// change since it was last looked through whole is not listed again before
+/// this long (seconds): a listing of its top, 130 KB on a phone's step for
+/// 231 items (15 December 2026), at every step whether or not anything
+/// changed, some 35 MB a day in the background alone.
+const ROOT_AGAIN: i64 = 3600;
 /// Sioul keeping the folder itself: `blobs/` is listed again at most this
 /// long after its last listing, once its ETag changed (seconds): it is for
 /// letting go of what the server no longer has, and sending again what it
@@ -130,14 +136,15 @@ const LISTING: u64 = 64 << 20;
 const OVERLAP: u64 = 1 << 20;
 
 const XML: &str = "application/xml; charset=utf-8";
-/// A folder's listing: each item's kind, ETag, size and checksums; and, of
-/// the folder itself, the room its account has left (`quota-available-bytes`,
-/// RFC 4331), which Nextcloud says and other servers may leave out.
-const LIST: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:resourcetype/><d:getetag/><d:getcontentlength/><oc:checksums/><d:quota-available-bytes/></d:prop></d:propfind>"#;
-/// The same without the room left: for the folder of sealed files
-/// (`list_within`), thousands of items, each of which would be answered
-/// for it (Nextcloud says "not found" item by item: the third review of 26
-/// November 2026, D4). The room is read of the sharing folder alone.
+/// A folder itself (`Depth: 0`, `Server::folder`, `Server::etag`): its kind,
+/// its ETag, and the room its account has left (`quota-available-bytes`, RFC
+/// 4331), which Nextcloud says and other servers may leave out.
+const FOLDER: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:quota-available-bytes/></d:prop></d:propfind>"#;
+/// A folder's listing (`Depth: 1`): each item's kind, ETag, size and
+/// checksums; never the room left, which every item would be answered for
+/// (Nextcloud says "not found" item by item: the third review of 26 November
+/// 2026, D4, for `blobs/`; until 15 December 2026 the other listings still
+/// asked it, some 20 % of each). The room is read of the folder alone (`FOLDER`).
 const LIST_PLAIN: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:resourcetype/><d:getetag/><d:getcontentlength/><oc:checksums/></d:prop></d:propfind>"#;
 /// One file's properties (`Server::stat`): a listing's, and its time there.
 const STAT: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:resourcetype/><d:getetag/><d:getcontentlength/><d:getlastmodified/><oc:checksums/></d:prop></d:propfind>"#;
@@ -697,14 +704,14 @@ impl Server {
         }
     }
 
-    /// A folder's own ETag and what it holds (`Depth: 1`), by name.
+    /// A folder's own ETag and what it holds (`Depth: 1`), by name; the room
+    /// left not asked (`LIST_PLAIN`: `folder` reads it).
     pub(crate) fn list(&self, url: &str) -> Result<Listing, SyncError> {
-        self.listed(self.limits.small, url, LIST)
+        self.listed(self.limits.small, url, LIST_PLAIN)
     }
 
     /// The same, given `whole` for all of it (a folder of thousands of
-    /// sealed files, on a slow line: `limits.large`), the room left not asked
-    /// (`LIST_PLAIN`).
+    /// sealed files, on a slow line: `limits.large`).
     pub(crate) fn list_within(&self, whole: Duration, url: &str) -> Result<Listing, SyncError> {
         self.listed(whole, url, LIST_PLAIN)
     }
@@ -959,9 +966,28 @@ impl Server {
         Ok(self.request(false, "MOVE", url, &headers, Vec::new())?.status().as_u16())
     }
 
+    /// A folder itself (`Depth: 0`, a few hundred bytes): its ETag ("" when
+    /// the server gives none) and the room its account has left; none when
+    /// it is not there. What a look through the folder asks first
+    /// (`Puller::run`): the folder is listed only when its ETag changed.
+    pub(crate) fn folder(&self, url: &str) -> Result<Option<(String, Option<u64>)>, SyncError> {
+        let mut response = self.request(false, "PROPFIND", url, &[("Depth", "0"), ("Content-Type", XML)], FOLDER.as_bytes().to_vec())?;
+        match response.status().as_u16() {
+            207 => {}
+            404 => return Ok(None),
+            status => return Err(SyncError::Server(format!("PROPFIND: {status}"))),
+        }
+        let body = response.body_mut().with_config().limit(LISTING).read_to_string().map_err(|e| failed(&e))?;
+        self.listed_bytes.fetch_add(body.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        let (responses, _) = dav::multistatus(&body)?;
+        let itself = responses.first().ok_or_else(|| SyncError::Server("PROPFIND: no answer for the folder".into()))?;
+        let room = itself.text(DAV, "quota-available-bytes").and_then(|t| t.trim().parse::<i64>().ok()).and_then(|n| u64::try_from(n).ok());
+        Ok(Some((itself.text(DAV, "getetag").unwrap_or_default(), room)))
+    }
+
     /// A file's ETag there now (`Depth: 0`); none when it is not there.
     pub(crate) fn etag(&self, url: &str) -> Result<Option<String>, SyncError> {
-        let mut response = self.request(false, "PROPFIND", url, &[("Depth", "0"), ("Content-Type", XML)], LIST.as_bytes().to_vec())?;
+        let mut response = self.request(false, "PROPFIND", url, &[("Depth", "0"), ("Content-Type", XML)], FOLDER.as_bytes().to_vec())?;
         match response.status().as_u16() {
             207 => {}
             404 => return Ok(None),
@@ -1716,6 +1742,13 @@ pub struct Pulled {
     pub freed: u64,
     /// The listing of `blobs/` failed this step (the step went on).
     pub listing_failed: bool,
+    /// The folder not listed this time, its own ETag unchanged (`Puller::run`, `ROOT_AGAIN`).
+    pub unchanged: bool,
+    /// Sioul keeping the folder itself (`sealed_step`): the sealed files
+    /// waited for and due that this step did not bring, for the log, so that
+    /// a backlog coming down tells itself from the same files fetched again
+    /// (15 December 2026).
+    pub still: usize,
     /// What went wrong, as `State::said` says it; none when it went through.
     pub problem: Option<String>,
 }
@@ -2141,24 +2174,53 @@ impl Puller<'_> {
         self.state.room_at = self.now;
     }
 
+    /// What was left to the sync app and has come here since: no longer left.
+    fn left_came(&mut self) {
+        let (folder, into) = (self.folder, self.into);
+        let here = |name: &str| [folder.join(name), into.join(name)].iter().filter_map(|path| crate::files::metadata(path).ok()).map(|m| m.len()).max().unwrap_or(0);
+        self.state.left.retain(|name, size| here(name) < *size);
+    }
+
+    /// The folder unchanged since it was last looked through whole, within
+    /// the hour (`ROOT_AGAIN`): its own ETag there as then. Never for a
+    /// server that gives no ETag (listed at each look), nor while this
+    /// device's copy is lost (`lost`: none of its own records here, which is
+    /// also so for a device that has written none yet: it lists at each
+    /// look until its first records, as before).
+    fn quiet(&self, etag: &str) -> bool {
+        !self.lost && !etag.is_empty() && self.state.folders.get("").is_some_and(|l| l.etag == etag && self.now >= l.at && self.now - l.at < ROOT_AGAIN)
+    }
+
     fn run(&mut self) -> Result<(), Stop> {
-        let root = self.server.list(&self.state.url).map_err(|e| match e {
-            SyncError::NotFound(_) => Stop::Unconfirmed(format!("seal-gone:{}", self.state.host())),
+        let gone = |host: String| Stop::Unconfirmed(format!("seal-gone:{host}"));
+        // Sioul keeping the folder itself, its copy lost (none of its records
+        // here): everything looked through again, what it wrote brought back first.
+        self.lost = self.mirror() && own_latest(self.folder, self.own).is_none();
+        // The folder itself first (`Depth: 0`, a few hundred bytes): its ETag
+        // as when it was last looked through whole, within the hour, nothing
+        // changed below it (a Nextcloud folder's ETag changes with anything
+        // below it), and it is not listed (`Pulled::unchanged`). Until 15
+        // December 2026 its top was listed at every look, 130 KB on a phone.
+        let (etag, room) = self.server.folder(&self.state.url).map_err(Stop::Failed)?.ok_or_else(|| gone(self.state.host()))?;
+        if self.quiet(&etag) {
+            self.state.room = room;
+            self.state.room_at = self.now;
+            self.pulled.unchanged = true;
+            self.left_came();
+            return Ok(());
+        }
+        let mut root = self.server.list(&self.state.url).map_err(|e| match e {
+            SyncError::NotFound(_) => gone(self.state.host()),
             e => Stop::Failed(e),
         })?;
+        root.room = room;
         self.pulled.listed += root.items.len();
         // Never fetched from a folder sealed otherwise.
         self.seal(&root)?;
         // The room left there, and what of this device's records is behind the copies here (`State::room`).
         self.note_room(&root);
-        // Sioul keeping the folder itself, its copy lost (none of its records
-        // here): everything looked through again, what it wrote brought back first.
-        self.lost = self.mirror() && own_latest(self.folder, self.own).is_none();
         if self.unchanged("", &root.etag) {
-            // What was left to the sync app and has come here since: no longer left.
-            let (folder, into) = (self.folder, self.into);
-            let here = |name: &str| [folder.join(name), into.join(name)].iter().filter_map(|path| crate::files::metadata(path).ok()).map(|m| m.len()).max().unwrap_or(0);
-            self.state.left.retain(|name, size| here(name) < *size);
+            self.left_came();
             return Ok(());
         }
         // Looked through anew: what is left to the sync app, found again.
@@ -3180,14 +3242,21 @@ fn blobs_looked(state: &mut State, folder: &Path, listing: &Listing, keep: Optio
 }
 
 /// The sealed files this device waits for (`wanted_in_copy`), fetched by
-/// their names into its copy (`sealed_step`): the smallest first, 64 MiB
+/// their names into its copy (`sealed_step`): the longest waited for first,
+/// and among those that began to wait together the smallest first, 64 MiB
 /// at most a step (the first whatever its size), as long as the step's
 /// time lasts; on a metered or slow connection (`frugal`), one of
-/// `SMALL_WANTED` or more at most every ten minutes. Each kept only once it
-/// opens whole to its content (`blobs::check`), put in its place under the
-/// step's lock some at a time (`place_fetched`). One not there, cut, or that
+/// `SMALL_WANTED` or more at most every ten minutes. `FETCHED_AT_ONCE` go
+/// side by side. Each kept only once it opens whole to its content
+/// (`blobs::check`), put in its place under the step's lock some at a time
+/// (`place_fetched`): fetched once, then kept, its name being its content's
+/// (a file of that name never changes there). One not there, cut, or that
 /// does not open, asked again after its backoff: within five minutes in its
-/// first hour (a sync app still sending it), then less and less often.
+/// first hour (a sync app still sending it), then less and less often, an
+/// hour apart at most (`backoff`). Until 15 December 2026 the smallest came
+/// first whatever their age, one at a time: a phone that met thousands of
+/// notes at once brought some thirty a step, and a larger one waited behind
+/// every smaller one that came after it, past a day (« share-missing »).
 /// `who`: this device's id, and the account.
 #[allow(clippy::too_many_arguments)]
 fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, account): (&str, &str), (key, frugal): (&[u8; 32], bool), now: i64, url: &dyn Fn(&str) -> String, pulled: &mut Pulled) -> Result<(), SyncError> {
@@ -3196,19 +3265,13 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
     if due.is_empty() {
         return Ok(());
     }
-    due.sort_by(|a, b| (a.1.size, a.1.since, &a.0).cmp(&(b.1.size, b.1.since, &b.0)));
-    let (mut tried, mut budget, mut first, mut large_at) = (BTreeMap::new(), MIRROR_WANTED_BYTES, true, wanted.large_at);
-    let (mut stopped, mut ready) = (None, Vec::new());
-    let place = |ready: &mut Vec<(String, PathBuf, u64)>, pulled: &mut Pulled| {
-        for ((_, temporary, size), placed) in ready.iter().zip(place_fetched(memory, folder, account, ready)) {
-            if placed {
-                pulled.fetched += 1;
-                pulled.bytes += size;
-            }
-            let _ = crate::files::remove_file(temporary);
-        }
-        ready.clear();
-    };
+    let due_count = due.len();
+    due.sort_by(|a, b| (a.1.since, a.1.size, &a.0).cmp(&(b.1.since, b.1.size, &b.0)));
+    // Those this step asks for, in order, before any is asked: the step's
+    // bytes counted by their sizes as their records say them (a sealed file
+    // is compressed: no larger, mostly), the large ones paced.
+    let (mut budget, mut first, mut large_at) = (MIRROR_WANTED_BYTES, true, wanted.large_at);
+    let mut planned: Vec<(String, crate::blobs::Want, String)> = Vec::new();
     for (name, want) in due {
         if !first && want.size > budget {
             break;
@@ -3222,43 +3285,78 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
             large_at = now;
         }
         first = false;
-        let failed = |soon: bool| {
-            let tries = want.tries + 1;
-            let soon = soon && now - want.since < 3600;
-            (tries, now + if soon { backoff(tries).min(WANTED_AGAIN) } else { backoff(tries) })
-        };
-        let relative = format!("blobs/{name}");
-        match server.download_aside(&url(&relative), &folder.join(&relative), BLOB_LIMIT) {
-            Ok(Some((size, temporary))) => match crate::blobs::check(&temporary, key, &want.hash) {
-                Ok(()) => {
-                    budget = budget.saturating_sub(size);
-                    tried.insert(name, (0, 0));
-                    ready.push((relative, temporary, size));
+        budget = budget.saturating_sub(want.size);
+        let address = url(&format!("blobs/{name}"));
+        planned.push((name, want, address));
+    }
+    let (mut tried, mut stopped, mut ready) = (BTreeMap::new(), None, Vec::new());
+    let place = |ready: &mut Vec<(String, PathBuf, u64)>, pulled: &mut Pulled| {
+        for ((_, temporary, size), placed) in ready.iter().zip(place_fetched(memory, folder, account, ready)) {
+            if placed {
+                pulled.fetched += 1;
+                pulled.bytes += size;
+            }
+            let _ = crate::files::remove_file(temporary);
+        }
+        ready.clear();
+    };
+    // Each asked on one of a few threads, what came handled here as it comes.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let (sender, results) = std::sync::mpsc::channel::<(usize, Came)>();
+    std::thread::scope(|scope| {
+        for _ in 0..FETCHED_AT_ONCE.min(planned.len()) {
+            let (sender, next, stop, planned) = (sender.clone(), &next, &stop, &planned);
+            sioul_core::thread_names::spawn_scoped(scope, "sharing fetch", move || {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((name, want, address)) = planned.get(at) else { break };
+                    let came = fetch_one(server, folder, key, name, want, address);
+                    if matches!(came, Came::Failed(_)) {
+                        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    if sender.send((at, came)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(sender);
+        for (at, came) in results.iter() {
+            let (name, want, _) = &planned[at];
+            let failed = |soon: bool| {
+                let tries = want.tries + 1;
+                let soon = soon && now - want.since < 3600;
+                (tries, now + if soon { backoff(tries).min(WANTED_AGAIN) } else { backoff(tries) })
+            };
+            match came {
+                Came::Whole(size, temporary) => {
+                    tried.insert(name.clone(), (0, 0));
+                    ready.push((format!("blobs/{name}"), temporary, size));
                     if ready.len() >= PLACED_AT_ONCE {
                         place(&mut ready, pulled);
                     }
                 }
                 // Not whole, or another content: never kept, asked again after a while.
-                Err(fault) => {
-                    let _ = crate::files::remove_file(&temporary);
+                Came::Held(broken) => {
                     pulled.held += 1;
-                    tried.insert(name, failed(!matches!(fault, crate::blobs::Fault::Broken)));
+                    tried.insert(name.clone(), failed(!broken));
                 }
-            },
-            // Not there yet (its writer has not sent it), or too large.
-            Ok(None) => {
-                tried.insert(name, failed(true));
-            }
-            // The step's time is out: the rest at the next one.
-            Err(SyncError::Network(why)) if why == "out of time" => break,
-            Err(e) => {
-                tried.insert(name, failed(true));
-                stopped = Some(e);
-                break;
+                // Not there yet (its writer has not sent it), or too large.
+                Came::Absent => {
+                    tried.insert(name.clone(), failed(true));
+                }
+                // The step's time is out: the rest at the next one.
+                Came::Failed(SyncError::Network(why)) if why == "out of time" => {}
+                Came::Failed(e) => {
+                    tried.insert(name.clone(), failed(true));
+                    stopped.get_or_insert(e);
+                }
             }
         }
-    }
+    });
     place(&mut ready, pulled);
+    pulled.still = due_count.saturating_sub(pulled.fetched);
     let _ = crate::blobs::Wanted::change(memory, |wanted| {
         for (name, (tries, again)) in tried {
             for want in [wanted.blobs.get_mut(&name), wanted.media.get_mut(&name)].into_iter().flatten() {
@@ -3268,6 +3366,54 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
         wanted.large_at = wanted.large_at.max(large_at);
     });
     stopped.map_or(Ok(()), Err)
+}
+
+/// How many sealed files are asked of the server side by side
+/// (`fetch_wanted_into_copy`). Each is a request of its own, about a second
+/// to a Nextcloud over a phone's line whatever its size: one at a time, a
+/// step's thirty seconds brought some thirty notes of a kilobyte (a phone's
+/// log, 15 December 2026). Nextcloud's own clients ask several at once too;
+/// the bytes are the same, the radio awake for a quarter of the time.
+///
+/// Safe where the copy is sealed (a phone whose person sealed Sioul's files,
+/// docs/store.md): each thread writes only its own hidden file
+/// (`share::temporary`, a name of its own), through the store's door, which
+/// takes the folder's own lock for each write it seals (exclusive, an
+/// advisory lock on its own open file, so that threads of one process take
+/// it in turn and wait for it: docs/store.md, "Locks"); a file under a
+/// megabyte is sealed at each write, a larger one held in memory by its
+/// handle until its sync; no lock is held while the network is read. No
+/// thread holds another lock of the store meanwhile (the step's own locks
+/// are its thread's), and only the step's thread puts the files in their
+/// places (`place_fetched`). Tested with a store:
+/// `sealed_files_fetched_side_by_side_into_a_sealed_store_open_whole`.
+const FETCHED_AT_ONCE: usize = 4;
+
+/// What came of asking for one sealed file (`fetch_one`).
+enum Came {
+    /// Whole and opening to its content: its size, and the hidden name it waits under beside its place.
+    Whole(u64, PathBuf),
+    /// Come, but not whole or another content: removed; whether damaged (`blobs::Fault::Broken`).
+    Held(bool),
+    /// Not there, or too large.
+    Absent,
+    /// The request failed: the step's time out, the network, the server.
+    Failed(SyncError),
+}
+
+/// One sealed file asked for by its address, checked against its content's hash.
+fn fetch_one(server: &Server, folder: &Path, key: &[u8; 32], name: &str, want: &crate::blobs::Want, address: &str) -> Came {
+    match server.download_aside(address, &folder.join("blobs").join(name), BLOB_LIMIT) {
+        Ok(Some((size, temporary))) => match crate::blobs::check(&temporary, key, &want.hash) {
+            Ok(()) => Came::Whole(size, temporary),
+            Err(fault) => {
+                let _ = crate::files::remove_file(&temporary);
+                Came::Held(matches!(fault, crate::blobs::Fault::Broken))
+            }
+        },
+        Ok(None) => Came::Absent,
+        Err(e) => Came::Failed(e),
+    }
 }
 
 /// How many sealed files that came are put in place under one hold of the
@@ -4749,6 +4895,10 @@ pub(crate) mod fake {
         pub(crate) signing: Mutex<Signing>,
         /// The app passwords it made and that still open the account.
         pub(crate) app_passwords: Mutex<Vec<String>>,
+        /// Folders said without an ETag, as a server that gives none.
+        pub(crate) no_folder_etags: std::sync::atomic::AtomicBool,
+        /// The folders listed (`PROPFIND`, `Depth: 1`), by their path asked.
+        pub(crate) listings: Mutex<Vec<String>>,
     }
 
     impl Fake {
@@ -4767,6 +4917,8 @@ pub(crate) mod fake {
                 flows: Mutex::new(Vec::new()),
                 signing: Mutex::new(Signing::default()),
                 app_passwords: Mutex::new(Vec::new()),
+                no_folder_etags: std::sync::atomic::AtomicBool::new(false),
+                listings: Mutex::new(Vec::new()),
             });
             let serving = Arc::clone(&fake);
             sioul_core::thread_names::spawn_named("remote", move || {
@@ -4848,15 +5000,18 @@ pub(crate) mod fake {
 
         fn propfind(&self, request: &Request, relative: &str, path: &Path) -> Reply {
             let Ok(meta) = std::fs::metadata(path) else { return (404, Vec::new(), Vec::new()) };
-            let mut out = entry(&href(relative, meta.is_dir()), meta.is_dir(), &etag_of(path), meta.len(), self.sum_of(path), date_of(path));
+            let blank = self.no_folder_etags.load(std::sync::atomic::Ordering::Relaxed);
+            let tag = |path: &Path, dir: bool| if dir && blank { String::new() } else { etag_of(path) };
+            let mut out = entry(&href(relative, meta.is_dir()), meta.is_dir(), &tag(path, meta.is_dir()), meta.len(), self.sum_of(path), date_of(path));
             if meta.is_dir() && request.header("Depth") != Some("0") {
+                self.listings.lock().unwrap().push(request.path.clone());
                 let mut children: Vec<_> = std::fs::read_dir(path).into_iter().flatten().filter_map(Result::ok).collect();
                 children.sort_by_key(|e| e.file_name());
                 for child in children {
                     let name = child.file_name().to_string_lossy().to_string();
                     let inside = if relative.is_empty() { name } else { format!("{relative}/{name}") };
                     let dir = child.file_type().is_ok_and(|t| t.is_dir());
-                    out += &entry(&href(&inside, dir), dir, &etag_of(&child.path()), child.metadata().map_or(0, |m| m.len()), self.sum_of(&child.path()), date_of(&child.path()));
+                    out += &entry(&href(&inside, dir), dir, &tag(&child.path(), dir), child.metadata().map_or(0, |m| m.len()), self.sum_of(&child.path()), date_of(&child.path()));
                 }
             }
             (207, vec![("Content-Type", "application/xml; charset=utf-8".into())], multistatus(&out))
@@ -5047,7 +5202,9 @@ pub(crate) mod fake {
         let length = if dir { String::new() } else { format!("<d:getcontentlength>{size}</d:getcontentlength>") };
         let sums = sum.map(|sum| format!("<oc:checksums><oc:checksum>{sum}</oc:checksum></oc:checksums>")).unwrap_or_default();
         let modified = modified.map(|at| format!("<d:getlastmodified>{at}</d:getlastmodified>")).unwrap_or_default();
-        format!("<d:response><d:href>{href}</d:href><d:propstat><d:prop>{kind}<d:getetag>&quot;{etag}&quot;</d:getetag>{length}{modified}{sums}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+        // None said: a server that gives no ETag.
+        let etag = if etag.is_empty() { String::new() } else { format!("<d:getetag>&quot;{etag}&quot;</d:getetag>") };
+        format!("<d:response><d:href>{href}</d:href><d:propstat><d:prop>{kind}{etag}{length}{modified}{sums}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
     }
 
     /// A file's time there, as Nextcloud says it (an HTTP date, to the second):
@@ -10026,6 +10183,91 @@ mod tests {
         assert_eq!(std::fs::read_to_string(pn.join("b.md")).unwrap_or_default(), "# b, written while the phone was put away\n");
     }
 
+    /// 15 December 2026: Sioul keeping the folder itself, a note's content
+    /// not come a day after its change is said only once it was asked of the
+    /// server in vain, and in the connector's words, never the sync app's
+    /// (the phone has none); one still on its way is not said; it comes, and
+    /// nothing is said any more.
+    #[test]
+    fn a_content_missing_a_day_is_said_in_the_connectors_words_once_asked_in_vain() {
+        let p = Pair::new("mirror-missing");
+        let (dn, pn) = (p.base.join("desk-notes"), p.base.join("phone-notes"));
+        put(&dn, "a.md", "# a\n");
+        assert!(p.step(true, DUE, true).problem.is_none());
+        p.desk.exchange_all_parts(&p.desk_folder, DUE, &dn);
+        assert!(p.step(true, DUE, false).problem.is_none());
+        // Its sealed file not on the server (the desk has not sent it).
+        let server_blobs = p.fake.files.join("Documents").join("Sioul").join("blobs");
+        let aside = p.base.join("blobs-aside");
+        std::fs::rename(&server_blobs, &aside).unwrap();
+        let missing = |outcome: &Outcome| outcome.problems.iter().filter(|q| q.starts_with("share-missing")).cloned().collect::<Vec<String>>();
+        assert!(p.step(false, DUE + 10, true).problem.is_none());
+        let first = p.phone.exchange_all_parts(&p.phone_folder, DUE + 10, &pn);
+        assert!(first.waits.contains_key("no-blob") && missing(&first).is_empty(), "{first:?}");
+        // A day on, never asked of the server yet (a backlog in front of it): nothing said.
+        let day = 86_400;
+        let quiet = p.phone.exchange_all_parts(&p.phone_folder, DUE + day + 60, &pn);
+        assert!(quiet.waits.contains_key("no-blob") && missing(&quiet).is_empty(), "on its way: {quiet:?}");
+        // Asked, not there: said, in the connector's words.
+        let asked = p.sealed(false, DUE + day + 70);
+        assert_eq!(asked.fetched, 0, "{asked:?}");
+        let said = p.phone.exchange_all_parts(&p.phone_folder, DUE + day + 80, &pn);
+        let words = missing(&said);
+        assert!(words.len() == 1 && words[0].starts_with("share-missing-server:") && words[0].ends_with("a.md"), "{said:?}");
+        // Sent at last: it comes at its next try, and is written; nothing said.
+        std::fs::rename(&aside, &server_blobs).unwrap();
+        let came = p.sealed(false, DUE + day + 70 + 3_600);
+        assert_eq!(came.fetched, 1, "{came:?}");
+        let written = p.phone.exchange_all_parts(&p.phone_folder, DUE + day + 3_700, &pn);
+        assert!(missing(&written).is_empty(), "{written:?}");
+        assert_eq!(std::fs::read_to_string(pn.join("a.md")).unwrap_or_default(), "# a\n");
+    }
+
+    /// 15 December 2026: a note an exchange leaves for the next one, its time
+    /// to write the others' changes over (`share::THEIRS_TIME`), has its
+    /// content asked for all the same where Sioul keeps the folder itself:
+    /// the fetch brings it meanwhile. Until then it was asked for only once
+    /// an exchange reached it.
+    #[test]
+    fn a_note_left_for_the_next_exchange_is_asked_for_at_once() {
+        let p = Pair::new("mirror-time");
+        let (dn, pn) = (p.base.join("desk-notes"), p.base.join("phone-notes"));
+        let desk_turn = |now: i64| {
+            assert!(p.step(true, now, true).problem.is_none());
+            p.desk.exchange_all_parts(&p.desk_folder, now, &dn);
+            assert!(p.step(true, now, false).problem.is_none());
+        };
+        let phone_turn = |now: i64| {
+            assert!(p.step(false, now, true).problem.is_none());
+            p.phone.exchange_all_parts(&p.phone_folder, now, &pn)
+        };
+        put(&dn, "gone.md", "# to be taken out\n");
+        desk_turn(DUE);
+        let _ = phone_turn(DUE + 10);
+        let _ = p.sealed(false, DUE + 10);
+        let _ = phone_turn(DUE + 20);
+        assert!(pn.join("gone.md").exists());
+        // On the desk: one note taken out, one written. A note gone counts
+        // as taken out once gone ten minutes (`share::EMPTIED_WAIT`: a file
+        // being replaced is not a deletion), so the desk's next turn says it.
+        std::fs::remove_file(dn.join("gone.md")).unwrap();
+        put(&dn, "new.md", "# new\n");
+        desk_turn(DUE + 100);
+        desk_turn(DUE + 800);
+        let name = crate::blobs::name(&KEY, &crate::blobs::hash_file(&dn.join("new.md")).unwrap().0);
+        // No time to write: the take-out goes first and is written, the new note waits.
+        crate::share::THEIRS_BUDGET.with(|budget| budget.set(Duration::ZERO));
+        let left = phone_turn(DUE + 900);
+        crate::share::THEIRS_BUDGET.with(|budget| budget.set(crate::share::THEIRS_TIME));
+        assert!(!pn.join("gone.md").exists() && !pn.join("new.md").exists(), "{left:?}");
+        assert!(left.waits.get("time").is_some_and(|n| *n >= 1), "{left:?}");
+        assert!(crate::blobs::Wanted::load(&p.phone.memory).blobs.contains_key(&name), "asked for, though left: {left:?}");
+        let came = p.sealed(false, DUE + 910);
+        assert_eq!(came.fetched, 1, "{came:?}");
+        let _ = phone_turn(DUE + 1000);
+        assert_eq!(std::fs::read_to_string(pn.join("new.md")).unwrap_or_default(), "# new\n");
+    }
+
     /// L-4 (review of 18 October 2026): sealed files that came are put in
     /// place together, the state written once for them; never over a file
     /// there.
@@ -10069,6 +10311,190 @@ mod tests {
         w.fake.fault(|r| (r.method == "PROPFIND" && r.path.ends_with("/blobs")).then_some(Fault::Status(500)));
         let again = send_with(&w.phone.memory, &w.phone_folder, &w.phone.id, &w.fake.login(), &whole, DUE + 20, true, TEST);
         assert!(again.listing_failed && there.exists(), "asked of the server itself, sent again: {again:?}");
+    }
+
+    /// 15 December 2026 (a phone's log said some thirty sealed notes fetched
+    /// at each step, and « share-missing » after a day): a sealed file waited
+    /// for is fetched once and kept, never asked again by the steps after it;
+    /// the one waited for longest comes first whatever its size, never behind
+    /// smaller ones that began to wait after it; each step says how many
+    /// still wait.
+    #[test]
+    fn a_sealed_file_comes_once_and_the_longest_waited_for_first() {
+        let p = Pair::new("mirror-once");
+        let server = p.fake.files.join("Documents").join("Sioul");
+        let elsewhere = p.base.join("elsewhere");
+        // Sealed there by another device, waited for here since `since`, its record saying `size`.
+        let sealed = |text: String, since: i64, size: Option<u64>| {
+            let source = p.base.join("source.md");
+            std::fs::write(&source, &text).unwrap();
+            let (hash, plain) = crate::blobs::hash_file(&source).unwrap();
+            crate::blobs::put(&elsewhere, &KEY, &source, &hash).unwrap();
+            let name = crate::blobs::name(&KEY, &hash);
+            put_bytes(&server, &format!("blobs/{name}"), &std::fs::read(elsewhere.join("blobs").join(&name)).unwrap());
+            crate::blobs::Wanted::change(&p.phone.memory, |w| {
+                w.blobs.insert(name.clone(), crate::blobs::Want { hash, size: size.unwrap_or(plain), since, ..Default::default() });
+            })
+            .unwrap();
+            name
+        };
+        // The oldest, said as large as a step's bytes; a dozen small ones that began to wait after it.
+        let old = sealed("an older note\n".repeat(40), DUE, Some(MIRROR_WANTED_BYTES));
+        let new: Vec<String> = (0..12).map(|n| sealed(format!("note {n}\n"), DUE + 100, None)).collect();
+        let gets = |p: &Pair, name: &str| p.fake.seen().iter().filter(|l| l.starts_with("GET ") && l.contains(name)).count();
+        let blobs = p.phone_folder.join("blobs");
+        p.fake.forget_seen();
+        let first = p.sealed(false, DUE + 200);
+        assert!(first.problem.is_none() && first.fetched == 1 && first.still == 12, "the oldest first, the step's bytes all its own: {first:?}");
+        assert!(blobs.join(&old).exists() && new.iter().all(|n| !blobs.join(n).exists()));
+        let second = p.sealed(false, DUE + 210);
+        assert!(second.problem.is_none() && second.fetched == 12 && second.still == 0, "the dozen, side by side: {second:?}");
+        assert!(new.iter().all(|n| blobs.join(n).exists()));
+        assert!(std::iter::once(&old).chain(&new).all(|n| gets(&p, n.as_str()) == 1), "each asked once: {:?}", p.fake.seen());
+        // Kept: the steps after ask nothing more, the wants still said (no exchange took them out yet).
+        p.fake.forget_seen();
+        for now in [DUE + 220, DUE + 400, DUE + 4_000] {
+            let again = p.sealed(false, now);
+            assert!(again.fetched == 0 && again.still == 0, "{again:?}");
+        }
+        assert!(p.fake.seen().iter().all(|l| !(l.starts_with("GET ") && l.contains("/blobs/"))), "never fetched again: {:?}", p.fake.seen());
+        assert_eq!(crate::blobs::Wanted::load(&p.phone.memory).blobs.len(), 13);
+    }
+
+    /// 15 December 2026 (a phone's log: 130 KB listed at every step, whether
+    /// or not anything changed): the folder's own ETag asked first (`Depth:
+    /// 0`); unchanged since its last whole look within the hour, the folder
+    /// is not listed and the step says so; changed, it is listed; an hour on,
+    /// listed whatever; a server that gives no ETag is listed at each step.
+    /// No listing asks each item's room; the folder's own question does.
+    #[test]
+    fn the_folder_is_listed_only_when_its_etag_changed() {
+        let p = Pair::new("root-etag");
+        let server = p.fake.files.join("Documents").join("Sioul");
+        let root_lists = |p: &Pair| p.fake.listings.lock().unwrap().iter().filter(|path| path.trim_end_matches('/').ends_with("/Documents/Sioul")).count();
+        let asked: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
+        let noted = Arc::clone(&asked);
+        p.fake.fault(move |r| {
+            if r.method == "PROPFIND" {
+                noted.lock().unwrap().push((r.header("Depth").unwrap_or_default().to_string(), String::from_utf8_lossy(&r.body).to_string()));
+            }
+            None
+        });
+        // Looks a minute apart until one finds nothing changed: what the
+        // phone still had to send or take out there went with the first ones
+        // (each such change is a change of the folder, which the next look
+        // lists). Then it stays so.
+        let writes = |p: &Pair| p.fake.seen().into_iter().filter(|l| !l.starts_with("GET ") && !l.starts_with("PROPFIND ")).collect::<Vec<String>>();
+        // The phone's own records first (a dose marked): a copy holding none
+        // of them is taken for a lost one (`Puller::lost`) and looked through
+        // whole at every look, to bring them back; the pair's phone had
+        // written none (15 December 2026: never quiet, in seven looks).
+        p.phone.write("health-state.toml", "[taken]\n\"dose@0\" = 1\n");
+        p.turn(false, DUE - 60);
+        assert!(own_latest(&p.phone_folder, &p.phone.id).is_some(), "the phone's own records in its copy");
+        let mut now = DUE;
+        let mut looked = p.step(false, now, true);
+        for _ in 0..6 {
+            if looked.unchanged {
+                break;
+            }
+            assert!(looked.problem.is_none(), "{looked:?}");
+            now += 60;
+            looked = p.step(false, now, true);
+        }
+        assert!(looked.problem.is_none(), "{looked:?}");
+        assert!(looked.unchanged, "within a few looks, one finds nothing changed: {looked:?}; what the phone wrote there: {:?}", writes(&p));
+        assert_eq!(looked.listed, 0, "{looked:?}");
+        p.fake.listings.lock().unwrap().clear();
+        now += 60;
+        let quiet = p.step(false, now, true);
+        assert!(quiet.problem.is_none() && quiet.unchanged && quiet.listed == 0, "{quiet:?}; {:?}", writes(&p));
+        assert_eq!(root_lists(&p), 0, "not listed: {:?}", p.fake.listings.lock().unwrap());
+        assert!(quiet.listed_bytes > 0 && quiet.listed_bytes < 4 << 10, "its own question alone: {quiet:?}");
+        // Something new there: listed.
+        put(&server, "stray.txt", "another program's file\n");
+        let listed_at = now + 60;
+        let changed = p.step(false, listed_at, true);
+        assert!(changed.problem.is_none() && !changed.unchanged && changed.listed > 0, "{changed:?}");
+        assert_eq!(root_lists(&p), 1);
+        let again = p.step(false, listed_at + 60, true);
+        assert!(again.unchanged && root_lists(&p) == 1, "{again:?}; {:?}", writes(&p));
+        // An hour after its last whole look: listed whatever.
+        let hourly = p.step(false, listed_at + ROOT_AGAIN, true);
+        assert!(hourly.problem.is_none() && !hourly.unchanged && root_lists(&p) == 2, "{hourly:?}");
+        // A server that gives no ETag: listed at each look.
+        p.fake.no_folder_etags.store(true, std::sync::atomic::Ordering::Relaxed);
+        for (n, at) in [listed_at + ROOT_AGAIN + 10, listed_at + ROOT_AGAIN + 20].into_iter().enumerate() {
+            let blind = p.step(false, at, true);
+            assert!(blind.problem.is_none() && !blind.unchanged && root_lists(&p) == 3 + n, "{blind:?}");
+        }
+        let asked = asked.lock().unwrap();
+        assert!(asked.iter().filter(|(depth, _)| depth != "0").all(|(_, body)| !body.contains("quota-available-bytes")), "no listing asks each item's room: {asked:?}");
+        assert!(asked.iter().any(|(depth, body)| depth == "0" && body.contains("quota-available-bytes")), "the folder's own question does");
+    }
+
+    /// 15 December 2026: the fetching threads (`FETCHED_AT_ONCE`) write side
+    /// by side into a folder of the sealed store, as on a phone whose files
+    /// are sealed: through the store's door, under the folder's own lock,
+    /// which threads of one process take in turn. Every file comes whole and
+    /// opens to its own content, none mixed with another, none in clear.
+    #[test]
+    fn sealed_files_fetched_side_by_side_into_a_sealed_store_open_whole() {
+        let base = scratch("sealed-side-by-side");
+        let files = base.join("cloud");
+        std::fs::create_dir_all(&files).unwrap();
+        let fake = Fake::start(&files);
+        let server = files.join("Documents").join("Sioul");
+        let elsewhere = base.join("elsewhere");
+        for root in ["config", "data", "state", "cache"] {
+            std::fs::create_dir_all(base.join("phone").join(root)).unwrap();
+        }
+        let store = Arc::new(sioul_core::sealed::Store::create(&sioul_core::sealed::Folders::under(&base.join("phone")), &sioul_core::sealed::RootKey::from_bytes([7; 32]), sioul_core::sealed::Options::default()).unwrap());
+        let _mounted = crate::files::mount(store.clone());
+        let folder = base.join("phone").join("state").join("share").join("mirror");
+        let made = |seed: u32, size: usize| -> Vec<u8> {
+            let mut x = seed.wrapping_mul(2_654_435_761) | 1;
+            (0..size)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    x as u8
+                })
+                .collect()
+        };
+        // Twelve sealed files there, of a kilobyte to some 450 KB: many writes each, interleaved.
+        let wants: Vec<(String, crate::blobs::Want, String, Vec<u8>)> = (0..12u32)
+            .map(|n| {
+                let data = made(n + 1, 1_000 + n as usize * 40_000);
+                let source = base.join(format!("source-{n}"));
+                std::fs::write(&source, &data).unwrap();
+                let (hash, size) = crate::blobs::hash_file(&source).unwrap();
+                crate::blobs::put(&elsewhere, &KEY, &source, &hash).unwrap();
+                let name = crate::blobs::name(&KEY, &hash);
+                put_bytes(&server, &format!("blobs/{name}"), &std::fs::read(elsewhere.join("blobs").join(&name)).unwrap());
+                let address = format!("{}{}", fake.folder_url("Documents/Sioul"), encode_path(&format!("blobs/{name}")));
+                (name, crate::blobs::Want { hash, size, ..Default::default() }, address, data)
+            })
+            .collect();
+        let api = Server::new(&fake.login(), TEST).unwrap();
+        let (api, at) = (&api, folder.as_path());
+        let came: Vec<Came> = std::thread::scope(|scope| {
+            let handles: Vec<_> = wants.chunks(3).map(|chunk| scope.spawn(move || chunk.iter().map(|(name, want, address, _)| fetch_one(api, at, &KEY, name, want, address)).collect::<Vec<Came>>())).collect();
+            handles.into_iter().flat_map(|handle| handle.join().unwrap()).collect()
+        });
+        assert_eq!(came.len(), wants.len());
+        for ((name, _, _, _), came) in wants.iter().zip(came) {
+            let Came::Whole(_, temporary) = came else { panic!("{name}: did not come whole") };
+            crate::files::rename(&temporary, folder.join("blobs").join(name)).unwrap();
+        }
+        for (n, (name, want, _, data)) in wants.iter().enumerate() {
+            let placed = folder.join("blobs").join(name);
+            assert!(crate::files::metadata(&placed).is_ok() && std::fs::metadata(&placed).is_err(), "{name}: in the store, never in clear");
+            let opened = base.join(format!("opened-{n}"));
+            crate::blobs::get(&folder, &KEY, &want.hash, &opened).unwrap();
+            assert!(std::fs::read(&opened).unwrap() == *data, "{name}: its own content, whole");
+        }
     }
 
     /// On a metered or slow connection, the mirror's sealed files of a

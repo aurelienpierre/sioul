@@ -2,10 +2,10 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Something new, of any kind, from anywhere: a message, a task, an event, a
-// contact, a note, a budget movement, a paper, a paper letter's scan, time
-// spent, a project, a rule, a PDF form to fill. One button and one key (Ctrl+N) for all of them;
-// each opens where that kind lives, a rule its new card over the page where
-// you are (RuleEditor.qml). A phone reads no scans: no paper letter there.
+// contact, a note, a budget movement, a paper, a paper letter (received or
+// to write, asked first), time spent, a project, a rule, a PDF form to fill.
+// One button and one key (Ctrl+N) for all of them; each opens where that
+// kind lives, a rule its new card over the page where you are (RuleEditor.qml).
 
 pragma ComponentBehavior: Bound
 
@@ -41,7 +41,7 @@ SioulMenu {
     ]
 
     Repeater {
-        model: newMenu.kinds.filter(k => k.kind !== "letter" || Qt.platform.os !== "android")
+        model: newMenu.kinds
 
         delegate: MenuItem {
             required property var modelData

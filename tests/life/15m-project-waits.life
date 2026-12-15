@@ -1,0 +1,25 @@
+# A project of home chores: once this day's washing is done, the laundry is
+# free, so the project does not wait. Today it says it waits for ever.
+scenario: A project's laundry is free once this day's washing is done: the project does not wait
+bug: 15m
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+    project: home
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+    project: home
+
+2026-03-02 08:00
+    project home: free
+09:00 done wash
+    project home: free

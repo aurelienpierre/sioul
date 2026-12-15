@@ -370,6 +370,40 @@ fn a_rule_never_acts_where_the_guards_say_no() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A task is found by its UID whatever its file is called: one made in the
+/// window or by an agent (`tasks::new_path`), moved to another list or
+/// brought by a server has a name of its own. The engine looked for
+/// `<UID>.ics` alone, so a rule's act on such a task did nothing and said
+/// nothing (the mail you send that closes its task, for one).
+#[test]
+fn a_task_is_found_by_its_uid_whatever_its_file_is_called() {
+    let dir = scratch("found-by-uid");
+    let list = |id: &str| {
+        let folder = dir.join(id);
+        std::fs::create_dir_all(&folder).unwrap();
+        Collection { kind: Kind::Calendars, account: "local".into(), id: id.into(), dir: folder, name: id.into(), color: None, read_only: false, components: vec!["VTODO".into()] }
+    };
+    let (home, work) = (list("home"), list("work"));
+    let write = |list: &Collection, uid: &str, file: &str| {
+        let edit = crate::tasks::TaskEdit { title: uid.replace('-', " "), ..Default::default() };
+        let path = list.dir.join(file);
+        crate::vdir::write_item(&path, &crate::tasks::new_task(&edit, uid, &jiff::tz::TimeZone::UTC, &noon()).unwrap()).unwrap();
+        path
+    };
+    let named = write(&home, "water-the-plants", "water-the-plants.ics");
+    let otherwise = write(&work, "answer-the-school", "1765960000-4be1a2.ics");
+    let both = || vec![home.clone(), work.clone()];
+    let found = |uid: &str| task_in(both(), uid).map(|(list, path)| (list.id, path));
+    assert_eq!(found("water-the-plants"), Some(("home".to_string(), named)));
+    assert_eq!(found("answer-the-school"), Some(("work".to_string(), otherwise.clone())), "its file named otherwise");
+    assert_eq!(found("never-written"), None);
+    // Undo's way to it: the list the act names, else any list (moved since).
+    let find_list = |id: &str| both().into_iter().find(|l| format!("local/{}", l.id) == id);
+    assert_eq!(task_file("answer-the-school", "local/work", &find_list, &both), Some(otherwise.clone()));
+    assert_eq!(task_file("answer-the-school", "local/home", &find_list, &both), Some(otherwise), "moved since");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The engine is built whenever this device has something to do: a rule
 /// that runs; with no rule left, what an Undo elsewhere took back and this
 /// device has not taken back yet; a paper to read where an antivirus can
@@ -1322,4 +1356,29 @@ fn a_notice_undone_elsewhere_is_taken_once_without_a_problem() {
     let engine = phone.engine(&[], Scanned::Clean);
     assert_eq!(engine.take_back(), Ok(Vec::new()), "nothing put back, no problem");
     assert!(Acts::read(&phone.acts).to_take_back("phone").is_empty(), "taken: never asked again");
+}
+
+/// A wait with a delay (« two days after the shelf is painted », written in
+/// the task waited for by `tasks::set_gap`, RFC 9253 §4) is a wait too: a
+/// rule never closes a task that still waits so, as the plan and the
+/// reminders already read it. Today `open_steps_or_waits` reads only the
+/// task's own DEPENDS-ON (TODO 15s). Take `#[ignore]` away once it is fixed.
+#[test]
+#[ignore = "TODO 15s: the rules engine does not see a wait with a delay; remove this line once fixed"]
+fn a_wait_with_a_delay_keeps_a_rule_from_closing_the_task() {
+    crate::config::stand_ins_only();
+    let base = scratch("wait-delay");
+    let desk = Device::new(&base, "desk");
+    let now = noon();
+    let zone = now.time_zone().clone();
+    let edit = |title: &str| crate::tasks::TaskEdit { title: title.into(), ..crate::tasks::TaskEdit::default() };
+    let paint = crate::tasks::new_task(&edit("Paint the shelf"), "t-paint", &zone, &now).unwrap();
+    let paint = crate::tasks::set_gap(&paint, "t-books", crate::tasks::Gap::minutes(2 * 1440), &now).unwrap();
+    std::fs::write(desk.list.dir.join("t-paint.ics"), &paint).unwrap();
+    let books = crate::tasks::new_task(&edit("Put the books back"), "t-books", &zone, &now).unwrap();
+    std::fs::write(desk.list.dir.join("t-books.ics"), &books).unwrap();
+    let engine = desk.engine(&[], Scanned::Clean);
+    let waiting = crate::tasks::task_of_text(&books, &zone).unwrap();
+    assert!(engine.open_steps_or_waits("t-books", &waiting), "the books wait for the shelf, two days after it is painted");
+    let _ = std::fs::remove_dir_all(&base);
 }

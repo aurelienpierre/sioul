@@ -1,0 +1,34 @@
+# « Not today » on the washing: the laundry, which waits for that turn,
+# loses its own turn today too; both come back at their next date.
+# Today the laundry goes aside with it, right on that day only by accident
+# (the streams of "Not now"); the next day the washing is still asked for
+# the day before, and the laundry waits for it.
+scenario: Not today on the washing: the laundry skips this turn too, and both come back at their next date
+bug: 15m
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 09:00 not today wash
+    wash: not offered
+    hang: not offered
+    plants: offered
+next day 08:00
+    wash: due 2026-03-03
+    hang: due 2026-03-03
+    wash: free
+    hang: waiting for wash

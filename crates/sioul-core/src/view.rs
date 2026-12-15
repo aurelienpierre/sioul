@@ -1466,9 +1466,44 @@ pub struct MessageView {
     pub images_trusted: bool,
     /// Not from who it claims to be: the banner above its text (`forged_view`); the window fills it.
     pub forged: Option<ForgedView>,
-    /// Its account's folder for forged mail, once chosen: "It is forged" is offered; the window fills it.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub forged_folder: String,
+    /// Legitimate, usurped or spam, and what each choice does (`standing_view`); the window fills it.
+    pub standing: StandingView,
+}
+
+/// A message's state, legitimate, usurped or spam, as the card's one control
+/// shows it (docs/porch.md, "Spam, usurped or legitimate"; `standing`).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct StandingView {
+    /// "legitimate", "usurped" or "spam".
+    pub now: &'static str,
+    /// Who set it: "you", "folder", "sioul" or "nobody".
+    pub by: &'static str,
+    /// The window's act each choice asks (`standing::act`), by the state's
+    /// word: "spam", "not-spam", "forged", "genuine", or "" for none.
+    pub acts: BTreeMap<&'static str, &'static str>,
+    /// What choosing the state shown does while the message does not lie
+    /// where it says ("" once it does).
+    pub note: String,
+    /// Its account's id, and its folder for usurped mail ("" until chosen):
+    /// choosing usurped first asks for one.
+    pub account: String,
+    pub folder: String,
+    /// The account's folders that could hold usurped mail: their server names and their names as read.
+    pub choices: Vec<(String, String)>,
+    /// The name a new folder is offered under: « Usurpations », "Forged".
+    pub suggested: String,
+}
+
+/// The control's view of a message (`standing::of`): your newest `word`,
+/// the folder's `role`, the Porch's `lane`; `folder` is its account's
+/// folder for usurped mail, "" until chosen. The window adds the account,
+/// its folders and the name offered.
+pub fn standing_view(word: Option<crate::spam::labels::Source>, role: Option<Role>, lane: &Lane, folder: &str, tr: &Translator) -> StandingView {
+    use crate::standing;
+    let (now, by) = standing::of(word, role, lane);
+    let acts = standing::Standing::ALL.iter().map(|to| (to.as_str(), standing::act(now, role, *to).map_or("", standing::Act::as_str))).collect();
+    let note = standing::note(now, role, !folder.trim().is_empty()).map(|id| tr.text(id, None)).unwrap_or_default();
+    StandingView { now: now.as_str(), by: by.as_str(), acts, note, folder: folder.to_string(), ..StandingView::default() }
 }
 
 /// One person a header names, as the reader shows and copies them: the
@@ -1492,8 +1527,8 @@ impl PersonView {
 /// A forged message's banner, above its text, before anything else
 /// (docs/porch.md, "Forged mail"): who it claims to be, where the claim was
 /// read, where it really comes from, which domains that identity uses, and
-/// two buttons, "It is genuine" and "Block". The window adds its account's
-/// folder for forged mail, or the first-time question when none is chosen.
+/// "Block". Legitimate, usurped or spam is the card's one control
+/// (`StandingView`), not the banner's.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct ForgedView {
     /// "This message is not from Exemple." / "web.example says it did not send this message."
@@ -1504,13 +1539,6 @@ pub struct ForgedView {
     pub claims: String,
     /// What "Block" offers: `@domain`, the domain it comes from.
     pub block: String,
-    /// Its account's id, and the folder chosen there for forged mail ("" until chosen).
-    pub account: String,
-    pub folder: String,
-    /// The account's folders that could hold forged mail: their server names and their names as read.
-    pub choices: Vec<(String, String)>,
-    /// The name a new folder is offered under: « Usurpations », "Forged".
-    pub suggested: String,
 }
 
 /// The banner of a message the Porch found forged (`triaged`: a DMARC
@@ -1689,7 +1717,7 @@ pub fn message_from(
             && !matches!(triaged.lane, Lane::SetAside | Lane::Forged | Lane::Review | Lane::Hostile)
             && !triaged.reasons.iter().any(|r| r.is_spam() || matches!(r, Reason::Impersonation { .. } | Reason::NotAuthenticated)),
         forged: None,
-        forged_folder: String::new(),
+        standing: StandingView::default(),
     })
 }
 
@@ -2442,6 +2470,27 @@ mod tests {
         assert_eq!(forged_view(&listed, &words, false, &tr).unwrap().block, "club@groups.example");
         assert!(forged_view(&judged("Jane <jane@example.org>", "Lunch", Trust::Verified, vec![]), &words, false, &tr).is_none());
         assert!(forged_view(&judged("Jane <jane@example.org>", "Lunch", Trust::Verified, vec![]), &words, true, &tr).is_some(), "put in the folder by hand");
+    }
+
+    /// The card's one control: the state, who set it, the act of each choice
+    /// and the sentence saying what choosing the state shown does.
+    #[test]
+    fn the_standing_control_says_the_state_and_its_acts() {
+        use crate::spam::labels::Source;
+        let tr = Translator::new("en");
+        let found = standing_view(None, Some(Role::Inbox), &Lane::Forged, "INBOX.Usurpations", &tr);
+        assert_eq!((found.now, found.by), ("usurped", "sioul"));
+        assert_eq!((found.acts["legitimate"], found.acts["usurped"], found.acts["spam"]), ("genuine", "forged", "spam"));
+        assert!(found.note.contains("Usurped"), "{}", found.note);
+        let unfiled = standing_view(None, Some(Role::Inbox), &Lane::Forged, "", &tr);
+        assert_ne!(unfiled.note, found.note, "no folder yet: choosing asks for one");
+        let in_junk = standing_view(None, Some(Role::Junk), &Lane::Review, "INBOX.Usurpations", &tr);
+        assert_eq!((in_junk.now, in_junk.by, in_junk.note.as_str()), ("spam", "folder", ""));
+        assert_eq!((in_junk.acts["legitimate"], in_junk.acts["usurped"], in_junk.acts["spam"]), ("not-spam", "forged", ""), "out of Junk into the usurped folder");
+        let said = standing_view(Some(Source::NotSpam), Some(Role::Inbox), &Lane::Review, "", &tr);
+        assert_eq!((said.now, said.by, said.acts["legitimate"]), ("legitimate", "you", ""));
+        let json = serde_json::to_value(&said).unwrap();
+        assert_eq!(json["acts"]["spam"], "spam");
     }
 
     /// A search's results by conversation: each under its newest result, the

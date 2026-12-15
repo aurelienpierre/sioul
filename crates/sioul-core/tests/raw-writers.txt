@@ -342,6 +342,8 @@ sioul-core/src/supplies.rs	change	1	write_whole(&file, &written)
 sioul-core/src/supplies.rs	edit_list	1	write_whole(file, &written)
 sioul-core/src/supplies.rs	write_whole	1	crate::files::write_whole(file, &temporary, text)
 sioul-core/src/supplies.rs	record	1	write_whole(&file, &doc.to_string())
+# sioul-core/src/supplies.rs: whether every other device runs a phase of the rules, as the sharing's job found it (state, this device's own; supplies' gate and phase 12's): no item.
+sioul-core/src/supplies.rs	say_engine_only_in	1	crate::files::write(path, format!("{word}\n"))
 
 # sioul-core/src/own_time.rs: your own time around meetings with others (data), by their UID: no calendar's item.
 sioul-core/src/own_time.rs	set_locked	1	crate::filelock::replace(path, bytes.as_bytes())
@@ -588,6 +590,9 @@ sioul-core/src/letters.rs	move_file	1	crate::files::rename(from, to)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)
 sioul-core/src/letter/written.rs	back_to_draft	1	crate::files::remove_file(&signature)
+# sioul-core/src/letter/written.rs: a written letter's attachment copied beside its source, and its copy removed when it is taken off (the letters' folder): no item.
+sioul-core/src/letter/written.rs	attach	1	crate::files::write(&path, bytes)
+sioul-core/src/letter/written.rs	detach	1	crate::files::remove_file(&path)
 
 # sioul-core/src/links.rs: the links between things (a file of its own): no item.
 sioul-core/src/links.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)
@@ -1061,11 +1066,11 @@ sioul-sync/src/remote.rs	round	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	begin_as	1	crate::files::remove_dir_all(cache_of(memory))
 sioul-sync/src/remote.rs	blobs_looked	1	crate::files::remove_file(&path)
 sioul-sync/src/remote.rs	fetch_wanted_into_copy	1	crate::files::remove_file(temporary)
-sioul-sync/src/remote.rs	fetch_wanted_into_copy	1	crate::files::remove_file(&temporary)
 sioul-sync/src/remote.rs	place_fetched	1	crate::files::rename(temporary, folder.join(relative))
 sioul-sync/src/remote.rs	save	1	crate::share::write_atomically(&lane.memory(memory), format!("# Sioul: this device's files sent to the sharing folder's server beside the sync app (docs/database.md). Never shared.\n{text}").as_bytes())
 sioul-sync/src/remote.rs	place_urgent	1	crate::files::remove_file(&target)
 sioul-sync/src/remote.rs	place_urgent	1	crate::share::write_atomically(&target, &bytes)
+sioul-sync/src/remote.rs	fetch_one	1	crate::files::remove_file(&temporary)
 
 # sioul-sync/src/hostclock.rs: the servers that asked this device to wait or refused its password (state, its own): no item.
 sioul-sync/src/hostclock.rs	save	1	crate::files::remove_file(&path)
