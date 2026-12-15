@@ -8819,6 +8819,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // longer count (`departed_rounds`); then the rounds past their time go.
     memory.counting = Some(counts.iter().filter(|(id, counted)| matches!(counted, Counted::Yes(..)) && reading.contains(id)).map(|(id, _)| id.clone()).collect());
     memory.uncounted = counts.iter().filter(|(id, counted)| !matches!(counted, Counted::Stray) && !(matches!(counted, Counted::Yes(..)) && reading.contains(id))).map(|(id, _)| id.clone()).collect();
+    _stage = sioul_core::stages::enter("share: where it stands written: departed devices' rounds");
     memory.departed = departed_rounds(sharing, &memory, &counts, &reading);
     // Devices whose files you removed (`remove_device_files`): none of their
     // rounds is kept, nor a file of theirs a sync app brought back; one that
@@ -8843,14 +8844,17 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             let _ = crate::files::remove_file(path);
         }
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: old rounds taken out");
     remove_old_rounds(sharing, &memory, &reading);
     // At the same pace, the sync apps' copies of this device's own files whose
     // content it says elsewhere (`take_out_own_copies`).
     if looked_after {
+        _stage = sioul_core::stages::enter("share: where it stands written: own copies taken out");
         take_out_own_copies(sharing.folder, sharing.computer, memory.round, memory.full_round);
     }
     // On a phone, once: the old spam tables its sync app kept (`sweep_old_tables`).
     if joined_before && looked_after && memory.old_tables < OLD_TABLES_SWEPT && crate::devices::own(&sharing.memory.with_file_name("device.toml")).kind == crate::devices::PHONE {
+        _stage = sioul_core::stages::enter("share: where it stands written: old tables swept");
         let swept = sweep_old_tables(sharing, &memory);
         if swept > 0 {
             eprintln!("sioul: {swept} old spam filter tables a sync app had kept taken out of this phone's sharing folder, once");
@@ -8859,8 +8863,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     }
     // Still on format 1: what each whole list holds now, and what one took out (`Floor::removed` at the switch).
     if memory.format < 2 {
+        _stage = sioul_core::stages::enter("share: where it stands written: whole lists noted");
         note_whole_lists(originals, &mut memory);
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: what is settled");
     // Everything settled, nothing said: the next exchanges have nothing to do
     // while nothing they read changes, until the hour's tidying or this
     // device's notes are due again (`quiet`). Changes of others' that wait
@@ -8913,8 +8919,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if ENDS_BEFORE_SAVE.with(std::cell::Cell::get) {
         return Err("ended before its memory was saved".into());
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: memory saved");
     memory.save(sharing.memory)?;
     // Saved: what the memory holds now leaves the journal.
+    _stage = sioul_core::stages::enter("share: where it stands written: journal settled");
     journal.settle(&memory);
     if let Some((standing, _)) = standing.filter(|(standing, taken)| settled && (standing.newest / 1_000_000) as i64 + settling_ms() < *taken) {
         // Contents taken out that wait for a device to read so: its notes watched,
@@ -8934,13 +8942,16 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             all.insert(sharing.memory.to_path_buf(), quiet);
         }
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: memory kept");
     memory.keep(sharing.memory);
+    _stage = sioul_core::stages::enter("share: where it stands written: late items kept");
     // Tasks and events that reached a list of this device's own removed
     // meanwhile (a device that was away wrote them): kept in its copy here,
     // never left in a folder no page shows (`vdir::keep_late_items`).
     keep_late_items(stores);
     drop(_running);
     if tidy {
+        _stage = sioul_core::stages::enter("share: history pruned");
         crate::history::prune(&history, now_ms, crate::history::cap(&history), &|_, file| locate(stores, file).is_some_and(|(_, path)| path.present()));
     }
     Ok(outcome)
