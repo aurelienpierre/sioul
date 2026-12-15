@@ -6296,3 +6296,5 @@ mod fields_kept;
 mod fields_filed;
 // Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
 mod fields_mail;
+// The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
+mod life;

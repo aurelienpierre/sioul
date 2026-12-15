@@ -207,7 +207,27 @@ pub fn chosen_or(device: TimeZone) -> TimeZone {
 
 /// Now, on the current zone's clock.
 pub fn now() -> Zoned {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(at) = CLOCK_HERE.with(std::cell::Cell::get) {
+        return at.to_zoned(current());
+    }
     Timestamp::now().to_zoned(current())
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    /// The clock of one test's thread (`clock_here`): what `now` says there.
+    static CLOCK_HERE: std::cell::Cell<Option<Timestamp>> = const { std::cell::Cell::new(None) };
+}
+
+/// The clock of this test's thread alone: `now` says `at` there until it is
+/// given back (None). For a test that plays days through what reads `now`
+/// (MCP's tools: the scenarios of a life, `crates/sioul-cli/src/mcp/tests/life.rs`);
+/// code that takes its moment as an argument needs none. Never in Sioul's
+/// builds (`test-hooks`).
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn clock_here(at: Option<Timestamp>) {
+    CLOCK_HERE.with(|clock| clock.set(at));
 }
 
 /// The setting changed here (Settings ▸ Hours): read again at the next ask.
@@ -322,6 +342,20 @@ mod tests {
         let start = Instant::now();
         assert_eq!(name(Kept::resolve(&mut kept, phone(now - 5 * 60), None, None, start, now, &system)), "Asia/Tokyo");
         assert_eq!(name(Kept::resolve(&mut kept, phone(now - 5 * 60), None, None, start, now + 2 * 60, &system)), "Europe/Paris", "the same record, gone stale: the system's");
+    }
+
+    /// A test's clock (`clock_here`) is its thread's alone: `now` says it
+    /// there, another thread keeps the system's, and given back, the
+    /// system's again.
+    #[test]
+    fn a_test_s_clock_is_its_thread_s_alone() {
+        let given = at("2026-03-02T08:00:00Z");
+        clock_here(Some(given));
+        assert_eq!(now().timestamp(), given);
+        let elsewhere = std::thread::spawn(now).join().unwrap();
+        assert_ne!(elsewhere.timestamp(), given, "another thread keeps the system's clock");
+        clock_here(None);
+        assert!(now().timestamp() > given, "given back: the system's clock");
     }
 
     /// A trip: the setting changed, the instants unchanged, the times said

@@ -6,9 +6,9 @@
 //! line call, the clock given by the scenario and never read from the
 //! system, in the scenario's time zone (Europe/Paris unless it says another).
 //!
-//! The tasks are written by `tasks::new_task` (a repeat's end and its interval
-//! by `tasks::replace_lines`, a wait with a delay by `tasks::set_gap`, as the
-//! window writes them), each act is the window's: `tasks::set_status` for
+//! The tasks are written by `tasks::new_task` (`life/write.rs`: a repeat's
+//! end and its interval by `tasks::replace_lines`, a wait with a delay by
+//! `tasks::set_gap`, as the window writes them), each act is the window's: `tasks::set_status` for
 //! done, started, given up and reopened (the timer kept and ended by
 //! `timelog`, time noted by `timelog::record_in`), today's « Not today » by
 //! `Today` (its file loaded and saved, a new day starting clean). After each
@@ -39,14 +39,16 @@
 
 #[path = "life/scenario.rs"]
 mod scenario;
+#[path = "life/write.rs"]
+mod write;
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use scenario::{Act, Check, Delay, Expect, Scenario, Subject};
+use scenario::{Act, Check, Expect, Scenario, Subject};
 use sioul_core::config;
 use sioul_core::plan::{self, Column, Plan};
-use sioul_core::tasks::{self, Gap, Status, Task, TaskEdit};
+use sioul_core::tasks::{self, Status, Task};
 use sioul_core::today::Today;
 use sioul_core::wiring::objects::{self, Mark};
 use sioul_core::{links, projects, projectview, reminders, taskview, timelog};
@@ -167,57 +169,9 @@ fn try_play(s: &Scenario, folder: &Path) -> Result<Option<String>, String> {
 }
 
 impl Life<'_> {
-    /// The tasks as the scenario gives them, written at its start.
+    /// The tasks as the scenario gives them, written at its start (`write::texts`).
     fn set_up(&mut self, now: &Zoned) -> Result<(), String> {
-        for t in &self.s.tasks {
-            let edit = TaskEdit {
-                title: t.title.clone(),
-                start: t.start.clone(),
-                due: t.due.clone(),
-                estimate: t.minutes,
-                repeat: t.repeat.clone(),
-                categories: t.tags.clone(),
-                projects: if t.project.is_empty() { Vec::new() } else { vec![t.project.clone()] },
-                non_negotiable: t.not_negotiable,
-                parent: if t.parent.is_empty() { String::new() } else { uid(&t.parent) },
-                waits_for: t.waits.iter().filter(|w| w.delay == Delay::None).map(|w| uid(&w.name)).collect(),
-                ..TaskEdit::default()
-            };
-            let at = |line: usize, e: String| format!("the task of line {line}: {e}");
-            let mut text = tasks::new_task(&edit, &uid(&t.name), &self.zone, now).map_err(|e| at(t.line, e))?;
-            // Every so many, or until a day: the rule as another application writes it.
-            if t.every > 1 || t.until.is_some() {
-                let mut rule = format!("RRULE:FREQ={}", t.repeat.to_ascii_uppercase());
-                if t.every > 1 {
-                    rule.push_str(&format!(";INTERVAL={}", t.every));
-                }
-                if let Some(until) = t.until {
-                    rule.push_str(&format!(";UNTIL={}", until.strftime("%Y%m%d")));
-                }
-                text = tasks::replace_lines(&text, |l| l.starts_with("RRULE"), vec![rule], now).map_err(|e| at(t.line, e))?;
-            }
-            if let Some(done) = t.done {
-                let done = done.to_zoned(self.zone.clone()).map_err(|e| at(t.line, e.to_string()))?;
-                text = tasks::set_status(&text, Status::Completed, &self.zone, &done).map_err(|e| at(t.line, e))?;
-                text = tasks::completed_at(&text, &done).map_err(|e| at(t.line, e))?;
-            }
-            self.texts.insert(t.name.clone(), text);
-        }
-        // A wait with a delay is written in the task waited for (`tasks::set_gap`), as the window writes it.
-        for t in &self.s.tasks {
-            for wait in &t.waits {
-                let gap = match wait.delay {
-                    Delay::None => continue,
-                    Delay::Minutes(m) => Gap::minutes(m),
-                    Delay::Days(d) => Gap::minutes(d * 1440),
-                    Delay::Weeks(w) => Gap::minutes(w * 7 * 1440),
-                    Delay::Months(m) => Gap::months(m),
-                };
-                let first = self.texts.get(&wait.name).ok_or_else(|| format!("no task “{}”", wait.name))?;
-                let written = tasks::set_gap(first, &uid(&t.name), gap, now).map_err(|e| format!("the task of line {}: {e}", t.line))?;
-                self.texts.insert(wait.name.clone(), written);
-            }
-        }
+        self.texts = write::texts(self.s, &uid, &self.zone, now)?;
         Ok(())
     }
 
