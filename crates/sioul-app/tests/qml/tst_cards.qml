@@ -2824,11 +2824,19 @@ Item {
             mock.calls = []
             panel.change("estimate", 35)
             compare(mock.calls.filter(c => c.what === "saveTask")[0].edit.estimate, 35)
-            // Its category, one, typed or chosen; taken away.
-            panel.setCategory("Home")
+            // Its category, typed or chosen.
+            panel.setCategory("Home", 0)
             compare(mock.calls.filter(c => c.what === "saveTask").pop().edit.categories, ["Home"])
-            panel.setCategory("")
-            compare(mock.calls.filter(c => c.what === "saveTask").pop().edit.categories, [])
+            // Several (review 11): a pill each; the one tapped changes; « No category » takes them
+            // all away, said with Undo by the backend.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { categories: ["Home", "Garden"] }) })
+            wait(10)
+            compare([root.find(panel, "taskCategory").word, root.find(panel, "taskCategory:1").word].join(" "), "Home Garden")
+            panel.setCategory("Yard", 1)
+            compare(mock.calls.filter(c => c.what === "saveTask").pop().edit.categories, ["Home", "Yard"])
+            panel.setCategory("", 0)
+            const none = mock.calls.filter(c => c.what === "saveTask").pop()
+            compare([JSON.stringify(none.edit.categories), none.edit.categories_undo].join(" "), "[] true")
         }
 
         function test_the_cards_stay_within_their_budget() {

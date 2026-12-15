@@ -2303,6 +2303,10 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
     // Undo (the review of the light cards, 6).
     let notes_base: Option<String> = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("notes_base").and_then(serde_json::Value::as_str).map(str::to_string));
     let mut notes_over = false;
+    // Its categories all taken away from its card (« No category », `categories_undo`): said
+    // with Undo, which gives them back (`categories_back`; the review of the light cards, 11).
+    let categories_undo = serde_json::from_str::<serde_json::Value>(edit).ok().and_then(|v| v.get("categories_undo").and_then(serde_json::Value::as_bool)).unwrap_or(false);
+    let mut categories_taken: Option<(Vec<String>, String)> = None;
     serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| carded(shared, edit)).and_then(|edit| {
         // The notes as the file held them and as they were written, and its title, for that Undo.
         let mut notes_changed: Option<(String, String, String)> = None;
@@ -2348,6 +2352,9 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 return Err(tr().text(word, None));
             }
             let applied = tasks::apply(text, &edit, &zone, &sioul_core::zone::now())?;
+            if categories_undo && let Some(was) = &was && !was.categories.is_empty() && edit.categories.is_empty() {
+                categories_taken = Some((was.categories.clone(), edit.title.clone()));
+            }
             // The notes as the file now reads them, which Undo expects to find there.
             if notes_undo && let Some(was) = &was && was.notes != edit.notes {
                 let written = tasks::task_of_text(&applied, &zone).map_or_else(|| edit.notes.clone(), |t| t.notes);
@@ -2369,6 +2376,19 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 }
             });
         }
+        if let Some((before, title)) = categories_taken {
+            let back_uid = uid.to_string();
+            mail::offer_back_quietly(qt, shared, say("task-categories-taken", &[("what", title)]), move |qt, shared| {
+                let now = find(shared, &back_uid).ok().and_then(|known| from_its_file(&known));
+                match now.ok_or_else(|| tr().text("undo-too-late", None)).and_then(|now| categories_back(&now, &before)) {
+                    Ok(order) => {
+                        crate::taskwrites::save(qt, shared, &back_uid, &order);
+                        String::new()
+                    }
+                    Err(said) => said,
+                }
+            });
+        }
         write_gaps(qt, shared, uid, &edit);
         // Its blocks to come follow its title and, when it comes back, its turn (`blocks`).
         crate::blocks::follow(qt, shared, uid);
@@ -2376,6 +2396,21 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         busy_follows(shared, uid, written_busy);
         Ok(uid.to_string())
     })
+}
+
+/// The order that gives a task's categories back, the Undo of « No category »
+/// (`save_said`, `categories_undo`): its categories `before`, over the file as it
+/// is then; refused once it has some again (given since: another device, an
+/// agent), so that Undo never writes over them.
+pub(crate) fn categories_back(now: &Task, before: &[String]) -> Result<String, String> {
+    if !now.categories.is_empty() {
+        return Err(tr().text("undo-too-late", None));
+    }
+    let read = TaskEdit::of(now);
+    let back = TaskEdit { categories: before.to_vec(), ..read.clone() };
+    let mut order = serde_json::to_value(&back).map_err(|e| e.to_string())?;
+    order["read"] = serde_json::to_value(&read).map_err(|e| e.to_string())?;
+    Ok(order.to_string())
 }
 
 /// The order that gives a task's notes back: the Undo of notes written from
@@ -4906,5 +4941,24 @@ mod tests {
         let body = &main[at..at + main[at..].find("\n    }\n").unwrap()];
         let (leave, flush) = (body.find("cardHost.leaveTask()"), body.find("sioul.flush()"));
         assert!(leave.is_some() && flush.is_some() && leave < flush, "{body}");
+    }
+
+    /// « No category » on a task with several (review of the light cards, 11): all taken
+    /// away, said with Undo. Undo's order gives them back, its categories alone over the
+    /// file as it is then; once it has some again, it is too late and nothing is ordered.
+    #[test]
+    fn categories_taken_away_come_back_by_undo() {
+        let now = Task { uid: "shoes".into(), title: "Polish the shoes".into(), ..Task::default() };
+        let order: serde_json::Value = serde_json::from_str(&categories_back(&now, &["Home".to_string(), "Garden".to_string()]).unwrap()).unwrap();
+        let back: TaskEdit = serde_json::from_value(order.clone()).unwrap();
+        let read: TaskEdit = serde_json::from_value(order["read"].clone()).unwrap();
+        assert_eq!((back.categories.clone(), read.categories.clone()), (vec!["Home".to_string(), "Garden".to_string()], Vec::<String>::new()));
+        assert_eq!(TaskEdit::of(&now).changed_over(&read, &back), TaskEdit { categories: back.categories.clone(), ..TaskEdit::of(&now) }, "its categories alone");
+        let again = Task { categories: vec!["Yard".into()], ..now };
+        assert_eq!(categories_back(&again, &["Home".to_string()]), Err(tr().text("undo-too-late", None)));
+        let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
+        let at = source.find("pub(crate) fn save_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("\"categories_undo\"") && body.contains("categories_back(") && body.contains("\"task-categories-taken\""), "{body}");
     }
 }

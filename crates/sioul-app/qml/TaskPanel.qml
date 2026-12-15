@@ -594,11 +594,21 @@ Panel {
 
     // Its one category (TODO 15e): the first of those it has; another chosen takes its
     // place, the others it may have kept as they are; "" takes it away.
-    function setCategory(name) {
+    // Its categories (TODO 15e: one, typed or chosen): `name` takes the place of the one at
+    // `index` (after the others when it has none there); "" takes them all away, said with
+    // Undo (the review of the light cards, 11).
+    function setCategory(name, index) {
         const now = panel.edit ? (panel.edit.categories || []) : []
         const clean = name.trim().replace(/^#/, "")
-        const rest = now.slice(1).filter(c => c !== clean)
-        panel.change("categories", clean === "" ? rest : [clean].concat(rest))
+        if (clean === "") {
+            if (now.length > 0)
+                panel.change("categories", [], { categories_undo: true })
+            return
+        }
+        const at = index === undefined || index < 0 || index >= now.length ? now.length : index
+        const next = now.slice()
+        next.splice(at, at < now.length ? 1 : 0, clean)
+        panel.change("categories", next.filter((c, i) => next.indexOf(c) === i))
     }
 
     // What it waits for, in a task not read yet; with a gap in minutes, or in
@@ -675,7 +685,7 @@ Panel {
     }
 
     // Saves the card with one field changed; a task not made or not read yet keeps it in its card.
-    function change(field, value) {
+    function change(field, value, said) {
         if (!panel.detail || !panel.canEdit)
             return
         // A new task's own fields, never what its line says: words taken out of the line take
@@ -698,7 +708,8 @@ Panel {
         }
         // Written on its own line, off the window's thread: what fails is said under the title
         // (`save`), and the task read again once its line ends (`onBusyChanged`).
-        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit })))
+        // `said`: what the save asks besides (`categories_undo`: said with Undo).
+        panel.sioul.saveTaskApart(panel.uid, JSON.stringify(Object.assign({}, edit, { read: panel.readEdit || panel.detail.edit }, said || {})))
         error.text = ""
         // Kept as saved until it is read again: a second change at once (two
         // ratings given in a breath) goes on from this one, not from before it.
@@ -1359,19 +1370,25 @@ Panel {
                             width: 0
                             height: 0
                         }
-                        // Its one category (TODO 15e), typed or chosen as for contacts and mail; faint while none.
-                        Pill {
-                            id: categoryPill
+                        // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
+                        // a pill tapped changes that one; faint « Category » while it has none.
+                        Repeater {
+                            model: panel.edit && (panel.edit.categories || []).length > 0 ? panel.edit.categories : [""]
 
-                            objectName: "taskCategory"
-                            readonly property var said: panel.edit ? (panel.edit.categories || []) : []
+                            delegate: Pill {
+                                id: categoryPill
 
-                            enabled: panel.canEdit && panel.keeps("categories")
-                            word: categoryPill.said.length === 0 ? panel.sioul.text("task-pill-category-empty") : categoryPill.said[0] + (categoryPill.said.length > 1 ? " +" + (categoryPill.said.length - 1) : "")
-                            faint: categoryPill.said.length === 0
-                            Accessible.name: panel.sioul.textWith("task-pill-category", "name", categoryPill.word)
-                            chosen: categoryEditor.item !== null && categoryEditor.item.visible
-                            onClicked: categoryEditor.now().ask(categoryPill)
+                                required property var modelData
+                                required property int index
+
+                                objectName: categoryPill.index === 0 ? "taskCategory" : "taskCategory:" + categoryPill.index
+                                enabled: panel.canEdit && panel.keeps("categories")
+                                word: categoryPill.modelData === "" ? panel.sioul.text("task-pill-category-empty") : categoryPill.modelData
+                                faint: categoryPill.modelData === ""
+                                Accessible.name: panel.sioul.textWith("task-pill-category", "name", categoryPill.word)
+                                chosen: categoryEditor.item !== null && categoryEditor.item.visible && categoryEditor.item.at === categoryPill.index
+                                onClicked: categoryEditor.now().ask(categoryPill, categoryPill.index)
+                            }
                         }
                     }
                     Flow {
@@ -3082,7 +3099,11 @@ Panel {
                 // The categories in use that hold what is typed.
                 readonly property var found: panel.categories.filter(c => categoryField.text.trim() === "" || c.toLowerCase().indexOf(categoryField.text.trim().toLowerCase()) >= 0).slice(0, 8)
 
-                function ask(pill) {
+                // The pill it was opened from: the category it changes.
+                property int at: 0
+
+                function ask(pill, index) {
+                    categoryForm.at = index || 0
                     categoryForm.parent = pill
                     categoryForm.y = pill.height
                     categoryField.text = ""
@@ -3091,7 +3112,7 @@ Panel {
                 }
 
                 function choose(name) {
-                    panel.setCategory(name)
+                    panel.setCategory(name, categoryForm.at)
                     categoryForm.close()
                 }
 

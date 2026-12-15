@@ -14144,6 +14144,7 @@ task-links-more = { $n ->
     }
 notes-saved = Notes saved: { $what }.
 notes-saved-over = Notes saved: { $what }. Another version was there; Undo brings it back.
+task-categories-taken = Categories taken off: { $what }.
 card-notes-read = Back to reading
 card-notes-edit = Edit the notes
 project-cannot-delete = A project is closed or archived from its menu (⋯), never deleted.
