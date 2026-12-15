@@ -1468,38 +1468,12 @@ mod tests {
     /// You, saved from your page's form: your names, phones, e-mail
     /// addresses and places, nothing required, the country read to its
     /// code, a place keeping its id when changed, a list the form did not
-    /// give left as it is.
-    /// Your signature from your page's form (format 4): a drawing's picture
-    /// kept with Save and shown again on your page; Save without it leaves
-    /// it as it is; taken out with ""; a picture that does not read leaves
-    /// the kept one.
-    #[test]
-    fn your_signature_is_kept_from_your_page_s_form() {
-        let _own = OwnSetup::new("persons-signature");
-        struct Me(Person);
-        impl Drop for Me {
-            fn drop(&mut self) {
-                let was = self.0.clone();
-                let _ = persons::change(&Persons::default_path(), |s| s.me = was);
-            }
-        }
-        let _me = Me(Persons::load(&Persons::default_path()).me);
-        let mut ink = sioul_core::signature::Rgba::blank(60, 20);
-        for x in 5..55 {
-            ink.set(x, 10, [0, 0, 80, 255]);
-        }
-        let drawn = sioul_core::signature::Signature::from_rgba(ink).unwrap();
-        let shown = || serde_json::from_str::<serde_json::Value>(&page(ME)).unwrap()["details"]["signature"].as_str().unwrap_or_default().to_string();
-        assert_eq!(save(ME, &serde_json::json!({ "full_name": "Alix Exemplaire", "signature": drawn.data_url() }).to_string()), serde_json::json!({ "id": ME }).to_string());
-        assert_eq!(shown(), drawn.data_url());
-        save(ME, &serde_json::json!({ "full_name": "Alix Exemplaire" }).to_string());
-        assert_eq!(shown(), drawn.data_url(), "left as it was");
-        save(ME, &serde_json::json!({ "full_name": "Alix Exemplaire", "signature": "data:image/png;base64,AAAA" }).to_string());
-        assert_eq!(shown(), drawn.data_url(), "a picture that does not read changes nothing");
-        save(ME, &serde_json::json!({ "full_name": "Alix Exemplaire", "signature": "" }).to_string());
-        assert_eq!(shown(), "", "taken out");
-    }
-
+    /// give left as it is. Then your signature (format 4): a drawing's
+    /// picture kept with Save and shown again on your page; Save without it
+    /// leaves it as it is; a picture that does not read leaves the kept one;
+    /// taken out with "". In this one test, the one that changes you: two
+    /// tests changing you at once would each find the other's you (merged
+    /// on 15 December 2026, when the window's unit tests came to CI).
     #[test]
     fn you_are_saved_from_your_page_s_form() {
         let _own = OwnSetup::new("persons-you");
@@ -1534,6 +1508,21 @@ mod tests {
         // (Its country taken out again at once: your home's country is the region other tests read numbers in.)
         assert_eq!(again.phones.len(), 1, "a list the form did not give stays");
         assert!(own_names(&load_config()).contains(&"Alix Exemplaire".to_string()), "your names name you");
+        // Your signature, from the same form.
+        let mut ink = sioul_core::signature::Rgba::blank(60, 20);
+        for x in 5..55 {
+            ink.set(x, 10, [0, 0, 80, 255]);
+        }
+        let drawn = sioul_core::signature::Signature::from_rgba(ink).unwrap();
+        let shown = || page_of(ME)["details"]["signature"].as_str().unwrap_or_default().to_string();
+        assert_eq!(saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire", "signature": drawn.data_url() })), serde_json::json!({ "id": ME }));
+        assert_eq!(shown(), drawn.data_url());
+        saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire" }));
+        assert_eq!(shown(), drawn.data_url(), "left as it was");
+        saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire", "signature": "data:image/png;base64,AAAA" }));
+        assert_eq!(shown(), drawn.data_url(), "a picture that does not read changes nothing");
+        saved(ME, serde_json::json!({ "full_name": "Alix Exemplaire", "signature": "" }));
+        assert_eq!(shown(), "", "taken out");
     }
 
     /// "Remove…" of a child with a paper, a budget and a link: given to

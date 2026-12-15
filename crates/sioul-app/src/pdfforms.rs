@@ -331,11 +331,14 @@ pub(crate) fn signature_from_file(url: &str) -> Value {
 mod tests {
     use super::*;
 
-    /// A test's own folder, its forms written there; the shared persons' store
-    /// put back as it was when it ends.
+    /// A test's own folder, its forms written there, and the persons it made
+    /// taken out of the shared store when it ends. Never the whole store
+    /// written back as it was: the window's unit tests run side by side
+    /// (CI runs them since 14 December 2026), and that would undo what a
+    /// test beside it wrote (your page's own, in persons.rs).
     struct Own {
         root: PathBuf,
-        persons: Option<Vec<u8>>,
+        made: Vec<String>,
     }
 
     impl Own {
@@ -344,20 +347,18 @@ mod tests {
             let root = sioul_core::config::data_dir().join(format!("pdfforms-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).unwrap();
-            Own { root, persons: std::fs::read(Persons::default_path()).ok() }
+            Own { root, made: Vec::new() }
         }
     }
 
     impl Drop for Own {
         fn drop(&mut self) {
-            match &self.persons {
-                Some(bytes) => {
-                    let _ = std::fs::write(Persons::default_path(), bytes);
+            let made = self.made.clone();
+            let _ = sioul_core::persons::change(&Persons::default_path(), |store| {
+                for id in &made {
+                    store.remove(id);
                 }
-                None => {
-                    let _ = std::fs::remove_file(Persons::default_path());
-                }
-            }
+            });
             let _ = std::fs::remove_dir_all(&self.root);
         }
     }
@@ -403,11 +404,15 @@ mod tests {
         assert_eq!((said["fillable"].as_bool(), said["xfa"].as_str()), (Some(false), Some(tr().text("pdf-form-xfa-only", None).as_str())));
     }
 
-    /// A signature drawn, kept with your details, placed in the form's
+    /// A signature drawn, kept with a person's details, placed in the form's
     /// signature field; none kept said in words; a blank drawing said too.
+    /// A person of the household of the test's own signs, never you: your
+    /// record is persons.rs's test's, which changes it beside this one.
     #[test]
     fn a_drawn_signature_is_kept_and_placed() {
-        let own = Own::new("sign");
+        let mut own = Own::new("sign");
+        let signer = format!("p-pdfforms-sign-{}", std::process::id());
+        own.made.push(signer.clone());
         let mut ink = Rgba::blank(90, 30);
         for x in 5..85 {
             ink.set(x, 15, [0, 0, 0, 255]);
@@ -420,23 +425,22 @@ mod tests {
         assert_eq!(said_signature(Signature::from_data_url(&blank))["error"], tr().text("signature-no-ink", None));
         let file = own.root.join("Signable.pdf");
         std::fs::write(&file, pdfform::sample::form()).unwrap();
-        let at = json!({ "person": "me", "field": "signature" }).to_string();
+        let at = json!({ "person": signer, "field": "signature" }).to_string();
         // None kept yet.
-        let _ = sioul_core::persons::change(&Persons::default_path(), |s| {
-            let mut me = s.me();
-            me.signature = String::new();
-            s.put(me)
-        });
+        let name = format!("Zz Signer {}", std::process::id());
+        sioul_core::persons::change(&Persons::default_path(), |s| s.put(sioul_core::persons::Person { id: signer.clone(), name: name.clone(), relation: "kin".into(), ..Default::default() })).unwrap();
         let none: Value = serde_json::from_str(&fill_json(&file.display().to_string(), "{}", &at, false, "")).unwrap();
         assert_eq!(none["error"], tr().text("pdf-form-no-signature", None));
+        assert!(!signers().iter().any(|s| s["id"] == json!(signer)), "no signature, not offered");
         // Kept as the person's form keeps it, then placed.
-        let _ = sioul_core::persons::change(&Persons::default_path(), |s| {
-            let mut me = s.me();
-            me.signature = Signature::from_data_url(&data_url).unwrap().to_base64();
-            s.put(me)
-        });
-        assert_eq!(signature_of("me"), data_url);
-        assert_eq!(signers().first().map(|s| s["id"].clone()), Some(json!(ME)));
+        sioul_core::persons::change(&Persons::default_path(), |s| {
+            if let Some(p) = s.get_mut(&signer) {
+                p.signature = Signature::from_data_url(&data_url).unwrap().to_base64();
+            }
+        })
+        .unwrap();
+        assert_eq!(signature_of(&signer), data_url);
+        assert!(signers().iter().any(|s| s["id"] == json!(signer) && s["name"] == json!(name)), "offered by their name");
         let signed: Value = serde_json::from_str(&fill_json(&file.display().to_string(), "{}", &at, false, "")).unwrap();
         let copy = signed["copy"].as_str().unwrap_or_else(|| panic!("{signed}"));
         let doc = std::fs::read(copy).unwrap();
