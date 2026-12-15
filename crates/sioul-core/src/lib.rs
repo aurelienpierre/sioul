@@ -278,6 +278,8 @@ pub mod titles;
 pub mod told;
 // Every thread named, so that the system's list of threads and the store's counts say whose each is.
 pub mod thread_names;
+// What a thread that may take long is doing, said in the log once a step lasts (a phone's alarm thread, 15 December 2026).
+pub mod stages;
 pub mod duplicates;
 pub mod einvoice;
 pub mod everywhere;
