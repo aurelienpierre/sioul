@@ -236,7 +236,7 @@ pub fn line(title: &str, held: &Held, now: i64, tr: &crate::i18n::Translator) ->
 /// its length nor its weight is never proposed. The shortest first.
 pub fn meanwhile<'a>(ready: impl IntoIterator<Item = &'a Task>, left: u32) -> Vec<&'a Task> {
     let light = |t: &Task| t.demands.cognitive.map_or(t.energy.eq_ignore_ascii_case("light"), |c| c <= 3);
-    let mut out: Vec<&Task> = ready.into_iter().filter(|t| t.status.is_open() && t.estimate > 0 && t.estimate <= left && light(t)).collect();
+    let mut out: Vec<&Task> = ready.into_iter().filter(|t| t.status.is_open() && t.estimate > 0 && t.estimate <= left && light(*t)).collect();
     out.sort_by(|a, b| a.estimate.cmp(&b.estimate).then_with(|| a.title.cmp(&b.title)));
     out.truncate(3);
     out
