@@ -1229,7 +1229,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let plan = work::plan_shown().filter(|p| p.made_on == today);
     let mut health_read = None;
     if mode == Mode::Comes {
-        // What comes is for events (her word of 15 December 2026): the plan's steps are the
+        // What comes is for events (the person's word of 15 December 2026): the plan's steps are the
         // Tasks page's and the Day's, never listed here (`timeline::of_a_task`).
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
         let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
@@ -1251,7 +1251,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && t.status.is_open());
         items = timeline::merge(items, stamp, &open);
         // What comes and the Month are for events, never tasks, whoever they are assigned to
-        // (her word of 15 December 2026): a task's date asked, its time block, a step and a task
+        // (the person's word of 15 December 2026): a task's date asked, its time block, a step and a task
         // done stay in Tasks and in the Day and the Week; what prepares an event is said under it.
         items.retain(|item| !timeline::of_a_task(item));
     }
@@ -2111,7 +2111,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
-    /// What comes and the Month are for events (her word of 15 December 2026): an
+    /// What comes and the Month are for events (the person's word of 15 December 2026): an
     /// appointment is there; a task's date asked is not, whoever the task is
     /// assigned to (one of the person's, one given to someone else); a task with
     /// a date asked stays in Tasks.
@@ -2887,7 +2887,7 @@ pub(crate) mod tests {
     /// A full view hides nothing (the settings rework, 18 November 2026): the
     /// Day draws today's step of a task the hours hide now, as itself, never
     /// named "Work"; What comes, the calm tab, leaves it out, and its block too
-    /// (her word of 15 December 2026: What comes is for events). Both list the agenda filter (by hand in the Day,
+    /// (the person's word of 15 December 2026: What comes is for events). Both list the agenda filter (by hand in the Day,
     /// `FilterNow::shown_as` full; by the hours in What comes, which no hours
     /// set admit whole: `agendas::hidden_by_hand`'s own tests tell them apart).
     #[test]
