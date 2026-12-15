@@ -7,8 +7,13 @@
 //! belongs to it by its routes or by a link; the rest by its project (REFID) or
 //! a link.
 
-use crate::projects::Project;
+#[allow(unused_imports)]
+use crate::files::Probe as _;
 use crate::i18n::Translator;
+use crate::notes;
+use crate::plan::Plan;
+use crate::projects::Project;
+use crate::tasks::Task;
 use crate::invoice::Invoice;
 use crate::links::{self, Kind, Loaded};
 use crate::mailindex::{MailIndex, Threads};
@@ -76,6 +81,16 @@ pub struct ProjectView {
     pub area: String,
     /// Open to AI agents (`Project::ai`).
     pub ai: bool,
+    /// Said by hand, as written (its form and agents change them): what
+    /// should be true when it is done, what it waits for, the day to look
+    /// again, its main note or file (`Project::outcome`, `waiting_for`,
+    /// `look_again`, `record`); "" unsaid.
+    pub outcome: String,
+    pub waiting_for: String,
+    pub look_again: String,
+    pub record: String,
+    /// Its other files, as its record names them (`Project::files`).
+    pub files: Vec<String>,
     pub open_tasks: usize,
     pub done_tasks: usize,
     /// All the time noted, and what is left to bill.
@@ -84,6 +99,66 @@ pub struct ProjectView {
     pub unbilled_amount: String,
     pub moments: Vec<Moment>,
     pub invoices: Vec<InvoiceRow>,
+    /// Where things stand, at the top of its page (`standing`).
+    pub standing: Standing,
+}
+
+/// A thing "Where things stand" names: what it is, what it says, what opens it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Named {
+    pub title: String,
+    /// "Waits for “Send the form”.", "Date asked", "Not found on this device."…
+    pub detail: String,
+    /// Its day in words, for a date ("Tuesday 20 January"); "" for none.
+    pub date: String,
+    /// When, Unix seconds, for a date; 0 for none.
+    pub when: i64,
+    /// What it is, for the window's `openThing`: "task", "event", "note";
+    /// "file" or "folder" (opened by the system, by `key`); "missing" for a
+    /// file not found on this device; "" for words said by hand.
+    pub kind: String,
+    /// Its address, "" for none.
+    pub uri: String,
+    /// Its file, its whole path.
+    pub key: String,
+    /// The address of what its `detail` names (the task a step waits for),
+    /// "" for none: an agent that may not see it is not told its name.
+    pub about: String,
+}
+
+/// Where a project stands, made each time from what is there (B48,
+/// 3 December 2026: "help resume a matter"): nothing in it is kept apart,
+/// nothing to keep up to date but the few words said by hand (`outcome`,
+/// `waiting_for`, `look_again`, `record`). No percentage, no score.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Standing {
+    /// What should be true when it is done, as its record says; "" unsaid.
+    pub outcome: String,
+    /// The one next step: the first of its tasks the plan offers now
+    /// (`Plan::ready`, in its order); none when none is free to start.
+    pub next: Option<Named>,
+    /// One thing it waits for: the first of its tasks, in the plan's order,
+    /// that waits on another task (not merely on the next step), a day, its
+    /// appointment's date, or a task that waits for it; else what was said
+    /// by hand (`waiting_for`, `look_again`).
+    pub blocker: Option<Named>,
+    /// It waits: said so (`State::Waiting`), or it has open tasks and none
+    /// is free to start, one at least waiting (`waits_now`).
+    pub waiting: bool,
+    /// What it waits for, said by hand; "" unsaid.
+    pub waiting_for: String,
+    /// The day to look at it again, "2026-12-20"; "" for none.
+    pub look_again: String,
+    /// The day to look again has come: today, or before.
+    pub look_now: bool,
+    /// The next date set from outside: the nearest date asked of one of its
+    /// open tasks (today included), or the nearest of its events to come.
+    pub next_date: Option<Named>,
+    /// Its main note or file (`Project::record`), found or not.
+    pub record: Option<Named>,
+    /// Its other notes and files: those its record names (`files`), then the
+    /// notes tied to it, its main one left out.
+    pub others: Vec<Named>,
 }
 
 /// Every project, for the list: current ones first (open and waiting), then
@@ -110,10 +185,17 @@ pub struct ProjectRow {
     pub area: String,
     /// Open to AI agents (`Project::ai`).
     pub ai: bool,
+    /// It waits: said so, or its open tasks all wait (`waits_now`).
+    pub waiting: bool,
+    /// The day to look at it again has come (`Project::look_again`).
+    pub look_now: bool,
 }
 
-/// Every project, for the list, each with what its record says it is for (`Project::area_of`).
-pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project]) -> Vec<ProjectRow> {
+/// Every project, for the list, each with what its record says it is for
+/// (`Project::area_of`), and whether it waits as `plan` says its tasks wait
+/// (none: as its state says).
+pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project], plan: Option<&Plan>) -> Vec<ProjectRow> {
+    let today = crate::zone::now().date();
     let mut out: Vec<ProjectRow> = projects
         .iter()
         .map(|c| {
@@ -129,6 +211,8 @@ pub fn rows(loaded: &Loaded, entries: &[Entry], projects: &[Project]) -> Vec<Pro
                 unbilled: if unbilled > 0 { duration(unbilled) } else { String::new() },
                 area: c.area_of().map(crate::areas::Area::id).unwrap_or_default(),
                 ai: c.ai,
+                waiting: waits_now(c, loaded.tasks.iter().filter(|t| t.status.is_open() && t.projects.iter().any(|x| x == &c.id)), plan),
+                look_now: c.is_current() && c.look_again_on().is_some_and(|day| day <= today),
             }
         })
         .collect();
@@ -205,7 +289,7 @@ fn tied_by_hand(loaded: &Loaded, world: &links::World<'_>, project: &str) -> std
 /// One project's page, `now` in Unix seconds. Its mail is what `gate`, the
 /// Porch's checks, lets a project take.
 #[allow(clippy::too_many_arguments)]
-pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[Invoice], default_rate: f64, now: i64, tr: &Translator, gate: &Gate) -> ProjectView {
+pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[Invoice], default_rate: f64, now: i64, tr: &Translator, gate: &Gate, plan: Option<&Plan>) -> ProjectView {
     let zone = crate::zone::current();
     let words = |when: i64| Timestamp::from_second(when).map(|t| tr.day(t.to_zoned(zone.clone()).date())).unwrap_or_default();
     let mut moments: Vec<Moment> = Vec::new();
@@ -262,7 +346,7 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
     }
     // Notes: those of the project's record, or tied to it.
     if let Some(vault) = loaded.vault.as_ref() {
-        for note in vault.notes.iter().filter(|n| project.files.iter().any(|f| f == &n.path) || in_project(&n.uri())) {
+        for note in vault.notes.iter().filter(|n| project.files.iter().chain(project.record.iter()).any(|f| f == &n.path) || in_project(&n.uri())) {
             push(note.modified, "note", note.title.clone(), tr.text("project-note-changed", None), note.uri(), vault.root.join(&note.path).display().to_string());
         }
     }
@@ -291,6 +375,8 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         };
         push(at, "invoice", tr.text(words, Some(&args)), tr.money_in(invoice.total(), &invoice.currency), String::new(), invoice.number.clone());
     }
+    // Where things stand: from its tasks, events, record and the plan.
+    let standing = standing(loaded, project, &tied, plan, now, tr);
     // What is coming, the nearest first; then what happened, the newest first.
     moments.sort_by_key(|m| if m.coming { (0, m.when) } else { (1, -m.when) });
     moments.truncate(300);
@@ -308,6 +394,11 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         budget: project.budget.clone().unwrap_or_default(),
         area: crate::projects::area_words(project.area.as_deref()),
         ai: project.ai,
+        outcome: project.outcome.clone().unwrap_or_default(),
+        waiting_for: project.waiting_for.clone().unwrap_or_default(),
+        look_again: project.look_again.clone().unwrap_or_default(),
+        record: project.record.clone().unwrap_or_default(),
+        files: project.files.clone(),
         open_tasks: open,
         done_tasks: done,
         time: if all > 0 { duration(all) } else { String::new() },
@@ -343,6 +434,165 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
                 InvoiceRow { number: i.number.clone(), date: i.date.clone(), total: tr.money_in(i.total(), &i.currency), paid, kind: i.kind.id().into(), status: status.id().into(), note, pay_back }
             })
             .collect(),
+        standing,
+    }
+}
+
+/// It waits: said so (`State::Waiting`), or, open, it has open tasks
+/// (`open`) and none of them is free to start in `plan` while one at least
+/// waits (on another task, a day, its appointment). A task kept for later
+/// ("someday"), which waits for nothing, makes it wait for nothing either.
+pub fn waits_now<'t>(project: &Project, open: impl Iterator<Item = &'t Task>, plan: Option<&Plan>) -> bool {
+    if project.state() == crate::projects::State::Waiting {
+        return true;
+    }
+    let (Some(plan), true) = (plan, project.state() == crate::projects::State::Open) else { return false };
+    let mut waits = false;
+    for task in open {
+        if plan.ready.iter().any(|uid| uid == &task.uid) {
+            return false;
+        }
+        waits |= plan.items.get(&task.uid).is_some_and(|item| item.column == crate::plan::Column::Waiting || item.in_loop);
+    }
+    waits
+}
+
+/// Where a project stands (`Standing`): its tasks (by their project or a
+/// tie, `tied`) as `plan` orders them, its events, its record.
+pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], plan: Option<&Plan>, now: i64, tr: &Translator) -> Standing {
+    let zone = crate::zone::current();
+    let today = Timestamp::from_second(now).map_or_else(|_| crate::zone::now().date(), |t| t.to_zoned(zone.clone()).date());
+    let in_project = |uri: &str| tied.iter().any(|r| r.uri == uri);
+    let mine: Vec<&Task> = loaded.tasks.iter().filter(|t| t.status.is_open() && (t.projects.iter().any(|c| c == &project.id) || in_project(&links::task_uri(&t.uid)))).collect();
+    let task_named = |task: &Task, detail: String| Named { title: task.title.clone(), detail, kind: "task".into(), uri: links::task_uri(&task.uid), key: task.key.clone(), ..Named::default() };
+    let find = |uid: &str| mine.iter().copied().find(|t| t.uid == uid);
+    // The one next step: the first of its tasks the plan offers now.
+    let next_task = plan.and_then(|plan| plan.ready.iter().find_map(|uid| find(uid.as_str())));
+    let next = next_task.map(|task| task_named(task, String::new()));
+    // One thing it waits for: the first of its tasks, in the plan's order, that waits on
+    // something else than the next step.
+    let title_of = |uid: &str| loaded.tasks.iter().find(|t| t.uid == uid).map(|t| t.title.clone()).unwrap_or_default();
+    let blocker = plan.and_then(|plan| {
+        plan.order.iter().find_map(|uid| {
+            let task = find(uid.as_str())?;
+            let item = plan.items.get(uid)?;
+            if item.optional {
+                return None;
+            }
+            let mut args = crate::i18n::args();
+            let mut about = String::new();
+            let detail = if item.in_loop {
+                tr.text("project-blocker-loop", None)
+            } else if let Some(other) = item.waits_for.iter().find(|w| next_task.is_none_or(|n| &n.uid != *w)) {
+                args.set("task", title_of(other.as_str()));
+                about = links::task_uri(other);
+                tr.text("project-blocker-task", Some(&args))
+            } else if !item.waits_for.is_empty() {
+                // It waits for the next step alone: the next step says it.
+                return None;
+            } else if item.parked {
+                tr.text("project-blocker-appointment", None)
+            } else if let Some(day) = item.not_before.filter(|d| *d > today) {
+                args.set("day", tr.day(day));
+                tr.text("project-blocker-until", Some(&args))
+            } else {
+                return None;
+            };
+            Some(Named { about, ..task_named(task, detail) })
+        })
+    });
+    // Said by hand: what it waits for, and the day to look at it again.
+    let look_again_on = project.look_again_on();
+    let look_now = look_again_on.is_some_and(|day| day <= today);
+    let look_words = look_again_on.map(|day| {
+        if look_now {
+            tr.text("project-look-now", None)
+        } else {
+            let mut args = crate::i18n::args();
+            args.set("day", tr.day(day));
+            tr.text("project-look-again", Some(&args))
+        }
+    });
+    let waiting_for = project.waiting_for.clone().unwrap_or_default();
+    let said = (!waiting_for.is_empty() || look_words.is_some()).then(|| Named {
+        title: if waiting_for.is_empty() { tr.text("project-waiting-said", None) } else { waiting_for.clone() },
+        detail: look_words.clone().unwrap_or_default(),
+        date: look_again_on.map(|day| tr.day(day)).unwrap_or_default(),
+        ..Named::default()
+    });
+    // The next date set from outside: a date asked of one of its open tasks, today on; one of its events to come.
+    let mut dates: Vec<Named> = Vec::new();
+    for task in mine.iter().copied() {
+        if let Some(due) = task.due_date().filter(|d| *d >= today) {
+            let when = due.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+            dates.push(Named { date: tr.day(due), when, ..task_named(task, tr.text("project-asked", None)) });
+        }
+    }
+    for event in loaded.events.iter().filter(|e| !e.cancelled && e.start > now && (e.projects.iter().any(|c| c == &project.id) || in_project(&links::event_uri(&e.uid)))) {
+        let day = Timestamp::from_second(event.start).map(|t| tr.day(t.to_zoned(zone.clone()).date())).unwrap_or_default();
+        dates.push(Named { title: event.summary.clone(), date: day, when: event.start, kind: "event".into(), uri: links::event_uri(&event.uid), key: event.key.clone(), ..Named::default() });
+    }
+    let next_date = dates.into_iter().min_by_key(|d| d.when);
+    // Its record, then its other files and the notes tied to it.
+    let vault = loaded.vault.as_ref();
+    let record = project.record.as_deref().map(|path| file_named(vault, path, tr));
+    let mut others: Vec<Named> = project.files.iter().map(|path| file_named(vault, path, tr)).collect();
+    if let Some(vault) = vault {
+        others.extend(tied.iter().filter(|r| r.kind == Kind::Note).filter_map(|r| notes::path_of(&r.uri)).map(|path| file_named(Some(vault), &path, tr)));
+    }
+    let mut seen: Vec<String> = record.iter().map(|r| r.key.clone()).collect();
+    others.retain(|o| {
+        let fresh = !seen.contains(&o.key);
+        seen.push(o.key.clone());
+        fresh
+    });
+    others.truncate(30);
+    Standing {
+        outcome: project.outcome.clone().unwrap_or_default(),
+        next,
+        blocker: blocker.or(said),
+        waiting: waits_now(project, mine.iter().copied(), plan),
+        waiting_for,
+        look_again: look_again_on.map(|day| day.to_string()).unwrap_or_default(),
+        look_now,
+        next_date,
+        record,
+        others,
+    }
+}
+
+/// A file a project names (its record, its files): a note of the notes
+/// folder, opened as a note; another file or a folder there or on this
+/// device, opened by the system; one not found here, said so.
+fn file_named(vault: Option<&notes::Vault>, path: &str, tr: &Translator) -> Named {
+    let path = path.trim();
+    let given = std::path::Path::new(path);
+    // Its place in the notes folder, when it is in it: as written, or a whole path under its root.
+    let inside: Option<String> = match vault {
+        Some(vault) if crate::projects::names_its_own_place(path) => given.strip_prefix(&vault.root).ok().map(|rest| rest.to_string_lossy().replace('\\', "/")),
+        Some(_) => Some(path.trim_start_matches("./").to_string()),
+        None => None,
+    };
+    let whole = match (vault, &inside) {
+        (Some(vault), Some(rest)) => vault.root.join(rest.trim_end_matches('/')),
+        _ => given.to_path_buf(),
+    };
+    let name = path.trim_end_matches('/').rsplit(['/', '\\']).next().unwrap_or(path).to_string();
+    if let (Some(vault), Some(rest)) = (vault, &inside)
+        && let Some(note) = vault.notes.iter().find(|n| n.path == rest.trim_end_matches('/'))
+    {
+        return Named { title: note.title.clone(), kind: "note".into(), uri: note.uri(), key: whole.display().to_string(), ..Named::default() };
+    }
+    let key = whole.display().to_string();
+    if !crate::projects::names_its_own_place(path) && vault.is_none() {
+        return Named { title: name, detail: tr.text("project-record-missing", None), kind: "missing".into(), key: path.to_string(), ..Named::default() };
+    }
+    if whole.present_dir() {
+        Named { title: name, kind: "folder".into(), key, ..Named::default() }
+    } else if whole.present() {
+        Named { title: name, kind: "file".into(), key, ..Named::default() }
+    } else {
+        Named { title: name, detail: tr.text("project-record-missing", None), kind: "missing".into(), key, ..Named::default() }
     }
 }
 
@@ -430,15 +680,86 @@ mod tests {
             invoice: String::new(),
         }];
         let tr = Translator::new("en");
-        let page = view(&loaded, &lumen, &entries, &[], 40.0, now, &tr, &gate);
+        let page = view(&loaded, &lumen, &entries, &[], 40.0, now, &tr, &gate, None);
         let line: Vec<(&str, &str, bool)> = page.moments.iter().map(|m| (m.kind.as_str(), m.title.as_str(), m.coming)).collect();
         assert_eq!(line, vec![("task", "Deliver the site", true), ("task", "Mock-ups", false), ("time", "2 h 30 noted", false), ("mail", "Re: Quote", false), ("mail", "Quote", false)]);
         assert_eq!(page.moments.last().map(|m| m.detail.as_str()), Some("From Jane"));
         assert_eq!((page.open_tasks, page.done_tasks, page.unbilled.as_str()), (1, 1, "2 h 30"));
         assert_eq!(page.unbilled_amount, tr.money(crate::money::Money(15000)));
-        let listed = rows(&loaded, &entries, &[Project { id: "housing".into(), title: "Housing".into(), ..Project::default() }, lumen]);
+        let listed = rows(&loaded, &entries, &[Project { id: "housing".into(), title: "Housing".into(), ..Project::default() }, lumen], None);
         assert_eq!(listed[0].id, "lumen", "projects first");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Where things stand (B48, 3 December 2026): what should be true when
+    /// it is done, the one next step as the plan offers it, one thing it
+    /// waits for (never merely the next step), the next date set from
+    /// outside, its record first and its other files after, each found or
+    /// said missing; what is said by hand comes when its tasks say nothing;
+    /// it waits when said so, or when its open tasks all wait.
+    #[test]
+    fn where_things_stand_is_made_from_what_is_there() {
+        use crate::plan::{Settings, plan};
+        use crate::tasks::Relation;
+        use std::collections::BTreeSet;
+        let now = 1_791_000_000;
+        let zone = crate::zone::current();
+        let today = Timestamp::from_second(now).unwrap().to_zoned(zone.clone()).date();
+        let waits = |mut t: Task, on: &str| {
+            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0 });
+            t
+        };
+        let task = |uid: &str, title: &str, project: &str| Task { uid: uid.into(), title: title.into(), estimate: 20, projects: vec![project.into()], ..Task::default() };
+        let send = task("send", "Send the form", "lease");
+        let answer = waits(task("answer", "Read the answer", "lease"), "send");
+        let sign = Task { due: "2030-01-15".into(), ..waits(task("sign", "Sign the lease", "lease"), "letter") };
+        let letter = task("letter", "Get the bank's letter", "bank");
+        let visit = Task { start: "2030-01-01".into(), ..task("visit", "Visit the flat", "visit") };
+        let tasks = vec![send, answer, sign, letter, visit];
+        let made = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let event = crate::agenda::EventRef { uid: "keys".into(), summary: "Hand over the keys".into(), start: now + 2 * 86_400, end: now + 2 * 86_400 + 3600, projects: vec!["lease".into()], key: "/calendars/keys.ics".into(), ..crate::agenda::EventRef::default() };
+        let root = std::env::temp_dir().join(format!("sioul-standing-{}", std::process::id()));
+        let lease_note = crate::notes::Note { path: "Housing/lease.md".into(), title: "The lease".into(), ..crate::notes::Note::default() };
+        let vault = crate::notes::Vault { root: root.clone(), notes: vec![lease_note], ..crate::notes::Vault::default() };
+        let loaded = Loaded { tasks: tasks.clone(), events: vec![event], vault: Some(vault), ..Loaded::default() };
+        let tr = Translator::new("en");
+        let lease = Project {
+            id: "lease".into(),
+            title: "Flat".into(),
+            outcome: Some("The new lease is signed.".into()),
+            record: Some("Housing/lease.md".into()),
+            files: vec!["Housing/inventory.pdf".into(), "Housing/lease.md".into()],
+            ..Project::default()
+        };
+        let stands = standing(&loaded, &lease, &[], Some(&made), now, &tr);
+        assert_eq!(stands.outcome, "The new lease is signed.");
+        assert_eq!(stands.next.as_ref().map(|n| (n.title.as_str(), n.uri.as_str())), Some(("Send the form", "sioul:task/send")));
+        // "Read the answer" waits for the next step alone: not a blocker; "Sign the lease" waits for another project's task.
+        assert_eq!(stands.blocker.as_ref().map(|b| (b.title.as_str(), b.detail.as_str(), b.about.as_str())), Some(("Sign the lease", "Waits for “Get the bank's letter”.", "sioul:task/letter")));
+        assert!(!stands.waiting, "a step is free to start");
+        assert_eq!(stands.next_date.as_ref().map(|d| (d.title.as_str(), d.kind.as_str())), Some(("Hand over the keys", "event")), "the nearest: the event before the date asked");
+        assert_eq!(stands.record.as_ref().map(|r| (r.title.as_str(), r.kind.as_str(), r.uri.as_str())), Some(("The lease", "note", "sioul:note/Housing/lease.md")));
+        let others: Vec<(&str, &str, &str)> = stands.others.iter().map(|o| (o.title.as_str(), o.kind.as_str(), o.detail.as_str())).collect();
+        assert_eq!(others, vec![("inventory.pdf", "missing", "Not found on this device.")], "its record is not said twice");
+        // Without the event, the date asked is the next date.
+        let alone = Loaded { tasks: tasks.clone(), ..Loaded::default() };
+        assert_eq!(standing(&alone, &lease, &[], Some(&made), now, &tr).next_date.map(|d| (d.title, d.detail)), Some(("Sign the lease".to_string(), "Date asked".to_string())));
+        // Its only task waits for a day: it waits, and says until when.
+        let flat = Project { id: "visit".into(), title: "Visit".into(), ..Project::default() };
+        let stands = standing(&loaded, &flat, &[], Some(&made), now, &tr);
+        assert!(stands.waiting && stands.next.is_none());
+        assert!(stands.blocker.as_ref().is_some_and(|b| b.title == "Visit the flat" && b.detail.starts_with("Waits until ")), "{:?}", stands.blocker);
+        // Said by hand, with no task: what it waits for, and the day to look again come.
+        let deposit = Project { id: "deposit".into(), title: "Deposit".into(), status: Some("waiting".into()), waiting_for: Some("The landlord's answer".into()), look_again: Some(today.to_string()), ..Project::default() };
+        let stands = standing(&loaded, &deposit, &[], Some(&made), now, &tr);
+        assert!(stands.waiting && stands.look_now);
+        assert_eq!(stands.blocker.map(|b| (b.title, b.detail, b.kind)), Some(("The landlord's answer".to_string(), "Time to look at it again.".to_string(), String::new())));
+        // Rows say it too: waiting, and the day come.
+        let listed = rows(&loaded, &[], &[deposit.clone(), flat.clone(), lease.clone()], Some(&made));
+        let said: Vec<(&str, bool, bool)> = listed.iter().map(|r| (r.id.as_str(), r.waiting, r.look_now)).collect();
+        assert_eq!(said, vec![("deposit", true, true), ("lease", false, false), ("visit", true, false)]);
+        // No plan known: as its state says, no next step.
+        assert!(standing(&loaded, &flat, &[], None, now, &tr).next.is_none() && !standing(&loaded, &flat, &[], None, now, &tr).waiting);
     }
 
     /// A project's page takes mail as the Porch does: what it sets aside
@@ -479,7 +800,7 @@ mod tests {
         let tie = |id: &str, how: &str| Edge { from: links::mail_uri(id), to: links::project_uri("lumen"), how: how.into() };
         let local = LocalLinks { links: vec![tie("tied@lumen.example.net", "project"), tie("hand@lumen.example.net", "link")] };
         let loaded = Loaded { mail, local, ..Loaded::default() };
-        let page = view(&loaded, &lumen, &[], &[], 40.0, now, &Translator::new("en"), &gate);
+        let page = view(&loaded, &lumen, &[], &[], 40.0, now, &Translator::new("en"), &gate, None);
         let shown: Vec<(&str, &str)> = page.moments.iter().map(|m| (m.title.as_str(), m.detail.as_str())).collect();
         assert_eq!(
             shown,

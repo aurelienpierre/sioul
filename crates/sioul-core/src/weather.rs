@@ -7,11 +7,21 @@
 //! the hour under way, the next four, the next four parts of the day, then
 //! the next seven days. From Open-Meteo (no key; data CC BY 4.0, credited
 //! where shown: <https://open-meteo.com/en/licence>), in monochrome icons.
+//! Beside each hour and part of a day, the air there when it is asked for
+//! (`air`, `[weather] air_quality`), and a line on the hours to come.
 
+use crate::air::{self, AirForecast, AirLine};
 use crate::i18n::Translator;
 use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Where the forecast is kept between fetches, in Sioul's state folder (the
+/// window writes it; the phone's card and agents read it).
+pub fn cache_in(state: &Path) -> PathBuf {
+    state.join("weather.json")
+}
 
 /// One hour of forecast.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -172,6 +182,9 @@ pub struct Slot {
     pub rain: String,
     /// "Light rain", for screen readers and tips.
     pub words: String,
+    /// The air then, in a word ("moderate"; over a part of a day, its worst
+    /// hour's); "" without the air quality or its forecast for that time.
+    pub air: String,
 }
 
 /// What the applet shows.
@@ -180,6 +193,9 @@ pub struct WeatherView {
     pub now: Option<Slot>,
     pub hours: Vec<Slot>,
     pub parts: Vec<Slot>,
+    /// The air over the hour under way and the next four, in a line for
+    /// cycling; none without the air quality or its forecast.
+    pub air: Option<AirLine>,
 }
 
 /// Rain worth saying: a chance from 20 %.
@@ -201,7 +217,29 @@ fn degrees(t: f32) -> String {
 /// An hour, as a line or a cell says it.
 fn hour_slot(label: String, h: &Hour, tr: &Translator) -> Slot {
     let (word, icon) = describe(h.code, h.day);
-    Slot { label, icon: icon.into(), temperature: degrees(h.temperature), rain: rain_words(h.rain, tr), words: tr.text(&format!("weather-{word}"), None) }
+    Slot { label, icon: icon.into(), temperature: degrees(h.temperature), rain: rain_words(h.rain, tr), words: tr.text(&format!("weather-{word}"), None), air: String::new() }
+}
+
+/// The air over these hours in a word: their worst; "" when none is known.
+fn air_word(air: Option<&AirForecast>, hours: &[&Hour], tr: &Translator) -> String {
+    let ats: Vec<i64> = hours.iter().map(|h| h.at).collect();
+    air.and_then(|a| a.worst(&ats)).map(|h| air::word(h.band(), tr)).unwrap_or_default()
+}
+
+/// An hour's slot, with the air then.
+fn hour_with_air(label: String, h: &Hour, air: Option<&AirForecast>, tr: &Translator) -> Slot {
+    Slot { air: air_word(air, &[h], tr), ..hour_slot(label, h, tr) }
+}
+
+/// A part of a day's slot, with the air at its worst hour.
+fn part_with_air(label: String, hours: &[&Hour], air: Option<&AirForecast>, tr: &Translator) -> Slot {
+    Slot { air: air_word(air, hours, tr), ..part_slot(label, hours, tr) }
+}
+
+/// The air's line over the hour under way and the next four.
+fn air_line(air: Option<&AirForecast>, hours: &[&Hour], zone: &jiff::tz::TimeZone, tr: &Translator) -> Option<AirLine> {
+    let ats: Vec<i64> = hours.iter().take(5).map(|h| h.at).collect();
+    air::line(air?, &ats, zone, tr)
 }
 
 /// A part of a day, from its hours: the most marked weather of it, by day
@@ -211,15 +249,16 @@ fn part_slot(label: String, hours: &[&Hour], tr: &Translator) -> Slot {
     let (word, icon) = describe(worst, hours.iter().any(|h| h.day));
     let (low, high) = hours.iter().fold((f32::MAX, f32::MIN), |(lo, hi), h| (lo.min(h.temperature), hi.max(h.temperature)));
     let temperature = if degrees(low) == degrees(high) { degrees(high) } else { format!("{} – {}", degrees(low), degrees(high)) };
-    Slot { label, icon: icon.into(), temperature, rain: rain_words(hours.iter().filter_map(|h| h.rain).max(), tr), words: tr.text(&format!("weather-{word}"), None) }
+    Slot { label, icon: icon.into(), temperature, rain: rain_words(hours.iter().filter_map(|h| h.rain).max(), tr), words: tr.text(&format!("weather-{word}"), None), air: String::new() }
 }
 
-/// The applet's lines, from the forecast and the time now.
-pub fn view(forecast: &Forecast, now: &Zoned, tr: &Translator) -> WeatherView {
+/// The applet's lines, from the forecast and the time now; the air beside
+/// each, and its line, when `air` is given.
+pub fn view(forecast: &Forecast, air: Option<&AirForecast>, now: &Zoned, tr: &Translator) -> WeatherView {
     let zone = now.time_zone().clone();
     let this_hour = now.timestamp().as_second() - now.timestamp().as_second().rem_euclid(3600);
     let ahead: Vec<&Hour> = forecast.hours.iter().filter(|h| h.at >= this_hour).collect();
-    let slot = |label: String, h: &Hour| hour_slot(label, h, tr);
+    let slot = |label: String, h: &Hour| hour_with_air(label, h, air, tr);
     let local = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone())).ok();
     let now_slot = ahead.first().map(|h| slot(tr.text("weather-now", None), h));
     let hours: Vec<Slot> = ahead.iter().skip(1).take(4).filter_map(|h| Some(slot(local(h.at)?.strftime("%H:%M").to_string(), h))).collect();
@@ -245,8 +284,8 @@ pub fn view(forecast: &Forecast, now: &Zoned, tr: &Translator) -> WeatherView {
             _ => parts.push((key.to_string(), vec![h])),
         }
     }
-    let parts = parts.into_iter().filter(|(_, hours)| hours.len() >= 2).map(|(key, hours)| part_slot(tr.text(&key, None), &hours, tr)).collect();
-    WeatherView { now: now_slot, hours, parts }
+    let parts = parts.into_iter().filter(|(_, hours)| hours.len() >= 2).map(|(key, hours)| part_with_air(tr.text(&key, None), &hours, air, tr)).collect();
+    WeatherView { now: now_slot, hours, parts, air: air_line(air, &ahead, &zone, tr) }
 }
 
 /// The hours the card shows one by one after the hour under way, on the
@@ -261,8 +300,9 @@ pub const CARD_PARTS: usize = 4;
 /// forecast at least, each the next of its kind, in order: morning (6–12),
 /// afternoon (12–18), evening (18–24), night (0–6), named shortly
 /// ("Afternoon", "Night"), since their order says which day they are. None
-/// when the forecast does not hold the hour under way.
-pub fn card(forecast: &Forecast, at: &Zoned, tr: &Translator) -> Option<WeatherView> {
+/// when the forecast does not hold the hour under way. The air beside each,
+/// and its line, when `air` is given.
+pub fn card(forecast: &Forecast, air: Option<&AirForecast>, at: &Zoned, tr: &Translator) -> Option<WeatherView> {
     let zone = at.time_zone().clone();
     let stamp = at.timestamp().as_second();
     // The forecast's hours start at the place's hours: a zone half an hour off keeps them.
@@ -270,7 +310,7 @@ pub fn card(forecast: &Forecast, at: &Zoned, tr: &Translator) -> Option<WeatherV
     let first = &forecast.hours[under_way];
     let local = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone())).ok();
     let rest: Vec<&Hour> = forecast.hours[under_way + 1..].iter().collect();
-    let hours = rest.iter().take(CARD_HOURS).filter_map(|h| Some(hour_slot(local(h.at)?.strftime("%H:%M").to_string(), h, tr))).collect();
+    let hours = rest.iter().take(CARD_HOURS).filter_map(|h| Some(hour_with_air(local(h.at)?.strftime("%H:%M").to_string(), h, air, tr))).collect();
     let mut parts: Vec<((Date, &'static str), Vec<&Hour>)> = Vec::new();
     for h in rest.iter().skip(CARD_HOURS) {
         let Some(when) = local(h.at) else { continue };
@@ -285,8 +325,9 @@ pub fn card(forecast: &Forecast, at: &Zoned, tr: &Translator) -> Option<WeatherV
             _ => parts.push(((when.date(), key), vec![h])),
         }
     }
-    let parts = parts.into_iter().filter(|(_, hours)| hours.len() >= 2).take(CARD_PARTS).map(|((_, key), hours)| part_slot(tr.text(key, None), &hours, tr)).collect();
-    Some(WeatherView { now: Some(hour_slot(tr.text("weather-now", None), first, tr)), hours, parts })
+    let parts = parts.into_iter().filter(|(_, hours)| hours.len() >= 2).take(CARD_PARTS).map(|((_, key), hours)| part_with_air(tr.text(key, None), &hours, air, tr)).collect();
+    let window: Vec<&Hour> = forecast.hours[under_way..].iter().collect();
+    Some(WeatherView { now: Some(hour_with_air(tr.text("weather-now", None), first, air, tr)), hours, parts, air: air_line(air, &window, &zone, tr) })
 }
 
 /// A day of the forecast, as the card shows it among the days to come.
@@ -387,7 +428,7 @@ mod tests {
         .to_string();
         let forecast = parse(&json, now.timestamp().as_second()).unwrap();
         let tr = Translator::new("en");
-        let shown = view(&forecast, &now, &tr);
+        let shown = view(&forecast, None, &now, &tr);
         assert_eq!(shown.now.as_ref().map(|s| s.icon.as_str()), Some("weather-clouds-symbolic"));
         let hours: Vec<&str> = shown.hours.iter().map(|s| s.label.as_str()).collect();
         assert_eq!(hours, vec!["14:00", "15:00", "16:00", "17:00"]);
@@ -396,6 +437,54 @@ mod tests {
         assert_eq!(parts[1].0, "Tonight");
         let labels: Vec<&str> = parts.iter().map(|p| p.0).collect();
         assert_eq!(labels, vec!["This evening", "Tonight", "Tomorrow morning", "Tomorrow afternoon", "Tomorrow evening"], "a single hour of the next night is not a part");
+    }
+
+    /// The air beside each hour and part of a day, and its line over the
+    /// hour under way and the next four; none of it without the air.
+    #[test]
+    fn the_air_beside_the_hours() {
+        let now: Zoned = "2026-12-14T10:20[Europe/Paris]".parse().unwrap();
+        let first = "2026-12-14T10:00[Europe/Paris]".parse::<Zoned>().unwrap().timestamp().as_second();
+        let count = 30;
+        let time: Vec<i64> = (0..count).map(|i| first + i * 3600).collect();
+        let json = serde_json::json!({
+            "hourly": { "time": time, "temperature_2m": vec![6.0; 30], "weather_code": vec![3; 30], "is_day": vec![1; 30] }
+        })
+        .to_string();
+        let forecast = parse(&json, first).unwrap();
+        // Fair until 12:00, moderate from 12:00 to 13:59, then good; 47 at 19:00, in the evening.
+        let index = |i: i64| match i {
+            0 | 1 => 30.0,
+            2 | 3 => 45.0,
+            9 => 47.0,
+            _ => 15.0,
+        };
+        let air = AirForecast {
+            fetched: first,
+            hours: (0..count)
+                .map(|i| crate::air::AirHour { at: first + i * 3600, index: index(i), pm2_5: None, pm10: None, nitrogen_dioxide: None, ozone: None, sulphur_dioxide: None, index_pm2_5: Some(index(i)), index_pm10: None, index_nitrogen_dioxide: None, index_ozone: None, index_sulphur_dioxide: None })
+                .collect(),
+        };
+        let tr = Translator::new("en");
+        let shown = view(&forecast, Some(&air), &now, &tr);
+        let words: Vec<&str> = shown.now.iter().chain(&shown.hours).map(|s| s.air.as_str()).collect();
+        assert_eq!(words, ["fair", "fair", "moderate", "moderate", "good"]);
+        let line = shown.air.as_ref().unwrap();
+        assert_eq!((line.matters, line.short.as_str(), line.line.as_str()), (true, "Moderate air", "Moderate air from 12:00: ride easy, on short trips."));
+        // This evening holds 19:00: its worst hour's word.
+        let evening = shown.parts.iter().find(|p| p.label == "This evening").unwrap();
+        assert_eq!(evening.air, "moderate");
+        assert_eq!(shown.parts.iter().find(|p| p.label == "This afternoon").unwrap().air, "good");
+        // Without the air: no word, no line.
+        let plain = view(&forecast, None, &now, &tr);
+        assert!(plain.air.is_none() && plain.now.iter().chain(&plain.hours).chain(&plain.parts).all(|s| s.air.is_empty()));
+        // The phone's card says the same, hour by hour.
+        let card = card(&forecast, Some(&air), &now, &Translator::new("fr")).unwrap();
+        assert_eq!(card.hours.iter().map(|s| s.air.as_str()).collect::<Vec<_>>(), ["moyen", "dégradé", "dégradé", "bon"]);
+        assert_eq!(card.air.unwrap().line, "Air dégradé à partir de 12:00\u{202f}: roulez tranquille, sur des trajets courts.");
+        // An air forecast that ended long ago says nothing.
+        let old = AirForecast { fetched: 0, hours: vec![crate::air::AirHour { at: 0, ..air.hours[0].clone() }] };
+        assert!(view(&forecast, Some(&old), &now, &tr).air.is_none());
     }
 
     /// Open-Meteo's answer for Geneva, asked on Thursday 8 October 2026 at
@@ -413,7 +502,7 @@ mod tests {
         assert_eq!(forecast.days[8].date, Date::constant(2026, 10, 16));
         let tr = Translator::new("en");
         // 09:20: the hour under way, the next four, then the next afternoon, evening, night and morning.
-        let shown = card(&forecast, &at("2026-10-08T09:20[Europe/Paris]"), &tr).unwrap();
+        let shown = card(&forecast, None, &at("2026-10-08T09:20[Europe/Paris]"), &tr).unwrap();
         let now = shown.now.as_ref().unwrap();
         assert_eq!((now.label.as_str(), now.icon.as_str(), now.temperature.as_str(), now.rain.as_str(), now.words.as_str()), ("Now", "weather-showers-day-symbolic", "16°", "98 %", "Rain"));
         let hours: Vec<(&str, &str)> = shown.hours.iter().map(|s| (s.label.as_str(), s.temperature.as_str())).collect();
@@ -429,18 +518,18 @@ mod tests {
             ]
         );
         // 16:10: the afternoon's last hour and the evening's first among the four; the evening's rest next, then Friday's afternoon.
-        let later = card(&forecast, &at("2026-10-08T16:10[Europe/Paris]"), &tr).unwrap();
+        let later = card(&forecast, None, &at("2026-10-08T16:10[Europe/Paris]"), &tr).unwrap();
         assert_eq!(later.hours.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["17:00", "18:00", "19:00", "20:00"]);
         assert_eq!(later.parts.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Evening", "Night", "Morning", "Afternoon"]);
         // At 11:00, two hours of the afternoon are left after the four shown (16:00, 17:00): a part of its own.
-        let edge = card(&forecast, &at("2026-10-08T11:00[Europe/Paris]"), &tr).unwrap();
+        let edge = card(&forecast, None, &at("2026-10-08T11:00[Europe/Paris]"), &tr).unwrap();
         assert_eq!(edge.parts[0].label, "Afternoon");
         assert_eq!(edge.parts[0].temperature, "14° – 15°");
         // Before the forecast's first hour, or past its last: nothing said.
-        assert!(card(&forecast, &at("2026-10-08T08:59[Europe/Paris]"), &tr).is_none());
-        assert!(card(&forecast, &at("2026-10-11T09:00[Europe/Paris]"), &tr).is_none());
+        assert!(card(&forecast, None, &at("2026-10-08T08:59[Europe/Paris]"), &tr).is_none());
+        assert!(card(&forecast, None, &at("2026-10-11T09:00[Europe/Paris]"), &tr).is_none());
         // Near its end, fewer parts: never one of a single hour.
-        let end = card(&forecast, &at("2026-10-11T02:00[Europe/Paris]"), &tr).unwrap();
+        let end = card(&forecast, None, &at("2026-10-11T02:00[Europe/Paris]"), &tr).unwrap();
         assert_eq!(end.hours.len(), 4);
         assert_eq!(end.parts.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Morning"]);
         // The days: their short names, icons by day, high, low, rain from 20 %.
@@ -449,7 +538,7 @@ mod tests {
         assert_eq!(said, [("Thu", "weather-showers-scattered-symbolic", "16°", "13°", "98 %"), ("Fri", "weather-showers-day-symbolic", "17°", "13°", ""), ("Sat", "weather-showers-day-symbolic", "16°", "12°", "40 %")]);
         // In French.
         let fr = Translator::new("fr");
-        let shown = card(&forecast, &at("2026-10-08T09:20[Europe/Paris]"), &fr).unwrap();
+        let shown = card(&forecast, None, &at("2026-10-08T09:20[Europe/Paris]"), &fr).unwrap();
         assert_eq!(shown.parts.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Après-midi", "Soir", "Nuit", "Matin"]);
         assert_eq!(super::days(&forecast, &fr)[1].label, "ven.");
         // A forecast kept before the days were asked for still reads, without them.

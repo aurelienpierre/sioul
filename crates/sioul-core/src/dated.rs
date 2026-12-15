@@ -108,11 +108,12 @@ pub struct Dated {
 
 /// A task's date asked, at its hour when it has one, while the task is open;
 /// not the day its appointment wrote (`pairs::own_date`): the appointment
-/// stands for it. Only from `today` on.
+/// stands for it. Only from `today` on. Never a task assigned to others
+/// alone (`Task::for_others`): their dates are not yours (14 December 2026).
 pub fn of_tasks(tasks: &[Task], today: Date, zone: &TimeZone) -> Vec<Dated> {
     tasks
         .iter()
-        .filter(|t| t.status.is_open())
+        .filter(|t| t.status.is_open() && !t.for_others)
         .filter_map(|task| {
             let date = crate::pairs::own_date(task)?;
             if date < today {
@@ -387,7 +388,9 @@ mod tests {
         paired.due_written = "2026-10-29".into();
         let mut done = task("done", "2026-10-30");
         done.status = Status::Completed;
-        let tasks = [task("caf", "2026-10-30"), task("form", "2026-10-30T17:00"), task("gone", "2026-10-20"), paired, done];
+        // Assigned to others alone: their date, not yours (14 December 2026).
+        let theirs = Task { for_others: true, ..task("theirs", "2026-10-30") };
+        let tasks = [task("caf", "2026-10-30"), task("form", "2026-10-30T17:00"), task("gone", "2026-10-20"), paired, done, theirs];
         let dates = of_tasks(&tasks, today, &paris());
         assert_eq!(dates.iter().map(|d| d.key.as_str()).collect::<Vec<_>>(), ["caf", "form"]);
         assert_eq!(dates[0].at, None);

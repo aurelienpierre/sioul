@@ -37,7 +37,7 @@ fn the_porch_sorts_a_morning() {
     assert_eq!(unverified.lane, Lane::RightNow);
     assert!(unverified.reasons.contains(&Reason::UnverifiedCode(CodeKind::Code)));
     assert_eq!(find("Remboursement").trust, Trust::Forged);
-    assert_eq!(find("Remboursement").lane, Lane::SetAside);
+    assert_eq!(find("Remboursement").lane, Lane::Forged);
     assert_eq!(find("You won").lane, Lane::SetAside);
     assert_eq!(find("avis").lane, Lane::Project("taxes".into()));
     assert_eq!(find("This week").lane, Lane::Filed);
@@ -47,15 +47,15 @@ fn the_porch_sorts_a_morning() {
     let summary = porch::summarise(&triaged);
     assert_eq!(
         Translator::new("en").summary(&summary, Some(&store)),
-        "Eight e-mails came. Two codes are ready above. One belongs to a project: Taxes. \
+        "Seven e-mails came. Two codes are ready above. One belongs to a project: Taxes. \
          One is from people you know. One is from someone new and waits in the screener. \
-         One newsletter or notification was filed. Two forged or spam messages were set aside."
+         One newsletter or notification was filed. One spam message was set aside."
     );
     assert_eq!(
         Translator::new("fr").summary(&summary, Some(&store)),
-        "Huit courriels sont arrivés. Deux codes sont prêts ci-dessus. Un concerne un projet\u{202f}: Taxes. \
+        "Sept courriels sont arrivés. Deux codes sont prêts ci-dessus. Un concerne un projet\u{202f}: Taxes. \
          Un vient de quelqu’un que vous connaissez. Un vient d’un nouvel expéditeur et attend votre accord. \
-         Une infolettre ou notification a été rangée. Deux courriels falsifiés ou indésirables ont été mis de côté."
+         Une infolettre ou notification a été rangée. Un courriel indésirable a été mis de côté."
     );
 }
 
@@ -79,7 +79,7 @@ fn what_you_send_yourself_comes_in() {
     assert!(mine.reasons.contains(&Reason::FromYourself));
     // Your own address, forged: set aside as any forgery.
     let forged = porch::triage(mail("fail"), &ctx);
-    assert_eq!(forged.lane, Lane::SetAside);
+    assert_eq!(forged.lane, Lane::Forged);
 }
 
 /// Codes, sign-in links and resets that sites send through their newsletter
@@ -118,7 +118,7 @@ fn codes_sent_with_bulk_headers_come_at_once() {
     assert_eq!((news.lane.clone(), news.code.clone(), news.reasons.last()), (Lane::Filed, None, Some(&Reason::Newsletter)));
     // A code failing DMARC under a policy that rejects it: forged, whatever its list headers say.
     let forged = find("Your verification code");
-    assert_eq!((forged.lane.clone(), forged.trust), (Lane::SetAside, Trust::Forged));
+    assert_eq!((forged.lane.clone(), forged.trust), (Lane::Forged, Trust::Forged));
     assert_eq!(forged.reasons.last(), Some(&Reason::Forged));
     // A code from a sender nothing verifies: at once, with its warning.
     let unverified = find("one-time code");
@@ -176,7 +176,7 @@ fn a_forged_code_is_said_never_shown() {
     };
     let tr = Translator::new("en");
     let forged = message("fail", "Votre code de vérification : 551204. Il expire dans 10 minutes.");
-    assert_eq!((forged.lane.clone(), forged.trust), (Lane::SetAside, Trust::Forged));
+    assert_eq!((forged.lane.clone(), forged.trust), (Lane::Forged, Trust::Forged));
     let said = sioul_core::view::set_aside_codes(std::slice::from_ref(&forged), &tr);
     assert_eq!(said.len(), 1);
     assert_eq!(said[0].title, "Code from codes@service.example (forged)");
@@ -198,7 +198,7 @@ fn a_forged_code_is_said_never_shown() {
                Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=lumen.example.net; dkim=pass header.d=lumen.example.net; dmarc=pass (p=reject) header.from=lumen.example.net\r\n\
                Content-Type: text/plain; charset=UTF-8\r\n\r\nVotre code de vérification : 551204. Il expire dans 10 minutes.\r\n";
     let borrowed = porch::triage(sioul_core::card::Card::from_bytes(raw.as_bytes()).unwrap(), &ctx);
-    assert_eq!(borrowed.lane, Lane::SetAside);
+    assert_eq!(borrowed.lane, Lane::Forged);
     assert!(borrowed.reasons.iter().any(|r| matches!(r, porch::Reason::Impersonation { .. })), "{:?}", borrowed.reasons);
     let said = sioul_core::view::set_aside_codes(std::slice::from_ref(&borrowed), &tr);
     assert_eq!(said.len(), 1);

@@ -862,6 +862,7 @@ fn completed(text: &str, incoming: &Contact, groups: &[String], complete: bool, 
         given: part("given", &here.given, &incoming.given),
         family: part("family", &here.family, &incoming.family),
         suffix: part("suffix", &here.suffix, &incoming.suffix),
+        additional: None,
     };
     let mut categories = here.categories.clone();
     // The file's groups, but one that a list of the person's reads while its box is off (review V6, last check).

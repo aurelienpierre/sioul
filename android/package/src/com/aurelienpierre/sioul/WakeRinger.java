@@ -550,10 +550,16 @@ public final class WakeRinger extends Service
         context.getSystemService(NotificationManager.class).notify(trial ? TRY_AGAIN_NOTE : AGAIN_NOTE, note);
     }
 
+    /**
+     * Stop or 10 min later, pressed or the card swiped away: CardPress
+     * started, in this process, never a broadcast to WakeReceiver, which
+     * waited behind the ring's own broadcast held open while Rust answers
+     * (up to fifty seconds: Stop came twenty seconds late, 15 December 2026).
+     */
     private static PendingIntent button(Context context, String what, int code, boolean trial)
     {
-        return PendingIntent.getBroadcast(context, code, new Intent(context, WakeReceiver.class).setAction(what).putExtra(WakeAlarms.TRIAL, trial),
-                                          PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getService(context, code, new Intent(context, CardPress.class).setAction(what).putExtra(WakeAlarms.TRIAL, trial),
+                                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static Notification.Action action(Context context, String what, int code, String word, boolean trial)
