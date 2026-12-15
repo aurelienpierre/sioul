@@ -33,7 +33,7 @@ use crate::backend::load_config;
 use sioul_core::config::{Account, Config, state_dir};
 use sioul_sync::sorting::{Decision, Kept, Looked, Marks, Renewing};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// How long an account is not claimed after an automatic reply could not
@@ -88,12 +88,45 @@ fn claims_here(phone: bool, service: bool) -> bool {
 }
 
 /// Whether this device can do every act the sorting of an account may ask
-/// (S4): a table for your spam filter when it moves or flags anything
-/// (`needs_table`, `table`); when a rule sends an automatic reply
-/// (`replies`), an outgoing server for the account (`smtp`) and no reply
-/// that failed to go from here within the hour (`failed_lately`). Pure.
-fn can_sort(needs_table: bool, table: bool, replies: bool, smtp: bool, failed_lately: bool) -> bool {
-    (!needs_table || table) && (!replies || (smtp && !failed_lately))
+/// (S4): what the sorting runs can run here (`runs`, H1 of the second
+/// review: `runs_here`); when a rule sends an automatic reply (`replies`),
+/// an outgoing server for the account (`smtp`) and no reply that failed to
+/// go from here within the hour (`failed_lately`). Pure.
+fn can_sort(runs: bool, replies: bool, smtp: bool, failed_lately: bool) -> bool {
+    runs && (!replies || (smtp && !failed_lately))
+}
+
+/// Whether what the sorting runs can run on this device (H1 of the second
+/// review of phone-sorts): your spam filter's table reads when the filter
+/// moves or flags anything (`needs_table`, `table`), and your rules run
+/// here (`rules_run`). A table of another format (a newer Sioul trained it,
+/// and the one before it too) or a list of rules a newer Sioul wrote makes
+/// this device give the sorting to one that can, rather than pass over that
+/// mail with nothing judged nor filed.
+fn runs_here(needs_table: bool, table: &Path, rules: &Path) -> bool {
+    (!needs_table || sioul_core::spam::table::Table::cached(table).is_some()) && rules_run(rules)
+}
+
+/// Whether your rules run here, as far as the sorting needs them: their
+/// list reads (none there: no rules), is not of a newer format
+/// (`Rules::read_only`: nothing in it runs here, Mail's filters included),
+/// and holds no rule that is on, acts on a message as it arrives, and that
+/// this Sioul does not know (`Rule::unknown`, kept and never run): a newer
+/// Sioul's act on the server, or a known act on a condition this one cannot
+/// read.
+fn rules_run(path: &Path) -> bool {
+    use sioul_core::wiring::{declare, store::Rules};
+    let Ok(rules) = Rules::load(path) else { return false };
+    let unknown_on_arrival = |r: &sioul_core::wiring::store::Rule| {
+        r.on && !r.unknown.is_empty() && r.when.kind == "message" && r.when.event == "arrives" && r.then.kind == "message" && (declare::at_fetch(&r.then.kind, &r.then.action) || declare::of("message").is_none_or(|kind| kind.action(&r.then.action).is_none()))
+    };
+    !rules.read_only() && !rules.rules.iter().any(unknown_on_arrival)
+}
+
+/// `runs_here` with this device's spam filter and rules, as `config` sets them.
+fn runs_here_now(config: &Config) -> bool {
+    let filter = sioul_core::spam::Filter::of(config);
+    runs_here(!filter.actions.idle(), &filter.table, &sioul_core::wiring::store::path())
 }
 
 /// Whether a rule that acts on the server sends an automatic reply.
@@ -112,13 +145,12 @@ fn renewing(here: &Mutex<Here>, config: &Config, active: i64) -> Renewing {
         let here = here.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         (here.fetched.clone(), here.send_failed.clone())
     };
-    let filter = sioul_core::spam::Filter::of(config);
-    let (needs_table, table) = (!filter.actions.idle(), filter.table.present());
+    let runs = runs_here_now(config);
     let replies = replies(config);
     let mut able = BTreeMap::new();
     for account in config.accounts.iter().filter(|a| a.syncs()) {
         let failed = send_failed.get(&account.id).is_some_and(|at| now - at < SEND_FAILED_FOR);
-        let sorts = can_sort(needs_table, table, replies, account.smtp_host.is_some(), failed);
+        let sorts = can_sort(runs, replies, account.smtp_host.is_some(), failed);
         // Its last fetch said, or, unable now, said so; else what the claim said (a process just begun).
         match fetched.get(&account.id) {
             Some(ok) => able.insert(account.id.clone(), *ok && sorts),
@@ -217,6 +249,9 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
     }
     let config = load_config();
     let decided = decision(here, &config, account, new, active);
+    // Sorting what nobody lists, with a table or rules this device cannot run (H1): its mark stays, so
+    // that a device that can sorts that mail when it takes over, not only what comes after.
+    let mark = if decided.sorts && !runs_here_now(&config) { None } else { decided.mark };
     let sorted = if decided.sorts {
         let forged = crate::spam::forged_after_fetch(account, &decided.files, false, read_words);
         let moved = forged.len() + crate::spam::after_fetch(account, &decided.files, false);
@@ -230,7 +265,7 @@ pub(crate) fn after_fetch(here: &Mutex<Here>, account: &Account, new: &[PathBuf]
         Sorted { moved: crate::spam::after_fetch(account, &[], false), filtered: crate::filters::after_fetch(account, &[], false), ..Sorted::default() }
     };
     // Raised once sorted: a process stopped before this line sorts it again at its next fetch.
-    if let Some(mark) = decided.mark
+    if let Some(mark) = mark
         && let Err(e) = Marks::raise(&marks, &account.id, mark)
     {
         eprintln!("sioul: sorting: {}: {e}", account.id);
@@ -286,17 +321,72 @@ mod tests {
     }
 
     /// An account is listed only where every act its sorting may ask can be
-    /// done (S4): a spam table when the spam filter moves or flags; an
+    /// done (S4): what the sorting runs runs here (H1: `runs_here`); an
     /// outgoing server, and no reply failed within the hour, when a rule
     /// replies.
     #[test]
     fn an_account_is_claimed_only_where_it_can_be_sorted() {
-        assert!(can_sort(false, false, false, false, false), "nothing asked");
-        assert!(!can_sort(true, false, false, true, false), "the spam filter acts, no table here yet");
-        assert!(can_sort(true, true, false, false, false));
-        assert!(!can_sort(false, false, true, false, false), "a rule replies, no outgoing server");
-        assert!(!can_sort(false, false, true, true, true), "a reply failed from here within the hour");
-        assert!(can_sort(true, true, true, true, false));
+        assert!(can_sort(true, false, false, false), "nothing more asked");
+        assert!(!can_sort(false, false, true, false), "the spam table or the rules cannot run here");
+        assert!(!can_sort(true, true, false, false), "a rule replies, no outgoing server");
+        assert!(!can_sort(true, true, true, true), "a reply failed from here within the hour");
+        assert!(can_sort(true, true, true, false));
+    }
+
+    /// A folder of this test's own, fresh.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sioul-sorting-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A device whose spam table is there but does not read (made by a
+    /// Sioul of another format, the one before it too, or damaged) cannot
+    /// sort while the spam filter moves or flags (H1 of the second review:
+    /// the file being there was enough before, and the mark then passed
+    /// over that mail with nothing judged). A table that reads is enough;
+    /// with the filter idle, none is needed.
+    #[test]
+    fn a_spam_table_that_does_not_read_gives_the_sorting_away() {
+        let dir = scratch("table");
+        let (table, rules) = (dir.join("table.bin"), dir.join("rules.toml"));
+        assert!(!runs_here(true, &table, &rules), "no table");
+        std::fs::write(&table, b"SIOULSPM made by a newer Sioul, not this one's format").unwrap();
+        assert!(table.exists(), "there, as the review's phone had it");
+        assert!(!runs_here(true, &table, &rules), "there, but refused");
+        std::fs::write(sioul_core::spam::table::previous(&table), b"another table of that format").unwrap();
+        assert!(!runs_here(true, &table, &rules), "the one before it refused too");
+        assert!(runs_here(false, &table, &rules), "the spam filter does nothing: no table needed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A device whose rules a newer Sioul wrote (a newer format: nothing
+    /// runs here, Mail's filters included), or that holds a rule on arrival
+    /// it does not know, cannot sort (H1); a rule it does not know that is
+    /// off, or that acts elsewhere than on mail, is no reason; no rules
+    /// file, no rules.
+    #[test]
+    fn rules_a_newer_sioul_wrote_give_the_sorting_away() {
+        let dir = scratch("rules");
+        let rules = dir.join("rules.toml");
+        assert!(rules_run(&rules), "no file: no rules");
+        let rule = |on: bool, action: &str, field: &str| format!("[[rule]]\nid = \"r\"\non = {on}\nsince = 1795000000\nwhen.type = \"message\"\nwhen.event = \"arrives\"\nwhen.if = [ {{ field = \"{field}\", test = \"has-words\", value = [\"x\"] }} ]\nthen.type = \"message\"\nthen.action = \"{action}\"\nthen.with.folder = \"INBOX.Shop\"\n");
+        std::fs::write(&rules, format!("version = 1\n\n{}", rule(true, "move-to-folder", "subject"))).unwrap();
+        assert!(rules_run(&rules), "a rule this Sioul knows");
+        std::fs::write(&rules, format!("version = {}\n\n{}", sioul_core::wiring::store::FORMAT + 1, rule(true, "move-to-folder", "subject"))).unwrap();
+        assert!(!rules_run(&rules), "a newer format: nothing runs here");
+        std::fs::write(&rules, format!("version = 1\n\n{}", rule(true, "move-to-a-newer-place", "subject"))).unwrap();
+        assert!(!rules_run(&rules), "an act this Sioul does not know");
+        std::fs::write(&rules, format!("version = 1\n\n{}", rule(true, "move-to-folder", "a-newer-field"))).unwrap();
+        assert!(!rules_run(&rules), "a move on a condition this Sioul cannot read");
+        std::fs::write(&rules, format!("version = 1\n\n{}", rule(false, "move-to-a-newer-place", "subject"))).unwrap();
+        assert!(rules_run(&rules), "off: it asks nothing");
+        std::fs::write(&rules, "version = 1\n\n[[rule]]\nid = \"r\"\non = true\nwhen.type = \"message\"\nwhen.event = \"arrives\"\nwhen.if = [ { field = \"subject\", test = \"has-words\", value = [\"x\"] } ]\nthen.type = \"a-newer-type\"\nthen.action = \"make\"\n").unwrap();
+        assert!(rules_run(&rules), "unknown, but nothing done to the message");
+        std::fs::write(&rules, "this is not [ a list of rules").unwrap();
+        assert!(!rules_run(&rules), "a list that does not read");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The renewal lists the mail accounts that sync here, each as its last
@@ -311,7 +401,7 @@ mod tests {
         let renewal = renewing(&here, &config, 42);
         assert_eq!(renewal.syncing.iter().map(String::as_str).collect::<Vec<_>>(), ["club", "home", "work"], "mail accounts only");
         // With the usual spam settings and no rule replying, as in these stand-in folders.
-        let usual = can_sort(!sioul_core::spam::Filter::of(&config).actions.idle(), false, false, false, false);
+        let usual = can_sort(runs_here_now(&config), false, false, false);
         assert_eq!(renewal.able.get("home"), Some(&usual));
         assert_eq!(renewal.able.get("work"), Some(&false));
         assert_eq!(renewal.able.get("club"), if usual { None } else { Some(&false) }, "not fetched yet: the claim says");
