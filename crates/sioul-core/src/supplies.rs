@@ -1314,10 +1314,58 @@ pub fn with_used(text: &str, uses: &[Use], now: &jiff::Zoned) -> Result<String, 
 /// (another device's correction, read before the task it was made on).
 /// Returns the lines written.
 pub fn settle(root: &Path, device: &str, tasks: &[Task], now: i64) -> Result<Vec<Move>, String> {
-    // What a task finished used, the rules' engine takes out from when its preset moved there (B.1).
+    // What a task finished used, the rules' engine takes out from when its preset moved there (B.1);
+    // all of it once every device runs phase 5 (`compat_retired`), its switch off included.
     let config = std::cell::OnceCell::new();
-    let engine_takes = |stamp: i64| crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp);
+    let retired = std::cell::OnceCell::new();
+    let engine_takes = |stamp: i64| *retired.get_or_init(compat_retired) || crate::wiring::engine::by_rules(config.get_or_init(|| crate::config::Config::load(&crate::config::default_path()).unwrap_or_default()), "supplies-used", stamp);
     settle_with(root, device, tasks, now, engine_takes)
+}
+
+/// The rules' phase every device runs once the supplies' compatibility path
+/// retires (row 18 of the bindings audit of 14 December 2026): the phase in
+/// which B.1 and B.2 moved into the engine.
+pub const ENGINE_ONLY_PHASE: u32 = 5;
+
+/// Whether the module's compatibility path is retired on this device: every
+/// other device that counts says in its sealed entry that it runs the rules'
+/// phase 5 or later (`ENGINE_ONLY_PHASE`, as the sharing's job last found it,
+/// `say_engine_only`), and this device's rules' list is not a newer Sioul's
+/// (whose engine runs nothing here, so that this device is the older one).
+/// Then the engine alone takes out what a finished task used and makes the
+/// tasks to resupply: whatever moment the task was done at, and nothing while
+/// their preset is off. Until then the module does what the engine does not
+/// claim (`engine::by_rules`): what began before this device ran phase 5, and
+/// all of it while their preset is off, as before.
+pub fn compat_retired() -> bool {
+    engine_only_in(&engine_only_flag()) && !crate::wiring::store::Rules::load(&crate::wiring::store::path()).is_ok_and(|r| r.read_only())
+}
+
+/// The answer the sharing's job keeps (`compat_retired`): "yes" in `path`.
+pub fn engine_only_in(path: &Path) -> bool {
+    crate::files::read_to_string(path).is_ok_and(|t| t.trim() == "yes")
+}
+
+/// `compat_retired`'s gate said by the sharing's job, after each exchange,
+/// written only when it changes.
+pub fn say_engine_only(every_device: bool) {
+    say_engine_only_in(&engine_only_flag(), every_device);
+}
+
+/// `say_engine_only` into `path`.
+pub fn say_engine_only_in(path: &Path, every_device: bool) {
+    let word = if every_device { "yes" } else { "no" };
+    if crate::files::read_to_string(path).is_ok_and(|t| t.trim() == word) {
+        return;
+    }
+    if let Some(dir) = path.parent() {
+        let _ = crate::files::create_dir_all(dir);
+    }
+    let _ = crate::files::write(path, format!("{word}\n"));
+}
+
+fn engine_only_flag() -> std::path::PathBuf {
+    crate::config::state_dir().join("supplies-engine-only")
 }
 
 /// `settle`, `engine_takes` saying whether the engine takes out what a task
@@ -1541,7 +1589,9 @@ pub fn make_resupplies(root: &Path, device: &str, tasks: &[Task], list: &crate::
     let config = crate::config::Config::load(&crate::config::default_path()).unwrap_or_default();
     let latest = latest(&moves.lines);
     let since = |supply: &str| lines_of(&latest, supply).into_iter().rfind(|m| matches!(m.kind, Kind::Count | Kind::Received)).map_or(0, Move::when);
-    for resupply in to_resupply(&supplies, &moves, tasks).into_iter().filter(|r| !crate::wiring::engine::by_rules(&config, "resupply-task", since(&r.supply.id))) {
+    // Every device on phase 5 or later: all of it the engine's (`compat_retired`).
+    let retired = compat_retired();
+    for resupply in to_resupply(&supplies, &moves, tasks).into_iter().filter(|r| !retired && !crate::wiring::engine::by_rules(&config, "resupply-task", since(&r.supply.id))) {
         let path = list.dir.join(format!("{}.ics", resupply.uid));
         if !path.present() {
             let text = resupply_text(&resupply, &title(&resupply.supply), zone, now)?;

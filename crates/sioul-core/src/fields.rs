@@ -184,6 +184,7 @@ const EVENT_FACTS: &[Fact] = &[
     ("leg_of", ReadOnly, "Option<Anchor>", "For a leg (a ride or a walk), the appointment it is before or after.", "Made by add_event with anchor; it moves with its appointment.", ""),
     ("recurring", ReadOnly, "bool", "It comes back (RRULE, RDATE).", "Computed from repeat and the dates another program added.", ""),
     ("created", ReadOnly, "i64", "When it was made (CREATED), Unix seconds; 0 when unsaid.", "Stamped by Sioul when the event is made.", ""),
+    ("modified", ReadOnly, "i64", "When it was last changed (LAST-MODIFIED, else DTSTAMP), Unix seconds; 0 when unsaid: what the rules name a move by.", "Stamped by Sioul, and by most programs, at each change.", ""),
 ];
 
 /// The event's read fields (`agenda::EventRef`) under another name in the record.

@@ -691,7 +691,20 @@ impl Store {
     pub fn folders(&self, under: &LogicalPath) -> Result<Vec<LogicalPath>, Error> {
         let listed = self.root_folders_shared(under.root_name(), under.root())?;
         let mut out = BTreeSet::new();
-        for folder in &listed.1 {
+        // The folders within `under` sit together in the root's sorted list:
+        // itself, then those beginning with "<under>/" (a name such as
+        // "<under>-x" sorts between them and is not within). One look and a
+        // walk through those alone: until 15 December 2026 each call parsed
+        // every folder of the root, and a path's `metadata`, `exists` or
+        // listing asks this, so a walk of a history of thousands of folders
+        // (`history::prune`) or a copy kept per file received made thousands
+        // of calls of thousands each, at full use of a core (share-spin).
+        let key = under.as_str();
+        let prefix = format!("{key}/");
+        let below = listed.1.range::<str, _>((std::ops::Bound::Included(prefix.as_str()), std::ops::Bound::Unbounded)).take_while(|folder| folder.starts_with(prefix.as_str()));
+        for folder in listed.1.get(key).into_iter().chain(below) {
+            #[cfg(test)]
+            FOLDERS_LOOKED.with(|n| n.set(n.get() + 1));
             let Some(path) = LogicalPath::checked_any(folder) else { continue };
             if path.is_within(under) {
                 // Its parents down from `under`, which hold folders if not files.
@@ -1838,4 +1851,10 @@ fn sweep_old(dir: &std::path::Path, now: i64, age: i64, temporaries: bool) -> us
         }
     }
     removed
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests only: the folders of a root's list `Store::folders` looked at, on this thread.
+    pub(crate) static FOLDERS_LOOKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }

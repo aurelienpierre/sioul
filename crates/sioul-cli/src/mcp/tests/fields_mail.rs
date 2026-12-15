@@ -212,7 +212,7 @@ fn every_field_of_a_message_is_asked_of_the_window() {
     assert!(text(&asked).contains("Asked of Sioul's window"), "{}", text(&asked));
     // Legitimate, usurped or spam (15 December 2026): read as the card reads it; spam is Spam, asked
     // of the window; usurped needs the address's folder for it, which Sioul never makes.
-    assert_eq!(whole["standing"], "legitimate", "{whole}");
+    assert_eq!(whole["standing"], "legitimate", "{whole:?}");
     let spam = call(&mut server, "update_message", json!({ "message": uri, "fields": { "standing": "spam" } }));
     assert_eq!(spam["isError"], false, "{spam}");
     assert_eq!(last_acts(uri), [("junk".to_string(), String::new())]);

@@ -1,0 +1,24 @@
+# The laundry given up for good: nothing waits for the washing any more,
+# and the washing stays what it is, a chore of its own, required and laid.
+# This works today, and must keep working.
+scenario: The laundry given up for good: the washing stays required and laid
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 08:30 given up hang
+    hang: given up
+    wash: free
+    wash: laid today
+    wash: not optional

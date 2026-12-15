@@ -156,22 +156,15 @@ jobs:
   # The programs, built, checked and packed on each system, with nothing of
   # the tests' features in them.
   programs:
-    name: ${{ matrix.name }} programs
+    name: ${{ matrix.platform.name }} programs
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux
-            os: ubuntu-24.04
-          # Qt's Windows binaries are built with MSVC 2022: the 2022 image has that
-          # compiler (windows-latest is Windows 2025 with Visual Studio 2026, which
-          # should link them too, MSVC keeping binary compatibility since 2015).
-          - name: Windows
-            os: windows-2022
-          # Apple silicon; Qt's macOS binaries are universal (Intel via `universal_mac`).
-          - name: macOS
-            os: macos-15
-    runs-on: ${{ matrix.os }}
+        # macOS only on main, its tags, the weekly run and the whole runs (decided on
+        # 16 December 2026): its runners held branches' runs for hours. A branch is
+        # tested on Linux and Windows; main catches what only macOS shows.
+        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule' || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
+    runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 90
     steps:
       # Git on the Windows runners turns LF into CRLF at checkout: the files built
@@ -272,7 +265,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: sioul-${{ matrix.name }}
+          name: sioul-${{ matrix.platform.name }}
           path: dist/
           retention-days: 7
           if-no-files-found: error
@@ -401,7 +394,7 @@ jobs:
         if: runner.os != 'Linux' && github.event_name == 'workflow_dispatch' && inputs.bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: sioul-${{ matrix.name }}-bundle
+          name: sioul-${{ matrix.platform.name }}-bundle
           # The .dmg only on macOS: a zipped .app loses its frameworks' symbolic links.
           path: ${{ runner.os == 'macOS' && 'bundle/Sioul.dmg' || 'bundle/' }}
           retention-days: 7
@@ -413,20 +406,17 @@ jobs:
   # the part of them that can see the change (job "scope"). In release, as
   # they always ran: the sharing's simulations take minutes there.
   tests:
-    name: ${{ matrix.name }} tests
+    name: ${{ matrix.platform.name }} tests
     needs: scope
     if: needs.scope.outputs.tests == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux
-            os: ubuntu-24.04
-          - name: Windows
-            os: windows-2022
-          - name: macOS
-            os: macos-15
-    runs-on: ${{ matrix.os }}
+        # macOS only on main, its tags, the weekly run and the whole runs (decided on
+        # 16 December 2026): its runners held branches' runs for hours. A branch is
+        # tested on Linux and Windows; main catches what only macOS shows.
+        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule' || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
+    runs-on: ${{ matrix.platform.os }}
     # Windows runs the tests slowest: the sharing's simulations read and write
     # files at every simulated minute (docs/building.md, "The tests on
     # GitHub"). Linux's whole run takes every seed of the sweep.
@@ -547,20 +537,17 @@ jobs:
   # same folders were asked again every few seconds, each call an opening of a
   # file that Windows' antivirus looks at).
   app-tests:
-    name: ${{ matrix.name }} window tests
+    name: ${{ matrix.platform.name }} window tests
     needs: scope
     if: needs.scope.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux
-            os: ubuntu-24.04
-          - name: Windows
-            os: windows-2022
-          - name: macOS
-            os: macos-15
-    runs-on: ${{ matrix.os }}
+        # macOS only on main, its tags, the weekly run and the whole runs (decided on
+        # 16 December 2026): its runners held branches' runs for hours. A branch is
+        # tested on Linux and Windows; main catches what only macOS shows.
+        platform: ${{ fromJSON((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule' || inputs.whole) && '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"},{"name":"macOS","os":"macos-15"}]' || '[{"name":"Linux","os":"ubuntu-24.04"},{"name":"Windows","os":"windows-2022"}]') }}
+    runs-on: ${{ matrix.platform.os }}
     timeout-minutes: 90
     steps:
       - name: Keep line endings as committed

@@ -8,6 +8,9 @@
 //! source (`markdown` names it), made again from the header whenever the
 //! source changed. The source is the truth.
 //!
+//! Its attachments are copied beside its source as `x.attached.<name>`
+//! (`attach`), read through `Beside` at each render, and move with it.
+//!
 //! A draft is rendered again whenever it is saved, exported or asked for. A
 //! sent letter's PDF is never rendered again: it is the record of what
 //! left. Marking a letter as sent writes out what the header still took
@@ -16,12 +19,116 @@
 //! under the list's lock, and is handed what it needs: the letters, the
 //! render's context, today's date.
 
+use super::attach::{self, Attachment, Kind};
 use super::header::{self, Header};
 use super::{Context, Rendered, render};
 use crate::files::Probe as _;
 use crate::letters::{Letter, Letters, State};
 use jiff::civil::Date;
 use std::path::{Path, PathBuf};
+
+/// A letter's attachments, beside its source `x.md`: `x.attached.<name>`,
+/// plain names only (`attach::plain_name`): nothing else is ever read.
+#[derive(Debug, Clone, Default)]
+pub struct Beside {
+    pub dir: PathBuf,
+    /// The letter's files' name without their ending (`x`).
+    pub stem: String,
+}
+
+impl Beside {
+    /// Beside the source at `md`.
+    pub fn source(md: &Path) -> Beside {
+        Beside { dir: md.parent().map(Path::to_path_buf).unwrap_or_default(), stem: md.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default() }
+    }
+
+    /// The path of the attachment listed as `file`.
+    pub fn path(&self, file: &str) -> PathBuf {
+        self.dir.join(attach::file_name(&self.stem, file))
+    }
+}
+
+impl attach::Attached for Beside {
+    fn bytes(&self, file: &str) -> Option<Vec<u8>> {
+        if !attach::plain_name(file) {
+            return None;
+        }
+        crate::files::read(self.path(file)).ok()
+    }
+}
+
+/// A file attached to a draft whose source is at `md`: copied beside it as
+/// `x.attached.<its name>` (" 2" when taken), listed last in `header`'s
+/// attachments with `options` (their `file` set here, the options of the
+/// other kind cleared), and its name added once to the enclosures. Only a
+/// PDF or a picture is taken. Returns the name it is listed by.
+pub fn attach(md: &Path, header: &mut Header, bytes: &[u8], name: &str, mut options: Attachment) -> Result<String, String> {
+    let kind = Kind::of(bytes);
+    if kind == Kind::Unknown {
+        return Err(format!("{}: only a PDF or a picture (JPEG, PNG, WebP, GIF) is attached to a letter.", name.rsplit(['/', '\\']).next().unwrap_or(name)));
+    }
+    let beside = Beside::source(md);
+    let base = attach::name_for(name, kind);
+    let taken = |n: &str| beside.path(n).present() || header.attachments.iter().any(|a| a.file == n);
+    let file = std::iter::once(base.clone()).chain((2..1000).map(|n| attach::numbered(&base, n))).find(|n| !taken(n)).ok_or("no free name")?;
+    let path = beside.path(&file);
+    crate::files::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    options.file = file.clone();
+    if kind == Kind::Pdf {
+        options.layout.clear();
+        options.turn = 0;
+    } else {
+        options.pages.clear();
+        options.fit.clear();
+        options.turn = (options.turn % 360) / 90 * 90;
+    }
+    let line = attach::enclosure_of(&file);
+    if !header.enclosures.iter().any(|e| e.trim() == line) {
+        header.enclosures.push(line);
+    }
+    header.attachments.push(options);
+    Ok(file)
+}
+
+/// An attachment taken off a draft whose source is at `md`: out of its
+/// list, its line out of the enclosures (when no other attachment gives the
+/// same), its copy beside the source removed. The file it was copied from
+/// stays where it was.
+pub fn detach(md: &Path, header: &mut Header, file: &str) -> Result<(), String> {
+    let at = header.attachments.iter().position(|a| a.file == file).ok_or_else(|| format!("No attachment is named {file}."))?;
+    header.attachments.remove(at);
+    let line = attach::enclosure_of(file);
+    if !header.attachments.iter().any(|a| attach::enclosure_of(&a.file) == line) {
+        header.enclosures.retain(|e| e.trim() != line);
+    }
+    if attach::plain_name(file) {
+        let path = Beside::source(md).path(file);
+        if path.present() {
+            crate::files::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// A letter's attachments copied beside another's source (`to`), from beside
+/// `from`, with their options, listed in `header` (a copy's, "Write again
+/// from this one"). An attachment not there any more is left out.
+pub fn copy_attachments(from: &Path, to: &Path, header: &mut Header, list: &[Attachment]) -> Result<(), String> {
+    let beside = Beside::source(from);
+    for a in list {
+        if !attach::plain_name(&a.file) {
+            continue;
+        }
+        let Ok(bytes) = crate::files::read(beside.path(&a.file)) else { continue };
+        attach(to, header, &bytes, &a.file, a.clone())?;
+    }
+    Ok(())
+}
+
+/// The context of a render beside the source at `md`: its attachments read there.
+fn beside_context<'b>(context: &Context<'b>, beside: &'b Beside) -> Context<'b> {
+    Context { attached: beside, ..context.clone() }
+}
 
 /// The source's state as read: its name, size and time, so that a header is read again only when it changed.
 fn trace(path: &Path) -> String {
@@ -51,6 +158,7 @@ pub fn search_text(header: &Header, body: &str) -> String {
     for r in &header.to {
         out.extend([r.name.clone(), r.attention.clone(), r.address.clone()]);
     }
+    out.extend(header.attachments.iter().map(|a| a.file.clone()));
     out.push(body.to_string());
     out.into_iter().filter(|t| !t.trim().is_empty()).collect::<Vec<_>>().join("\n")
 }
@@ -76,7 +184,8 @@ fn write_both(all: &Letters, letter: &mut Letter, header: &Header, body: &str, c
     let md = source_path(all, letter).ok_or("This letter has no source.")?;
     let pdf = all.docs.path_of(&letter.file);
     let source = header::write(header, body);
-    let rendered = render(&source, context).map_err(|e| e.to_string())?;
+    let beside = Beside::source(&md);
+    let rendered = render(&source, &beside_context(context, &beside)).map_err(|e| e.to_string())?;
     crate::files::write(&md, &source).map_err(|e| format!("{}: {e}", md.display()))?;
     crate::files::write(&pdf, &rendered.pdf).map_err(|e| format!("{}: {e}", pdf.display()))?;
     letter.source = trace(&md);
@@ -149,7 +258,8 @@ pub fn rerender(all: &mut Letters, id: &str, context: &Context) -> Result<(Lette
     let (header, body) = read(all, &letter)?;
     if letter.state != State::Draft {
         let source = header::write(&header, &body);
-        let mut frozen = context.clone();
+        let beside = source_path(all, &letter).map(|md| Beside::source(&md)).unwrap_or_default();
+        let mut frozen = beside_context(context, &beside);
         frozen.today = super::date_of(&header, context.today).0;
         let mut laid = render(&source, &frozen).map_err(|e| e.to_string())?;
         laid.pdf = crate::files::read(all.docs.path_of(&letter.file)).map_err(|e| format!("{}: {e}", letter.file))?;
