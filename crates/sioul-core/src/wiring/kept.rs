@@ -70,12 +70,10 @@ fn stamp(e: &Engine, c: &Call) -> jiff::Zoned {
 
 // ---------------------------------------------------------------- tasks
 
-/// A task's file by its UID, in any list this device has.
+/// A task's file by its UID, in any list this device has, named by its UID
+/// or not (`engine::task_in`).
 fn task_here(e: &Engine, uid: &str) -> Option<(Collection, std::path::PathBuf)> {
-    (e.all_lists)().into_iter().find_map(|l| {
-        let path = l.dir.join(format!("{uid}.ics"));
-        path.present().then_some((l, path))
-    })
+    engine::task_in((e.all_lists)(), uid)
 }
 
 /// Each task the action acts on, changed by `change` (its text and the
