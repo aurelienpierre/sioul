@@ -568,8 +568,8 @@ pub struct ProjectEdit {
     /// is refused, nothing written (`save_project`).
     #[serde(default)]
     pub look_again: Option<String>,
-    /// Its main note or file: a path in the notes folder, or a whole path on
-    /// this device; "" for none (`Project::record`).
+    /// Its main note or file: a path in the notes folder, or a whole path
+    /// outside it; "" for none (`Project::record`).
     #[serde(default)]
     pub record: Option<String>,
 }
