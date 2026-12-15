@@ -739,12 +739,20 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks");
     // only a step done for good: a repeating one's turn comes back open, and closes nothing.
+    // From phase 12 Sioul's own rule closes it (preset `bigger-task-closes`) at the window's or the phone's next
+    // pass, said there with Undo, never inside this command (review of bindings-1, M6); this command only where
+    // the engine does not (`composed::module_closes`), and says which one closes in a moment otherwise.
     if status == Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
-        let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
-        if !closing.is_empty() {
-            closing.write()?;
-            let whole = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()).unwrap_or_default();
-            println!("{}{used}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
+        if sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, sioul_core::zone::now().timestamp().as_second()) {
+            let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;
+            if !closing.is_empty() {
+                closing.write()?;
+                let whole = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()).unwrap_or_default();
+                println!("{}{used}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
+                return write_task(s, task, &text);
+            }
+        } else if let Some(whole) = sioul_core::composed::closing_with(&desk.loaded.tasks, &task.uid).first().map(|t| t.title.clone()) {
+            println!("{}{used}", s.say("composed-closes-soon", &[("whole", one_line(&whole))]));
             return write_task(s, task, &text);
         }
     }

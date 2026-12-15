@@ -361,11 +361,26 @@ pub(crate) fn unpin(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> String {
     String::new()
 }
 
-/// A task done or dropped at `at` (Unix seconds), or a turn of a repeating one
-/// done: its blocks not begun deleted, their time freed; one under way ending
-/// then; those over kept, the record of when the work was done.
-pub(crate) fn closed(qt: &QtThread, shared: &Arc<Shared>, uid: &str, at: i64) {
+/// A task done (`done`) or dropped at `at` (Unix seconds), or a turn of a
+/// repeating one done: its blocks not begun deleted, their time freed; one
+/// under way ending then; those over kept, the record of when the work was
+/// done. Only while its preset is on (`time-blocks-end-done`,
+/// `time-blocks-end-aside`: off, nothing is freed). From phase 12 the rules'
+/// engine frees them, once on every device, its pass run at once; this window
+/// a repeating task's turn, and what the engine does not do
+/// (`blocks::module_leaves`).
+pub(crate) fn closed(qt: &QtThread, shared: &Arc<Shared>, uid: &str, at: i64, done: bool) {
     let zone = sioul_core::zone::current();
+    let claims = sioul_core::wiring::engine::Claims::here(&load_config());
+    if !claims.is_on(if done { blocks::END_DONE } else { blocks::END_ASIDE }) {
+        return;
+    }
+    if let Some(task) = work::find_task(shared, uid).ok().and_then(|t| work::from_its_file(&t))
+        && blocks::module_leaves(&claims, &task, at)
+    {
+        crate::arrivals::items_tick(qt, shared);
+        return;
+    }
     let mut changed = false;
     for block in found_of(uid).into_iter().filter(|b| !b.read_only && !b.recurring) {
         let path = PathBuf::from(&block.key);
@@ -417,7 +432,7 @@ pub(crate) fn follow(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 /// What changed elsewhere set right, and the times given by a drag before
 /// blocks made blocks, once each (`blocks::upkeep`, `blocks::given_times`):
 /// only what differs is written. Returns whether anything was.
-pub(crate) fn upkeep(shared: &Shared, tasks: &[Task], now: &Zoned) -> bool {
+pub(crate) fn upkeep(shared: &Shared, tasks: &[Task], now: &Zoned, claims: &sioul_core::wiring::engine::Claims) -> bool {
     let zone = now.time_zone();
     let mut wrote = false;
     // A time given by a drag before blocks, today or later: a block, once; the line goes from the task.
@@ -435,7 +450,10 @@ pub(crate) fn upkeep(shared: &Shared, tasks: &[Task], now: &Zoned) -> bool {
     }
     let (removed, _) = mail::hidden_pim(shared);
     let found: Vec<Occurrence> = FOUND.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|b| !b.read_only && !removed.contains(Path::new(&b.key))).cloned().collect();
-    for (key, fix) in blocks::upkeep(&found, tasks, now.timestamp().as_second()) {
+    // A task done or set aside: its blocks left alone while its preset is off, and to the rules' engine where it
+    // frees them (phase 12, `blocks::module_leaves`).
+    let stamp_now = now.timestamp().as_second();
+    for (key, fix) in blocks::upkeep_where(&found, tasks, stamp_now, &|task| blocks::module_leaves(claims, task, stamp_now)) {
         let path = PathBuf::from(&key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         // What would be written, when it differs: nothing is written twice.

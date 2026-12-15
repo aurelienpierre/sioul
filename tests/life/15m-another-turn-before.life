@@ -1,0 +1,31 @@
+# The washing every day, the sheets folded every three days. « Not today »
+# on the washing two days before the sheets' day changes nothing for them:
+# another turn of washing comes before their day. On their day, they are
+# free once that day's washing is done.
+scenario: Not today on the washing two days before the sheets' day changes nothing for the sheets
+bug: 15m
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task sheets: Fold and put the sheets away
+    repeat: every 3 days
+    start: 2026-03-04
+    due: 2026-03-04
+    length: 15 min
+    waits for: wash
+
+2026-03-02 09:00 not today wash
+    sheets: starts 2026-03-04
+    sheets: due 2026-03-04
+next day 09:00 done wash
+    sheets: starts 2026-03-04
+next day 08:00
+    sheets: waiting for wash
+09:00 done wash
+    sheets: free
+    sheets: laid today

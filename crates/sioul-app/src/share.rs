@@ -967,6 +967,8 @@ fn problem_text(code: &str) -> String {
         Some(("share-damaged", name)) => say("share-damaged", &[("file", file(name))]),
         Some(("share-too-big", name)) => say("share-too-big", &[("file", file(name))]),
         Some(("share-missing", name)) => say("share-missing", &[("file", file(name))]),
+        // Sioul keeping the folder itself: asked of the server in vain, no sync app to blame.
+        Some(("share-missing-server", name)) => say("share-missing-server", &[("file", file(name))]),
         Some(("share-no-room", name)) => say("share-no-room", &[("file", file(name))]),
         Some(("share-name-clash", name)) => say("share-name-clash", &[("file", file(name))]),
         Some(("share-refused", name)) => say("share-refused", &[("file", file(name))]),
@@ -1904,7 +1906,7 @@ pub(crate) fn words_read_now(qt: &QtThread, shared: &Arc<Shared>) -> bool {
     exchange(qt, shared);
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while std::time::Instant::now() < until {
-        if let Some(read) = LAST.lock().ok().and_then(|l| read_since(l.as_ref(), asked)) {
+        if let Some(read) = LAST_READ.lock().ok().and_then(|l| read_since(*l, asked)) {
             return read;
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
@@ -1912,13 +1914,50 @@ pub(crate) fn words_read_now(qt: &QtThread, shared: &Arc<Shared>) -> bool {
     false
 }
 
-/// Whether the exchange `last` (when it read the folder, what it could not
-/// do) began at or after `asked` and read the shared folder; none while none
-/// has begun since. Notes and papers left unread (Android's "All files
-/// access") say nothing of the other devices' words.
-fn read_since(last: Option<&(i64, Vec<String>)>, asked: i64) -> Option<bool> {
-    let (at, problems) = last?;
-    (*at >= asked).then(|| problems.iter().all(|p| p == "share-files-unreadable"))
+/// The window's last exchange: when it read the folder, and whether it read
+/// every other device's words (`words_read`); none before one ran.
+static LAST_READ: Mutex<Option<(i64, bool)>> = Mutex::new(None);
+
+/// Whether the exchange `last` (when it read the folder, and whether it read
+/// the other devices' words) began at or after `asked`; none while none has
+/// begun since.
+fn read_since(last: Option<(i64, bool)>, asked: i64) -> Option<bool> {
+    let (at, read) = last?;
+    (at >= asked).then_some(read)
+}
+
+/// Whether an exchange brought what settles your words on forged mail: the
+/// label logs (what "It is genuine" and "It is forged" did, `labels::Vouch`)
+/// or the settings (your words themselves).
+fn brought_words(outcome: &share::Outcome) -> bool {
+    outcome.written.iter().any(|w| w.starts_with(sioul_sync::share::SPAM_LABELS) || w == "config/config.toml")
+}
+
+/// Whether an exchange's answer (`share::exchange`; none: sharing off, no
+/// words to read) read every other device's words: one rule for the
+/// window's exchanges and the phone's step alike (third review, 3).
+pub(crate) fn words_read(exchanged: Option<&Result<share::Outcome, String>>) -> bool {
+    match exchanged {
+        None => true,
+        Some(Ok(outcome)) => !others_unread(&outcome.problems),
+        Some(Err(_)) => false,
+    }
+}
+
+/// Whether an exchange that met `problems` left another device's logs
+/// unread, so that its words on mail are not known here: the folder or its
+/// seal not there, or not this device's (`share-no-seal`,
+/// `share-sealed-otherwise`); another exchange holding the folder
+/// (`share-busy`); another device's records sealed otherwise, put back
+/// older, with a gap or a line that does not read (`share-other-seal`,
+/// `share-other-cut`, `share-other-gap`, `share-other-line`); a file that
+/// does not read or came damaged (`share-unreadable`, `share-damaged`); a part
+/// in a form newer than this Sioul reads (`share-newer`). What is not sent,
+/// or notes and papers left unread (Android's "All files access"), leaves
+/// the words read.
+pub(crate) fn others_unread(problems: &[String]) -> bool {
+    const UNREAD: [&str; 10] = ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal", "share-other-cut", "share-other-gap", "share-other-line", "share-unreadable", "share-damaged", "share-newer"];
+    problems.iter().any(|p| UNREAD.iter().any(|u| p == u || p.strip_prefix(u).is_some_and(|rest| rest.starts_with(':'))))
 }
 
 /// Who keeps a part of the work among your computers (`sioul_sync::lease`),
@@ -2108,6 +2147,8 @@ fn exchanged(outcome: &share::Outcome, began_ms: i64) {
     crate::devices::exported(outcome);
     // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
     let _ = legs_as_steps();
+    supplies_by_rules();
+    following_by_rules();
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
     crate::storage::tidy();
     if crate::alarms::health_written(outcome) {
@@ -2333,6 +2374,48 @@ pub(crate) fn legs_as_steps() -> bool {
     offered
 }
 
+/// Whether the supplies' compatibility path retires here (row 18 of the
+/// bindings audit, `supplies::compat_retired`): every other device that counts
+/// runs the rules' phase 5, when B.1 and B.2 moved into the engine. No sharing
+/// set up: alone, retired; a sharing whose folder is not here yet: not yet.
+/// Run by the sharing's own job after each exchange, as `legs_as_steps`; its
+/// answer kept for the window, `sioul` and `sioul mcp` (`supplies::say_engine_only`).
+pub(crate) fn supplies_by_rules() -> bool {
+    let retired = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), sioul_core::supplies::ENGINE_ONLY_PHASE),
+    };
+    sioul_core::supplies::say_engine_only(retired);
+    retired
+}
+
+/// Whether every other device that counts runs the rules' phase in which
+/// what followed a task or an appointment moved into the engine
+/// (`declare::FOLLOWING`): until then, an older device's module would do again
+/// an act whose Undo you press (a time block ended again: review of
+/// bindings-1, M5), so that Undo is not offered (`following_undo_offered`).
+/// Run by the sharing's own job after each exchange, as `supplies_by_rules`.
+pub(crate) fn following_by_rules() -> bool {
+    let phase = sioul_core::wiring::declare::FOLLOWING;
+    let every = match vault() {
+        None => true,
+        Some((_, None)) => false,
+        Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), u32::from(phase)),
+    };
+    sioul_core::wiring::engine::say_every_device_runs(phase, every);
+    every
+}
+
+/// Whether the Undo of an act an older device would do again
+/// (`declare::OLDER_REDOES`) is offered here: no sharing set up (no other
+/// device), or every other device runs the phase that moved it into the engine.
+pub(crate) fn following_undo_offered(act: &str) -> bool {
+    !sioul_core::wiring::declare::OLDER_REDOES.contains(&act)
+        || sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id.is_empty()
+        || sioul_core::wiring::engine::every_device_runs_here(sioul_core::wiring::declare::FOLLOWING)
+}
+
 /// Whether mail's filters may fold into the rules' list here: every other
 /// device that counts runs the rules' phase 7 (`share::filters_as_rules`);
 /// no sharing set up, no other Sioul is known here; a sharing whose folder
@@ -2416,7 +2499,7 @@ fn rebuild_then<T>(files: &[&str], then: impl FnOnce() -> T) -> Result<T, String
 /// comes at the sync app's own pace, later, and doubts say so meanwhile.
 /// Each is asked; one not installed hears nothing. Add others the same way,
 /// with the source that shows their receiver (and its package in the
-/// manifest's <queries>).
+/// manifest's `<queries>`).
 #[cfg(target_os = "android")]
 const CARRIERS: &[(&str, &str, &str)] = &[
     // Murena's eDrive (/e/OS) looks every half hour; its "force scan" receiver
@@ -2768,6 +2851,10 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
     if let Ok(outcome) = &outcome {
         let _after = sioul_core::stages::enter("after the exchange");
         exchanged(outcome, began);
+        // Your words on forged mail, settled by what every device said last (third review, 2).
+        if brought_words(outcome) {
+            crate::spam::settle_vouches();
+        }
         // Sioul keeping the folder itself: what it wrote goes up now; off this
         // thread for a quick exchange ("Taken" pressed: Android waits eight
         // seconds for its answer), the background step waiting for it.
@@ -2783,10 +2870,9 @@ pub(crate) fn exchange_here_within(fetch_first: bool, busy_most: Option<std::tim
         // On a phone, each quick exchange said in its log (adb logcat -s sioul), counts and codes
         // only: how often a background step or an alarm found nothing new (docs/android.md, "Its cost").
         if cfg!(target_os = "android") {
-            let codes: Vec<&str> = outcome.problems.iter().map(|p| p.split(':').next().unwrap_or_default()).collect();
             match outcome.quiet {
                 true => eprintln!("sioul: sharing: nothing new, nothing read"),
-                false => eprintln!("sioul: sharing: {} sent, {} received, {} waiting{}{}{}", outcome.sent, outcome.received, outcome.pending, waits_said(&outcome.waits), if codes.is_empty() { "" } else { "; " }, codes.join("; ")),
+                false => eprintln!("sioul: sharing: {} sent, {} received, {} waiting{}{}", outcome.sent, outcome.received, outcome.pending, waits_said(&outcome.waits), codes_said(&outcome.problems)),
             }
         }
         // Inside a reminder's own session, the sync app is asked once it is down (`devices::receiver`).
@@ -2916,10 +3002,19 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         let readable = files_readable();
         let sharing = share::Sharing { folder: &folder, computer: &here.id, key: &key, memory: &memory, files: readable, hurry: Some(&HURRY) };
         let (mut received, mut pending, mut waits, mut no_blob) = (0, 0, String::new(), false);
-        let (written, accounts, problems, sent) = match share::exchange(&sharing, &stores, now.as_millisecond()) {
+        let answer = share::exchange(&sharing, &stores, now.as_millisecond());
+        // Whether it read every other device's words, for what acts on them by itself (forged mail).
+        if let Ok(mut read) = LAST_READ.lock() {
+            *read = Some((now.as_second(), words_read(Some(&answer))));
+        }
+        let (written, accounts, problems, sent) = match answer {
             Ok(outcome) => {
                 // What it read and wrote, said in this device's entry (docs/database.md, "Devices"); the doses handed.
                 exchanged(&outcome, now.as_millisecond());
+                // Your words on forged mail, settled by what every device said last (third review, 2).
+                if brought_words(&outcome) {
+                    crate::spam::settle_vouches();
+                }
                 // Clients' files: one copy or two, and the move when one is due (`clientfiles`).
                 crate::clientfiles::after_exchange(&qt, &shared, &outcome);
                 // A draft changed here and replaced whole by another device's later version is said.
@@ -2994,9 +3089,8 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         // On a phone nobody reads the status line: what each exchange did goes to its
         // log (adb logcat), counts and problems only, never what was exchanged.
         if cfg!(target_os = "android") {
-            // Codes alone: a note's name is what was exchanged.
-            let codes: Vec<&str> = problems.iter().map(|p| p.split(':').next().unwrap_or_default()).collect();
-            eprintln!("sioul: sharing: {sent} sent, {received} received, {pending} waiting{waits}{}{}", if codes.is_empty() { "" } else { "; " }, codes.join("; "));
+            // Codes alone, each counted once: a note's name is what was exchanged.
+            eprintln!("sioul: sharing: {sent} sent, {received} received, {pending} waiting{waits}{}", codes_said(&problems));
         }
         // A part met in a newer form than this Sioul reads: said once in the
         // status line, calmly, the first time this Sioul meets it (Settings
@@ -3009,7 +3103,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
         if !readable && stores.iter().any(|s| matches!(s.shape, share::Shape::Files)) {
             said.push("share-files-unreadable".into());
         }
-        said.dedup();
+        once_each(&mut said);
         remember(&said, now.as_second());
         if let Ok(mut last) = LAST.lock() {
             *last = Some((now.as_second(), said));
@@ -3041,6 +3135,28 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
 }
 
 // ---------------------------------------------------------------- shared as soon as it is saved
+
+/// The problems of an exchange for a phone's log: each code once, with how
+/// many files said it ("; problems: share-missing-server 16"), never a
+/// file's name; "" when none. Until 15 December 2026 each problem's code was
+/// written in turn, sixteen « share-missing » joined in one line.
+fn codes_said(problems: &[String]) -> String {
+    let mut counted: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for problem in problems {
+        *counted.entry(problem.split(':').next().unwrap_or_default()).or_default() += 1;
+    }
+    if counted.is_empty() {
+        return String::new();
+    }
+    format!("; problems: {}", counted.iter().map(|(code, n)| format!("{code} {n}")).collect::<Vec<_>>().join(", "))
+}
+
+/// The same problem said once, where it came first: one notice per file at
+/// most, whatever path said it twice (`dedup` left those not side by side).
+fn once_each(said: &mut Vec<String>) {
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    said.retain(|problem| seen.insert(problem.clone()));
+}
 
 /// Why notes and papers received wait, for the log: " (unknown 2, backoff 1)", "" when none.
 fn waits_said(waits: &std::collections::BTreeMap<String, usize>) -> String {
@@ -3516,11 +3632,14 @@ fn mirror_step_for(folder: &Path, own: &str, whole: bool, urgent: bool) {
     // On a phone, its log (adb logcat): counts and a code, never a name nor
     // an address; what the listings read, in bytes, so that a night's mobile
     // data says where it went (review of 17 October 2026, M4).
-    // A step that only looked (a few kilobytes) is not said at each minute;
-    // the bytes are those read, the server's compression undone.
-    if cfg!(target_os = "android") && (stepped.fetched + stepped.sent > 0 || stepped.listed_bytes >= 64 << 10 || stepped.problem.is_some()) {
+    // A step that only listed a little (a few kilobytes) is not said at each
+    // minute; one that found the folder unchanged (its ETag, a few hundred
+    // bytes) says « listed: unchanged », so that the log shows the listings
+    // left out. The bytes are those read, the server's compression undone.
+    if cfg!(target_os = "android") && (stepped.fetched + stepped.sent > 0 || stepped.listed_bytes >= 64 << 10 || stepped.problem.is_some() || stepped.unchanged) {
         let code = stepped.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
-        eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; listed {} ({} bytes read){code}", stepped.fetched, stepped.bytes, stepped.sent, stepped.listed, stepped.listed_bytes);
+        let listed = if stepped.unchanged { format!("listed: unchanged ({} bytes read)", stepped.listed_bytes) } else { format!("listed {} ({} bytes read)", stepped.listed, stepped.listed_bytes) };
+        eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; {listed}{code}", stepped.fetched, stepped.bytes, stepped.sent);
     }
 }
 
@@ -3547,7 +3666,8 @@ fn mirror_sealed(folder: &Path, own: &str, key: &[u8; 32]) -> usize {
     if cfg!(target_os = "android") && (pulled.fetched + pulled.held + pulled.paced + pulled.let_go > 0 || pulled.listed_bytes > 0 || pulled.problem.is_some()) {
         let code = pulled.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
         let failed = if pulled.listing_failed { "; blobs listing failed" } else { "" };
-        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} did not open whole, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.held, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
+        // How many still wait: a backlog coming down tells itself from the same files fetched again.
+        eprintln!("sioul: sharing: sealed files: {} fetched ({} bytes), {} still waited for, {} did not open whole, {} left for later on this connection; listed {} ({} bytes read); let go of {} ({} bytes){failed}{code}", pulled.fetched, pulled.bytes, pulled.still, pulled.held, pulled.paced, pulled.listed, pulled.listed_bytes, pulled.let_go, pulled.freed);
     }
     pulled.fetched
 }
@@ -4343,10 +4463,39 @@ mod tests {
     fn words_are_read_by_an_exchange_begun_since() {
         let asked = 1_791_360_000;
         assert_eq!(read_since(None, asked), None, "none yet: waited for");
-        assert_eq!(read_since(Some(&(asked - 1, Vec::new())), asked), None, "begun before: waited for");
-        assert_eq!(read_since(Some(&(asked, Vec::new())), asked), Some(true));
-        assert_eq!(read_since(Some(&(asked + 5, vec!["share-files-unreadable".to_string()])), asked), Some(true), "notes unread say nothing of the words");
-        assert_eq!(read_since(Some(&(asked + 5, vec!["share-folder-missing: /x".to_string()])), asked), Some(false), "the folder unread: nothing moves");
+        assert_eq!(read_since(Some((asked - 1, true)), asked), None, "begun before: waited for");
+        assert_eq!(read_since(Some((asked, true)), asked), Some(true));
+        assert_eq!(read_since(Some((asked + 5, false)), asked), Some(false), "the words unread: nothing moves");
+    }
+
+    /// Your words on forged mail are settled after an exchange that brought
+    /// label logs or settings, not after one that brought neither (third
+    /// review, 2).
+    #[test]
+    fn words_are_settled_after_an_exchange_that_brought_them() {
+        let brought = |written: &[&str]| brought_words(&share::Outcome { written: written.iter().map(|w| w.to_string()).collect(), ..share::Outcome::default() });
+        assert!(brought(&[sioul_sync::share::SPAM_LABELS]));
+        assert!(brought(&["data/invoices/", "config/config.toml"]));
+        assert!(!brought(&["data/invoices/", sioul_sync::share::SPAM_MOVED]));
+        assert!(!brought(&[]));
+    }
+
+    /// One rule, the window's and the phone's, for whether an exchange read
+    /// the other devices' words (third review, 3): an exchange that went
+    /// through, whatever it could not send; never one whose folder or seal
+    /// was not there, or that left another device's records unread; never
+    /// one that failed. Sharing off: there are none to read.
+    #[test]
+    fn an_exchange_reads_the_words_unless_it_left_a_device_unread() {
+        let met = |problems: &[&str]| Some(Ok(share::Outcome { problems: problems.iter().map(|p| p.to_string()).collect(), ..share::Outcome::default() }));
+        assert!(words_read(None), "sharing off");
+        assert!(words_read(met(&[]).as_ref()));
+        assert!(words_read(met(&["share-files-unreadable", "share-host-full", "share-too-big:notes/a.md"]).as_ref()), "what is not sent, notes unread");
+        for unread in ["share-no-seal", "share-sealed-otherwise", "share-busy", "share-other-seal:desk", "share-other-cut:phone", "share-other-gap:phone", "share-other-line:phone", "share-unreadable:/x", "share-damaged:files/notes/a.md", "share-newer:spam"] {
+            assert!(!words_read(met(&["share-host-full", unread]).as_ref()), "{unread}");
+        }
+        assert!(!others_unread(&["share-busyness".to_string()]), "a code by its whole name");
+        assert!(!words_read(Some(&Err("share-folder-missing".to_string()))), "failed");
     }
 
     /// Sioul's own link to the server beside the sync app, down since it last
@@ -4488,7 +4637,7 @@ mod tests {
     /// time: this device's row has a cell for each time its week has (work
     /// and admin hours set, Health's meals and sleep not), in words, as the
     /// hours say while nothing is said of it; a cell said in the window
-    /// ("at.<time>") is written into the settings and shows at once, marked
+    /// (`"at.<time>"`) is written into the settings and shows at once, marked
     /// as changed; "none" is your word for nothing; "" puts it back; a time
     /// that is none of the five, or words that name no area, are refused in
     /// words, nothing written. Alone, what this device is not for is said to
@@ -4684,6 +4833,30 @@ mod tests {
         assert_eq!(waits_said(&std::collections::BTreeMap::new()), "");
         let waits: std::collections::BTreeMap<String, usize> = [("no-blob".to_string(), 2), ("backoff".to_string(), 1)].into();
         assert_eq!(waits_said(&waits), " (backoff 1, no-blob 2)");
+    }
+
+    /// 15 December 2026: a phone's log said sixteen « share-missing » joined
+    /// in one line. Each code once, counted, never a file's name; and a
+    /// problem said twice is one notice.
+    #[test]
+    fn the_log_counts_each_problem_once_and_a_file_is_said_once() {
+        assert_eq!(codes_said(&[]), "");
+        let problems: Vec<String> = (0..16).map(|n| format!("share-missing-server:files/notes/n{n}.md")).chain(["share-damaged:files/notes/x.md".to_string()]).collect();
+        let line = codes_said(&problems);
+        assert_eq!(line, "; problems: share-damaged 1, share-missing-server 16");
+        assert!(!line.contains("files/"), "never a name: {line}");
+        let mut said = vec!["share-missing-server:files/notes/a.md".to_string(), "share-damaged:files/notes/b.md".to_string(), "share-missing-server:files/notes/a.md".to_string()];
+        once_each(&mut said);
+        assert_eq!(said, vec!["share-missing-server:files/notes/a.md".to_string(), "share-damaged:files/notes/b.md".to_string()]);
+    }
+
+    /// The connector's words for a content missing: Sioul asks the server
+    /// again by itself, and no sync app is spoken of (none carries the folder).
+    #[test]
+    fn a_content_missing_in_the_connectors_mode_speaks_of_the_server() {
+        let said = problem_text("share-missing-server:files/notes/a.md");
+        assert!(!said.is_empty() && !said.starts_with("share-missing-server"), "in words: {said}");
+        assert_ne!(said, problem_text("share-missing:files/notes/a.md"));
     }
 
     /// A dose's alarm (`health::alarm_decide`) asks for the others' news

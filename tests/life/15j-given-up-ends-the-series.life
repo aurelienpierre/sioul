@@ -1,0 +1,27 @@
+# « Give up » on a task that comes back ends its whole series: it is given
+# up and never comes back. TODO 15j asks the window to say so (« never
+# comes back ») and to offer Undo; those words and that Undo are the
+# window's, out of this runner's reach (its undo puts the files back). What
+# the core does is pinned here: the series ends, the rules hear « is set
+# aside », and putting the file back makes it a chore again.
+scenario: Given up, a task that comes back ends its whole series
+start: 2026-03-02 08:00
+
+task bins: Take the bins out
+    repeat: weekly
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 5 min
+
+2026-03-02 19:00 given up bins
+    bins: given up
+    bins: raised set aside
+19:01 undo
+    bins: to do
+    bins: starts 2026-03-02
+    bins: free
+19:05 given up bins
+2026-03-09 08:00
+    bins: given up
+    bins: not laid today
+    bins: not offered

@@ -28,18 +28,24 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs. Phase 14 (15 December
-/// 2026, `BACKGROUND`): a task in the background, its three events and the
-/// preset that tells you when it asks for you.
+/// Sioul of phase 10 does not know and never runs. Phase 12 (`FOLLOWING`,
+/// 15 December 2026): what followed a task or an appointment by itself in the
+/// window's re-plan moves into the engine as presets
+/// (`SINCE_PHASE_FOLLOWING`): a bigger task closes with its last step
+/// (`ITSELF`), each module leaving to the engine what it claims
+/// (`engine::Claims`) and doing nothing while its preset is off. Phase 13 is
+/// the Pennylane branch's. Phase 14 (15 December 2026, `BACKGROUND`): a task
+/// in the background, its three events and the preset that tells you when it
+/// asks for you.
 pub const PHASE: u8 = BACKGROUND;
 
 /// The phase of the tasks in the background (TODO 15p): a task goes in the
 /// background, asks for you (its return time came, or an agent or a program
 /// said so), comes back in hand; the field "in the background"; the preset
 /// `background-asks-told`. A Sioul of an earlier phase keeps such a rule and
-/// never runs it. Phases 12 and 13 belong to the branches that land before
-/// this one (pennylane, bindings-1); taken after them, so that this one
-/// number is the only line to change if the order differs.
+/// never runs it. Phase 12 is `FOLLOWING` (bindings-1, landed) and 13 the
+/// Pennylane branch's; taken after them, so that this one number is the only
+/// line to change if the order differs.
 pub const BACKGROUND: u8 = 14;
 
 /// The mark of what is not planned at all: what the audit of 10 December
@@ -451,6 +457,25 @@ pub fn at_fetch_act(act: &str) -> bool {
     act == "reply" || act.strip_prefix("mail-").is_some_and(|a| AT_FETCH_ACTIONS.contains(&a))
 }
 
+/// The acts recorded with no Undo of their own, in the rule's history nor in
+/// the status line: a call's time added to its person's task (the task is
+/// yours to edit); what followed an appointment that moved (moving it back
+/// brings what follows it back with it, and a follower's date put back by
+/// itself would no longer follow its appointment: review of bindings-1, M5).
+pub const NO_UNDO: &[&str] = &["joined", "followed"];
+
+/// The acts a device on an older phase does again by itself after their
+/// Undo, its module reading the state they changed (a time block of a task
+/// done ended again): their Undo is offered once every device runs the
+/// phase that moved them into the engine (`FOLLOWING`, `engine::every_device_runs_here`).
+pub const OLDER_REDOES: &[&str] = &["ended", "unblocked"];
+
+/// Whether an act of the record can be put back by Undo: one some action
+/// records, with an Undo (`NO_UNDO`), never one done on a message's server.
+pub fn undoable_act(act: &str) -> bool {
+    !act.is_empty() && !NO_UNDO.contains(&act) && !at_fetch_act(act) && recording(act).is_some()
+}
+
 /// Whether `action` of `kind` is done at each fetch, on the message's server.
 pub fn at_fetch(kind: &str, action: &str) -> bool {
     kind == "message" && AT_FETCH_ACTIONS.contains(&action)
@@ -648,6 +673,9 @@ pub const ENERGIES: &[Choice] = &[Choice { id: "light", phase: 3 }, Choice { id:
 
 const PRESENT: &[Test] = &[test("exists", Value::None), test("missing", Value::None)];
 const NUMBER_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number)];
+/// A task's estimate: a number, or none at all (phase 12: a bigger task without
+/// an estimate of its own closes with its last step, `bigger-task-closes`).
+const ESTIMATE_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number), test("exists", Value::None), test("missing", Value::None)];
 const CONTAINS: &[Test] = &[test("contains", Value::Text), test("not-contains", Value::Text)];
 const WORDS: &[Test] = &[test("has-words", Value::Words)];
 const SAME_TEXT: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text)];
@@ -689,7 +717,7 @@ const TASK: TypeDecl = TypeDecl {
         choice("area", AREAS),
         choice("type", TASK_TYPES),
         choice("priority", PRIORITIES),
-        later("estimate", NUMBER_TESTS, 3),
+        later("estimate", ESTIMATE_TESTS, 3),
         choice("energy", ENERGIES),
         later("date", PRESENT, 3),
         later("repeats", PRESENT, 3),
@@ -724,8 +752,8 @@ const TASK: TypeDecl = TypeDecl {
             records: &["task"],
         },
         // Its target found from what triggered the rule: after a call, the task to call back whom it
-        // was with (`call-back`'s); after a message sent, the task whose draft it was; after anything
-        // else, the tasks tied to it.
+        // was with (`call-back`'s); after a message sent, the task whose draft it was; after a task's
+        // last step done, that task itself (`ITSELF`); after anything else, the tasks tied to it.
         ActionDecl {
             id: "mark-done",
             group: "self",
@@ -737,7 +765,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 1,
             run: Some(super::dispatch::run_mark_done),
             back: Some(super::dispatch::back_closed),
-            records: &["closed", "done"],
+            records: &["closed", "done", "whole-done"],
         },
         // A missed call's task (`callback`): one open task per person, the call's time added to it (`wiring::call`).
         ActionDecl {
@@ -753,10 +781,13 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::dispatch::back_joined),
             records: &["joined"],
         },
+        // Its date asked: so many working days after the moment; or, after an appointment moved, its day
+        // (`day`, from its start: phase 12, preset D.2), the tasks paired with it and its journeys following
+        // it by the pairing's own rules (`moves::upkeep_where`).
         ActionDecl {
             id: "set-date",
             group: "self",
-            params: &[param("days", Value::Number, true)],
+            params: &[param("days", Value::Number, false), ParamDecl { id: "day", value: Value::Date, required: false, fixed: false, from: &["start"] }],
             writes: Writes::Task,
             undo: true,
             once: "rules-once-record",
@@ -764,7 +795,7 @@ const TASK: TypeDecl = TypeDecl {
             phase: 3,
             run: Some(super::kept::run_set_date),
             back: Some(super::kept::back_task_edit),
-            records: &["dated"],
+            records: &["dated", "followed"],
         },
         ActionDecl {
             id: "tag",
@@ -817,6 +848,23 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::kept::run_set_aside),
             back: Some(super::kept::back_task_edit),
             records: &["aside"],
+        },
+        // What prepared an appointment over (preset D.1, phase 12): its open steps that came before it set
+        // aside (marked with its end, brought back from its card), its task closed once none is left; the
+        // pairing's own rules (`pairs::closing_where`), stamped with the appointment's end, so that every
+        // device and an older Sioul's module write the same bytes.
+        ActionDecl {
+            id: "set-aside-preparation",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-not-yet"],
+            phase: FOLLOWING,
+            run: Some(super::kept::run_set_aside_preparation),
+            back: Some(super::kept::back_prepared),
+            records: &["prepared"],
         },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
@@ -889,6 +937,22 @@ const EVENT: TypeDecl = TypeDecl {
             run: Some(super::kept::run_event_category),
             back: Some(super::kept::back_event_edit),
             records: &["categorised"],
+        },
+        // The time blocks kept for a task that is done or set aside (phase 12, presets B.6): those to come
+        // taken out, one under way ended at that moment, as the window's Done always did (`blocks::closing`);
+        // never a meeting with others, one that comes back, nor a calendar you may only read.
+        ActionDecl {
+            id: "end",
+            group: "self",
+            params: &[],
+            writes: Writes::Event,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-meeting", "rules-refused-read-only"],
+            phase: FOLLOWING,
+            run: Some(super::kept::run_end_blocks),
+            back: Some(super::kept::back_ended),
+            records: &["ended", "unblocked"],
         },
         // A series paused on the days it pauses for (preset D.6, the clock's): kept on every device
         // by `series::keep` from the series' own lines; a time you put back stays put back.
@@ -1592,6 +1656,10 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What a finished task used, what a task to resupply brought; the task to resupply.
         ("supply", "take-out" | "came-in") => &["task/is-done"],
         ("supply", "resupply") => &["supply/runs-low"],
+        // What prepared an appointment, set aside once it is over (phase 12).
+        ("task", "set-aside-preparation") => &["event/is-over"],
+        // A task's time blocks ended once it is done or set aside (phase 12).
+        ("event", "end") => &["task/is-done", "task/is-set-aside"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
         ("task" | "event", _) | ("none", "tie") => NOT_THE_CLOCK,
@@ -1681,6 +1749,35 @@ pub fn tells_alone(kind: &str, then_kind: &str, action: &str) -> bool {
 /// The phase a rule that tells without a condition needs (`tells_alone`).
 pub const TELLS_ALONE: u8 = 9;
 
+/// The phase a rule that closes the task its event names needs (`on_itself`):
+/// an older Sioul would close the tasks tied to it instead.
+pub const ITSELF: u8 = FOLLOWING;
+
+/// Whether a rule's action is done to the very task its event names (phase
+/// 11): a task's last step done, that task marked done (`engine::mark_done`).
+pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
+    matches!((when_kind, event, then_kind, action), ("task", "last-step-done", "task", "mark-done"))
+}
+
+/// Whether a rule acts again each time its event happens again to the same
+/// object, rather than once per object (`dispatch::once_object`): what keeps
+/// a state in step with another, where a second real change must be followed
+/// too (review of bindings-1, H2). A task's time blocks freed each time it is
+/// done or set aside (`event/end`); a bigger task closed each time its last
+/// step is done (`on_itself`); what follows an appointment each time it moves
+/// (`task/set-date` with its `day`). Each such act is named by the moment of
+/// the change, the same on every device: a completion, a file's own stamp.
+pub fn each_time(when_kind: &str, event: &str, then_kind: &str, action: &str, with_day: bool) -> bool {
+    matches!((then_kind, action), ("event", "end")) || on_itself(when_kind, event, then_kind, action) || (then_kind == "task" && action == "set-date" && with_day)
+}
+
+/// The phase of the acts that follow a task or an appointment, which moved
+/// into the engine from the window's re-plan (`SINCE_PHASE_FOLLOWING`): the
+/// one number to change if the branches land in another order (13 is
+/// Pennylane's, 11 the letter's preset). `PHASE`, `ITSELF`, `MOVED_PHASES`
+/// and `moved_in` follow it; the state file is `rules/presets-since-<it>`.
+pub const FOLLOWING: u8 = 12;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -1756,6 +1853,15 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 
 /// Every type, in the order the editor offers them.
 pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
+
+/// The type a parameter taken from the trigger names when it is no field
+/// of a condition: an appointment's day (`start`, phase 12), else a message's.
+fn from_of(from: &str) -> &'static str {
+    match from {
+        "start" => "event",
+        _ => "message",
+    }
+}
 
 /// A type by its id.
 pub fn of(id: &str) -> Option<&'static TypeDecl> {
@@ -1933,7 +2039,7 @@ pub fn catalogue(tr: &Translator) -> Catalogue {
                             value: p.value,
                             required: p.required,
                             fixed: p.fixed,
-                            from: p.from.iter().map(|f| Named { id: f, name: field_name(tr, TYPES.iter().find(|t| t.field(f).is_some()).map_or("message", |t| t.id), f), available: true, phase: 1 }).collect(),
+                            from: p.from.iter().map(|f| Named { id: f, name: field_name(tr, TYPES.iter().find(|t| t.field(f).is_some()).map_or_else(|| from_of(f), |t| t.id), f), available: true, phase: 1 }).collect(),
                             choices: param_choices(tr, p.id),
                         })
                         .collect(),
@@ -2044,18 +2150,24 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
-    preset("bigger-task-closes", "B.4", ("task", "is-done"), ("task", "mark-done"), 2),
+    // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
+    PresetDecl { conditions: &[("estimate", "missing", &[]), ("repeats", "missing", &[])], ..preset("bigger-task-closes", "B.4", ("task", "last-step-done"), ("task", "mark-done"), ITSELF) },
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
     // A task in the background asks for you: its return time came, or an agent or a program said
     // so (TODO 15p). Said once, when the moment allows it (do-not-disturb, a pause), with Go back
     // to it, and Ten more minutes for a return time. Only while it is still in the background.
     PresetDecl { conditions: &[("in-background", "exists", &[])], with: &[("level", "now")], ..preset("background-asks-told", "C.13", ("task", "asks-for-you"), ("none", "tell"), BACKGROUND) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
+    // A task done or set aside: its time blocks to come go, one under way ends then (phase 12).
+    preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
+    preset("time-blocks-end-aside", "B.6", ("task", "is-set-aside"), ("event", "end"), FOLLOWING),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
-    preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside"), 2),
-    preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), 2),
+    // What prepared an appointment over set aside, its task closed (phase 12); never a meeting with others nor a whole day.
+    PresetDecl { conditions: &[("guests", "missing", &[]), ("all-day", "missing", &[])], ..preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside-preparation"), FOLLOWING) },
+    // The tasks paired with an appointment moved, and its journeys, follow its day (phase 12).
+    PresetDecl { with: &[("day", "from:start")], ..preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), FOLLOWING) },
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], ..preset("conflict-said", "D.4", ("event", "moves"), ("none", "tell"), NOT_PLANNED) },
@@ -2118,14 +2230,11 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     "money-mail-planned",
     "money-mail-joined",
     "repeating-task-next-turn",
-    "bigger-task-closes",
     "wait-over-told",
     "time-blocks-follow",
     "first-estimate",
     "date-asked-reminded",
     "event-reminded",
-    "preparation-set-aside",
-    "paired-task-follows",
     "child-event-asked",
     "child-event-follow-up",
     "conflict-said",
@@ -2160,7 +2269,7 @@ pub fn old_switch(preset: &str) -> Option<&'static str> {
 /// Presets the rules' engine runs (`wiring::call` for calls, `engine` for
 /// the others): no module of their own; their switch and choices are theirs
 /// (`[presets.<id>]`), each on until you turn it off.
-pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "background-asks-told"];
+pub const BY_ENGINE: &[&str] = &["missed-call-task", "call-closes-task", "payment-refused-task", "send-closes-task", "sign-in-joins-code", "site-notice-folds", "bounce-said", "paper-renewal-told", "contract-notice-told", "site-file-kept", "invoice-due-told", "supplies-used", "resupply-task", "away-reply", "letter-task-done", "bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside", "background-asks-told"];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
@@ -2178,8 +2287,17 @@ pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-t
 /// (`supplies::settle`, `supplies::make_resupplies`), with the same ids.
 pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "resupply-task"];
 
+/// Presets that moved into the engine in phase `FOLLOWING`, acting from the
+/// moment this device first ran it: a bigger task closed with its last step
+/// (B.4, `composed::module_closes` leaving it to the engine from then); what
+/// prepared an appointment over set aside (D.1, `pairs::closing_where`); the
+/// tasks paired with an appointment moved and its journeys following it (D.2,
+/// `moves::upkeep_where`); the time blocks of a task done or set aside ended
+/// (B.6, `blocks::closing`).
+pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
+
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
-pub const MOVED_PHASES: &[u8] = &[4, 5];
+pub const MOVED_PHASES: &[u8] = &[4, 5, FOLLOWING];
 
 /// The phase in which a preset moved into the engine from a module of its
 /// own, which keeps what began before (`engine::Moved`); none for the others.
@@ -2188,6 +2306,8 @@ pub fn moved_in(preset: &str) -> Option<u8> {
         Some(4)
     } else if SINCE_PHASE_FIVE.contains(&preset) {
         Some(5)
+    } else if SINCE_PHASE_FOLLOWING.contains(&preset) {
+        Some(FOLLOWING)
     } else {
         None
     }
@@ -2501,9 +2621,11 @@ mod tests {
                 ("task", "move-to-list"),
                 ("task", "add-step"),
                 ("task", "set-aside"),
+                ("task", "set-aside-preparation"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),
+                ("event", "end"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
                 ("movement", "plan"),

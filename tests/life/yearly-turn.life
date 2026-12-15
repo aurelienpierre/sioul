@@ -1,0 +1,14 @@
+# The boiler descaled once a year: done on the day, the next turn is a year on.
+scenario: A yearly turn done on its day comes back a year later
+start: 2026-03-10 09:00
+
+task boiler: Descale the boiler
+    repeat: yearly
+    start: 2026-03-10
+    due: 2026-03-10
+    length: 45 min
+
+2026-03-10 10:00 done boiler
+    boiler: starts 2027-03-10
+    boiler: due 2027-03-10
+    boiler: to do

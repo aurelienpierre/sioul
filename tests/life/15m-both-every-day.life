@@ -1,0 +1,36 @@
+# Two chores that come back every day: run the washing machine, then hang
+# the laundry. Hanging waits for this day's washing, never for tomorrow's:
+# once the washing is done, the laundry is free the same day.
+# (TODO 15m: today the laundry waits for ever, since the washing never
+# closes for good: ticked, it comes back at its next turn.)
+scenario: Both come back every day: the laundry is free once this day's washing is done
+bug: 15m
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 08:00
+    wash: free
+    hang: waiting for wash
+09:00 done wash
+    wash: to do
+    wash: starts 2026-03-03
+    wash: waiting until 2026-03-03
+    hang: free
+    hang: laid today
+11:00 done hang
+    hang: starts 2026-03-03
+next day 08:00
+    wash: free
+    hang: waiting for wash

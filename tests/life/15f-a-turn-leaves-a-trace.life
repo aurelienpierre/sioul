@@ -1,0 +1,20 @@
+# A chore that comes back, ticked done: its turn leaves a trace. It is
+# shown among the things done this week, and the rules hear « is done »,
+# never « is put off » (its date moved on because it was done).
+# Today the turn is reset to « to do » and leaves nothing.
+scenario: A turn done leaves a trace: shown as done this week, and heard by the rules as done
+bug: 15f
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+2026-03-02 09:00 done plants
+    plants: starts 2026-03-03
+    plants: to do
+    plants: shown as done
+    plants: raised done
+    plants: not raised put off
