@@ -120,6 +120,38 @@ Item {
             compare(named(panel, "meanwhileTask")[0].text, "Empty the bin, 3 min")
         }
 
+        // Its cost at a phone's width (412): the timer in hand with no task in the background is
+        // as before but one button (and two empty loaders); the lines' block is made only while a
+        // task is in the background; the menu only when asked, then taken away. Said in the run's
+        // log for the report (15 December 2026, before this branch: 255 px and 70 objects).
+        function count(item) {
+            let n = 1
+            for (let i = 0; i < item.children.length; i++)
+                n += count(item.children[i])
+            return n
+        }
+
+        function test_its_cost_at_a_phone_s_width() {
+            panel.session = { task: "shoes", title: "Shine the shoes", start: root.now - 60, planned: 15, paused_at: null, paused: 0, stopped: "", background: [] }
+            waitForRendering(panel)
+            const alone = panel.implicitHeight
+            const objects = count(panel)
+            panel.session = { task: "shoes", title: "Shine the shoes", start: root.now - 60, planned: 15, paused_at: null, paused: 0, stopped: "", background: [root.line] }
+            waitForRendering(panel)
+            const withLine = panel.implicitHeight
+            const objectsWithLine = count(panel)
+            mouseClick(named(panel, "backgroundButton")[0])
+            waitForRendering(panel)
+            const choosing = panel.implicitHeight
+            const objectsChoosing = count(panel)
+            console.warn("sioul-objects: the timer at 412 points, in hand " + alone + " px and " + objects + " objects; one task in the background " + withLine + " px and " + objectsWithLine + " objects; its menu open " + choosing + " px and " + objectsChoosing + " objects")
+            verify(withLine - alone < 120, "one line, and what to do meanwhile: " + (withLine - alone))
+            verify(objectsWithLine - objects <= 20, "the lines' block, made only while a task is in the background: " + (objectsWithLine - objects))
+            panel.choosing = false
+            waitForRendering(panel)
+            compare(count(panel), objectsWithLine, "the menu taken away once closed")
+        }
+
         function test_a_task_a_start_ended_is_offered_to_stay_in_the_background() {
             panel.session = { task: "sioul", title: "Sioul", start: root.now - 30, planned: 0, paused_at: null, paused: 0, stopped: "", background: [], ended: { task: "shoes", line: "Shine the shoes stopped, 12 min kept." } }
             waitForRendering(panel)

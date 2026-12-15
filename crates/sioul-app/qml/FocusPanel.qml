@@ -463,84 +463,96 @@ Item {
                 }
             }
 
-            // A task the last Start ended: kept in the background after all, if you say so.
-            RowLayout {
-                visible: focusWindow.inHand && focusWindow.session.ended !== undefined
+            // The tasks in the background, and a task the last Start ended: made only while there are some.
+            Loader {
+                active: focusWindow.held.length > 0 || (focusWindow.session !== null && focusWindow.session.task !== "" && focusWindow.session.ended !== undefined)
+                visible: active
                 Layout.fillWidth: true
-                spacing: 6
+                sourceComponent: Component {
+                    ColumnLayout {
+                        spacing: 10
 
-                Label {
-                    Layout.fillWidth: true
-                    text: visible ? focusWindow.session.ended.line : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: focusWindow.theme.muted
-                }
-                Button {
-                    objectName: "keepInBackground"
-                    flat: true
-                    text: focusWindow.sioul.text("focus-keep-in-background")
-                    onClicked: focusWindow.keepInBackground(focusWindow.session.ended.task)
-                }
-            }
+                        // A task the last Start ended: kept in the background after all, if you say so.
+                        RowLayout {
+                            visible: focusWindow.session !== null && focusWindow.session.task !== "" && focusWindow.session.ended !== undefined
+                            Layout.fillWidth: true
+                            spacing: 6
 
-            // One line per task in the background: a touch takes it back in hand.
-            Repeater {
-                model: focusWindow.held
+                            Label {
+                                Layout.fillWidth: true
+                                text: visible ? focusWindow.session.ended.line : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                color: focusWindow.theme.muted
+                            }
+                            Button {
+                                objectName: "keepInBackground"
+                                flat: true
+                                text: focusWindow.sioul.text("focus-keep-in-background")
+                                onClicked: focusWindow.keepInBackground(focusWindow.session.ended.task)
+                            }
+                        }
 
-                delegate: ItemDelegate {
-                    id: heldLine
+                        // One line per task in the background: a touch takes it back in hand.
+                        Repeater {
+                            model: focusWindow.held
 
-                    required property var modelData
+                            delegate: ItemDelegate {
+                                id: heldLine
 
-                    objectName: "backgroundLine"
-                    Layout.fillWidth: true
-                    Accessible.name: lineWords.text
-                    Accessible.description: focusWindow.sioul.text("focus-background-touch")
-                    onClicked: focusWindow.takeBack(heldLine.modelData.task)
-                    // Someone else's words may be in it: drawn as plain text.
-                    contentItem: Label {
-                        id: lineWords
+                                required property var modelData
 
-                        text: heldLine.modelData.line
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.bold: heldLine.modelData.asks
-                        color: focusWindow.theme.text
+                                objectName: "backgroundLine"
+                                Layout.fillWidth: true
+                                Accessible.name: lineWords.text
+                                Accessible.description: focusWindow.sioul.text("focus-background-touch")
+                                onClicked: focusWindow.takeBack(heldLine.modelData.task)
+                                // Someone else's words may be in it: drawn as plain text.
+                                contentItem: Label {
+                                    id: lineWords
+
+                                    text: heldLine.modelData.line
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    font.bold: heldLine.modelData.asks
+                                    color: focusWindow.theme.text
+                                }
+                            }
+                        }
+                        // What to do meanwhile: three tasks at most, shown only when asked.
+                        Button {
+                            objectName: "meanwhile"
+                            visible: focusWindow.held.length > 0 && focusWindow.meanwhile === null
+                            Layout.fillWidth: true
+                            flat: true
+                            text: focusWindow.sioul.text("focus-background-meanwhile")
+                            onClicked: focusWindow.askMeanwhile()
+                        }
+                        Label {
+                            visible: focusWindow.meanwhile !== null && focusWindow.meanwhile.length === 0
+                            Layout.fillWidth: true
+                            text: focusWindow.sioul.text("focus-background-meanwhile-none")
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            color: focusWindow.theme.muted
+                        }
+                        Repeater {
+                            model: focusWindow.meanwhile !== null ? focusWindow.meanwhile : []
+
+                            delegate: Label {
+                                required property var modelData
+
+                                objectName: "meanwhileTask"
+                                Layout.fillWidth: true
+                                text: modelData.line
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                                color: focusWindow.theme.text
+                            }
+                        }
                     }
-                }
-            }
-            // What to do meanwhile: three tasks at most, shown only when asked.
-            Button {
-                objectName: "meanwhile"
-                visible: focusWindow.held.length > 0 && focusWindow.meanwhile === null
-                Layout.fillWidth: true
-                flat: true
-                text: focusWindow.sioul.text("focus-background-meanwhile")
-                onClicked: focusWindow.askMeanwhile()
-            }
-            Label {
-                visible: focusWindow.meanwhile !== null && focusWindow.meanwhile.length === 0
-                Layout.fillWidth: true
-                text: focusWindow.sioul.text("focus-background-meanwhile-none")
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                color: focusWindow.theme.muted
-            }
-            Repeater {
-                model: focusWindow.meanwhile !== null ? focusWindow.meanwhile : []
-
-                delegate: Label {
-                    required property var modelData
-
-                    objectName: "meanwhileTask"
-                    Layout.fillWidth: true
-                    text: modelData.line
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: focusWindow.theme.text
                 }
             }
             Label {
