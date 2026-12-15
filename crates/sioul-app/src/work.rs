@@ -420,6 +420,9 @@ pub(crate) struct ListChoice {
     pub(crate) tasks: bool,
     /// Where it is kept: this device only, or a server (its icon, PlaceMark.qml).
     kept: sioul_core::vdir::Kept,
+    /// Someone else's, shared with you (`Collection::shared_by`): listed after
+    /// yours, its owner in its name, never the list a new task goes to by itself.
+    shared: bool,
 }
 
 #[derive(Serialize)]
@@ -877,10 +880,12 @@ pub(crate) fn remove_routine(id: &str) -> String {
 /// The lists a task can go into.
 pub(crate) fn writable_lists() -> Vec<ListChoice> {
     let config = load_config();
-    let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), color: c.color, tasks };
+    let choice = |c: Collection, tasks: bool| ListChoice { pending: vdir::State::load(&c.state_path()).pending, id: format!("{}/{}", c.account, c.id), name: c.label(&config, tr()), kept: c.kept(&config, tr()), shared: c.shared_by().is_some(), color: c.color, tasks };
     let mut lists: Vec<ListChoice> = tasks::lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).map(|c| choice(c, true)).collect();
     // The calendars that keep no task (Google's, event-only ones): greyed, never hidden.
     lists.extend(vdir::collections(Kind::Calendars).into_iter().filter(|c| !c.read_only && !c.takes("VTODO")).map(|c| choice(c, false)));
+    // Yours first, those shared with you after them (the person's word of 15 December 2026).
+    lists.sort_by_key(|l| l.shared);
     lists
 }
 

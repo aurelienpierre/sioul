@@ -3687,11 +3687,20 @@ pub fn default_calendar() -> Option<Collection> {
 
 /// `default_calendar`, the choice given.
 pub fn default_calendar_of(chosen: Option<&str>) -> Option<Collection> {
-    let writable = writable_calendars();
+    default_calendar_among(&writable_calendars(), chosen, &|c| c.shared_by().is_some())
+}
+
+/// `default_calendar_of` among `writable`: the one chosen (your word), else
+/// one of your own, never a calendar someone else shares with you (the
+/// person's word of 15 December 2026) nor, first, the one made for time
+/// blocks; a shared one only when no calendar of yours can take an event.
+pub fn default_calendar_among(writable: &[Collection], chosen: Option<&str>, shared: &dyn Fn(&Collection) -> bool) -> Option<Collection> {
     if let Some(found) = chosen.and_then(|id| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == id)) {
         return Some(found.clone());
     }
-    writable.iter().find(|c| c.id != crate::blocks::CALENDAR).or(writable.first()).cloned()
+    let own: Vec<&Collection> = writable.iter().filter(|c| !shared(c)).collect();
+    let pool: Vec<&Collection> = if own.is_empty() { writable.iter().collect() } else { own };
+    pool.iter().copied().find(|c| c.id != crate::blocks::CALENDAR).or(pool.first().copied()).cloned()
 }
 
 /// The file a new event gets in a calendar.
@@ -4871,6 +4880,10 @@ mod tests {
         assert!(read(&strays).holds("VEVENT") && read(&server).holds("VTODO"));
         assert!(!writable_calendars().iter().any(|c| c.dir == strays.dir || c.dir == tasks_only.dir), "never offered for an event");
         assert!(writable_calendars().iter().any(|c| c.dir == events_only.dir) && writable_calendars().iter().any(|c| c.dir == server.dir));
+        // A calendar someone else shares with you is never where a new event goes by itself (15 December 2026).
+        let shared = Collection { id: "club_shared_by_sam".into(), ..events_only.clone() };
+        let chosen = default_calendar_among(&[shared.clone(), events_only.clone()], None, &|c| vdir::owner_named(&c.id).is_some());
+        assert_eq!(chosen.map(|c| c.id), Some(events_only.id.clone()));
         for c in [tasks_only, events_only, strays, server] {
             let _ = std::fs::remove_dir_all(&c.dir);
         }

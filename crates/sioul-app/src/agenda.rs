@@ -792,23 +792,26 @@ impl FilterNow {
         sorted.sort_by(|a, b| (a.whose, a.person.to_lowercase(), a.name.to_lowercase(), &a.id).cmp(&(b.whose, b.person.to_lowercase(), b.name.to_lowercase(), &b.id)));
         for agenda in sorted {
             let (whose, person) = agenda.group();
-            let key = format!("{}:{person}", whose.id());
+            // Shared with you: one group, « Shared with you », each agenda named with its owner
+            // (« Club · Sam », the person's word of 15 December 2026).
+            let shared = whose == Whose::Shared;
+            let key = if shared { "shared:".to_string() } else { format!("{}:{person}", whose.id()) };
             if groups.last().is_none_or(|g| g.key != key) {
                 let title = match whose {
                     Whose::Yours => tr().text("agendas-group-yours", None),
+                    Whose::Shared => tr().text("agendas-group-shared", None),
                     _ if !agenda.person.is_empty() => agenda.person.clone(),
                     Whose::Child => tr().text("agendas-group-children", None),
                     Whose::Parent => tr().text("agendas-group-parent", None),
                     Whose::Partner => tr().text("agendas-group-partners", None),
                     Whose::Someone => tr().text("agendas-group-someone", None),
-                    Whose::Shared => tr().text("agendas-group-shared", None),
                 };
                 groups.push(GroupShown { key: key.clone(), title, agendas: Vec::new() });
             }
             if let Some(group) = groups.last_mut() {
                 group.agendas.push(AgendaShown {
                     id: agenda.id.clone(),
-                    name: agenda.name.clone(),
+                    name: if shared && !agenda.person.is_empty() { format!("{} · {}", agenda.name, agenda.person) } else { agenda.name.clone() },
                     colour: agenda.colour.clone(),
                     on: if full { !by_hand.contains(&agenda.id) } else { shown(agenda, self.hours, self.over.as_ref(), &self.out, self.now) },
                     usual: if full { !self.kept.contains(&agenda.id) } else { default_on(agenda, self.hours, &self.out) },

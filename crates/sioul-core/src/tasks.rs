@@ -2108,15 +2108,7 @@ pub fn all(zone: &TimeZone) -> Vec<Task> {
 /// owner is another (`vdir::State::owned`), or, unsaid, Nextcloud names it
 /// so (`…_shared_by_<owner>`).
 pub fn shared_with_you(list: &Collection) -> bool {
-    match vdir::State::load(&list.state_path()).owned {
-        Some(owned) => !owned,
-        None => named_shared(&list.id),
-    }
-}
-
-/// Nextcloud's name for a list shared with you: `…_shared_by_<owner>`.
-fn named_shared(id: &str) -> bool {
-    id.contains("_shared_by_")
+    list.shared_by().is_some()
 }
 
 /// Each task that is not the person's marked (`Task::not_yours`): one
@@ -2155,12 +2147,22 @@ pub fn mark_yours(tasks: &mut [Task], shared: &std::collections::BTreeSet<String
 pub fn default_list() -> Option<Collection> {
     let writable: Vec<Collection> = lists().into_iter().filter(|c| !c.read_only && c.takes("VTODO")).collect();
     let chosen = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.list).filter(|l| !l.trim().is_empty());
-    if let Some(found) = chosen.and_then(|place| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == place).cloned()) {
-        return Some(found);
+    default_list_of(&writable, chosen.as_deref(), &shared_with_you)
+}
+
+/// `default_list` among `writable`: the list chosen in Tasks ⚙ (your word),
+/// else one of your own, never a list someone else shares with you (the
+/// person's word of 15 December 2026), one that keeps tasks alone first; a
+/// shared one only when no list of yours can take a task.
+pub fn default_list_of(writable: &[Collection], chosen: Option<&str>, shared: &dyn Fn(&Collection) -> bool) -> Option<Collection> {
+    if let Some(found) = chosen.and_then(|place| writable.iter().find(|c| format!("{}/{}", c.account, c.id) == place)) {
+        return Some(found.clone());
     }
+    let own: Vec<&Collection> = writable.iter().filter(|c| !shared(c)).collect();
+    let pool: Vec<&Collection> = if own.is_empty() { writable.iter().collect() } else { own };
     let only_tasks = |c: &&Collection| c.components.len() == 1 && c.holds("VTODO");
     let says_tasks = |c: &&Collection| c.components.iter().any(|x| x.eq_ignore_ascii_case("VTODO"));
-    writable.iter().find(only_tasks).or_else(|| writable.iter().find(says_tasks)).or(writable.first()).cloned()
+    pool.iter().copied().find(only_tasks).or_else(|| pool.iter().copied().find(says_tasks)).or(pool.first().copied()).cloned()
 }
 
 /// The file a new task gets in a list.
@@ -2642,7 +2644,21 @@ mod tests {
         mark_yours(&mut tasks, &shared, &children);
         let not_yours: Vec<&str> = tasks.iter().filter(|t| t.not_yours).map(|t| t.uid.as_str()).collect();
         assert_eq!(not_yours, ["theirs", "nobody-shared"]);
-        assert!(named_shared("garden_shared_by_someone") && !named_shared("plan"), "Nextcloud's name, the server unsaid");
+        assert!(vdir::owner_named("garden_shared_by_someone").is_some() && vdir::owner_named("plan").is_none(), "Nextcloud's name, the server unsaid");
+    }
+
+    /// A list someone else shares with you is never where a new task goes by
+    /// itself (the person's word of 15 December 2026); your word in Tasks ⚙
+    /// holds; with no list of yours, the shared one rather than none.
+    #[test]
+    fn a_shared_list_is_never_chosen_by_default() {
+        let list = |id: &str| Collection { kind: vdir::Kind::Calendars, account: "cloud".into(), id: id.into(), dir: std::path::PathBuf::from(format!("/nowhere/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+        let writable = vec![list("club_shared_by_sam"), list("home")];
+        let shared = |c: &Collection| vdir::owner_named(&c.id).is_some();
+        assert_eq!(default_list_of(&writable, None, &shared).map(|c| c.id), Some("home".to_string()));
+        assert_eq!(default_list_of(&writable, Some("cloud/club_shared_by_sam"), &shared).map(|c| c.id), Some("club_shared_by_sam".to_string()), "your word");
+        assert_eq!(default_list_of(&writable[..1], None, &shared).map(|c| c.id), Some("club_shared_by_sam".to_string()), "no list of yours");
+        assert_eq!(vdir::owner_named("club_shared_by_sam").as_deref(), Some("Sam"));
     }
 
     /// Another client's assignee (jtx Board, Thunderbird: a CN and an

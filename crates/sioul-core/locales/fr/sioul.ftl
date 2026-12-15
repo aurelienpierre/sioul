@@ -6826,6 +6826,7 @@ folder-new-button = Nouveau dossier
 folder-new-title = Nouveau dossier dans { $account }
 folder-new-make = Le créer
 collection-here = sur cet appareil seulement
+collection-shared-with-you = partagé avec vous
 collection-kept-here = Sur cet appareil seulement
 collection-kept-on = Sur { $server }
 health-move = Un moment pour bouger
