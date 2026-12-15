@@ -5,8 +5,8 @@
 // task offers is shown in its box, never "any" while it filters, a kept person
 // too; a filter
 // that hides every task says so and clears in one press, on a computer and
-// with the filters folded on a phone; the tasks assigned to others alone said
-// once above the full views, with the button that shows them. Fiction only.
+// with the filters folded on a phone; the person filter says whom, each other
+// person with a bare count, and no line of its own. Fiction only.
 // Run by tools/qml-test.sh.
 
 import QtQuick
@@ -42,15 +42,8 @@ Item {
             mock.assignees_asked = mock.assignees_asked.concat([who])
             mock.kept_assignee = who
         }
-        // The tasks assigned to others alone (`work::OthersShown`): how many the views leave
-        // out, and whether theirs alone show, as asked by the line's button.
-        property int others_count: 0
-        property bool others_shown: false
-        property var others_asked: []
-        function showTasksOfOthers(on) {
-            mock.others_asked = mock.others_asked.concat([on])
-            mock.others_shown = on
-        }
+        // How many open tasks name Alex (`work::AssigneeChoice::count`).
+        property int alex_count: 20
         signal linksChanged
         signal porchChanged
         property string status: ""
@@ -60,8 +53,8 @@ Item {
             view: { by: "project", done: false, project: "", filter: { kind: mock.kept_kind, category: mock.kept_category, assignee: mock.kept_assignee } },
             kinds: [],
             categories: ["Home"],
-            assignees: [{ id: "alex@example.org", name: "Alex" }],
-            others: { shown: mock.others_shown, count: mock.others_count, line: mock.others_shown ? "task-others-shown" : mock.others_count > 0 ? mock.others_count + " tasks given to Alex are not in your plan." : "" },
+            assignees: [{ id: "alex@example.org", name: "Alex", count: mock.alex_count }],
+            not_yours: mock.alex_count,
             weather: "clear",
             now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
             list: { groups: mock.kept_category === "" && mock.kept_assignee === "" ? [{ title: "Studio Lumen", rows: [mock.row] }] : [] },
@@ -152,9 +145,7 @@ Item {
             mock.kept_assignee = ""
             mock.filtered = []
             mock.assignees_asked = []
-            mock.others_count = 0
-            mock.others_shown = false
-            mock.others_asked = []
+            mock.alex_count = 20
         }
 
         // A kept category no open task offers (it was taken off every task): its box shows it,
@@ -204,32 +195,38 @@ Item {
             tryVerify(() => !clear.visible, 2000, "no filter: no clear button")
         }
 
-        // Tasks assigned to others alone (14 December 2026): said once, quietly, above the full
-        // views, never in Now; its button shows theirs alone, then yours again; nothing left
-        // out, no line.
-        function test_tasks_assigned_to_others_are_said_once_with_a_way_to_see_them() {
-            mock.others_count = 20
+        // Tasks assigned to others (16 December 2026, "mind GUI real estate"): no line of their
+        // own on the page; the person filter carries them: « Me » closed by default, then each
+        // other person with a bare count, « Everyone but me », « Everyone »; a choice made, then
+        // cleared, says « Me » again (the box said « Everyone » while yours alone showed).
+        function test_the_person_filter_carries_the_others_with_counts_and_no_row() {
+            mock.kept_category = ""
             const page = createTemporaryObject(pageComponent, root)
             verify(page !== null)
-            const line = named(page, "taskOthersLine")
-            verify(line !== null)
-            page.mode = "now"
-            verify(!line.visible, "Now is yours alone: no line there")
+            for (const mode of ["list", "board", "timeline", "now"]) {
+                page.mode = mode
+                compare(all(page, i => typeof i.objectName === "string" && i.objectName.indexOf("taskOthers") === 0).length, 0, "no others' row in " + mode)
+            }
             page.mode = "list"
-            tryVerify(() => line.visible, 2000, "the list says it")
-            compare(named(page, "taskOthersText").text, "20 tasks given to Alex are not in your plan.")
-            const button = named(page, "taskOthersShow")
-            compare(button.text, "task-others-show")
-            mouseClick(button)
-            compare(mock.others_asked, [true], "theirs asked")
-            tryCompare(button, "text", "task-others-back")
-            compare(named(page, "taskOthersText").text, "task-others-shown")
-            page.mode = "board"
-            verify(line.visible, "the board says it too")
-            mouseClick(button)
-            compare(mock.others_asked, [true, false], "yours again")
-            mock.others_count = 0
-            tryVerify(() => !line.visible, 2000, "none left out: no line")
+            const box = named(page, "taskAssigneeFilter")
+            verify(box !== null && box.visible)
+            compare(box.model, ["task-filter-assignee-me", "Alex · 20", "task-filter-assignee-others", "task-filter-assignee-any"])
+            compare(box.displayText, "task-filter-assignee-me", "« Me » by default, in one word")
+            box.currentIndex = 3
+            box.activated(3)
+            compare(mock.assignees_asked, ["*"])
+            tryCompare(box, "displayText", "task-filter-assignee-any")
+            mouseClick(named(page, "taskFiltersClear"))
+            tryCompare(page, "assigneeFilter", "")
+            tryCompare(box, "currentIndex", 0)
+            compare(box.displayText, "task-filter-assignee-me", "cleared: « Me » again")
+            box.currentIndex = 2
+            box.activated(2)
+            compare(mock.assignees_asked, ["*", "", "others"], "everyone but me")
+            tryCompare(box, "displayText", "task-filter-assignee-others")
+            box.currentIndex = 1
+            box.activated(1)
+            tryCompare(box, "displayText", "Alex", "closed, the name alone")
         }
 
         // A view's filters show what they apply after a reload: the kept value read again

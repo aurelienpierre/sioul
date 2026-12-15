@@ -4761,22 +4761,9 @@ task-assigned-to = Assigné à
 task-assigned-add = quelqu’un
 task-assigned-remove = Retirer { $name } de cette tâche
 task-filter-assignee = Assigné à
-task-filter-assignee-me = Assigné à moi
+task-filter-assignee-me = Moi
 task-filter-assignee-any = Tout le monde
-# Dit une fois au-dessus des vues complètes des tâches tant que des tâches confiées à d’autres seulement en sont laissées hors (docs/tasks.md, « Assigned to ») : $people vaut 1 quand une personne est nommée ($name), 2 pour plusieurs.
-task-others-left = { $people ->
-        [one] { $n ->
-            [one] Une tâche confiée à { $name } n’est pas dans votre plan.
-           *[other] { $Countf } tâches confiées à { $name } ne sont pas dans votre plan.
-        }
-       *[other] { $n ->
-            [one] Une tâche confiée à d’autres n’est pas dans votre plan.
-           *[other] { $Countf } tâches confiées à d’autres ne sont pas dans votre plan.
-        }
-    }
-task-others-show = Les voir
-task-others-shown = Les tâches confiées à d’autres. Elles ne sont pas dans votre plan.
-task-others-back = Revenir à vos tâches
+task-filter-assignee-others = Tout le monde sauf moi
 task-tag-remove = Retirer l’étiquette { $tag }
 note-folder-new = Nouveau dossier
 note-folder-new-inside = Nouveau dossier dedans…

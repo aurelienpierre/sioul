@@ -1053,11 +1053,14 @@ pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: 
 
 /// The person filter of list_tasks' `assigned` (decided on 15 December 2026, as the
 /// Tasks page's): "me" the person's own (assigned to them, or to nobody in a list of
-/// theirs), "anyone" every task whoever it is assigned to, else someone's address or card.
+/// theirs), "anyone" every task whoever it is assigned to, "others" those given to others
+/// alone (« Everyone but me »), else someone's address or card.
 pub(super) fn assigned_filter(assigned: &str) -> Filter {
     match assigned {
         "me" => Filter::default(),
         "anyone" | "everyone" | "*" => Filter { assignee: sioul_core::taskview::ANYONE.into(), others: sioul_core::taskview::Others::Too, ..Filter::default() },
+        // « Everyone but me » (16 December 2026): the tasks given to others alone, and their steps.
+        "others" => Filter { assignee: sioul_core::taskview::OTHERS.into(), ..Filter::default() },
         who => Filter { assignee: who.trim().trim_start_matches("mailto:").to_lowercase(), ..Filter::default() },
     }
 }
