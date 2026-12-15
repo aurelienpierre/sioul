@@ -491,10 +491,34 @@ pub struct Letter {
 }
 
 impl Letter {
-    /// Whether its task is among `tasks`: by its UID, or by the id a list
-    /// that keeps no UID gave it (`task_elsewhere`); open or done alike.
+    /// Its task among `tasks`: by its UID, or by the id a list that keeps no
+    /// UID gave it (`task_elsewhere`); open or done alike.
+    pub fn task_of<'a>(&self, tasks: &'a [crate::tasks::Task]) -> Option<&'a crate::tasks::Task> {
+        if self.task.is_empty() {
+            return None;
+        }
+        tasks.iter().find(|t| t.uid == self.task || (!self.task_elsewhere.is_empty() && t.uid == self.task_elsewhere))
+    }
+
+    /// Whether its task is among `tasks` (`task_of`); open or done alike.
     pub fn task_in(&self, tasks: &[crate::tasks::Task]) -> bool {
-        !self.task.is_empty() && tasks.iter().any(|t| t.uid == self.task || (!self.task_elsewhere.is_empty() && t.uid == self.task_elsewhere))
+        self.task_of(tasks).is_some()
+    }
+
+    /// Whether its task is `uid`: by its UID, or by the id a list that keeps
+    /// no UID gave it (`task_elsewhere`). A task "made for" this letter.
+    pub fn made_for(&self, uid: &str) -> bool {
+        !uid.is_empty() && (self.task == uid || self.task_elsewhere == uid)
+    }
+
+    /// Whether it waits on the Porch (docs/porch.md, "Paper letters"): a
+    /// letter that came to the person (received: a draft or a letter sent is
+    /// their own, never a row), not done with. Its own state alone: a letter
+    /// dealt with is one a rule or the person marked done (preset G.4,
+    /// `letter-task-done`, once the task made for it is done; "Done, filed").
+    /// Dismiss, a word of its row, is the Porch's own (`notices`).
+    pub fn waits_on_porch(&self) -> bool {
+        self.state == State::Received && self.status != "done"
     }
 }
 
@@ -1013,6 +1037,24 @@ mod tests {
 
     fn day(text: &str) -> Date {
         text.parse().unwrap()
+    }
+
+    /// A letter waits on the Porch by its own state alone (14 December
+    /// 2026): received and not done. Done (by "Done, filed", or by preset
+    /// G.4 once the task made for it is done), it leaves; a draft or a
+    /// letter sent never waits there; received again, it waits. Its task is
+    /// "made for" it by its UID or by the id a list without UIDs gave it.
+    #[test]
+    fn a_letter_waits_on_the_porch_by_its_own_state() {
+        let request = Letter { id: "request".into(), status: "new".into(), task: "sioul-1".into(), reading: Reading { deadline: Some(day("2026-12-16")), ..Reading::default() }, ..Letter::default() };
+        assert!(request.waits_on_porch(), "received, not done");
+        assert!(!Letter { status: "done".into(), ..request.clone() }.waits_on_porch(), "done with");
+        assert!(!Letter { state: State::Draft, ..request.clone() }.waits_on_porch(), "a draft is the person's own");
+        assert!(!Letter { state: State::Sent, ..request.clone() }.waits_on_porch(), "a letter sent too");
+        assert!(Letter { state: State::Received, ..request.clone() }.waits_on_porch(), "received again: it waits");
+        assert!(request.made_for("sioul-1") && !request.made_for("sioul-2") && !request.made_for(""));
+        let elsewhere = Letter { task: String::new(), task_elsewhere: "g-17".into(), ..request.clone() };
+        assert!(elsewhere.made_for("g-17") && !elsewhere.made_for(""), "by the id a list without UIDs gave it");
     }
 
     #[test]
