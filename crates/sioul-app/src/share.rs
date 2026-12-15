@@ -3538,11 +3538,14 @@ fn mirror_step_for(folder: &Path, own: &str, whole: bool, urgent: bool) {
     // On a phone, its log (adb logcat): counts and a code, never a name nor
     // an address; what the listings read, in bytes, so that a night's mobile
     // data says where it went (review of 17 October 2026, M4).
-    // A step that only looked (a few kilobytes) is not said at each minute;
-    // the bytes are those read, the server's compression undone.
-    if cfg!(target_os = "android") && (stepped.fetched + stepped.sent > 0 || stepped.listed_bytes >= 64 << 10 || stepped.problem.is_some()) {
+    // A step that only listed a little (a few kilobytes) is not said at each
+    // minute; one that found the folder unchanged (its ETag, a few hundred
+    // bytes) says « listed: unchanged », so that the log shows the listings
+    // left out. The bytes are those read, the server's compression undone.
+    if cfg!(target_os = "android") && (stepped.fetched + stepped.sent > 0 || stepped.listed_bytes >= 64 << 10 || stepped.problem.is_some() || stepped.unchanged) {
         let code = stepped.problem.as_deref().map(|p| format!("; {}", p.split(':').next().unwrap_or_default())).unwrap_or_default();
-        eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; listed {} ({} bytes read){code}", stepped.fetched, stepped.bytes, stepped.sent, stepped.listed, stepped.listed_bytes);
+        let listed = if stepped.unchanged { format!("listed: unchanged ({} bytes read)", stepped.listed_bytes) } else { format!("listed {} ({} bytes read)", stepped.listed, stepped.listed_bytes) };
+        eprintln!("sioul: sharing: {} fetched ({} bytes), {} sent by Sioul itself; {listed}{code}", stepped.fetched, stepped.bytes, stepped.sent);
     }
 }
 
