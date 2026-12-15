@@ -2538,6 +2538,7 @@ focus-plus-five = Five more minutes
 focus-keep-going = Keep going
 focus-stop-counts = Stop here, it counts
 focus-stop = Stop
+focus-not-started = The timer did not start: { $why }
 focus-breadcrumb = Next time, start by…
 focus-done = Done
 focus-keep = Keep

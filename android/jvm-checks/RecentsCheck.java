@@ -20,8 +20,8 @@ import java.nio.file.Paths;
  * which would stop the person's own screenshots; FLAG_SECURE stays the
  * security key's alone (SecurityKeyLink.java). The doses' alarms
  * (DoseAlarms.java) do nothing of it. The window says when (main.qml's
- * RecentsGuard): the Health page, a dose's question, a prescription's date,
- * an errand's task card.
+ * RecentsGuard, and for the open card CardHost.qml's healthShown): the Health page,
+ * a dose's question, a dose's card, a prescription's date, an errand's task card.
  */
 public final class RecentsCheck
 {
@@ -92,8 +92,15 @@ public final class RecentsCheck
         // The window says when: the Health page, a dose's question, a prescription's date in the card host.
         String window = read(root.resolve("crates/sioul-app/qml/main.qml"));
         String guarded = body(window, "    RecentsGuard {");
-        expect("main.qml's guard", guarded.contains("window.page === 10") && guarded.contains("doseTaken.item.opened") && guarded.contains("\"prescription-ends\", \"runs-out\""));
-        expect("an errand's task card", guarded.contains("cardHost.ref.card === \"task\" && sioul.isErrand(cardHost.ref.owner"));
+        expect("main.qml's guard", guarded.contains("window.page === 10") && guarded.contains("doseTaken.item.opened") && guarded.contains("|| cardHost.healthShown"));
+        // Which open card names health is the card host's word (CardHost.qml's healthShown).
+        String host = read(root.resolve("crates/sioul-app/qml/CardHost.qml"));
+        int from = host.indexOf("readonly property bool healthShown:");
+        int to = from < 0 ? -1 : host.indexOf("\n    // ", from);
+        String shown = to < 0 ? "" : host.substring(from, to);
+        expect("a dose's card", shown.contains("host.ref.card === \"dose\""));
+        expect("a prescription's date", shown.contains("host.ref.card === \"dated\" && [\"prescription-ends\", \"runs-out\"].indexOf(host.ref.datedKind) >= 0"));
+        expect("an errand's task card", shown.contains("host.ref.card === \"task\"") && shown.contains("host.sioul.isErrand(host.ref.owner"));
         String said = read(root.resolve("crates/sioul-app/qml/RecentsGuard.qml"));
         expect("the guard says it", said.contains("guard.shown = !guard.health") && said.contains("guard.sioul.recentsPicture(guard.shown)"));
 

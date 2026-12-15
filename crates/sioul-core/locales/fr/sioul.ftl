@@ -2569,6 +2569,7 @@ focus-plus-five = Cinq minutes de plus
 focus-keep-going = Continuer
 focus-stop-counts = S’arrêter ici, cela compte
 focus-stop = Arrêter
+focus-not-started = Le minuteur n’a pas démarré : { $why }
 focus-breadcrumb = La prochaine fois, commencer par…
 focus-done = Fait
 focus-keep = Garder
