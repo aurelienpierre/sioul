@@ -1125,53 +1125,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
             pim::show_pim(&qt, &shared);
         }
-        // What follows an appointment follows it (`moves`): a paired task's date, while it says the
-        // day the pairing wrote (`pairs`), and its legs (`anchors`), by one rule.
-        let now = sioul_core::zone::now();
-        // Only a move this device saw (`moves::Seen`), and again at once only after a write that succeeded (F4, F12).
-        let mut seen = sioul_core::moves::Seen::load();
-        let before = seen.clone();
-        // What closes by itself, from the first pass on only (kept, never moved): the past at the
-        // install is never set aside; a clock behind this build starts nothing (`Seen::closing_since`).
-        let closing_from = seen.closing_since(now.timestamp().as_second());
-        // The pages' events alone: a copy left in an account switched off never moves a date (F15).
-        // This device's own calendars, which the sharing may carry, read as its last exchange.
-        let local = crate::share::local_pull();
-        let moved = sioul_core::moves::upkeep_with(&desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
-        if seen != before {
-            let _ = seen.save();
-        }
-        // What the children's holder lines ask of your agendas (several agendas, part 3): your
-        // stand-ins made, following their child event or taken out, the follow-ups, each said once.
-        crate::children::upkeep(&qt, &shared, &desk.loaded.events);
-        // Supplies (docs/supplies.md): the finished tasks applied in this device's own file, only
-        // what is missing; the tasks to resupply made, once, where they go.
-        crate::supplies::upkeep(&qt, &shared, &desk.loaded.tasks);
-        // The plan's time for busy tasks with a date asked and no time of their own, as this
-        // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
-        // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
-        // what waits on their servers (design-availability-sharing §3).
-        crate::mirrors::plan_seen(sioul_core::availability::plan_spans(&desk.plan, &desk.settings, &desk.loaded.tasks, &desk.read, &now));
-        crate::servers::availability_upkeep(&qt, &shared);
-        // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
-        let mut moved = moved;
-        // Its preset turned off on the Rules page: nothing set aside, closed nor given back.
-        let closing_from = closing_from.filter(|_| sioul_core::pairs::sets_aside(&load_config()));
-        let closed = closing_from.map(|from| sioul_core::pairs::closing_with(&desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
-        if !closed.is_empty()
-            && let Ok(files) = closed.write()
-        {
-            moved.extend(files.into_iter().map(|f| f.path));
-        }
-        if !moved.is_empty() {
-            for account in moved.iter().filter_map(|p| account_of(p)).collect::<BTreeSet<_>>() {
-                pim::nudge(&shared, &account);
-            }
-            show_work(&qt, &shared);
-        }
-        // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
-        crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
-        let upkept_in = upkeeping.elapsed();
+        let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
         let agendas = crate::agenda::filter_now();
@@ -1232,6 +1186,70 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         crate::taskwrites::plan_read(stamp.written);
         // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
         forget_ticked(&shared, stamp.written);
+        // The tasks' lists to the window now, before the upkeeps below: they are made from this
+        // plan alone, and what an upkeep writes asks a plan of its own (`show_work`).
+        let sent_in = began.elapsed();
+        let _ = qt.queue(move |mut sioul| {
+            // Only the newest (see `backend::show`).
+            if sioul.shared().work_generation.load(Ordering::Relaxed) != generation || sioul.shared().work_shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
+                return;
+            }
+            sioul.as_mut().set_tasks(QString::from(&tasks_json));
+            crate::perf::filled(&sioul.shared().start, crate::perf::View::Tasks, false);
+            crate::lastview::fresh(&sioul.shared(), crate::lastview::Part::Tasks, &tasks_json);
+            // A new reading is in place: the cards ask their ties again. Never left to
+            // `tasks` alone, said only when the Tasks page's JSON differs (a task made
+            // while a filter hides every task changes nothing there: 12 December 2026).
+            sioul.as_mut().ties_read();
+        });
+        let upkeeping = std::time::Instant::now();
+        // What follows an appointment follows it (`moves`): a paired task's date, while it says the
+        // day the pairing wrote (`pairs`), and its legs (`anchors`), by one rule.
+        let now = sioul_core::zone::now();
+        // Only a move this device saw (`moves::Seen`), and again at once only after a write that succeeded (F4, F12).
+        let mut seen = sioul_core::moves::Seen::load();
+        let before = seen.clone();
+        // What closes by itself, from the first pass on only (kept, never moved): the past at the
+        // install is never set aside; a clock behind this build starts nothing (`Seen::closing_since`).
+        let closing_from = seen.closing_since(now.timestamp().as_second());
+        // The pages' events alone: a copy left in an account switched off never moves a date (F15).
+        // This device's own calendars, which the sharing may carry, read as its last exchange.
+        let local = crate::share::local_pull();
+        let moved = sioul_core::moves::upkeep_with(&desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
+        if seen != before {
+            let _ = seen.save();
+        }
+        // What the children's holder lines ask of your agendas (several agendas, part 3): your
+        // stand-ins made, following their child event or taken out, the follow-ups, each said once.
+        crate::children::upkeep(&qt, &shared, &desk.loaded.events);
+        // Supplies (docs/supplies.md): the finished tasks applied in this device's own file, only
+        // what is missing; the tasks to resupply made, once, where they go.
+        crate::supplies::upkeep(&qt, &shared, &desk.loaded.tasks);
+        // The plan's time for busy tasks with a date asked and no time of their own, as this
+        // window's plan lays it (`availability::plan_spans`), for the busy tasks' shared record
+        // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
+        // what waits on their servers (design-availability-sharing §3).
+        crate::mirrors::plan_seen(sioul_core::availability::plan_spans(&desk.plan, &desk.settings, &desk.loaded.tasks, &desk.read, &now));
+        crate::servers::availability_upkeep(&qt, &shared);
+        // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
+        let mut moved = moved;
+        // Its preset turned off on the Rules page: nothing set aside, closed nor given back.
+        let closing_from = closing_from.filter(|_| sioul_core::pairs::sets_aside(&load_config()));
+        let closed = closing_from.map(|from| sioul_core::pairs::closing_with(&desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
+        if !closed.is_empty()
+            && let Ok(files) = closed.write()
+        {
+            moved.extend(files.into_iter().map(|f| f.path));
+        }
+        if !moved.is_empty() {
+            for account in moved.iter().filter_map(|p| account_of(p)).collect::<BTreeSet<_>>() {
+                pim::nudge(&shared, &account);
+            }
+            show_work(&qt, &shared);
+        }
+        // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
+        crate::homecard::plan_seen(&desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
         crate::agenda::show_agenda(&qt, &shared);
@@ -1247,31 +1265,25 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let focus_json = focus_json(&desk);
         // The time running, in the system's notifications as in the focus window.
         crate::timenote::follow(&qt, shared);
-        // Where the run's time went, the tasks' lists sent to the window at its end (docs/building.md, "Timing lines").
-        eprintln!("{}", plan_run_line([read_in, planned_in, upkept_in, viewed_in], began.elapsed()));
+        // Where the run's time went, and when the tasks' lists went to the window (docs/building.md, "Timing lines").
+        eprintln!("{}", plan_run_line([read_in, planned_in, upkept_in, viewed_in], sent_in));
         let _ = qt.queue(move |mut sioul| {
-            // Only the newest (see `backend::show`).
-            if sioul.shared().work_generation.load(Ordering::Relaxed) != generation || sioul.shared().work_shown_generation.fetch_max(generation, Ordering::Relaxed) > generation {
+            // Only the newest (see `backend::show`): a later run's lists are shown already.
+            if sioul.shared().work_shown_generation.load(Ordering::Relaxed) > generation {
                 return;
             }
-            sioul.as_mut().set_tasks(QString::from(&tasks_json));
-            crate::perf::filled(&sioul.shared().start, crate::perf::View::Tasks, false);
-            crate::lastview::fresh(&sioul.shared(), crate::lastview::Part::Tasks, &tasks_json);
             if focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst)) {
                 sioul.as_mut().set_focus_session(QString::from(&focus_json));
             }
-            // A new reading is in place: the cards ask their ties again. Never left to
-            // `tasks` alone, said only when the Tasks page's JSON differs (a task made
-            // while a filter hides every task changes nothing there: 12 December 2026).
-            sioul.as_mut().ties_read();
         });
     }
 }
 
 /// One re-plan's timing line (`replan_now`): the read, the plan, the
-/// upkeeps written after it (moves, closings, children, supplies, the
-/// availability's mirrors), the pages' views made, and when the tasks'
-/// lists went to the window after the run began. Times only.
+/// upkeeps it writes (the blocks before its views; moves, closings,
+/// children, supplies, the availability's mirrors after them), the pages'
+/// views made, and when the tasks' lists went to the window after the run
+/// began, before the upkeeps that follow the views. Times only.
 fn plan_run_line([read, planned, upkept, viewed]: [std::time::Duration; 4], sent: std::time::Duration) -> String {
     format!(
         "sioul-perf: plan run: read {} ms, planned {} ms, upkeep {} ms, views {} ms; the tasks' lists sent {} ms after the run began",
@@ -5037,6 +5049,26 @@ mod tests {
         let plan_after = counter.load(Ordering::SeqCst);
         assert!(focus_still_newest(plan_after, counter.load(Ordering::SeqCst)));
         assert!(start < pause && pause < stop, "each answer has a number of its own");
+    }
+
+    /// The tasks' lists go to the window as soon as the plan is published,
+    /// before the upkeeps that write after it (moves, children, supplies,
+    /// the availability's mirrors, closings), which ask a plan of their own
+    /// when they write; the blocks, which the plan shown must already hold,
+    /// before its views; the agenda after the upkeeps, as before. Read from
+    /// the sources, as this order is the first page's wait on a phone.
+    #[test]
+    fn the_tasks_go_to_the_window_before_the_plan_s_upkeeps() {
+        let source = include_str!("work.rs");
+        let from = source.find("fn replan_now(").unwrap();
+        let body = &source[from..from + source[from..].find("\n}\n").unwrap()];
+        let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("{what} not in replan_now"));
+        assert!(at("crate::blocks::upkeep(") < at("let tasks_json ="), "the blocks set right before the views");
+        assert!(at("publish(PlanShown") < at("set_tasks("), "the plan published before the window hears");
+        for upkeep in ["moves::upkeep_with(", "children::upkeep(", "supplies::upkeep(", "mirrors::plan_seen(", "availability_upkeep(", "pairs::closing_with(", "homecard::plan_seen("] {
+            assert!(at("set_tasks(") < at(upkeep), "{upkeep}: after the tasks are sent");
+            assert!(at(upkeep) < at("due.published();"), "{upkeep}: before the re-plan stops being due, as the agenda waits for it");
+        }
     }
 
     /// The re-plan's timing line says where its time went, in order, and
