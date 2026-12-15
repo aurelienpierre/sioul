@@ -254,6 +254,7 @@ mod tests {
             porch: r#"{"open":true,"right_now":[{"code":"123456"}],"lanes":[{"key":"people","items":[]}]}"#.into(),
             tasks: r#"{"now":{"picked":"t1"},"list":{"groups":[]}}"#.into(),
             overlaps: r#"[{"key":"a"}]"#.into(),
+            changed: false,
         }
     }
 
