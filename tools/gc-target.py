@@ -91,8 +91,11 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    # A link: one build folder for several checkouts, kept elsewhere. Its oldest
+    # units are the external libraries, which are exactly what it is kept for.
     if TARGET.is_symlink():
-        raise RuntimeError(f"refusing to prune symlinked target directory: {TARGET}")
+        print(f"target/ is a link to {TARGET.resolve()}, shared and kept elsewhere; nothing pruned")
+        return 0
     if not TARGET.is_dir():
         print("target/ does not exist; nothing to prune")
         return 0
