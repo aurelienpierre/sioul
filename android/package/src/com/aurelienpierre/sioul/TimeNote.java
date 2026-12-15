@@ -45,6 +45,54 @@ final class TimeNote
     static native String nativeAction(String action);
 
     /**
+     * What the card shows, read from Rust's JSON (timenote.rs's Note): its
+     * task, its line, running or paused, where the chronometer counts from,
+     * and its two buttons in their order, each an action CardPress takes and
+     * its word: running, Pause and Stop; paused, Go on (« Reprendre ») and
+     * Stop. Plain data, so that the JVM checks it (TimeCardCheck).
+     */
+    static final class Card
+    {
+        final String title;
+        final String text;
+        final boolean paused;
+        /** Unix milliseconds the chronometer counts from; 0 while paused, no chronometer. */
+        final long since;
+        final String channel;
+        final String[] actions;
+        final String[] labels;
+
+        private Card(JSONObject note)
+        {
+            title = note.optString("title");
+            text = note.optString("text");
+            paused = note.optBoolean("paused");
+            since = paused ? 0 : note.optLong("since");
+            channel = note.optString("channel", "Focus timer");
+            actions = new String[] { paused ? RESUME : PAUSE, STOP };
+            labels = new String[] { note.optString("pause"), note.optString("stop") };
+        }
+
+        /** Whether a chronometer counts in it: running, never paused. */
+        boolean counts()
+        {
+            return !paused && since > 0;
+        }
+
+        /** The card for Rust's JSON; null for "" (no session: the card goes) or JSON that does not read. */
+        static Card of(String json)
+        {
+            if (json == null || json.isEmpty())
+                return null;
+            try {
+                return new Card(new JSONObject(json));
+            } catch (JSONException e) {
+                return null;
+            }
+        }
+    }
+
+    /**
      * Rust's note, JSON as timenote.rs writes it: put up, or changed in
      * place; "" takes it away. Any thread.
      */
@@ -56,34 +104,31 @@ final class TimeNote
             Notices.tidy(context, java.util.Collections.emptyList(), java.util.Collections.singleton(Notices.key(NOTE, null)));
             return;
         }
-        final JSONObject note;
-        try {
-            note = new JSONObject(json);
-        } catch (JSONException e) {
-            Log.e(DoseAlarms.TAG, "Time: a note that does not read; the one shown stays. " + e);
+        final Card card = Card.of(json);
+        if (card == null) {
+            Log.e(DoseAlarms.TAG, "Time: a note that does not read; the one shown stays.");
             return;
         }
         // Low: in the shade and the status bar, without sound or banner.
-        notifications.createNotificationChannel(Channels.quiet(CHANNEL, note.optString("channel", "Focus timer"), NotificationManager.IMPORTANCE_LOW));
-        boolean paused = note.optBoolean("paused");
+        notifications.createNotificationChannel(Channels.quiet(CHANNEL, card.channel, NotificationManager.IMPORTANCE_LOW));
         Notification.Builder built = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.sioul_notification)
             .setColor(context.getColor(R.color.sioul_green))
-            .setContentTitle(note.optString("title"))
-            .setContentText(note.optString("text"))
+            .setContentTitle(card.title)
+            .setContentText(card.text)
             .setCategory(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? Notification.CATEGORY_STOPWATCH : Notification.CATEGORY_STATUS)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             // A group of its own: Android groups none of Sioul's notices with it (Notices).
             .setGroup(GROUP)
-            .setContentIntent(open(context))
-            .addAction(button(context, paused ? RESUME : PAUSE, note.optString("pause")))
-            .addAction(button(context, STOP, note.optString("stop")));
+            .setContentIntent(open(context));
+        for (int i = 0; i < card.actions.length; i++)
+            built.addAction(button(context, card.actions[i], card.labels[i]));
         // Running, a chronometer from the start, the time paused left out; paused, none.
-        if (paused)
-            built.setShowWhen(false).setUsesChronometer(false);
+        if (card.counts())
+            built.setWhen(card.since).setShowWhen(true).setUsesChronometer(true);
         else
-            built.setWhen(note.optLong("since")).setShowWhen(true).setUsesChronometer(true);
+            built.setShowWhen(false).setUsesChronometer(false);
         notifications.notify(NOTE, built.build());
         // Its group's own summary on Android 16: never bundled with another.
         Notices.tidy(context, java.util.Collections.singletonList(new Notices.Child(NOTE, null, GROUP, 0)), java.util.Collections.emptySet());

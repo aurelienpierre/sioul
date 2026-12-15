@@ -6899,7 +6899,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
         Ok(None) => (None, String::new()),
         Err(()) => return Ok(Outcome { problems: vec!["share-no-seal".into()], ..Outcome::default() }),
     };
+    // Each step said in the log once it lasts (`sioul_core::stages`): an exchange on a phone ran for hours on 15 December 2026, where unknown.
+    let mut _stage = sioul_core::stages::enter("share: waiting for the exchanges' lock file");
     let Some(_running) = exchange_lock(sharing.memory, !sharing.files)? else { return Ok(Outcome { problems: vec!["share-busy".into()], ..Outcome::default() }) };
+    _stage = sioul_core::stages::enter("share: what stands looked at");
     // What was fetched from the server too, read beside the folder, the newer
     // copy of each other device's file (`remote`); none until a server's
     // folder is confirmed to be this one.
@@ -6924,6 +6927,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if let Some(outcome) = standing.as_ref().and_then(|(standing, taken)| quiet(sharing, standing, *taken, now_ms)) {
         return Ok(outcome);
     }
+    _stage = sioul_core::stages::enter("share: memory read");
     let mut memory = Memory::load_all(sharing.memory, sharing.computer);
     // What the last exchange wrote and its memory does not hold, an exchange
     // ended before its memory was saved (`journal`): the look below never
@@ -7161,6 +7165,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     let holds = |key: &str| known_part(file_of(key)).is_some_and(|part| held.contains(part));
     let clock = clock_ms();
     let confirmed = memory.sealed.confirmed.clone();
+    _stage = sioul_core::stages::enter("share: files looked at");
     let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true });
     // Large notes and papers settling: those of the stores read now as this
     // look found them, the others' as they were (`Sealed::changing`).
@@ -7601,6 +7606,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     for (key, (value, _, _)) in winners.iter().filter(|(key, _)| key.starts_with(FILES)) {
         named.entry(key.clone()).or_default().extend(value.as_deref().map(|v| value_hash(key, v)).into_iter().chain(bases.get(key).cloned()).filter(|h| !h.is_empty()));
     }
+    _stage = sioul_core::stages::enter("share: the others' records read");
     let all = rounds_with(sharing.folder);
     // Rebuilding a file: this computer's own records are read again too, for its entries only.
     let rebuilding = std::mem::take(&mut memory.rebuild);
@@ -7947,6 +7953,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
 
     // The others' changes, written into the files: notes and papers taken out
     // first, so that a file renamed by its case comes in the same exchange.
+    _stage = sioul_core::stages::enter("share: their changes written");
     let mut by_file: BTreeMap<String, Vec<(String, Option<String>)>> = BTreeMap::new();
     for (key, (value, _, _)) in &winners {
         by_file.entry(file_of(key).to_string()).or_default().push((key.clone(), value.clone()));
@@ -8396,6 +8403,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
 
     outcome.sent = out.len();
     outcome.pending = memory.pending.len();
+    _stage = sioul_core::stages::enter("share: own changes appended");
     if memory.round == 0 {
         memory.round = 1;
     }
@@ -8502,6 +8510,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     }
     // Where each other device stands (`counted`): who holds rounds back
     // (`readers`), and whose past files are another device's to take out.
+    _stage = sioul_core::stages::enter("share: devices counted, contents swept");
     let counts = counted(sharing.folder, sharing.key, sharing.computer, &memory, now_ms);
     let reading = readers(sharing.folder, &counts, &memory, now_ms);
     // The contents replaced lately, by name, for `history::SEALED_DAYS` and a day.
@@ -8627,6 +8636,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     }
     // The history held within bounds, and what a crash left half written there cleaned: after a writing, or hourly,
     // once the exchanges' lock is let go (it walks the whole history: the check of ef8c0ca, low 24).
+    _stage = sioul_core::stages::enter("share: history tidied, full round");
     let tidy = kept || now_ms - memory.tidied >= HOUR;
     if tidy {
         memory.tidied = now_ms;
@@ -8706,6 +8716,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     memory.sealed.confirmed.retain(|folder| !stores.iter().any(|s| folder.starts_with(s.name.as_str()) && reads(s)));
     memory.sealed.missing.retain(|key, _| memory.pending.contains_key(key));
     memory.sealed.failing.retain(|key, _| memory.pending.contains_key(key));
+    _stage = sioul_core::stages::enter("share: where it stands written");
     let seen_due = write_seen(sharing, &memory, &all, take_outs_read, now_ms);
     // What the devices' registry says of this export (`devices`).
     // The doses' part held (a newer format met): this device's answers wait
