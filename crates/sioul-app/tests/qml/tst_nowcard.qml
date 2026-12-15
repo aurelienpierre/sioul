@@ -251,6 +251,12 @@ Item {
             verify(row.children[at - 1].width === 1 && row.children[at + 1].width === 1 && row.children[at + 1].visible, "a thin line before and after")
             tooMuch.chosen()
             compare(mock.said, ["too much"])
+            // The keyboard's Pause key, layout-free; a letter key does nothing.
+            line.nowDoor.forceActiveFocus()
+            keyClick(Qt.Key_Pause)
+            compare(mock.said, ["too much", "too much"], "the Pause key")
+            keyClick(Qt.Key_P)
+            compare(mock.said.length, 2, "no letter key")
             verify(named(line.nowDoor.cardLoader, "now-say") === null, "never inside the card")
         }
 
