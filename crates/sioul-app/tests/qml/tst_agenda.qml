@@ -62,6 +62,8 @@ Item {
         // The agenda filter's word: what the page asked, last.
         property var turned: null
         function turnAgendas(ids, on) { mock.turned = { ids: JSON.parse(ids), on: on }; return "" }
+        // The full views' turn (`turn_agendas_by_hand`): the same word, by hand.
+        function turnAgendasByHand(ids, on) { return mock.turnAgendas(ids, on) }
         function agendasAsHours() { mock.turned = "hours"; return "" }
         // The Day's and the Week's steps by area.
         property var stepAreas: []
