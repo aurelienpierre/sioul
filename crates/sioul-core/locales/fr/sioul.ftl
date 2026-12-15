@@ -5141,6 +5141,7 @@ share-device-counts = Il compte de nouveau ici (il a dit du nouveau) : rien n�
 share-device-unknown = Cet appareil n’est pas connu ici : rien n’a été retiré.
 share-older-copy = Une copie plus ancienne a été remise ici à la main (sa date est antérieure à la dernière version vue) : cette version est revenue, la copie ancienne gardée à côté sous le nom « { $copy } ». Pour envoyer une version plus ancienne, utilisez Remettre ci-dessous.
 share-missing = { $file } a changé sur un autre appareil il y a un jour, mais son contenu n’est pas arrivé : l’application de synchronisation transporte-t-elle encore le dossier de partage ?
+share-missing-server = { $file } a changé sur un autre appareil il y a plus d’un jour, mais son contenu n’est pas encore sur votre serveur : cet appareil ne l’a pas envoyé. Sioul continue de le demander de lui-même. S’il n’arrive pas, ouvrez Sioul sur l’appareil qui l’a changé.
 share-no-room = { $file } attend : cet appareil manque de place pour lui (et pour la copie gardée avant de l’écrire).
 share-name-clash = { $file } attend : un autre fichier ici n’en diffère que par la casse ou les accents, ce que le stockage de cet appareil prend pour un seul.
 share-refused = { $file } n’est pas écrit : sa place passe par un lien, ou tombe dans le dossier de partage ou dans celui de Sioul.
