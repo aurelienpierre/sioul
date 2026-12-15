@@ -28,7 +28,7 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs. Phase 12 is the next
+/// Sioul of phase 10 does not know and never runs. Phase 13 is the next
 /// branch's (Pennylane). Phase 12 (`FOLLOWING`, 15 December 2026): what
 /// followed a task or an appointment by itself in the window's re-plan moves
 /// into the engine as presets (`SINCE_PHASE_FOLLOWING`): a bigger task closes
