@@ -124,6 +124,36 @@ fn a_bigger_task_closes_with_its_last_step_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// B.4 on a bigger task whose file is not named by its UID, as the window, an
+/// agent (`tasks::new_path`), a move to another list or a server name theirs
+/// (CI run 49281764248: the engine looked for `<UID>.ics` alone and closed
+/// nothing): closed with its last step, and opened again by its Undo.
+#[test]
+fn a_bigger_task_in_a_file_named_otherwise_closes_and_opens_again() {
+    let dir = scratch("bigger-named-otherwise");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    let text = crate::tasks::new_task(&TaskEdit { title: "clear the attic".into(), ..TaskEdit::default() }, "clear-the-attic", &jiff::tz::TimeZone::UTC, &made).unwrap();
+    let file = list.dir.join("1765960000-4be1a2.ics");
+    crate::vdir::write_item(&file, &text).unwrap();
+    write(&list, "rent-a-skip", TaskEdit { parent: "clear-the-attic".into(), ..TaskEdit::default() }, &made);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty(), "its step open: nothing");
+    set(&list, "rent-a-skip", Status::Completed, &at("2026-11-23T11:00"));
+    let out = pass(&dir, "desk", &mut desk);
+    assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+    let did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(did, [("whole-done", "sioul:task/clear-the-attic")]);
+    assert_eq!(out.done[0].said.files.first().map(|f| f.path.clone()), Some(file.clone()), "its own file, for the window's Undo");
+    assert_eq!(status(&list, "clear-the-attic"), Status::Completed);
+    assert!(!list.dir.join("clear-the-attic.ics").exists(), "no second file named by its UID");
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    let undone = engine::undo(&out.done[0].act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap();
+    assert!(undone.put_back, "found by its UID for Undo too");
+    assert_eq!(status(&list, "clear-the-attic"), Status::NeedsAction);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// B.4's conditions: a bigger task with an estimate of its own, one that comes
 /// back, or whose steps were all set aside (nothing was done) stays open.
 #[test]

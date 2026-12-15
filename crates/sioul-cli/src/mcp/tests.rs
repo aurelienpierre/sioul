@@ -5269,9 +5269,12 @@ fn a_list_and_a_parent_at_once_undo_to_one_task() {
 
 /// Check of c792bd7, item 6: a step in an open project of its own, its bigger task
 /// kept from agents (in no project, things outside projects closed): done, the
-/// bigger task neither closed, nor written, nor named; a fold into it refused.
+/// bigger task never named to the agent nor put in its Undo; a fold into it
+/// refused. Since phase 11 (bindings audit, row 1) the bigger task closes by
+/// Sioul's own rule `bigger-task-closes`, whoever ticked its last step, as it
+/// would a moment later on any device: the rule's act, not the agent's.
 #[test]
-fn a_bigger_task_kept_from_agents_is_never_closed_nor_named() {
+fn a_bigger_task_kept_from_agents_is_never_named() {
     let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/kept-bigger.toml");
@@ -5282,25 +5285,31 @@ fn a_bigger_task_kept_from_agents_is_never_closed_nor_named() {
     let now = Zoned::now();
     let list = tasks::default_list().unwrap();
     let write = |uid: &str, edit: TaskEdit| vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
-    write("c6-errand", TaskEdit { title: "A private errand".into(), notes: "- [ ] Keys".into(), ..TaskEdit::default() });
-    write("c6-call", TaskEdit { title: "Call the housing office".into(), parent: "c6-errand".into(), projects: vec!["housing".into()], ..TaskEdit::default() });
     let task = |uid: &str| tasks::all(&zone).into_iter().find(|t| t.uid == uid).unwrap();
-    let errand = task("c6-errand").key;
-    let errand_before = std::fs::read_to_string(&errand).unwrap();
-    let folded = call(&mut server, "convert_item", json!({ "to": "item", "step": "c6-call" }));
-    assert_eq!(folded["isError"], true, "{folded}");
-    assert!(!text(&folded).contains("private errand"), "{folded}");
-    for (tool, arguments) in [("complete_task", json!({ "task": "c6-call" })), ("update_task", json!({ "task": "c6-call", "status": "completed" }))] {
+    // One errand and its step per tool: the rule acts once on each.
+    for (tool, n) in [("complete_task", 1), ("update_task", 2)] {
+        let (errand, step) = (format!("c6-errand-{n}"), format!("c6-call-{n}"));
+        write(&errand, TaskEdit { title: "A private errand".into(), notes: "- [ ] Keys".into(), ..TaskEdit::default() });
+        write(&step, TaskEdit { title: "Call the housing office".into(), parent: errand.clone(), projects: vec!["housing".into()], ..TaskEdit::default() });
+        let folded = call(&mut server, "convert_item", json!({ "to": "item", "step": step }));
+        assert_eq!(folded["isError"], true, "{folded}");
+        assert!(!text(&folded).contains("private errand"), "{folded}");
+        let arguments = if tool == "complete_task" { json!({ "task": step }) } else { json!({ "task": step, "status": "completed" }) };
         let done = call(&mut server, tool, arguments);
         assert_eq!(done["isError"], false, "{tool}: {done}");
-        assert!(!text(&done).contains("private errand"), "{tool}: {done}");
-        assert_eq!(std::fs::read_to_string(&errand).unwrap(), errand_before, "{tool}: never written");
-        let call_key = task("c6-call").key;
-        let reopened = tasks::set_status(&std::fs::read_to_string(&call_key).unwrap(), tasks::Status::NeedsAction, &zone, &now).unwrap();
-        std::fs::write(&call_key, reopened).unwrap();
+        assert!(!text(&done).contains("private errand") && !done.to_string().contains(&errand), "{tool}: never named: {done}");
+        // Closed by Sioul's rule, as on any device; never in what the agent's Undo puts back.
+        assert_eq!(task(&errand).status, tasks::Status::Completed, "{tool}: the rule's act");
+        let errand_file = PathBuf::from(task(&errand).key);
+        assert!(!sioul_core::agentwrites::since(0).0.iter().any(|s| s.files.iter().any(|f| f.path == errand_file)), "{tool}: never in the agent's Undo");
     }
-    for uid in ["c6-errand", "c6-call"] {
-        let _ = std::fs::remove_file(task(uid).key);
+    // Taken out again: these tests share one home.
+    for n in 1..=2 {
+        for uid in [format!("c6-errand-{n}"), format!("c6-call-{n}")] {
+            if let Some(t) = tasks::all(&zone).into_iter().find(|t| t.uid == uid) {
+                let _ = std::fs::remove_file(t.key);
+            }
+        }
     }
 }
 
