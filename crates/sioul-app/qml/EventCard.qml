@@ -334,6 +334,14 @@ CardFrame {
     stateLine: card.there && (card.event.before > 0 || card.event.after > 0) ? card.sioul.textArgs("agenda-kept", JSON.stringify({ before: card.event.before, after: card.event.after })) : ""
     editable: card.there && !card.event.read_only
     why: card.there ? card.event.why || "" : ""
+    // The light cards (15 December 2026): its title fixed, its own actions at the top, the
+    // links toolbar at the bottom. Delete there; never a meeting someone else organizes, whose
+    // server would cancel or decline it for them.
+    light: true
+    toolSource: card.source
+    deletable: card.there && !card.event.read_only && (card.event.with_others !== true || card.event.organized === true)
+    deleteWhy: card.there ? (card.event.why || "") : ""
+    onDeleteAsked: card.askDelete()
     onEditAsked: card.edit()
 
     // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
@@ -1334,34 +1342,24 @@ CardFrame {
             onClicked: part.addLeg()
         }
     }
-    // What it is tied to, and what can be made from it.
+    // What it is tied to: its first three, then "and 2 others", which opens the chain of
+    // ties; Add, Link to… and Links are the toolbar at the card's bottom.
     RelatedList {
+        id: eventTies
+
         visible: card.source !== null
         Layout.fillWidth: true
         Layout.topMargin: 8
         sioul: card.sioul
         theme: card.theme
-        title: card.sioul.text("related-title")
         uri: card.source ? card.source.uri : ""
+        atMost: 3
+        moreOnlyWhenCut: true
+        moreWord: card.sioul.textCounted("task-links-more", Math.max(0, eventTies.items.length - 3))
         onOpenThing: item => card.window.openThing(item, true)
-    }
-    ThingActions {
-        visible: card.source !== null
-        sioul: card.sioul
-        theme: card.theme
-        window: card.window
-        source: card.source
     }
 
     actions: [
-        // Never a meeting someone else organizes: its server would cancel or decline it for them.
-        Button {
-            objectName: "eventCardDelete"
-            visible: card.there && !card.event.read_only && (card.event.with_others !== true || card.event.organized === true)
-            flat: true
-            text: card.sioul.text("ui-delete")
-            onClicked: card.askDelete()
-        },
         // Which it is, a task or an appointment, is yours to say.
         Button {
             objectName: "agenda-change-kind"

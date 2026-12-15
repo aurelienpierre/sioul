@@ -692,7 +692,8 @@ Item {
             const why = root.find(host.eventCard, "cardWhy")
             verify(why.visible)
             compare(why.text, "This calendar can only be read.")
-            verify(!root.find(host.eventCard, "eventCardDelete").visible)
+            verify(!host.eventCard.deletable, "no Delete: greyed in its place on the toolbar")
+            verify(root.find(host.eventCard, "thingActions").visible, "the links toolbar at its bottom")
             // Gone from its file: said so, nothing offered.
             host.show({ kind: "event", srcKey: "/c/gone.ics", srcStart: 1 })
             wait(20)
@@ -2473,8 +2474,11 @@ Item {
                     const call = root.all(host, c => c.objectName === "callCard")[0]
                     tryVerify(() => call !== undefined && call.there)
                     wait(20)
-                    compare(root.find(call, "cardActions").height, 0, "a call's card has no foot")
-                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody") }), [], "a call's card, compact " + compact)
+                    compare(root.find(call, "cardActions").height, 0, "a call's card has no actions of its own")
+                    // Its body reaches the links toolbar, fixed at its bottom (the light cards).
+                    const toolbar = root.find(call, "cardToolbar")
+                    verify(toolbar.visible, "the links toolbar")
+                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody"), slack: 40 + toolbar.height }), [], "a call's card, compact " + compact)
                     host.show({ kind: "step", owner: "t1" })
                     wait(50)
                     compare(CardCheck.problems(host.taskPanel), [], "a task's card, compact " + compact)
