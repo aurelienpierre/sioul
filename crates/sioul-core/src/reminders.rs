@@ -728,8 +728,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
         if settings.waits && waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(*first, *gap).is_some()) {
             // The gap is the task file's: one too long to be a time waits for nothing; one in
             // calendar months ends that many months on, at the same hour (`Gap::end_after`).
-            let ends: Option<Vec<(i64, &Task)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first))).collect();
-            if let Some((end, last)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _)| *end))
+            let ends: Option<Vec<(i64, &Task, crate::tasks::GapEnd)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first, gap.end))).collect();
+            // « Ne rien dire » on the wait that ends last (TODO 15at.1): the task is free, and nothing is said.
+            if let Some((end, last, _)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _, _)| *end)).filter(|(_, _, said)| *said != crate::tasks::GapEnd::Quiet)
                 && task.created <= end
                 && waits.iter().all(|(first, _)| first.created <= end)
                 && let Some(over) = at(end)
@@ -1205,6 +1206,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// « À la fin : Ne rien dire » (TODO 15at.1): the wait that ends says
+    /// nothing; « Sonner » is told as before until it rings (15at.7).
+    #[test]
+    fn a_quiet_wait_says_nothing_when_it_ends() {
+        let tr = Translator::new("en");
+        let config = config();
+        let now = at("2026-10-05T08:00");
+        let done = |end: crate::tasks::GapEnd| {
+            let mut t = task("dough", "");
+            t.status = Status::Completed;
+            t.completed = Some(at("2026-10-02T11:00").timestamp().as_second());
+            t.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "bake".into(), gap: 1440, end, ..Default::default() }];
+            t
+        };
+        let gather = |tasks: &[Task]| all(&config, &tr, &now, &[], tasks, None, &[], &[], None, |_| false).into_iter().filter(|r| r.kind == Kind::Wait).count();
+        let bake = task("bake", "");
+        assert_eq!(gather(&[done(crate::tasks::GapEnd::Tell), bake.clone()]), 1);
+        assert_eq!(gather(&[done(crate::tasks::GapEnd::Ring), bake.clone()]), 1);
+        assert_eq!(gather(&[done(crate::tasks::GapEnd::Quiet), bake]), 0);
+    }
+
     /// The check of ef8c0ca, lows 11, 12 and 15: a task waiting for two is
     /// reminded once, when both are done, after the longer wait; never while
     /// one is still to do, nor one only dated done; never one made after its
@@ -1218,7 +1240,7 @@ mod tests {
             let mut t = task(uid, "");
             t.status = Status::Completed;
             t.completed = Some(at(when).timestamp().as_second());
-            t.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: follow.into(), gap: gap_days * 1440, months: 0 }];
+            t.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: follow.into(), gap: gap_days * 1440, months: 0, ..Default::default() }];
             t
         };
         let gather = |tasks: &[Task]| all(&config, &tr, &now, &[], tasks, None, &[], &[], None, |_| false).into_iter().filter(|r| r.kind == Kind::Wait).collect::<Vec<_>>();
@@ -1283,7 +1305,7 @@ mod tests {
         letter.status = Status::Completed;
         letter.completed = Some(at("2026-10-02T11:00").timestamp().as_second());
         // Written in the letter, the task that comes first (RFC 9253 §4, `tasks::set_gap`): the follow-up waits.
-        letter.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "follow-up".into(), gap: 2 * 1440, months: 0 }];
+        letter.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "follow-up".into(), gap: 2 * 1440, months: 0, ..Default::default() }];
         let follow = task("follow-up", "");
         tasks.extend([letter, follow]);
         let ledger: Ledger = toml::from_str("[[line]]\nbudget = \"home\"\ndate = 2026-10-15\namount = -120.50\nlabel = \"Water bill\"\nplanned = true\n").unwrap();
@@ -1384,7 +1406,7 @@ mod tests {
         sent.status = Status::Completed;
         sent.completed = Some(now.timestamp().as_second());
         let mut answer = task("answer", "");
-        answer.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "sent".into(), gap: i64::MAX / 7, months: 0 }];
+        answer.relations = vec![crate::tasks::Relation { kind: "FINISHTOSTART".into(), uid: "sent".into(), gap: i64::MAX / 7, months: 0, ..Default::default() }];
         let odd = event("odd", "2026-10-12T09:00", vec![i64::MAX - 10]);
         assert!(super::all(&config, &tr, &now, &[odd], &[sent, answer], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Wait && r.kind != Kind::Alarm));
     }

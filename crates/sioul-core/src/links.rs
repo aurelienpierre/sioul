@@ -1714,7 +1714,7 @@ mod tests {
                 Link { uri: "mid:<abc@caf.example>".into(), label: String::new(), rel: "via".into() },
                 Link { uri: "uid:meeting".into(), label: String::new(), rel: "related".into() },
             ],
-            relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0 }],
+            relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() }],
             contacts: vec![ContactRef { name: "School".into(), uri: "sioul:contact/school".into() }],
             projects: vec!["school".into()],
             ..Task::default()

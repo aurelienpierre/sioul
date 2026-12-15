@@ -793,7 +793,7 @@ mod tests {
         assert_eq!(uids(closing_with(&tasks, "bus")), ["doctor"]);
         // Further up: a step of a step.
         let mut nested = tasks.clone();
-        nested.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "PARENT".into(), uid: "trip".into(), gap: 0, months: 0 });
+        nested.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "PARENT".into(), uid: "trip".into(), gap: 0, months: 0, ..Default::default() });
         nested.iter_mut().find(|t| t.uid == "trip-doctor").unwrap().status = Status::Completed;
         assert_eq!(uids(closing_with(&nested, "bus")), ["doctor", "trip"]);
         // Its own estimate, an open wait, steps all dropped: it stays.
@@ -801,7 +801,7 @@ mod tests {
         estimated.iter_mut().find(|t| t.uid == "doctor").unwrap().estimate = 15;
         assert!(closing_with(&estimated, "bus").is_empty());
         let mut waiting = tasks.clone();
-        waiting.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "trip".into(), gap: 0, months: 0 });
+        waiting.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "trip".into(), gap: 0, months: 0, ..Default::default() });
         assert!(closing_with(&waiting, "bus").is_empty());
         let mut dropped = desk.tasks();
         dropped.iter_mut().find(|t| t.uid == "brush").unwrap().status = Status::Cancelled;

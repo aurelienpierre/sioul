@@ -2500,6 +2500,24 @@ task-waits-gap-months = { $n ->
     [one] month
    *[other] months
 }
+task-waits-gap-minutes = { $n ->
+    [one] minute
+   *[other] minutes
+}
+task-waits-gap-hours = { $n ->
+    [one] hour
+   *[other] hours
+}
+task-waits-least = At least
+task-waits-most = At most
+task-waits-end = At the end
+task-waits-end-tell = Tell me
+task-waits-end-ring-choice = Ring
+task-waits-end-quiet-choice = Say nothing
+task-waits-after-time = { $time } after it
+task-waits-at-most = at most { $time }
+task-waits-end-ring = rings at the end
+task-waits-end-quiet = says nothing at the end
 task-waits-after-days = { $n ->
     [one] a day after it
    *[other] { $count } days after it

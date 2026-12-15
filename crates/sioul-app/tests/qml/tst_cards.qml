@@ -526,8 +526,8 @@ Item {
         function notToday(uid) { mock.calls.push({ what: "notToday", uid: uid }) }
         function deleteTask(uid) { mock.calls.push({ what: "deleteTask", uid: uid }) }
         // A wait taken away or written (« + Detail » ▸ Waits for): recorded.
-        function setWaits(uid, other, wait, gap, months) {
-            mock.calls.push({ what: "setWaits", uid: uid, other: other, wait: wait })
+        function setWaits(uid, other, wait, gap, months, most, end) {
+            mock.calls.push({ what: "setWaits", uid: uid, other: other, wait: wait, gap: gap, months: months, most: most, end: end })
             return ""
         }
     }
@@ -1635,7 +1635,7 @@ Item {
             root.find(panel, "taskWaitNoLongerNeeded").clicked()
             const waits = mock.calls.filter(c => c.what === "setWaits")
             compare(waits.length, 1, JSON.stringify(mock.calls))
-            compare(waits[0].uid + " " + waits[0].other + " " + waits[0].wait, "t1 t2 false")
+            compare(waits[0].uid + " " + waits[0].other + " " + waits[0].wait + " " + waits[0].most + " " + waits[0].end, "t1 t2 false 0 tell")
             root.find(panel, "taskWaitGiveUpToo").clicked()
             const status = mock.calls.filter(c => c.what === "setTaskStatus")
             compare(status.length, 1, JSON.stringify(mock.calls))
@@ -1644,6 +1644,52 @@ Item {
             wait(20)
             const none = root.find(panel, "taskWaitGivenUp")
             verify(none === null || !none.visible, "not given up: × alone")
+        }
+
+        // « Puis attendre » (TODO 15at.1): one button on its line, its popup says at least,
+        // at most and what happens at the end; the button says the next wait in words; a
+        // fresh task holds them in its form, by the task waited for; given, they are forgotten.
+        function test_then_wait_says_at_least_at_most_and_the_end() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.addDetail("waits")
+            wait(20)
+            const button = root.find(panel, "taskThenWait")
+            verify(button !== null && button.visible, "on the waits' line")
+            compare(button.text, "task-waits-gap", "nothing said yet")
+            button.clicked()
+            // The popup is the button's own (data, not children).
+            const popup = Array.from(button.data).find(o => o.objectName === "taskThenWaitPopup")
+            tryVerify(() => popup.opened, 2000)
+            const least = root.find(popup.contentItem, "taskWaitLeast")
+            least.value = 30
+            least.valueModified()
+            const unit = root.find(popup.contentItem, "taskWaitLeastUnit")
+            unit.currentIndex = 0
+            unit.activated(0)
+            const most = root.find(popup.contentItem, "taskWaitMost")
+            most.value = 45
+            most.valueModified()
+            const mostUnit = root.find(popup.contentItem, "taskWaitMostUnit")
+            mostUnit.currentIndex = 0
+            mostUnit.activated(0)
+            const end = root.find(popup.contentItem, "taskWaitEnd")
+            end.currentIndex = 1
+            end.activated(1)
+            compare([panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd].join(" "), "30 0 45 ring")
+            verify(button.text.indexOf("task-waits-gap · ") === 0, button.text)
+            popup.close()
+            // A wait held in the form of a task not read yet, by the task waited for.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit || {}), waits_for: [] })
+            panel.waitFor("t2", "Take the bread out", true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+            compare([panel.detail.edit.wait_gaps.t2, panel.detail.edit.wait_at_most.t2, panel.detail.edit.wait_at_end.t2].join(" "), "30 45 ring")
+            compare(panel.detail.waits_for.length, 1)
+            panel.forgetNextWait()
+            compare([panel.nextGap, panel.nextMost, panel.nextEnd].join(" "), "0 0 tell", "given: forgotten")
+            // Whole days by default, as before.
+            compare(panel.gapUnit, 2)
         }
 
         // Not negotiable (docs/tasks.md, "Not negotiable"): said in the editor of its date (the

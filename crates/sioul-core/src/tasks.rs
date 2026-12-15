@@ -77,7 +77,7 @@ impl Status {
 }
 
 /// How a task is tied to another component (RELATED-TO, RFC 9253 §9.1).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Relation {
     /// "PARENT" (when unsaid), "CHILD", "SIBLING", "DEPENDS-ON", "FINISHTOSTART", "NEXT"…
     pub kind: String,
@@ -88,12 +88,71 @@ pub struct Relation {
     /// "two months' silence is a refusal"); 0 otherwise. `gap` then holds
     /// what GAP says for a reader that knows no months (`MONTH_DAYS` a month).
     pub months: u32,
+    /// The wait's longest time, in minutes (`GAP_MAX`, TODO 15at.1); 0 when
+    /// unsaid: the wait can stretch, and nothing is lost.
+    #[serde(skip_serializing_if = "is_zero_minutes")]
+    pub most: i64,
+    /// What Sioul does when the wait ends (`GAP_END`).
+    #[serde(skip_serializing_if = "GapEnd::is_tell")]
+    pub end: GapEnd,
 }
 
 impl Relation {
     /// Its wait, as the plan and the reminders count it (`Gap`).
     pub fn wait(&self) -> Gap {
-        Gap { minutes: self.gap, months: self.months }
+        Gap { minutes: self.gap, months: self.months, most: self.most, end: self.end }
+    }
+}
+
+fn is_zero_minutes(n: &i64) -> bool {
+    *n == 0
+}
+
+/// Sioul's parameter beside GAP that gives a wait's longest time
+/// (`X-SIOUL-GAP-MAX=PT1H`, tasks-model/model.md §2.3): "at that time" for
+/// the oven, unsaid for laundry that can wait. A program that does not know
+/// it reads the least time alone; one that rewrites the line drops it.
+pub const GAP_MAX: &str = "X-SIOUL-GAP-MAX";
+
+/// Sioul's parameter beside GAP that says what happens when the wait ends
+/// (`X-SIOUL-GAP-END=RING`): `TELL` (unsaid: the same), `RING`, `QUIET`.
+pub const GAP_END: &str = "X-SIOUL-GAP-END";
+
+/// What Sioul does when a wait ends (« À la fin », TODO 15at.1): tell the
+/// person (« Me prévenir », the wait's reminder, as before), ring (« Sonner »,
+/// rung by the reminders' alarm path once 15at.7 brings it; told meanwhile),
+/// or say nothing (« Ne rien dire »: no reminder; the task is free all the same).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GapEnd {
+    #[default]
+    Tell,
+    Ring,
+    Quiet,
+}
+
+impl GapEnd {
+    pub fn is_tell(&self) -> bool {
+        *self == GapEnd::Tell
+    }
+
+    /// As MCP and the form say it: "tell", "ring", "quiet".
+    pub fn word(self) -> &'static str {
+        match self {
+            GapEnd::Tell => "tell",
+            GapEnd::Ring => "ring",
+            GapEnd::Quiet => "quiet",
+        }
+    }
+
+    /// "tell", "ring", "quiet" (any case; the file's TELL, RING, QUIET); none for another word.
+    pub fn of_word(word: &str) -> Option<GapEnd> {
+        match word.trim().to_ascii_lowercase().as_str() {
+            "tell" | "" => Some(GapEnd::Tell),
+            "ring" => Some(GapEnd::Ring),
+            "quiet" => Some(GapEnd::Quiet),
+            _ => None,
+        }
     }
 }
 
@@ -121,6 +180,13 @@ pub struct Gap {
     /// Calendar months; 0 for a wait in minutes.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub months: u32,
+    /// Its longest time in minutes (`GAP_MAX`); 0 unsaid. Only longer than
+    /// the least (`minutes`) counts: a longest time shorter is no time.
+    #[serde(default, skip_serializing_if = "is_zero_minutes")]
+    pub most: i64,
+    /// What happens when it ends (`GAP_END`).
+    #[serde(default, skip_serializing_if = "GapEnd::is_tell")]
+    pub end: GapEnd,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -130,19 +196,38 @@ fn is_zero(n: &u32) -> bool {
 impl Gap {
     /// A wait of `minutes`.
     pub fn minutes(minutes: i64) -> Gap {
-        Gap { minutes, months: 0 }
+        Gap { minutes, ..Gap::default() }
     }
 
     /// A wait of `months` calendar months (`MOST_GAP_MONTHS` at most), GAP
     /// saying `MONTH_DAYS` days of each.
     pub fn months(months: u32) -> Gap {
         let months = months.min(MOST_GAP_MONTHS);
-        Gap { minutes: i64::from(months) * MONTH_DAYS * 1440, months }
+        Gap { minutes: i64::from(months) * MONTH_DAYS * 1440, months, ..Gap::default() }
     }
 
     /// No wait.
     pub fn is_none(self) -> bool {
         self.months == 0 && self.minutes == 0
+    }
+
+    /// The same wait with its longest time (minutes; 0 unsaid) and what
+    /// happens at its end (TODO 15at.1).
+    pub fn bounded(self, most: i64, end: GapEnd) -> Gap {
+        Gap { most: most.max(0), end, ..self }
+    }
+
+    /// Its longest time when one is said and longer than the least (in
+    /// minutes, months as GAP says them); none otherwise.
+    pub fn at_most(self) -> Option<i64> {
+        Some(self.most).filter(|m| *m > 0 && *m > self.minutes.max(0))
+    }
+
+    /// Whether the wait says anything beyond "after the other": a least
+    /// time, a longest, or an end other than telling. Such a wait is written
+    /// in the task waited for (`set_gap`), a bare one as DEPENDS-ON.
+    pub fn says_more(self) -> bool {
+        self.minutes > 0 || self.at_most().is_some() || self.end != GapEnd::Tell
     }
 
     /// Whether the wait is counted to the minute (TODO 15ad): minutes that
@@ -1158,7 +1243,10 @@ pub fn relation_of(line: &str) -> Relation {
     let gap = lines::param(line, "GAP").and_then(|g| minutes_of(&g)).unwrap_or(0);
     // Months only beside a GAP that waits: a parameter alone, or a lead, is no wait in months.
     let months = lines::param(line, GAP_MONTHS).and_then(|m| m.trim().parse::<u32>().ok()).filter(|m| *m > 0 && gap > 0).map_or(0, |m| m.min(MOST_GAP_MONTHS));
-    Relation { kind, uid: lines::value(line).trim().to_string(), gap, months }
+    // Its longest time only beside a wait that is no lead, and longer than its least; what ends it, any word known.
+    let most = lines::param(line, GAP_MAX).and_then(|g| minutes_of(&g)).filter(|m| *m > 0 && *m > gap && gap >= 0).unwrap_or(0);
+    let end = lines::param(line, GAP_END).and_then(|e| GapEnd::of_word(&e)).unwrap_or_default();
+    Relation { kind, uid: lines::value(line).trim().to_string(), gap, months, most, end }
 }
 
 /// A LINK line, read.
@@ -1463,6 +1551,15 @@ pub struct TaskEdit {
     /// (`Gap::months`), never read back from a task either.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub wait_months: BTreeMap<String, u32>,
+    /// The longest time the form gave a wait, in minutes, by the UID waited
+    /// for (« Au plus », TODO 15at.1): written beside its gap
+    /// (`GAP_MAX`), never read back from a task either.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wait_at_most: BTreeMap<String, i64>,
+    /// What happens when a wait ends, by the UID waited for (« À la fin »:
+    /// "tell", unsaid, "ring", "quiet"; `GAP_END`), never read back either.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wait_at_end: BTreeMap<String, GapEnd>,
     /// A new step's place among its bigger task's steps (`next_in_sequence`),
     /// written by `new_task` alone; a task's place changes by `set_sequence`.
     /// Never read from a task, never given to the window.
@@ -1500,6 +1597,8 @@ impl TaskEdit {
         let mut merged: TaskEdit = serde_json::from_value(now).unwrap_or_else(|_| edit.clone());
         merged.wait_gaps = edit.wait_gaps.clone();
         merged.wait_months = edit.wait_months.clone();
+        merged.wait_at_most = edit.wait_at_most.clone();
+        merged.wait_at_end = edit.wait_at_end.clone();
         merged.sort_order = edit.sort_order;
         merged
     }
@@ -1510,18 +1609,27 @@ impl TaskEdit {
         self.wait_of(uid).minutes.max(0)
     }
 
-    /// The wait the form gave for `uid`: in months when it said months, else in minutes.
+    /// The wait the form gave for `uid`: in months when it said months, else
+    /// in minutes; with its longest time and its end when it gave them.
     pub fn wait_of(&self, uid: &str) -> Gap {
-        match self.wait_months.get(uid).copied().filter(|m| *m > 0) {
+        let least = match self.wait_months.get(uid).copied().filter(|m| *m > 0) {
             Some(months) => Gap::months(months),
             None => Gap::minutes(self.wait_gaps.get(uid).copied().unwrap_or(0).max(0)),
-        }
+        };
+        least.bounded(self.wait_at_most.get(uid).copied().unwrap_or(0), self.wait_at_end.get(uid).copied().unwrap_or_default())
+    }
+
+    /// Whether the wait for `uid` is written in the task waited for (it says
+    /// a gap, a longest time or an end, `Gap::says_more`), never as a
+    /// DEPENDS-ON here.
+    pub fn waits_in_other(&self, uid: &str) -> bool {
+        self.wait_of(uid).says_more()
     }
 
     /// The waits with a gap, (UID waited for, its wait): what the window
     /// writes in those tasks once this one is written.
     pub fn gapped_waits(&self) -> Vec<(String, Gap)> {
-        self.waits_for.iter().filter(|u| self.gap_of(u) > 0).map(|u| (u.clone(), self.wait_of(u))).collect()
+        self.waits_for.iter().filter(|u| self.waits_in_other(u)).map(|u| (u.clone(), self.wait_of(u))).collect()
     }
 
     /// A task as the form shows it.
@@ -1562,6 +1670,8 @@ impl TaskEdit {
             estimate_long: task.estimate_long,
             wait_gaps: BTreeMap::new(),
             wait_months: BTreeMap::new(),
+            wait_at_most: BTreeMap::new(),
+            wait_at_end: BTreeMap::new(),
             sort_order: None,
             supplies: task.supplies.clone(),
             // No mark: none to keep (`None`), so that a task without one reads back as written.
@@ -1711,8 +1821,10 @@ pub fn relation_line(kind: &str, uid: &str, gap_minutes: i64) -> String {
 pub fn relation_line_waiting(kind: &str, uid: &str, wait: Gap) -> String {
     let gap = if wait.minutes == 0 { String::new() } else { format!(";GAP={}", duration_of(wait.minutes)) };
     let months = if wait.months > 0 && wait.minutes > 0 { format!(";{GAP_MONTHS}={}", wait.months) } else { String::new() };
+    let most = wait.at_most().map(|m| format!(";{GAP_MAX}={}", duration_of(m))).unwrap_or_default();
+    let end = if wait.end == GapEnd::Tell { String::new() } else { format!(";{GAP_END}={}", wait.end.word().to_ascii_uppercase()) };
     let name = if matches!(kind.to_ascii_uppercase().as_str(), "PARENT" | "CHILD" | "SIBLING") { "RELATED-TO" } else { RELATED_TO_OTHER };
-    format!("{name};RELTYPE={kind}{gap}{months}:{}", one_line(uid))
+    format!("{name};RELTYPE={kind}{gap}{months}{most}{end}:{}", one_line(uid))
 }
 
 /// A wait with its gap, written in the task that comes first (`text`), as
@@ -1757,6 +1869,24 @@ pub fn waits_of(all: &[Task], uid: &str) -> (Vec<String>, BTreeMap<String, i64>,
         }
     }
     (waits, gaps, months)
+}
+
+/// The longest times and the ends of the waits of the task `uid`, by the
+/// UID waited for, as `waits_of` reads their gaps (TODO 15at.1): only those
+/// said (a longest time longer than the least, an end other than telling).
+pub fn wait_bounds_of(all: &[Task], uid: &str) -> (BTreeMap<String, i64>, BTreeMap<String, GapEnd>) {
+    let (mut most, mut ends) = (BTreeMap::new(), BTreeMap::new());
+    for other in all.iter().filter(|t| t.uid != uid) {
+        for relation in other.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == uid) {
+            if let Some(m) = relation.wait().at_most() {
+                most.insert(other.uid.clone(), m);
+            }
+            if relation.end != GapEnd::Tell {
+                ends.insert(other.uid.clone(), relation.end);
+            }
+        }
+    }
+    (most, ends)
 }
 
 /// The task that comes first (`text`) without its FINISHTOSTART or NEXT to
@@ -2055,7 +2185,7 @@ pub fn new_task(edit: &TaskEdit, uid: &str, zone: &TimeZone, now: &Zoned) -> Res
         out.push(format!("{SORT_ORDER}:{place}"));
     }
     // A wait with a gap goes in the task waited for (`TaskEdit::wait_gaps`).
-    out.extend(edit.waits_for.iter().filter(|u| edit.gap_of(u) == 0).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
+    out.extend(edit.waits_for.iter().filter(|u| !edit.waits_in_other(u)).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
     out.extend(edit.links.iter().map(link_line));
     out.extend(edit.contacts.iter().map(contact_line));
     out.extend(unique_assignees(&edit.assigned_to).iter().filter_map(assignee_line));
@@ -2143,7 +2273,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.parent != old.parent && !edit.parent.is_empty() {
         added.push(relation_line("PARENT", &edit.parent, 0));
     }
-    added.extend(edit.waits_for.iter().filter(|u| !old.waits_for.contains(u) && edit.gap_of(u) == 0).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
+    added.extend(edit.waits_for.iter().filter(|u| !old.waits_for.contains(u) && !edit.waits_in_other(u)).map(|uid| relation_line("DEPENDS-ON", uid, 0)));
     added.extend(edit.links.iter().filter(|l| !old.links.contains(l)).map(link_line));
     // One card named either way is one contact (`ContactRef::same`): its line kept, never written twice.
     added.extend(edit.contacts.iter().filter(|c| !old.contacts.iter().any(|o| o.same(c))).map(contact_line));
@@ -2161,7 +2291,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 let r = relation_of(line);
                 match r.kind.as_str() {
                     "PARENT" => r.uid == edit.parent,
-                    "DEPENDS-ON" => edit.waits_for.contains(&r.uid) && edit.gap_of(&r.uid) == 0,
+                    "DEPENDS-ON" => edit.waits_for.contains(&r.uid) && !edit.waits_in_other(&r.uid),
                     _ => true,
                 }
             }
@@ -2722,7 +2852,7 @@ mod tests {
         assert_eq!(task.categories, vec!["admin", "taxes, 2025", "you"]);
         assert_eq!(task.parent(), Some("taxes-all"));
         assert_eq!(task.depends_on().map(|r| r.uid.as_str()).collect::<Vec<_>>(), vec!["gather-papers"]);
-        assert_eq!(task.relations[2], Relation { kind: "FINISHTOSTART".into(), uid: "wait-answer".into(), gap: 14 * 1440, months: 0 });
+        assert_eq!(task.relations[2], Relation { kind: "FINISHTOSTART".into(), uid: "wait-answer".into(), gap: 14 * 1440, months: 0, ..Default::default() });
         assert_eq!(task.links[0], Link { uri: "sioul:note/admin/letters.md".into(), label: "Outbox: 5".into(), rel: "describedby".into() });
         assert_eq!(task.links[1].uri, "uid:event-7");
         assert_eq!(task.contacts, vec![ContactRef { name: "Service des impôts, centre".into(), uri: "sioul:contact/tax-office".into() }]);
@@ -2755,6 +2885,43 @@ mod tests {
         assert_eq!((again.notes.as_str(), again.estimate, again.title.as_str()), ("With the form and the copy.", 90, "Send the registered letter"));
     }
 
+    /// A wait's longest time and its end (TODO 15at.1, tasks-model/model.md
+    /// §2.3): written beside GAP on the same line, read back; a longest time
+    /// not longer than the least is no time and not written; a line from an
+    /// older device, without them, reads as before (unsaid, told); a wait
+    /// that says only an end or a longest time is written in the task that
+    /// comes first, never as a DEPENDS-ON.
+    #[test]
+    fn a_wait_says_its_longest_time_and_its_end() {
+        let oven = Gap::minutes(30).bounded(45, GapEnd::Ring);
+        let text = set_gap(LETTER, "reply", oven, &now()).unwrap();
+        assert!(lines::unfold(&text).iter().any(|l| l == "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT30M;X-SIOUL-GAP-MAX=PT45M;X-SIOUL-GAP-END=RING:reply"), "{text}");
+        let read = task_of_text(&text, &paris()).unwrap();
+        let wait = read.relations.iter().find(|r| r.uid == "reply").unwrap().wait();
+        assert_eq!((wait.minutes, wait.at_most(), wait.end), (30, Some(45), GapEnd::Ring));
+        // Shorter than the least: no longest time, neither written nor read.
+        let short = relation_line_waiting("FINISHTOSTART", "reply", Gap::minutes(60).bounded(30, GapEnd::Tell));
+        assert_eq!(short, "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT1H:reply");
+        assert_eq!(relation_of("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=PT1H;X-SIOUL-GAP-MAX=PT30M:reply").most, 0);
+        // Quiet, in days; an unknown word reads as told; an older line as before.
+        let quiet = relation_of("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D;X-SIOUL-GAP-MAX=P3D;X-SIOUL-GAP-END=quiet:reply");
+        assert_eq!((quiet.most, quiet.end), (3 * 1440, GapEnd::Quiet));
+        assert_eq!(relation_of("X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D;X-SIOUL-GAP-END=SHOUT:reply").end, GapEnd::Tell);
+        let older = relation_of("RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P1D:reply");
+        assert_eq!((older.most, older.end), (0, GapEnd::Tell));
+        // « Au plus » alone, right after it: in the task that comes first, with no GAP.
+        let edit = TaskEdit { waits_for: vec!["laundry".into()], wait_at_most: [("laundry".to_string(), 120)].into(), ..TaskEdit::default() };
+        assert!(edit.waits_in_other("laundry"));
+        assert_eq!(edit.gapped_waits(), [("laundry".to_string(), Gap::minutes(0).bounded(120, GapEnd::Tell))]);
+        assert_eq!(relation_line_waiting("FINISHTOSTART", "hang", edit.wait_of("laundry")), "X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;X-SIOUL-GAP-MAX=PT2H:hang");
+        let quiet_only = TaskEdit { waits_for: vec!["bread".into()], wait_at_end: [("bread".to_string(), GapEnd::Quiet)].into(), ..TaskEdit::default() };
+        assert!(quiet_only.waits_in_other("bread") && !TaskEdit { waits_for: vec!["bread".into()], ..TaskEdit::default() }.waits_in_other("bread"));
+        // As the form gives it and as MCP reads it back.
+        let tasks = vec![task_of_text(&text, &paris()).unwrap()];
+        let (most, ends) = wait_bounds_of(&tasks, "reply");
+        assert_eq!((most.get(&read.uid).copied(), ends.get(&read.uid).copied()), (Some(45), Some(GapEnd::Ring)));
+    }
+
     /// A gap written in the task that comes first, as the import and the
     /// window's form write it: another gap to the same task replaced, the
     /// same one written once, other tasks' links left as they are.
@@ -2762,7 +2929,7 @@ mod tests {
     fn a_wait_with_a_gap_goes_in_the_task_that_comes_first() {
         let text = set_gap(LETTER, "reply", Gap::minutes(21 * 1440), &now()).unwrap();
         let read = task_of_text(&text, &paris()).unwrap();
-        assert!(read.relations.contains(&Relation { kind: "FINISHTOSTART".into(), uid: "reply".into(), gap: 21 * 1440, months: 0 }));
+        assert!(read.relations.contains(&Relation { kind: "FINISHTOSTART".into(), uid: "reply".into(), gap: 21 * 1440, months: 0, ..Default::default() }));
         assert!(text.contains("RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P21D:reply") && text.contains("RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:wait-answer"), "{text}");
         assert_eq!(set_gap(&text, "reply", Gap::minutes(21 * 1440), &now()).unwrap(), text, "said already: nothing written");
         // Another gap for the same pair: replaced; a NEXT another program wrote for it too.
@@ -3043,7 +3210,7 @@ mod tests {
         let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: "urn:uuid:alex-card".into() };
         let sam = Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() };
         let task = |uid: &str, people: &[&Assignee]| Task { uid: uid.into(), title: uid.into(), list_id: "dav/shared".into(), assigned_to: people.iter().map(|a| (*a).clone()).collect(), ..Task::default() };
-        let step = |uid: &str, of: &str, people: &[&Assignee]| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..task(uid, people) };
+        let step = |uid: &str, of: &str, people: &[&Assignee]| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid, people) };
         let mut tasks = vec![
             task("alex-alone", &[&alex]),
             task("alex-and-sam", &[&alex, &sam]),
@@ -3060,7 +3227,7 @@ mod tests {
             Task { list_id: "family/tom".into(), ..task("child-list", &[&alex]) },
         ];
         // A bigger task that names its step by a CHILD line, as other clients write it.
-        tasks.push(Task { relations: vec![Relation { kind: "CHILD".into(), uid: "child-line-step".into(), gap: 0, months: 0 }], ..task("child-line", &[&sam]) });
+        tasks.push(Task { relations: vec![Relation { kind: "CHILD".into(), uid: "child-line-step".into(), gap: 0, months: 0, ..Default::default() }], ..task("child-line", &[&sam]) });
         tasks.push(task("child-line-step", &[]));
         let children: std::collections::BTreeSet<String> = ["family/tom".to_string()].into();
         mark_given(&mut tasks, &me, &children);
@@ -3091,7 +3258,7 @@ mod tests {
             task("nobody-mine", "dav/mine", &[]),
             task("nobody-shared", "dav/alex-list", &[]),
             task("mine-shared", "dav/alex-list", &[&me]),
-            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "mine-shared".into(), gap: 0, months: 0 }], ..task("step-of-mine", "dav/alex-list", &[]) },
+            Task { relations: vec![Relation { kind: "PARENT".into(), uid: "mine-shared".into(), gap: 0, months: 0, ..Default::default() }], ..task("step-of-mine", "dav/alex-list", &[]) },
             task("child", "family/tom", &[]),
         ];
         let children: std::collections::BTreeSet<String> = ["family/tom".to_string()].into();
@@ -3333,7 +3500,7 @@ mod tests {
 
     /// A step of a bigger task with its place, as other programs write it.
     fn step(uid: &str, order: Option<i64>, created: i64) -> Task {
-        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0 }], sort_order: order, created, ..Task::default() }
+        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0, ..Default::default() }], sort_order: order, created, ..Task::default() }
     }
 
     /// The sequence read as Nextcloud Tasks and Tasks.org write it, its

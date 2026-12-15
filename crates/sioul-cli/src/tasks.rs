@@ -1508,7 +1508,7 @@ mod tests {
         use sioul_core::ties::{Open, Sources, TieIndex};
         let s = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
         let rent = Task { uid: "rent".into(), title: "Pay the rent".into(), links: vec![Link { uri: "mid:rent@landlord.example".into(), label: String::new(), rel: "via".into() }], projects: vec!["flat".into()], ..Task::default() };
-        let iban = Task { uid: "iban".into(), title: "Find the IBAN".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "rent".into(), gap: 0, months: 0 }], ..Task::default() };
+        let iban = Task { uid: "iban".into(), title: "Find the IBAN".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "rent".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
         let mut mail = MailIndex::default();
         mail.insert("rent@landlord.example", MailRef { subject: "Rent for November".into(), address: "mina@landlord.example".into(), ..MailRef::default() });
         let flat = sioul_core::projects::Project { id: "flat".into(), title: "Flat".into(), ..Default::default() };

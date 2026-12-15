@@ -94,9 +94,17 @@ Panel {
     property bool unsaved: false
     // The details' editors, made again for each task shown (their own editing undoes their bindings).
     property bool sectionsOn: true
-    // The gap the next wait added takes ("Then wait"): a count, and its unit (0 days, 1 weeks, 2 months).
+    // The next wait added ("Then wait", TODO 15at.1): at least a count of a unit (0 minutes,
+    // 1 hours, 2 days, 3 weeks, 4 months), at most a count of a unit (0 minutes, 1 hours,
+    // 2 days, 3 weeks; 0, unsaid), and what happens at its end (0 tell, 1 ring, 2 quiet).
     property int gapCount: 0
-    property int gapUnit: 0
+    property int gapUnit: 2
+    property int mostCount: 0
+    property int mostUnit: 1
+    property int endChoice: 0
+    // Minutes in each unit, months apart.
+    readonly property var unitMinutes: [1, 60, 1440, 7 * 1440]
+    readonly property var endWords: ["tell", "ring", "quiet"]
     readonly property var card: panel.detail ? panel.detail.card : null
     // Its line among what did not reach its server, read with its details; null when it has none.
     // (A page's stand-in for Sioul without it: none.)
@@ -125,8 +133,11 @@ Panel {
     readonly property var limited: panel.detail && panel.detail.limited ? panel.detail.limited : []
     // The gap the next wait added takes, in minutes: 0, none; in calendar months
     // (`nextGapMonths`) when months are chosen, then 0 here.
-    readonly property int nextGap: panel.gapUnit === 2 ? 0 : panel.gapCount * (panel.gapUnit === 1 ? 7 : 1) * 1440
-    readonly property int nextGapMonths: panel.gapUnit === 2 ? panel.gapCount : 0
+    readonly property int nextGap: panel.gapUnit === 4 ? 0 : panel.gapCount * panel.unitMinutes[panel.gapUnit]
+    readonly property int nextGapMonths: panel.gapUnit === 4 ? panel.gapCount : 0
+    // Its longest time in minutes: 0, unsaid; what happens at its end.
+    readonly property int nextMost: panel.mostCount * panel.unitMinutes[panel.mostUnit]
+    readonly property string nextEnd: panel.endWords[panel.endChoice]
     // Its natural width, which the page gives it beside the list (TasksPage.qml):
     // about 70 characters of the body font, a readable line; no cap of its own
     // (docs/qt-quick.md, "An editing card's width").
@@ -654,35 +665,80 @@ Panel {
     // What it waits for, in a task not read yet; with a gap in minutes, or in
     // calendar months (`months`), written in the task waited for once this one
     // is (work.rs, `write_gaps`).
-    function waitFor(other, otherTitle, wait, gap, months) {
+    function waitFor(other, otherTitle, wait, gap, months, most, end) {
         const edit = Object.assign({}, panel.detail.edit)
         edit.waits_for = (edit.waits_for || []).filter(u => u !== other).concat(wait ? [other] : [])
         const gaps = Object.assign({}, edit.wait_gaps || {})
         const inMonths = Object.assign({}, edit.wait_months || {})
+        const longest = Object.assign({}, edit.wait_at_most || {})
+        const ends = Object.assign({}, edit.wait_at_end || {})
         delete gaps[other]
         delete inMonths[other]
+        delete longest[other]
+        delete ends[other]
         if (wait && months > 0)
             inMonths[other] = months
         else if (wait && gap > 0)
             gaps[other] = gap
+        if (wait && most > 0)
+            longest[other] = most
+        if (wait && end && end !== "tell")
+            ends[other] = end
         edit.wait_gaps = gaps
         edit.wait_months = inMonths
-        const shown = panel.detail.waits_for.filter(w => w[0] !== other).concat(wait ? [[other, otherTitle, panel.gapWords(wait ? gap : 0, wait ? months : 0)]] : [])
+        edit.wait_at_most = longest
+        edit.wait_at_end = ends
+        const shown = panel.detail.waits_for.filter(w => w[0] !== other).concat(wait ? [[other, otherTitle, panel.gapWords(gap, months, most, end)]] : [])
         panel.hold(edit, { waits_for: shown })
+    }
+
+    // The next wait's choices back to none, once given to a wait or as another task shows.
+    function forgetNextWait() {
+        panel.gapCount = 0
+        panel.gapUnit = 2
+        panel.mostCount = 0
+        panel.mostUnit = 1
+        panel.endChoice = 0
     }
 
     // A wait's gap in words, as the card says it (taskview.rs, `gap_words`):
     // "two weeks after it", "two months after it" (calendar months).
-    function gapWords(minutes, months) {
+    // Its longest time and its end after it, as the card says them (TODO 15at.1):
+    // "30 min after it, at most 45 min, rings at the end".
+    function gapWords(minutes, months, most, end) {
+        let least = ""
         if (months > 0)
-            return panel.sioul.textCounted("task-waits-after-months", months)
-        if (!(minutes > 0))
-            return ""
-        if (minutes % (7 * 1440) === 0)
-            return panel.sioul.textCounted("task-waits-after-weeks", minutes / (7 * 1440))
-        if (minutes % 1440 === 0)
-            return panel.sioul.textCounted("task-waits-after-days", minutes / 1440)
-        return panel.sioul.textCounted("task-waits-after-hours", Math.ceil(minutes / 60))
+            least = panel.sioul.textCounted("task-waits-after-months", months)
+        else if (!(minutes > 0))
+            least = ""
+        else if (minutes % (7 * 1440) === 0)
+            least = panel.sioul.textCounted("task-waits-after-weeks", minutes / (7 * 1440))
+        else if (minutes % 1440 === 0)
+            least = panel.sioul.textCounted("task-waits-after-days", minutes / 1440)
+        else if (minutes % 60 === 0)
+            least = panel.sioul.textCounted("task-waits-after-hours", minutes / 60)
+        else
+            least = panel.sioul.textArgs("task-waits-after-time", JSON.stringify({ time: panel.spanWords(minutes) }))
+        const parts = least === "" ? [] : [least]
+        if (most > 0 && most > (months > 0 ? 0 : minutes))
+            parts.push(panel.sioul.textArgs("task-waits-at-most", JSON.stringify({ time: panel.spanWords(most) })))
+        if (end === "ring")
+            parts.push(panel.sioul.text("task-waits-end-ring"))
+        else if (end === "quiet")
+            parts.push(panel.sioul.text("task-waits-end-quiet"))
+        return parts.join(", ")
+    }
+
+    // "45 min", "1 h 30", "3 days" (taskview.rs, `span_words`).
+    function spanWords(minutes) {
+        if (minutes >= 1440 && minutes % 1440 === 0)
+            return (minutes / 1440) + " " + panel.sioul.textCounted("task-waits-gap-days", minutes / 1440)
+        const hours = Math.floor(minutes / 60), rest = minutes % 60
+        if (hours === 0)
+            return panel.sioul.textArgs("task-minutes-short", JSON.stringify({ minutes: String(rest) }))
+        if (rest === 0)
+            return panel.sioul.textArgs("task-hours-short", JSON.stringify({ hours: String(hours) }))
+        return panel.sioul.textArgs("task-hours-minutes-short", JSON.stringify({ hours: String(hours), minutes: (rest < 10 ? "0" : "") + rest }))
     }
 
     // Into another list: asked first when it would not keep everything.
@@ -984,8 +1040,7 @@ Panel {
         panel.unsaved = false
         panel.added = ({})
         panel.byHand = ({})
-        panel.gapCount = 0
-        panel.gapUnit = 0
+        panel.forgetNextWait()
         panel.detail = null
         // Its details' editors made again, bound to this task.
         panel.sectionsOn = false
@@ -2104,9 +2159,9 @@ Panel {
                                             ToolTip.text: panel.sioul.text("task-waits-remove")
                                             onClicked: {
                                                 if (panel.fresh || panel.making)
-                                                    panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0)
+                                                    panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0, 0, "tell")
                                                 else
-                                                    panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0)
+                                                    panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0, 0, "tell")
                                             }
                                         }
                                     }
@@ -2128,7 +2183,7 @@ Panel {
                                             objectName: "taskWaitNoLongerNeeded"
                                             flat: true
                                             text: panel.sioul.text("task-waits-no-longer-needed")
-                                            onClicked: panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0)
+                                            onClicked: panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0, 0, "tell")
                                         }
                                     }
                                 }
@@ -2179,11 +2234,11 @@ Panel {
                                             text: panel.theme.plain(option.modelData.title).replace(/&/g, "&&")
                                             onClicked: {
                                                 if (panel.fresh || panel.making)
-                                                    panel.waitFor(option.modelData.uid, option.modelData.title, true, panel.nextGap, panel.nextGapMonths)
+                                                    panel.waitFor(option.modelData.uid, option.modelData.title, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
                                                 else
-                                                    error.text = panel.sioul.setWaits(panel.uid, option.modelData.uid, true, panel.nextGap, panel.nextGapMonths)
+                                                    error.text = panel.sioul.setWaits(panel.uid, option.modelData.uid, true, panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
                                                 // A gap is for the wait it was given to.
-                                                panel.gapCount = 0
+                                                panel.forgetNextWait()
                                                 waitsFor.clear()
                                                 foundPopup.close()
                                             }
@@ -2191,34 +2246,90 @@ Panel {
                                     }
                                 }
                             }
-                            // The gap the next wait added takes ("the answer comes within two
-                            // weeks"), in days or weeks, or in calendar months ("two months'
-                            // silence is a refusal"); 0, none.
-                            RowLayout {
+                            // The next wait added (« Puis attendre », TODO 15at.1, tasks-model/model.md
+                            // §2.3): one button on its line, saying what it will be, and its popup:
+                            // « Au moins » (minutes to calendar months: "the answer comes within two
+                            // weeks", "two months' silence is a refusal"), « Au plus » (0: unsaid, the
+                            // wait can stretch), « À la fin » (tell, ring, say nothing). No row added.
+                            Button {
+                                id: thenWait
+
+                                objectName: "taskThenWait"
                                 visible: panel.canEdit
                                 enabled: panel.keeps("waits")
                                 opacity: panel.keeps("waits") ? 1 : 0.45
-                                Layout.fillWidth: true
-                                spacing: 6
+                                flat: true
+                                readonly property string said: panel.gapWords(panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+                                text: panel.sioul.text("task-waits-gap") + (thenWait.said === "" ? "" : " · " + thenWait.said)
+                                Accessible.name: text
+                                onClicked: thenWaitPopup.open()
 
-                                Label {
-                                    text: panel.sioul.text("task-waits-gap")
-                                    color: panel.theme.text
-                                }
-                                SpinBox {
-                                    from: 0
-                                    to: 99
-                                    editable: true
-                                    value: panel.gapCount
-                                    Accessible.name: panel.sioul.text("task-waits-gap")
-                                    onValueModified: panel.gapCount = value
-                                }
-                                PlainComboBox {
-                                    Layout.fillWidth: true
-                                    model: [panel.sioul.textCounted("task-waits-gap-days", panel.gapCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.gapCount), panel.sioul.textCounted("task-waits-gap-months", panel.gapCount)]
-                                    currentIndex: panel.gapUnit
-                                    Accessible.name: panel.sioul.text("task-waits-gap")
-                                    onActivated: index => panel.gapUnit = index
+                                Popup {
+                                    id: thenWaitPopup
+
+                                    objectName: "taskThenWaitPopup"
+                                    y: thenWait.height
+                                    padding: 10
+
+                                    GridLayout {
+                                        columns: 3
+                                        columnSpacing: 6
+                                        rowSpacing: 6
+
+                                        Label {
+                                            text: panel.sioul.text("task-waits-least")
+                                            color: panel.theme.text
+                                        }
+                                        SpinBox {
+                                            objectName: "taskWaitLeast"
+                                            from: 0
+                                            to: 999
+                                            editable: true
+                                            value: panel.gapCount
+                                            Accessible.name: panel.sioul.text("task-waits-least")
+                                            onValueModified: panel.gapCount = value
+                                        }
+                                        PlainComboBox {
+                                            objectName: "taskWaitLeastUnit"
+                                            model: [panel.sioul.textCounted("task-waits-gap-minutes", panel.gapCount), panel.sioul.textCounted("task-waits-gap-hours", panel.gapCount), panel.sioul.textCounted("task-waits-gap-days", panel.gapCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.gapCount), panel.sioul.textCounted("task-waits-gap-months", panel.gapCount)]
+                                            currentIndex: panel.gapUnit
+                                            Accessible.name: panel.sioul.text("task-waits-least")
+                                            onActivated: index => panel.gapUnit = index
+                                        }
+                                        Label {
+                                            text: panel.sioul.text("task-waits-most")
+                                            color: panel.theme.text
+                                        }
+                                        SpinBox {
+                                            objectName: "taskWaitMost"
+                                            from: 0
+                                            to: 999
+                                            editable: true
+                                            value: panel.mostCount
+                                            Accessible.name: panel.sioul.text("task-waits-most")
+                                            onValueModified: panel.mostCount = value
+                                        }
+                                        PlainComboBox {
+                                            objectName: "taskWaitMostUnit"
+                                            model: [panel.sioul.textCounted("task-waits-gap-minutes", panel.mostCount), panel.sioul.textCounted("task-waits-gap-hours", panel.mostCount), panel.sioul.textCounted("task-waits-gap-days", panel.mostCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.mostCount)]
+                                            currentIndex: panel.mostUnit
+                                            Accessible.name: panel.sioul.text("task-waits-most")
+                                            onActivated: index => panel.mostUnit = index
+                                        }
+                                        Label {
+                                            text: panel.sioul.text("task-waits-end")
+                                            color: panel.theme.text
+                                        }
+                                        PlainComboBox {
+                                            objectName: "taskWaitEnd"
+                                            Layout.columnSpan: 2
+                                            Layout.fillWidth: true
+                                            model: [panel.sioul.text("task-waits-end-tell"), panel.sioul.text("task-waits-end-ring-choice"), panel.sioul.text("task-waits-end-quiet-choice")]
+                                            currentIndex: panel.endChoice
+                                            Accessible.name: panel.sioul.text("task-waits-end")
+                                            onActivated: index => panel.endChoice = index
+                                        }
+                                    }
                                 }
                             }
                         }

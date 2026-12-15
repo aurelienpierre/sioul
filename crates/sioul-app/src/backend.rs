@@ -1631,9 +1631,11 @@ pub mod qobject {
 
         /// The task waits for `other`, or no longer; with `gap_minutes`, or
         /// `gap_months` calendar months (which win when given), that long after
-        /// `other` is done (`work::set_waits`). Returns what went wrong, else "".
+        /// `other` is done (`work::set_waits`); at most `at_most_minutes` (0:
+        /// unsaid), and what happens at its end, `at_end` ("tell", "ring",
+        /// "quiet", TODO 15at.1). Returns what went wrong, else "".
         #[qinvokable]
-        fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString;
+        fn set_waits(self: Pin<&mut Sioul>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString;
 
         /// "Not now": a task back after the day's other steps, offered again later today.
         #[qinvokable]
@@ -8635,12 +8637,13 @@ impl qobject::Sioul {
         QString::from(&work::set_felt(&self.qt_thread(), &self.shared(), &uid.to_string(), &felt.to_string()))
     }
 
-    fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32) -> QString {
+    fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString {
         // Calendar months, when given, say the wait; else its minutes.
         let gap = match u32::try_from(gap_months).ok().filter(|m| *m > 0) {
             Some(months) => sioul_core::tasks::Gap::months(months),
             None => sioul_core::tasks::Gap::minutes(i64::from(gap_minutes)),
         };
+        let gap = gap.bounded(i64::from(at_most_minutes), sioul_core::tasks::GapEnd::of_word(&at_end.to_string()).unwrap_or_default());
         QString::from(&work::set_waits(&self.qt_thread(), &self.shared(), &uid.to_string(), &other.to_string(), wait, gap))
     }
 

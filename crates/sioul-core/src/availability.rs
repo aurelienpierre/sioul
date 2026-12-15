@@ -1324,7 +1324,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(known, ["block", "stand-in", "tom-dentist"].iter().map(|s| s.to_string()).collect::<BTreeSet<_>>());
         // A step of an errand, however deep: its block is health too.
-        let task = |uid: &str, parent: &str| crate::tasks::Task { uid: uid.into(), title: uid.into(), relations: if parent.is_empty() { Vec::new() } else { vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0 }] }, ..crate::tasks::Task::default() };
+        let task = |uid: &str, parent: &str| crate::tasks::Task { uid: uid.into(), title: uid.into(), relations: if parent.is_empty() { Vec::new() } else { vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0, ..Default::default() }] }, ..crate::tasks::Task::default() };
         let tasks = [task("renew", ""), task("call", "renew"), task("ask", "call"), task("shop", "")];
         let errands = errand_tasks(&tasks, &["renew".to_string()].into());
         assert_eq!(errands, ["ask", "call", "renew"].iter().map(|s| s.to_string()).collect::<BTreeSet<_>>());
@@ -1603,7 +1603,7 @@ mod tests {
     #[test]
     fn a_busy_task_s_steps_carry_its_mark() {
         let zone = jiff::tz::TimeZone::UTC;
-        let step = |uid: &str, parent: &str| crate::tasks::Task { busy: false, relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0 }], ..task(uid) };
+        let step = |uid: &str, parent: &str| crate::tasks::Task { busy: false, relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid) };
         let audit = crate::tasks::Task { due: "1970-01-10".into(), ..task("audit") };
         let gather = step("gather", "audit");
         let form = step("form", "gather");

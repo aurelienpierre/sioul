@@ -1864,10 +1864,10 @@ mod tests {
         let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
         // A request with two steps: one free, one waiting for a certificate, which waits for a call.
         let call = Task { due: "2026-10-20".into(), ..task("call") };
-        let arrives = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "call".into(), gap: 0, months: 0 }], ..task("arrives") };
+        let arrives = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "call".into(), gap: 0, months: 0, ..Default::default() }], ..task("arrives") };
         let request = Task { due: "2026-10-30".into(), ..task("request") };
-        let form = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0 }], ..task("form") };
-        let send = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0 }, Relation { kind: "DEPENDS-ON".into(), uid: "arrives".into(), gap: 0, months: 0 }], ..task("send") };
+        let form = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0, ..Default::default() }], ..task("form") };
+        let send = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "request".into(), gap: 0, months: 0, ..Default::default() }, Relation { kind: "DEPENDS-ON".into(), uid: "arrives".into(), gap: 0, months: 0, ..Default::default() }], ..task("send") };
         // Something else entirely.
         let shelf = task("shelf");
         let tasks = vec![call, arrives, request, form, send, shelf];
@@ -1917,7 +1917,7 @@ mod tests {
         let today: Date = "2026-10-05".parse().unwrap();
         let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
         // Their order given (`sort_order`): steps without one go by title, which would put shirts first.
-        let step = |uid: &str, place: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 }], sort_order: Some(place), ..task(uid) };
+        let step = |uid: &str, place: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..task(uid) };
         let tasks = vec![task("case"), step("socks", 1), step("shirts", 2)];
         let none = BTreeSet::new();
         let plain = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &none);
@@ -1948,7 +1948,7 @@ mod tests {
     }
 
     fn waits(mut t: Task, on: &str) -> Task {
-        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0 });
+        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0, ..Default::default() });
         t
     }
 
@@ -2036,7 +2036,7 @@ mod tests {
         fold.completed = Some(at("09:00"));
         let after = |uid: &str, minutes: i64| {
             let mut t = task(uid, 5);
-            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: minutes, months: 0 });
+            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: minutes, months: 0, ..Default::default() });
             t
         };
         let tasks = vec![fold, after("shape", 30), after("bake", 26 * 60), after("whole", 1440)];
@@ -2062,7 +2062,7 @@ mod tests {
         letter.status = Status::Completed;
         letter.completed = Some(day("2026-10-01").to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second());
         let mut answer = task("answer", 15);
-        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 14 * 1440, months: 0 });
+        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 14 * 1440, months: 0, ..Default::default() });
         let mut late = task("late", 45);
         late.due = "2026-10-05".into();
         let tasks = vec![task("one", 45), waits(task("two", 30), "one"), letter, answer, late];
@@ -2104,11 +2104,11 @@ mod tests {
         letter.status = Status::Completed;
         letter.completed = Some(day("2026-10-01").to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second());
         let mut answer = task("answer", 15);
-        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 2 });
+        answer.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 2, ..Default::default() });
         let planned = plan(&[letter.clone(), answer], today(), &Settings::flat([60, 60, 60, 60, 60, 0, 0]), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(planned.items["answer"].not_before, Some(day("2026-12-01")));
         let mut older = task("answer", 15);
-        older.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 0 });
+        older.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "letter".into(), gap: 62 * 1440, months: 0, ..Default::default() });
         let read_as_days = plan(&[letter, older], today(), &Settings::flat([60, 60, 60, 60, 60, 0, 0]), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(read_as_days.items["answer"].not_before, Some(day("2026-12-02")), "never before the months");
     }
@@ -2120,7 +2120,7 @@ mod tests {
         let mut parked = task("parked", 15);
         parked.categories = vec!["someday".into()];
         let mut step = task("parked-step", 5);
-        step.relations.push(Relation { kind: "PARENT".into(), uid: "parked".into(), gap: 0, months: 0 });
+        step.relations.push(Relation { kind: "PARENT".into(), uid: "parked".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![music, parked, step, task("letter", 15)];
         let plan = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(plan.ready, vec!["letter"]);
@@ -2131,9 +2131,9 @@ mod tests {
     #[test]
     fn steps_of_a_bigger_task() {
         let mut step_one = task("step-one", 20);
-        step_one.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0 });
+        step_one.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0, ..Default::default() });
         let mut step_two = waits(task("step-two", 20), "step-one");
-        step_two.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0 });
+        step_two.relations.push(Relation { kind: "PARENT".into(), uid: "big".into(), gap: 0, months: 0, ..Default::default() });
         let big = waits(task("big", 0), "papers");
         let tasks = vec![big, step_one, step_two, task("papers", 10), waits(task("then", 10), "big")];
         let plan = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
@@ -2156,7 +2156,7 @@ mod tests {
     fn a_task_assigned_to_others_alone_is_never_planned() {
         let theirs = |t: Task| Task { for_others: true, not_yours: true, ..t };
         let step = |mut t: Task, of: &str| {
-            t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 });
+            t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() });
             t
         };
         let tasks = vec![
@@ -2198,7 +2198,7 @@ mod tests {
     }
     /// A step of "doctor", at its place in the sequence, without an estimate.
     fn step_of(uid: &str, place: i64) -> Task {
-        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0 }], sort_order: Some(place), ..Task::default() }
+        Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "doctor".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..Task::default() }
     }
 
     fn doctor_visit() -> Vec<Task> {
@@ -2281,7 +2281,7 @@ mod tests {
         assert_eq!(flags, [(true, true), (true, false), (false, false), (false, false)]);
         assert_eq!(planned.days[&today()].iter().find(|(u, _)| u == "d").map(|(_, m)| *m), Some(SHORTEST));
         // Steps of two bigger tasks never make one run.
-        let other = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "other".into(), gap: 0, months: 0 }], ..step_of("x", 2) };
+        let other = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "other".into(), gap: 0, months: 0, ..Default::default() }], ..step_of("x", 2) };
         let tasks = vec![task("doctor", 0), task("other", 0), step_of("a", 1), other];
         let planned = plan(&tasks, today(), &Settings::flat([480; 7]), &BTreeMap::new(), &BTreeSet::new());
         assert!(!planned.items["a"].run_next && !planned.items["x"].run_next);
@@ -2381,7 +2381,7 @@ mod tests {
         assert_eq!((planned.items["book-transport"].not_before, planned.items["book-transport"].column), (None, Column::Ready));
         // Check of 96b3cd8, item 8: the nearest date of its own up the chain decides. A dateless
         // step of a step due the 6th is free now; a step due after the appointment waits for its day.
-        let sub_step = |uid: &str, of: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..task(uid, 0) };
+        let sub_step = |uid: &str, of: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid, 0) };
         let mut chain = tasks.clone();
         chain.extend([Task { due: "2026-10-06".into(), ..step_of("papers", 5) }, sub_step("copy-papers", "papers"), Task { due: "2026-10-12".into(), ..step_of("thank-you", 6) }, sub_step("write-it", "thank-you")]);
         let planned = plan(&chain, today(), &on("2026-10-08", false), &BTreeMap::new(), &none);
@@ -2406,8 +2406,8 @@ mod tests {
     #[test]
     fn steps_of_each_other_with_a_sequence_are_still_planned() {
         // A file from elsewhere: two tasks steps of each other, each with a place.
-        let a = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "b".into(), gap: 0, months: 0 }], sort_order: Some(1), ..task("a", 10) };
-        let b = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "a".into(), gap: 0, months: 0 }], sort_order: Some(2), ..task("b", 10) };
+        let a = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "b".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(1), ..task("a", 10) };
+        let b = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "a".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(2), ..task("b", 10) };
         let planned = plan(&[a, b], today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(planned.order.len(), 2, "{:?}", planned.order);
         assert!(planned.next.is_some());
@@ -2419,13 +2419,13 @@ mod tests {
         let task = |uid: &str, estimate: u32, due: &str| Task { uid: uid.into(), title: uid.into(), estimate, due: due.into(), ..Task::default() };
         // Asked for Wednesday: a form (1 h) that waits for a scan (30 min), and two steps of a letter (20 min each, the letter's own time not counted).
         let mut form = task("form", 60, "2026-10-07");
-        form.relations = vec![Relation { kind: "DEPENDS-ON".into(), uid: "scan".into(), gap: 0, months: 0 }];
+        form.relations = vec![Relation { kind: "DEPENDS-ON".into(), uid: "scan".into(), gap: 0, months: 0, ..Default::default() }];
         let scan = task("scan", 30, "");
         let letter = task("letter", 90, "2026-10-06");
         let mut step_a = task("a", 20, "");
-        step_a.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0 }];
+        step_a.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0, ..Default::default() }];
         let mut step_b = task("b", 20, "");
-        step_b.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0 }];
+        step_b.relations = vec![Relation { kind: "PARENT".into(), uid: "letter".into(), gap: 0, months: 0, ..Default::default() }];
         // Asked later, and a joy: neither counts.
         let later = task("later", 120, "2026-10-20");
         let mut joy = task("joy", 60, "2026-10-06");
@@ -2834,7 +2834,7 @@ mod tests {
         let mut sent = task("sent", 15);
         sent.status = Status::Completed;
         sent.completed = Some(now.timestamp().as_second());
-        let answer = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "sent".into(), gap: i64::MAX / 2, months: 0 }], ..task("answer", 15) };
+        let answer = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "sent".into(), gap: i64::MAX / 2, months: 0, ..Default::default() }], ..task("answer", 15) };
         let huge = Task { due: "2026-10-30".into(), ..task("huge", u32::MAX) };
         let made = plan(&[sent, answer, huge], now.date(), &Settings::flat([1, 1, 1, 1, 1, 0, 0]), &BTreeMap::new(), &BTreeSet::new());
         assert!(made.items["answer"].start.is_some() && made.items["huge"].latest_start.is_some());
@@ -2928,7 +2928,7 @@ mod tests {
     fn a_queue_that_is_not_negotiable_holds_on_a_heavy_day() {
         let monday = day("2026-10-05");
         let tuesday = day("2026-10-06");
-        let step = |uid: &str, place: i64, minutes: u32| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }], sort_order: Some(place), ..rated(uid, minutes, 8) };
+        let step = |uid: &str, place: i64, minutes: u32| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..rated(uid, minutes, 8) };
         let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0) };
         let queue = |leave: &Task| vec![leave.clone(), step("dress", 1, 20), Task { categories: vec!["someday".into()], ..step("bags", 2, 15) }, step("windows", 3, 5)];
         let started = Task { status: Status::InProcess, ..rated("started", 30, 2) };

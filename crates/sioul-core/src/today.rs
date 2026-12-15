@@ -234,7 +234,7 @@ mod tests {
         today.bring_back("socks");
         today.bring_back("shoes");
         assert_eq!((today.later.len(), today.aside.len()), (0, 0));
-        let step = |uid: &str, of: &str| Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..Task::default() };
+        let step = |uid: &str, of: &str| Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
         let tasks = vec![
             Task { uid: "case".into(), title: "case".into(), ..Task::default() },
             step("socks", "case"),

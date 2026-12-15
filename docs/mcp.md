@@ -101,6 +101,8 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `estimate_long` | read and written | The long version's length, minutes; 0 for none. |
 | `wait_gaps` | read and written | In the task waited for (FINISHTOSTART with its GAP). |
 | `wait_months` | read and written | In the task waited for, in calendar months. |
+| `wait_at_most` | read and written | In the task waited for, beside its gap (`X-SIOUL-GAP-MAX`): the wait's longest time in minutes, by the UID waited for; unsaid, the wait can stretch (since 16 December 2026, TODO 15at.1). |
+| `wait_at_end` | read and written | In the task waited for (`X-SIOUL-GAP-END`): what happens when the wait ends, `tell` (unsaid), `ring` or `quiet`, by the UID waited for. |
 | `sort_order` | read only | A step's place: move_step changes it. |
 | `supplies` | read and written | |
 | `errand` | read and written | A task with the mark is health, kept from agents until the person opens health. |

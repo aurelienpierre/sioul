@@ -2656,7 +2656,7 @@ pub(crate) fn set_waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &
     let theirs = |l: &str| lines::name(l) == "RELATED-TO" && matches!(tasks::relation_of(l).kind.as_str(), "FINISHTOSTART" | "NEXT") && tasks::relation_of(l).uid == uid;
     let result = if !wait {
         change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)).and_then(|()| change(qt, shared, other, |text| tasks::remove_lines(text, theirs, &now)))
-    } else if gap.minutes > 0 {
+    } else if gap.says_more() {
         change(qt, shared, other, |text| tasks::set_gap(text, uid, gap, &now)).and_then(|()| change(qt, shared, uid, |text| tasks::remove_lines(text, mine, &now)))
     } else {
         change(qt, shared, uid, |text| tasks::add_lines(text, &[tasks::relation_line("DEPENDS-ON", other, 0)], &now))
@@ -4547,7 +4547,7 @@ mod tests {
         let task = |uid: &str, parent: &str, busy: bool| Task {
             uid: uid.into(),
             busy,
-            relations: if parent.is_empty() { Vec::new() } else { vec![sioul_core::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0 }] },
+            relations: if parent.is_empty() { Vec::new() } else { vec![sioul_core::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0, ..Default::default() }] },
             ..Task::default()
         };
         let tasks = vec![task("audit", "", false), task("gather", "audit", false), task("other", "", true)];

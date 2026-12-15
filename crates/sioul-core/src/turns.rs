@@ -352,7 +352,7 @@ mod tests {
     }
 
     fn waiting(mut t: Task, on: &str) -> Task {
-        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0 });
+        t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: on.into(), gap: 0, months: 0, ..Default::default() });
         t
     }
 

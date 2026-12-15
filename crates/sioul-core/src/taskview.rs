@@ -1501,23 +1501,44 @@ pub fn office_view(cx: &Context, task: &Task) -> Option<OfficeView> {
 fn wait_gap(cx: &Context, task: &Task, other: &str) -> crate::tasks::Gap {
     let theirs = cx.task(other).and_then(|t| t.relations.iter().find(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == task.uid));
     let mine = || task.relations.iter().find(|r| r.kind == "DEPENDS-ON" && r.uid == other);
-    theirs.or_else(mine).map_or(crate::tasks::Gap::default(), |r| crate::tasks::Gap { minutes: r.gap.max(0), months: r.months })
+    theirs.or_else(mine).map_or(crate::tasks::Gap::default(), |r| crate::tasks::Gap { minutes: r.gap.max(0), ..r.wait() })
 }
 
 /// A wait's gap in words: "a day after it", "two weeks after it", "two
-/// months after it" (calendar months), "three hours after it" (a gap
-/// another program wrote in hours); "" without one.
+/// months after it" (calendar months), "three hours after it", "1 h 30
+/// after it" (to the minute, TODO 15ad); then its longest time and its end,
+/// in the same words (TODO 15at.1): "30 min after it, at most 45 min, rings
+/// at the end"; "" for a wait that says none of them.
 fn gap_words(cx: &Context, gap: crate::tasks::Gap) -> String {
     let n = |m: i64| usize::try_from(m).unwrap_or(0);
-    if gap.months > 0 && gap.minutes > 0 {
-        return cx.counted("task-waits-after-months", gap.months as usize, &[]);
+    let least = if gap.months > 0 && gap.minutes > 0 {
+        cx.counted("task-waits-after-months", gap.months as usize, &[])
+    } else {
+        match gap.minutes {
+            m if m <= 0 => String::new(),
+            m if m % (7 * 1440) == 0 => cx.counted("task-waits-after-weeks", n(m / (7 * 1440)), &[]),
+            m if m % 1440 == 0 => cx.counted("task-waits-after-days", n(m / 1440), &[]),
+            m if m % 60 == 0 => cx.counted("task-waits-after-hours", n(m / 60), &[]),
+            m => cx.say("task-waits-after-time", &[("time", span_words(cx, m))]),
+        }
+    };
+    let most = gap.at_most().map(|m| cx.say("task-waits-at-most", &[("time", span_words(cx, m))]));
+    let end = match gap.end {
+        crate::tasks::GapEnd::Tell => None,
+        crate::tasks::GapEnd::Ring => Some(cx.tr.text("task-waits-end-ring", None)),
+        crate::tasks::GapEnd::Quiet => Some(cx.tr.text("task-waits-end-quiet", None)),
+    };
+    [Some(least).filter(|l| !l.is_empty()), most, end].into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// A span in a word or two: "45 min", "1 h 30" under a day; "3 days" in
+/// whole days; "26 h" otherwise.
+fn span_words(cx: &Context, minutes: i64) -> String {
+    let days = minutes / 1440;
+    if minutes >= 1440 && minutes % 1440 == 0 {
+        return format!("{days} {}", cx.counted("task-waits-gap-days", usize::try_from(days).unwrap_or(0), &[]));
     }
-    match gap.minutes {
-        m if m <= 0 => String::new(),
-        m if m % (7 * 1440) == 0 => cx.counted("task-waits-after-weeks", n(m / (7 * 1440)), &[]),
-        m if m % 1440 == 0 => cx.counted("task-waits-after-days", n(m / 1440), &[]),
-        m => cx.counted("task-waits-after-hours", n((m + 59) / 60), &[]),
-    }
+    short_minutes(cx, u32::try_from(minutes.max(0)).unwrap_or(u32::MAX))
 }
 
 /// "12 min", "1 h 15", "2 h": minutes as a card's grey label says them.
@@ -1667,10 +1688,10 @@ mod tests {
         let me = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
         let theirs = |t: Task, who: &Assignee| Task { for_others: true, not_yours: true, assigned_to: vec![who.clone()], ..t };
         let mut my_step = task("my-step", "Read the draft");
-        my_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
+        my_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0, ..Default::default() });
         my_step.assigned_to = vec![me.clone()];
         let mut their_step = task("their-step", "Print the flyers");
-        their_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
+        their_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0, ..Default::default() });
         their_step.for_others = true;
         their_step.not_yours = true;
         let tasks = vec![
@@ -1793,10 +1814,10 @@ mod tests {
         let mut form = task("form", "Fill the housing form");
         form.due = "2026-10-30".into();
         let mut send = task("send", "Send the certificate");
-        send.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0 });
+        send.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() });
         let mut gone = task("gone", "Pay the bill");
         gone.due = "2026-10-01".into();
-        gone.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0 });
+        gone.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![form, send, gone];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let tr = Translator::new("en");
@@ -1902,7 +1923,7 @@ mod tests {
         call.kind = "call".into();
         call.categories = vec!["Money".into()];
         // Waits for a message: the plan keeps the wait when messages are not shown.
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "write".into(), gap: 0, months: 0 });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "write".into(), gap: 0, months: 0, ..Default::default() });
         let mut write = task("write", "Write to the bank");
         write.kind = "write".into();
         let mut other = task("other", "Call the CAF");
@@ -1948,7 +1969,7 @@ mod tests {
     fn steps_of_each_other_are_still_listed() {
         // Two tasks each a step of the other (a file from elsewhere): listed once each, not lost.
         let today: Date = "2026-10-05".parse().unwrap();
-        let step_of = |uid: &str, title: &str, parent: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0 }], ..task(uid, title) };
+        let step_of = |uid: &str, title: &str, parent: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: parent.into(), gap: 0, months: 0, ..Default::default() }], ..task(uid, title) };
         let tasks = vec![step_of("a", "First", "b"), step_of("b", "Second", "a"), task("c", "Third")];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let tr = Translator::new("en");
@@ -1964,7 +1985,7 @@ mod tests {
     /// the teeth and the bag; and a set-aside one.
     fn doctor() -> (Vec<Task>, BTreeMap<String, crate::pairs::Outing>, Date) {
         let today: Date = "2099-01-05".parse().unwrap();
-        let step = |uid: &str, title: &str, created: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0 }], created, ..task(uid, title) };
+        let step = |uid: &str, title: &str, created: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "prep".into(), gap: 0, months: 0, ..Default::default() }], created, ..task(uid, title) };
         let prep = Task { links: vec![crate::tasks::Link { uri: "sioul:event/doctor".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }], ..task("prep", "Going to the doctor") };
         let done = Task { status: Status::Completed, completed: Some(1), ..step("card", "Find the card", 1) };
         let aside = Task { status: Status::Cancelled, set_aside: "older".into(), set_aside_end: 1, ..step("form", "Print the form", 2) };
@@ -2061,17 +2082,17 @@ mod tests {
     fn a_waits_gap_is_said() {
         let today: Date = "2026-10-05".parse().unwrap();
         let mut letter = task("letter", "Send the letter");
-        letter.relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "call".into(), gap: 14 * 1440, months: 0 });
+        letter.relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "call".into(), gap: 14 * 1440, months: 0, ..Default::default() });
         let mut form = task("form", "Fill the form");
-        form.relations.push(Relation { kind: "NEXT".into(), uid: "call".into(), gap: 3 * 1440, months: 0 });
+        form.relations.push(Relation { kind: "NEXT".into(), uid: "call".into(), gap: 3 * 1440, months: 0, ..Default::default() });
         let mut call = task("call", "Call about the answer");
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "photo".into(), gap: 90, months: 0 });
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "copy".into(), gap: 0, months: 0 });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "photo".into(), gap: 90, months: 0, ..Default::default() });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "copy".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![letter, form, call, task("photo", "Take the photo"), task("copy", "Copy the form")];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         for (language, said) in [
-            ("en", [("letter", "two weeks after it"), ("form", "three days after it"), ("photo", "two hours after it"), ("copy", "")]),
-            ("fr", [("letter", "deux semaines après elle"), ("form", "trois jours après elle"), ("photo", "deux heures après elle"), ("copy", "")]),
+            ("en", [("letter", "two weeks after it"), ("form", "three days after it"), ("photo", "1 h 30 after it"), ("copy", "")]),
+            ("fr", [("letter", "deux semaines après elle"), ("form", "trois jours après elle"), ("photo", "1 h 30 après elle"), ("copy", "")]),
         ] {
             let tr = Translator::new(language);
             let everything = Filter::default();
@@ -2085,6 +2106,15 @@ mod tests {
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &Translator::new("en"), projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440)), "a day after it");
         assert_eq!(gap_words(&cx, crate::tasks::Gap::months(2)), "two months after it");
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(120)), "two hours after it");
+        // Its longest time and its end, in the same words (TODO 15at.1); none said, as before.
+        use crate::tasks::GapEnd;
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min after it, at most 45 min, rings at the end");
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440).bounded(3 * 1440, GapEnd::Quiet)), "a day after it, at most 3 days, says nothing at the end");
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(0).bounded(120, GapEnd::Tell)), "at most 2 h");
+        let fr = Translator::new("fr");
+        let cx = Context { tr: &fr, offices: Offices::always(), ..cx };
+        assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(30).bounded(45, GapEnd::Ring)), "30 min après elle, au plus 45 min, sonne à la fin");
     }
 
     /// A wait counted to the minute (TODO 15ad) says its hour on the card
@@ -2096,7 +2126,7 @@ mod tests {
         let at = |hm: &str| today.to_datetime(hm.parse::<jiff::civil::Time>().unwrap()).to_zoned(zone.clone()).unwrap().timestamp().as_second();
         let fold = Task { status: Status::Completed, completed: Some(at("09:00")), ..task("fold", "First fold") };
         let mut next = task("next", "Second fold");
-        next.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: 30, months: 0 });
+        next.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: 30, months: 0, ..Default::default() });
         let tasks = vec![fold, next];
         let plan = plan(&tasks, today, &Settings { now: Some(at("09:10")), ..Settings::default() }, &BTreeMap::new(), &BTreeSet::new());
         for (language, said) in [("en", "Waits until 09:30"), ("fr", "Attend jusqu’à 09:30")] {
@@ -2116,10 +2146,10 @@ mod tests {
         let today: Date = "2026-03-02".parse().unwrap();
         let wash = Task { status: Status::Cancelled, repeat: "daily".into(), ..task("wash", "Run the washing machine") };
         let mut hang = task("hang", "Hang the laundry");
-        hang.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "wash".into(), gap: 0, months: 0 });
+        hang.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "wash".into(), gap: 0, months: 0, ..Default::default() });
         let aside = Task { status: Status::Cancelled, set_aside: "visit".into(), ..task("aside", "Find the card") };
         let mut call = task("call", "Call the clinic");
-        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "aside".into(), gap: 0, months: 0 });
+        call.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "aside".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![wash, hang, aside, call];
         let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         for (language, said) in [("en", "Waits for: Run the washing machine, given up"), ("fr", "Attend\u{202f}: Run the washing machine, abandonnée")] {
@@ -2142,7 +2172,7 @@ mod tests {
     fn what_cannot_wait_comes_first_on_now() {
         let today: Date = "2026-10-05".parse().unwrap();
         let step = |uid: &str, title: &str, place: i64, minutes: u32| Task {
-            relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }],
+            relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0, ..Default::default() }],
             sort_order: Some(place),
             estimate: minutes,
             demands: crate::demands::Demands { cognitive: Some(8), ..crate::demands::Demands::default() },
@@ -2195,9 +2225,9 @@ mod tests {
     fn now_proposes_a_step_put_back_after_the_others() {
         let today: Date = "2026-10-05".parse().unwrap();
         let mut socks = task("socks", "Socks");
-        socks.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 });
+        socks.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0, ..Default::default() });
         let mut shirts = task("shirts", "Shirts");
-        shirts.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 });
+        shirts.relations.push(Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0, ..Default::default() });
         let tasks = vec![task("case", "Pack the case"), socks, shirts];
         let later = Settings { later: ["socks".to_string()].into(), ..Settings::default() };
         let planned = plan(&tasks, today, &later, &BTreeMap::new(), &BTreeSet::new());
@@ -2220,7 +2250,7 @@ mod tests {
         let at = |when: &str| when.parse::<Timestamp>().unwrap().as_second();
         let mut once = task("valise", "Pack the case");
         let mut step = task("socks", "Socks");
-        step.relations.push(Relation { kind: "PARENT".into(), uid: "valise".into(), gap: 0, months: 0 });
+        step.relations.push(Relation { kind: "PARENT".into(), uid: "valise".into(), gap: 0, months: 0, ..Default::default() });
         let mut makeup = task("makeup", "Makeup");
         makeup.repeat = "daily".into();
         let idle = task("idle", "Polish the shoes");

@@ -2799,8 +2799,8 @@ msgstr "Attend, avec un délai (« la réponse vient sous deux semaines »)"
 #. cell
 #: docs/guide/tasks.md:662
 msgctxt "column: Written as"
-msgid "`X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:<UID>`, in the task that comes first (RFC 9253 §4). Written by `sioul tasks import`, and by the form's **Then wait**; in months, `GAP=P62D;X-SIOUL-GAP-MONTHS=2` (31 days a month for programs that know no months: never less). Read from any program in RFC 9253's own form too (`RELATED-TO`), `NEXT` too"
-msgstr "`X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:<UID>`, dans la tâche qui vient d’abord (RFC 9253 §4). Écrit par `sioul tasks import`, et par **Puis attendre** dans le formulaire ; en mois, `GAP=P62D;X-SIOUL-GAP-MONTHS=2` (31 jours par mois pour les programmes qui ne connaissent pas les mois : jamais moins). Lu de tout programme sous la forme propre à la RFC 9253 aussi (`RELATED-TO`), `NEXT` aussi"
+msgid "`X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:<UID>`, in the task that comes first (RFC 9253 §4). Written by `sioul tasks import`, and by the form's **Then wait**; in months, `GAP=P62D;X-SIOUL-GAP-MONTHS=2` (31 days a month for programs that know no months: never less); its longest time and what happens at its end beside it, `X-SIOUL-GAP-MAX=PT45M;X-SIOUL-GAP-END=RING` (a program that does not know them reads the least time alone). Read from any program in RFC 9253's own form too (`RELATED-TO`), `NEXT` too"
+msgstr "`X-SIOUL-RELATED-TO;RELTYPE=FINISHTOSTART;GAP=P14D:<UID>`, dans la tâche qui vient d’abord (RFC 9253 §4). Écrit par `sioul tasks import`, et par **Puis attendre** dans le formulaire ; en mois, `GAP=P62D;X-SIOUL-GAP-MONTHS=2` (31 jours par mois pour les programmes qui ne connaissent pas les mois : jamais moins) ; sa durée la plus longue et ce qui se passe à sa fin à côté, `X-SIOUL-GAP-MAX=PT45M;X-SIOUL-GAP-END=RING` (un programme qui ne les connaît pas lit la durée la plus courte seule). Lu de tout programme sous la forme propre à la RFC 9253 aussi (`RELATED-TO`), `NEXT` aussi"
 
 #. cell
 #: docs/guide/tasks.md:663

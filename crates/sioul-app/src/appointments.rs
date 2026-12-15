@@ -332,7 +332,7 @@ mod tests {
         // (docs/tasks.md, "An appointment and its steps"): its steps keep the task they belong to.
         let original = std::fs::read_to_string(&task_path).unwrap();
         let block_text = std::fs::read_to_string(&block_path).unwrap();
-        let step = Task { uid: "s".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "t-kinds".into(), gap: 0, months: 0 }], ..Task::default() };
+        let step = Task { uid: "s".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "t-kinds".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
         let (gone, made, _) = make_event(&task, &[task.clone(), step], block_path.to_str().unwrap(), &edit, &calendar).unwrap();
         assert!(gone.is_empty() && task_path.exists(), "the task stays");
         // F14: the block whose time the form took is the appointment's time now: it goes.
