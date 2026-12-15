@@ -6727,6 +6727,9 @@ pub struct Sharing<'a> {
 pub struct Outcome {
     /// The stores written to, by name: what to read again.
     pub written: BTreeSet<String>,
+    /// The files written here, by their place on this device: the window's
+    /// kept reading reads them again alone (`sioul_core::kept::Told::files`).
+    pub paths: BTreeSet<PathBuf>,
     /// Why notes and papers received wait, by reason, counted (never named):
     /// "no-store" (not shared here), "not-read" (not this time: a quick
     /// exchange, or Android's leave to read them all not given), "hurried",
@@ -8130,6 +8133,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 Ok(Received::Written { stat, copy, kept: into_history }) => {
                     kept |= into_history;
                     outcome.written.insert(store.name.clone());
+                    outcome.paths.insert(path.clone());
                     outcome.received += 1;
                     written_keys.insert(key.clone());
                     written_hashes.insert(key.clone(), stat.as_ref().and_then(|s| s.entries.first()).map(|(_, h)| h.clone()).unwrap_or_default());
@@ -8280,6 +8284,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
         match wrote {
             Ok(hashes) => {
                 outcome.written.insert(store.name.clone());
+                outcome.paths.insert(path.clone());
                 for (key, _) in changes.iter().filter(|(key, _)| !held_there.contains(entry_of(key)) && !held_lists.contains(entry_of(key))) {
                     outcome.received += 1;
                     written_keys.insert(key.clone());
@@ -14605,6 +14610,8 @@ mod tests {
         phone.exchange(&folder, &key, NOW);
         let came = desk.exchange(&folder, &key, NOW + MINUTE);
         assert!(came.written.contains(CALLS_LOG), "{came:?}");
+        // The file written, by its place on the desk: what the window's kept reading reads again alone.
+        assert!(!came.paths.is_empty() && came.paths.iter().all(|p| p.exists() && p.starts_with(&base)), "{came:?}");
         let on_desk = calls::read_logs(&calls_of(&desk), NOW + MINUTE);
         assert_eq!(on_desk.iter().map(|h| (h.device.as_str(), h.key.as_str(), h.rang, h.name.as_str())).collect::<Vec<_>>(), [(phone.id.as_str(), "+33199001234", false, "Cabinet du Dr Martin")]);
         // Seen on the desk, in its own log: the phone hears of it.
