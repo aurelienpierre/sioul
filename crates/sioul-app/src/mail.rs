@@ -1341,6 +1341,27 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
             "trash" if in_trash && !gone_for_good => {}
             word => {
                 let Some(action) = action_of(word, &act.target, in_junk) else { continue };
+                // Legitimate, usurped or spam stays one state, where it lies (`standing::agent_move`):
+                // into the folder for usurped mail "It is forged", out of it "It is genuine", out of
+                // the junk or of that folder elsewhere Not spam first. The first move alone counts.
+                let to = match &action {
+                    Action::Move(name) => mailbox::folders(&account.id).into_iter().find(|f| f.name == *name).map(|f| f.role),
+                    Action::Archive => Some(Role::Archive),
+                    _ => None,
+                };
+                use sioul_core::standing::AgentMove;
+                let action = match to.map(|to| sioul_core::standing::agent_move(folder.as_ref().map(|f| f.role), Some(to))) {
+                    Some(AgentMove::Forged) => match action {
+                        Action::Move(name) => Action::Forged(name),
+                        other => other,
+                    },
+                    Some(AgentMove::Genuine) => Action::Genuine,
+                    Some(AgentMove::NotSpamThen) if moves.is_empty() => {
+                        marks.push(Work::Act { account: account.clone(), file: file.clone(), action: Action::NotSpam });
+                        action
+                    }
+                    _ => action,
+                };
                 let work = Work::Act { account: account.clone(), file: file.clone(), action };
                 if act.moves() { moves.push(work) } else { marks.push(work) }
             }
@@ -1707,6 +1728,10 @@ fn action_of(action: &str, target: &str, in_junk: bool) -> Option<Action> {
         "not-spam" if in_junk => Action::NotJunk,
         "not-spam" => Action::NotSpam,
         "move" if !target.is_empty() => Action::Move(target.to_string()),
+        // An agent's "It is forged" (into `target`, the folder for usurped mail) and "It is genuine"
+        // (`agent_works`); the window's own go through `forged_act`.
+        "forged" if !target.is_empty() => Action::Forged(target.to_string()),
+        "genuine" => Action::Genuine,
         _ => return None,
     })
 }
@@ -3046,7 +3071,7 @@ mod tests {
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
         let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", root.display().to_string().replace('\\', "\\\\"))).unwrap();
-        let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Archive", Some("/"), Some(Role::Archive)), folder("Trash", Some("/"), Some(Role::Trash)), folder("Junk", Some("/"), Some(Role::Junk))];
+        let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Archive", Some("/"), Some(Role::Archive)), folder("Trash", Some("/"), Some(Role::Trash)), folder("Junk", Some("/"), Some(Role::Junk)), folder("Usurpations", Some("/"), Some(Role::Forged))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
         std::fs::create_dir_all(sioul_core::folders::saved_path(&id).parent().unwrap()).unwrap();
         std::fs::write(sioul_core::folders::saved_path(&id), saved).unwrap();
@@ -3087,6 +3112,17 @@ mod tests {
         assert!(matches!(agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("junk", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Junk, .. }]), "Spam alone: no list left");
         let junked = put(3, 5, "S", "news-5@example.org");
         assert!(matches!(agent_works(&config, &ask(&junked, "mid:news-5@example.org", vec![Act::of("not-spam", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotJunk, .. }]), "not spam in the junk: back to the inbox");
+        // Legitimate, usurped or spam stays one state where it lies (15 December 2026): out of the junk
+        // into the archive, Not spam first; into the folder for usurped mail, "It is forged"; out of it
+        // into the inbox, "It is genuine"; out of it elsewhere, Not spam first.
+        let spam = put(3, 6, "S", "news-6@example.org");
+        assert!(matches!(agent_works(&config, &ask(&spam, "mid:news-6@example.org", vec![Act::of("archive", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotSpam, .. }, Work::Act { action: Action::Archive, .. }]), "out of the junk: said not spam");
+        assert!(matches!(agent_works(&config, &ask(&spam, "mid:news-6@example.org", vec![Act::of("move", "Usurpations")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Forged(name), .. }] if name == "Usurpations"), "out of the junk into the folder for usurped mail");
+        assert!(matches!(agent_works(&config, &ask(&spam, "mid:news-6@example.org", vec![Act::of("trash", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Trash, .. }]), "deleted spam: nothing more said");
+        let fake = put(4, 7, "S", "fake-7@example.org");
+        assert!(matches!(agent_works(&config, &ask(&fake, "mid:fake-7@example.org", vec![Act::of("move", "INBOX")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Genuine, .. }]), "back in the inbox: genuine");
+        assert!(matches!(agent_works(&config, &ask(&fake, "mid:fake-7@example.org", vec![Act::of("archive", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotSpam, .. }, Work::Act { action: Action::Archive, .. }]));
+        assert!(matches!(agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("move", "Usurpations")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Forged(_), .. }]), "from the inbox: it is forged");
         // A topic: given apart, by the message's id.
         let (works, topic) = agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("topic", "choir")], false)).unwrap();
         assert!(works.is_empty() && topic == Some(("news-4@example.org".to_string(), "choir".to_string())));

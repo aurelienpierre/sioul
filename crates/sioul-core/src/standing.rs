@@ -4,7 +4,7 @@
 //! A message is legitimate, usurped or spam: three exclusive states of one
 //! property (docs/porch.md, "Spam, usurped or legitimate"). The window shows
 //! it as one control on the message's card, and agents read and write it
-//! (MCP `read_message`, `set_standing`).
+//! (MCP `read_message` and `update_message`, through the window).
 //!
 //! The state is read in one place, the newest source first: your word (the
 //! label logs of every device, or `$NotJunk` from another mail app), then the
@@ -164,20 +164,35 @@ pub fn act(now: Standing, role: Option<Role>, to: Standing) -> Option<Act> {
     })
 }
 
-/// The word an agent's `set_standing` writes for `to`, on a message shown
-/// `now` (its source in the label log): Junk, Forged, or for legitimate
-/// "It is genuine" on usurped mail and Not spam otherwise. None when your
-/// word says so already (`by` is `By::You` and `now` is `to`).
-pub fn word_for(now: Standing, by: By, to: Standing) -> Option<Source> {
-    if now == to && by == By::You {
-        return None;
+/// What an agent's move of a message (sioul-app's `agent_works`: "move",
+/// "archive") asks besides, so that its state and where it lies never
+/// disagree after it (`of` reads your word before the folder): into the
+/// folder for usurped mail, "It is forged" in place of the move; out of it
+/// into the inbox, "It is genuine" in place of the move; out of Junk or of
+/// that folder anywhere else but the trash, Not spam where it lies first,
+/// then the move. Into Junk and out of it into the inbox, the agent's acts
+/// are Spam and Not junk already, each with its word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentMove {
+    /// The move as asked.
+    Plain,
+    /// "It is forged" (`Action::Forged`) in place of the move.
+    Forged,
+    /// "It is genuine" (`Action::Genuine`) in place of the move.
+    Genuine,
+    /// Not spam where it lies (`Action::NotSpam`), then the move.
+    NotSpamThen,
+}
+
+/// The move of a message from a folder of role `from` into one of role `to` (`AgentMove`).
+pub fn agent_move(from: Option<Role>, to: Option<Role>) -> AgentMove {
+    match (from, to) {
+        (Some(Role::Forged), Some(Role::Forged)) => AgentMove::Plain,
+        (_, Some(Role::Forged)) => AgentMove::Forged,
+        (Some(Role::Forged), Some(Role::Inbox)) => AgentMove::Genuine,
+        (Some(Role::Junk | Role::Forged), to) if !matches!(to, Some(Role::Junk | Role::Trash)) => AgentMove::NotSpamThen,
+        _ => AgentMove::Plain,
     }
-    Some(match to {
-        Standing::Spam => Source::Junk,
-        Standing::Usurped => Source::Forged,
-        Standing::Legitimate if now == Standing::Usurped => Source::Genuine,
-        Standing::Legitimate => Source::NotSpam,
-    })
 }
 
 /// What the control says under its three choices, as a message id of the
@@ -247,21 +262,41 @@ mod tests {
         assert_eq!(["spam", "not-spam", "forged", "genuine"], [Act::Spam.as_str(), Act::NotSpam.as_str(), Act::Forged.as_str(), Act::Genuine.as_str()]);
     }
 
-    /// An agent's word for each state; nothing written twice.
+    /// Each state read back from its word, and by its name.
     #[test]
-    fn an_agent_writes_the_word_alone() {
-        assert_eq!(word_for(Standing::Legitimate, By::Nobody, Standing::Spam), Some(Source::Junk));
-        assert_eq!(word_for(Standing::Spam, By::Folder, Standing::Usurped), Some(Source::Forged));
-        assert_eq!(word_for(Standing::Usurped, By::Sioul, Standing::Legitimate), Some(Source::Genuine));
-        assert_eq!(word_for(Standing::Spam, By::Sioul, Standing::Legitimate), Some(Source::NotSpam));
-        assert_eq!(word_for(Standing::Spam, By::Sioul, Standing::Spam), Some(Source::Junk), "Sioul's verdict becomes your word");
-        assert_eq!(word_for(Standing::Spam, By::You, Standing::Spam), None);
-        for to in Standing::ALL {
-            let word = word_for(Standing::Legitimate, By::Nobody, to).unwrap_or(Source::NotSpam);
-            assert_eq!(of(Some(word), None, &Lane::People).0, to, "{to:?} reads back");
+    fn each_state_reads_back_from_its_word() {
+        for (word, to) in [(Source::NotSpam, Standing::Legitimate), (Source::Genuine, Standing::Legitimate), (Source::Forged, Standing::Usurped), (Source::Junk, Standing::Spam), (Source::Block, Standing::Spam)] {
+            assert_eq!(of(Some(word), None, &Lane::People).0, to, "{word:?}");
             assert_eq!(Standing::read(to.as_str()), Some(to));
         }
+        assert_eq!(Standing::read(" Usurped "), Some(Standing::Usurped));
         assert_eq!(Standing::read("phishing"), None);
+    }
+
+    /// An agent's move never leaves the state and the folder disagreeing:
+    /// read after its word and its move, the state is where it lies.
+    #[test]
+    fn an_agent_s_move_keeps_the_state_and_the_folder_together() {
+        let (inbox, junk, forged, archive, trash) = (Some(Role::Inbox), Some(Role::Junk), Some(Role::Forged), Some(Role::Archive), Some(Role::Trash));
+        assert_eq!(agent_move(inbox, archive), AgentMove::Plain);
+        assert_eq!(agent_move(inbox, forged), AgentMove::Forged);
+        assert_eq!(agent_move(junk, forged), AgentMove::Forged, "out of the junk into the folder for usurped mail");
+        assert_eq!(agent_move(forged, inbox), AgentMove::Genuine);
+        assert_eq!(agent_move(junk, archive), AgentMove::NotSpamThen);
+        assert_eq!(agent_move(forged, Some(Role::Other)), AgentMove::NotSpamThen);
+        assert_eq!(agent_move(junk, trash), AgentMove::Plain, "deleted spam says nothing more");
+        assert_eq!(agent_move(forged, forged), AgentMove::Plain);
+        // The word each leaves, then where it lies: one state, the same both ways.
+        for (from, to, before) in [(junk, archive, Source::Junk), (forged, Some(Role::Other), Source::Forged), (inbox, forged, Source::NotSpam), (forged, inbox, Source::Forged), (junk, forged, Source::Junk)] {
+            let word = match agent_move(from, to) {
+                AgentMove::Forged => Source::Forged,
+                AgentMove::Genuine => Source::Genuine,
+                AgentMove::NotSpamThen => Source::NotSpam,
+                AgentMove::Plain => before,
+            };
+            let (now, _) = of(Some(word), to, &Lane::People);
+            assert!(settled(to, now), "{from:?} to {to:?}: {now:?}");
+        }
     }
 
     /// The quiet sentence: only while the message does not lie where its state says.
