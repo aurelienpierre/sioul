@@ -459,6 +459,102 @@ fn kind_of_concept(value: &str) -> Option<String> {
     is_kind_id(kind).then(|| kind.to_string())
 }
 
+/// How a task that comes back counts its next turn (`X-SIOUL-RHYTHM`, TODO
+/// 15y; tasks-model/model.md §2.1): on fixed dates, from the day the series
+/// was made for (unsaid: the form every other program reads), or a delay
+/// from the day the last turn ended, early or late.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Rhythm {
+    #[default]
+    Fixed,
+    SinceDone,
+}
+
+impl Rhythm {
+    /// Its word in MCP and in the file (lower case there is read too).
+    pub fn word(self) -> &'static str {
+        match self {
+            Rhythm::Fixed => "fixed",
+            Rhythm::SinceDone => "since-done",
+        }
+    }
+
+    /// From its word ("since-done", "SINCE-DONE"); anything else is fixed.
+    pub fn parse(word: &str) -> Rhythm {
+        if word.trim().eq_ignore_ascii_case("since-done") { Rhythm::SinceDone } else { Rhythm::Fixed }
+    }
+}
+
+/// The rhythm's line (`Rhythm`): `X-SIOUL-RHYTHM:SINCE-DONE`; absent for fixed dates.
+pub const RHYTHM: &str = "X-SIOUL-RHYTHM";
+
+/// The day a series on fixed dates was made for (`X-SIOUL-SERIES-DAY:20260131`,
+/// TODO 15q): each turn is counted from it, clamped to its month, so that the
+/// 31st comes back on the 31st after a short month, and 29 February in a leap
+/// year. Written when the first turn ends; taken away when the dates or the
+/// repeat are edited, so that the series starts again from the day then given.
+pub const SERIES_DAY: &str = "X-SIOUL-SERIES-DAY";
+
+/// The trace of a task's last turn (TODO 15f): how it ended, the day it was
+/// for, and when: `X-SIOUL-TURN-ENDED;X-SIOUL-HOW=DONE;X-SIOUL-DAY=20260302:20260302T080000Z`.
+/// One line, replaced at each turn; the turns before it are kept by `turns`.
+pub const TURN_ENDED: &str = "X-SIOUL-TURN-ENDED";
+
+/// How a turn ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TurnEnd {
+    /// Done: its next turn came.
+    Done,
+    /// Skipped: its next turn came, nothing done, nothing counted.
+    Skipped,
+}
+
+impl TurnEnd {
+    /// Its word in the file.
+    pub fn word(self) -> &'static str {
+        match self {
+            TurnEnd::Done => "DONE",
+            TurnEnd::Skipped => "SKIPPED",
+        }
+    }
+}
+
+/// The last turn of a task that comes back, as its file says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Turn {
+    pub how: TurnEnd,
+    /// When it ended, Unix seconds.
+    pub at: i64,
+    /// The day that turn was for (its date asked, else its start); None when it had none.
+    pub day: Option<Date>,
+}
+
+/// A turn's line, from its parts.
+pub fn turn_line(turn: &Turn) -> String {
+    let day = turn.day.map(|d| format!(";X-SIOUL-DAY={}", d.strftime("%Y%m%d"))).unwrap_or_default();
+    let at = jiff::Timestamp::from_second(turn.at).map(|t| t.strftime("%Y%m%dT%H%M%SZ").to_string()).unwrap_or_default();
+    format!("{TURN_ENDED};X-SIOUL-HOW={}{day}:{at}", turn.how.word())
+}
+
+/// A turn's line read back; None when it does not read.
+fn turn_of(line: &str) -> Option<Turn> {
+    let how = match lines::param(line, "X-SIOUL-HOW")?.trim().to_ascii_uppercase().as_str() {
+        "DONE" => TurnEnd::Done,
+        "SKIPPED" => TurnEnd::Skipped,
+        _ => return None,
+    };
+    let at = jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", lines::value(line).trim()).ok()?.to_zoned(TimeZone::UTC).ok()?.timestamp().as_second();
+    let day = lines::param(line, "X-SIOUL-DAY").and_then(|d| Date::strptime("%Y%m%d", d.trim()).ok());
+    Some(Turn { how, at, day })
+}
+
+/// "FREQ=DAILY;INTERVAL=3" → 3; 1 when unsaid or unreadable.
+fn interval_of(rule: &str) -> u32 {
+    rule.split(';').find_map(|p| p.trim().to_ascii_uppercase().strip_prefix("INTERVAL=").and_then(|n| n.parse::<u32>().ok())).unwrap_or(1).max(1)
+}
+
 /// One task, as read from its file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Task {
@@ -532,6 +628,14 @@ pub struct Task {
     pub projects: Vec<String>,
     /// "daily", "weekly", "monthly", "yearly" when it comes back; "" otherwise.
     pub repeat: String,
+    /// Every so many of that unit (`INTERVAL`); 1 when unsaid, 0 for a task that does not come back.
+    pub every: u32,
+    /// How its next turn is counted (`RHYTHM`).
+    pub rhythm: Rhythm,
+    /// The day its series on fixed dates was made for (`SERIES_DAY`), once written.
+    pub series_day: Option<Date>,
+    /// Its last turn, once one ended (`TURN_ENDED`).
+    pub turn: Option<Turn>,
     /// When it was made (CREATED, else DTSTAMP), in Unix seconds: the order among equals.
     pub created: i64,
     /// When it was last changed (LAST-MODIFIED, else DTSTAMP), in Unix seconds; 0 when unsaid.
@@ -1057,7 +1161,13 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                     task.projects.push(project);
                 }
             }
-            "RRULE" => task.repeat = repeat_of(value),
+            "RRULE" => {
+                task.repeat = repeat_of(value);
+                task.every = if task.repeat.is_empty() { 0 } else { interval_of(value) };
+            }
+            RHYTHM => task.rhythm = Rhythm::parse(value),
+            SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
+            TURN_ENDED => task.turn = turn_of(line),
             "CREATED" => task.created = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             "LAST-MODIFIED" => task.modified = zoned(line, zone).map_or(0, |z| z.timestamp().as_second()),
             crate::pairs::UNTIED => task.untied.push(value.trim().to_string()),
@@ -1208,6 +1318,12 @@ pub struct TaskEdit {
     /// "", "daily", "weekly", "monthly", "yearly".
     #[serde(default)]
     pub repeat: String,
+    /// Every so many of `repeat`'s unit; 0 or 1, every one (TODO 15y).
+    #[serde(default)]
+    pub every: u32,
+    /// How its next turn is counted (TODO 15y).
+    #[serde(default)]
+    pub rhythm: Rhythm,
     /// The gaps the form gave its waits, in minutes, by the UID waited for
     /// ("the answer comes within two weeks"): such a wait goes in the task
     /// waited for, as FINISHTOSTART with its GAP (`set_gap`, written by the
@@ -1312,6 +1428,8 @@ impl TaskEdit {
             assigned_to: task.assigned_to.clone(),
             projects: task.projects.clone(),
             repeat: task.repeat.clone(),
+            every: task.every,
+            rhythm: task.rhythm,
             wait_gaps: BTreeMap::new(),
             wait_months: BTreeMap::new(),
             sort_order: None,
@@ -1363,6 +1481,8 @@ impl TaskEdit {
             assigned_to: unique_assignees(&self.assigned_to),
             projects: unique(self.projects.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty())),
             repeat: self.repeat.trim().to_lowercase(),
+            every: if self.repeat.trim().is_empty() { 0 } else { self.every.clamp(1, 999) },
+            rhythm: if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity }).collect()),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
@@ -1650,7 +1770,7 @@ impl Changed {
             energy: old.energy != new.energy,
             margins: old.margins != new.margins,
             demands: old.demands != new.demands,
-            repeat: old.repeat != new.repeat,
+            repeat: old.repeat != new.repeat || old.every.max(1) != new.every.max(1) || old.rhythm != new.rhythm,
             supplies: old.supplies != new.supplies,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
@@ -1679,7 +1799,9 @@ impl Changed {
             "X-SIOUL-AREA" => self.area,
             crate::demands::BEFORE | crate::demands::AFTER => self.margins,
             crate::demands::COST | crate::demands::GAIN => self.demands,
-            "RRULE" => self.repeat,
+            "RRULE" | RHYTHM => self.repeat,
+            // A new series starts from the dates then given (TODO 15q).
+            SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
             crate::health::ERRAND => self.errand,
             _ => false,
@@ -1758,7 +1880,11 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
         }
     }
     if changed.repeat && matches!(edit.repeat.as_str(), "daily" | "weekly" | "monthly" | "yearly") {
-        out.push(format!("RRULE:FREQ={}", edit.repeat.to_ascii_uppercase()));
+        let every = if edit.every > 1 { format!(";INTERVAL={}", edit.every) } else { String::new() };
+        out.push(format!("RRULE:FREQ={}{every}", edit.repeat.to_ascii_uppercase()));
+        if edit.rhythm == Rhythm::SinceDone {
+            out.push(format!("{RHYTHM}:SINCE-DONE"));
+        }
     }
     if changed.supplies {
         out.extend(edit.supplies.iter().map(|u| crate::supplies::use_line(crate::supplies::PLANNED, u)));
@@ -1918,31 +2044,18 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
 }
 
 /// The task marked done, started, open again or dropped. A repeating task
-/// done comes back instead, its dates moved to their next turn after today.
+/// done comes back instead, its dates moved to its next turn, the turn's
+/// trace kept (`end_turn`).
 pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
+    if status == Status::Completed
+        && !task.repeat.is_empty()
+        && let Some(next) = end_turn(text, &task, TurnEnd::Done, zone, now)?
+    {
+        return Ok(next);
+    }
     let mut edit = TaskEdit::of(&task);
     edit.status = status;
-    if status == Status::Completed && !task.repeat.is_empty() {
-        let source = lines::unfold(text);
-        // The task's own rule: never a VTIMEZONE's (its STANDARD and DAYLIGHT
-        // repeat yearly, often with an UNTIL long past), written before it
-        // (review of 5f173ff, later 4).
-        let rule = master_range(&source)
-            .and_then(|range| own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "RRULE"))
-            .map(|i| lines::value(&source[i]).to_string())
-            .unwrap_or_default();
-        let (start, due) = next_turn(&task, &rule, now.date());
-        // A rule that ends (UNTIL, as another application may write it) before the next turn: done for good.
-        let until = rule.to_ascii_uppercase().split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
-        if !until.is_some_and(|until| day_of(&start).or_else(|| day_of(&due)).is_some_and(|next| next > until)) {
-            edit.start = start;
-            edit.due = due;
-            // A time given for one day in the day view stays with that day.
-            edit.at = String::new();
-            edit.status = Status::NeedsAction;
-        }
-    }
     // What it used (docs/supplies.md): finished by Sioul, what it planned, said on the task;
     // open again or dropped, nothing (its use given back by `supplies::settle`). Only when its
     // state changed: a tick on a task done already keeps what was put right since.
@@ -1957,14 +2070,81 @@ pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> R
     apply_with(text, &edit, zone, now, used)
 }
 
-/// A repeating task's dates at their next turn after `today`, the distance
-/// between them kept; one without dates waits one turn from today.
-fn next_turn(task: &Task, rule: &str, today: Date) -> (String, String) {
-    let upper = rule.to_ascii_uppercase();
-    let interval: i64 = upper.split(';').find_map(|p| p.trim().strip_prefix("INTERVAL=").and_then(|n| n.parse().ok())).unwrap_or(1).max(1);
-    // `k` turns later; none when the rule (the file's) goes past any date.
+/// A turn of a task that comes back skipped (« Pas aujourd'hui » on a turn
+/// that does not wait, TODO 15m): its next turn comes, nothing is done or
+/// counted, the trace says skipped. A last turn skipped (its rule ends
+/// before the next one) ends the series, given up. A task that does not come
+/// back is left as it is.
+pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+    let task = task_of_text(text, zone).ok_or("no task")?;
+    if task.repeat.is_empty() || !task.status.is_open() {
+        return Ok(text.to_string());
+    }
+    match end_turn(text, &task, TurnEnd::Skipped, zone, now)? {
+        Some(next) => Ok(next),
+        None => set_status(text, Status::Cancelled, zone, now),
+    }
+}
+
+/// The day a turn of `task` is for: its date asked, else its start.
+pub fn turn_day(task: &Task) -> Option<Date> {
+    task.due_date().or_else(|| task.start_date())
+}
+
+/// A task's turn ended (`how`): its dates moved to the next turn, its
+/// checklist open again (TODO 15r), its trace written (`TURN_ENDED`, TODO
+/// 15f), and for fixed dates the day the series was made for (`SERIES_DAY`,
+/// TODO 15q). None when its rule ends (UNTIL) before a next turn: the turn
+/// was its last.
+fn end_turn(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned) -> Result<Option<String>, String> {
+    let source = lines::unfold(text);
+    // The task's own rule: never a VTIMEZONE's (its STANDARD and DAYLIGHT
+    // repeat yearly, often with an UNTIL long past), written before it
+    // (review of 5f173ff, later 4).
+    let rule = master_range(&source)
+        .and_then(|range| own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "RRULE"))
+        .map(|i| lines::value(&source[i]).to_string())
+        .unwrap_or_default();
+    let next = next_turn(task, &rule, now.date());
+    // A rule that ends (UNTIL, as another application may write it) before the next turn: its last.
+    let until = rule.to_ascii_uppercase().split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
+    if until.is_some_and(|until| day_of(&next.start).or_else(|| day_of(&next.due)).is_some_and(|day| day > until)) {
+        return Ok(None);
+    }
+    let mut edit = TaskEdit::of(task);
+    edit.start = next.start;
+    edit.due = next.due;
+    // A time given for one day in the day view stays with that day.
+    edit.at = String::new();
+    edit.status = Status::NeedsAction;
+    edit.notes = crate::checklist::reopened(&task.notes);
+    let rolled = apply_with(text, &edit, zone, now, None)?;
+    let turn = Turn { how, at: now.timestamp().as_second(), day: turn_day(task) };
+    let mut added = vec![turn_line(&turn)];
+    if let Some(day) = next.series {
+        added.push(format!("{SERIES_DAY}:{}", day.strftime("%Y%m%d")));
+    }
+    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY), added, now).map(Some)
+}
+
+/// A task's next turn: its dates, and the day its series was made for (fixed dates).
+struct NextTurn {
+    start: String,
+    due: String,
+    series: Option<Date>,
+}
+
+/// A repeating task's dates at its next turn after `today`, the distance
+/// between them kept. On fixed dates (TODO 15q) each turn is counted from
+/// the day the series was made for, `every` units at a time, clamped to the
+/// month: never from the turn before, which made the 31st drift to the 28th
+/// for good. By a delay (TODO 15y) the next turn is the day it ended plus the
+/// delay. One without dates waits one turn from today.
+fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
+    let every = i64::from(interval_of(rule).max(task.every).max(1));
+    // `k` turns, as a span; none when the rule (the file's) goes past any date.
     let step = |k: i64| -> Option<Span> {
-        let n = k.checked_mul(interval)?;
+        let n = k.checked_mul(every)?;
         match task.repeat.as_str() {
             "daily" => Span::new().try_days(n),
             "weekly" => Span::new().try_weeks(n),
@@ -1973,16 +2153,26 @@ fn next_turn(task: &Task, rule: &str, today: Date) -> (String, String) {
         }
         .ok()
     };
-    let moved = |text: &str, k: i64| -> String {
-        let Some(date) = day_of(text) else { return String::new() };
-        let Some(next) = step(k).and_then(|span| date.checked_add(span).ok()) else { return text.to_string() };
-        format!("{next}{}", text.get(10..).unwrap_or(""))
+    let Some(current) = turn_day(task) else {
+        return NextTurn { start: step(1).and_then(|span| today.checked_add(span).ok()).map(|d| d.to_string()).unwrap_or_default(), due: String::new(), series: None };
     };
-    let Some(anchor) = task.due_date().or_else(|| task.start_date()) else {
-        return (step(1).and_then(|span| today.checked_add(span).ok()).map(|d| d.to_string()).unwrap_or_default(), String::new());
+    let (next, series) = match task.rhythm {
+        Rhythm::SinceDone => (step(1).and_then(|span| today.checked_add(span).ok()).unwrap_or(current), None),
+        Rhythm::Fixed => {
+            let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
+            let after = current.max(today);
+            let next = (1..=100_000).find_map(|k| step(k).and_then(|span| anchor.checked_add(span).ok()).filter(|d| *d > after)).unwrap_or(current);
+            (next, Some(anchor))
+        }
     };
-    let k = (1..=10_000).find(|&k| step(k).and_then(|span| anchor.checked_add(span).ok()).is_some_and(|d| d > today)).unwrap_or(1);
-    (moved(&task.start, k), moved(&task.due, k))
+    // Both dates move by the same days, the time of day kept.
+    let shift = (next - current).get_days();
+    let moved = |text: &str| -> String {
+        let Some(date) = day_of(text) else { return text.to_string() };
+        let Some(day) = Span::new().try_days(i64::from(shift)).ok().and_then(|span| date.checked_add(span).ok()) else { return text.to_string() };
+        format!("{day}{}", text.get(10..).unwrap_or(""))
+    };
+    NextTurn { start: moved(&task.start), due: moved(&task.due), series }
 }
 
 /// The felt ratings kept in a task's file: the newest five days.
@@ -2414,6 +2604,78 @@ mod tests {
         let task = task_of_text(&done, &paris()).unwrap();
         // The 22nd and 29th have passed on the 3rd of October: the 6th is next.
         assert_eq!((task.start.as_str(), task.due.as_str(), task.status), ("2026-10-05", "2026-10-06", Status::NeedsAction));
+    }
+
+    fn at(day: &str) -> Zoned {
+        format!("{day}T18:00:00+01:00[Europe/Paris]").parse().unwrap()
+    }
+
+    /// TODO 15q: a monthly turn on the 31st falls on the last day of a short
+    /// month, and on the 31st again after it; a yearly turn on 29 February
+    /// comes back on the 29th in the next leap year. The day the series was
+    /// made for is kept, and an edit of the dates starts a new series.
+    #[test]
+    fn a_turn_counts_from_the_day_its_series_was_made_for() {
+        let edit = TaskEdit { title: "Check the account".into(), start: "2026-01-31".into(), due: "2026-01-31".into(), repeat: "monthly".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "account", &paris(), &at("2026-01-31")).unwrap();
+        let feb = set_status(&text, Status::Completed, &paris(), &at("2026-01-31")).unwrap();
+        let read = task_of_text(&feb, &paris()).unwrap();
+        assert_eq!((read.start.as_str(), read.due.as_str(), read.series_day), ("2026-02-28", "2026-02-28", Some("2026-01-31".parse().unwrap())));
+        let march = set_status(&feb, Status::Completed, &paris(), &at("2026-02-28")).unwrap();
+        assert_eq!(task_of_text(&march, &paris()).unwrap().due, "2026-03-31");
+        // Its dates edited: a new series, from the day then given.
+        let moved = apply(&march, &TaskEdit { due: "2026-04-15".into(), start: "2026-04-15".into(), ..TaskEdit::of(&task_of_text(&march, &paris()).unwrap()) }, &paris(), &at("2026-03-01")).unwrap();
+        assert_eq!(task_of_text(&moved, &paris()).unwrap().series_day, None);
+        let yearly = new_task(&TaskEdit { title: "Boiler".into(), due: "2028-02-29".into(), repeat: "yearly".into(), ..TaskEdit::default() }, "boiler", &paris(), &at("2028-02-29")).unwrap();
+        let mut text = yearly;
+        for (day, next) in [("2028-02-29", "2029-02-28"), ("2029-02-28", "2030-02-28"), ("2030-02-28", "2031-02-28"), ("2031-02-28", "2032-02-29")] {
+            text = set_status(&text, Status::Completed, &paris(), &at(day)).unwrap();
+            assert_eq!(task_of_text(&text, &paris()).unwrap().due, next, "done on {day}");
+        }
+    }
+
+    /// TODO 15y: every 14 days « depuis la dernière fois »: the next turn is
+    /// the day it was done plus 14, early or late; every other day stays as
+    /// it was on fixed dates. Written as INTERVAL and X-SIOUL-RHYTHM.
+    #[test]
+    fn a_delay_counts_from_the_day_it_was_done() {
+        let edit = TaskEdit { title: "Wash the sheets".into(), due: "2026-12-01".into(), repeat: "daily".into(), every: 14, rhythm: Rhythm::SinceDone, ..TaskEdit::default() };
+        let text = new_task(&edit, "sheets", &paris(), &at("2026-11-20")).unwrap();
+        assert!(text.contains("RRULE:FREQ=DAILY;INTERVAL=14") && text.contains("X-SIOUL-RHYTHM:SINCE-DONE"), "{text}");
+        let read = task_of_text(&text, &paris()).unwrap();
+        assert_eq!((read.every, read.rhythm), (14, Rhythm::SinceDone));
+        let late = set_status(&text, Status::Completed, &paris(), &at("2026-12-10")).unwrap();
+        assert_eq!(task_of_text(&late, &paris()).unwrap().due, "2026-12-24", "ten days late: fourteen from the 10th");
+        let fixed = new_task(&TaskEdit { rhythm: Rhythm::Fixed, ..edit }, "sheets-fixed", &paris(), &at("2026-11-20")).unwrap();
+        assert!(!fixed.contains("X-SIOUL-RHYTHM"));
+        let on_dates = set_status(&fixed, Status::Completed, &paris(), &at("2026-12-10")).unwrap();
+        assert_eq!(task_of_text(&on_dates, &paris()).unwrap().due, "2026-12-15", "on fixed dates: the 1st, then the 15th");
+    }
+
+    /// TODO 15f and 15r: a turn done leaves its trace in the task (how, the
+    /// day it was for, when), and the next turn opens its checklist again; a
+    /// turn skipped says so, nothing done; a last turn skipped ends the series.
+    #[test]
+    fn a_turn_leaves_its_trace_and_reopens_its_checklist() {
+        let edit = TaskEdit { title: "Pack the bag".into(), notes: "- [x] Towel\n- [ ] Goggles".into(), due: "2026-03-02".into(), repeat: "weekly".into(), ..TaskEdit::default() };
+        let text = new_task(&edit, "bag", &paris(), &at("2026-03-02")).unwrap();
+        let done = set_status(&text, Status::Completed, &paris(), &at("2026-03-02")).unwrap();
+        let read = task_of_text(&done, &paris()).unwrap();
+        assert_eq!(read.notes, "- [ ] Towel\n- [ ] Goggles");
+        let turn = read.turn.unwrap();
+        assert_eq!((turn.how, turn.day, turn.at), (TurnEnd::Done, Some("2026-03-02".parse().unwrap()), at("2026-03-02").timestamp().as_second()));
+        assert_eq!((read.due.as_str(), read.status), ("2026-03-09", Status::NeedsAction));
+        let skipped = skip_turn(&done, &paris(), &at("2026-03-09")).unwrap();
+        let read = task_of_text(&skipped, &paris()).unwrap();
+        assert_eq!((read.turn.unwrap().how, read.turn.unwrap().day, read.due.as_str()), (TurnEnd::Skipped, Some("2026-03-09".parse().unwrap()), "2026-03-16"));
+        assert_eq!(lines::unfold(&skipped).iter().filter(|l| l.starts_with(TURN_ENDED)).count(), 1, "one trace, the last");
+        // A rule that ends: the last turn skipped ends the series.
+        let ending = replace_lines(&skipped, |l| l.starts_with("RRULE"), vec!["RRULE:FREQ=WEEKLY;UNTIL=20260320".into()], &at("2026-03-10")).unwrap();
+        let ended = skip_turn(&ending, &paris(), &at("2026-03-16")).unwrap();
+        assert_eq!(task_of_text(&ended, &paris()).unwrap().status, Status::Cancelled);
+        // A task that does not come back: skipping leaves it as it is.
+        let once = new_task(&TaskEdit { title: "Once".into(), ..TaskEdit::default() }, "once", &paris(), &now()).unwrap();
+        assert_eq!(skip_turn(&once, &paris(), &now()).unwrap(), once);
     }
 
     #[test]

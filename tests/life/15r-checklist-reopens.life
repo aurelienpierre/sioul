@@ -2,7 +2,6 @@
 # done, the next Monday starts with nothing ticked. Today the list stays
 # ticked, and the bag looks packed a week later.
 scenario: A task that comes back reopens its checklist at its next turn
-bug: 15r
 start: 2026-03-02 08:00
 
 task bag: Pack the swimming bag

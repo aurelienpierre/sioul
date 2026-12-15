@@ -303,6 +303,24 @@ pub fn ticked(notes: &str, line: usize, mark: Mark) -> Result<String, Stale> {
     Err(Stale)
 }
 
+/// The notes with every item open again, at a new turn of a task that comes
+/// back (TODO 15r): each box marked "done" or "not needed this time" becomes
+/// "to do"; every other byte as it was.
+pub fn reopened(notes: &str) -> String {
+    let mut out = notes.to_string();
+    for item in items(notes).into_iter().filter(|i| i.mark != Mark::Open) {
+        if let Ok(next) = ticked(&out, item.line, Mark::Open) {
+            out = next;
+        }
+    }
+    out
+}
+
+/// The items ticked in `notes`, by their words: what a turn's trace keeps (TODO 15r).
+pub fn done_items(notes: &str) -> Vec<String> {
+    items(notes).into_iter().filter(|i| i.mark == Mark::Done).map(|i| i.text).collect()
+}
+
 /// The notes without the item on `line` and its detail (an item made a
 /// step or a task of its own); every other line as it was. Stale when that
 /// line is no item now.
@@ -795,4 +813,14 @@ mod tests {
         assert_eq!(ticks_onto(base, "Bring:\n- [ ] Socks\n- [ ] Shirts\n- [ ] Gloves", typed), None, "words changed there: not a tick");
         assert_eq!(ticks_onto(base, base, typed).as_deref(), Some(typed), "nothing changed there");
     }
+
+    /// A new turn reopens the checklist (TODO 15r): every box open, nothing else changed.
+    #[test]
+    fn a_new_turn_reopens_every_box() {
+        let notes = "Bag:\n- [x] Towel\n- [-] Goggles\n- [ ] Swimsuit\nA line.";
+        assert_eq!(reopened(notes), "Bag:\n- [ ] Towel\n- [ ] Goggles\n- [ ] Swimsuit\nA line.");
+        assert_eq!(done_items(notes), vec!["Towel".to_string()]);
+        assert_eq!(reopened("nothing"), "nothing");
+    }
+
 }

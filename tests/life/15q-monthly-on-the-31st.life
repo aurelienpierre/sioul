@@ -3,7 +3,6 @@
 # is the 31st again. Today the next turn is counted from the turn before,
 # so once on the 28th it stays on the 28th for good.
 scenario: A monthly turn on the 31st falls on the 28th in February, and on the 31st again in March
-bug: 15q
 start: 2026-01-31 09:00
 
 task account: Check the household account
