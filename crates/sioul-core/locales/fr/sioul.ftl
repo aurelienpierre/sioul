@@ -2436,6 +2436,8 @@ composed-folded = « { $title } » est maintenant dans la liste de « { $w
 composed-item-step = « { $title } » est maintenant une étape.
 composed-item-task = « { $title } » est maintenant une tâche.
 composed-done-too = Fait. « { $whole } » est fait aussi.
+# Une étape faite par la ligne de commande ou un agent : la règle de Sioul ferme sa tâche plus grande au prochain passage de la fenêtre ou du téléphone.
+composed-closes-soon = Fait. « { $whole } » sera fait aussi dans un instant, par une des règles de Sioul.
 task-step-of-field = Une étape de… (le titre d’une tâche)
 task-step-of = Une étape de « { $title } »
 task-make-step-of = En faire une étape de…
@@ -2648,7 +2650,7 @@ set-account-fetch-help = 0 suit les autres adresses. Une adresse publique peut �
 set-account-shield = Protégée contre le harcèlement
 set-account-shield-help = Pour une adresse publique qui peut amener des insultes : ses courriels sont lus d’abord ; les courriels hostiles sont mis de côté sans montrer leur texte, le reste est résumé par sujet.
 set-account-forged-move = Ranger les usurpations dans leur dossier dès leur arrivée
-set-account-forged-move-help = Désactivé, une usurpation reste là où elle arrive : marquée, avec son bandeau, dans la file Usurpations du Porche, et elle ne bouge que quand vous dites que c’en est une. Activé, elle va dans son dossier dès son arrivée, sur chaque appareil qui relève cette adresse et partage la partie « Filtre à indésirables », une fois que cet appareil a lu ce que vous avez dit sur les autres ; dans la fenêtre, chaque déplacement est dit avec Annuler, et ceux que le téléphone fait en arrière-plan attendent dans la file Usurpations du Porche. Les courriels qui échouent seulement à la vérification de leur domaine, les listes de diffusion et les réponses à vos propres courriels ne bougent jamais d’eux-mêmes.
+set-account-forged-move-help = Désactivé, une usurpation reste là où elle arrive : marquée, avec son bandeau, dans la file Usurpations du Porche, et elle ne bouge que quand vous dites que c’en est une. Activé, elle va dans son dossier dès son arrivée, sur chaque appareil qui relève cette adresse, tant que tous vos appareils partagent la partie « Filtre à indésirables » et une fois que cet appareil a lu ce que vous avez dit sur les autres ; dans la fenêtre, chaque déplacement est dit avec Annuler, et ceux que le téléphone fait en arrière-plan attendent dans la file Usurpations du Porche. Les courriels qui échouent seulement à la vérification de leur domaine, les listes de diffusion et les réponses à vos propres courriels ne bougent jamais d’eux-mêmes.
 set-account-mark-phishing = Signaler à vos autres applications ce que vous dites usurpé
 set-account-mark-phishing-help = Quand vous dites qu’un courriel est une usurpation, il est aussi marqué comme hameçonnage sur le serveur ($Phishing), pour que vos autres applications de courriel le voient. Jamais pour ce que Sioul a trouvé de lui-même.
 set-account-shield-ai = Laisser l’IA le lire d’abord
@@ -5139,6 +5141,7 @@ share-device-counts = Il compte de nouveau ici (il a dit du nouveau) : rien n�
 share-device-unknown = Cet appareil n’est pas connu ici : rien n’a été retiré.
 share-older-copy = Une copie plus ancienne a été remise ici à la main (sa date est antérieure à la dernière version vue) : cette version est revenue, la copie ancienne gardée à côté sous le nom « { $copy } ». Pour envoyer une version plus ancienne, utilisez Remettre ci-dessous.
 share-missing = { $file } a changé sur un autre appareil il y a un jour, mais son contenu n’est pas arrivé : l’application de synchronisation transporte-t-elle encore le dossier de partage ?
+share-missing-server = { $file } a changé sur un autre appareil il y a plus d’un jour, mais son contenu n’est pas encore sur votre serveur : cet appareil ne l’a pas envoyé. Sioul continue de le demander de lui-même. S’il n’arrive pas, ouvrez Sioul sur l’appareil qui l’a changé.
 share-no-room = { $file } attend : cet appareil manque de place pour lui (et pour la copie gardée avant de l’écrire).
 share-name-clash = { $file } attend : un autre fichier ici n’en diffère que par la casse ou les accents, ce que le stockage de cet appareil prend pour un seul.
 share-refused = { $file } n’est pas écrit : sa place passe par un lien, ou tombe dans le dossier de partage ou dans celui de Sioul.
@@ -5411,7 +5414,7 @@ paper-renew-other = Il finit bientôt.
 ui-papers = Papiers
 ui-letters = Courrier
 new-paper = Un papier
-new-letter = Une lettre papier (scan)…
+new-letter = Une lettre papier…
 papers-help = Les papiers demandés encore et encore, chacun avec son fichier et sa durée. Leurs fichiers sont gardés dans le dossier des papiers (⚙), des fichiers simples que tout programme ouvre. Un rappel vient quand l’un est à renouveler.
 papers-add = Ajouter un papier
 papers-none = Aucun papier pour l’instant. Ajoutez-en un depuis un fichier (un scan, une photo), ou gardez une pièce jointe d’un courriel avec « Garder dans les papiers ».
@@ -6371,7 +6374,6 @@ letters-place = Les scans de votre courrier papier, en PDF ou en images, vont da
 letters-place-unset = Les scans de votre courrier papier vont dans un dossier de votre choix : Sioul lit chacun d’eux et le montre ici.
 letters-reader-missing = Aucun programme de cet ordinateur ne lit encore les scans. Pour les lire : { $hint }
 letters-open-folder = Ouvrir le dossier
-letters-add-scan = Ajouter un scan…
 letters-choose-folder = Choisir le dossier…
 letters-add-scan-title = Le scan d’une lettre papier
 letters-add-scan-filter = PDF et images
@@ -9612,6 +9614,8 @@ agent-mail-act-gone = supprimé définitivement
 agent-mail-act-junk = signalé indésirable
 agent-mail-act-not-junk = signalé non indésirable, de retour dans la boîte de réception
 agent-mail-act-not-spam = signalé non indésirable
+agent-mail-act-forged = dit usurpé, rangé dans le dossier des usurpations
+agent-mail-act-genuine = dit légitime
 agent-mail-act-move = déplacé vers { $folder }
 agent-mail-act-topic = classé dans le thème { $topic }
 agent-mail-act-no-topic = son thème retiré
@@ -12025,6 +12029,8 @@ rules-action-task-set-date = fixer sa date
 rules-action-task-tag = lui donner une étiquette
 rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
+rules-action-event-end = finir ses créneaux
+rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12048,6 +12054,7 @@ rules-param-title = Son nom
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
+rules-param-day = Le jour de son rendez-vous
 rules-param-days = Jours travaillés plus tard
 rules-param-date = La date
 rules-param-tag = L’étiquette
@@ -12345,6 +12352,8 @@ rules-place-filters = Les filtres des courriels
 rules-place-topic = Le thème { $topic }
 rules-default-task-make-project = Sauf choix de votre part : son projet, sinon celui du modèle.
 rules-default-task-make-title = Sauf choix de votre part : son objet, sans les mots que la règle cherche.
+rules-default-task-set-date-days = Sauf choix de votre part : le jour de son rendez-vous, quand vous choisissez cela à la place.
+rules-default-task-set-date-day = Sauf choix de votre part : tant de jours travaillés plus tard.
 rules-default-task-make-days = Sauf choix de votre part : autant de jours travaillés que le dit le modèle.
 rules-default-none-tell-level = Sauf choix de votre part : dès que le moment le permet.
 rules-default-none-tell-words = Sauf choix de votre part : qui l’envoie et son objet.
@@ -12371,11 +12380,13 @@ rules-start-no-message = Aucun courriel des 30 derniers jours n’est encore là
 rules-start-none-found = Aucun courriel des 30 derniers jours n’a ces mots.
 rules-start-preset = En choisir un remplit la fiche, que vous changez avant d’enregistrer.
 rule-preset-name-codes-told = Codes dits tout de suite
-rule-preset-name-bigger-task-closes = Une grande tâche se clôt avec sa dernière étape
+rule-preset-name-bigger-task-closes = Une tâche plus grande se clôt avec sa dernière étape
 rule-preset-name-wait-over-told = La fin d’une attente, dite
 rule-preset-name-date-asked-reminded = La date demandée d’une tâche, rappelée
 rule-preset-name-event-reminded = Un rendez-vous, rappelé
 rule-preset-name-preparation-set-aside = Une préparation mise de côté après son rendez-vous
+rule-preset-name-time-blocks-end-done = Une tâche faite libère ses créneaux
+rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses créneaux
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
@@ -12574,6 +12585,8 @@ rule-if-message-amount = { $test ->
         [below] de moins de { $value }
        *[above] de plus de { $value }
     }
+rule-from-event-start = son jour
+rules-field-event-start = son jour
 rule-from-message-subject = son objet
 rule-from-message-project = son projet
 rule-from-message-sender = son expéditeur
@@ -12685,6 +12698,10 @@ rule-if-call-circle = { $test ->
         [is-not] pas avec { $value }
        *[is] avec { $value }
     }
+rule-do-task-set-date-day = { $same ->
+        [no] donner son jour aux tâches qui lui sont liées, ses trajets se déplaçant avec lui
+       *[yes] la demander pour le jour de son rendez-vous
+    }
 rule-do-task-set-date = { $same ->
         [no] demander sa tâche pour le { $date }
        *[yes] la demander pour le { $date }
@@ -12782,6 +12799,11 @@ rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
 rule-do-contract-make-from-payment = noter un contrat pour son paiement récurrent
+rule-do-event-end = { $same ->
+        [no] retirer ses créneaux à venir, et finir celui en cours
+       *[yes] le finir
+    }
+rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -12809,6 +12831,26 @@ rule-do-letter-mark-done = { $same ->
 rule-if-task-letter = { $test ->
         [missing] sans lettre
        *[exists] pour une lettre
+    }
+# L’estimation d’une tâche et son retour, en condition (le préréglage « Une tâche plus grande se clôt avec sa dernière étape » dit les deux).
+rule-if-task-estimate = { $test ->
+        [missing] sans estimation à elle
+        [exists] avec une estimation à elle
+        [above] estimée à plus de { $value } minutes
+       *[below] estimée à moins de { $value } minutes
+    }
+rule-if-task-repeats = { $test ->
+        [missing] qui ne revient pas
+       *[exists] qui revient
+    }
+# Les invités d’un événement et sa durée d’une journée entière, en condition (le préréglage « Une préparation mise de côté après son rendez-vous » dit les deux).
+rule-if-event-guests = { $test ->
+        [missing] sans invités
+       *[exists] avec des invités
+    }
+rule-if-event-all-day = { $test ->
+        [missing] qui ne dure pas toute la journée
+       *[exists] qui dure toute la journée
     }
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
@@ -12875,11 +12917,13 @@ rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en rache
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
-rule-preset-time-blocks-follow = Quand une tâche change, est remise ou est faite, les créneaux réservés pour elle suivent.
+rule-preset-time-blocks-follow = Quand une tâche change ou est remise, les créneaux réservés pour elle suivent.
 rule-preset-first-estimate = Quand une tâche est créée, Sioul écrit sa première estimation, son énergie et ses domaines, que vous pouvez changer.
 rule-preset-date-asked-reminded = Quand la date demandée d’une tâche approche, un rappel vient autant de jours avant que vous l’avez choisi.
 rule-preset-event-reminded = Quand un événement approche, un rappel vient aussi longtemps avant que vous l’avez choisi.
-rule-preset-preparation-set-aside = Quand un rendez-vous est fini, la tâche qui le préparait est mise de côté et celle pour laquelle il avait lieu est close.
+rule-preset-preparation-set-aside = Quand un rendez-vous est fini, les étapes encore ouvertes de la tâche qui le préparait sont mises de côté, et cette tâche est close une fois qu’il n’en reste aucune.
+rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
+rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
@@ -13830,6 +13874,7 @@ rules-refused-no-target = Le relier à quoi ? Choisissez un projet ou un conta
 rules-refused-no-note = Cette note n’a pas pu être lue ou écrite.
 rules-refused-no-event = Aucun rendez-vous n’y est relié.
 rules-refused-all-day = Un rendez-vous qui dure toute la journée ne se déplace pas de quelques minutes.
+rules-refused-not-yet = Son agenda ou sa liste de tâches est d’abord mis à jour : essayé de nouveau au passage suivant.
 rules-refused-card-gone = Ce contact n’est plus dans vos carnets d’adresses.
 rules-do-group-self = À cette chose même
 rules-do-group-make = En faire
@@ -13850,6 +13895,20 @@ rule-act-listed = { $wrote ->
 rule-act-step = { $wrote ->
         [no] { $Subject } : son étape était déjà là.
        *[yes] { $Subject } : une étape ajoutée.
+    }
+rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
+rule-act-followed = { $wrote ->
+        [no] { $Subject } est déplacé : ce qui le suit y était déjà.
+       *[yes] { $Subject } est déplacé : ce qui le suit suit.
+    }
+rule-act-ended = { $wrote ->
+        [no] { $Subject } : aucun de ses créneaux n’est à libérer.
+       *[yes] { $Subject } : son créneau en cours finit maintenant.
+    }
+rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
+rule-act-prepared = { $wrote ->
+        [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
+       *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } était déjà mise de côté.
@@ -14315,7 +14374,13 @@ refused-not-here = Cette issue ne s’applique pas à cet élément.
 refused-late = Il a atteint son serveur entre-temps : il reste tel qu’il est maintenant.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-write = Écrire une lettre
+letters-add-letter = Ajouter une lettre…
+letters-add-which = Ajouter une lettre
+letters-add-received = Une lettre reçue
+letters-add-received-about = Ajoutez son scan ou sa photo ; Sioul la lit.
+letters-add-received-phone = Un téléphone ne lit pas les scans : ajoutez-la sur un ordinateur.
+letters-add-write = Une lettre à écrire
+letters-add-write-about = Une nouvelle lettre, mise en page pour son enveloppe.
 letters-reply = Répondre par lettre
 letters-edit = Ouvrir la lettre
 letter-editor-title = Lettre à { $to }
@@ -14366,6 +14431,41 @@ letter-editor-default = Comme sur la page Lettres
 letter-editor-size = Taille du texte, en points
 letter-editor-body = Texte
 letter-editor-body-hint = Le texte de la lettre. *Italique*, **gras**, listes avec « - ».
+letter-editor-attachments = Fichiers joints
+letter-editor-attachments-none = Aucun fichier joint pour l’instant. Les pages PDF et les images s’impriment après la lettre, dans cet ordre.
+letter-editor-attach = Joindre un fichier…
+letter-editor-attach-title = Joindre à la lettre
+letter-editor-attach-filter = PDF et images
+letter-editor-attachment-pages = Pages…
+letter-editor-attachment-turn = Tourner
+letter-editor-attachment-turn-about = Tourne l’image d’un quart vers la droite.
+letter-editor-attachment-remove = Retirer
+letter-editor-attachment-remove-about = Retire ce fichier de la lettre ; l’original reste où il est.
+letter-attach-pages-count = { $n ->
+        [one] Une page
+       *[other] { $n } pages
+    }
+letter-attach-all-pages = Toutes les pages
+letter-attach-some-pages = Seulement ces pages
+letter-attach-pages-hint = Par exemple 3-4, ou 1, 3
+letter-attach-size = { $count ->
+        [one] La page { $pages } est
+       *[other] Les pages { $pages } sont
+    } au format { $size } ; cette lettre est au format { $paper }.
+letter-attach-resize = Les mettre au format { $paper }
+letter-attach-change-paper = Passer toute la lettre au format { $paper }
+letter-attach-keep = Les garder telles quelles
+letter-attach-annotations = Ce PDF contient des champs remplis ou des notes : ils ne s’imprimeront pas. Aplatissez-le d’abord (imprimez-le en PDF).
+letter-attach-pictures = { $n ->
+        [one] Une image
+       *[other] { $n } images
+    }
+letter-attach-one-per-page = Une par page
+letter-attach-fewest = Sur le moins de pages possible, pour économiser le papier
+letter-attach-upright = Les images couchées sont redressées quand cet ordinateur sait le voir ; Tourner le change.
+letter-attach-unread = { $name } n’est ni un PDF ni une image que Sioul imprime : il est laissé de côté.
+letter-attach-confirm = Joindre
+letter-attach-apply = Appliquer
 letter-editor-sent-day = Jour de l’envoi
 letter-editor-sent-how = Comment elle est partie
 letter-editor-sent-tracking = Numéro de suivi, s’il y en a un
@@ -14420,6 +14520,36 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+letter-remark-attachment-missing = Le fichier joint { $file } n’est plus à côté de la lettre : joignez-le de nouveau.
+letter-remark-attachment-unread = Le fichier joint { $file } ne s’ouvre ni comme un PDF ni comme une image : il est laissé de côté.
+letter-remark-attachment-size = Dans { $file }, { $count ->
+        [one] la page { $pages } est
+       *[other] les pages { $pages } sont
+    } au format { $size }, pas { $paper } : { $count ->
+        [one] elle garde sa
+       *[other] elles gardent leur
+    } propre taille.
+letter-remark-attachment-pages-beyond = { $file } a { $last } pages : les pages choisies au-delà sont laissées de côté.
+letter-remark-attachment-annotations = { $file } contient des champs remplis ou des notes qui ne s’imprimeront pas : aplatissez-le d’abord (imprimez-le en PDF).
+letter-remark-attachment-tiff = { $file } est une image TIFF, que Sioul n’imprime pas : enregistrez-la en PDF ou en PNG.
+letter-paper-a4 = A4
+letter-paper-letter = Letter US
+letter-paper-legal = Legal US
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] une page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } sur { $pages }
+letter-attached-resized = mises au format { $paper }
+letter-attached-picture-page = Image, une par page
+letter-attached-picture-packed = Image, sur le moins de pages possible
+letter-attached-turn-90 = tournée d’un quart vers la droite
+letter-attached-turn-180 = tournée tête en bas
+letter-attached-turn-270 = tournée d’un quart vers la gauche
+letter-attached-missing = N’est plus à côté de la lettre
+letter-attached-unread = Ne s’ouvre ni comme un PDF ni comme une image
 ## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
 lane-forged = Usurpations
 lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
@@ -14467,17 +14597,24 @@ forged-banner-disowned-title = La vérification de { $domain } a échoué pour c
 forged-banner-disowned = Son domaine dit ne pas l’avoir envoyé. Les listes de diffusion, les transferts et certains services d’envoi le provoquent aussi, il peut donc être authentique : il reste là où il est.
 forged-banner-aside = Sioul l’a mis de côté ; rien n’a été supprimé.
 forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
-forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
-forged-genuine = C’est authentique
+forged-banner-in-folder-text = S’il est légitime, choisissez « Légitime » sur sa fiche : il retourne dans la boîte de réception.
 forged-block = Bloquer { $who }
-forged-mark = C’est une usurpation
-forged-move = Le ranger avec les usurpations
-forged-folder-choose = Choisir où vont les usurpations…
-forged-folder-ask = Choisir un dossier pour les usurpations de cette adresse, à l’écart des indésirables, vous permet d’y ranger un courriel quand vous dites que c’en est une. Rien n’y va de soi-même : c’est un réglage à part, sur la fiche de cette adresse. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
 forged-folder-use = Prendre ce dossier
 forged-folder-create = Créer ce dossier
-forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous dites que c’en est une.
-forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez un courriel usurpé et appuyez sur « Choisir où vont les usurpations… ».
+forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous choisissez « Usurpé » sur sa fiche.
+forged-folder-first = Choisissez d’abord où vont les usurpations : choisissez « Usurpé » sur la fiche du courriel, qui le demande.
+standing-legitimate = Légitime
+standing-usurped = Usurpé
+standing-spam = Indésirable
+standing-tip = Légitime, usurpé ou indésirable : choisissez ce qu’est ce courriel.
+standing-by-you = Votre parole.
+standing-by-folder = Là où il se trouve.
+standing-by-sioul = Le verdict de Sioul, qui compte tant que vous n’en choisissez pas un autre.
+standing-note-usurped = Choisir « Usurpé » le range dans votre dossier des usurpations.
+standing-note-usurped-folder = Choisir « Usurpé » demande d’abord où cette adresse range ses usurpations.
+standing-note-spam = Choisir « Indésirable » le range dans les indésirables.
+standing-folder-ask = Où ranger les usurpations de cette adresse, à l’écart des indésirables ? Sioul y range ce courriel dès que le dossier est choisi. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
+standing-said-usurped = Dit usurpé, sur tous vos appareils.
 forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
 undo-forged = Déplacé dans « { $folder } ».
 undo-genuine = De retour dans la boîte de réception.
@@ -14486,6 +14623,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } usurpations rangées dans « { $folder } ».
 }
 forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
+forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Elles ne se rangent plus que quand vous dites que c’en est une.
 mailbox-forged = usurpé
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.

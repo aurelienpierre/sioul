@@ -942,10 +942,15 @@ fn the_tools_listed() {
 /// agent never turns a rule on, never changes the person's own; a rule kept
 /// from agents (a closed project named in its conditions or its "then") is
 /// never listed and answers as one that does not exist; each change is said
-/// in the window with Undo. One test: the rules' file is the home's.
+/// in the window with Undo. One test: the rules' file is the home's. It holds
+/// `home_lock` too, for its previews and its consent read the home's tasks
+/// and projects: a task made or a project closed by another test meanwhile
+/// made them differ or the saved rule vanish (14 December 2026, runs
+/// 49283538900 and 49272876328).
 #[test]
 fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     use sioul_core::wiring::store::{self, Rules};
+    let _home = home_lock();
     let _rules = rules_lock();
     let home = home();
     let mut server = server();
@@ -1411,7 +1416,7 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
     // having the weather's place already (14 December 2026).
     let opened = ["weather.air_quality"];
     for (key, _, why) in super::write::AGENT_EDITABLE {
-        assert!(declared.contains(key), "{key} is declared by Sioul's catalogue");
+        assert!(declared.iter().any(|d| super::write::path_declares(d, key)), "{key} is declared by Sioul's catalogue");
         assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
         assert!(opened.contains(key) || !refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
         assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
@@ -1586,6 +1591,31 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
     assert!(said.files[0].after.as_deref().unwrap().contains("between = 15"), "{said:?}");
     assert!(said.put_back(), "Undo puts it back");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "language = \"en\"\n");
+    let _ = std::fs::remove_file(path);
+}
+
+/// The switch of a rule of Sioul's that follows a task (phase 12) is read and
+/// written through `edit_config`, as every setting meant for agents: the
+/// value read, set with Undo, and the engine's preset following it.
+#[test]
+fn an_agent_reads_and_turns_a_following_preset() {
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-presets.toml");
+    std::fs::write(&path, format!("{}\n[presets.bigger-task-closes]\non = false\n", std::fs::read_to_string(&home.config).unwrap())).unwrap();
+    let mut server = Server::new(&path, "en");
+    let read = call(&mut server, "edit_config", json!({ "action": "read" }));
+    assert_eq!(read["structuredContent"]["values"]["presets.bigger-task-closes.on"], false, "{read}");
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "presets.bigger-task-closes.on"), "{listed}");
+    let line = format!("An AI agent set “presets.bigger-task-closes.on” to true ({}).", std::process::id());
+    super::write::set_and_say(&path, "presets.bigger-task-closes.on", "true", line.clone()).unwrap();
+    let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(sioul_core::composed::closes_bigger(&config), "on again");
+    let (said, _) = sioul_core::agentwrites::since(0);
+    assert!(said.into_iter().find(|s| s.line == line).expect("said in the window").put_back(), "Undo");
+    let config: sioul_core::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(!sioul_core::composed::closes_bigger(&config), "off as it was");
     let _ = std::fs::remove_file(path);
 }
 
@@ -4621,6 +4651,24 @@ fn said_about(words: &str) -> sioul_core::agentwrites::Said {
     sioul_core::agentwrites::since(0).0.into_iter().rev().find(|s| s.line.contains(words)).unwrap_or_else(|| panic!("nothing said about {words}"))
 }
 
+/// Sioul's rules over what is kept, one pass, as the window's minute or the
+/// phone's step runs it (`Engine::on_items_here`): since phase 12 what closes
+/// a bigger task with its last step (`bigger-task-closes`), which no agent's
+/// call runs (review of bindings-1, M6). The first call also marks when this
+/// device first ran phase 12, so that a step done after it is the engine's.
+fn rules_pass_as_the_window() -> sioul_core::wiring::engine::Outcome {
+    let config = sioul_core::config::Config::load(&home().config).unwrap();
+    let engine = sioul_core::wiring::engine::Engine::here(&config, "mcp-tests-window", &Zoned::now());
+    engine.on_items_here(&sioul_core::i18n::Translator::new("en"))
+}
+
+/// A rule's act put back, as the window's status line does.
+fn undo_rule_act(act: &sioul_core::wiring::acts::Act) -> bool {
+    let place = sioul_core::wiring::engine::Place::here("mcp-tests-window");
+    let find = |list: &str| tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == list);
+    sioul_core::wiring::engine::undo(act, &place, None, &find, jiff::Timestamp::now().as_millisecond()).unwrap().put_back
+}
+
 /// The file of the event `uid`, in any calendar.
 fn event_file_of(uid: &str) -> PathBuf {
     vdir::collections(Kind::Calendars).into_iter().flat_map(|c| c.items()).find(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{uid}\r\n")))).unwrap_or_else(|| panic!("no event {uid}"))
@@ -5159,12 +5207,20 @@ fn composed_tasks_are_changed_by_agents() {
     let asked = call(&mut server, "convert_item", json!({ "to": "item", "step": carrier }));
     assert_eq!(asked["isError"], true, "{asked}");
     assert!(text(&asked).contains("length") && text(&asked).contains("confirm"), "{asked}");
-    // Its last step done: the visit, without an estimate of its own, is done too; Undo puts both back.
+    // Its last step done: the visit, without an estimate of its own, is done too, by Sioul's own rule at the
+    // window's next pass (phase 12), never inside the agent's call (review of bindings-1, M6); the agent is
+    // told so. Undo puts both back: the rule's act from the status line, the step from the agent's.
+    rules_pass_as_the_window();
     let done = call(&mut server, "update_task", json!({ "task": carrier, "status": "completed" }));
     assert_eq!(done["isError"], false, "{done}");
-    assert!(text(&done).contains("Going to the vet"), "{done}");
+    assert!(text(&done).contains("“Going to the vet” will be done too in a moment"), "{done}");
+    assert!(task(&whole).unwrap().status.is_open(), "nothing of the rule inside the agent's call");
+    let out = rules_pass_as_the_window();
+    let closed = out.done.iter().find(|d| d.act.act == "whole-done" && d.act.result == format!("sioul:task/{whole}")).unwrap_or_else(|| panic!("{:?}", out.done));
+    assert_eq!(closed.line, "“Going to the vet” is done too: its last step is done.");
     assert_eq!(task(&whole).unwrap().status, sioul_core::tasks::Status::Completed);
-    assert!(said_about("“Going to the vet” is done too").put_back(), "Undo");
+    assert!(undo_rule_act(&closed.act), "the rule's Undo");
+    assert!(said_about("An AI agent changed the task “Find the cat carrier”").put_back(), "the agent's Undo");
     assert!(task(&whole).unwrap().status.is_open() && task(&carrier).unwrap().status.is_open());
     // A task of its own again.
     assert_eq!(call(&mut server, "update_task", json!({ "task": carrier, "parent": "none" }))["isError"], false);
@@ -5191,16 +5247,20 @@ fn a_repeating_last_step_closes_its_bigger_task_only_once_it_ends() {
     write("c2-balcony", TaskEdit::default());
     write("c2-water", TaskEdit { parent: "c2-balcony".into(), start: "2026-10-26".into(), due: "2026-10-26".into(), repeat: "weekly".into(), ..TaskEdit::default() });
     let task = |uid: &str| tasks::all(&zone).into_iter().find(|t| t.uid == uid).unwrap();
+    rules_pass_as_the_window();
     let done = call(&mut server, "complete_task", json!({ "task": "c2-water" }));
     assert_eq!(done["isError"], false, "{done}");
+    rules_pass_as_the_window();
     assert!(task("c2-water").status.is_open() && task("c2-balcony").status.is_open(), "a turn: both open");
     assert!(!text(&done).contains("c2-balcony"), "{done}");
-    // Its repeat ended: done for good, its bigger task with it.
+    // Its repeat ended: done for good, its bigger task with it, by Sioul's rule at the window's next pass (phase 12).
     let water = task("c2-water");
     let ended = std::fs::read_to_string(&water.key).unwrap().replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;UNTIL=20261001");
     std::fs::write(&water.key, ended).unwrap();
     let done = call(&mut server, "complete_task", json!({ "task": "c2-water" }));
     assert_eq!(done["isError"], false, "{done}");
+    assert!(text(&done).contains("c2-balcony"), "said to the agent: {done}");
+    rules_pass_as_the_window();
     assert_eq!(task("c2-balcony").status, tasks::Status::Completed, "{done}");
     for uid in ["c2-balcony", "c2-water"] {
         let _ = std::fs::remove_file(task(uid).key);
@@ -5245,9 +5305,13 @@ fn a_list_and_a_parent_at_once_undo_to_one_task() {
 
 /// Check of c792bd7, item 6: a step in an open project of its own, its bigger task
 /// kept from agents (in no project, things outside projects closed): done, the
-/// bigger task neither closed, nor written, nor named; a fold into it refused.
+/// bigger task never named to the agent nor put in its Undo; a fold into it
+/// refused. Since phase 12 (bindings audit, row 1) the bigger task closes by
+/// Sioul's own rule `bigger-task-closes`, whoever ticked its last step, at the
+/// window's or the phone's next pass: the rule's act, not the agent's, and
+/// nothing of it inside the agent's call (review of bindings-1, M6).
 #[test]
-fn a_bigger_task_kept_from_agents_is_never_closed_nor_named() {
+fn a_bigger_task_kept_from_agents_is_never_named() {
     let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/kept-bigger.toml");
@@ -5258,25 +5322,35 @@ fn a_bigger_task_kept_from_agents_is_never_closed_nor_named() {
     let now = Zoned::now();
     let list = tasks::default_list().unwrap();
     let write = |uid: &str, edit: TaskEdit| vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
-    write("c6-errand", TaskEdit { title: "A private errand".into(), notes: "- [ ] Keys".into(), ..TaskEdit::default() });
-    write("c6-call", TaskEdit { title: "Call the housing office".into(), parent: "c6-errand".into(), projects: vec!["housing".into()], ..TaskEdit::default() });
     let task = |uid: &str| tasks::all(&zone).into_iter().find(|t| t.uid == uid).unwrap();
-    let errand = task("c6-errand").key;
-    let errand_before = std::fs::read_to_string(&errand).unwrap();
-    let folded = call(&mut server, "convert_item", json!({ "to": "item", "step": "c6-call" }));
-    assert_eq!(folded["isError"], true, "{folded}");
-    assert!(!text(&folded).contains("private errand"), "{folded}");
-    for (tool, arguments) in [("complete_task", json!({ "task": "c6-call" })), ("update_task", json!({ "task": "c6-call", "status": "completed" }))] {
+    rules_pass_as_the_window();
+    // One errand and its step per tool: the rule acts once on each.
+    for (tool, n) in [("complete_task", 1), ("update_task", 2)] {
+        let (errand, step) = (format!("c6-errand-{n}"), format!("c6-call-{n}"));
+        write(&errand, TaskEdit { title: "A private errand".into(), notes: "- [ ] Keys".into(), ..TaskEdit::default() });
+        write(&step, TaskEdit { title: "Call the housing office".into(), parent: errand.clone(), projects: vec!["housing".into()], ..TaskEdit::default() });
+        let folded = call(&mut server, "convert_item", json!({ "to": "item", "step": step }));
+        assert_eq!(folded["isError"], true, "{folded}");
+        assert!(!text(&folded).contains("private errand"), "{folded}");
+        let arguments = if tool == "complete_task" { json!({ "task": step }) } else { json!({ "task": step, "status": "completed" }) };
         let done = call(&mut server, tool, arguments);
         assert_eq!(done["isError"], false, "{tool}: {done}");
-        assert!(!text(&done).contains("private errand"), "{tool}: {done}");
-        assert_eq!(std::fs::read_to_string(&errand).unwrap(), errand_before, "{tool}: never written");
-        let call_key = task("c6-call").key;
-        let reopened = tasks::set_status(&std::fs::read_to_string(&call_key).unwrap(), tasks::Status::NeedsAction, &zone, &now).unwrap();
-        std::fs::write(&call_key, reopened).unwrap();
+        assert!(!text(&done).contains("private errand") && !done.to_string().contains(&errand), "{tool}: never named: {done}");
+        // Nothing of the rule inside the agent's call (review of bindings-1, M6); closed by Sioul's rule at the
+        // window's next pass, as on any device; never in what the agent's Undo puts back.
+        assert!(task(&errand).status.is_open(), "{tool}: not by the agent's call");
+        rules_pass_as_the_window();
+        assert_eq!(task(&errand).status, tasks::Status::Completed, "{tool}: the rule's act");
+        let errand_file = PathBuf::from(task(&errand).key);
+        assert!(!sioul_core::agentwrites::since(0).0.iter().any(|s| s.files.iter().any(|f| f.path == errand_file)), "{tool}: never in the agent's Undo");
     }
-    for uid in ["c6-errand", "c6-call"] {
-        let _ = std::fs::remove_file(task(uid).key);
+    // Taken out again: these tests share one home.
+    for n in 1..=2 {
+        for uid in [format!("c6-errand-{n}"), format!("c6-call-{n}")] {
+            if let Some(t) = tasks::all(&zone).into_iter().find(|t| t.uid == uid) {
+                let _ = std::fs::remove_file(t.key);
+            }
+        }
     }
 }
 
@@ -5934,6 +6008,154 @@ fn an_agent_drafts_renders_and_checks_letters() {
     assert_eq!(call(&mut server, "check_address", json!({ "format": "fr" }))["isError"], true, "nothing to check");
 }
 
+/// A PDF written by hand: one page per size, in points, each with a line drawn.
+pub(crate) fn hand_pdf(pages: &[(f32, f32)]) -> Vec<u8> {
+    let n = pages.len();
+    let mut objects: Vec<String> = vec!["<< /Type /Catalog /Pages 2 0 R >>".into(), format!("<< /Type /Pages /Kids [{}] /Count {n} >>", (0..n).map(|i| format!("{} 0 R", 3 + 2 * i)).collect::<Vec<_>>().join(" "))];
+    for (i, (w, h)) in pages.iter().enumerate() {
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << >> /Contents {} 0 R >>", 4 + 2 * i));
+        objects.push("<< /Length 19 >>\nstream\n10 10 m 100 100 l S\nendstream".into());
+    }
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+    out
+}
+
+/// A small white PNG written by hand: its pixels in one stored deflate block.
+fn tiny_png(w: u32, h: u32) -> Vec<u8> {
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &b in bytes {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        !crc
+    }
+    let chunk = |out: &mut Vec<u8>, kind: &[u8], data: &[u8]| {
+        out.extend((data.len() as u32).to_be_bytes());
+        let mut typed = kind.to_vec();
+        typed.extend(data);
+        out.extend(&typed);
+        out.extend(crc32(&typed).to_be_bytes());
+    };
+    let mut raw = Vec::new();
+    for _ in 0..h {
+        raw.push(0u8);
+        raw.extend(std::iter::repeat_n(255u8, w as usize));
+    }
+    let length = raw.len() as u16;
+    let mut zlib = vec![0x78, 0x01, 0x01];
+    zlib.extend(length.to_le_bytes());
+    zlib.extend((!length).to_le_bytes());
+    zlib.extend(&raw);
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in &raw {
+        a = (a + u32::from(x)) % 65521;
+        b = (b + a) % 65521;
+    }
+    zlib.extend(((b << 16) | a).to_be_bytes());
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut ihdr = w.to_be_bytes().to_vec();
+    ihdr.extend(h.to_be_bytes());
+    ihdr.extend([8, 0, 0, 0, 0]);
+    chunk(&mut out, b"IHDR", &ihdr);
+    chunk(&mut out, b"IDAT", &zlib);
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+/// A draft's attachments through `draft_letter`, `update_letter_draft` and
+/// `render_letter` (docs/mcp.md, "Written letters"): a PDF's chosen page
+/// resized and a picture packed and turned, copied beside the draft and read
+/// back with their sizes and their lines; one kept with its turn changed, the
+/// other taken off with its copy and its enclosure line; a paper attached by
+/// its address; a letter kept from agents, a relative path, an unknown name,
+/// both names at once and a text file refused, nothing changed; Undo of a
+/// draft removes the copies it made.
+#[test]
+fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let store = home.root.join("store");
+    let inbox = drop_box("attachments");
+    std::fs::write(inbox.join("form.pdf"), hand_pdf(&[(595.28, 841.89), (612.0, 792.0)])).unwrap();
+    std::fs::write(inbox.join("card.png"), tiny_png(60, 40)).unwrap();
+    std::fs::write(inbox.join("note.txt"), "plain text").unwrap();
+    let form = inbox.join("form.pdf").display().to_string();
+    let card = inbox.join("card.png").display().to_string();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office des Formulaires", "address": "1 rue A\n69001 Lyon" }], "subject": "Formulaire", "body": "Ci-joint le formulaire.", "date": "2026-12-14", "attachments": [{ "add": form, "pages": "2", "fit": "resize" }, { "add": card, "layout": "packed", "turn": 90 }] }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let data = &drafted["structuredContent"];
+    assert_eq!(data["pages"], 3, "the letter, the form's second page, the picture's page: {drafted}");
+    assert_eq!(data["paper"], "a4");
+    let attached = data["attachments"].as_array().unwrap();
+    assert_eq!((attached[0]["file"].as_str(), attached[0]["kind"].as_str(), attached[0]["fit"].as_str()), (Some("form.pdf"), Some("pdf"), Some("resize")), "{drafted}");
+    assert_eq!(attached[0]["sizes"], json!(["a4", "letter"]));
+    assert_eq!((attached[0]["kept"].clone(), attached[0]["differ"].clone()), (json!([2]), json!([2])));
+    assert_eq!(attached[0]["from"].as_str(), Some(form.as_str()));
+    assert_eq!(attached[0]["said"], "PDF, pages 2 of 2, resized to A4");
+    assert_eq!((attached[1]["kind"].as_str(), attached[1]["layout"].as_str(), attached[1]["turn"].as_u64()), (Some("picture"), Some("packed"), Some(90)), "{drafted}");
+    assert_eq!(attached[1]["pixels"], json!([40, 60]), "turned a quarter: {drafted}");
+    assert!(text(&drafted).contains("Attached: form.pdf (PDF, pages 2 of 2, resized to A4)"), "{}", text(&drafted));
+    let address = data["letter"].as_str().unwrap().to_string();
+    let source = store.join(data["source"].as_str().unwrap());
+    let stem = source.file_stem().unwrap().to_string_lossy().to_string();
+    let beside = |file: &str| source.with_file_name(format!("{stem}.attached.{file}"));
+    assert!(beside("form.pdf").is_file() && beside("card.png").is_file());
+    assert!(inbox.join("form.pdf").is_file(), "copied: the file stays where it was");
+    let written = std::fs::read_to_string(&source).unwrap();
+    assert!(written.contains("enclosures:\n  - form\n  - card\nattachments:\n  - file: form.pdf\n"), "{written}");
+    // Read back by render_letter.
+    let rendered = call(&mut server, "render_letter", json!({ "letter": address }));
+    assert_eq!(rendered["structuredContent"]["attachments"][1]["file"], "card.png", "{rendered}");
+    // The whole list given: the picture kept and turned back, the form taken off with its copy and its line.
+    let changed = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": [{ "file": "card.png", "turn": 0 }] }));
+    assert_ne!(changed["isError"], true, "{changed}");
+    assert_eq!(changed["structuredContent"]["attachments"].as_array().unwrap().len(), 1, "{changed}");
+    assert_eq!((changed["structuredContent"]["attachments"][0]["turn"].as_u64(), changed["structuredContent"]["attachments"][0]["layout"].as_str()), (Some(0), Some("packed")), "options not given kept: {changed}");
+    assert!(!beside("form.pdf").exists() && beside("card.png").is_file());
+    let written = std::fs::read_to_string(&source).unwrap();
+    assert!(!written.contains("  - form\n") && written.contains("  - card\n"), "{written}");
+    // A paper attached by its address.
+    std::fs::write(inbox.join("certificate.pdf"), hand_pdf(&[(595.28, 841.89)])).unwrap();
+    let paper = call(&mut server, "add_paper", json!({ "title": "Certificate", "file": inbox.join("certificate.pdf").display().to_string() }));
+    let paper = paper["structuredContent"]["paper"].as_str().unwrap_or_else(|| panic!("{paper}")).to_string();
+    let with_paper = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": ["card.png", { "add": paper }] }));
+    assert_ne!(with_paper["isError"], true, "{with_paper}");
+    assert_eq!(with_paper["structuredContent"]["attachments"][1]["from"].as_str(), Some(paper.as_str()), "{with_paper}");
+    // Refused, nothing changed.
+    let before = std::fs::read_to_string(&source).unwrap();
+    for wrong in [json!([{ "add": "sioul:letter/zeugma-letter" }]), json!([{ "add": "form.pdf" }]), json!(["nothing.pdf"]), json!([{ "file": "card.png", "add": form }]), json!([{ "add": inbox.join("note.txt").display().to_string() }]), json!([{ "file": "card.png", "turn": 45 }])] {
+        let refused = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": wrong }));
+        assert_eq!(refused["isError"], true, "{wrong}: {refused}");
+    }
+    assert!(text(&call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": [{ "add": "sioul:letter/zeugma-letter" }] }))).contains("kept from agents"));
+    assert_eq!(std::fs::read_to_string(&source).unwrap(), before, "nothing written");
+    // Undo of a draft: its copies go with it.
+    let undone = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Bureau des Retours", "address": "2 rue B\n69002 Lyon" }], "attachments": [{ "add": form }] }));
+    let undone_source = store.join(undone["structuredContent"]["source"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    let undone_stem = undone_source.file_stem().unwrap().to_string_lossy().to_string();
+    let copy = undone_source.with_file_name(format!("{undone_stem}.attached.form.pdf"));
+    assert!(copy.is_file());
+    let undone_pdf = store.join(undone["structuredContent"]["pdf"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    assert!(undone_pdf.is_file());
+    assert!(said_about("Bureau des Retours").put_back(), "Undo");
+    assert!(!copy.exists() && !undone_source.exists() && !undone_pdf.exists(), "the copy, the source and the PDF gone");
+}
+
 /// Things outside projects reach agents while `[mcp] outside_projects` is
 /// true, and by default: a budget no project uses, a paper, a letter and a
 /// task in no project are each shown, none counted as kept. A configuration
@@ -6338,3 +6560,5 @@ mod fields_kept;
 mod fields_filed;
 // Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
 mod fields_mail;
+// The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
+mod life;

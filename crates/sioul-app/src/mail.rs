@@ -1097,7 +1097,11 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             set_status(qt, tr().text("forged-folder-first", None));
             return;
         };
+        // In that folder already, another word said otherwise (spam, genuine): your word alone, at once.
         if mailbox::folder_of(&account, &file).is_some_and(|f| f.name == folder) {
+            let said = mailbox::label(&account, &file, sioul_core::spam::labels::Source::Forged);
+            set_status(qt, said.map_or_else(|e| e.sentence(tr(), &account.id), |()| tr().text("standing-said-usurped", None)));
+            show(qt, shared);
             return;
         }
         let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
@@ -1105,8 +1109,11 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         crate::spawn_named("forged", move || {
             let config = load_config();
             let (trust, _, domain) = forged_sender(&config, &file);
-            // The domain proved the message: no identity lets it pass on your word any more; Undo puts it back.
-            let left = if sioul_core::forged::unvouches(&domain, trust) {
+            // The domain proved the message: no identity lets it pass on your word any more, on any
+            // device, even one whose "It is genuine" has not come here yet (a line every device
+            // settles its words by: third review, 2); Undo puts it back.
+            let unvouched = sioul_core::forged::unvouches(&domain, trust);
+            let left = if unvouched {
                 match sioul_core::forged::unvouch_domain(&config_path(), &config, &domain) {
                     Ok(left) => left,
                     Err(e) => {
@@ -1117,7 +1124,15 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             } else {
                 Vec::new()
             };
-            let back = move |_: &QtThread, _: &Arc<Shared>| -> String { left.iter().find_map(|name| sioul_core::forged::vouch_for(&config_path(), &load_config(), name, &domain).err()).unwrap_or_default() };
+            if unvouched {
+                note_vouch(None, &domain, false);
+            }
+            let back = move |_: &QtThread, _: &Arc<Shared>| -> String {
+                if unvouched {
+                    note_vouch(None, &domain, true);
+                }
+                left.iter().find_map(|name| sioul_core::forged::vouch_for(&config_path(), &load_config(), name, &domain).err()).unwrap_or_default()
+            };
             schedule(&qt, &shared, Work::Many(vec![Work::Act { account, file, action: Action::Forged(folder) }, Work::Back { back: Box::new(back) }]), say("undo-forged", &[("folder", title)]));
         });
         return;
@@ -1131,7 +1146,13 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         let shared_domains = sioul_core::words::Words::of(&config).brands.shared.clone();
         let vouched = match claimed.as_ref().filter(|(brand, domain)| sioul_core::forged::vouches(brand, domain, trust, &shared_domains)) {
             Some((brand, domain)) => match sioul_core::forged::vouch_for(&config_path(), &config, brand, domain) {
-                Ok(added) => added.then(|| (brand.clone(), domain.clone())),
+                Ok(added) => {
+                    // Said for every device to settle its words by (third review, 2).
+                    if added {
+                        note_vouch(Some(brand.as_str()), domain, true);
+                    }
+                    added.then(|| (brand.clone(), domain.clone()))
+                }
                 Err(e) => {
                     set_status(&qt, if e.starts_with("forged-") { tr().text(&e, None) } else { e });
                     return;
@@ -1147,7 +1168,10 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
         // the identity's new domain out too (review of dde0aba0, B2, S2).
         let back = move |_: &QtThread, _: &Arc<Shared>| -> String {
             match &vouched {
-                Some((brand, domain)) => sioul_core::forged::unvouch(&config_path(), &load_config(), brand, domain).err().unwrap_or_default(),
+                Some((brand, domain)) => {
+                    note_vouch(Some(brand.as_str()), domain, false);
+                    sioul_core::forged::unvouch(&config_path(), &load_config(), brand, domain).err().unwrap_or_default()
+                }
                 None => String::new(),
             }
         };
@@ -1164,6 +1188,16 @@ fn genuine_line(in_folder: bool, vouched: Option<&(String, String)>) -> String {
         (false, Some((brand, domain))) => say("forged-genuine-vouched", &[("brand", brand.clone()), ("domain", domain.clone())]),
         (true, None) => tr().text("undo-genuine", None),
         (false, None) => tr().text("forged-genuine-said", None),
+    }
+}
+
+/// What "It is genuine" or "It is forged" did to your words, in this
+/// device's label log for every device to settle its words by
+/// (`labels::Vouch`; third review, 2). A log that cannot be written is said
+/// on standard error: the words here are changed all the same.
+fn note_vouch(brand: Option<&str>, domain: &str, passes: bool) {
+    if let Err(e) = mailbox::note_vouch(&sioul_core::spam::labels::Vouch::now(brand, domain, passes)) {
+        eprintln!("sioul: forged mail: {e:?}");
     }
 }
 
@@ -1195,7 +1229,7 @@ pub(crate) fn forged_moved_line(account: &Account, moved: &[sioul_core::forged::
 /// typed (`create`: under the inbox where the server keeps its folders
 /// there): written in the account's settings, and the folders kept here
 /// marked at once. Sioul never makes it by itself (docs/porch.md, "Forged mail").
-pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool) {
+pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool, key: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("forged", move || {
         let config = load_config();
@@ -1232,6 +1266,15 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
         let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == chosen).map_or(chosen, |f| f.display);
         set_status(&qt, say("forged-folder-made", &[("account", account.address.clone().unwrap_or(account.id.clone())), ("folder", title)]));
         show(&qt, &shared);
+        // Asked while choosing Usurped on a message (the words of 15 December 2026: the card did not show the
+        // folder once made): its card read again, then the move chosen, with Undo.
+        if key.is_empty() {
+            return;
+        }
+        crate::backend::read_now(&qt, &shared, key.clone());
+        if let Some((account, file)) = locate(&key) {
+            forged_act(&qt, &shared, account, file, false);
+        }
     });
 }
 
@@ -1298,6 +1341,27 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
             "trash" if in_trash && !gone_for_good => {}
             word => {
                 let Some(action) = action_of(word, &act.target, in_junk) else { continue };
+                // Legitimate, usurped or spam stays one state, where it lies (`standing::agent_move`):
+                // into the folder for usurped mail "It is forged", out of it "It is genuine", out of
+                // the junk or of that folder elsewhere Not spam first. The first move alone counts.
+                let to = match &action {
+                    Action::Move(name) => mailbox::folders(&account.id).into_iter().find(|f| f.name == *name).map(|f| f.role),
+                    Action::Archive => Some(Role::Archive),
+                    _ => None,
+                };
+                use sioul_core::standing::AgentMove;
+                let action = match to.map(|to| sioul_core::standing::agent_move(folder.as_ref().map(|f| f.role), Some(to))) {
+                    Some(AgentMove::Forged) => match action {
+                        Action::Move(name) => Action::Forged(name),
+                        other => other,
+                    },
+                    Some(AgentMove::Genuine) => Action::Genuine,
+                    Some(AgentMove::NotSpamThen) if moves.is_empty() => {
+                        marks.push(Work::Act { account: account.clone(), file: file.clone(), action: Action::NotSpam });
+                        action
+                    }
+                    _ => action,
+                };
                 let work = Work::Act { account: account.clone(), file: file.clone(), action };
                 if act.moves() { moves.push(work) } else { marks.push(work) }
             }
@@ -1664,6 +1728,10 @@ fn action_of(action: &str, target: &str, in_junk: bool) -> Option<Action> {
         "not-spam" if in_junk => Action::NotJunk,
         "not-spam" => Action::NotSpam,
         "move" if !target.is_empty() => Action::Move(target.to_string()),
+        // An agent's "It is forged" (into `target`, the folder for usurped mail) and "It is genuine"
+        // (`agent_works`); the window's own go through `forged_act`.
+        "forged" if !target.is_empty() => Action::Forged(target.to_string()),
+        "genuine" => Action::Genuine,
         _ => return None,
     })
 }
@@ -3003,7 +3071,7 @@ mod tests {
         let root = sioul_core::config::data_dir().join(&id);
         let _ = std::fs::remove_dir_all(&root);
         let config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\n", root.display().to_string().replace('\\', "\\\\"))).unwrap();
-        let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Archive", Some("/"), Some(Role::Archive)), folder("Trash", Some("/"), Some(Role::Trash)), folder("Junk", Some("/"), Some(Role::Junk))];
+        let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Archive", Some("/"), Some(Role::Archive)), folder("Trash", Some("/"), Some(Role::Trash)), folder("Junk", Some("/"), Some(Role::Junk)), folder("Usurpations", Some("/"), Some(Role::Forged))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
         std::fs::create_dir_all(sioul_core::folders::saved_path(&id).parent().unwrap()).unwrap();
         std::fs::write(sioul_core::folders::saved_path(&id), saved).unwrap();
@@ -3044,6 +3112,17 @@ mod tests {
         assert!(matches!(agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("junk", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Junk, .. }]), "Spam alone: no list left");
         let junked = put(3, 5, "S", "news-5@example.org");
         assert!(matches!(agent_works(&config, &ask(&junked, "mid:news-5@example.org", vec![Act::of("not-spam", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotJunk, .. }]), "not spam in the junk: back to the inbox");
+        // Legitimate, usurped or spam stays one state where it lies (15 December 2026): out of the junk
+        // into the archive, Not spam first; into the folder for usurped mail, "It is forged"; out of it
+        // into the inbox, "It is genuine"; out of it elsewhere, Not spam first.
+        let spam = put(3, 6, "S", "news-6@example.org");
+        assert!(matches!(agent_works(&config, &ask(&spam, "mid:news-6@example.org", vec![Act::of("archive", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotSpam, .. }, Work::Act { action: Action::Archive, .. }]), "out of the junk: said not spam");
+        assert!(matches!(agent_works(&config, &ask(&spam, "mid:news-6@example.org", vec![Act::of("move", "Usurpations")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Forged(name), .. }] if name == "Usurpations"), "out of the junk into the folder for usurped mail");
+        assert!(matches!(agent_works(&config, &ask(&spam, "mid:news-6@example.org", vec![Act::of("trash", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Trash, .. }]), "deleted spam: nothing more said");
+        let fake = put(4, 7, "S", "fake-7@example.org");
+        assert!(matches!(agent_works(&config, &ask(&fake, "mid:fake-7@example.org", vec![Act::of("move", "INBOX")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Genuine, .. }]), "back in the inbox: genuine");
+        assert!(matches!(agent_works(&config, &ask(&fake, "mid:fake-7@example.org", vec![Act::of("archive", "")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::NotSpam, .. }, Work::Act { action: Action::Archive, .. }]));
+        assert!(matches!(agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("move", "Usurpations")], false)).unwrap().0.as_slice(), [Work::Act { action: Action::Forged(_), .. }]), "from the inbox: it is forged");
         // A topic: given apart, by the message's id.
         let (works, topic) = agent_works(&config, &ask(&news, "mid:news-4@example.org", vec![Act::of("topic", "choir")], false)).unwrap();
         assert!(works.is_empty() && topic == Some(("news-4@example.org".to_string(), "choir".to_string())));

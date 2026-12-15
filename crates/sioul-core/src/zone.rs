@@ -23,16 +23,32 @@
 //! its change while that word is fresh (six minutes, as the doses trust it:
 //! `Recorded::fresh`), else jiff's own detection, else the zone Android said
 //! last however old. jiff keeps the system's zone for five minutes and cannot
-//! be asked again sooner; what names it is looked at again each second, so a
-//! change while Sioul runs (a phone landing elsewhere, `timedatectl
-//! set-timezone`) is seen within a second. A record left from before a change
-//! Sioul did not hear (stopped, or not started since an update) gives way to
-//! the system's after its six minutes. On Windows, jiff's own detection
-//! alone: within five minutes.
+//! be asked again sooner. A record left from before a change Sioul did not
+//! hear (stopped, or not started since an update) gives way to the system's
+//! after its six minutes. On Windows, jiff's own detection alone.
+//!
+//! **Read once, kept, never read by a reader** (docs/architecture.md,
+//! "Threads and I/O"). The window owns a keeper (`Zone`), given to its own
+//! thread and to every thread it starts (`install`, `thread_names::spawn_named`).
+//! A thread of the keeper's own ("zone") reads what names the zone, under no
+//! lock, and shows the result; every reader (`current`, `now`, the window's
+//! `zoneOffset` per cell of the agenda, the plan) copies the zone shown, with
+//! no file read and no lock held across one. The keeper's thread looks again
+//! once a minute (the configuration's stamp, `/etc/localtime`'s link, and on
+//! a phone `zone.toml`'s stamp: read again only when it changed), sooner when
+//! Android's word goes stale, and at once when asked: the window back in
+//! front (`Zone::look`), the setting written here (`written`, which shows the
+//! zone chosen at once). A thread no keeper was given (the command line,
+//! Java's threads on a phone, a test's) reads it itself, at most once a
+//! second, on its own thread, as before the keeper; so does a thread of the
+//! window before the keeper's first look.
 
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
-use std::sync::Mutex;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock, Weak, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
 /// The zone Android said last, and when: the dose path's record
@@ -48,9 +64,19 @@ pub struct Recorded {
 }
 
 impl Recorded {
+    /// The record's file, beside the doses' record.
+    pub fn path() -> PathBuf {
+        crate::config::state_dir().join("zone.toml")
+    }
+
     /// The record as the dose path keeps it; none without one, or without a zone in it.
     pub fn read() -> Option<Recorded> {
-        let text = crate::files::read_to_string(crate::config::state_dir().join("zone.toml")).ok()?;
+        Recorded::read_at(&Recorded::path())
+    }
+
+    /// The record kept at `path`; none without one, or without a zone in it.
+    fn read_at(path: &Path) -> Option<Recorded> {
+        let text = crate::files::read_to_string(path).ok()?;
         let table: toml::Table = toml::from_str(&text).ok()?;
         let zone = table.get("zone").and_then(toml::Value::as_str).map(str::trim).filter(|zone| !zone.is_empty())?.to_string();
         let said = table.get("said").and_then(toml::Value::as_integer).unwrap_or(0);
@@ -63,6 +89,27 @@ impl Recorded {
     /// record, never said, never.
     pub fn fresh(&self, now: i64) -> bool {
         self.said > 0 && (0..6 * 60).contains(&(now - self.said))
+    }
+}
+
+/// `zone.toml` as the keeper's thread last read it, by its stamp: read
+/// again only when the stamp changed (when it was written, its length).
+#[derive(Debug, Default)]
+struct RecordSeen {
+    stamp: Option<(SystemTime, u64)>,
+    recorded: Option<Recorded>,
+}
+
+impl RecordSeen {
+    /// The record at `path`, read by `read` only when its stamp changed
+    /// since the last time; none without the file.
+    fn at(&mut self, path: &Path, read: &dyn Fn(&Path) -> Option<Recorded>) -> Option<Recorded> {
+        let stamp = crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())));
+        if stamp.is_none() || stamp != self.stamp {
+            self.recorded = if stamp.is_some() { read(path) } else { None };
+            self.stamp = stamp;
+        }
+        self.recorded.clone()
     }
 }
 
@@ -80,9 +127,13 @@ pub struct Sources {
 impl Sources {
     /// What names this device's zone now.
     pub fn read() -> Sources {
+        Sources::named_by(|| if cfg!(target_os = "android") { Recorded::read() } else { None })
+    }
+
+    /// What names this device's zone now, Android's record given by `recorded`.
+    fn named_by(recorded: impl FnOnce() -> Option<Recorded>) -> Sources {
         let localtime = if cfg!(all(unix, not(target_os = "android"))) { crate::files::read_link("/etc/localtime").ok().map(|p| p.display().to_string()) } else { None };
-        let recorded = if cfg!(target_os = "android") { Recorded::read() } else { None };
-        Sources { tz: std::env::var("TZ").ok(), localtime, recorded }
+        Sources { tz: std::env::var("TZ").ok(), localtime, recorded: recorded() }
     }
 }
 
@@ -128,9 +179,10 @@ fn detected() -> Option<TimeZone> {
     TimeZone::try_system().ok()
 }
 
-/// This device's zone now (Settings' "Follow this device").
+/// This device's zone (Settings' "Follow this device"), as last found: the
+/// keeper's, else this thread's own look.
 pub fn device() -> TimeZone {
-    system_of(&Sources::read(), Timestamp::now().as_second(), &detected)
+    with_shown(|shown| shown.device.clone()).unwrap_or_else(|| in_line(|kept| kept.device.clone()))
 }
 
 /// The zone chosen by hand, by its name, when it reads; none for "Follow this device".
@@ -138,13 +190,18 @@ pub fn chosen_of(setting: Option<&str>) -> Option<TimeZone> {
     setting.map(str::trim).filter(|name| !name.is_empty()).and_then(|name| TimeZone::get(name).ok())
 }
 
-/// What `current` keeps: what it was found from, and when it last looked.
+/// What a look found: what it was found from, and when it was last looked at.
 #[derive(Debug, Clone)]
 pub struct Kept {
     sources: Sources,
     setting: Option<String>,
     config_changed: Option<SystemTime>,
+    /// The zone shown: the one chosen, else this device's.
     zone: TimeZone,
+    /// This device's own.
+    device: TimeZone,
+    /// Whether the setting names a zone that reads (`chosen_of`).
+    chosen: bool,
     looked: Instant,
     /// Named by what was read (`found`), the record fresh or not then.
     named: bool,
@@ -156,23 +213,41 @@ impl Kept {
     /// found again only when one of them changed, when the record turned
     /// stale, or when it was detected rather than named (`found`).
     pub fn resolve(kept: &mut Option<Kept>, sources: Sources, setting: Option<String>, config_changed: Option<SystemTime>, looked: Instant, now: i64, detect: &dyn Fn() -> Option<TimeZone>) -> TimeZone {
+        let again = Kept::again(kept.take(), sources, setting, config_changed, looked, now, detect);
+        let zone = again.zone.clone();
+        *kept = Some(again);
+        zone
+    }
+
+    /// `resolve`'s look, giving what it found.
+    fn again(kept: Option<Kept>, sources: Sources, setting: Option<String>, config_changed: Option<SystemTime>, looked: Instant, now: i64, detect: &dyn Fn() -> Option<TimeZone>) -> Kept {
         let fresh = sources.recorded.as_ref().is_some_and(|r| r.fresh(now));
-        if let Some(k) = kept.as_mut().filter(|k| k.sources == sources && k.setting == setting && k.named && k.fresh == fresh) {
+        if let Some(mut k) = kept.filter(|k| k.sources == sources && k.setting == setting && k.named && k.fresh == fresh) {
             k.looked = looked;
             k.config_changed = config_changed;
-            return k.zone.clone();
+            return k;
         }
         let (device, named) = found(&sources, now, detect);
-        let zone = chosen_of(setting.as_deref()).unwrap_or(device);
-        *kept = Some(Kept { sources, setting, config_changed, zone: zone.clone(), looked, named, fresh });
-        zone
+        let chosen = chosen_of(setting.as_deref());
+        Kept { sources, setting, config_changed, zone: chosen.clone().unwrap_or_else(|| device.clone()), device, chosen: chosen.is_some(), looked, named, fresh }
+    }
+
+    /// How long the keeper's thread waits before it looks again at `now`
+    /// (Unix seconds): `every`, or until Android's word goes stale when
+    /// that comes sooner (at least a second).
+    fn next_look(&self, now: i64, every: Duration) -> Duration {
+        match self.sources.recorded.as_ref().filter(|r| r.fresh(now)) {
+            Some(r) => every.min(Duration::from_secs(u64::try_from(r.said + 6 * 60 - now).unwrap_or(0).max(1))),
+            None => every,
+        }
     }
 }
 
-static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
-
-/// How long what names the zone is trusted before it is looked at again.
+/// How long a thread that reads the zone itself (`in_line`) trusts what names it.
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
+
+/// How often the keeper's thread looks by itself.
+const LOOK_EVERY: Duration = Duration::from_secs(60);
 
 /// The setting as the configuration says it, and when the file last changed.
 fn setting_read(kept: Option<&Kept>) -> (Option<String>, Option<SystemTime>) {
@@ -186,44 +261,274 @@ fn setting_read(kept: Option<&Kept>) -> (Option<String>, Option<SystemTime>) {
     (setting, changed)
 }
 
+/// What a keeper shows: copied by every reader, under a lock held for that copy alone.
+#[derive(Debug, Clone)]
+struct Shown {
+    zone: TimeZone,
+    device: TimeZone,
+    chosen: bool,
+}
+
+/// What the keeper's thread is asked.
+enum Ask {
+    /// Look now, the stamps deciding what is read again.
+    Look,
+    /// Read everything again (the setting written here).
+    Forget,
+}
+
+/// What a look reads: the files (`Disk`), or a test's own.
+trait Look: Send + 'static {
+    /// The setting, and when the configuration last changed (`setting_read`).
+    fn setting(&mut self, kept: Option<&Kept>) -> (Option<String>, Option<SystemTime>);
+    /// What names this device's zone.
+    fn sources(&mut self) -> Sources;
+    /// jiff's own detection.
+    fn detect(&self) -> Option<TimeZone>;
+    /// Everything read again at the next look.
+    fn forget(&mut self) {}
+}
+
+/// The files: the configuration, `/etc/localtime`'s link, `zone.toml` by its stamp.
+#[derive(Default)]
+struct Disk {
+    record: RecordSeen,
+}
+
+impl Look for Disk {
+    fn setting(&mut self, kept: Option<&Kept>) -> (Option<String>, Option<SystemTime>) {
+        setting_read(kept)
+    }
+
+    fn sources(&mut self) -> Sources {
+        let record = &mut self.record;
+        Sources::named_by(|| if cfg!(target_os = "android") { record.at(&Recorded::path(), &Recorded::read_at) } else { None })
+    }
+
+    fn detect(&self) -> Option<TimeZone> {
+        detected()
+    }
+
+    fn forget(&mut self) {
+        self.record = RecordSeen::default();
+    }
+}
+
+/// The time zone kept for a program and the threads it starts: made by
+/// the window as it starts, given to its threads (`install`), followed by a
+/// thread of its own (`follow`). A handle: its clones share one zone.
+#[derive(Clone, Default)]
+pub struct Zone(Arc<Keeper>);
+
+#[derive(Default)]
+struct Keeper {
+    /// None before the first look.
+    shown: RwLock<Option<Shown>>,
+    /// Settings written here, counted: a look begun before one is not shown.
+    told: AtomicU64,
+    /// The way to the keeper's thread, once it follows.
+    asks: OnceLock<mpsc::Sender<Ask>>,
+}
+
+impl Zone {
+    /// A keeper that shows nothing yet: its threads read the zone
+    /// themselves until it follows and has looked once.
+    pub fn new() -> Zone {
+        Zone::default()
+    }
+
+    /// Followed from now on by a thread of its own ("zone"), which reads
+    /// the files that name the zone, once a minute and when asked, and ends
+    /// with the last handle. Once: a second call changes nothing.
+    pub fn follow(&self) {
+        let _ = self.follow_with(Disk::default(), LOOK_EVERY);
+    }
+
+    /// `follow`, by `look`, looking by itself every `every`; its thread, the first time.
+    fn follow_with(&self, look: impl Look, every: Duration) -> Option<std::thread::JoinHandle<()>> {
+        let (asks, asked) = mpsc::channel();
+        self.0.asks.set(asks).ok()?;
+        let keeper = Arc::downgrade(&self.0);
+        Some(crate::thread_names::spawn_named("zone", move || follow(&keeper, &asked, look, every)))
+    }
+
+    /// A look asked now (the window back in front: a phone may have landed
+    /// elsewhere meanwhile); what it finds is shown once read.
+    pub fn look(&self) {
+        self.ask(Ask::Look);
+    }
+
+    /// The setting `name` written here ("" to follow this device): shown at
+    /// once, the zone chosen by its name, else this device's as last found;
+    /// then everything read again on the keeper's thread.
+    fn written(&self, name: &str) {
+        // jiff's database may read a file: before the lock, never under it.
+        let chosen = chosen_of(Some(name));
+        {
+            let mut shown = self.0.shown.write().unwrap_or_else(PoisonError::into_inner);
+            self.0.told.fetch_add(1, Ordering::SeqCst);
+            if let Some(shown) = shown.as_mut() {
+                shown.zone = chosen.clone().unwrap_or_else(|| shown.device.clone());
+                shown.chosen = chosen.is_some();
+            }
+        }
+        self.ask(Ask::Forget);
+    }
+
+    fn ask(&self, ask: Ask) {
+        if let Some(asks) = self.0.asks.get() {
+            let _ = asks.send(ask);
+        }
+    }
+}
+
+/// The keeper's thread: a look, shown, then a wait for an ask or the next
+/// look; until the keeper is gone. It holds no lock while it reads.
+fn follow(keeper: &Weak<Keeper>, asked: &mpsc::Receiver<Ask>, mut look: impl Look, every: Duration) {
+    // Its own handle would keep the keeper, and so this thread, for good.
+    install(None);
+    let mut kept: Option<Kept> = None;
+    loop {
+        let Some(told) = keeper.upgrade().map(|k| k.told.load(Ordering::SeqCst)) else { return };
+        let (setting, changed) = look.setting(kept.as_ref());
+        let sources = look.sources();
+        let now = Timestamp::now().as_second();
+        let seen = Kept::again(kept.take(), sources, setting, changed, Instant::now(), now, &|| look.detect());
+        let shown = Shown { zone: seen.zone.clone(), device: seen.device.clone(), chosen: seen.chosen };
+        let wait = seen.next_look(now, every);
+        kept = Some(seen);
+        {
+            let Some(keeper) = keeper.upgrade() else { return };
+            let mut showing = keeper.shown.write().unwrap_or_else(PoisonError::into_inner);
+            // A setting written here while this look read: what it showed stays,
+            // and the look it asked comes next.
+            if keeper.told.load(Ordering::SeqCst) == told {
+                *showing = Some(shown);
+            }
+        }
+        let first = match asked.recv_timeout(wait) {
+            Ok(ask) => Some(ask),
+            Err(mpsc::RecvTimeoutError::Timeout) => None,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        };
+        // Asks come together into one look.
+        for ask in first.into_iter().chain(asked.try_iter()) {
+            if let Ask::Forget = ask {
+                kept = None;
+                look.forget();
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// This thread's keeper (`install`).
+    static HERE: RefCell<Option<Zone>> = const { RefCell::new(None) };
+    /// This thread's own look, without a keeper or before its first look.
+    static IN_LINE: RefCell<Option<Kept>> = const { RefCell::new(None) };
+    /// The zone's name `turned` last said on this thread.
+    static SAID: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// `zone` is this thread's keeper from now on (None: none), and the keeper
+/// of the threads it starts (`thread_names::spawn_named`).
+pub fn install(zone: Option<Zone>) {
+    let _ = HERE.try_with(|here| *here.borrow_mut() = zone);
+}
+
+/// This thread's keeper, when it has one.
+pub fn here() -> Option<Zone> {
+    HERE.try_with(|here| here.borrow().clone()).ok().flatten()
+}
+
+/// `f` of what this thread's keeper shows; none without a keeper, or before its first look.
+fn with_shown<T>(f: impl FnOnce(&Shown) -> T) -> Option<T> {
+    HERE.try_with(|here| here.borrow().as_ref().and_then(|zone| zone.0.shown.read().unwrap_or_else(PoisonError::into_inner).as_ref().map(f))).ok().flatten()
+}
+
+/// `f` of this thread's own look, made again when older than a second: a
+/// thread without a keeper reads what names the zone itself, on its own
+/// thread, holding nothing another thread waits on.
+fn in_line<T>(f: impl FnOnce(&Kept) -> T) -> T {
+    let kept = IN_LINE.try_with(RefCell::take).ok().flatten();
+    let now = Instant::now();
+    let kept = match kept {
+        Some(k) if now.duration_since(k.looked) < LOOK_AGAIN => k,
+        kept => {
+            let (setting, changed) = setting_read(kept.as_ref());
+            Kept::again(kept, Sources::read(), setting, changed, now, Timestamp::now().as_second(), &detected)
+        }
+    };
+    let result = f(&kept);
+    let _ = IN_LINE.try_with(|cell| *cell.borrow_mut() = Some(kept));
+    result
+}
+
 /// The zone Sioul shows and enters times in, and decides today by.
 pub fn current() -> TimeZone {
-    let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let now = Instant::now();
-    if let Some(k) = kept.as_ref().filter(|k| now.duration_since(k.looked) < LOOK_AGAIN) {
-        return k.zone.clone();
-    }
-    let (setting, changed) = setting_read(kept.as_ref());
-    Kept::resolve(&mut kept, Sources::read(), setting, changed, now, Timestamp::now().as_second(), &detected)
+    with_shown(|shown| shown.zone.clone()).unwrap_or_else(|| in_line(|kept| kept.zone.clone()))
 }
 
 /// The zone chosen by hand when one is; else `device`, the zone this device
 /// just said (Android's own word at its change, before anything here names it).
 pub fn chosen_or(device: TimeZone) -> TimeZone {
-    let zone = current();
-    let kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if kept.as_ref().is_some_and(|k| chosen_of(k.setting.as_deref()).is_some()) { zone } else { device }
+    let (zone, chosen) = with_shown(|shown| (shown.zone.clone(), shown.chosen)).unwrap_or_else(|| in_line(|kept| (kept.zone.clone(), kept.chosen)));
+    if chosen { zone } else { device }
 }
 
 /// Now, on the current zone's clock.
 pub fn now() -> Zoned {
+    #[cfg(any(test, feature = "test-hooks"))]
+    if let Some(at) = CLOCK_HERE.with(std::cell::Cell::get) {
+        return at.to_zoned(current());
+    }
     Timestamp::now().to_zoned(current())
 }
 
-/// The setting changed here (Settings ▸ Hours): read again at the next ask.
-pub fn forget() {
-    *KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    /// The clock of one test's thread (`clock_here`): what `now` says there.
+    static CLOCK_HERE: std::cell::Cell<Option<Timestamp>> = const { std::cell::Cell::new(None) };
 }
 
-/// Whether the zone shown changed since this was last asked (the window's
-/// minute, which then says every time again); never at the first ask.
+/// The clock of this test's thread alone: `now` says `at` there until it is
+/// given back (None). For a test that plays days through what reads `now`
+/// (MCP's tools: the scenarios of a life, `crates/sioul-cli/src/mcp/tests/life.rs`);
+/// code that takes its moment as an argument needs none. Never in Sioul's
+/// builds (`test-hooks`).
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn clock_here(at: Option<Timestamp>) {
+    CLOCK_HERE.with(|clock| clock.set(at));
+}
+
+/// This thread's own look forgotten: what names the zone is read again at
+/// its next ask (a test that wrote the configuration itself).
+pub fn forget() {
+    let _ = IN_LINE.try_with(RefCell::take);
+}
+
+/// The setting written here (Settings ▸ Hours, `settings::change`): `name`,
+/// or "" to follow this device. This thread's keeper shows it at once and
+/// reads the configuration again on its own thread; this thread's own look
+/// is read again at its next ask.
+pub fn written(name: &str) {
+    forget();
+    if let Some(zone) = here() {
+        zone.written(name);
+    }
+}
+
+/// Whether the zone shown changed since this thread last asked (the
+/// window's minute, which then says every time again); never at the first ask.
 pub fn turned() -> bool {
-    static SAID: Mutex<Option<String>> = Mutex::new(None);
     let name = name_of(&current(), Timestamp::now());
-    let mut said = SAID.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let changed = said.as_ref().is_some_and(|s| *s != name);
-    *said = Some(name);
-    changed
+    SAID.try_with(|said| {
+        let mut said = said.borrow_mut();
+        let changed = said.as_ref().is_some_and(|s| *s != name);
+        *said = Some(name);
+        changed
+    })
+    .unwrap_or(false)
 }
 
 /// A zone's name as Sioul says it: "Europe/Paris"; one without a name, by its
@@ -324,6 +629,20 @@ mod tests {
         assert_eq!(name(Kept::resolve(&mut kept, phone(now - 5 * 60), None, None, start, now + 2 * 60, &system)), "Europe/Paris", "the same record, gone stale: the system's");
     }
 
+    /// A test's clock (`clock_here`) is its thread's alone: `now` says it
+    /// there, another thread keeps the system's, and given back, the
+    /// system's again.
+    #[test]
+    fn a_test_s_clock_is_its_thread_s_alone() {
+        let given = at("2026-03-02T08:00:00Z");
+        clock_here(Some(given));
+        assert_eq!(now().timestamp(), given);
+        let elsewhere = std::thread::spawn(now).join().unwrap();
+        assert_ne!(elsewhere.timestamp(), given, "another thread keeps the system's clock");
+        clock_here(None);
+        assert!(now().timestamp() > given, "given back: the system's clock");
+    }
+
     /// A trip: the setting changed, the instants unchanged, the times said
     /// shifted; a name that does not read follows this device.
     #[test]
@@ -352,5 +671,226 @@ mod tests {
         assert_eq!(matching("utc", 1), ["UTC"]);
         assert_eq!(matching("PARIS", 5), ["Europe/Paris"]);
         assert!(matching("america/", 10).len() == 10 && matching("  ", 10).is_empty());
+    }
+
+    /// What a test's keeper reads: the setting and the sources it is told,
+    /// each read counted; a look held at a gate when one is set.
+    #[derive(Clone, Default)]
+    struct Told {
+        setting: Arc<std::sync::Mutex<Option<String>>>,
+        sources: Arc<std::sync::Mutex<Sources>>,
+        looks: Arc<std::sync::atomic::AtomicUsize>,
+        gate: Arc<std::sync::Mutex<Option<mpsc::Receiver<()>>>>,
+    }
+
+    impl Look for Told {
+        fn setting(&mut self, _: Option<&Kept>) -> (Option<String>, Option<SystemTime>) {
+            self.looks.fetch_add(1, Ordering::SeqCst);
+            // Read before the gate: a look held there ends with what it read then.
+            let setting = self.setting.lock().unwrap().clone();
+            let gate = self.gate.lock().unwrap().take();
+            if let Some(gate) = gate {
+                let _ = gate.recv();
+            }
+            (setting, None)
+        }
+
+        fn sources(&mut self) -> Sources {
+            self.sources.lock().unwrap().clone()
+        }
+
+        fn detect(&self) -> Option<TimeZone> {
+            None
+        }
+    }
+
+    impl Told {
+        fn looks(&self) -> usize {
+            self.looks.load(Ordering::SeqCst)
+        }
+
+        fn link(&self, name: &str) {
+            *self.sources.lock().unwrap() = Sources { localtime: Some(format!("/usr/share/zoneinfo/{name}")), ..Sources::default() };
+        }
+    }
+
+    /// A keeper followed by `told`, looking by itself every `every`, given
+    /// to this thread, its first look shown: its thread too, to be joined.
+    fn kept_by(told: &Told, every: Duration) -> (Zone, std::thread::JoinHandle<()>) {
+        let zone = Zone::new();
+        let thread = zone.follow_with(told.clone(), every).unwrap();
+        install(Some(zone.clone()));
+        until("the first look", || with_shown(|_| ()).is_some());
+        (zone, thread)
+    }
+
+    /// Waits for `holds`, however slow the machine: a test never fails for its speed.
+    fn until(what: &str, holds: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !holds() {
+            assert!(start.elapsed() < Duration::from_secs(60), "{what}: not within a minute");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn name() -> String {
+        current().iana_name().unwrap_or_default().to_string()
+    }
+
+    /// The keeper given back, its thread ended with the last handle.
+    fn ended(zone: Zone, thread: std::thread::JoinHandle<()>) {
+        install(None);
+        drop(zone);
+        thread.join().unwrap();
+    }
+
+    /// A thread given a keeper reads the zone it shows and nothing else:
+    /// `now`, `current`, `device` and `chosen_or` read no file (no look of
+    /// the keeper's, and this thread never looks itself), however often the
+    /// agenda asks.
+    #[test]
+    fn a_reader_reads_no_file() {
+        let told = Told::default();
+        told.link("Europe/Paris");
+        let (zone, thread) = kept_by(&told, Duration::from_secs(3600));
+        let looks = told.looks();
+        for _ in 0..10_000 {
+            assert_eq!(now().time_zone().iana_name(), Some("Europe/Paris"));
+            assert_eq!(device().iana_name(), Some("Europe/Paris"));
+            assert_eq!(chosen_or(TimeZone::UTC), TimeZone::UTC, "none chosen: the zone given");
+        }
+        assert_eq!(told.looks(), looks, "the keeper read nothing more");
+        assert!(IN_LINE.with(|kept| kept.borrow().is_none()), "this thread read nothing itself");
+        ended(zone, thread);
+    }
+
+    /// A thread started by one that has a keeper has it too
+    /// (`thread_names::spawn_named`), and reads nothing itself; a thread
+    /// with none reads the zone itself, as before the keeper.
+    #[test]
+    fn the_threads_started_share_the_keeper() {
+        let told = Told::default();
+        told.link("Asia/Tokyo");
+        let (zone, thread) = kept_by(&told, Duration::from_secs(3600));
+        let (said, read) = crate::thread_names::spawn_named("zone-test", || (name(), IN_LINE.with(|kept| kept.borrow().is_some()))).join().unwrap();
+        assert_eq!((said.as_str(), read), ("Asia/Tokyo", false));
+        assert!(here().is_some() && std::thread::spawn(|| here().is_none()).join().unwrap(), "a thread Sioul did not start has none");
+        ended(zone, thread);
+    }
+
+    /// A look that takes long holds no lock a reader waits on: another
+    /// thread reads the zone shown while the keeper's thread is held in
+    /// its reading.
+    #[test]
+    fn a_slow_look_never_holds_a_reader() {
+        let told = Told::default();
+        told.link("Europe/Paris");
+        let (zone, thread) = kept_by(&told, Duration::from_secs(3600));
+        let (open, gate) = mpsc::channel();
+        *told.gate.lock().unwrap() = Some(gate);
+        let looks = told.looks();
+        zone.look();
+        until("the look begun", || told.looks() > looks);
+        let reader = crate::thread_names::spawn_named("zone-test", name);
+        let (said_tx, said) = mpsc::channel();
+        std::thread::spawn(move || said_tx.send(reader.join().unwrap()));
+        assert_eq!(said.recv_timeout(Duration::from_secs(60)).as_deref(), Ok("Europe/Paris"), "read while the look is held");
+        open.send(()).unwrap();
+        ended(zone, thread);
+    }
+
+    /// The setting written here (Settings ▸ Hours) is shown at once, before
+    /// the keeper's thread reads the configuration again; a look begun
+    /// before it, with the older setting, never shows the older zone; back
+    /// to "Follow this device", this device's zone at once.
+    #[test]
+    fn a_setting_written_here_is_shown_at_once() {
+        let told = Told::default();
+        told.link("Europe/Paris");
+        let (zone, thread) = kept_by(&told, Duration::from_secs(3600));
+        // A look under way, held while it reads the older setting.
+        let (open, gate) = mpsc::channel();
+        *told.gate.lock().unwrap() = Some(gate);
+        let looks = told.looks();
+        zone.look();
+        until("the look begun", || told.looks() > looks);
+        *told.setting.lock().unwrap() = Some("America/New_York".into());
+        written("America/New_York");
+        assert_eq!(name(), "America/New_York", "at once");
+        assert_eq!(chosen_or(TimeZone::UTC).iana_name(), Some("America/New_York"), "chosen by hand");
+        assert_eq!(device().iana_name(), Some("Europe/Paris"), "this device's own stays");
+        open.send(()).unwrap();
+        // The held look ends (and decides what it shows) before the one the setting asked begins.
+        until("the setting's look", || told.looks() >= looks + 2);
+        assert_eq!(name(), "America/New_York", "the older setting, read by the held look, never shown");
+        *told.setting.lock().unwrap() = None;
+        written("");
+        assert_eq!(name(), "Europe/Paris", "following this device again, at once");
+        assert_eq!(chosen_or(TimeZone::UTC), TimeZone::UTC);
+        ended(zone, thread);
+    }
+
+    /// The keeper's thread looks by itself: a record Android wrote
+    /// (`zone.toml`) is seen without anything asked, and a change of the
+    /// system's zone asked for (the window back in front, `Zone::look`) at
+    /// once.
+    #[test]
+    fn the_keeper_follows_the_record_and_the_system() {
+        let told = Told::default();
+        told.link("Europe/Paris");
+        let (zone, thread) = kept_by(&told, Duration::from_millis(20));
+        let now = Timestamp::now().as_second();
+        *told.sources.lock().unwrap() = Sources { recorded: Some(Recorded { zone: "Pacific/Auckland".into(), said: now }), ..Sources::default() };
+        until("the record seen by itself", || name() == "Pacific/Auckland");
+        ended(zone, thread);
+        let told = Told::default();
+        told.link("Europe/Paris");
+        let (zone, thread) = kept_by(&told, Duration::from_secs(3600));
+        told.link("Asia/Tokyo");
+        zone.look();
+        until("the system's change seen when asked", || name() == "Asia/Tokyo");
+        ended(zone, thread);
+    }
+
+    /// `zone.toml` is read again only when its stamp changed: unchanged,
+    /// the record kept; written again, read again; gone, none.
+    #[test]
+    fn the_record_is_read_again_only_when_its_stamp_changed() {
+        let folder = std::env::temp_dir().join(format!("sioul-zone-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("zone.toml");
+        std::fs::write(&path, "zone = \"Asia/Tokyo\"\nsaid = 1\n").unwrap();
+        let reads = std::cell::Cell::new(0);
+        let read = |path: &Path| {
+            reads.set(reads.get() + 1);
+            Recorded::read_at(path)
+        };
+        let mut seen = RecordSeen::default();
+        let tokyo = Some(Recorded { zone: "Asia/Tokyo".into(), said: 1 });
+        assert_eq!(seen.at(&path, &read), tokyo);
+        assert_eq!(seen.at(&path, &read), tokyo);
+        assert_eq!(reads.get(), 1, "unchanged: read once");
+        std::fs::write(&path, "zone = \"Pacific/Auckland\"\nsaid = 22\n").unwrap();
+        assert_eq!(seen.at(&path, &read), Some(Recorded { zone: "Pacific/Auckland".into(), said: 22 }));
+        assert_eq!(reads.get(), 2, "written again: read again");
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(seen.at(&path, &read), None);
+        assert_eq!(reads.get(), 2, "gone: nothing to read");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The keeper's thread looks once a minute, and sooner when Android's
+    /// word goes stale (six minutes after it was said).
+    #[test]
+    fn the_next_look_comes_when_the_record_goes_stale() {
+        let now = at("2026-10-30T12:00:00Z").as_second();
+        let phone = |said: i64| Sources { recorded: Some(Recorded { zone: "Asia/Tokyo".into(), said }), ..Sources::default() };
+        let kept = |sources: Sources| Kept::again(None, sources, None, None, Instant::now(), now, &none);
+        let minute = Duration::from_secs(60);
+        assert_eq!(kept(phone(now - 330)).next_look(now, minute), Duration::from_secs(30), "stale in half a minute");
+        assert_eq!(kept(phone(now - 60)).next_look(now, minute), minute);
+        assert_eq!(kept(phone(now - 400)).next_look(now, minute), minute, "stale already");
+        assert_eq!(kept(Sources::default()).next_look(now, minute), minute);
     }
 }

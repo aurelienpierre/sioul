@@ -220,8 +220,8 @@ msgstr "Le temps que l’on voit"
 
 #. item
 #: docs/guide/for-adhd.md:67
-msgid "**The day** lays out today: your hours by what they are for, your appointments at their times, your meals, and the plan's steps placed in the hours meant for them, with a line where now is and some time **Kept free, in case steps take longer**. It is a layout to look at, never a schedule to keep. [The day](tasks.md#the-day)"
-msgstr "**La journée** pose aujourd’hui : vos heures selon ce à quoi elles servent, vos rendez-vous à leurs heures, vos repas, et les étapes du plan placées dans les heures qui leur sont réservées, avec une ligne là où est maintenant et un peu de temps **Gardé libre, si des étapes prennent plus longtemps**. C’est une mise en page à regarder, jamais un horaire à tenir. [La journée](tasks.md#the-day)"
+msgid "**The day** lays out today: your hours by what they are for, your appointments at their times, your meals, and the plan's steps placed in the hours meant for them, with a line where now is and some time kept free, in case steps take longer. It is a layout to look at, never a schedule to keep. [The day](tasks.md#the-day)"
+msgstr "**La journée** pose aujourd’hui : vos heures selon ce à quoi elles servent, vos rendez-vous à leurs heures, vos repas, et les étapes du plan placées dans les heures qui leur sont réservées, avec une ligne là où est maintenant et un peu de temps gardé libre, si des étapes prennent plus longtemps. C’est une mise en page à regarder, jamais un horaire à tenir. [La journée](tasks.md#the-day)"
 
 #. item
 #: docs/guide/for-adhd.md:68

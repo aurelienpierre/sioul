@@ -28,6 +28,9 @@ struct Step {
     since: Instant,
     /// When `late` last said it: said again only after its interval.
     said: Option<Instant>,
+    /// How far a step that goes through many things is (`Stage::progress`):
+    /// done, and of how many; said after its name ("… 120 of 10230").
+    progress: Option<(u64, u64)>,
 }
 
 /// A thread's steps, outermost first.
@@ -66,8 +69,22 @@ pub fn enter(step: &'static str) -> Stage {
     let serial = NEXT.fetch_add(1, Ordering::Relaxed);
     let mut all = doing();
     let entry = all.entry(thread).or_insert_with(|| Doing { thread: std::thread::current().name().unwrap_or("unnamed").to_string(), steps: Vec::new() });
-    entry.steps.push(Step { serial, name: step, since: Instant::now(), said: None });
+    entry.steps.push(Step { serial, name: step, since: Instant::now(), said: None, progress: None });
     Stage { thread, serial, _here: std::marker::PhantomData }
+}
+
+impl Stage {
+    /// How far this step is: `done` of `of` things (files written, records
+    /// read), said with its name by `late`, so that a step that lasts says
+    /// whether it moves on (the count grows from one line to the next) or
+    /// turns in place (the count stays). One lock of the registry, a few
+    /// nanoseconds: called once per thing, never per byte.
+    pub fn progress(&self, done: u64, of: u64) {
+        let mut all = doing();
+        if let Some(step) = all.get_mut(&self.thread).and_then(|entry| entry.steps.iter_mut().find(|s| s.serial == self.serial)) {
+            step.progress = Some((done, of));
+        }
+    }
 }
 
 impl Drop for Stage {
@@ -89,7 +106,15 @@ impl Drop for Stage {
 pub fn late(now: Instant, after: Duration, every: Duration) -> Vec<String> {
     let mut lines = Vec::new();
     for entry in doing().values_mut() {
-        let path = entry.steps.iter().map(|s| s.name).collect::<Vec<_>>().join(" > ");
+        let path = entry
+            .steps
+            .iter()
+            .map(|s| match s.progress {
+                Some((done, of)) => format!("{} {done} of {of}", s.name),
+                None => s.name.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join(" > ");
         let Some(step) = entry.steps.last_mut() else { continue };
         let lasted = now.saturating_duration_since(step.since);
         if lasted < after || step.said.is_some_and(|said| now.saturating_duration_since(said) < every) {
@@ -136,6 +161,37 @@ mod tests {
                 assert!(said[0].starts_with("stages-lasting: waking for "), "{said:?}");
                 drop(outer);
                 assert!(mine(late(later + Duration::from_secs(3600), Duration::ZERO, Duration::ZERO), name).is_empty(), "nothing left");
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    /// A step that goes through many things says how far it is, with its
+    /// name, so that two lines tell a step that moves on from one turning in
+    /// place (the phone's exchange of 15 December 2026).
+    #[test]
+    fn a_step_says_how_far_it_is() {
+        let name = "stages-progress";
+        std::thread::Builder::new()
+            .name(name.into())
+            .spawn(move || {
+                let outer = enter("exchange");
+                let inner = enter("their changes written");
+                let start = Instant::now();
+                inner.progress(120, 10230);
+                let said = mine(late(start + Duration::from_secs(5), Duration::ZERO, Duration::ZERO), name);
+                assert_eq!(said.len(), 1, "{said:?}");
+                assert!(said[0].starts_with("stages-progress: exchange > their changes written 120 of 10230 for "), "{said:?}");
+                inner.progress(121, 10230);
+                let said = mine(late(start + Duration::from_secs(10), Duration::ZERO, Duration::ZERO), name);
+                assert!(said[0].contains("121 of 10230"), "{said:?}");
+                // The outer step's own count, said where it is.
+                outer.progress(1, 2);
+                let said = mine(late(start + Duration::from_secs(15), Duration::ZERO, Duration::ZERO), name);
+                assert!(said[0].starts_with("stages-progress: exchange 1 of 2 > their changes written 121 of 10230 for "), "{said:?}");
+                drop(inner);
+                drop(outer);
             })
             .unwrap()
             .join()

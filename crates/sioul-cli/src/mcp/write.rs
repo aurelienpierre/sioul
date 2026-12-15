@@ -322,6 +322,13 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
     ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
+    // The switches of Sioul's own rules that follow a task or an appointment (phase 12, docs/rules.md):
+    // each acts on the person's own tasks and appointments, never on a meeting with others, with Undo.
+    ("presets.bigger-task-closes.on", Takes::Bool, "Whether a bigger task without an estimate of its own is done by itself once its last step is done (one of Sioul's rules, on the Rules page)."),
+    ("presets.preparation-set-aside.on", Takes::Bool, "Whether the steps that prepared an appointment are set aside by themselves once it is over, its task closed (one of Sioul's rules, on the Rules page)."),
+    ("presets.paired-task-follows.on", Takes::Bool, "Whether the tasks paired with an appointment and its journeys follow it by themselves when it moves (one of Sioul's rules, on the Rules page)."),
+    ("presets.time-blocks-end-done.on", Takes::Bool, "Whether a task done frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
+    ("presets.time-blocks-end-aside.on", Takes::Bool, "Whether a task set aside frees its time blocks by itself: those to come taken out, the one under way ended (one of Sioul's rules, on the Rules page)."),
     ("weather.air_quality", Takes::Bool, "Whether the weather shows the air quality; on, the air's forecast is asked of Open-Meteo, which already has the weather's place for the weather."),
 ];
 
@@ -581,7 +588,7 @@ pub(super) fn set_and_say(path: &Path, key: &str, literal: &str, line: String) -
 /// catalogue declares: one renamed in the catalogue stops being offered.
 fn editable_config_keys() -> Result<Vec<String>, String> {
     let declared = declared_config_paths()?;
-    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.iter().any(|d| d == key)).map(str::to_owned).collect())
+    Ok(AGENT_EDITABLE.iter().map(|(key, _, _)| *key).filter(|key| declared.iter().any(|d| path_declares(d, key))).map(str::to_owned).collect())
 }
 
 /// The paths Sioul's configuration catalogue declares (`account[].forged_move`
@@ -592,6 +599,13 @@ fn declared_config_paths() -> Result<Vec<String>, String> {
     let fields = catalogue.get("fields").and_then(serde_json::Value::as_array)
         .ok_or_else(|| "Sioul's configuration key catalogue has no fields list.".to_string())?;
     Ok(fields.iter().filter_map(|field| field.get("path").and_then(serde_json::Value::as_str)).map(str::to_owned).collect())
+}
+
+/// Whether a catalogue's path declares `key`: the same, a map's own key
+/// (`<key>`, as `presets.<key>.on`) standing for any one part.
+pub(super) fn path_declares(path: &str, key: &str) -> bool {
+    let (path, key): (Vec<&str>, Vec<&str>) = (path.split('.').collect(), key.split('.').collect());
+    path.len() == key.len() && path.iter().zip(&key).all(|(p, k)| p == k || *p == "<key>")
 }
 
 /// The longest address taken: a link, not a document.
@@ -934,10 +948,20 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md,
     // "Composed tasks"): only for a step done for good (a repeating one's turn comes back open),
     // and as far as agents may change them, worked out before anything is written.
-    let (closing, too) = if sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {
+    let for_good = sioul_core::composed::done_for_good(&text);
+    let module = for_good && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, done_at.as_ref().unwrap_or(&now).timestamp().as_second());
+    let (closing, too) = if module {
         super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?
     } else {
         (sioul_core::composed::Change::default(), None)
+    };
+    // From phase 12 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
+    // pass, said there with Undo: nothing of it runs inside an agent's call (review of bindings-1, M6). The agent
+    // is told of a bigger task it may see.
+    let soon = if for_good && !module && sioul_core::composed::closes_bigger(&s.config) {
+        super::items::closing_allowed(&desk.consent, &desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).ok().and_then(|(_, title)| title)
+    } else {
+        None
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
@@ -945,9 +969,10 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
     let after = Desk::read(s);
-    let effect = match too.filter(|_| !closing.is_empty()) {
-        Some(whole) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
-        None => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
+    let effect = match (too.filter(|_| !closing.is_empty()), soon) {
+        (Some(whole), _) => s.say("composed-done-too", &[("whole", one_line(&whole))]),
+        (None, Some(whole)) => s.say("composed-closes-soon", &[("whole", one_line(&whole))]),
+        (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
     let comes_back = !task.repeat.is_empty();
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");

@@ -8,7 +8,7 @@
 //! one value by id in `state/quiet.toml` (`for_you::stamp`), for that date
 //! alone: nothing is carried to the next day, nothing is owed (KT22). A
 //! change is never a key taken away (the sharing merges that file key by
-//! key): put back writes "<date> usual", which reads as no change.
+//! key): put back writes `"<date> usual"`, which reads as no change.
 
 use crate::backend::{QtThread, Shared, say, tr};
 use jiff::Zoned;
@@ -19,7 +19,7 @@ use sioul_core::quiet::Overrides;
 use std::path::Path;
 use std::sync::Arc;
 
-/// What the band's menu asks (JSON): its key ("for-you:<id>"), its day, and
+/// What the band's menu asks (JSON): its key (`for-you:<id>`), its day, and
 /// "move" (with `from` and `to`), "off" or "back".
 #[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct Asked {

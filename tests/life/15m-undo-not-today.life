@@ -1,0 +1,29 @@
+# Undo after « Not today » on the washing puts everything back in one go:
+# the washing and the laundry are as before. The runner's undo puts back
+# every task file and today's choices as they were before the last act.
+scenario: Undo after not today on the washing puts both turns back in one go
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 09:00 not today wash
+    wash: not offered
+09:01 undo
+    wash: offered
+    wash: due 2026-03-02
+    hang: due 2026-03-02
+    hang: waiting for wash

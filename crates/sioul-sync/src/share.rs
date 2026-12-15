@@ -2749,10 +2749,17 @@ fn flatten(path: Vec<String>, value: &toml::Value, rules: &Rules, out: &mut Vec<
 /// entry holds once written (by hash, `journal`): either failing, nothing is
 /// written.
 fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], released: bool, keep: impl FnOnce() -> Result<(), String>, landed: impl FnOnce(&BTreeMap<String, String>) -> Result<(), String>) -> Result<BTreeMap<String, String>, String> {
+    // Each step said in the log once it lasts (`sioul_core::stages`): which
+    // of them turned for minutes on a phone on 15 December 2026 was not known.
+    let waiting = sioul_core::stages::enter("share: waiting for the file's lock");
     sioul_core::filelock::with_lock(path, || {
+        drop(waiting);
+        let mut _step = sioul_core::stages::enter("share: entries placed in the file");
         let new = rewritten(store, path, changes)?;
+        _step = sioul_core::stages::enter("share: the file's entries read back");
         // What the file holds once written, entry by entry, by hash: what the next look compares with.
         let written: BTreeMap<String, String> = new.as_deref().and_then(|bytes| entries_of(store, bytes)).unwrap_or_default().into_iter().map(|(entry, value)| (entry, hash(&value))).collect();
+        _step = sioul_core::stages::enter("share: the file as it was read");
         let old = crate::files::read(path).ok();
         if old == new {
             return Ok(written);
@@ -2780,9 +2787,12 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
             return Ok(written);
         }
         if old.is_some() {
+            _step = sioul_core::stages::enter("share: the file kept among its versions");
             keep()?;
         }
+        _step = sioul_core::stages::enter("share: the file noted in the journal");
         landed(&written)?;
+        _step = sioul_core::stages::enter("share: the file written");
         match new {
             // The doses' records as the window writes them (`write_witnessed`):
             // their bytes on the disk before they take the name, and their
@@ -2817,22 +2827,7 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
         Shape::Files => Err(format!("{}: sealed apart", path.display())),
         Shape::Lines => {
             let text = text_to_write(path)?;
-            let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-            for (entry, value) in changes {
-                let at = lines.iter().position(|l| l.trim() == *entry);
-                match (value, at) {
-                    (Some(_), None) => lines.push(entry.to_string()),
-                    (None, Some(at)) => {
-                        lines.remove(at);
-                    }
-                    _ => {}
-                }
-            }
-            let mut text = lines.join("\n");
-            if !text.is_empty() {
-                text.push('\n');
-            }
-            Ok(Some(text.into_bytes()))
+            Ok(Some(lines_written(&text, changes).into_bytes()))
         }
         Shape::Toml(rules) => {
             let text = text_to_write(path)?;
@@ -2842,6 +2837,51 @@ fn rewritten(store: &Store, path: &Path, changes: &[(&str, Option<&str>)]) -> Re
             Ok(Some(toml_write(&text, rules, changes, renamed)?.into_bytes()))
         }
     }
+}
+
+/// A log of lines (`Shape::Lines`) once entries are written into it: a line
+/// taken out goes (its first copy, as it was found trimmed), a line added
+/// that is not there yet goes at the end, in the order of `changes`. Linear
+/// in the lines and the changes: until 15 December 2026 each change looked
+/// through every line and each removal moved every line after it, so
+/// thousands of lines of one log received at once (a phone back after hours
+/// away) cost millions of comparisons under the file's lock: the likeliest
+/// loop of a phone's exchange that ran for minutes at full use of a core
+/// that day (share-spin).
+fn lines_written(text: &str, changes: &[(&str, Option<&str>)]) -> String {
+    use std::collections::{HashMap, HashSet};
+    let lines: Vec<&str> = text.lines().collect();
+    // Each change names its entry once (`changes` comes from a map by key).
+    let mut taking_out: HashMap<&str, bool> = HashMap::new();
+    for (entry, value) in changes {
+        if value.is_none() {
+            taking_out.entry(*entry).or_insert(false);
+        }
+    }
+    let mut kept: Vec<&str> = Vec::with_capacity(lines.len() + changes.len());
+    let mut present: HashSet<&str> = HashSet::with_capacity(lines.len() + changes.len());
+    for line in lines {
+        let trimmed = line.trim();
+        // The first copy of a line taken out goes; any other stays.
+        if let Some(gone) = taking_out.get_mut(trimmed)
+            && !*gone
+        {
+            *gone = true;
+            continue;
+        }
+        present.insert(trimmed);
+        kept.push(line);
+    }
+    for (entry, value) in changes {
+        if value.is_some() && present.insert(*entry) {
+            kept.push(*entry);
+        }
+    }
+    let mut text = kept.join("\n");
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text
 }
 
 /// A file written whole beside its place under a hidden name, yours alone
@@ -3175,6 +3215,20 @@ fn placed(mut table: toml_edit::Table, at: Option<isize>) -> toml_edit::Table {
     table
 }
 
+/// Where each name stands first among a list's elements as read
+/// (`names_read`): one look per change, where until 15 December 2026 each
+/// change looked through the whole list (thousands of changes received at
+/// once into a list of thousands: millions of comparisons, the file's lock held).
+fn first_places(named: &[Option<String>]) -> std::collections::HashMap<&str, usize> {
+    let mut place = std::collections::HashMap::with_capacity(named.len());
+    for (at, name) in named.iter().enumerate() {
+        if let Some(name) = name {
+            place.entry(name.as_str()).or_insert(at);
+        }
+    }
+    place
+}
+
 /// The elements named so of a keyed list in `table` (`changes`: each name
 /// and its value, none to take it out), all named as the list holds them
 /// before any of them changes: replaced (their local fields kept), added, or
@@ -3219,9 +3273,10 @@ fn write_elements(table: &mut toml_edit::Table, keyed: &Keyed, list: &str, chang
     match table.get_mut(name) {
         Some(toml_edit::Item::ArrayOfTables(elements)) => {
             let named = names_read(&elements.iter().map(|t| normal(format!("[v]\n{t}"))).collect::<Vec<_>>(), keyed);
+            let place = first_places(&named);
             let mut added: Vec<toml_edit::Table> = Vec::new();
             for (id, new) in news {
-                let at = named.iter().position(|n| n.as_deref() == Some(id));
+                let at = place.get(id).copied();
                 match (new, at) {
                     (Some(toml_edit::Item::Table(mut element)), Some(at)) => {
                         if let Some(old) = elements.get(at) {
@@ -3253,16 +3308,19 @@ fn write_elements(table: &mut toml_edit::Table, keyed: &Keyed, list: &str, chang
             for element in added {
                 elements.push(placed(element, None));
             }
-            gone.sort_unstable();
-            for at in gone.into_iter().rev() {
-                elements.remove(at);
-            }
+            let gone: BTreeSet<usize> = gone.into_iter().collect();
+            let mut at = 0;
+            elements.retain(|_| {
+                at += 1;
+                !gone.contains(&(at - 1))
+            });
         }
         Some(toml_edit::Item::Value(toml_edit::Value::Array(elements))) => {
             let named = names_read(&elements.iter().map(|v| normal(format!("v = {v}"))).collect::<Vec<_>>(), keyed);
+            let place = first_places(&named);
             let mut added: Vec<toml_edit::Value> = Vec::new();
             for (id, new) in news {
-                let at = named.iter().position(|n| n.as_deref() == Some(id));
+                let at = place.get(id).copied();
                 match (new, at) {
                     (Some(toml_edit::Item::Value(element)), Some(at)) => {
                         elements.replace(at, element);
@@ -3275,10 +3333,12 @@ fn write_elements(table: &mut toml_edit::Table, keyed: &Keyed, list: &str, chang
             for element in added {
                 elements.push(element);
             }
-            gone.sort_unstable();
-            for at in gone.into_iter().rev() {
-                elements.remove(at);
-            }
+            let gone: BTreeSet<usize> = gone.into_iter().collect();
+            let mut at = 0;
+            elements.retain(|_| {
+                at += 1;
+                !gone.contains(&(at - 1))
+            });
             elements.fmt();
         }
         _ => return Err(format!("{name}: not a list")),
@@ -6734,7 +6794,8 @@ pub struct Outcome {
     /// not be written lately, tried again later), "no-blob" (their sealed file
     /// neither in the folder nor fetched beside it yet: waited for, `blobs::Wanted`),
     /// "later" (changed here since it was looked at: the next exchange sends that first),
-    /// "copies" (a take-out past what an exchange copies into the history, `TAKE_OUT_COPIES`).
+    /// "copies" (a take-out past what an exchange copies into the history, `TAKE_OUT_COPIES`),
+    /// "time" (any file, counted by file: past the time an exchange writes the others' changes in, `THEIRS_TIME`).
     pub waits: BTreeMap<String, usize>,
     /// Changes found here and sent.
     pub sent: usize,
@@ -7978,6 +8039,8 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // Sealed files the others' changes name: not here yet (their content's hash and size), or here.
     let mut wanted: BTreeMap<String, (String, u64)> = BTreeMap::new();
     let mut there: BTreeSet<String> = BTreeSet::new();
+    // The sealed files asked of the server so far (`blobs::Wanted`), read once when a content missing a day is said (`missing_said`).
+    let mut asked: Option<crate::blobs::Wanted> = None;
     // The others' changes to notes and papers this exchange may write, noted
     // in the journal on the disk before the first is written, all at once
     // (one write to the disk however many: a device joining receives
@@ -7999,7 +8062,22 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             false
         }
     };
-    for file in order {
+    // The time this exchange writes the others' changes in (`THEIRS_TIME`):
+    // past it, once one file at least was written, the files left wait for
+    // the next exchange among the changes waiting (`Memory::pending`, which
+    // keeps the exchanges coming until they are written), so that the
+    // exchange's lock, and each file's, is never held for minutes while the
+    // window, an alarm or another process waits (a phone's exchange held
+    // them for minutes on 15 December 2026). Never the doses' records nor
+    // the health file, small and awaited; never a file holding a session
+    // this exchange sends again under its id (`again`, written now or never).
+    let writing_since = std::time::Instant::now();
+    let writing_for = theirs_time();
+    let sent_again: BTreeSet<&str> = again.iter().map(|(name, _)| file_of(name)).collect();
+    let mut wrote_one = false;
+    let all_files = order.len() as u64;
+    for (done, file) in order.into_iter().enumerate() {
+        _stage.progress(done as u64, all_files);
         let changes = &by_file[file];
         let Some((store, path)) = locate(stores, file) else {
             if file.starts_with(FILES) {
@@ -8007,6 +8085,13 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             }
             continue;
         };
+        let out_of_time = wrote_one && writing_since.elapsed() >= writing_for && !of_the_doses(store) && !of_medicines(store) && !sent_again.contains(file.as_str());
+        // A note or paper left for the next exchange is still asked for below
+        // (its sealed file fetched meanwhile where Sioul keeps the folder itself).
+        if out_of_time && !matches!(store.shape, Shape::Files) {
+            *outcome.waits.entry("time".into()).or_default() += 1;
+            continue;
+        }
         if matches!(store.shape, Shape::Files) {
             // Not read this time, too big here, in a folder that cannot be read
             // or emptied of a sudden, or a hurried exchange waits: left waiting.
@@ -8014,7 +8099,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             // A device that learns keeps the table it trained: another
             // device's record of it is noted, for the sweeps, never written
             // over it (`Tables::learner`).
-            if tables.learner && table_key(key) {
+            if !out_of_time && tables.learner && table_key(key) {
                 settled.insert(key.clone());
                 memory.sealed.missing.remove(key);
                 memory.sealed.failing.remove(key);
@@ -8031,14 +8116,16 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             // folder as unknown and waited, and one pressed on two devices came
             // back at every exchange, the whole folder hashed each time.
             let never = never_travels(store, file) || (value.is_none() && memory.never_takes.contains(key));
-            if never && value.is_none() && reads(store) && !hurried() {
+            if !out_of_time && never && value.is_none() && reads(store) && !hurried() {
                 settled.insert(key.clone());
                 memory.sealed.missing.remove(key);
                 memory.sealed.failing.remove(key);
                 left_where_it_is.push(file.clone());
                 continue;
             }
-            let why = if !reads(store) {
+            let why = if out_of_time {
+                "time"
+            } else if !reads(store) {
                 "not-read"
             } else if hurried() {
                 "hurried"
@@ -8057,7 +8144,13 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 // window writes them as soon as it opens, offline too (review of
                 // 18 October 2026, L-2). Never for a folder that never travels:
                 // its content would never be written (the third review, C3).
+                // Those left for the next exchange by the time it writes in
+                // (`THEIRS_TIME`) too: until 15 December 2026 their contents
+                // were asked for only once an exchange reached them. Never a
+                // table this device trains itself (`Tables::learner`): it
+                // never writes another's.
                 if !never
+                    && !(tables.learner && table_key(key))
                     && keeps_itself(sharing)
                     && let Some(reference) = value.as_deref().and_then(|v| serde_json::from_str::<Reference>(v).ok())
                 {
@@ -8103,7 +8196,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 let wait = [MINUTE, 10 * MINUTE, HOUR, 6 * HOUR][(tried as usize).min(3)];
                 failing.insert(key.clone(), (blob.clone(), now_ms + wait, tried + 1));
             };
+            let writing = sioul_core::stages::enter("share: a note or paper written");
             let came = receive(&receiving, store, file, &path, value.as_deref(), found.hashes.get(key).map(String::as_str), &seen, memory.entries.get(key), found.files.get(file), &mut memory.sealed.damaged);
+            drop(writing);
+            wrote_one |= matches!(came, Ok(Received::AlreadySo | Received::Written { .. }));
             // Its sealed file neither in the folder nor fetched beside it: waited for (`note_wanted`); else no longer.
             match (&came, &reference) {
                 (Err(crate::blobs::Fault::Missing), Some(reference)) => {
@@ -8145,8 +8241,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
                 // folder's server (`remote::fetch_wanted`), and is written then; said after a day.
                 Err(crate::blobs::Fault::Missing) => {
                     *outcome.waits.entry("no-blob".into()).or_default() += 1;
-                    if now_ms - *memory.sealed.missing.entry(key.clone()).or_insert(now_ms) > DAY {
-                        outcome.problems.push(format!("share-missing:{file}"));
+                    if now_ms - *memory.sealed.missing.entry(key.clone()).or_insert(now_ms) > DAY
+                        && let Some(said) = missing_said(sharing, &mut asked, &blob, file)
+                    {
+                        outcome.problems.push(said);
                     }
                 }
                 Err(crate::blobs::Fault::Broken) => outcome.problems.push(format!("share-damaged:{file}")),
@@ -8276,6 +8374,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
         let wrote = write_entries(store, &path, &entries, memory.medicines_released.contains(file), keep, landed);
         if wrote.is_ok() {
             journal.done(&noted);
+            wrote_one = true;
         }
         match wrote {
             Ok(hashes) => {
@@ -8290,11 +8389,13 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             Err(e) => outcome.problems.push(e),
         }
     }
+    drop(sent_again);
     // Your word to take the medicines out, once nothing of them is held: forgotten.
     memory.medicines_held_there.retain(|_, held| !held.is_empty());
     if !medicines_held && memory.medicines_held_there.is_empty() {
         memory.medicines_released.clear();
     }
+    _stage = sioul_core::stages::enter("share: what waits kept");
     for (key, (value, clock, computer)) in winners {
         if written_keys.contains(&key) || settled.contains(&key) {
             // Another device's take-out written now from among the changes
@@ -8360,7 +8461,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
 
     // Joining, the whole sharing, a store or a file rebuilt: what only this computer holds goes out.
     if !memory.joined || !rebuilt_here.is_empty() {
-        for (key, h) in &found.hashes {
+        _stage = sioul_core::stages::enter("share: what only this device holds sent");
+        let all_found = found.hashes.len() as u64;
+        for (done, (key, h)) in found.hashes.iter().enumerate() {
+            _stage.progress(done as u64, all_found);
             if memory.entries.contains_key(key) || memory.pending.contains_key(key) || (memory.joined && !joins(key)) || (key.starts_with(FILES) && hurried()) || holds(key) {
                 continue;
             }
@@ -8381,6 +8485,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // Older copies put back by hand: the version last seen here comes back,
     // the copy kept beside, said; one that cannot come back now (not here
     // yet) is held, its copy not sent.
+    _stage = sioul_core::stages::enter("share: older copies put back");
     for key in older.into_iter().filter(|key| !written_keys.contains(key) && !(tables.learner && table_key(key))) {
         let file = file_of(&key).to_string();
         let (Some((store, path)), Some(known), Some(before)) = (locate(stores, &file), memory.entries.get(&key), memory.files.get(&file).cloned()) else { continue };
@@ -8729,6 +8834,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     // longer count (`departed_rounds`); then the rounds past their time go.
     memory.counting = Some(counts.iter().filter(|(id, counted)| matches!(counted, Counted::Yes(..)) && reading.contains(id)).map(|(id, _)| id.clone()).collect());
     memory.uncounted = counts.iter().filter(|(id, counted)| !matches!(counted, Counted::Stray) && !(matches!(counted, Counted::Yes(..)) && reading.contains(id))).map(|(id, _)| id.clone()).collect();
+    _stage = sioul_core::stages::enter("share: where it stands written: departed devices' rounds");
     memory.departed = departed_rounds(sharing, &memory, &counts, &reading);
     // Devices whose files you removed (`remove_device_files`): none of their
     // rounds is kept, nor a file of theirs a sync app brought back; one that
@@ -8753,14 +8859,17 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             let _ = crate::files::remove_file(path);
         }
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: old rounds taken out");
     remove_old_rounds(sharing, &memory, &reading);
     // At the same pace, the sync apps' copies of this device's own files whose
     // content it says elsewhere (`take_out_own_copies`).
     if looked_after {
+        _stage = sioul_core::stages::enter("share: where it stands written: own copies taken out");
         take_out_own_copies(sharing.folder, sharing.computer, memory.round, memory.full_round);
     }
     // On a phone, once: the old spam tables its sync app kept (`sweep_old_tables`).
     if joined_before && looked_after && memory.old_tables < OLD_TABLES_SWEPT && crate::devices::own(&sharing.memory.with_file_name("device.toml")).kind == crate::devices::PHONE {
+        _stage = sioul_core::stages::enter("share: where it stands written: old tables swept");
         let swept = sweep_old_tables(sharing, &memory);
         if swept > 0 {
             eprintln!("sioul: {swept} old spam filter tables a sync app had kept taken out of this phone's sharing folder, once");
@@ -8769,8 +8878,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     }
     // Still on format 1: what each whole list holds now, and what one took out (`Floor::removed` at the switch).
     if memory.format < 2 {
+        _stage = sioul_core::stages::enter("share: where it stands written: whole lists noted");
         note_whole_lists(originals, &mut memory);
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: what is settled");
     // Everything settled, nothing said: the next exchanges have nothing to do
     // while nothing they read changes, until the hour's tidying or this
     // device's notes are due again (`quiet`). Changes of others' that wait
@@ -8823,8 +8934,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if ENDS_BEFORE_SAVE.with(std::cell::Cell::get) {
         return Err("ended before its memory was saved".into());
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: memory saved");
     memory.save(sharing.memory)?;
     // Saved: what the memory holds now leaves the journal.
+    _stage = sioul_core::stages::enter("share: where it stands written: journal settled");
     journal.settle(&memory);
     if let Some((standing, _)) = standing.filter(|(standing, taken)| settled && (standing.newest / 1_000_000) as i64 + settling_ms() < *taken) {
         // Contents taken out that wait for a device to read so: its notes watched,
@@ -8844,13 +8957,16 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             all.insert(sharing.memory.to_path_buf(), quiet);
         }
     }
+    _stage = sioul_core::stages::enter("share: where it stands written: memory kept");
     memory.keep(sharing.memory);
+    _stage = sioul_core::stages::enter("share: where it stands written: late items kept");
     // Tasks and events that reached a list of this device's own removed
     // meanwhile (a device that was away wrote them): kept in its copy here,
     // never left in a folder no page shows (`vdir::keep_late_items`).
     keep_late_items(stores);
     drop(_running);
     if tidy {
+        _stage = sioul_core::stages::enter("share: history pruned");
         crate::history::prune(&history, now_ms, crate::history::cap(&history), &|_, file| locate(stores, file).is_some_and(|(_, path)| path.present()));
     }
     Ok(outcome)
@@ -9209,6 +9325,24 @@ fn note_wanted(sharing: &Sharing, memory: &Memory, missing: &BTreeMap<String, (S
     });
 }
 
+/// A note's or paper's content missing a day after its change came, said
+/// (`share-missing:<file>`), or not. Beside a sync app, it has not brought
+/// it: said so. Sioul keeping the folder itself (no sync app), said only
+/// once it was asked of the server and did not come whole
+/// (`share-missing-server:<file>`: the device that changed it has not sent
+/// it, or it came damaged); one not asked yet is on its way, the fetch
+/// taking the longest waited for first (`remote::fetch_wanted_into_copy`),
+/// and nothing is said while it catches up. Until 15 December 2026 the
+/// connector's mode said the sync app's words, on a phone with none, for
+/// files a backlog had not reached yet. `asked`: the wants, read once.
+fn missing_said(sharing: &Sharing, asked: &mut Option<crate::blobs::Wanted>, blob: &str, file: &str) -> Option<String> {
+    if !keeps_itself(sharing) {
+        return Some(format!("share-missing:{file}"));
+    }
+    let asked = asked.get_or_insert_with(|| crate::blobs::Wanted::load(sharing.memory));
+    asked.blobs.get(blob).is_some_and(|want| want.tries > 0).then(|| format!("share-missing-server:{file}"))
+}
+
 /// What came of another device's change to a file sealed apart.
 enum Received {
     /// The file here holds it already.
@@ -9253,6 +9387,27 @@ fn take_out_copies() -> u64 {
     return TAKE_OUT_BUDGET.with(std::cell::Cell::get);
     #[cfg(not(test))]
     TAKE_OUT_COPIES
+}
+
+/// How long an exchange writes the others' changes into the files at most,
+/// once one is written: the files left wait for the next exchange, a minute
+/// or less apart (share-spin, 15 December 2026: a phone back after hours
+/// away held the exchange's lock for minutes, the window and the other
+/// process waiting). Ten seconds: past what writing a joining device's lists
+/// takes on a phone, short of what a person opening the window notices.
+pub(crate) const THEIRS_TIME: std::time::Duration = std::time::Duration::from_secs(10);
+
+#[cfg(test)]
+thread_local! {
+    /// How long an exchange writes the others' changes, in this test's thread (`THEIRS_TIME` unless a test says).
+    pub(crate) static THEIRS_BUDGET: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(THEIRS_TIME) };
+}
+
+fn theirs_time() -> std::time::Duration {
+    #[cfg(test)]
+    return THEIRS_BUDGET.with(std::cell::Cell::get);
+    #[cfg(not(test))]
+    THEIRS_TIME
 }
 
 #[cfg(test)]
@@ -15627,3 +15782,7 @@ mod probe {
         println!("unknown: {:?}", found.unknown);
     }
 }
+
+#[cfg(test)]
+#[path = "share_spin_tests.rs"]
+mod spin_tests;

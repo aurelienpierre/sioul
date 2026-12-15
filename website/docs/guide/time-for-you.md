@@ -25,7 +25,7 @@ Set it wide: the time is kept, and when you begin is yours. Sioul never proposes
 - **The plan lays nothing in it**, as in a meal: the work is planned around it, and on a heavy day it is never shortened to make room. The plan's own evening slot of time for you stands back on a day that holds one of half an hour or more after your hours.
 - **Work and admin wait**: Tasks ▸ Now shows what it shows in leisure, titled Time for you, and your words, when they open something, are a link to it. No button starts anything, and no session or timer starts by itself.
 - **What reaches you** is what reaches you in **Time for you**, the column of [What reaches you](notifications.md) you already set: the same cells, the same exceptions.
-- **The day** shows it as a soft band at its place, titled Time for you, your words under it, with no box, no timer and no hours written on it. Show's switch for meals and the night shows or hides it with them.
+- **The day** keeps its place as a band with no words written on it, so that it never adds noise under your cards: no box, no timer and no hours either. Rest the pointer on it to read "Time for you" and your words; a screen reader says them. Its menu stays ([below](#one-day-differs)). Show's switch for meals and the night shows or hides it with them.
 
 ## Against overwork {#against-overwork}
 
