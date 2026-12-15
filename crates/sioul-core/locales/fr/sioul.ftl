@@ -2436,6 +2436,8 @@ composed-folded = « { $title } » est maintenant dans la liste de « { $w
 composed-item-step = « { $title } » est maintenant une étape.
 composed-item-task = « { $title } » est maintenant une tâche.
 composed-done-too = Fait. « { $whole } » est fait aussi.
+# Une étape faite par la ligne de commande ou un agent : la règle de Sioul ferme sa tâche plus grande au prochain passage de la fenêtre ou du téléphone.
+composed-closes-soon = Fait. « { $whole } » sera fait aussi dans un instant, par une des règles de Sioul.
 task-step-of-field = Une étape de… (le titre d’une tâche)
 task-step-of = Une étape de « { $title } »
 task-make-step-of = En faire une étape de…
@@ -12020,6 +12022,8 @@ rules-action-task-set-date = fixer sa date
 rules-action-task-tag = lui donner une étiquette
 rules-action-task-move-to-list = la déplacer dans une liste
 rules-action-task-add-step = ajouter une étape
+rules-action-event-end = finir ses créneaux
+rules-action-task-set-aside-preparation = mettre de côté ce qui le préparait
 rules-action-task-set-aside = la mettre de côté
 rules-action-task-estimate = lui donner une première estimation
 rules-action-task-call-back = créer une tâche pour la rappeler
@@ -12043,6 +12047,7 @@ rules-param-title = Son nom
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
+rules-param-day = Le jour de son rendez-vous
 rules-param-days = Jours travaillés plus tard
 rules-param-date = La date
 rules-param-tag = L’étiquette
@@ -12340,6 +12345,8 @@ rules-place-filters = Les filtres des courriels
 rules-place-topic = Le thème { $topic }
 rules-default-task-make-project = Sauf choix de votre part : son projet, sinon celui du modèle.
 rules-default-task-make-title = Sauf choix de votre part : son objet, sans les mots que la règle cherche.
+rules-default-task-set-date-days = Sauf choix de votre part : le jour de son rendez-vous, quand vous choisissez cela à la place.
+rules-default-task-set-date-day = Sauf choix de votre part : tant de jours travaillés plus tard.
 rules-default-task-make-days = Sauf choix de votre part : autant de jours travaillés que le dit le modèle.
 rules-default-none-tell-level = Sauf choix de votre part : dès que le moment le permet.
 rules-default-none-tell-words = Sauf choix de votre part : qui l’envoie et son objet.
@@ -12366,11 +12373,13 @@ rules-start-no-message = Aucun courriel des 30 derniers jours n’est encore là
 rules-start-none-found = Aucun courriel des 30 derniers jours n’a ces mots.
 rules-start-preset = En choisir un remplit la fiche, que vous changez avant d’enregistrer.
 rule-preset-name-codes-told = Codes dits tout de suite
-rule-preset-name-bigger-task-closes = Une grande tâche se clôt avec sa dernière étape
+rule-preset-name-bigger-task-closes = Une tâche plus grande se clôt avec sa dernière étape
 rule-preset-name-wait-over-told = La fin d’une attente, dite
 rule-preset-name-date-asked-reminded = La date demandée d’une tâche, rappelée
 rule-preset-name-event-reminded = Un rendez-vous, rappelé
 rule-preset-name-preparation-set-aside = Une préparation mise de côté après son rendez-vous
+rule-preset-name-time-blocks-end-done = Une tâche faite libère ses créneaux
+rule-preset-name-time-blocks-end-aside = Une tâche mise de côté libère ses créneaux
 rule-preset-name-paired-task-follows = La tâche liée suit son rendez-vous
 rule-preset-name-calls-screened = Appels filtrés
 rule-preset-name-missed-call-task = Un appel manqué à rendre
@@ -12569,6 +12578,8 @@ rule-if-message-amount = { $test ->
         [below] de moins de { $value }
        *[above] de plus de { $value }
     }
+rule-from-event-start = son jour
+rules-field-event-start = son jour
 rule-from-message-subject = son objet
 rule-from-message-project = son projet
 rule-from-message-sender = son expéditeur
@@ -12680,6 +12691,10 @@ rule-if-call-circle = { $test ->
         [is-not] pas avec { $value }
        *[is] avec { $value }
     }
+rule-do-task-set-date-day = { $same ->
+        [no] donner son jour aux tâches qui lui sont liées, ses trajets se déplaçant avec lui
+       *[yes] la demander pour le jour de son rendez-vous
+    }
 rule-do-task-set-date = { $same ->
         [no] demander sa tâche pour le { $date }
        *[yes] la demander pour le { $date }
@@ -12777,6 +12792,11 @@ rule-do-movement-place = le placer dans le budget { $budget }
 rule-do-supply-came-in = dire ce que la tâche de réassort a apporté
 rule-do-supply-resupply = créer la tâche pour en racheter
 rule-do-contract-make-from-payment = noter un contrat pour son paiement récurrent
+rule-do-event-end = { $same ->
+        [no] retirer ses créneaux à venir, et finir celui en cours
+       *[yes] le finir
+    }
+rule-do-task-set-aside-preparation = mettre de côté les étapes qui le préparaient, et clore sa tâche quand il n’en reste aucune
 rule-do-task-set-aside = mettre sa préparation de côté
 rule-do-task-estimate = lui donner une première estimation
 rule-do-task-set-date-plain = { $same ->
@@ -12804,6 +12824,26 @@ rule-do-letter-mark-done = { $same ->
 rule-if-task-letter = { $test ->
         [missing] sans lettre
        *[exists] pour une lettre
+    }
+# L’estimation d’une tâche et son retour, en condition (le préréglage « Une tâche plus grande se clôt avec sa dernière étape » dit les deux).
+rule-if-task-estimate = { $test ->
+        [missing] sans estimation à elle
+        [exists] avec une estimation à elle
+        [above] estimée à plus de { $value } minutes
+       *[below] estimée à moins de { $value } minutes
+    }
+rule-if-task-repeats = { $test ->
+        [missing] qui ne revient pas
+       *[exists] qui revient
+    }
+# Les invités d’un événement et sa durée d’une journée entière, en condition (le préréglage « Une préparation mise de côté après son rendez-vous » dit les deux).
+rule-if-event-guests = { $test ->
+        [missing] sans invités
+       *[exists] avec des invités
+    }
+rule-if-event-all-day = { $test ->
+        [missing] qui ne dure pas toute la journée
+       *[exists] qui dure toute la journée
     }
 rule-do-paper-keep = le garder dans Papiers
 rule-do-none-do-not-disturb = activer « Ne pas déranger »
@@ -12870,11 +12910,13 @@ rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en rache
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
-rule-preset-time-blocks-follow = Quand une tâche change, est remise ou est faite, les créneaux réservés pour elle suivent.
+rule-preset-time-blocks-follow = Quand une tâche change ou est remise, les créneaux réservés pour elle suivent.
 rule-preset-first-estimate = Quand une tâche est créée, Sioul écrit sa première estimation, son énergie et ses domaines, que vous pouvez changer.
 rule-preset-date-asked-reminded = Quand la date demandée d’une tâche approche, un rappel vient autant de jours avant que vous l’avez choisi.
 rule-preset-event-reminded = Quand un événement approche, un rappel vient aussi longtemps avant que vous l’avez choisi.
-rule-preset-preparation-set-aside = Quand un rendez-vous est fini, la tâche qui le préparait est mise de côté et celle pour laquelle il avait lieu est close.
+rule-preset-preparation-set-aside = Quand un rendez-vous est fini, les étapes encore ouvertes de la tâche qui le préparait sont mises de côté, et cette tâche est close une fois qu’il n’en reste aucune.
+rule-preset-time-blocks-end-done = Quand une tâche est faite, ses créneaux à venir sont retirés et celui en cours finit.
+rule-preset-time-blocks-end-aside = Quand une tâche est mise de côté, ses créneaux à venir sont retirés et celui en cours finit.
 rule-preset-paired-task-follows = Quand un rendez-vous est déplacé, la date de la tâche qui lui est liée et ses trajets suivent.
 rule-preset-child-event-asked = Quand un événement arrive dans l’agenda d’un enfant sans personne pour l’accompagner, il vous est demandé une fois qui le fait.
 rule-preset-child-event-follow-up = Quand un événement d’un enfant d’un type qui revient est fini, une tâche pour en assurer la suite est créée.
@@ -13821,6 +13863,7 @@ rules-refused-no-target = Le relier à quoi ? Choisissez un projet ou un conta
 rules-refused-no-note = Cette note n’a pas pu être lue ou écrite.
 rules-refused-no-event = Aucun rendez-vous n’y est relié.
 rules-refused-all-day = Un rendez-vous qui dure toute la journée ne se déplace pas de quelques minutes.
+rules-refused-not-yet = Son agenda ou sa liste de tâches est d’abord mis à jour : essayé de nouveau au passage suivant.
 rules-refused-card-gone = Ce contact n’est plus dans vos carnets d’adresses.
 rules-do-group-self = À cette chose même
 rules-do-group-make = En faire
@@ -13841,6 +13884,20 @@ rule-act-listed = { $wrote ->
 rule-act-step = { $wrote ->
         [no] { $Subject } : son étape était déjà là.
        *[yes] { $Subject } : une étape ajoutée.
+    }
+rule-act-whole-done = { $Subject } est fait aussi : sa dernière étape est faite.
+rule-act-followed = { $wrote ->
+        [no] { $Subject } est déplacé : ce qui le suit y était déjà.
+       *[yes] { $Subject } est déplacé : ce qui le suit suit.
+    }
+rule-act-ended = { $wrote ->
+        [no] { $Subject } : aucun de ses créneaux n’est à libérer.
+       *[yes] { $Subject } : son créneau en cours finit maintenant.
+    }
+rule-act-unblocked = { $Subject } : un créneau à venir est retiré.
+rule-act-prepared = { $wrote ->
+        [no] { $Subject } est fini : rien de ce qui le préparait n’était à mettre de côté.
+       *[yes] { $Subject } est fini : ce qui le préparait est mis de côté.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } était déjà mise de côté.

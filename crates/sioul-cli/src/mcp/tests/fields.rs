@@ -307,6 +307,9 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         assert_eq!(&first[key.as_str()], value, "the event's {key} reads otherwise");
     }
     assert_eq!((first["status"].as_str(), first["categories"].clone(), first["projects"].clone()), (Some("tentative"), json!(["Music"]), json!(["zz-fields"])), "{first:?}");
+    // When its file says it last changed (LAST-MODIFIED, else DTSTAMP): what the rules name a move by, read only.
+    let stamp = agenda::event_ref(&text, "", &zone).unwrap().modified;
+    assert!(stamp > 0 && first["modified"] == json!(stamp), "{first:?}");
     // Every field the table writes, changed at once; its clock one that is not this computer's.
     let later = day.checked_add(1.days()).unwrap();
     let clock = if zone.iana_name() == Some("Asia/Tokyo") { "America/New_York" } else { "Asia/Tokyo" };

@@ -186,6 +186,29 @@ fn a_correction_after_the_engine_took_out_is_followed() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Row 18 of the bindings audit: the gate of the compatibility path, kept
+/// by the sharing's job ("yes" once every device runs phase 5), written only
+/// when it changes; with it open the module leaves every first line to the
+/// engine (`settle_with` asked with the engine taking all).
+#[test]
+fn the_compatibility_path_retires_once_every_device_runs_phase_five() {
+    let root = folder("settle-retired");
+    let flag = root.join("supplies-engine-only");
+    assert!(!engine_only_in(&flag), "unsaid: the module keeps its path");
+    say_engine_only_in(&flag, true);
+    assert!(engine_only_in(&flag));
+    say_engine_only_in(&flag, false);
+    assert!(!engine_only_in(&flag), "a device back on an older Sioul: the path again");
+    assert_eq!(ENGINE_ONLY_PHASE, 5);
+    three(&root);
+    record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
+    // Done before this device ran phase 5: once retired, no longer the module's either.
+    let forms = done("forms", 10, &[("stamps", "3")]);
+    assert!(settle_with(&root, "desk", std::slice::from_ref(&forms), 1100, |_| true).unwrap().is_empty());
+    assert_eq!(stock(&root, "desk", "stamps").text(), "12");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Nothing of supplies anywhere: nothing read, nothing written.
 #[test]
 fn no_supplies_writes_nothing() {

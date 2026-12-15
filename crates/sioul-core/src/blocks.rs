@@ -277,6 +277,39 @@ pub enum Closing {
     Delete,
 }
 
+/// The preset that frees a task's time blocks once it is done.
+pub const END_DONE: &str = "time-blocks-end-done";
+/// The preset that frees a task's time blocks once it is set aside.
+pub const END_ASIDE: &str = "time-blocks-end-aside";
+
+/// The moment a task done or set aside frees its blocks at, the same on every
+/// device: its completion; set aside, its file's own stamp of that change
+/// (`wiring::objects::change_stamp`); else `at`.
+pub fn closed_at(task: &Task, at: i64) -> i64 {
+    match task.status {
+        Status::Completed => task.completed.unwrap_or(at),
+        Status::Cancelled => crate::wiring::objects::change_stamp(task.modified, at),
+        _ => at,
+    }
+}
+
+/// Whether the window leaves the blocks of `task`, done or set aside as its
+/// file says now, alone (presets `time-blocks-end-done` and
+/// `time-blocks-end-aside`): its preset off (off means off: nobody frees
+/// them, review of bindings-1, H1), or the rules' engine freeing them itself
+/// (`wiring::kept::run_end_blocks`, `Claims::engine_does`: from the first time
+/// this device ran phase 13, within the week). A repeating task's turn, and
+/// what the engine does not claim, stay the window's while the preset is on;
+/// everything stays the window's on an older Sioul.
+pub fn module_leaves(claims: &crate::wiring::engine::Claims, task: &Task, at: i64) -> bool {
+    let preset = match task.status {
+        Status::Completed => END_DONE,
+        Status::Cancelled => END_ASIDE,
+        _ => return false,
+    };
+    !claims.is_on(preset) || (task.repeat.is_empty() && claims.engine_does(preset, closed_at(task, at)))
+}
+
 /// What becomes of a block from `start` to `end` when its task is done,
 /// dropped or left to the plan at `at` (Unix seconds).
 pub fn closing(start: i64, end: i64, at: i64) -> Closing {
@@ -302,13 +335,21 @@ pub enum Fix {
 }
 
 /// What to set right in `blocks` as of `now`, by file: the blocks of a task
-/// done (from when it was done) or dropped (from now), as `closing` says; a
+/// done (from when it was done) or dropped (from when its file says it was,
+/// `closed_at`), as `closing` says; a
 /// block not begun of a turn done elsewhere goes; one to come of an open task
 /// takes its title again. Nothing for a block of a task unknown here, nor for
 /// one another application made repeat, nor for a leg (`anchors`) that is a
 /// step's time: a ride is a fact about the bus, it stays as it is whatever
 /// its step becomes. Each file once.
 pub fn upkeep(blocks: &[Occurrence], tasks: &[Task], now: i64) -> Vec<(String, Fix)> {
+    upkeep_where(blocks, tasks, now, &|_| false)
+}
+
+/// `upkeep`, the blocks of a task done or set aside left alone where
+/// `engine` says so (`module_leaves`: its preset off, or the rules' engine
+/// freeing them, phase 13).
+pub fn upkeep_where(blocks: &[Occurrence], tasks: &[Task], now: i64, engine: &dyn Fn(&Task) -> bool) -> Vec<(String, Fix)> {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -318,9 +359,9 @@ pub fn upkeep(blocks: &[Occurrence], tasks: &[Task], now: i64) -> Vec<(String, F
         }
         let Some(task) = by_uid.get(block.task.as_str()) else { continue };
         let fix = match task.status {
+            Status::Completed | Status::Cancelled if engine(task) => None,
             Status::Completed | Status::Cancelled => {
-                let at = if task.status == Status::Completed { task.completed.unwrap_or(now) } else { now };
-                match closing(block.start, block.end, at) {
+                match closing(block.start, block.end, closed_at(task, now)) {
                     Closing::Keep => None,
                     Closing::EndAt(end) => Some(Fix::EndAt(end)),
                     Closing::Delete => Some(Fix::Delete),

@@ -835,6 +835,21 @@ pub fn sets_aside(config: &crate::config::Config) -> bool {
     crate::wiring::call::preset_on(config, PREPARATION_SET_ASIDE)
 }
 
+/// What this module still closes and gives back by itself (`closing_where`):
+/// the appointments over whose end the rules' engine does not do on this
+/// device (`wiring::engine::Claims::engine_does`, preset
+/// `preparation-set-aside`, from the first time this device ran phase 13,
+/// within the week), and what an appointment moved later gives back while
+/// preset `paired-task-follows` is not the engine's here; each only while its
+/// preset is on (off means off: review of bindings-1, H1). An older Sioul's
+/// module does all of it, with the same bytes.
+pub fn module_closing(claims: &crate::wiring::engine::Claims, tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned, local: crate::moves::Pull) -> Change {
+    let stamp = now.timestamp().as_second();
+    let closes = |_: &str, end: i64| claims.module_does(PREPARATION_SET_ASIDE, end);
+    let gives = |uid: &str| claims.module_does(crate::moves::PAIRED_TASK_FOLLOWS, crate::moves::moved_at(events, uid, stamp));
+    closing_where(tasks, events, from, now, local, &closes, &gives).0
+}
+
 /// What closes by itself once an appointment is over (composed tasks §7.5,
 /// the unified agenda's part 6): the open steps of what prepares it that come
 /// before it are set aside (`CANCELLED`, never `COMPLETED`: Sioul never says you
@@ -862,16 +877,28 @@ pub fn sets_aside(config: &crate::config::Config) -> bool {
 /// with others (whose time may have moved in a message not answered yet), or
 /// is not here. Stamped with the appointment's end, so that two devices write
 /// the same bytes. In the same change, what an appointment moved later gives
-/// back (`given_back_by_moves`). The change, for one write.
+/// back (`given_back_where`). The change, for one write.
 pub fn closing(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned) -> Change {
     closing_with(tasks, events, from, now, crate::moves::Pull::default())
 }
 
 /// `closing`, this device's own calendars and lists read as `local` (`moves::Pull::of_with`).
 pub fn closing_with(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned, local: crate::moves::Pull) -> Change {
+    closing_where(tasks, events, from, now, local, &|_, _| true, &|_| true).0
+}
+
+/// `closing_with` for the appointments `closes` names (by UID and end): the
+/// module's for those the rules' engine does not claim, the engine's for the
+/// one whose end it was told of (preset `preparation-set-aside`, phase 13,
+/// `wiring::kept::run_set_aside_preparation`); what an appointment moved later
+/// gives back, for those `gives` names. With it, the appointments named that
+/// wait for a pull begun after their end (or a step's list): nothing of them
+/// written yet, to be tried again.
+pub fn closing_where(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned, local: crate::moves::Pull, closes: &dyn Fn(&str, i64) -> bool, gives: &dyn Fn(&str) -> bool) -> (Change, Vec<String>) {
     let zone = now.time_zone();
     let stamp = now.timestamp().as_second();
-    let mut change = Change { written: given_back_by_moves(tasks, events, now), ..Change::default() };
+    let mut change = Change { written: given_back_where(tasks, events, now, gives), ..Change::default() };
+    let mut waiting: Vec<String> = Vec::new();
     for preparation in tasks.iter().filter(|t| t.status.is_open() && !t.read_only) {
         let Some(uid) = appointment_of(preparation) else { continue };
         let Some(event) = events.iter().find(|e| e.uid == uid && e.anchor.is_none() && !e.recurring && !e.cancelled) else { continue };
@@ -886,7 +913,11 @@ pub fn closing_with(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned,
             let pull = crate::moves::Pull::of_with(path, local);
             !pull.syncs || pull.began.is_some_and(|began| began > end)
         };
-        if end > stamp || end < from || !pulled(path) || !pulled(Path::new(&preparation.key)) {
+        if end > stamp || end < from || !closes(&uid, end) {
+            continue;
+        }
+        if !pulled(path) || !pulled(Path::new(&preparation.key)) {
+            waiting.push(uid.clone());
             continue;
         }
         let Ok(at) = jiff::Timestamp::from_second(end).map(|t| t.to_zoned(zone.clone())) else { continue };
@@ -916,6 +947,7 @@ pub fn closing_with(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned,
             // Its list read whole since the end: a change made elsewhere after it comes first.
             if !pulled(Path::new(&step.key)) {
                 open_left = true;
+                waiting.push(uid.clone());
                 continue;
             }
             // Made once the appointment was over (review of 4d7bab4, M-a), or made a step since
@@ -950,7 +982,8 @@ pub fn closing_with(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned,
             change.written.extend(closed.map(|t| (PathBuf::from(&preparation.key), t)));
         }
     }
-    change
+    waiting.dedup();
+    (change, waiting)
 }
 
 /// Whether a task's time block lies beyond the events read (`events`, the
@@ -987,11 +1020,14 @@ fn pinned_beyond(task: &Task, events: &[EventRef], stamp: i64, zone: &TimeZone) 
 /// since (§3.5). The task tied to the appointment comes back with its date following it,
 /// as the follow would write it (`followed`), not one pull late (§3.7). Its files are read
 /// only when the appointment, as read, ends after the mark's end and after now (§3.8).
-fn given_back_by_moves(tasks: &[Task], events: &[EventRef], now: &Zoned) -> Vec<(PathBuf, String)> {
+/// For the appointments `gives` names (by UID): the
+/// rules' engine gives back what the appointment that moved set aside
+/// (preset `paired-task-follows`, phase 13), the module what it does not claim.
+pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives: &dyn Fn(&str) -> bool) -> Vec<(PathBuf, String)> {
     let zone = now.time_zone();
     let stamp = now.timestamp().as_second();
     let mut out = Vec::new();
-    for task in tasks.iter().filter(|t| t.status == Status::Cancelled && !t.set_aside.is_empty() && !t.brought_back && !t.read_only) {
+    for task in tasks.iter().filter(|t| t.status == Status::Cancelled && !t.set_aside.is_empty() && !t.brought_back && !t.read_only && gives(&t.set_aside)) {
         let Some(event) = events.iter().find(|e| e.uid == task.set_aside && e.anchor.is_none() && !e.recurring && !e.cancelled) else { continue };
         if event.end > 0 && (event.end <= task.set_aside_end || event.end <= stamp) {
             continue;
