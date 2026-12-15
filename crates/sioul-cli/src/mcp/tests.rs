@@ -5800,6 +5800,36 @@ fn an_agent_sets_an_agendas_own_settings() {
     let _ = std::fs::remove_file(path);
 }
 
+/// The agenda's Filters (Show) on this device through `agenda_settings`
+/// (the standing rule of 12 December 2026: every field through MCP): listed
+/// under `show` with their defaults; one set by `show.<choice>`, yes or no,
+/// with no agenda named, and read back; the same again changes nothing; a
+/// choice it does not know, or a value that is not yes or no, refused.
+#[test]
+fn an_agent_reads_and_sets_the_agenda_s_show_choices() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let path = sioul_core::agendaview::path();
+    let _ = std::fs::remove_file(&path);
+    let listed = call(&mut server, "agenda_settings", json!({ "action": "list" }));
+    assert_eq!(listed["structuredContent"]["show"], json!({ "steps": true, "needs": true, "doses": true, "legs": false, "dated_tasks": false }), "{listed}");
+    let set = call(&mut server, "agenda_settings", json!({ "action": "set", "field": "show.dated_tasks", "value": "yes" }));
+    assert_eq!((set["isError"].clone(), set["structuredContent"]["changed"].clone()), (json!(false), json!(true)), "{set}");
+    let off = call(&mut server, "agenda_settings", json!({ "action": "set", "field": "show.doses", "value": "no" }));
+    assert_eq!(off["isError"], false, "{off}");
+    let listed = call(&mut server, "agenda_settings", json!({ "action": "list" }));
+    assert_eq!((listed["structuredContent"]["show"]["dated_tasks"].clone(), listed["structuredContent"]["show"]["doses"].clone()), (json!(true), json!(false)), "{listed}");
+    let again = call(&mut server, "agenda_settings", json!({ "action": "set", "field": "show.dated_tasks", "value": "yes" }));
+    assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    for (arguments, said) in [(json!({ "action": "set", "field": "show.calendars", "value": "yes" }), "takes one of"), (json!({ "action": "set", "field": "show.legs", "value": "maybe" }), "yes or no")] {
+        let refused = call(&mut server, "agenda_settings", arguments.clone());
+        assert_eq!(refused["isError"], true, "{arguments}: {refused}");
+        assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
 /// The devices through `devices` (issue #3): listed as Settings ▸ Devices
 /// lists them, from this computer's files alone; a device, a field, an area,
 /// a cell, a name too long, and a calls line on a device that has no

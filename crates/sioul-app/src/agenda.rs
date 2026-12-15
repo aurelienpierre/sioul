@@ -787,27 +787,31 @@ impl FilterNow {
         // Where each is kept, for the icon beside it (28 November 2026).
         let config = load_config();
         let kept: std::collections::BTreeMap<String, sioul_core::vdir::Kept> = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).iter().map(|c| (sioul_core::agendas::place(c), c.kept(&config, tr()))).collect();
-        let mut sorted: Vec<&sioul_core::agendas::Agenda> = self.agendas.iter().filter(|a| listed(a)).collect();
+        // Never a calendar of busy blocks Sioul keeps (« Heures prises »): its events are yours again, never drawn.
+        let mut sorted: Vec<&sioul_core::agendas::Agenda> = self.agendas.iter().filter(|a| listed(a) && sioul_core::agendas::in_filter(a)).collect();
         sorted.sort_by(|a, b| (a.whose, a.person.to_lowercase(), a.name.to_lowercase(), &a.id).cmp(&(b.whose, b.person.to_lowercase(), b.name.to_lowercase(), &b.id)));
         for agenda in sorted {
             let (whose, person) = agenda.group();
-            let key = format!("{}:{person}", whose.id());
+            // Shared with you: one group, « Shared with you », each agenda named with its owner
+            // (« Club · Sam », the person's word of 15 December 2026).
+            let shared = whose == Whose::Shared;
+            let key = if shared { "shared:".to_string() } else { format!("{}:{person}", whose.id()) };
             if groups.last().is_none_or(|g| g.key != key) {
                 let title = match whose {
                     Whose::Yours => tr().text("agendas-group-yours", None),
+                    Whose::Shared => tr().text("agendas-group-shared", None),
                     _ if !agenda.person.is_empty() => agenda.person.clone(),
                     Whose::Child => tr().text("agendas-group-children", None),
                     Whose::Parent => tr().text("agendas-group-parent", None),
                     Whose::Partner => tr().text("agendas-group-partners", None),
                     Whose::Someone => tr().text("agendas-group-someone", None),
-                    Whose::Shared => tr().text("agendas-group-shared", None),
                 };
                 groups.push(GroupShown { key: key.clone(), title, agendas: Vec::new() });
             }
             if let Some(group) = groups.last_mut() {
                 group.agendas.push(AgendaShown {
                     id: agenda.id.clone(),
-                    name: agenda.name.clone(),
+                    name: if shared && !agenda.person.is_empty() { format!("{} · {}", agenda.name, agenda.person) } else { agenda.name.clone() },
                     colour: agenda.colour.clone(),
                     on: if full { !by_hand.contains(&agenda.id) } else { shown(agenda, self.hours, self.over.as_ref(), &self.out, self.now) },
                     usual: if full { !self.kept.contains(&agenda.id) } else { default_on(agenda, self.hours, &self.out) },
@@ -885,6 +889,56 @@ struct AgendaShown {
     /// Where it is kept: this device only, or a server (`vdir::Kept`, PlaceMark.qml).
     #[serde(skip_serializing_if = "Option::is_none")]
     place: Option<sioul_core::vdir::Kept>,
+}
+
+/// One turn of the agenda filter pressed: the agendas (their places), on or
+/// off, from a full list (`turn_by_hand`) or the calm one (`turn`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Turned {
+    pub(crate) ids: Vec<String>,
+    pub(crate) on: bool,
+    pub(crate) by_hand: bool,
+}
+
+/// A turn of the agenda filter, as the window asks it (15 December 2026: a
+/// turn took seconds on a phone, noticeably long on a computer): queued, and
+/// written by the filter's writer thread in the order pressed, never on the
+/// window's thread (`agenda_turn_job`); the page has drawn it already from
+/// what it holds (AgendaFilter.qml). Once written, every view follows (the
+/// agenda's days, the task views, each its own job); a write that fails is
+/// said on the status line.
+pub(crate) fn turn_later(qt: &QtThread, shared: &Arc<Shared>, turned: Turned) {
+    queue_turn(shared, turned);
+    let qt = qt.clone();
+    crate::backend::coalesced(shared, |s| &s.agenda_turn_job, move |shared| {
+        let problem = write_turns(shared);
+        if !problem.is_empty() {
+            crate::backend::tell(&qt, shared, problem);
+        }
+        show_agenda(&qt, shared);
+        work::show_work(&qt, shared);
+    });
+}
+
+/// A turn queued for the filter's writer: memory alone, no file read or written.
+pub(crate) fn queue_turn(shared: &Shared, turned: Turned) {
+    if let Ok(mut turns) = shared.agenda_turns.lock() {
+        turns.push(turned);
+    }
+}
+
+/// The turns queued so far, each written in its order (`turn`, `turn_by_hand`):
+/// what went wrong last, else "".
+pub(crate) fn write_turns(shared: &Shared) -> String {
+    let turns: Vec<Turned> = shared.agenda_turns.lock().map(|mut t| std::mem::take(&mut *t)).unwrap_or_default();
+    let mut problem = String::new();
+    for turned in turns {
+        let said = if turned.by_hand { turn_by_hand(&turned.ids, turned.on) } else { turn(&turned.ids, turned.on) };
+        if !said.is_empty() {
+            problem = said;
+        }
+    }
+    problem
 }
 
 /// Agendas turned on or off by hand (`ids`, their places): your word until
@@ -2151,6 +2205,32 @@ pub(crate) mod tests {
             assert!(text.contains("Visit the printer"), "{what}: the appointment");
             assert!(!text.contains("Send the brochure") && !text.contains("Fix the flyer"), "{what}: no task's date asked");
         }
+    }
+
+    /// A turn of the agenda filter (15 December 2026: seconds on a phone): queued
+    /// on the window's thread with no file read or written, then written by the
+    /// writer in the order pressed: an agenda turned off then on again is shown.
+    #[test]
+    fn a_turn_is_queued_without_io_and_written_in_its_order() {
+        let _view = view_held();
+        sioul_core::config::stand_ins_only();
+        let _ = std::fs::remove_file(view_path());
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Turned agenda", None, &["VEVENT"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let place = sioul_core::agendas::place(&calendar);
+        let shared = Shared::default();
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: false, by_hand: true });
+        assert!(!view_path().exists(), "pressed: nothing written yet");
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: true, by_hand: true });
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: false, by_hand: true });
+        assert!(!view_path().exists(), "three presses: still nothing written");
+        assert_eq!(write_turns(&shared), "");
+        assert!(shared.agenda_turns.lock().unwrap().is_empty(), "the queue drained");
+        assert!(filter_now().hidden_in_agenda_full().contains(&place), "the last press holds: off");
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: true, by_hand: true });
+        assert_eq!(write_turns(&shared), "");
+        assert!(!filter_now().hidden_in_agenda_full().contains(&place), "on again");
+        let _ = std::fs::remove_file(view_path());
     }
 
     /// Show's « Tasks with a date » (the person's word of 15 December 2026):

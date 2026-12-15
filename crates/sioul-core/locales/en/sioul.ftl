@@ -6032,10 +6032,11 @@ agenda-in-plan = Its tasks in your plan
 agenda-in-plan-help = Unticked, its tasks stay on the Tasks page, and take no time in your plan, Now, the Day or the Week, whatever your hours.
 agendas-set-now = now
 agendas-set-forget = Forget “{ $name }”
-agendas-set-save = Keep these as a set…
+agendas-set-save = Save this choice under a name…
+agendas-set-hint = To find these agendas again in one tap: “Work”, “Home”.
 agendas-set-name = A name for these agendas
-agendas-set-times = Comes by itself in
-agendas-set-keep = Keep
+agendas-set-times = Shown by itself during:
+agendas-set-keep = Save
 holder-question = { $child }: “{ $title }”, { $when }. Who takes it?
 holder-proposed = { $who } proposes that you take { $child } to “{ $title }”, { $when }.
 holder-reopened = { $who } can't take { $child } to “{ $title }”, { $when }: it is open again. Who takes it?
@@ -6800,6 +6801,7 @@ folder-new-button = New folder
 folder-new-title = New folder in { $account }
 folder-new-make = Make it
 collection-here = on this device only
+collection-shared-with-you = shared with you
 collection-kept-here = On this device only
 collection-kept-on = On { $server }
 health-move = Time to move
@@ -9505,6 +9507,10 @@ agent-task-to-event = An AI agent made the task “{ $title }” an appointment,
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.
 agent-setting-changed = An AI agent set “{ $key }” to { $value }.
 agent-agenda-changed = An AI agent set “{ $field }” of the agenda “{ $agenda }” to { $value }.
+agent-agenda-show-changed = { $value ->
+        [on] An AI agent turned on “{ $choice }” in the agenda's Filters on this device.
+       *[off] An AI agent turned off “{ $choice }” in the agenda's Filters on this device.
+    }
 agent-device-changed = An AI agent set “{ $field }” of the device “{ $device }” to { $value }.
 agent-hours-set = An AI agent set your { $kind ->
         [admin] admin hours

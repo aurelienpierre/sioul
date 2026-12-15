@@ -99,12 +99,34 @@ impl Collection {
     }
 
     /// Its name and where it lives: "Agenda · example.org", "Maison · on this computer only";
-    /// a calendar taking events and tasks, "Personnel · example.org · events and tasks".
+    /// a calendar taking events and tasks, "Personnel · example.org · events and tasks";
+    /// one someone else shares with you, its owner after its name: "Club · Sam · example.org"
+    /// (`shared_by`; "shared with you" when its owner is not named).
     pub fn label(&self, config: &crate::config::Config, tr: &crate::i18n::Translator) -> String {
         let place = self.place(config);
         let place = if place.is_empty() { tr.text("collection-here", None) } else { place };
+        let name = match self.shared_by() {
+            Some(owner) if !owner.is_empty() => format!("{} · {owner}", self.name),
+            Some(_) => format!("{} · {}", self.name, tr.text("collection-shared-with-you", None)),
+            None => self.name.clone(),
+        };
         // One that takes events and tasks says so, wherever it is offered (21 October 2026).
-        if self.takes_both() { format!("{} · {place} · {}", self.name, tr.text("collection-events-and-tasks", None)) } else { format!("{} · {place}", self.name) }
+        if self.takes_both() { format!("{name} · {place} · {}", tr.text("collection-events-and-tasks", None)) } else { format!("{name} · {place}") }
+    }
+
+    /// Whose it is when someone else shares it with you (the person's word
+    /// of 15 December 2026: a calendar shared with the person sat among their own):
+    /// its owner's name as far as Sioul knows it (Nextcloud's
+    /// `…_shared_by_<owner>`), "" when not named; None when it is yours, or
+    /// unknown. Its server's word first (`State::owned`, `DAV:owner` against
+    /// your principal), else Nextcloud's name; never a guess on its title.
+    pub fn shared_by(&self) -> Option<String> {
+        let named = owner_named(&self.id);
+        match State::load(&self.state_path()).owned {
+            Some(true) => None,
+            Some(false) => Some(named.unwrap_or_default()),
+            None => named,
+        }
     }
 
     /// Whether it takes items of this kind ("VEVENT", "VTODO"): when the server says nothing, it does.
@@ -222,6 +244,16 @@ impl Collection {
 }
 
 /// Where sync keeps what it knows of a collection.
+/// The owner Nextcloud names in the id of a collection shared with you
+/// (`personal_shared_by_sam` → "Sam"), its first letter in capitals;
+/// None when the id says no such thing.
+pub fn owner_named(id: &str) -> Option<String> {
+    let (_, owner) = id.rsplit_once("_shared_by_")?;
+    let owner = owner.trim();
+    let mut letters = owner.chars();
+    Some(letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default())
+}
+
 pub fn state_path(account: &str, kind: Kind, id: &str) -> PathBuf {
     state_dir().join("dav").join(account).join(kind.folder()).join(format!("{id}.toml"))
 }
