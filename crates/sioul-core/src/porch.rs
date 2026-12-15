@@ -2037,29 +2037,29 @@ pub fn triages_copy() -> Option<Vec<u8>> {
     serde_json::to_vec(&copy).ok()
 }
 
-/// The triages a copy holds (`triages_copy`), taken as this run's when none
-/// is kept yet and the copy is this build's: the first making then triages
-/// only the messages whose file, own inputs or seal changed since, as any
-/// later making does. Whether it was taken.
+/// The triages a copy holds (`triages_copy`), taken as this run's when the
+/// copy is this build's and was made under the seal this run keeps (or none
+/// is kept yet), beside the triages this run made already (another making,
+/// the phone's card, a mail report's, may come first): the next making then
+/// triages only the messages whose file, own inputs or seal changed since,
+/// as any later making does. Whether it was taken.
 pub fn restore_triages(bytes: &[u8]) -> bool {
     let Ok(copy) = serde_json::from_slice::<TriagesKept>(bytes) else { return false };
     if copy.version != TRIAGES_KEPT_VERSION || copy.build != crate::build::DESCRIBED {
         return false;
     }
     let Ok(mut kept) = TRIAGED.lock() else { return false };
-    if kept.is_some() {
+    // A making of this run under another seal (what decides every triage changed since): theirs stand.
+    if kept.as_ref().is_some_and(|(seal, _)| *seal != copy.seal) {
         return false;
     }
-    let all = copy
-        .verdicts
-        .into_iter()
-        .filter_map(|(key, mut verdict)| {
-            // Met by no making of this run yet: the first keeps those it meets.
-            verdict.met = 0;
-            Some((key_back(key)?, verdict))
-        })
-        .collect();
-    *kept = Some((copy.seal, all));
+    let (_, all) = kept.get_or_insert_with(|| (copy.seal, std::collections::HashMap::new()));
+    for (key, mut verdict) in copy.verdicts {
+        let Some(key) = key_back(key) else { continue };
+        // Met by no making of this run yet: the next keeps those it meets. A triage this run made stays.
+        verdict.met = 0;
+        all.entry(key).or_insert(verdict);
+    }
     true
 }
 

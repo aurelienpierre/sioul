@@ -37,7 +37,7 @@ pub(crate) fn restore_once(shared: &Shared) {
     let began = std::time::Instant::now();
     let Ok(bytes) = crate::files::read(path()) else { return };
     let taken = sioul_core::porch::restore_triages(&bytes);
-    eprintln!("sioul-perf: views: the triages kept read in {} ms, {} bytes, {}", began.elapsed().as_millis(), bytes.len(), if taken { "taken" } else { "not taken (another build, or a making ran first)" });
+    eprintln!("sioul-perf: views: the triages kept read in {} ms, {} bytes, {}", began.elapsed().as_millis(), bytes.len(), if taken { "taken" } else { "not taken (another build, or what decides every triage changed)" });
 }
 
 /// A making ran (`backend::compute`): the triages written `GATHER` later, once for a burst.
