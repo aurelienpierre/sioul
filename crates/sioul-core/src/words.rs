@@ -1900,7 +1900,8 @@ mod tests {
     /// test it with the same provider).
     #[test]
     fn the_brand_data_s_mailbox_providers_are_shared() {
-        let shared = &Words::builtin().brands.shared;
+        let builtin = Words::builtin();
+        let shared = &builtin.brands.shared;
         let at = |domain: &str| shared.iter().position(|s| s == domain).unwrap_or_else(|| panic!("{domain}"));
         assert_eq!(shared[0], "gmail.com", "the packs' first");
         assert!(at("freenet.de") > at("verizon.net"), "the data's after the packs'");
