@@ -69,7 +69,8 @@ pub fn all() -> impl Iterator<Item = &'static Tool> {
 
 /// Whether a tool is one of the spam filter's, which `[mcp] spam = false` keeps from agents.
 pub fn is_spam(tool: &Tool) -> bool {
-    tool.name.starts_with("spam_")
+    // Every tool of the spam filter's list, whatever its name.
+    super::spam::TOOLS.iter().any(|t| t.name == tool.name)
 }
 
 /// Whether a tool reads or drafts texts, or reads the calls, which only
@@ -1397,7 +1398,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_task",
         title: "Change a task",
-        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start (`start`), date asked (`due`), the time it is planned at (`at`: its time block, moved; \"\" leaves it to the plan again), estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step. `fields` changes any field, as get_task's `fields` gives them, merged over the task: its tags, kind, area, billable, busy, energy, costs and gain, how it went today (felt), office hours, waits and their gaps (written in the task waited for, as the window does), links, contacts, projects, repeat, supplies…; a field given as it reads changes nothing, one read only is refused, saying why, and one given there and as an argument too is refused. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
+        description: "Changes what is given of one task (nothing else changes), the rest kept as it is: its title, notes, place, day to start (`start`), date asked (`due`), the time it is planned at (`at`: its time block, moved; \"\" leaves it to the plan again), estimate, priority, the time kept before and after it, its status (needs-action, in-process, completed, cancelled), or its list, which moves it there with its steps through Sioul's move journal; a list that would not keep something it uses (Google Tasks) needs `confirm`. `parent` makes it a step of a bigger task (never of itself nor of one of its own steps; it moves into the bigger task's list with its own steps, and goes after its other steps), or with \"none\" a task of its own again. Done, a bigger task without an estimate of its own is done too when this was its last step, a moment later, by one of Sioul's rules (said in Sioul's window). `fields` changes any field, as get_task's `fields` gives them, merged over the task: its tags, kind, area, billable, busy, energy, costs and gain, how it went today (felt), office hours, waits and their gaps (written in the task waited for, as the window does), links, contacts, projects, repeat, supplies…; a field given as it reads changes nothing, one read only is refused, saying why, and one given there and as an argument too is refused. Said in Sioul's window with Undo; sent at the next sync. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1852,7 +1853,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "draft_letter",
         title: "Write a draft letter",
-        description: "Writes a new paper letter as a draft, as the Letters page's \"Write a letter\" does: its source (Markdown with a YAML header) and its PDF side by side in the letters' folder, under draft/, an optional folder of the person's own and its year, laid out by the country format with the address inside the envelope's window. reply_to, a received letter's address, takes its sender as the recipient, its reference as yours, its project and its folder. Answers with the letter's address, its files, its pages and the remarks (an address too wide for the window, a placeholder not known…). It changes nothing else, and NEVER sends, prints or signs: the person does. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Writes a new paper letter as a draft, as the Letters page's \"Write a letter\" does: its source (Markdown with a YAML header) and its PDF side by side in the letters' folder, under draft/, an optional folder of the person's own and its year, laid out by the country format with the address inside the envelope's window. reply_to, a received letter's address, takes its sender as the recipient, its reference as yours, its project and its folder. Its attachments (PDF pages, pictures) are copied beside it and printed after it. Answers with the letter's address, its files, its pages, its attachments (each with its pages and their sizes) and the remarks (an address too wide for the window, pages of another size than the letter's paper, a placeholder not known…). It changes nothing else, and NEVER sends, prints or signs: the person does. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1878,6 +1879,7 @@ pub const TOOLS: &[Tool] = &[
                     "paper": { "type": "string", "enum": ["a4", "letter"] },
                     "font_size": { "type": "number", "description": "8 to 12 points; 11 otherwise." },
                     "to": { "type": "array", "items": { "type": ["string", "object"] }, "description": "The recipients: a card's or a person's address, or { name, attention, address } with the address's lines; a picked card's address is written out in the letter." },
+                    "attachments": { "type": "array", "items": { "type": ["string", "object"] }, "description": "Files printed after the letter, in this order: each { add } to copy one in (a whole path on this computer, or sioul:paper/… or sioul:letter/…), or { file } for one beside the letter already (render_letter lists them), with pages (a PDF's pages kept, as \"3-4\" or \"1, 3\"; all by default), fit (a PDF: resize scales pages of another size than the letter's paper, keep leaves them; keep by default, said), layout (a picture: page, one per page, or packed, the fewest pages) and turn (a picture: 0, 90, 180 or 270 clockwise; without it, Tesseract's guess when this computer has it). Given, it is the whole list: an attachment left out is taken off and its copy removed. Only PDFs and pictures (JPEG, PNG, WebP, GIF)." },
                     "folder": { "type": "string", "description": "A folder of the person's own inside draft/, as \"Water\"." },
                     "project": { "type": "string", "description": "Its project, by id or address." },
                     "links": { "type": "array", "items": { "type": "string" }, "description": "Other addresses tied to it." },
@@ -1891,7 +1893,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_letter_draft",
         title: "Change a draft letter",
-        description: "Changes what is given of one written draft letter, the rest kept: its recipients, sender, subject, greeting, closing, body, references, date, place, enclosures, copies, post-scriptum, registered mention, format, envelope, paper or size; then renders its PDF again. Refused for a scan, and for a letter sent (it stays as it left). It changes nothing else and sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Changes what is given of one written draft letter, the rest kept: its recipients, sender, subject, greeting, closing, body, references, date, place, enclosures, copies, post-scriptum, registered mention, format, envelope, paper, size or attachments (the whole list: one left out is taken off); then renders its PDF again and answers with its attachments and remarks. Refused for a scan, and for a letter sent (it stays as it left). It changes nothing else and sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1918,6 +1920,7 @@ pub const TOOLS: &[Tool] = &[
                     "paper": { "type": "string", "enum": ["a4", "letter"] },
                     "font_size": { "type": "number", "description": "8 to 12 points; 11 otherwise." },
                     "to": { "type": "array", "items": { "type": ["string", "object"] }, "description": "The recipients: a card's or a person's address, or { name, attention, address } with the address's lines; a picked card's address is written out in the letter." },
+                    "attachments": { "type": "array", "items": { "type": ["string", "object"] }, "description": "Files printed after the letter, in this order: each { add } to copy one in (a whole path on this computer, or sioul:paper/… or sioul:letter/…), or { file } for one beside the letter already (render_letter lists them), with pages (a PDF's pages kept, as \"3-4\" or \"1, 3\"; all by default), fit (a PDF: resize scales pages of another size than the letter's paper, keep leaves them; keep by default, said), layout (a picture: page, one per page, or packed, the fewest pages) and turn (a picture: 0, 90, 180 or 270 clockwise; without it, Tesseract's guess when this computer has it). Given, it is the whole list: an attachment left out is taken off and its copy removed. Only PDFs and pictures (JPEG, PNG, WebP, GIF)." },
             });
             properties["signature_picture"] = json!({ "type": "boolean", "description": "Refused: the signature's picture is placed by the person alone." });
             object(properties, &["letter"])
@@ -1927,7 +1930,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "render_letter",
         title: "Render a letter's PDF",
-        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's path on this computer, its pages and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF is the record of what left: it is never rendered again, and its path comes back as it is. It changes the draft's PDF alone, nothing else, and sends nothing.",
+        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's path on this computer, its pages, its paper, its attachments (each: its file beside the letter, where it came from, pdf or picture, its pages and their sizes, the pages kept, those of another size, filled fields that will not print, pages, fit, layout, turn, and a line saying it) and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF is the record of what left: it is never rendered again, and its path comes back as it is. It changes the draft's PDF alone, nothing else, and sends nothing.",
         writes: true,
         idempotent: true,
         open_world: false,

@@ -50,9 +50,17 @@ flate2 = "1"
 # The issued invoice (invoice/pdf.rs): a PDF/A-3b written in Rust, its fonts
 # embedded and subset, its Factur-X XML attached. Pure Rust (pdf-writer,
 # skrifa, subsetter, xmp-writer, flate2), so the phone builds it too; MIT or
-# Apache-2.0; it asks for Rust 1.92. No raster images, no text of its own:
-# the text is shaped here, with the rustybuzz krilla shapes with.
-krilla = { version = "0.8.2", default-features = false }
+# Apache-2.0; it asks for Rust 1.92. No text of its own: the text is shaped
+# here, with the rustybuzz krilla shapes with. A written letter's
+# attachments (letter/attach.rs): `raster-images` draws pictures (png,
+# zune-jpeg, gif, image-webp, imagesize: MIT, Apache-2.0 or Zlib), `pdf`
+# draws another PDF's pages as they are (hayro-write and hayro-syntax,
+# Apache-2.0 or MIT); all pure Rust, for the phone too.
+krilla = { version = "0.8.2", default-features = false, features = ["raster-images", "pdf"] }
+# The attached PDF's pages read (their size, their annotations): the very
+# hayro-syntax krilla's `pdf` brings, with no feature more, so nothing new
+# is compiled.
+hayro-syntax = { version = "0.7.1", default-features = false, features = ["std"] }
 rustybuzz = "0.20"
 # Written letters (letter/, docs/letters.md): the YAML header of a letter's
 # Markdown source, read and written with real YAML (lists of maps, text on

@@ -8,9 +8,17 @@
 //! draft saved (its source and its PDF) when the editor leaves it or
 //! exports it; "Mark as sent" and "Back to draft". Every render goes through
 //! `sioul_core::letter::render`, the one the agents and the command line use.
+//!
+//! Attachments (docs/letters.md, "Attachments"): a file chosen is looked at
+//! first (its pages, their sizes against the letter's paper, whether it is a
+//! picture), then copied beside the draft's source with the person's
+//! answers, a picture turned upright by Tesseract when this computer can
+//! tell; taken off, its copy goes. The editor's source is the one changed
+//! and returned: the editor saves it.
 
 use crate::backend::{json, load_config, tr};
 use serde_json::{Value, json};
+use sioul_core::letter::attach::{self, Attachment, Kind};
 use sioul_core::letter::{self, Context, Header, Recipient, written};
 use sioul_core::letters::{Letters, State};
 use std::path::PathBuf;
@@ -47,6 +55,7 @@ pub(crate) fn fields_of(h: &Header) -> Value {
         "opening": h.opening, "closing": h.closing, "signature": h.signature,
         "registered": h.registered.is_some(), "enclosures": h.enclosures.join("\n"), "cc": h.cc.join("\n"), "ps": h.ps,
         "font_size": h.font_size.unwrap_or(0.0), "paper": h.paper,
+        "attachments": h.attachments.iter().map(|a| json!({ "file": a.file, "from": a.from, "pages": a.pages, "fit": a.fit, "layout": a.layout, "turn": a.turn })).collect::<Vec<_>>(),
     })
 }
 
@@ -94,6 +103,17 @@ pub(crate) fn header_with(mut h: Header, fields: &Value) -> Header {
     if let Some(size) = fields.get("font_size").and_then(Value::as_f64) {
         h.font_size = (size >= 8.0).then_some((size as f32).min(12.0));
     }
+    if let Some(list) = fields.get("attachments").and_then(Value::as_array) {
+        h.attachments = list
+            .iter()
+            .filter_map(|a| {
+                let text = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+                let turn = a.get("turn").and_then(Value::as_i64).unwrap_or(0).rem_euclid(360) as u16 / 90 * 90;
+                let file = text("file");
+                (!file.is_empty()).then(|| Attachment { file, from: text("from"), pages: text("pages"), fit: text("fit"), layout: text("layout"), turn })
+            })
+            .collect();
+    }
     h
 }
 
@@ -115,12 +135,42 @@ pub(crate) fn compose(before: &str, form: &str, body: &str) -> String {
     letter::header::write(&header_with(base, &fields), body)
 }
 
+/// The source of the written letter `id`, when the list has it.
+fn source_path(id: &str) -> Result<PathBuf, String> {
+    let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
+    let all = Letters::load_at(&places)?;
+    let letter = all.get(id).cloned().ok_or_else(|| tr().text("letter-editor-gone", None))?;
+    written::source_path(&all, &letter).ok_or_else(|| tr().text("letter-editor-not-a-letter", None))
+}
+
+/// A letter's attachments as the editor shows them: each as read, with its line in the person's words.
+fn attachments_shown(rendered: &letter::Rendered) -> Value {
+    json!(
+        rendered
+            .attachments
+            .iter()
+            .map(|l| {
+                let mut v = serde_json::to_value(l).unwrap_or(Value::Null);
+                v["said"] = json!(l.say(tr(), &rendered.paper));
+                v
+            })
+            .collect::<Vec<_>>()
+    )
+}
+
 /// The page of a source, rendered into the cache: `{pdf, pages, remarks,
-/// error}`. Each preview its own file, named by what it holds, so that the
-/// viewer reads it anew; the older ones beyond a few removed.
-pub(crate) fn preview(source: &str) -> String {
+/// attachments, paper, error}`, the attachments read beside the letter `id`
+/// (none for a letter not saved yet). Each preview its own file, named by
+/// what it holds, so that the viewer reads it anew; the older ones beyond a
+/// few removed.
+pub(crate) fn preview(id: &str, source: &str) -> String {
     let profile = sioul_core::persons::here();
-    let rendered = match letter::render(source, &context(&profile)) {
+    let beside = if id.is_empty() { None } else { source_path(id).ok().map(|md| written::Beside::source(&md)) };
+    let mut ctx = context(&profile);
+    if let Some(beside) = &beside {
+        ctx.attached = beside;
+    }
+    let rendered = match letter::render(source, &ctx) {
         Ok(r) => r,
         Err(e) => return json(&json!({ "pdf": "", "pages": 0, "remarks": [], "error": e.to_string() })),
     };
@@ -134,7 +184,162 @@ pub(crate) fn preview(source: &str) -> String {
         return json(&json!({ "pdf": "", "pages": 0, "remarks": [], "error": e.to_string() }));
     }
     prune(&folder, &path);
-    json(&json!({ "pdf": path.display().to_string(), "pages": rendered.pages, "remarks": rendered.remarks.iter().map(|r| r.say(tr())).collect::<Vec<_>>(), "error": "" }))
+    json(&json!({ "pdf": path.display().to_string(), "pages": rendered.pages, "remarks": rendered.remarks.iter().map(|r| r.say(tr())).collect::<Vec<_>>(), "attachments": attachments_shown(&rendered), "paper": rendered.paper, "error": "" }))
+}
+
+/// One file's bytes, for a look before it is attached.
+struct One(Vec<u8>);
+
+impl attach::Attached for One {
+    fn bytes(&self, _: &str) -> Option<Vec<u8>> {
+        Some(self.0.clone())
+    }
+}
+
+/// The paper a source prints on ("a4", "letter"), and its size in millimetres.
+fn paper_of(h: &Header) -> (String, (f32, f32)) {
+    let profile = sioul_core::persons::here();
+    let paper = letter::paper_of(h, &context(&profile));
+    let size = letter::Format::paper_size(&paper);
+    (paper, size)
+}
+
+/// A file about to be attached to a letter (`source`), or one beside it
+/// already (`url` `"attached:<name>"`, beside the letter `id`), looked at
+/// with its pages `pages` kept: `{name, kind ("pdf", "picture", "tiff",
+/// "unknown"), pages_in_file, sizes, kept, differ, annotations, paper,
+/// other (the paper the letter could take instead, when every page that
+/// differs is A4 or US Letter), size_line, resize, change, error}`, the
+/// lines in the person's words. Nothing is copied.
+pub(crate) fn look(id: &str, source: &str, url: &str, pages: &str) -> String {
+    let result = (|| {
+        let (h, _) = match letter::header::parse(source) {
+            Ok(Some(found)) => found,
+            _ => (Header::default(), String::new()),
+        };
+        let (name, bytes) = match url.strip_prefix("attached:") {
+            Some(file) => {
+                let md = source_path(id)?;
+                let path = written::Beside::source(&md).path(file);
+                (file.to_string(), crate::files::read(&path).map_err(|e| format!("{}: {e}", path.display()))?)
+            }
+            None => {
+                let chosen = crate::chosen::take(url)?;
+                let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                (name, crate::files::read(chosen.path()).map_err(|e| format!("{}: {e}", chosen.path().display()))?)
+            }
+        };
+        let kind = Kind::of(&bytes);
+        let (paper, size) = paper_of(&h);
+        let kind_id = match kind {
+            Kind::Pdf => "pdf",
+            Kind::Tiff => "tiff",
+            Kind::Unknown => "unknown",
+            _ => "picture",
+        };
+        let mut out = json!({ "name": name, "kind": kind_id, "paper": paper, "pages_in_file": 0, "sizes": [], "kept": [], "differ": [], "annotations": false, "other": "", "size_line": "", "resize": "", "change": "", "error": "" });
+        if kind != Kind::Pdf {
+            return Ok(out);
+        }
+        let plan = attach::plan(&[Attachment { file: "looked-at".into(), pages: pages.trim().to_string(), ..Attachment::default() }], size, &One(bytes));
+        let Some(listed) = plan.listed.first() else { return Ok(out) };
+        if listed.kind != "pdf" {
+            out["kind"] = json!("unknown");
+            return Ok(out);
+        }
+        out["pages_in_file"] = json!(listed.pages_in_file);
+        out["sizes"] = json!(listed.sizes);
+        out["kept"] = json!(listed.kept);
+        out["differ"] = json!(listed.differ);
+        out["annotations"] = json!(listed.annotations);
+        if let Some(first) = listed.differ.first() {
+            let theirs = listed.sizes.get(first - 1).cloned().unwrap_or_default();
+            let all_alike = listed.differ.iter().all(|p| listed.sizes.get(p - 1) == Some(&theirs));
+            let other = if all_alike && ["a4", "letter"].contains(&theirs.as_str()) && theirs != paper { theirs.clone() } else { String::new() };
+            let mut args = sioul_core::i18n::args();
+            args.set("count", listed.differ.len() as i64);
+            args.set("pages", attach::pages_words(&listed.differ));
+            args.set("size", attach::paper_words(&theirs, tr()));
+            args.set("paper", attach::paper_words(&paper, tr()));
+            out["size_line"] = json!(tr().text("letter-attach-size", Some(&args)));
+            let mut a = sioul_core::i18n::args();
+            a.set("paper", attach::paper_words(&paper, tr()));
+            out["resize"] = json!(tr().text("letter-attach-resize", Some(&a)));
+            if !other.is_empty() {
+                let mut a = sioul_core::i18n::args();
+                a.set("paper", attach::paper_words(&other, tr()));
+                out["change"] = json!(tr().text("letter-attach-change-paper", Some(&a)));
+            }
+            out["other"] = json!(other);
+        }
+        Ok::<Value, String>(out)
+    })();
+    json(&result.unwrap_or_else(|e| json!({ "name": "", "kind": "unknown", "error": e })))
+}
+
+/// A source's header and body, or why it does not read.
+fn parsed(source: &str) -> Result<(Header, String), String> {
+    match letter::header::parse(source) {
+        Ok(Some(found)) => Ok(found),
+        Ok(None) => Err(tr().text("letter-editor-not-a-letter", None)),
+        Err(e) => Err(format!("{e}")),
+    }
+}
+
+/// A file chosen (`url`) attached to the draft `id` whose source the editor
+/// holds (`source`): copied beside it with `options` ({pages, fit, layout,
+/// turn}), a picture without a turn turned upright by Tesseract when this
+/// computer can tell. Returns `{source, file, error}`: the editor's source
+/// with the attachment listed, which the editor saves.
+pub(crate) fn attach(id: &str, source: &str, url: &str, options: &str) -> String {
+    let result = (|| {
+        let md = source_path(id)?;
+        let (mut h, body) = parsed(source)?;
+        let chosen = crate::chosen::take(url)?;
+        let bytes = crate::files::read(chosen.path()).map_err(|e| format!("{}: {e}", chosen.path().display()))?;
+        let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let given: Value = serde_json::from_str(options).unwrap_or(Value::Null);
+        let text = |k: &str| given.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+        // Where it came from: its path on this device; a phone's document by its name alone.
+        let from = if url.starts_with("file:") || url.starts_with('/') { chosen.path().display().to_string() } else { name.clone() };
+        let mut options = Attachment { from, pages: text("pages"), fit: text("fit"), layout: text("layout"), ..Attachment::default() };
+        match given.get("turn").and_then(Value::as_i64) {
+            Some(turn) => options.turn = turn.rem_euclid(360) as u16 / 90 * 90,
+            None if Kind::of(&bytes).is_picture() => options.turn = sioul_sync::ocr::upright(chosen.path()).map(|rotate| attach::turn_from_osd(rotate, &bytes)).unwrap_or(0),
+            None => {}
+        }
+        let file = written::attach(&md, &mut h, &bytes, &name, options)?;
+        Ok::<Value, String>(json!({ "source": letter::header::write(&h, &body), "file": file, "error": "" }))
+    })();
+    json(&result.unwrap_or_else(|e| json!({ "source": source, "file": "", "error": e })))
+}
+
+/// An attachment taken off the draft `id` whose source the editor holds:
+/// its copy removed, its enclosure line too. Returns `{source, error}`.
+pub(crate) fn detach(id: &str, source: &str, file: &str) -> String {
+    let result = (|| {
+        let md = source_path(id)?;
+        let (mut h, body) = parsed(source)?;
+        written::detach(&md, &mut h, file)?;
+        Ok::<Value, String>(json!({ "source": letter::header::write(&h, &body), "error": "" }))
+    })();
+    json(&result.unwrap_or_else(|e| json!({ "source": source, "error": e })))
+}
+
+/// "Write again from this one": the attachments of the letter `from`
+/// copied beside the new draft `id` whose source the editor holds, listed
+/// in it. Returns `{source, error}`.
+pub(crate) fn copy_attachments(from: &str, id: &str, source: &str) -> String {
+    let result = (|| {
+        let from_md = source_path(from)?;
+        let to_md = source_path(id)?;
+        let (from_h, _) = parsed(&crate::files::read_to_string(&from_md).map_err(|e| format!("{}: {e}", from_md.display()))?)?;
+        let (mut h, body) = parsed(source)?;
+        h.attachments.clear();
+        written::copy_attachments(&from_md, &to_md, &mut h, &from_h.attachments)?;
+        Ok::<Value, String>(json!({ "source": letter::header::write(&h, &body), "error": "" }))
+    })();
+    json(&result.unwrap_or_else(|e| json!({ "source": source, "error": e })))
 }
 
 /// The previews beyond the newest few removed, `keep` never.
@@ -293,5 +498,69 @@ mod tests {
         let usual: Value = serde_json::from_str(&usual("us")).unwrap();
         assert_eq!(usual["envelopes"][0]["id"], "us10");
         assert!(usual["closings"].as_array().unwrap().iter().any(|c| c == "Sincerely,"));
+    }
+
+    /// The form carries the attachments both ways: listed, a turn kept to a
+    /// quarter, read back; a form without them keeps the list, an empty one clears it.
+    #[test]
+    fn the_form_carries_the_attachments() {
+        let source = compose(SOURCE, &json!({ "attachments": [{ "file": "form.pdf", "pages": "2", "fit": "resize" }, { "file": "card.png", "layout": "packed", "turn": 450 }, { "file": "" }] }).to_string(), "Corps.");
+        let (h, _) = letter::header::parse(&source).unwrap().unwrap();
+        assert_eq!(h.attachments.len(), 2, "an entry without a file is dropped");
+        assert_eq!((h.attachments[0].pages.as_str(), h.attachments[0].fit.as_str()), ("2", "resize"));
+        assert_eq!(h.attachments[1].turn, 90);
+        let shown: Value = serde_json::from_str(&fields(&source)).unwrap();
+        assert_eq!(shown["fields"]["attachments"][1]["layout"], "packed");
+        assert_eq!(shown["fields"]["attachments"][1]["turn"], 90);
+        let kept = compose(&source, &json!({ "subject": "x" }).to_string(), "Corps.");
+        assert_eq!(letter::header::parse(&kept).unwrap().unwrap().0.attachments.len(), 2);
+        let cleared = compose(&source, &json!({ "attachments": [] }).to_string(), "Corps.");
+        assert!(letter::header::parse(&cleared).unwrap().unwrap().0.attachments.is_empty());
+    }
+
+    /// A PDF written by hand: one page per size, in points.
+    fn hand_pdf(pages: &[(f32, f32)]) -> Vec<u8> {
+        let n = pages.len();
+        let mut objects: Vec<String> = vec!["<< /Type /Catalog /Pages 2 0 R >>".into(), format!("<< /Type /Pages /Kids [{}] /Count {n} >>", (0..n).map(|i| format!("{} 0 R", 3 + i)).collect::<Vec<_>>().join(" "))];
+        for (w, h) in pages {
+            objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << >> >>"));
+        }
+        let mut out = b"%PDF-1.7\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        let xref = out.len();
+        out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+        for o in offsets {
+            out.extend(format!("{o:010} 00000 n \n").as_bytes());
+        }
+        out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+        out
+    }
+
+    /// A file looked at before it is attached, nothing copied: a PDF's pages
+    /// and their sizes, its US Letter page said with the answers offered
+    /// (resize, or the whole letter on US Letter); page 1 alone differs not;
+    /// a text file is neither PDF nor picture.
+    #[test]
+    fn a_file_is_looked_at_before_it_is_attached() {
+        let dir = std::env::temp_dir().join(format!("sioul-letter-look-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("form.pdf"), hand_pdf(&[(595.28, 841.89), (612.0, 792.0)])).unwrap();
+        std::fs::write(dir.join("note.txt"), "plain text").unwrap();
+        let form = dir.join("form.pdf").display().to_string();
+        let looked: Value = serde_json::from_str(&look("", SOURCE, &form, "")).unwrap();
+        assert_eq!((looked["kind"].as_str(), looked["pages_in_file"].as_u64(), looked["paper"].as_str()), (Some("pdf"), Some(2), Some("a4")), "{looked}");
+        assert_eq!((looked["differ"].clone(), looked["other"].clone()), (json!([2]), json!("letter")), "{looked}");
+        assert!(["size_line", "resize", "change"].iter().all(|k| !looked[k].as_str().unwrap_or("").is_empty()), "{looked}");
+        let first: Value = serde_json::from_str(&look("", SOURCE, &form, "1")).unwrap();
+        assert_eq!((first["kept"].clone(), first["differ"].clone(), first["size_line"].clone()), (json!([1]), json!([]), json!("")), "{first}");
+        let text: Value = serde_json::from_str(&look("", SOURCE, &dir.join("note.txt").display().to_string(), "")).unwrap();
+        assert_eq!(text["kind"], "unknown", "{text}");
+        assert!(dir.join("form.pdf").is_file() && std::fs::read_dir(&dir).unwrap().count() == 2, "nothing copied");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

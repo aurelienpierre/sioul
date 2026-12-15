@@ -965,3 +965,57 @@ fn a_write_over_a_damaged_copy_keeps_its_good_twin_as_the_earlier_version() {
     assert_eq!(store.read_version(&path, first.generation).unwrap().bytes, b"draft one", "the twin's content kept: an undo, never lost");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The folders below a folder (`Store::folders`), as they were found by
+/// parsing every folder of the root's list (until 15 December 2026).
+fn folders_by_every_one(store: &Store, under: &LogicalPath) -> Vec<String> {
+    let (_, listed) = store.root_folders(under.root_name(), under.root()).unwrap();
+    let mut out = std::collections::BTreeSet::new();
+    for folder in &listed {
+        let Some(path) = LogicalPath::checked_any(folder) else { continue };
+        if path.is_within(under) {
+            let mut parent = path.clone();
+            while parent != *under && !parent.is_root() {
+                out.insert(parent.as_str().to_string());
+                parent = parent.folder();
+            }
+            out.insert(path.as_str().to_string());
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// A path's `metadata`, `exists` or listing asks for the folders below
+/// one (`Store::folders`): each call looks at those alone, never at every
+/// folder of the root, and finds the same as before, names that sort
+/// between a folder and its own ("a-x", "a.b", "a0") left out. Until 15
+/// December 2026 each call parsed the whole root's list, and a walk of a
+/// history of thousands of folders (`history::prune`), or a copy kept per
+/// file received, made thousands of calls of thousands each: a phone's
+/// exchange turned for minutes at full use of a core (share-spin).
+#[test]
+fn the_folders_below_one_are_found_without_looking_at_every_folder() {
+    let (base, store) = made("folders-below");
+    for n in 0..400 {
+        store.write(&p(&format!("state/share/history/notes/f{n}/2026-12-15T16-00-00.000Z")), b"kept", How::default()).unwrap();
+    }
+    for path in ["state/h/a/f", "state/h/a-x/f", "state/h/a/b/f", "state/h/a.b/f", "state/h/a0/f", "state/h/ab/c/d/f", "state/h/a/b/c/d/f"] {
+        store.write(&p(path), b"x", How::default()).unwrap();
+    }
+    for under in ["state/h/a", "state/h/a/b", "state/h", "state/h/ab", "state/h/nothing", "state/share/history/notes/f17", "state/share/history", "state"] {
+        let under = p(under);
+        let found: Vec<String> = store.folders(&under).unwrap().iter().map(|f| f.as_str().to_string()).collect();
+        assert_eq!(found, folders_by_every_one(&store, &under), "{under}");
+    }
+    let names = |under: &str| store.folders(&p(under)).unwrap().iter().map(|f| f.as_str().to_string()).collect::<Vec<_>>();
+    assert_eq!(names("state/h/a"), ["state/h/a", "state/h/a/b", "state/h/a/b/c", "state/h/a/b/c/d"]);
+    assert_eq!(names("state/h/ab"), ["state/h/ab/c", "state/h/ab/c/d"]);
+    // The work: the folder itself and those below it, not the 400 others.
+    super::store::FOLDERS_LOOKED.with(|n| n.set(0));
+    for n in 0..400 {
+        assert_eq!(names(&format!("state/share/history/notes/f{n}")), [format!("state/share/history/notes/f{n}")]);
+    }
+    let looked = super::store::FOLDERS_LOOKED.with(std::cell::Cell::get);
+    assert!(looked <= 400, "{looked} folders looked at for 400 calls of one folder each: every folder of the root at each call");
+    let _ = std::fs::remove_dir_all(&base);
+}

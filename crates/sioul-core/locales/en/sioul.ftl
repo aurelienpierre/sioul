@@ -2433,6 +2433,8 @@ composed-folded = “{ $title }” is in the list of “{ $whole }” now.
 composed-item-step = “{ $title }” is a step now.
 composed-item-task = “{ $title }” is a task now.
 composed-done-too = Done. “{ $whole }” is done too.
+# A step done by the command line or an agent: Sioul's rule closes its bigger task at the window's or the phone's next pass.
+composed-closes-soon = Done. “{ $whole }” will be done too in a moment, by one of Sioul's rules.
 task-step-of-field = A step of… (a task's title)
 task-step-of = A step of “{ $title }”
 task-make-step-of = Make it a step of…
@@ -2645,7 +2647,7 @@ set-account-fetch-help = 0 follows the other addresses. A public address can be 
 set-account-shield = Protected against harassment
 set-account-shield-help = For a public address that may bring insults: its mail is read first; hostile messages are set aside without showing their text, the rest is summarised by topic.
 set-account-forged-move = Move forged mail into its folder as it arrives
-set-account-forged-move-help = Off, forged mail stays where it arrives: marked, with its banner, in the Porch's Forged lane, and it moves only when you say it is forged. On, it moves into its folder as soon as it arrives, on every device that fetches this address and shares the part “Spam filter”, once that device has read what you said on the others; in the window, each move is said with Undo, and the phone's background moves wait in the Porch's Forged lane. Mail that only fails its domain's check, mailing lists and replies to your own messages never move by themselves.
+set-account-forged-move-help = Off, forged mail stays where it arrives: marked, with its banner, in the Porch's Forged lane, and it moves only when you say it is forged. On, it moves into its folder as soon as it arrives, on every device that fetches this address, while all your devices share the part “Spam filter” and once that device has read what you said on the others; in the window, each move is said with Undo, and the phone's background moves wait in the Porch's Forged lane. Mail that only fails its domain's check, mailing lists and replies to your own messages never move by themselves.
 set-account-mark-phishing = Mark what you say is forged for your other mail apps
 set-account-mark-phishing-help = When you say a message is forged, it is also marked as phishing on the server ($Phishing), so that your other mail apps can see it. Never for what Sioul found by itself.
 set-account-shield-ai = Let the AI read it first
@@ -5141,6 +5143,7 @@ share-device-counts = It counts again here (it said something newer): nothing wa
 share-device-unknown = This device is not known here: nothing was removed.
 share-older-copy = An older copy was put back here by hand (its date before the version last seen): that version is back, the older copy kept beside it as “{ $copy }”. To send an older version, use Put back below.
 share-missing = { $file } changed on another device a day ago, but its content has not come: is the sync app still carrying the sharing folder?
+share-missing-server = { $file } changed on another device more than a day ago, but its content is not on your server yet, so that device has not sent it. Sioul keeps asking for it by itself. If it does not come, open Sioul on the device that changed it.
 share-no-room = { $file } waits: this device lacks room for it (and for the copy kept before it is written).
 share-name-clash = { $file } waits: another file here differs from it by case or accents only, which this device's storage takes for one.
 share-refused = { $file } is not written: its place goes through a link, or into the sharing folder or Sioul's own.
@@ -5413,7 +5416,7 @@ paper-renew-other = It ends soon.
 ui-papers = Papers
 ui-letters = Letters
 new-paper = A paper
-new-letter = A paper letter (scan)…
+new-letter = A paper letter…
 papers-help = The papers asked again and again, each with its file and how long it holds. Their files are kept in the papers' folder (⚙), plain files any program opens. A reminder comes when one should be renewed.
 papers-add = Add a paper
 papers-none = No paper yet. Add one from a file (a scan, a photo), or keep an attachment of a mail with “Keep in papers”.
@@ -6370,7 +6373,6 @@ letters-place = Scans of your paper post, as PDF or pictures, go in { $folder }:
 letters-place-unset = Scans of your paper post go in a folder you choose: Sioul reads each one and shows it here.
 letters-reader-missing = No program on this computer reads scans yet. To read them: { $hint }
 letters-open-folder = Open the folder
-letters-add-scan = Add a scan…
 letters-choose-folder = Choose the folder…
 letters-add-scan-title = A scan of a paper letter
 letters-add-scan-filter = PDF and pictures
@@ -9572,6 +9574,8 @@ agent-mail-act-gone = deleted for good
 agent-mail-act-junk = said spam
 agent-mail-act-not-junk = said not spam, back in the inbox
 agent-mail-act-not-spam = said not spam
+agent-mail-act-forged = said usurped, into the folder for usurped mail
+agent-mail-act-genuine = said legitimate
 agent-mail-act-move = moved to { $folder }
 agent-mail-act-topic = given the topic { $topic }
 agent-mail-act-no-topic = its topic taken off
@@ -11590,6 +11594,8 @@ rules-action-task-set-date = set its date
 rules-action-task-tag = give it a tag
 rules-action-task-move-to-list = move it to a list
 rules-action-task-add-step = add a step
+rules-action-event-end = end its time blocks
+rules-action-task-set-aside-preparation = set aside what prepared it
 rules-action-task-set-aside = set it aside
 rules-action-task-estimate = give it a first estimate
 rules-action-task-call-back = make a task to call them back
@@ -11613,6 +11619,7 @@ rules-param-title = Its name
 rules-param-for = Whom it is for
 rules-param-folder = The folder
 rules-param-model = The model
+rules-param-day = Its appointment's day
 rules-param-days = Business days later
 rules-param-date = The date
 rules-param-tag = The tag
@@ -11910,6 +11917,8 @@ rules-place-filters = Mail's filters
 rules-place-topic = The topic { $topic }
 rules-default-task-make-project = Unless you choose: its project, else the model's.
 rules-default-task-make-title = Unless you choose: its subject, without the words the rule looks for.
+rules-default-task-set-date-days = Unless you choose: its appointment's day, when you choose that instead.
+rules-default-task-set-date-day = Unless you choose: so many business days later.
 rules-default-task-make-days = Unless you choose: as many business days as the model says.
 rules-default-none-tell-level = Unless you choose: as soon as the moment allows.
 rules-default-none-tell-words = Unless you choose: who sent it and its subject.
@@ -11941,6 +11950,8 @@ rule-preset-name-wait-over-told = The end of a wait, told
 rule-preset-name-date-asked-reminded = A task's date asked, reminded
 rule-preset-name-event-reminded = An event, reminded
 rule-preset-name-preparation-set-aside = A preparation set aside after its appointment
+rule-preset-name-time-blocks-end-done = A task done frees its time blocks
+rule-preset-name-time-blocks-end-aside = A task set aside frees its time blocks
 rule-preset-name-paired-task-follows = A paired task follows its appointment
 rule-preset-name-calls-screened = Calls screened
 rule-preset-name-missed-call-task = A missed call to return
@@ -12139,6 +12150,8 @@ rule-if-message-amount = { $test ->
         [below] for less than { $value }
        *[above] for more than { $value }
     }
+rule-from-event-start = its day
+rules-field-event-start = its day
 rule-from-message-subject = its subject
 rule-from-message-project = its project
 rule-from-message-sender = its sender
@@ -12250,6 +12263,10 @@ rule-if-call-circle = { $test ->
         [is-not] not with { $value }
        *[is] with { $value }
     }
+rule-do-task-set-date-day = { $same ->
+        [no] give the tasks paired with it its day, its journeys moving with it
+       *[yes] ask it for its appointment's day
+    }
 rule-do-task-set-date = { $same ->
         [no] ask its task for { $date }
        *[yes] ask it for { $date }
@@ -12347,6 +12364,11 @@ rule-do-movement-place = place it in the budget { $budget }
 rule-do-supply-came-in = say what the task to buy more brought
 rule-do-supply-resupply = make the task to buy more
 rule-do-contract-make-from-payment = note a contract for its recurring payment
+rule-do-event-end = { $same ->
+        [no] take out its time blocks to come, and end the one under way
+       *[yes] end it
+    }
+rule-do-task-set-aside-preparation = set aside the steps that prepared it, and close its task once none is left
 rule-do-task-set-aside = set its preparation aside
 rule-do-task-estimate = give it a first estimate
 rule-do-task-set-date-plain = { $same ->
@@ -12374,6 +12396,26 @@ rule-do-letter-mark-done = { $same ->
 rule-if-task-letter = { $test ->
         [missing] for no letter
        *[exists] for a letter
+    }
+# A task's estimate and its coming back, as a condition (the preset "A bigger task closes with its last step" says both).
+rule-if-task-estimate = { $test ->
+        [missing] without an estimate of its own
+        [exists] with an estimate of its own
+        [above] estimated at more than { $value } minutes
+       *[below] estimated at less than { $value } minutes
+    }
+rule-if-task-repeats = { $test ->
+        [missing] that does not come back
+       *[exists] that comes back
+    }
+# An event's guests and its lasting the whole day, as a condition (the preset "A preparation set aside after its appointment" says both).
+rule-if-event-guests = { $test ->
+        [missing] without guests
+       *[exists] with guests
+    }
+rule-if-event-all-day = { $test ->
+        [missing] not lasting the whole day
+       *[exists] lasting the whole day
     }
 rule-do-paper-keep = keep it in Papers
 rule-do-none-do-not-disturb = turn do-not-disturb on
@@ -12440,11 +12482,13 @@ rule-preset-resupply-task = When a supply runs low, a task to buy more is made, 
 rule-preset-repeating-task-next-turn = When a repeating task is done, it comes back at its next turn.
 rule-preset-bigger-task-closes = When the last step of a bigger task is done, the bigger task is done too.
 rule-preset-wait-over-told = When a task is done, what waits for it starts its clock, and you are told when the wait is over.
-rule-preset-time-blocks-follow = When a task changes, is put off or is done, the time blocks kept for it follow.
+rule-preset-time-blocks-follow = When a task changes or is put off, the time blocks kept for it follow.
 rule-preset-first-estimate = When a task is made, Sioul writes its first estimate, its energy and its areas, which you can change.
 rule-preset-date-asked-reminded = When the date asked of a task comes near, you are reminded as many days before as you chose.
 rule-preset-event-reminded = When an event comes near, you are reminded as long before as you chose.
-rule-preset-preparation-set-aside = When an appointment is over, the task that prepared it is set aside and the one it was for is closed.
+rule-preset-preparation-set-aside = When an appointment is over, the steps still open of the task that prepared it are set aside, and that task is closed once none is left.
+rule-preset-time-blocks-end-done = When a task is done, its time blocks to come are taken out and the one under way ends.
+rule-preset-time-blocks-end-aside = When a task is set aside, its time blocks to come are taken out and the one under way ends.
 rule-preset-paired-task-follows = When an appointment moves, the date of its paired task and its journeys follow.
 rule-preset-child-event-asked = When an event comes into a child's agenda without anyone to take them, you are asked once who does.
 rule-preset-child-event-follow-up = When a child's event of a kind that comes back is over, a task to follow it up is made.
@@ -13395,6 +13439,7 @@ rules-refused-no-target = Tie it to what? Choose a project or a contact.
 rules-refused-no-note = That note could not be read or written.
 rules-refused-no-event = No appointment is tied to it.
 rules-refused-all-day = An appointment lasting the whole day is not moved by minutes.
+rules-refused-not-yet = Its calendar or its task list is brought up to date first: tried again at the next pass.
 rules-refused-card-gone = That contact is no longer in your address books.
 rules-do-group-self = To this thing
 rules-do-group-make = Make from it
@@ -13415,6 +13460,20 @@ rule-act-listed = { $wrote ->
 rule-act-step = { $wrote ->
         [no] { $Subject }: its step was there already.
        *[yes] { $Subject }: a step added.
+    }
+rule-act-whole-done = { $Subject } is done too: its last step is done.
+rule-act-followed = { $wrote ->
+        [no] { $Subject } moved: what follows it was there already.
+       *[yes] { $Subject } moved: what follows it follows.
+    }
+rule-act-ended = { $wrote ->
+        [no] { $Subject }: none of its time blocks is to free.
+       *[yes] { $Subject }: its time block under way ends now.
+    }
+rule-act-unblocked = { $Subject }: a time block to come taken out.
+rule-act-prepared = { $wrote ->
+        [no] { $Subject } is over: nothing of what prepared it was left to set aside.
+       *[yes] { $Subject } is over: what prepared it set aside.
     }
 rule-act-aside = { $wrote ->
         [no] { $Subject } was set aside already.
@@ -13880,7 +13939,13 @@ refused-not-here = This way out does not apply to this item.
 refused-late = It reached its server meanwhile, so it stays as it is now.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-write = Write a letter
+letters-add-letter = Add a letter…
+letters-add-which = Add a letter
+letters-add-received = A letter I received
+letters-add-received-about = Add its scan or its photo; Sioul reads it.
+letters-add-received-phone = A phone does not read scans: add it on a computer.
+letters-add-write = A letter to write
+letters-add-write-about = A new letter, laid out for its envelope.
 letters-reply = Reply by letter
 letters-edit = Open the letter
 letter-editor-title = Letter to { $to }
@@ -13931,6 +13996,41 @@ letter-editor-default = As on the Letters page
 letter-editor-size = Size of the text, in points
 letter-editor-body = Text
 letter-editor-body-hint = The letter's text. *Italics*, **bold**, lists with "- ".
+letter-editor-attachments = Attachments
+letter-editor-attachments-none = No attachment yet. PDF pages and pictures print after the letter, in this order.
+letter-editor-attach = Attach a file…
+letter-editor-attach-title = Attach to the letter
+letter-editor-attach-filter = PDF and pictures
+letter-editor-attachment-pages = Pages…
+letter-editor-attachment-turn = Turn
+letter-editor-attachment-turn-about = Turns the picture a quarter clockwise.
+letter-editor-attachment-remove = Remove
+letter-editor-attachment-remove-about = Takes the attachment off the letter; the file it came from stays where it is.
+letter-attach-pages-count = { $n ->
+        [one] One page
+       *[other] { $n } pages
+    }
+letter-attach-all-pages = All pages
+letter-attach-some-pages = Only these pages
+letter-attach-pages-hint = For example 3-4, or 1, 3
+letter-attach-size = { $count ->
+        [one] Page { $pages } is
+       *[other] Pages { $pages } are
+    } { $size }; this letter is { $paper }.
+letter-attach-resize = Resize them to { $paper }
+letter-attach-change-paper = Make the whole letter { $paper }
+letter-attach-keep = Keep them as they are
+letter-attach-annotations = This PDF has filled fields or notes: they will not print. Flatten it first (print it to a PDF).
+letter-attach-pictures = { $n ->
+        [one] One picture
+       *[other] { $n } pictures
+    }
+letter-attach-one-per-page = One per page
+letter-attach-fewest = On the fewest pages, to spare paper
+letter-attach-upright = Pictures lying sideways are turned upright when this computer can tell; Turn changes it.
+letter-attach-unread = { $name } is not a PDF or a picture Sioul prints: it is left out.
+letter-attach-confirm = Attach
+letter-attach-apply = Apply
 letter-editor-sent-day = Day it went
 letter-editor-sent-how = How it went
 letter-editor-sent-tracking = Tracking number, if any
@@ -13981,6 +14081,36 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+letter-remark-attachment-missing = The attachment { $file } is not beside the letter any more: attach it again.
+letter-remark-attachment-unread = The attachment { $file } does not open as a PDF or a picture: it is left out.
+letter-remark-attachment-size = In { $file }, { $count ->
+        [one] page { $pages } is
+       *[other] pages { $pages } are
+    } { $size }, not { $paper }: { $count ->
+        [one] it keeps its
+       *[other] they keep their
+    } own size.
+letter-remark-attachment-pages-beyond = { $file } has { $last } pages: the pages chosen beyond them are left out.
+letter-remark-attachment-annotations = { $file } has filled fields or notes that will not print: flatten it first (print it to a PDF).
+letter-remark-attachment-tiff = { $file } is a TIFF picture, which Sioul does not print: save it as a PDF or a PNG.
+letter-paper-a4 = A4
+letter-paper-letter = US Letter
+letter-paper-legal = US Legal
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] one page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } of { $pages }
+letter-attached-resized = resized to { $paper }
+letter-attached-picture-page = Picture, one per page
+letter-attached-picture-packed = Picture, on the fewest pages
+letter-attached-turn-90 = turned a quarter right
+letter-attached-turn-180 = turned upside down
+letter-attached-turn-270 = turned a quarter left
+letter-attached-missing = Not beside the letter any more
+letter-attached-unread = Does not open as a PDF or a picture
 ## Forged mail (forged.rs, porch.rs, view.rs, sioul forged; docs/porch.md, "Forged mail")
 lane-forged = Forged
 lane-about-forged = Not from who it claims to be: its domain says it did not send it, or it uses the name of a brand, a public service, your mail host or your own domain from elsewhere. Nothing is deleted, and nothing here is ever told.
@@ -14028,17 +14158,24 @@ forged-banner-disowned-title = The check of { $domain } failed for this message.
 forged-banner-disowned = Its domain says it did not send it. Mailing lists, forwards and some sending services cause this too, so it may still be genuine: it stays where it is.
 forged-banner-aside = Sioul set it aside; nothing was deleted.
 forged-banner-in-folder = This message is in your folder for forged mail.
-forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
-forged-genuine = It is genuine
+forged-banner-in-folder-text = If it is legitimate, choose “Legitimate” on its card: it goes back to the inbox.
 forged-block = Block { $who }
-forged-mark = It is forged
-forged-move = Move it with forged mail
-forged-folder-choose = Choose where forged mail goes…
-forged-folder-ask = Choosing a folder for this address's forged mail, apart from Junk, lets you move a message there when you say it is forged. It moves nothing by itself: that is a switch of its own on this address's card. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
 forged-folder-use = Use this folder
 forged-folder-create = Make this folder
-forged-folder-made = “{ $folder }” is the folder for forged mail of { $account }: a message goes there when you say it is forged.
-forged-folder-first = Choose where forged mail goes first: open a forged message and press “Choose where forged mail goes…”.
+forged-folder-made = “{ $folder }” is the folder for usurped mail of { $account }: a message goes there when you choose “Usurped” on its card.
+forged-folder-first = Choose where usurped mail goes first: choose “Usurped” on the message's card, and it asks.
+standing-legitimate = Legitimate
+standing-usurped = Usurped
+standing-spam = Spam
+standing-tip = Legitimate, usurped or spam: choose what this message is.
+standing-by-you = Your word.
+standing-by-folder = Where it lies.
+standing-by-sioul = Sioul's verdict, which counts until you choose another.
+standing-note-usurped = Choosing Usurped moves it into your folder for usurped mail.
+standing-note-usurped-folder = Choosing Usurped first asks where this address keeps usurped mail.
+standing-note-spam = Choosing Spam moves it into the junk folder.
+standing-folder-ask = Where should this address's usurped mail go, apart from Junk? Sioul moves this message there once the folder is chosen. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
+standing-said-usurped = Said usurped, on all your devices.
 forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
 undo-forged = Moved into “{ $folder }”.
 undo-genuine = Back in the inbox.
@@ -14047,6 +14184,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } forged messages moved into “{ $folder }”.
 }
 forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
+forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. It moves only when you say it is forged.
 mailbox-forged = forged
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
