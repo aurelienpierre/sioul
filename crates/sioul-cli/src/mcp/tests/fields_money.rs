@@ -168,7 +168,8 @@ fn every_field_of_a_movement_is_read() {
     for name in fields::readable("movement") {
         assert!(data.contains_key(&name), "movement: {name} is not read through MCP: {data:?}");
     }
-    let changed = call(&mut server, "update_movement", json!({ "movement": address, "who": "Zz guard lessons, renamed", "net": -32, "on": "2026-10-04", "note": "Moved", "paid_on": "2026-10-04", "gross": -33, "fees": [{ "kind": "processor", "amount": 1 }], "planned": false }));
+    let changed = call(&mut server, "update_movement", json!({ "movement": address, "who": "Zz guard lessons, renamed", "net": -32, "on": "2026-10-04", "note": "Moved", "paid_on": "2026-10-04", "gross": -31, "fees": [{ "kind": "processor", "amount": 1 }], "planned": false }));
+    // What was paid less its fees is what left the account (`movements_acts::figures`: gross − fees = net): 31 paid, 1 of fees, 32 gone.
     assert_eq!(changed["isError"], false, "{changed}");
     // Its parts between two budgets open to agents, as the money page's split writes them.
     let other = call(&mut server, "add_money_record", json!({ "kind": "budget", "fields": { "title": "Zz guard parts", "period": "month" } }));
@@ -320,9 +321,10 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     let id = uri.trim_start_matches("sioul:client/").to_string();
     let record_now = |door: &Memory| complete(&Value::Object(super::super::clients::client_record(&record::find(door, &id).unwrap().unwrap(), &sioul_core::clients::Clients::default())), "client");
     let read = record_now(&door);
-    assert_eq!(read["billing"]["city"], "Paris", "{read:?}");
+    // The billing identity holds its postal address whole (`clients::record::Billing::address`), as the client's page writes it.
+    assert_eq!(read["billing"]["address"]["city"], "Paris", "{read:?}");
     let mut billing = read["billing"].as_object().unwrap().clone();
-    billing.insert("city".into(), json!("Lyon"));
+    billing["address"]["city"] = json!("Lyon");
     billing.insert("terms_days".into(), json!(45));
     billing.insert("order".into(), json!("PO-9"));
     let written = ask(json!({ "name": "Zz Guard Atelier, renamed", "cards": ["c-guard-1", "c-guard-2"], "billing": billing, "agreed": "2026-11-24", "archived": "2026-12-01", "declined": null }));
@@ -333,7 +335,7 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     for key in ["name", "cards", "agreed", "archived", "declined"] {
         assert_eq!(read[key], written[key], "client: {key}");
     }
-    assert_eq!((read["billing"]["city"].clone(), read["billing"]["terms_days"].clone(), read["billing"]["order"].clone()), (json!("Lyon"), json!(45), json!("PO-9")), "{read:?}");
+    assert_eq!((read["billing"]["address"]["city"].clone(), read["billing"]["terms_days"].clone(), read["billing"]["order"].clone()), (json!("Lyon"), json!(45), json!("PO-9")), "{read:?}");
     every_writable_written("client", &written, &[]);
     let again = super::super::clients::update_client_in(&s, &door, &super::super::tools::Args::of(&ask(json!({ "client": uri, "fields": read })))).unwrap();
     assert_eq!(again.data["changed"], false);
@@ -437,6 +439,15 @@ fn every_setting_is_read_and_written_through_mcp() {
         assert_eq!(answer.data["updated"], true, "{key}: {}", answer.data);
         assert_eq!(&read(key), value, "{key} reads back otherwise");
     }
+    // The times for you (next-0.5.5's list, 15 December 2026), through the window's own writer: a new one
+    // takes an id, its hours as the window writes them; hours that do not read refused, nothing changed.
+    set(json!({ "key": "for_you", "value": [{ "name": "Walk", "from": "7:00", "to": "08:00" }] })).unwrap();
+    let times = read("for_you");
+    assert_eq!((times[0]["name"].as_str(), times[0]["from"].as_str()), (Some("Walk"), Some("07:00")), "{times}");
+    assert!(times[0]["id"].as_str().is_some_and(|id| !id.is_empty()), "an id of its own: {times}");
+    let kept = std::fs::read_to_string(&path).unwrap();
+    assert!(set(json!({ "key": "for_you", "value": [{ "from": "soon", "to": "19:00" }] })).is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), kept, "hours that do not read: nothing written");
     // A TOML literal, as edit_config took it before; several keys at once; null for Sioul's default.
     set(json!({ "key": "planning.window_days", "body": "30" })).unwrap();
     assert_eq!(read("planning.window_days"), json!(30));
@@ -459,6 +470,10 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("not_a_real_setting", json!(true), "no setting of Sioul's"),
         ("reading.size", json!("big"), "would not read"),
         ("reading.family", json!("[code hidden]"), "what Sioul hides"),
+        // In its type, out of the range the window holds it to (`sections::RANGES`).
+        ("reading.size", json!(200), "a whole number from 8 to 40"),
+        ("language", json!("klingon"), "one of \"en\", \"fr\""),
+        ("reading.family", json!("a\nb"), "on one line"),
     ] {
         let refused = set(json!({ "key": key, "value": value })).err().expect("refused");
         assert!(refused.contains(why), "{key}: {refused}");

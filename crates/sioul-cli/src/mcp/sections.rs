@@ -20,7 +20,11 @@
 //! and a table holding one is written key by key, never whole. A device's
 //! line goes through `devices`, as Settings ▸ Devices writes it. Each value
 //! is checked against the whole configuration before anything is written:
-//! one that would leave it unreadable is refused, nothing changed.
+//! one that would leave it unreadable is refused, nothing changed; then
+//! against the range the window holds it to (`RANGES`: a language Sioul
+//! speaks, a size of text it can show), and a mail account's folder for
+//! forged mail against the folders its server has (`forged::choose`,
+//! nothing made on a server), as Settings checks them.
 
 use super::items::say_in_window;
 use super::ledger::json_of;
@@ -52,6 +56,109 @@ pub(super) fn catalogue() -> Vec<Entry> {
         }
     }
     out
+}
+
+/// What a setting takes beyond its type, where the window holds it to
+/// less than its type allows: checked once the whole configuration reads
+/// with the value (the review of 8 December 2026, B1, and mcp-ux 3, kept when
+/// every key opened to agents, 15 December 2026).
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Takes {
+    /// One of these words.
+    OneOf(&'static [&'static str]),
+    /// Any text of one line, at most 200 characters.
+    Text,
+    /// A whole number in this range.
+    Whole(i64, i64),
+    /// A number in this range.
+    Number(f64, f64),
+}
+
+/// The keys the window holds to a range of their own, by their catalogue
+/// path; every other key takes what its type allows.
+pub(super) const RANGES: &[(&str, Takes)] = &[
+    ("language", Takes::OneOf(&["en", "fr"])),
+    ("theme", Takes::OneOf(&["light", "dark"])),
+    ("reading.family", Takes::Text),
+    ("reading.size", Takes::Whole(8, 40)),
+    ("reading.spacing", Takes::Number(1.0, 3.0)),
+    ("tasks.estimate", Takes::Whole(1, 600)),
+    ("planning.window_days", Takes::Whole(14, 90)),
+    ("planning.pace", Takes::OneOf(&["adaptive", "steady"])),
+    ("agenda.day_start", Takes::Whole(0, 23)),
+    ("agenda.between", Takes::Whole(0, 240)),
+    ("agenda.new_event", Takes::Whole(5, 1440)),
+    ("account[].forged_folder", Takes::Text),
+];
+
+impl Takes {
+    /// The value checked: none when it fits, else a sentence saying what fits.
+    pub(super) fn refusal(&self, key: &str, value: &Value) -> Option<String> {
+        let fits = match (self, value) {
+            (Takes::OneOf(words), Value::String(w)) => words.contains(&w.as_str()),
+            (Takes::Text, Value::String(w)) => !w.contains(['\n', '\r']) && w.chars().count() <= 200,
+            (Takes::Whole(low, high), Value::Number(n)) => n.as_i64().is_some_and(|n| (*low..=*high).contains(&n)),
+            (Takes::Number(low, high), Value::Number(n)) => n.as_f64().is_some_and(|n| (*low..=*high).contains(&n)),
+            _ => false,
+        };
+        (!fits).then(|| format!("“{key}” takes {}; nothing was changed.", self.said()))
+    }
+
+    /// What it takes, in words.
+    pub(super) fn said(&self) -> String {
+        match self {
+            Takes::OneOf(words) => format!("one of {}", words.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(", ")),
+            Takes::Text => "a text in quotes, on one line".to_string(),
+            Takes::Whole(low, high) => format!("a whole number from {low} to {high}"),
+            Takes::Number(low, high) => format!("a number from {low} to {high}"),
+        }
+    }
+}
+
+/// The range a key is held to, by the catalogue path that says it
+/// (`account.home.forged_folder` by `account[].forged_folder`); none when
+/// its type says all.
+pub(super) fn range_of(key: &str) -> Option<Takes> {
+    let parts: Vec<&str> = key.split('.').collect();
+    RANGES.iter().find(|(path, _)| *path == key || holds(&pattern(path), &parts)).map(|(_, takes)| *takes)
+}
+
+/// A mail account's folder for forged mail (`account.<id>.forged_folder`)
+/// as the window chooses it (`forged::choose`): one its server has, with no
+/// other purpose, by either name, written by its server name; "" or null for
+/// none. Never made here: the person makes one in Sioul (review of the
+/// second build, SF8). The account is read from the configuration as it is.
+fn forged_folder(s: &Session, file: &toml::Value, key: &str, value: &Value) -> Result<Option<Value>, String> {
+    let Some(id) = key.strip_prefix("account.").and_then(|rest| rest.strip_suffix(".forged_folder")) else { return Ok(None) };
+    let Some(typed) = value.as_str().filter(|t| !t.trim().is_empty()) else { return Ok(None) };
+    let Ok(config) = file.clone().try_into::<Config>() else { return Ok(None) };
+    // An account the file has not: said by the check of the whole file, as for any key of a list.
+    let Some(account) = config.account(id) else { return Ok(None) };
+    match sioul_core::forged::choose(&sioul_sync::mailbox::folders(&account.id), typed, false) {
+        Ok(sioul_core::forged::Choice::Use(name) | sioul_core::forged::Choice::Make(name)) => Ok(Some(Value::String(name))),
+        Err(why) => Err(format!("{} Nothing was changed.", s.say(why, &[("folder", one_line(typed))]))),
+    }
+}
+
+/// Once a mail account's folder for forged mail is written, the folders kept
+/// here take its role at once, as Sioul's own choice does
+/// (`mailbox::mark_forged`).
+fn mark_forged_folders(path: &Path, given: &[(String, Value)]) -> Result<(), String> {
+    let ids: Vec<&str> = given.iter().filter_map(|(key, _)| key.strip_prefix("account.").and_then(|rest| rest.strip_suffix(".forged_folder"))).collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let source = crate::files::read_to_string(path).map_err(|e| format!("The configuration cannot be read again: {e}"))?;
+    let config: Config = toml::from_str(&source).map_err(|e| format!("The configuration cannot be read again: {e}"))?;
+    for id in ids {
+        if let Some(account) = config.account(id) {
+            // "" is none, as the window writes it.
+            let mut marked = account.clone();
+            marked.forged_folder = marked.forged_folder.filter(|name| !name.trim().is_empty());
+            sioul_sync::mailbox::mark_forged(&marked).map_err(|e| format!("account.{id}.forged_folder: written; the folders kept here keep their roles until the next sync ({e:?})"))?;
+        }
+    }
+    Ok(())
 }
 
 /// A catalogue path's segments: `account[].shield` → account, *, shield; `<key>` → *.
@@ -192,9 +299,11 @@ fn simulate(file: &mut toml::Value, key: &str, value: Option<toml::Value>) -> Re
 
 /// A value of JSON as the window's writer takes it, when it takes it so:
 /// a switch, a number, a text, a list of texts or of numbers, the days off,
-/// a week's hours.
+/// a week's hours, the times for you.
 fn setting_of(key: &str, value: &Value) -> Option<SettingValue> {
     match value {
+        // The times for you, as Settings ▸ Hours writes them: each kept by its id, a new one given one, hours checked.
+        Value::Array(_) if key == "for_you" => serde_json::from_value::<Vec<sioul_core::for_you::ForYou>>(value.clone()).ok().map(SettingValue::ForYou),
         Value::Bool(b) => Some(SettingValue::Bool(*b)),
         Value::Number(n) if n.is_i64() => n.as_i64().map(SettingValue::Int),
         Value::Number(n) => n.as_f64().map(SettingValue::Float),
@@ -265,8 +374,10 @@ fn listed(entries: &[Entry], section: Option<&str>) -> Answer {
         Some(section) => {
             let keys: Vec<&Entry> = entries.iter().filter(|e| e.path == section || e.path.starts_with(&format!("{section}.")) || e.path.starts_with(&format!("{section}[]"))).collect();
             let access = |path: &str| if table::is_access_switch(path) { "read only: the person's own switch for agents" } else if path.starts_with("device.") { "read; written through devices" } else if path == "format" { "internal" } else { "read and written" };
-            let lines: Vec<String> = keys.iter().map(|e| format!("- {} ({}; {}): {}", e.path, e.shape, access(&e.path), e.about.chars().take(160).collect::<String>())).collect();
-            let data: Vec<Value> = keys.iter().map(|e| json!({ "key": e.path, "type": e.shape, "access": access(&e.path), "about": e.about })).collect();
+            // What a key held to a range takes, in its line: a client may pass on the text alone (issue #3).
+            let takes = |path: &str| RANGES.iter().find(|(p, _)| *p == path).map(|(_, t)| t.said());
+            let lines: Vec<String> = keys.iter().map(|e| format!("- {} ({}; {}{}): {}", e.path, e.shape, access(&e.path), takes(&e.path).map(|t| format!("; {t}")).unwrap_or_default(), e.about.chars().take(160).collect::<String>())).collect();
+            let data: Vec<Value> = keys.iter().map(|e| json!({ "key": e.path, "type": e.shape, "access": access(&e.path), "takes": takes(&e.path), "about": e.about })).collect();
             let text = if lines.is_empty() { format!("No section “{}”: list gives them.", one_line(section)) } else { format!("The keys of {section} ([] each entry of a list, <key> a key of one's own):\n{}", lines.join("\n")) };
             Answer { text, data: json!({ "file": "config.toml", "section": section, "keys": data }) }
         }
@@ -290,7 +401,7 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
         "read" => read_in(s, &s.config_path, args),
         _ => {
             // Checked first, as the file is: a switch or a wrong value refused whatever the profile.
-            let given = checked(&s.config_path, args)?;
+            let given = checked(s, &s.config_path, args)?;
             // A custom --config file may be outside the sealed store: never written in clear.
             let path = super::settings::writable_config(s)?;
             written(s, &path, &given)
@@ -330,14 +441,16 @@ pub(super) fn read_in(_s: &Session, path: &Path, args: &Args) -> Result<Answer, 
 /// is written; then each through its writer, all said in the window as one
 /// change with Undo.
 pub(super) fn set_in(s: &Session, path: &Path, args: &Args) -> Result<Answer, String> {
-    let given = checked(path, args)?;
+    let given = checked(s, path, args)?;
     written(s, path, &given)
 }
 
 /// The keys `set` is given, each leaf alone, checked against the
 /// configuration at `path` as it is: known to the catalogue, none of the
-/// person's switches, the whole configuration still read with them.
-fn checked(path: &Path, args: &Args) -> Result<Vec<(String, Value)>, String> {
+/// person's switches, the whole configuration still read with them; then
+/// each in the range the window holds it to (`RANGES`), and a folder for
+/// forged mail one its server has, taken by its server name.
+fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>, String> {
     let mut given: Vec<(String, Value)> = Vec::new();
     match (args.text("key")?, super::fields::given(args)?) {
         (Some(key), None) => {
@@ -380,7 +493,16 @@ fn checked(path: &Path, args: &Args) -> Result<Vec<(String, Value)>, String> {
         simulate(&mut file, key, toml_of(value)?).map_err(|e| format!("“{key}”: {e}. Nothing was changed."))?;
     }
     // The whole configuration, as it would be: one value of the wrong kind would leave it unreadable.
-    file.try_into::<Config>().map_err(|e| format!("The configuration would not read with that: {e}. Nothing was changed."))?;
+    file.clone().try_into::<Config>().map_err(|e| format!("The configuration would not read with that: {e}. Nothing was changed."))?;
+    // Each value in the range the window holds it to; null is Sioul's default again.
+    for (key, value) in &mut given {
+        if let Some(refusal) = range_of(key).filter(|_| !value.is_null()).and_then(|takes| takes.refusal(key, value)) {
+            return Err(refusal);
+        }
+        if let Some(server_name) = forged_folder(s, &file, key, value)? {
+            *value = server_name;
+        }
+    }
     Ok(given)
 }
 
@@ -406,6 +528,9 @@ fn written(s: &Session, path: &Path, given: &[(String, Value)]) -> Result<Answer
     }
     if let Some(failed) = failed {
         return Err(if changed { format!("{failed}. What was written before it is said in Sioul's window, with Undo.") } else { format!("{failed}. Nothing was changed.") });
+    }
+    if changed {
+        mark_forged_folders(path, given)?;
     }
     Ok(Answer {
         text: if changed { format!("{line} Sioul's window says so, with Undo.") } else { "Nothing changed: it was already so.".to_string() },
