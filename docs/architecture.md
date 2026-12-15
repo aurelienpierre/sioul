@@ -22,6 +22,7 @@ The guide says it for everyone: [How Sioul is built](https://sioul.aurelienpierr
 - **Mail**: Maildir, readable by notmuch and mutt.
 - **Calendars and contacts**: vdir, one `.ics` or `.vcf` per item, as pimsync and khal use.
 - **Tasks**: VTODO files in the calendars' vdir; their links inside them (RFC 9253). **Links between things that cannot hold them**: `links.toml`. **Time spent**: one TOML file per month. **Today's choices** (weather, "not now"): `today.toml` in the state folder. SQLite and tantivy wait until plain files are too slow.
+- **What links reach and the tie index**: kept in memory on each device and updated from what changed, file by file, never a second copy of the truth ([database.md](database.md#the-local-index)).
 - **History**: a file another device changes is kept as it was, on this device, to be put back ([database.md](database.md#earlier-versions)).
 - **Between your devices**: what only Sioul keeps (settings, senders, time, health…) travels as sealed records, one file per device, through a folder your sync app carries ([database.md](database.md)).
 - **Projects**: your own Markdown files, and one file that names them, among Sioul's own lists ([notes-folder.md](notes-folder.md#what-lives-where)).

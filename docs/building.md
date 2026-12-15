@@ -103,7 +103,8 @@ Not counted: GPU memory.
 
 ### Timing lines (`sioul-perf`)
 Sioul writes a line beginning `sioul-perf:` to its error output (logcat on Android: `adb logcat -s sioul | grep sioul-perf`) each time it does one of the costly things below. Each line holds counts and times only, never a name, a title or an address, and costs a clock read, so they stay on in every build, on the computer and the phone:
-- `everything read in N ms: tasks … ms (count), events …, contacts …, notes …, drafts …, mail index … ms (messages), ledger … ms (lines), projects …, the rest …` is one read of everything links reach (`links::Loaded::read`, `ReadTimes`), by kind. The window, `sioul links` and the agents' tools make it.
+- `everything read in N ms: tasks … ms (count), events …, contacts …, notes …, drafts …, mail index … ms (messages), ledger … ms (lines), projects …, the rest …` is one read of everything links reach (`links::Loaded::read`, `ReadTimes`), by kind. `sioul links` and the agents' tools make it.
+- `kept: everything updated in N ms[, read whole]: N files and N parts read again; N tasks, …` is the window's reading kept and updated from what changed (`kept::Kept::refresh`), in place of a whole read.
 - `plan: N tasks planned in N ms, after everything read in N ms` is one re-plan of the Tasks job (`work::replan_now`): the read, then the plan made from it.
 - `the first frame drawn N ms after the start` is said once per start. On Android and with `SIOUL_TIMING` set, the start's other steps are timed too (`Sioul: … after N ms`).
 - `ties: N built in N ms (N ms reading their stores), about N KB, N things` is the tie index made from scratch (`ties::Built`). `ties: N kept in N ms: …` is the same index updated from what changed ([database.md](database.md#the-local-index)).
