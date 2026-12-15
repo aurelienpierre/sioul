@@ -33,6 +33,13 @@ import com.aurelienpierre.sioul
 SioulWindow {
     id: window
 
+    // Sioul's Rust side, declared first: QML makes it before the window's other objects, and its
+    // making starts the read of the last view this device showed (lastview.rs), which then runs
+    // while the engine makes the rest of the window.
+    Sioul {
+        id: sioul
+    }
+
     // The page shown: the one this device showed last (`startPage`), else the Porch.
     property int page: window.startPage
     // The page this device showed last, kept with how each page was left (`viewNumber("open-page")`,
@@ -1421,10 +1428,6 @@ SioulWindow {
         // (desktop.rs, `follow`; Icon.qml reads its name again).
         onDarkChanged: sioul.followIcons(dark, chosen !== "")
         onChosenChanged: sioul.followIcons(dark, chosen !== "")
-    }
-
-    Sioul {
-        id: sioul
     }
 
     // The phone's on-screen keyboard (KeyboardRoom.java, devicekind.rs): its

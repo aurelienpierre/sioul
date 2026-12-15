@@ -27,9 +27,9 @@
 //!
 //! Written off the window's thread, `GATHER` after the views changed (one
 //! write for a burst of publishes), and at once when the phone puts Sioul away.
-//! Read as soon as the store is open (`read_early`), while the QML engine
-//! reads the window's files, and set by the window's `start`, before its
-//! first frame.
+//! Read from the moment QML makes the window's Rust object (`read_early`),
+//! while the engine makes the rest of the window, and set by the window's
+//! `start`, before its first frame.
 
 use crate::backend::{QtThread, Shared};
 use serde::{Deserialize, Serialize};
@@ -197,39 +197,35 @@ pub(crate) fn write_now(shared: &Shared) {
 /// it showed before there was a last view, rather than wait for ever.
 pub(crate) const STALE_AT_MOST: std::time::Duration = std::time::Duration::from_secs(120);
 
-/// The last view read at the process's start (`read_early`), handed to the
-/// window's `start` (`show_at_start`): taken once. A hand-off between `run`,
-/// which starts the read as soon as the store is open, and the window's
-/// object, which QML makes some 800 ms later on a phone, as `NOT_SEALED` is.
-static EARLY: std::sync::Mutex<Option<std::sync::mpsc::Receiver<Option<Shown>>>> = std::sync::Mutex::new(None);
-
 /// How long the window's `start` waits for the early read before its first
 /// frame, at most; past it, the views are set when the read ends, after the frame.
 pub(crate) const EARLY_WAIT: std::time::Duration = std::time::Duration::from_millis(200);
 
-/// At the process's start, as soon as the store is open (`run`): the last
-/// view read, checked and marked (`shown`) on a thread of its own, while the
-/// QML engine reads the window's files, so that the window's `start` finds it
-/// ready and sets it before the first frame (on 15 December 2026 it was read
-/// from `start` and set 600 ms after the first frame).
-pub(crate) fn read_early() {
+/// The last view read, checked and marked (`shown`) on a thread of its
+/// own, begun as QML makes the window's Rust object (`WindowShared`, which
+/// main.qml declares first) so that it runs while the engine makes the rest
+/// of the window, some hundreds of ms on a phone; its receiving end goes to
+/// that object alone (`Shared::last_view_early`), which `start` takes. No
+/// state outside the object: until 16 December 2026 it was read from `start`
+/// itself and set 600 ms after the first frame.
+pub(crate) fn read_early() -> std::sync::mpsc::Receiver<Option<Shown>> {
     let (sent, taken) = std::sync::mpsc::channel();
-    if let Ok(mut early) = EARLY.lock() {
-        *early = Some(taken);
-    }
+    let began = std::time::Instant::now();
     crate::spawn_named("lastview", move || {
-        let _ = sent.send(read(&Here::now()).map(|kept| kept.shown()));
+        let shown = read(&Here::now()).map(|kept| kept.shown());
+        eprintln!("sioul-perf: the last view read in {} ms, ended {} ms after the start", began.elapsed().as_millis(), crate::since_start().as_millis());
+        let _ = sent.send(shown);
     });
+    taken
 }
 
 /// The window's `start`: the last view's views set where the window has none
 /// yet, said as filled from the last view (`perf`). Before the first frame
-/// when the early read is done within `EARLY_WAIT` (it began some 800 ms
-/// before); else as soon as it ends. Any view still from the last view
+/// when the early read is done within `EARLY_WAIT` (it began as QML made
+/// the window's object); else as soon as it ends. Any view still from the last view
 /// `STALE_AT_MOST` later is taken away.
-pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, qt: &QtThread) {
-    let taken = EARLY.lock().ok().and_then(|mut early| early.take());
-    let Some(taken) = taken else { return };
+pub(crate) fn show_at_start(sioul: std::pin::Pin<&mut crate::backend::qobject::Sioul>, qt: &QtThread, early: Option<std::sync::mpsc::Receiver<Option<Shown>>>) {
+    let Some(taken) = early else { return };
     match taken.recv_timeout(EARLY_WAIT) {
         Ok(Some(shown)) => apply(sioul, shown),
         Ok(None) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,

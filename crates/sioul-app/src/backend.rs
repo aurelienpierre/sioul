@@ -4626,6 +4626,10 @@ pub(crate) struct Shared {
     /// The views the window shows now, kept for the next start (`lastview::fresh`), and whether their write is asked.
     pub(crate) last_view: Mutex<crate::lastview::LastView>,
     pub(crate) last_view_writing: AtomicBool,
+    /// The read of the last view this device showed, begun as the window's
+    /// object was made (`WindowShared`, `lastview::read_early`): its
+    /// receiving end, taken once by `start` (`lastview::show_at_start`).
+    pub(crate) last_view_early: Mutex<Option<std::sync::mpsc::Receiver<Option<crate::lastview::Shown>>>>,
     /// Mail reports' changes waiting `REPORTS_GATHER` to make the views once (`settled`).
     pub(crate) reports_settling: Arc<AtomicBool>,
 }
@@ -4641,7 +4645,10 @@ struct WindowShared(Arc<Shared>);
 
 impl Default for WindowShared {
     fn default() -> WindowShared {
-        WindowShared(Arc::new(Shared { work: Mutex::new(work::WorkState::load()), ..Shared::default() }))
+        // The last view this device showed, read from here on while QML makes the rest of the
+        // window (main.qml declares `Sioul` first), handed to `start` through this object alone.
+        let last_view_early = Mutex::new(Some(crate::lastview::read_early()));
+        WindowShared(Arc::new(Shared { work: Mutex::new(work::WorkState::load()), last_view_early, ..Shared::default() }))
     }
 }
 
@@ -6737,7 +6744,8 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         // The Porch, its overlaps and the tasks' lists as this device last showed them, with the
         // first frame, until the fresh ones below replace them in place (lastview.rs).
-        crate::lastview::show_at_start(self.as_mut(), &qt);
+        let early = shared.last_view_early.lock().ok().and_then(|mut early| early.take());
+        crate::lastview::show_at_start(self.as_mut(), &qt, early);
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
         work::show_work(&qt, &shared);
