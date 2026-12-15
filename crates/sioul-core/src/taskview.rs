@@ -544,6 +544,10 @@ pub struct CardView {
     pub pinned_time: String,
     /// A step that comes after its appointment (`Task::after`, part E6).
     pub after: bool,
+    /// Not negotiable (`Task::non_negotiable`): Put off… offers no "Not today" (the light cards).
+    pub non_negotiable: bool,
+    /// It comes back (a repeat): Put off…'s Give up says it will not come back.
+    pub repeats: bool,
 }
 
 /// Where a task is pinned, as its panel shows it.
@@ -657,6 +661,8 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         tight,
         in_loop: planned.in_loop,
         after: task.after,
+        non_negotiable: task.non_negotiable,
+        repeats: !task.repeat.is_empty(),
         done_on,
         folded: false,
         fold_line: String::new(),
@@ -2124,6 +2130,10 @@ mod tests {
             let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
             assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
             assert_eq!(detail(&cx, &once, &sessions, &[]).spent_said, spent, "its card's view says it");
+            // What Put off… reads of a task on Now and on its card: not negotiable, and coming back.
+            let firm = Task { non_negotiable: true, ..once.clone() };
+            assert_eq!((card(&cx, &firm).non_negotiable, card(&cx, &firm).repeats), (true, false));
+            assert_eq!((card(&cx, &makeup).non_negotiable, card(&cx, &makeup).repeats), (false, true));
         }
     }
 }

@@ -59,7 +59,14 @@ Item {
         function showTasksAnyway(on) {}
         function showTasks(by, done, query, project) {}
         function foldTask(uid, open) {}
-        function setTaskStatus(uid, status) { return "" }
+        // What Now's card asks (the light cards' Put off…): recorded.
+        property var asked: []
+        function setTaskStatus(uid, status) {
+            mock.asked = mock.asked.concat(["status " + uid + " " + status])
+            return ""
+        }
+        function notNow(uid) { mock.asked = mock.asked.concat(["notNow " + uid]) }
+        function notToday(uid) { mock.asked = mock.asked.concat(["notToday " + uid]) }
         property var started: []
         function focusStart(uid, minutes) { mock.started = mock.started.concat([uid + " " + minutes]) }
         // "Work now", the lists asked again on showing, and the agendas' form (review m6).
@@ -247,6 +254,43 @@ Item {
             compare(JSON.stringify(shell.opened), JSON.stringify([{ uri: "sioul:note/music.md", kind: "note" }]))
             shell.moment = Object.assign({}, shell.moment, { for_you: { words: "Music", open: "", kind: null } })
             verify(all(page, i => i.objectName === "tasksForYouOpen" && i.visible).length === 0, "nothing given: no link")
+            shell.moment = was
+        }
+
+        // Now's card puts its step off with the same menu as a task's card (PutOffMenu.qml, the
+        // light cards): Not now later today, Not today tomorrow (absent when the step is not
+        // negotiable), Give up; one button in Not now's place, so the card keeps its height.
+        function test_now_puts_its_step_off_as_a_card_does() {
+            const was = shell.moment
+            shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }
+            mock.asked = []
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const step = Object.assign({}, mock.row, { non_negotiable: false, repeats: false })
+            const shown = JSON.parse(mock.tasks)
+            shown.now = Object.assign({}, shown.now, { now: step })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => all(page, i => i.objectName === "nowPutOff" && i.visible).length === 1, 2000, "Put off… on Now's card")
+            const button = all(page, i => i.objectName === "nowPutOff" && i.visible)[0]
+            compare(button.text, "task-put-off")
+            verify(all(page, i => i.visible && i.text === "task-not-now").length === 0, "no separate Not now: the same place, the same height")
+            mouseClick(button)
+            const later = all(button, i => typeof i.now === "function" && i.item !== undefined)[0]
+            const menu = later.item
+            tryVerify(() => menu.visible, 2000, "its menu under it")
+            const item = name => all(menu.contentItem, i => i.objectName === name)[0]
+            compare(item("taskNotNow").means, "task-not-now-said")
+            verify(item("taskNotToday").visible, "Not today for a step that can wait")
+            item("taskNotNow").triggered()
+            item("taskNotToday").triggered()
+            item("taskGiveUp").triggered()
+            compare(mock.asked, ["notNow figures", "notToday figures", "status figures cancelled"])
+            menu.close()
+            // Not negotiable: no Not today.
+            shown.now = Object.assign({}, shown.now, { now: Object.assign({}, step, { non_negotiable: true }) })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => !item("taskNotToday").visible, 2000, "absent for a step that is not negotiable")
+            page.tasksText = mock.tasks
             shell.moment = was
         }
 

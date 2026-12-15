@@ -35,7 +35,7 @@ A step of a bigger task says which, and, when that task prepares an appointment,
 
 When several steps are equal, Sioul picks one and says so; it does not hand you a choice to make. Two other choices wait behind **Other choices**. Folded below: what is started, what you might do **if you want**, and what got done this week.
 
-Five buttons: **Start**, **Done**, **Not now**, **Details** (the task's details, nothing started) and **What makes it hard?**
+Five buttons: **Start**, **Done**, **Put off…** (the same four lines as on a task's card: **Not now**, **Not today**, **Do at…** and **Give up**; see [A task, open](#a-task-open)), **Details** (the task's details, nothing started) and **What makes it hard?**
 
 Finishing says what it changed, once, in the status line: "Done. This frees: Send the registered letter."
 

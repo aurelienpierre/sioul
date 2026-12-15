@@ -114,8 +114,8 @@ msgstr "Quand plusieurs étapes se valent, Sioul en choisit une et le dit ; il
 
 #. paragraph
 #: docs/guide/tasks.md:38
-msgid "Five buttons: **Start**, **Done**, **Not now**, **Details** (the task's details, nothing started) and **What makes it hard?**"
-msgstr "Cinq boutons : **Commencer**, **Fait**, **Pas maintenant**, **Détails** (les détails de la tâche, rien ne démarre) et **Qu’est-ce qui rend cela difficile ?**"
+msgid "Five buttons: **Start**, **Done**, **Put off…** (the same four lines as on a task's card: **Not now**, **Not today**, **Do at…** and **Give up**; see [A task, open](#a-task-open)), **Details** (the task's details, nothing started) and **What makes it hard?**"
+msgstr "Cinq boutons : **Commencer**, **Fait**, **Temporiser…** (les mêmes quatre lignes que sur la fiche d’une tâche : **Pas maintenant**, **Pas aujourd’hui**, **Faire à…** et **Abandonner** ; voir [Une tâche, ouverte](#a-task-open)), **Détails** (les détails de la tâche, rien ne démarre) et **Qu’est-ce qui rend cela difficile ?**"
 
 #. paragraph
 #: docs/guide/tasks.md:40

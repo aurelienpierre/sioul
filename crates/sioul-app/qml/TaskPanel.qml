@@ -948,34 +948,6 @@ Panel {
         color: panel.theme.text
     }
 
-    // A line of a menu: what it does, and on its right what that means.
-    component SaidItem: MenuItem {
-        id: said
-
-        property string word: ""
-        property string means: ""
-
-        text: said.word
-        Accessible.name: said.word + (said.means !== "" ? ", " + said.means : "")
-        contentItem: RowLayout {
-            spacing: 16
-
-            Label {
-                Layout.fillWidth: true
-                text: said.word
-                textFormat: Text.PlainText
-                color: said.enabled ? panel.theme.text : panel.theme.muted
-            }
-            Label {
-                visible: said.means !== ""
-                text: said.means
-                textFormat: Text.PlainText
-                font.pixelSize: 13
-                color: panel.theme.muted
-            }
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -2816,43 +2788,22 @@ Panel {
     }
 
     // Put off…: four lines under its button, each saying on its right what it does; Give up set
-    // apart by a line, since it is final and not a delay.
+    // apart by a line, since it is final and not a delay (PutOffMenu.qml, Now's card's too).
     Later {
         id: putOffMenu
 
         sourceComponent: Component {
-            SioulMenu {
-                objectName: "taskPutOffMenu"
-
-                SaidItem {
-                    objectName: "taskNotNow"
-                    word: panel.sioul.text("task-not-now")
-                    means: panel.sioul.text("task-not-now-said")
-                    onTriggered: panel.notNow()
-                }
-                // Not today: absent for a task that is not negotiable.
-                SaidItem {
-                    objectName: "taskNotToday"
-                    visible: !panel.firm
-                    height: visible ? implicitHeight : 0
-                    word: panel.sioul.text("task-not-today")
-                    means: panel.repeats && panel.skippable ? panel.sioul.text("task-skip-turn-said") : panel.sioul.text("task-not-today-said")
-                    onTriggered: panel.notToday()
-                }
-                SaidItem {
-                    objectName: "taskDoAt"
-                    word: panel.sioul.text("task-do-at")
-                    means: panel.sioul.text("task-do-at-said")
-                    onTriggered: doAt.now().ask()
-                }
-                MenuSeparator {}
-                SaidItem {
-                    objectName: "taskGiveUp"
-                    word: panel.sioul.text("task-give-up")
-                    means: panel.repeats ? panel.sioul.text("task-give-up-said-repeat") : panel.sioul.text("task-give-up-said-once")
-                    enabled: panel.canEdit && !panel.busy
-                    onTriggered: panel.giveUp()
-                }
+            PutOffMenu {
+                sioul: panel.sioul
+                theme: panel.theme
+                firm: panel.firm
+                repeats: panel.repeats
+                skippable: panel.skippable
+                canGiveUp: panel.canEdit && !panel.busy
+                onNotNow: panel.notNow()
+                onNotToday: panel.notToday()
+                onDoAt: doAt.now().ask()
+                onGiveUp: panel.giveUp()
             }
         }
     }

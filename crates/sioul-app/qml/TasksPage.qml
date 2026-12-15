@@ -933,10 +933,46 @@ Item {
                                                 icon.color: page.theme.text
                                                 onClicked: page.sioul.setTaskStatus(page.shown.now.now.uid, "completed")
                                             }
+                                            // Put off… (the light cards): the same menu as a task's card (PutOffMenu.qml):
+                                            // Not now, later today; Not today, tomorrow, absent when it is not
+                                            // negotiable; Do at…, its card's time chosen; Give up, with Undo.
                                             Button {
+                                                id: nowPutOff
+
+                                                objectName: "nowPutOff"
                                                 flat: true
-                                                text: page.sioul.text("task-not-now")
-                                                onClicked: page.sioul.notNow(page.shown.now.now.uid)
+                                                text: page.sioul.text("task-put-off")
+                                                onClicked: nowPutOffMenu.now().popup(nowPutOff, 0, nowPutOff.height)
+
+                                                Later {
+                                                    id: nowPutOffMenu
+
+                                                    sourceComponent: Component {
+                                                        PutOffMenu {
+                                                            id: nowMenu
+
+                                                            readonly property var task: page.shown && page.shown.now ? page.shown.now.now : null
+
+                                                            sioul: page.sioul
+                                                            theme: page.theme
+                                                            firm: nowMenu.task !== null && nowMenu.task.non_negotiable === true
+                                                            repeats: nowMenu.task !== null && nowMenu.task.repeats === true
+                                                            canGiveUp: nowMenu.task !== null && !nowMenu.task.read_only
+                                                            onNotNow: page.sioul.notNow(nowMenu.task.uid)
+                                                            onNotToday: page.sioul.notToday(nowMenu.task.uid)
+                                                            // Its card's own "Do at…": the task opened, its time asked there.
+                                                            onDoAt: {
+                                                                const uid = nowMenu.task.uid
+                                                                page.open(uid)
+                                                                Qt.callLater(() => {
+                                                                    if (page.panel && page.panel.uid === uid)
+                                                                        page.panel.askDoAt()
+                                                                })
+                                                            }
+                                                            onGiveUp: page.sioul.setTaskStatus(nowMenu.task.uid, "cancelled")
+                                                        }
+                                                    }
+                                                }
                                             }
                                             // Its details, before saying yes: nothing starts.
                                             Button {
