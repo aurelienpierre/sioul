@@ -288,8 +288,8 @@ msgstr "**Un deuxième appareil**, un téléphone à côté d’un ordinateur 
 
 #. item
 #: docs/guide/getting-started.md:99
-msgid "**A moment off**: at the end of the status line, **Free time** takes time off now (now is leisure, and work waits), and **Pause** stops everything for a while, for a moment that is too much ([Pauses](pauses.md))."
-msgstr "**Un moment à soi** : au bout de la ligne d’état, **Temps libre** prend du temps pour vous maintenant (maintenant devient du loisir, et le travail attend), et **Pause** arrête tout un moment, pour un moment de trop ([Les pauses](pauses.md))."
+msgid "**A moment off**: in the card **Now**, behind the status line's door, **Free time** takes time off now (now is leisure, and work waits); at the end of the status line, **Too much** stops everything for a while, for a moment that is too much ([Free time and Too much](pauses.md))."
+msgstr "**Un moment à soi** : dans la carte **Maintenant**, derrière la porte de la ligne d’état, **Temps libre** prend du temps pour vous maintenant (maintenant devient du loisir, et le travail attend) ; au bout de la ligne d’état, **C’est trop** arrête tout un moment, pour un moment de trop ([Temps libre et C’est trop](pauses.md))."
 
 #. item
 #: docs/guide/getting-started.md:100

@@ -1,9 +1,9 @@
-# The two pauses: Free time and Pause
+# Free time and Too much
 
-Two buttons at the end of the status line put Sioul on hold, for two different moments:
+Two statements put Sioul on hold, for two different moments: **Free time**, said in the card « Maintenant » behind the status line's door (`qml/NowCard.qml`, [design.md](design.md#the-status-line)), and **Too much**, apart at the end of the status line:
 
 - **Free time** (« Temps libre »): you take a good moment, the weather or the energy there is now. Until you come back, now is leisure whatever the hour; only your safe senders reach you; leisure is offered, never a list to finish. The working time it takes moves the end of today's work later by as much, within limits Sioul keeps.
-- **Pause** (« En pause »): a moment overwhelms you. Everything Sioul shows is held, on all your devices; the window is covered with a few lines; nothing is asked, nothing sent, nothing moved into the evening. Coming back, the rest of today is lighter.
+- **Too much** (« C'est trop »; « Pause » until 15 December 2026; its screen « Tout est en attente »): a moment overwhelms you. Everything Sioul shows is held, on all your devices; the window is covered with a few lines; nothing is asked, nothing sent, nothing moved into the evening. Coming back, the rest of today is lighter.
 
 The research behind them: [research/global-pause.md](research/global-pause.md) (criteria **GP1–GP21**) and [research/emergency-pause.md](research/emergency-pause.md) (**P1–P31**). Sioul is not a medical tool and not an emergency service: the pause detects nothing, watches nothing, treats nothing; it acts only when you press it (P5, P29–P30).
 
@@ -22,7 +22,7 @@ Each rule is marked:
 
 ## Sioul's own decisions
 
-- **Names** (O): « Temps libre » and « En pause »; in English "Free time" and "Paused", the button "Pause". The research's names were "global pause" and "emergency pause"; "Emergency" and "SOS" stay out of every text (P28).
+- **Names** (O): « Temps libre » and « C'est trop », its screen and the line during it « Tout est en attente. »; in English "Free time", "Too much" and "Everything is on hold." The research's names were "global pause" and "emergency pause"; "Emergency" and "SOS" stay out of every text (P28). Until 15 December 2026 the button said « Pause », which the person read as a coffee break; « C'est trop » is the person's own statement, as « Je mange » is, no claim of Sioul's about them (P11), and naming a feeling is itself a known way to lower it (affect labelling, [research/emergency-pause.md](research/emergency-pause.md) 2.6). The code keeps its names (`pause`, `Reason::Paused`, `paused_since`): nothing stored changed.
 - **No sending of any kind** (O): no call, SMS or mail from the pause, not even optional, for now. What helps is the person's own, set up beforehand. So P3, P4 and P18–P21 do not apply, apart from P21's first half: nothing about a pause reaches the developer (no server, no telemetry, no log). The research's undo window before a message (P6) has nothing to delay.
 - **The words** (O): literal and comforting: facts about Sioul, never claims about you; no "we", no idiom, no question, no instruction, no exclamation mark, no countdown, about 40 words at most (P11–P12). "Holding the fort" was the idea; its literal form is "Sioul is keeping everything on hold".
 - **Do-not-disturb** (O): both pauses use the system's do-not-disturb, with exceptions set beforehand, on each platform as it allows (below).
@@ -65,7 +65,7 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 
 - The pause is `Time::Sleep` for what comes, `Reason::Paused` for what is said: no notification but doses and the alarms you set (an event's own alarm is one), no task, no project; the codes you asked for still come (the Codes row is at once in a pause, and since 24 November 2026 at every time). (R; an event's alarm reading as an alarm you set: O, through the notifications' rule "never during sleep or a pause unless the event falls in it")
 - Free time ends by itself at the night's start (its wind-down), else at midnight: it never covers the night, and tomorrow starts as usual (O; GP10a: the night is sleep's). A nap inside it is a nap.
-- Pressing Pause during Free time ends Free time, and today's end of work stays as usual: a pause never costs an evening (GP19–GP20, P7). (R)
+- Pressing Too much during Free time ends Free time, and today's end of work stays as usual: a pause never costs an evening (GP19–GP20, P7). (R)
 
 ## Free time
 
@@ -106,10 +106,10 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 ### Never
 - Pauses are not counted, charted, compared or used to infer anything (GP17, P26, P30). (R)
 
-## Pause
+## Too much (« C'est trop »)
 
 ### Set up on a calm day (P1), Settings ▸ Pauses
-- **Said once** (P5, O): "Sioul is not an emergency service. It does not watch you. It acts only when you press Pause."
+- **Said once** (P5, O): "Sioul is not an emergency service. It does not watch you. It acts only when you press “Too much”."
 - **What is held**: everything Sioul shows; **Dose reminders still come** (unless held: the doses' pause cell of the matrix, P7, health.md); your Always through people's calls and messages come, the phone's mode letting them through as far as Android can say it (P9, [attention.md](attention.md) §6).
 - **What helps you** (P2, P15): in your words, one thing a line; a line with a link or a file's path opens it from the pause (a playlist, photos, an app's page). Nothing generic is added, no library to browse.
 - **A line for the pause** (P17): one line of yours, shown on the screen; never a counted exercise.
@@ -121,15 +121,15 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 - **Forget the last pause** (P26): see "What is kept".
 
 ### The press (P6)
-- One button, **Pause**, at the end of the status line, apart from Free time, the same place every time, with its icon and an accessible name; on a phone, also on the quick-settings tile and at a long press on Sioul's icon (`dnd`; they open Sioul on the pause and never end it). It asks nothing. (R)
+- One button, **Too much**, at the end of the status line, apart from everything else (Free time is inside the card), the same place every time, Sioul's own open hand (`icons/*/sioul-too-much.svg`, `android/package/res/drawable/sioul_pause*.xml`), its words on a phone too, an accessible name that says what it does on every device, a gap and a thin line on each side; the keyboard's Pause key; the tray's menu; on a phone, also on the quick-settings tile and at a long press on Sioul's icon (`dnd`; they open Sioul on its screen and never end it). It asks nothing. An agent says it only when the person asked (`say_now` with `person_asked`, [mcp.md](mcp.md)). (R)
 - It holds everything Sioul controls, on every device (P7–P8); a focus session running stops and counts; today's end of work stays as usual (P7: work never moves into the evening). (R)
 
 ### The screen (P11–P17)
 - Over Sioul's whole window: Sioul's content only; on a phone the system stays free (calls, other apps, emergency dialling) (P14). (R)
 - **The words** (O, P11–P12):
-  - "Paused."
+  - "Everything is on hold." (until 15 December 2026, "Paused.")
   - "Sioul is keeping everything on hold: mail, tasks, messages. Nothing new will show here until you come back. Sioul asks nothing of you until then."
-  - « En pause. Sioul garde tout en attente : courrier, tâches, messages. Rien de nouveau ne s’affichera ici avant votre retour. D’ici là, Sioul ne vous demande rien. »
+  - « Tout est en attente. Sioul garde tout en attente : courrier, tâches, messages. Rien de nouveau ne s’affichera ici avant votre retour. D’ici là, Sioul ne vous demande rien. »
   - With doses coming: "Dose reminders still come." (P10: say what still comes.)
   - The starting text said "reminders" and "Nothing needs doing now" (« Rien ne presse »): "reminders" became "messages" because dose reminders may still come, and the last sentence became a fact Sioul can keep (it asks nothing) rather than a claim about what you have to do; « Rien ne presse » is a set phrase.
   - 26 words in English; with the doses' line, the numbers and the button, under 45. (T: P31)
@@ -158,21 +158,21 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 - The last pause's two stamps, for the undo and its own reference, and the days held lighter; no history, no count. **Forget the last pause** takes the stamps away. (R; keeping the stamps at all is research open question 6: T)
 
 ## Telling them apart (GP18–GP20)
-- Different names, places, icons and looks: Free time a switch with a flower, lit while on; Pause a button with the pause sign, apart, at the very end; the pause covers the window, Free time does not. (R)
-- The status line says which is on: "Free time: …" or "Paused.". (R)
+- Different names, places, icons and looks: Free time a row of the card « Maintenant », its state the door's words (« Temps libre ») and its flower; Too much an open hand, apart, at the very end of the line, always in sight; Too much covers the window, Free time does not. (R)
+- The status line's door says which is on: « Temps libre » or « Tout est en attente ». (R)
 - From Free time, **Keep my usual end** turns it into a pause that moves nothing, so Free time pressed at a bad moment never costs an evening (GP19). (R)
 - One rule for who gets through: both use the same lists and quiet rules, the pause narrowing them (GP20). (R)
 
 ## The status line's end
-- Free time and Pause have a place of their own at the line's end, never pushed out: what the line holds is cut before them. On a phone they are their icons alone, each with its accessible name; both fit 412 pixels. (O)
-- Free time's menu: a right click, or a long press on a touch screen: **Come back from free time**, **Keep my usual end (17:00)**, **Nothing at all**. The status line's own menu has the same items during Free time ("Work until tonight" and "work a while" are not offered then).
+- Too much has a place of its own at the line's end, never pushed out: what the line holds gives way before it. It keeps its words on a phone; the phone's line is 44 points high, its target as tall. (O)
+- Free time, its end and its choices are in the card « Maintenant », behind the door (`qml/NowCard.qml`): **Free time** in « Vous pouvez dire » (« après le repas » while a meal the person started goes on), and in its first row while it lasts **Come back from free time**, **Keep my usual end (17:00)**, **Nothing at all**. During Free time the card says once who reaches you and that work comes back when you do (GP5, GP16).
 
 ## Do-not-disturb
 The pauses hold Sioul's own notifications on every device (above). Each device also puts its system's do-not-disturb on for itself, where the system lets an application do it, with the exceptions set in the pause's settings; the pause's line says what was silenced and what could not be (`crates/sioul-app/src/dnd.rs`: `can`, `enter`, `leave`). While a pause lasts, only what Sioul turned on is turned off at its end; Sioul's do-not-disturb going off altogether turns the system's own off too, where Sioul can, and a system's own do-not-disturb turned on or off presses Sioul's switch ([do-not-disturb.md](do-not-disturb.md#both-ways)). Asked again unchanged, nothing is redone; what Sioul turned on is kept in its state folder (`dnd.toml`), so that the next start puts right what a crash left.
 
 | System | What Sioul does | What still gets through |
 |---|---|---|
-| Android 10 and later | a mode of its own per pause, "Pause" and "Free time"; needs "Do Not Disturb access" ([android.md](android.md#pauses)) | starred contacts and repeat callers, or nobody; alarms; what you play; dose reminders, on a channel of their own |
+| Android 10 and later | a mode of its own per pause, "Pause" (the mode's name kept, so that the mode a phone made is found again) and "Free time"; needs "Do Not Disturb access" ([android.md](android.md#pauses)) | starred contacts and repeat callers, or nobody; alarms; what you play; dose reminders, on a channel of their own |
 | Plasma | its notification server's inhibition, "While Sioul is active (Pause)" | critical notifications: Sioul's doses, and its notices to do that pierce (codes, an event's alarms), unless Plasma is set to hide them |
 | GNOME | your own Do Not Disturb, switched on only with your yes in the pause's settings, and off after | critical notifications: Sioul's doses, and its notices to do that pierce |
 | macOS | your shortcuts "Sioul pause on" and "Sioul pause off" | what your Focus lets through |

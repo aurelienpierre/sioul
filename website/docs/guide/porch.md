@@ -9,7 +9,7 @@ description: The Porch, where new mail waits in Sioul - checked, sorted into lan
 The Porch is where new mail from every address waits until you look. Before anything is shown, Sioul checks each message, genuine or forged, and sorts it into a lane by who wrote it and what it is for: people you know, someone new waiting in the screener, a project, newsletters, what is set aside. It opens in the hours you choose and stays quiet outside them, while the codes and links you just asked a site for come at once. Each new thing is a row you can mark read or dismiss, on every device at once. Nothing is counted at you, and nothing is deleted.
 
 <figure markdown="span">
-  [![The Porch in working hours. At the top, "Open until 17:00." and its settings, Show all mail now under them; then its sections, each a title with its chevron and its "?": Right now, a confirmation link and a code from verified senders, the code with Copy; a project's mail; From yourself; From people you know; Sites, a chat's news with Open; each message with Mark read and Dismiss beside it.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png "Open the picture at full size")
+  [![The Porch in working hours. At the top, "Open until 17:00." and its settings, the link Show all mail here, now under them; then its sections, each a heading in the accent, its arrow before its words and its "?" after them, its rows on one surface: Right now, a confirmation link and a code from verified senders, the code with Copy; a project's mail; From yourself; From people you know; Sites, a chat's news with Open; each message with Mark read and Dismiss beside it.](../assets/screens/porch.png){ loading=lazy }](../assets/screens/porch.png "Open the picture at full size")
   <figcaption>Codes on top, then each section, a row per new thing.</figcaption>
 </figure>
 
@@ -26,7 +26,7 @@ Without any setting:
 ## When it opens {#when-it-opens}
 
 - **In your hours** (your working hours and your hours for your admin; leisure never opens it), the Porch's first line says until when: "Open until 17:00." in your working hours, "Admin time until 12:00: offices, bills, letters." in your hours for your admin. Then it shows what came, sorted into lanes.
-- **Outside your hours**, the first line says what the time is for, and until when ("Leisure until 19:30: what you enjoy."), and the Porch shows only what may reach you then: the codes you asked for, what you send yourself, and the mail of the circles you let come at that time (your Always through people and your safe senders, unless you changed it). Of the rest of your mail, nothing: no counts, no names. Your doses of the day still show (below). **Show all mail now** stays possible, quietly ([below](#real-time)). Meanwhile, what comes is checked and sorted.
+- **Outside your hours**, the status line's door says what the time is for, and until when ("Leisure until 19:30"; the Porch no longer says it a second time), and the Porch shows only what may reach you then: the codes you asked for, what you send yourself, and the mail of the circles you let come at that time (your Always through people and your safe senders, unless you changed it). Of the rest of your mail, nothing: no counts, no names. Your doses of the day still show (below). **Show all mail here, now** stays possible, quietly ([below](#real-time)). Meanwhile, what comes is checked and sorted.
 - **After a pause**, the Porch rests until your next hours for your admin (else your next working hours, else the next morning): it says when it opens, and shows only the codes you asked for until then, unless you press **Show all mail now** ([Pauses](pauses.md#coming-back)).
 - **Without any hours set**, the Porch is always open.
 
@@ -182,7 +182,7 @@ When there is something, a few lines come before the lanes:
 
 ## The sections, and what you can do with each row {#the-sections}
 
-After those cards, the Porch shows what came in sections, each drawn the same way: its title, a **?** that says once what it holds, and a chevron that folds it. Your folding is kept on this device. A section with nothing new is not shown at all. In this order:
+After those cards, the Porch shows what came in sections, each drawn the same way: its heading, larger and in the accent, with space above it so that it stands out from the rows under it; the arrow that folds it before its words; a **?** right after them that says once what it holds; its rows together on one surface. A click anywhere on the heading's line folds it; screen readers hear it as a heading, to go from section to section. Your folding is kept on this device. A section with nothing new is not shown at all. In this order:
 
 1. **Right now**: codes and links, whatever the hour.
 2. **Each project**, then your protected public address.
@@ -227,9 +227,9 @@ More in [what the research says](../dev/research.md), findings 1, 2, 4, 34, 39, 
 
 ### Real time {#real-time}
 
-**Mail every minute**, once the Porch's Real time box, is in the card What reaches you now, behind the status line's button ([What reaches you](notifications.md#the-button-and-its-card)): every folder of every address each minute, and the Porch open, for a code or a password you are waiting for. It switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night; turn it off sooner to go back to the usual pace.
+**Mail every minute**, once the Porch's Real time box, is in the card **Now**, behind the status line's door ([What reaches you](notifications.md#the-button-and-its-card)): every folder of every address each minute, and the Porch open, for a code or a password you are waiting for. It switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night; turn it off sooner to go back to the usual pace.
 
-**Show all mail now**, at the top of the Porch, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable).
+**Show all mail here, now**, a link under the Porch's first line, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable).
 
 ### A public address, protected {#a-public-address-protected}
 
