@@ -135,6 +135,37 @@ fn tesseract(image: &Path, wanted: &[String]) -> Result<String, Unread> {
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
+/// The least confidence Tesseract's orientation answer needs before a
+/// picture is turned by it: the test pages of 14 December 2026, typed text
+/// turned each way, read 21 to 24; a page with too little text gives none.
+const UPRIGHT_CONFIDENCE: f32 = 5.0;
+
+/// The clockwise turn, 0, 90, 180 or 270 degrees, that sets a picture's
+/// stored pixels upright, as Tesseract's orientation model reads its text
+/// (`--psm 0`, the `osd` model, which Fedora's `tesseract-osd` and Debian's
+/// `tesseract-ocr` carry): a scan lying sideways or upside down, for a
+/// letter's attachment (docs/letters.md, "Attachments"). None without
+/// Tesseract or its model, or for a picture with too little text to tell.
+/// Tesseract reads the stored pixels and ignores the picture's own
+/// orientation tag (checked on 14 December 2026 with a JPEG tagged 6): the
+/// caller takes the tag's turn off (`letter::attach::turn_from_osd`).
+/// One process of a second or two, asked once, when the picture is attached.
+pub fn upright(image: &Path) -> Option<u16> {
+    let out = crate::command(program("tesseract")).arg(image).arg("stdout").args(["--psm", "0"]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    rotate_of(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `Rotate: N` in Tesseract's orientation answer, when its confidence is enough.
+fn rotate_of(answer: &str) -> Option<u16> {
+    let field = |name: &str| answer.lines().find_map(|l| l.trim().strip_prefix(name)).map(|v| v.trim().to_string());
+    let rotate: u16 = field("Rotate:")?.parse().ok()?;
+    let confidence: f32 = field("Orientation confidence:").and_then(|c| c.parse().ok()).unwrap_or(0.0);
+    (confidence >= UPRIGHT_CONFIDENCE && rotate % 90 == 0 && rotate < 360).then_some(rotate)
+}
+
 /// The most pages of a PDF read: a letter is a few pages; a file a site
 /// offers chooses its own number of pages, each made a picture at 300 dpi
 /// before it is read (docs/porch.md, "Paper letters").
@@ -233,6 +264,36 @@ mod tests {
         // No environment at all: the usual folder alone.
         assert_eq!(tesseract_places(|_| None), [PathBuf::from(r"C:\Program Files\Tesseract-OCR")]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Tesseract's orientation answer read: its turn when confident, none
+    /// for a page with too little text or an answer it is not sure of.
+    #[test]
+    fn tesseract_s_turn_is_read_when_it_is_sure() {
+        let sure = "Page number: 0\nOrientation in degrees: 90\nRotate: 270\nOrientation confidence: 22.41\nScript: Latin\nScript confidence: 3.75\n";
+        assert_eq!(rotate_of(sure), Some(270));
+        assert_eq!(rotate_of(&sure.replace("22.41", "1.20")), None, "not sure enough");
+        assert_eq!(rotate_of("Too few characters. Skipping this page\nError during processing.\n"), None);
+        assert_eq!(rotate_of(&sure.replace("Rotate: 270", "Rotate: 45")), None);
+        assert_eq!(rotate_of(&sure.replace("Rotate: 270", "Rotate: 0")), Some(0));
+    }
+
+    /// A page of typed text turned a quarter clockwise, set upright by a
+    /// quarter the other way. Needs Tesseract with its `osd` model and
+    /// Python's Pillow, which make no part of Sioul: run by hand.
+    #[test]
+    #[ignore]
+    fn a_page_lying_sideways_is_seen() {
+        let dir = std::env::temp_dir().join(format!("sioul-osd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("sideways.png");
+        let script = format!(
+            "from PIL import Image, ImageDraw, ImageFont\nimport glob\nfont = ImageFont.truetype(sorted(glob.glob('/usr/share/fonts/**/DejaVuSans.ttf', recursive=True))[0], 34)\nim = Image.new('L', (1240, 1754), 255)\nd = ImageDraw.Draw(im)\nfor i in range(30):\n    d.text((80, 100 + i * 52), 'Je vous informe que je resilie le contrat cite en reference.', fill=0, font=font)\nim.transpose(Image.Transpose.ROTATE_270).save('{}')\n",
+            image.display()
+        );
+        assert!(std::process::Command::new("python3").arg("-c").arg(script).status().unwrap().success());
+        assert_eq!(upright(&image), Some(270));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A French letter written as an image, read back. Needs Tesseract with

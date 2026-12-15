@@ -624,11 +624,11 @@ SioulWindow {
             window.page = 13
             papersPage.startNew()
         } else if (kind === "letter") {
-            // Paper letters have their page: a scan chosen there, copied where scans are read.
+            // Paper letters have their page: asked there first, a letter received (its scan) or a letter to write.
             window.page = 15
             Qt.callLater(() => {
                 if (window.lettersPage)
-                    window.lettersPage.addScan()
+                    window.lettersPage.addLetter()
             })
         } else if (kind === "rule") {
             // A new rule's card over the page where you are: what happens first (docs/rules.md).
