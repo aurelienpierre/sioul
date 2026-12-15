@@ -497,11 +497,12 @@ impl Exchanged {
     }
 }
 
-/// Whether an exchange (`share::exchange_here`'s answer) read the shared
-/// folder, and with it the other devices' words: sharing off, there are none
-/// to read.
+/// Whether an exchange (`share::exchange_here`'s answer) read every other
+/// device's words, as the window judges its own (`share::words_read`: an
+/// exchange that went through but left a device unread did not; third
+/// review, 3); sharing off, there are none to read.
 fn exchange_read(exchanged: &Option<Result<sioul_sync::share::Outcome, String>>) -> bool {
-    !matches!(exchanged, Some(Err(_)))
+    crate::share::words_read(exchanged.as_ref())
 }
 
 /// The inbox of each account fetched, every account at once (each in a
@@ -536,6 +537,10 @@ fn fetch_mail(config: &Config, exchanged: &Exchanged) -> Fetched {
                         // other devices' words this exchange read (review of the second build, SF3); then what
                         // your spam filter moves.
                         crate::spam::forged_after_fetch(account, &report.new, report.first, || read);
+                        // What this device moved there that you said since is genuine: back where it came from (third review, 6).
+                        if read {
+                            crate::spam::forged_bring_back(account);
+                        }
                         crate::spam::after_fetch(account, &report.new, report.first);
                         // Mail's topics: the new mail judged by the topics' table, then some of the mail kept (docs/topics.md, "The model").
                         crate::topics::after_fetch(account, &report.new);
@@ -914,6 +919,18 @@ pub unsafe extern "C" fn sioul_steps_step(reason: *const std::ffi::c_char) -> *m
     crate::alarms::handed(answer.to_string())
 }
 
+/// The background service's card's words now, without a step
+/// (StepService.nativeNote, in the service's own process, on a thread of
+/// Java's): `note`. A press of the card's calls' buttons shows at once, since
+/// `calls::words` reads the press Java has just written; the step that shares
+/// it may wait behind a step under way, and runs none while the window shows.
+// SAFETY: no other symbol of the program has this name.
+#[unsafe(no_mangle)]
+pub extern "C" fn sioul_steps_note() -> *mut std::ffi::c_char {
+    let answer = std::panic::catch_unwind(|| note().to_string()).unwrap_or_default();
+    crate::alarms::handed(answer)
+}
+
 /// Java says this process is the background service's: Android's modes are
 /// never touched from it (`everywhere::apply` runs in Sioul's own process).
 // SAFETY: no other symbol of the program has this name.
@@ -1060,6 +1077,26 @@ mod tests {
             let open = through_words(Some(sioul_core::everywhere::Reach { until: None, open: true, ..reach }), &now, &tr);
             assert_eq!(open["line"], tr.text("through-line-open", None));
         }
+    }
+
+    /// The card's words asked without a step (StepService.nativeNote, after
+    /// a press of its calls' buttons, 15 December 2026): the whole of what a
+    /// step says of the card, in one JSON text Java reads, made now.
+    #[test]
+    fn the_card_s_words_come_without_a_step() {
+        let before = jiff::Timestamp::now().as_millisecond();
+        let text = sioul_steps_note();
+        assert!(!text.is_null());
+        // SAFETY: just handed by `sioul_steps_note`, a C string, given back below.
+        let said = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy().to_string();
+        // SAFETY: handed by `sioul_steps_note` and not used after.
+        unsafe { crate::alarms::sioul_string_free(text) };
+        let note: serde_json::Value = serde_json::from_str(&said).expect("JSON Java reads");
+        assert!(note["at"].as_i64().unwrap_or(0) >= before, "made now: never left aside as older than the words shown");
+        assert_eq!(note["title"], tr().text("dnd-steps-note", None));
+        assert!(note["text"].is_string());
+        assert!(note["calls"].is_object(), "the calls' buttons' words, empty where this device screens no call");
+        assert_eq!(note["through"]["quarter"], through_words(None, &sioul_core::zone::now(), tr())["quarter"]);
     }
 
     #[test]

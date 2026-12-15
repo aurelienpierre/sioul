@@ -870,13 +870,13 @@ pub fn aside_of(text: &str) -> Aside {
                         aside.ties.push(crate::links::Edge { from: from.clone(), to: crate::links::project_uri(&project), how: "project".into() });
                     }
                 }
-                name if main && [crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND].contains(&name) => own_lines = true,
+                name if main && [crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND, crate::for_you::EVENT_LINE].contains(&name) => own_lines = true,
                 _ => aside.lines.push((time.clone(), line.clone())),
             }
         }
     }
     if own_lines && let Some(edit) = crate::agenda::edit_of_text(text, &crate::zone::current()) {
-        aside.own = Some(crate::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind });
+        aside.own = Some(crate::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind, for_you: edit.for_you });
     }
     aside
 }
@@ -889,7 +889,7 @@ pub fn kept_apart(line: &str, main: bool) -> bool {
         return without_sioul_links(line).is_none();
     }
     let name = lines::name(line);
-    !(main && ["LINK", "RELATED-TO", "REFID", crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND].contains(&name.as_str()))
+    !(main && ["LINK", "RELATED-TO", "REFID", crate::demands::BEFORE, crate::demands::AFTER, crate::demands::COST, crate::demands::GAIN, crate::reminders::REMIND, crate::for_you::EVENT_LINE].contains(&name.as_str()))
 }
 
 /// A meeting's file as its guests may read it (`for_guests`), and what it

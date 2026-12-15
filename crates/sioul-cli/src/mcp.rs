@@ -33,7 +33,10 @@
 //!   it, the new one takes over the connection between two messages.
 //!
 //! Every tool works on this computer's files only: nothing is sent, no
-//! password or key is read, nothing is deleted. `edit_config` changes one
+//! password or key is read, nothing is deleted for good. A message's change
+//! (read, flagged, moved, junk, its topic, the trash) and a draft's deletion
+//! are asked of Sioul's window (`messages`, `drafts`, `sioul_core::agentmail`),
+//! which does each as the person's own act, with Undo first. `edit_config` changes one
 //! validated TOML setting in the default profile through the sealed-store
 //! door. The other tools that write add a
 //! task, an event, a note, a draft, a tie or a spam label, or mark a task
@@ -44,15 +47,31 @@
 
 mod access;
 mod brands;
+// contacts: every field of a contact card, read and written, as the window writes a card.
+mod contacts;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).
 mod fields;
 pub(crate) mod docs;
 pub(crate) mod bookmarks;
 pub(crate) mod follow;
+// filed: every field of papers, letters, contracts and supplies (step 5 of the plan of 12 December 2026).
+mod filed;
 mod filing;
+// gates: the doors closed to agents until the person's switch opens them (step 9 of the field plan).
+mod gates;
 mod items;
+// kept, timenoted, routines, calendars, projects: the records Sioul keeps in its own files and
+// folders, every field read and written (step 4 of the plan of 12 December 2026).
+mod kept;
+mod calendars;
+mod projects;
+mod routines;
+mod timenoted;
 mod log;
 mod mailbox;
+// messages, drafts: mail's every field, read; its acts asked of Sioul's window (step 7 of the field plan).
+mod messages;
+mod drafts;
 mod money;
 pub(crate) mod mask;
 mod phone;
@@ -64,6 +83,7 @@ mod settings;
 mod spam;
 mod tools;
 mod transport;
+mod weather;
 mod write;
 mod written;
 

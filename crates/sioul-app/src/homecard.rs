@@ -55,6 +55,7 @@ use sioul_core::reminders::Reminder;
 use sioul_core::taskview::{self, Filter};
 use sioul_core::today::{Today, Weather};
 use sioul_core::trust::Trust;
+use sioul_core::air::AirForecast;
 use sioul_core::weather::{self as forecast, DaySlot, Forecast, Slot};
 use sioul_core::{pause, view, window};
 use std::collections::{BTreeMap, BTreeSet};
@@ -176,6 +177,11 @@ struct WeatherHour {
     next: Vec<Slot>,
     /// The next morning, afternoon, evening and night, in order.
     parts: Vec<Slot>,
+    /// The air over this hour and the next four, said when it asks for an
+    /// easy ride (moderate and beyond): "Moderate air until 13:00: ride easy,
+    /// on short trips."; "" otherwise, and without the air quality. Java
+    /// shows it on the line above the weather; an older Java skips it.
+    air: String,
 }
 
 /// One day of the forecast, from its midnight to the next (Unix ms).
@@ -483,11 +489,12 @@ pub(crate) struct AgendaInput {
 }
 
 /// The weather the card is made with: whether a place is chosen, and the
-/// forecast kept (`backend::update_weather`).
+/// forecast kept (`backend::update_weather`); the air's, when it is asked for.
 #[derive(Default)]
 pub(crate) struct WeatherInput {
     place: bool,
     forecast: Option<Forecast>,
+    air: Option<AirForecast>,
 }
 
 /// The calls declined as the Porch lists them at a time (`calls::for_card`):
@@ -636,8 +643,9 @@ fn today_lines(m: &Moment, weather: &WeatherInput, end: i64) -> TodayLines {
         .filter(|h| h.at + 3600 > now && h.at * 1000 < end)
         .filter_map(|h| {
             let at = Timestamp::from_second(h.at).ok()?.to_zoned(zone.clone());
-            let view = forecast::card(kept, &at, m.tr)?;
-            Some(WeatherHour { from: h.at * 1000, until: (h.at + 3600) * 1000, now: view.now?, next: view.hours, parts: view.parts })
+            let view = forecast::card(kept, weather.air.as_ref(), &at, m.tr)?;
+            let air = view.air.filter(|a| a.matters).map(|a| a.line).unwrap_or_default();
+            Some(WeatherHour { from: h.at * 1000, until: (h.at + 3600) * 1000, now: view.now?, next: view.hours, parts: view.parts, air })
         })
         .collect();
     let days = forecast::days(kept, m.tr)
@@ -776,6 +784,11 @@ fn status(m: &Moment, mode: &Mode, at: &Zoned) -> String {
         Reason::WindingDown => "mode-wind-down",
         Reason::Nap => "mode-nap",
         Reason::Sleep => "mode-sleep",
+        // Its words, and its end only when something else begins then (docs/areas.md, "Time for you").
+        Reason::ForYou => {
+            let after = mode.until.as_ref().map(|until| quiet::mode(&m.config.week_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, until));
+            return quiet::for_you_line(m.tr, mode, after.as_ref(), at);
+        }
     };
     let mut args = i18n::args();
     args.set("until", until);
@@ -1529,12 +1542,14 @@ pub(crate) fn weather_seen() {
     }
 }
 
-/// The weather as the card says it: the place chosen, the forecast kept.
+/// The weather as the card says it: the place chosen, the forecast kept,
+/// and the air's while the air quality is on.
 fn weather_input() -> WeatherInput {
     let config = load_config();
     let place = config.weather.place.as_deref().is_some_and(|p| !p.trim().is_empty()) && config.weather.latitude.is_some() && config.weather.longitude.is_some();
     let forecast = place.then(|| crate::files::read_to_string(crate::backend::weather_cache()).ok().and_then(|t| serde_json::from_str(&t).ok())).flatten();
-    WeatherInput { place, forecast }
+    let air = (place && config.weather.air()).then(|| crate::files::read_to_string(crate::backend::air_cache()).ok().and_then(|t| serde_json::from_str(&t).ok())).flatten();
+    WeatherInput { place, forecast, air }
 }
 
 /// The window's minute: the card written again when its first frame ended,
@@ -2999,7 +3014,7 @@ mod tests {
             ("Trip to the sea", "2026-10-14T00:00[Europe/Paris]", "2026-10-17T00:00[Europe/Paris]", true, None, false),
         ]);
         let reminded = some_reminders();
-        let more = More { weather: WeatherInput { place: true, forecast: Some(forecast_at(&now)) }, dates: &some_dates(), reminders: &reminded, calls: Some(&some_calls), stopped: Some("Halfway through the CAF's form, page 2".into()), kept: BTreeSet::new() };
+        let more = More { weather: WeatherInput { place: true, forecast: Some(forecast_at(&now)), air: None }, dates: &some_dates(), reminders: &reminded, calls: Some(&some_calls), stopped: Some("Halfway through the CAF's form, page 2".into()), kept: BTreeSet::new() };
         snapshot_with(&moment, Some(&porch_input(&now)), Some(&plan_input(&now)), Some(&agenda), doses, &more)
     }
 
@@ -3044,6 +3059,51 @@ mod tests {
         assert_eq!(plain.today, card.today);
     }
 
+    /// The air, from moderate on, on the line above the weather: each hour
+    /// says the air over itself and the next four; good or fair, nothing; the
+    /// air quality off (no air forecast read), nothing either.
+    #[test]
+    fn the_air_is_said_above_the_weather_when_it_matters() {
+        let now = at("2026-10-08T09:20[Europe/Paris]");
+        let config = config();
+        let tr = Translator::new("en");
+        let blocks = blocks(&now);
+        let overrides = Overrides::default();
+        let moment = Moment { now: &now, config: &config, overrides: &overrides, blocks: &blocks, tr: &tr, details: true, dnd: None };
+        let forecast = forecast_at(&now);
+        // Moderate at 09:00 and 10:00, good from 11:00.
+        let eleven = at("2026-10-08T11:00[Europe/Paris]").timestamp().as_second();
+        let air = AirForecast {
+            fetched: now.timestamp().as_second() - 60,
+            hours: forecast
+                .hours
+                .iter()
+                .map(|h| {
+                    let index = if h.at < eleven { 45.0 } else { 15.0 };
+                    sioul_core::air::AirHour { at: h.at, index, pm2_5: Some(20.0), pm10: None, nitrogen_dioxide: None, ozone: None, sulphur_dioxide: None, index_pm2_5: Some(index), index_pm10: None, index_nitrogen_dioxide: None, index_ozone: None, index_sulphur_dioxide: None }
+                })
+                .collect(),
+        };
+        let card = |air: Option<AirForecast>| {
+            let more = More { weather: WeatherInput { place: true, forecast: Some(forecast.clone()), air }, ..More::default() };
+            snapshot_with(&moment, Some(&porch_input(&now)), Some(&plan_input(&now)), None, &[], &more).today.weather.unwrap()
+        };
+        let ms = |text: &str| at(text).timestamp().as_millisecond();
+        let weather = card(Some(air));
+        let hour = |text: &str| weather.hours.iter().find(|h| h.from <= ms(text) && ms(text) < h.until).unwrap().clone();
+        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").air, "Moderate air until 11:00: ride easy, on short trips.");
+        assert_eq!(hour("2026-10-08T10:30[Europe/Paris]").air, "Moderate air until 11:00: ride easy, on short trips.");
+        assert_eq!(hour("2026-10-08T11:30[Europe/Paris]").air, "", "good air: nothing said");
+        // Each hour's cells carry the air's word too.
+        assert_eq!(hour("2026-10-08T09:20[Europe/Paris]").next.iter().map(|s| s.air.as_str()).collect::<Vec<_>>(), ["moderate", "good", "good", "good"]);
+        // Written for Java as "air" on each hour.
+        let json = serde_json::to_value(&weather).unwrap();
+        assert_eq!(json["hours"][0]["air"], "Moderate air until 11:00: ride easy, on short trips.");
+        // No air forecast (the air quality off): nothing said, no word.
+        let without = card(None);
+        assert!(without.hours.iter().all(|h| h.air.is_empty() && h.next.iter().all(|s| s.air.is_empty())));
+    }
+
     #[test]
     fn no_place_no_weather() {
         let now = at("2026-10-08T09:20[Europe/Paris]");
@@ -3059,7 +3119,7 @@ mod tests {
         assert_eq!(none.date[0].text, "Thursday 8 October");
         // A place, but no forecast yet, or one kept from two days ago: none yet.
         for forecast in [None, Some(forecast::parse(SAVED, now.timestamp().as_second() - 2 * 86_400).unwrap())] {
-            let shown = with(WeatherInput { place: true, forecast });
+            let shown = with(WeatherInput { place: true, forecast, air: None });
             assert_eq!((shown.weather.is_none(), shown.line.as_str()), (true, "No forecast yet."));
         }
         // In French, with its typography.

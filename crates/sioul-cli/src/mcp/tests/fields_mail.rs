@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! Mail's every field through MCP (step 7 of the plan of 12 December 2026;
+//! docs/mcp.md, "Mail"): a message with every field set, read whole through
+//! `read_message` (the mailbox's row of it and what the message says), its
+//! HTML, its headers and its attachments masked as its text; every field a
+//! message's change writes asked of Sioul's window (`agentmail`), never done
+//! by the agent itself, nothing asked for what is refused; a message gone
+//! for good only through its closed door; a draft read whole, every field
+//! written through `update_draft`, put back by Undo, deleted through the
+//! window. In a configuration of its own: the home's, with an address of
+//! its own and its folders, and one topic.
+
+use super::{Server, call, home, home_lock, said_about, shown, text, write_config_with};
+use jiff::{ToSpan, Zoned};
+use serde_json::{Map, Value, json};
+use sioul_core::agentmail::{self, Ask, Asked};
+use sioul_core::compose::Draft;
+use sioul_core::fields;
+use sioul_core::folders::{Folder, Role, folder};
+use std::path::PathBuf;
+
+/// The address of this file's own, by its account's id.
+const ACCOUNT: &str = "fields-mail";
+
+/// A message's file name in a folder, as a sync names it: its UIDVALIDITY 5, its UID.
+fn name_of(uid: u32, flags: &str) -> String {
+    format!("17770001{uid:02}.U5-{uid}.fields{}2,{flags}", sioul_core::maildir::INFO)
+}
+
+/// The configuration of this file's tests (made once): the home's, its own
+/// address beside with its folders (inbox, archive, trash, junk) and its
+/// messages, and one topic of the person's. Returns its path and the
+/// address's folders.
+fn setup() -> (PathBuf, Vec<Folder>) {
+    let home = home();
+    let config = home.root.join("config/sioul/fields-mail.toml");
+    let maildir = home.root.join("mail/fields-mail");
+    let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox)), folder("Archive", Some("/"), Some(Role::Archive)), folder("Trash", Some("/"), Some(Role::Trash)), folder("Junk", Some("/"), Some(Role::Junk))];
+    if config.exists() {
+        return (config, folders);
+    }
+    let account = format!(
+        "[[account]]\nid = \"{ACCOUNT}\"\nkind = \"imap\"\naddress = \"jane@fields.example\"\nhost = \"imap.fields.example\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[topic]]\nid = \"choir\"\nname = \"Choir\"\n\n[mcp]\n",
+        maildir.display().to_string().replace('\\', "\\\\")
+    );
+    let source = std::fs::read_to_string(&home.config).unwrap().replacen("[mcp]\n", &account, 1);
+    write_config_with(&config, &source, "language", "\"en\"");
+    let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
+    let list = sioul_core::folders::saved_path(ACCOUNT);
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+    std::fs::write(&list, saved).unwrap();
+    for f in &folders {
+        for sub in ["tmp", "new", "cur"] {
+            std::fs::create_dir_all(maildir.join(&f.local).join(sub)).unwrap();
+        }
+    }
+    let date = Zoned::now().checked_sub(1.days()).unwrap().strftime("%a, %d %b %Y %H:%M:%S %z").to_string();
+    let pass = "Authentication-Results: mx.example.org; dkim=pass header.d=fields.example; spf=pass smtp.mailfrom=fields.example; dmarc=pass header.from=fields.example";
+    // Every field set: its people, what it answers, its HTML beside its text, a text and a PDF attached.
+    let every = format!(
+        "{pass}\nFrom: Lena <lena@fields.example>\nTo: Jane <jane@fields.example>\nCc: Bo <bo@fields.example>\nReply-To: desk@fields.example\nSubject: =?utf-8?q?R=C3=A9union_notes?=\nDate: {date}\nMessage-ID: <every-field-1@fields.example>\nIn-Reply-To: <earlier-1@fields.example>\nReferences: <start-1@fields.example> <earlier-1@fields.example>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=\"mixed\"\n\n--mixed\nContent-Type: multipart/alternative; boundary=\"alt\"\n\n--alt\nContent-Type: text/plain; charset=UTF-8\n\nThe notes of the meeting are attached.\n--alt\nContent-Type: text/html; charset=UTF-8\n\n<p>The notes of the <b>meeting</b> are attached.</p>\n--alt--\n--mixed\nContent-Type: text/plain; name=\"notes.txt\"\nContent-Disposition: attachment; filename=\"notes.txt\"\n\nBring the chairs.\n--mixed\nContent-Type: application/pdf; name=\"plan.pdf\"\nContent-Disposition: attachment; filename=\"plan.pdf\"\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQK\n--mixed--\n"
+    );
+    // A code in its text, its HTML, a header and an attachment.
+    let code = format!(
+        "{pass}\nFrom: Bank <no-reply@fields.example>\nTo: jane@fields.example\nSubject: Your security code\nX-Note: Your code 482913\nDate: {date}\nMessage-ID: <code-mail-1@fields.example>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=\"mixed\"\n\n--mixed\nContent-Type: multipart/alternative; boundary=\"alt\"\n\n--alt\nContent-Type: text/plain; charset=UTF-8\n\nYour security code is: 482913.\nIt is valid for 10 minutes.\n--alt\nContent-Type: text/html; charset=UTF-8\n\n<p>Your security code:</p><p><b>482913</b></p><a href=\"https://bank.fields.example/login?c=482913\">Sign in</a>\n--alt--\n--mixed\nContent-Type: text/plain; name=\"code.txt\"\nContent-Disposition: attachment; filename=\"code.txt\"\n\nCode: 482913\n--mixed--\n"
+    );
+    let plain = |id: &str, subject: &str| format!("{pass}\nFrom: Lena <lena@fields.example>\nTo: jane@fields.example\nSubject: {subject}\nDate: {date}\nMessage-ID: <{id}>\n\nA few words.\n");
+    for (at, uid, flags, raw) in [(0, 1, "", every), (0, 2, "S", code), (2, 3, "S", plain("binned-1@fields.example", "Old leaflet")), (0, 4, "S", plain("deleted-1@fields.example", "Leaflet to delete"))] {
+        std::fs::write(maildir.join(&folders[at].local).join("cur").join(name_of(uid, flags)), raw.replace('\n', "\r\n")).unwrap();
+    }
+    (config, folders)
+}
+
+/// A record read through MCP: `fields` of an answer, every field the table gives agents in it, none other.
+fn record(answer: &Value, kind: &str) -> Map<String, Value> {
+    assert_eq!(answer["isError"], false, "{answer}");
+    let fields = answer["structuredContent"]["fields"].as_object().cloned().unwrap_or_else(|| panic!("no fields: {answer}"));
+    for name in fields::readable(kind) {
+        assert!(fields.contains_key(&name), "{kind}: {name} is not read through MCP: {answer}");
+    }
+    for name in fields.keys() {
+        assert!(fields::readable(kind).contains(name), "{kind}: {name} is read but not in the table");
+    }
+    fields
+}
+
+/// Every ask in the window's journal of mail.
+fn asks() -> Vec<Asked> {
+    agentmail::since(0).0
+}
+
+/// The acts of the last ask about `uri`, by their words.
+fn last_acts(uri: &str) -> Vec<(String, String)> {
+    asks()
+        .into_iter()
+        .rev()
+        .find_map(|a| match a.ask {
+            Ask::Message { uri: asked, acts, .. } if asked == uri => Some(acts.into_iter().map(|act| (act.act, act.target)).collect()),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// The tools that write a message or a draft take each field they write in
+/// `fields`, described from the field's documentation.
+#[test]
+fn the_mail_tools_take_every_field_they_write() {
+    for (tool, kind) in [("update_message", "message"), ("update_draft", "draft")] {
+        let schema = (super::super::tools::find(tool).unwrap().schema)();
+        let properties = schema["properties"]["fields"]["properties"].as_object().unwrap_or_else(|| panic!("{tool}: {schema}"));
+        for name in fields::writable(kind) {
+            assert!(properties.get(&name).is_some_and(|p| p["description"].as_str().is_some_and(|d| !d.is_empty())), "{tool}: {name} is not described in its fields");
+        }
+    }
+    assert!(!agentmail::ACTS.iter().any(|act| act.contains("unsubscribe") || act.contains("leave") || act.contains("send")), "nothing an agent asks sends");
+}
+
+/// A message's every field read through `read_message`: the mailbox's row
+/// of it and what the message says, its HTML and its headers asked, its
+/// encoded subject read; a text attachment given, a PDF kept back while the
+/// masks hold.
+#[test]
+fn every_field_of_a_message_is_read_through_mcp() {
+    let _home = home_lock();
+    let (config, _) = setup();
+    let mut server = Server::new(&config, "en");
+    let read = call(&mut server, "read_message", json!({ "message": "mid:every-field-1@fields.example", "html": true, "headers": true }));
+    let fields = record(&read, "message");
+    assert_eq!(fields["uri"], "mid:every-field-1@fields.example", "{read}");
+    assert_eq!((fields["account"].as_str(), fields["folder"].as_str()), (Some(ACCOUNT), Some("INBOX")), "{read}");
+    assert!(fields["role"].is_string(), "{read}");
+    assert_eq!((fields["read"].as_bool(), fields["flagged"].as_bool(), fields["junk"].as_bool(), fields["answered"].as_bool()), (Some(false), Some(false), Some(false), Some(false)), "{read}");
+    assert_eq!(fields["listed"], true, "the mailbox lists it, its row read: {read}");
+    assert!(fields["who"].as_str().is_some_and(|w| w.contains("Lena")) && fields["kinds"] == json!(["received"]), "{read}");
+    assert_eq!(fields["subject"], "Réunion notes");
+    assert_eq!(fields["from"], json!({ "name": "Lena", "address": "lena@fields.example" }));
+    assert!(fields["to"].to_string().contains("jane@fields.example") && fields["cc"].to_string().contains("bo@fields.example"), "{read}");
+    assert!(fields["reply_to"].to_string().contains("desk@fields.example"), "{read}");
+    assert_eq!(fields["in_reply_to"], "<earlier-1@fields.example>");
+    assert_eq!(fields["references"], json!(["<start-1@fields.example>", "<earlier-1@fields.example>"]));
+    assert_eq!(fields["message_id"], "every-field-1@fields.example");
+    assert!(fields["headers"].as_array().unwrap().iter().any(|h| h[0] == "Subject" && h[1] == "Réunion notes"), "encoded words read: {read}");
+    assert!(fields["html"].as_str().is_some_and(|h| h.contains("meeting")) && fields["text"].as_str().is_some_and(|t| t.contains("notes of the meeting")), "{read}");
+    let attached: Vec<&str> = fields["attachments"].as_array().unwrap().iter().filter_map(|a| a["name"].as_str()).collect();
+    assert_eq!(attached, ["notes.txt", "plan.pdf"], "{read}");
+    assert!(text(&read).contains("Its headers, top to bottom") && text(&read).contains("Its HTML version"), "{}", text(&read));
+    // Without html, the record says null for it; the rest the same.
+    let plain = call(&mut server, "read_message", json!({ "message": "mid:every-field-1@fields.example" }));
+    assert!(record(&plain, "message")["html"].is_null(), "{plain}");
+    // A text attached: its words, framed; a PDF: kept back, said.
+    let index = |name: &str| fields["attachments"].as_array().unwrap().iter().find(|a| a["name"] == name).and_then(|a| a["index"].as_u64()).unwrap();
+    let notes = call(&mut server, "read_message", json!({ "message": "mid:every-field-1@fields.example", "attachment": index("notes.txt") }));
+    assert_eq!(notes["structuredContent"]["attachment"]["given"], true, "{notes}");
+    assert!(notes["structuredContent"]["attachment"]["text"].as_str().is_some_and(|t| t.contains("Bring the chairs")) && text(&notes).contains("Bring the chairs"), "{notes}");
+    let pdf = call(&mut server, "read_message", json!({ "message": "mid:every-field-1@fields.example", "attachment": index("plan.pdf") }));
+    assert_eq!((pdf["structuredContent"]["attachment"]["given"].as_bool(), pdf["structuredContent"]["attachment"]["base64"].is_null()), (Some(false), true), "{pdf}");
+    assert!(text(&pdf).contains("not text"), "{}", text(&pdf));
+    let none = call(&mut server, "read_message", json!({ "message": "mid:every-field-1@fields.example", "attachment": 9 }));
+    assert_eq!(none["isError"], true, "{none}");
+    // In the trash, the mailbox lists it not: what only it computes is null, the rest is read.
+    let binned = record(&call(&mut server, "read_message", json!({ "message": "mid:binned-1@fields.example" })), "message");
+    assert_eq!((binned["listed"].as_bool(), binned["folder"].as_str(), binned["read"].as_bool()), (Some(false), Some("Trash"), Some(true)), "{binned:?}");
+    assert_eq!(binned["kinds"], json!(["trash"]));
+}
+
+/// A code a message carries is hidden in its HTML, its headers and its
+/// attachment's text as in its text, links beside it; never found again by
+/// its digits in any answer.
+#[test]
+fn a_message_s_secrets_stay_masked_in_its_html_headers_and_attachments() {
+    let _home = home_lock();
+    let (config, _) = setup();
+    let mut server = Server::new(&config, "en");
+    let read = call(&mut server, "read_message", json!({ "message": "mid:code-mail-1@fields.example", "html": true, "headers": true }));
+    let fields = record(&read, "message");
+    assert!(!shown(&read).contains("482913") && !shown(&read).contains("bank.fields.example/login"), "{read}");
+    assert!(fields["html"].as_str().is_some_and(|h| h.contains("[code hidden]")), "{read}");
+    assert!(fields["headers"].as_array().unwrap().iter().any(|h| h[0] == "X-Note" && h[1].as_str().is_some_and(|v| v.contains("[code hidden]"))), "{read}");
+    let attachment = call(&mut server, "read_message", json!({ "message": "mid:code-mail-1@fields.example", "attachment": 0 }));
+    assert_eq!(attachment["structuredContent"]["attachment"]["given"], true, "{attachment}");
+    assert!(!shown(&attachment).contains("482913"), "{attachment}");
+}
+
+/// Every field a message's change writes, asked of Sioul's window in the
+/// order it does them (the marks, the topic, then the move), the file left
+/// as it was (the agent changes nothing itself); each refusal asks nothing;
+/// a message in the trash goes for good only through its door, closed.
+#[test]
+fn every_field_of_a_message_is_asked_of_the_window() {
+    let _home = home_lock();
+    let (config, folders) = setup();
+    let mut server = Server::new(&config, "en");
+    let uri = "mid:every-field-1@fields.example";
+    let file = home().root.join("mail/fields-mail").join(&folders[0].local).join("cur").join(name_of(1, ""));
+    let read = call(&mut server, "read_message", json!({ "message": uri }));
+    let whole = record(&read, "message");
+    // Every field the table writes, each changed.
+    let changes = json!({ "read": true, "flagged": true, "topic_id": "choir", "folder": "archive" });
+    for name in fields::writable("message") {
+        assert!(changes.get(&name).is_some() || name == "junk" || name == "standing", "the guard changes {name} too");
+    }
+    let before = asks().len();
+    let asked = call(&mut server, "update_message", json!({ "message": uri, "fields": changes }));
+    assert_eq!(asked["isError"], false, "{asked}");
+    assert_eq!(asks().len(), before + 1, "one ask");
+    assert_eq!(last_acts(uri), [("read".to_string(), String::new()), ("flag".into(), String::new()), ("topic".into(), "choir".into()), ("archive".into(), String::new())]);
+    let line = asks().last().map(|a| a.line.clone()).unwrap_or_default();
+    assert!(line.contains("An AI agent changed “Réunion notes”") && line.contains("marked read") && line.contains("archived"), "{line}");
+    assert!(file.exists(), "the agent changed nothing itself: {}", file.display());
+    assert!(text(&asked).contains("Asked of Sioul's window"), "{}", text(&asked));
+    // Legitimate, usurped or spam (15 December 2026): read as the card reads it; spam is Spam, asked
+    // of the window; usurped needs the address's folder for it, which Sioul never makes.
+    assert_eq!(whole["standing"], "legitimate", "{whole}");
+    let spam = call(&mut server, "update_message", json!({ "message": uri, "fields": { "standing": "spam" } }));
+    assert_eq!(spam["isError"], false, "{spam}");
+    assert_eq!(last_acts(uri), [("junk".to_string(), String::new())]);
+    // Junk alone: said spam, asked; never a list left.
+    let junk = call(&mut server, "update_message", json!({ "message": uri, "fields": { "junk": true } }));
+    assert_eq!(junk["isError"], false, "{junk}");
+    assert_eq!(last_acts(uri), [("junk".to_string(), String::new())]);
+    // A folder by its server's name; the one it lies in already: nothing.
+    let moved = call(&mut server, "update_message", json!({ "message": uri, "fields": { "folder": "Trash" } }));
+    assert_eq!(last_acts(uri), [("trash".to_string(), String::new())], "{moved}");
+    let still = call(&mut server, "update_message", json!({ "message": uri, "fields": { "folder": "inbox" } }));
+    assert_eq!(still["structuredContent"]["changed"], false, "{still}");
+    // The whole record given back: nothing to change, nothing asked.
+    let count = asks().len();
+    let same = call(&mut server, "update_message", json!({ "message": uri, "fields": whole }));
+    assert_eq!((same["isError"].as_bool(), same["structuredContent"]["changed"].as_bool()), (Some(false), Some(false)), "{same}");
+    // Refused, saying why, nothing asked.
+    for (asked, says) in [
+        (json!({ "subject": "Another" }), "read only"),
+        (json!({ "nope": 1 }), "takes no field"),
+        (json!({ "junk": true, "folder": "archive" }), "give one of them"),
+        (json!({ "standing": "spam", "junk": true }), "give one of them"),
+        (json!({ "standing": "phishing" }), "legitimate, usurped or spam"),
+        (json!({ "standing": "usurped" }), "no folder for usurped mail"),
+        (json!({ "folder": "Nowhere" }), "no folder of this address"),
+        (json!({ "topic_id": "nope" }), "none of the person's topics"),
+    ] {
+        let refused = call(&mut server, "update_message", json!({ "message": uri, "fields": asked }));
+        assert!(refused["isError"] == true && text(&refused).contains(says), "{asked}: {refused}");
+    }
+    let kept = call(&mut server, "update_message", json!({ "message": "mid:zeugma-1@finances.example", "fields": { "read": false } }));
+    assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{kept}");
+    let away = call(&mut server, "update_message", json!({ "message": "mid:nowhere-fields@fields.example", "fields": { "read": true } }));
+    assert_eq!(away["isError"], true, "{away}");
+    // In the trash already: for good, through its door alone, closed.
+    let binned = call(&mut server, "delete_message", json!({ "message": "mid:binned-1@fields.example" }));
+    assert!(binned["isError"] == true && text(&binned).contains("Delete mail from the trash for good"), "{binned}");
+    assert_eq!(asks().len(), count, "nothing asked for what was refused");
+    // Elsewhere: into the trash, asked of the window.
+    let deleted = call(&mut server, "delete_message", json!({ "message": "mid:deleted-1@fields.example" }));
+    assert_eq!(deleted["isError"], false, "{deleted}");
+    assert_eq!(last_acts("mid:deleted-1@fields.example"), [("trash".to_string(), String::new())]);
+    assert!(asks().last().is_some_and(|a| matches!(&a.ask, Ask::Message { gone_for_good: false, account, .. } if account == ACCOUNT)));
+}
+
+/// A draft's every field read through `get_draft` and written through
+/// `update_draft`, read back as written, put back by Undo; each refusal
+/// writes nothing; a message of the outbox never changed; a draft deleted
+/// through the window.
+#[test]
+fn every_field_of_a_draft_is_read_and_written_through_mcp() {
+    let _home = home_lock();
+    let (config, _) = setup();
+    let mut server = Server::new(&config, "en");
+    let made = call(&mut server, "draft_message", json!({ "to": ["Lena <lena@fields.example>"], "subject": "Quince draft", "body": "First words.", "account": "home" }));
+    assert_eq!(made["isError"], false, "{made}");
+    let id = made["structuredContent"]["id"].as_str().unwrap().to_string();
+    let uri = format!("sioul:draft/{id}");
+    let got = call(&mut server, "get_draft", json!({ "draft": uri }));
+    let whole = record(&got, "draft");
+    assert_eq!((whole["subject"].as_str(), whole["account"].as_str(), whole["kind"].as_str()), (Some("Quince draft"), Some("home"), Some("new")), "{got}");
+    assert!(text(&got).contains("First words.") && text(&got).contains("Not sent"), "{}", text(&got));
+    let path = Draft::by_id(&id).unwrap().path();
+    let before = std::fs::read_to_string(&path).unwrap();
+    // Every field the table writes, each changed.
+    let attach = sioul_core::config::data_dir().join("quince-notes.txt");
+    std::fs::write(&attach, "Bring the chairs.").unwrap();
+    let changes = json!({
+        "account": ACCOUNT,
+        "to": ["Bo <bo@fields.example>"],
+        "cc": ["lena@fields.example"],
+        "bcc": ["jane@example.org"],
+        "subject": "Quince draft, again",
+        "body": "Second words.",
+        "attachments": [attach.display().to_string()],
+        "dropped": [1],
+        "sign": true,
+        "encrypt": true,
+        "links": ["sioul:project/housing"],
+    });
+    for name in fields::writable("draft") {
+        assert!(changes.get(&name).is_some(), "the guard changes {name} too");
+    }
+    let changed = call(&mut server, "update_draft", json!({ "draft": uri, "fields": changes }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let after = record(&call(&mut server, "get_draft", json!({ "draft": uri })), "draft");
+    for (key, value) in changes.as_object().unwrap() {
+        assert_eq!(&after[key], value, "{key} read back as written");
+    }
+    assert!(text(&changed).contains("NEVER sent"), "{}", text(&changed));
+    // The whole record given back: nothing changes.
+    let written = std::fs::read_to_string(&path).unwrap();
+    let same = call(&mut server, "update_draft", json!({ "draft": uri, "fields": after }));
+    assert_eq!(same["structuredContent"]["changed"], false, "{same}");
+    // Refused, saying why, nothing written.
+    let outside = std::env::temp_dir().join(format!("sioul-quince-outside-{}.txt", std::process::id()));
+    std::fs::write(&outside, "elsewhere").unwrap();
+    for (asked, says) in [
+        (json!({ "id": "another" }), "read only"),
+        (json!({ "outbox": true }), "read only"),
+        (json!({ "attachments": [outside.display().to_string()] }), "no file of the notes folder"),
+        (json!({ "to": ["not an address"] }), "not one address"),
+        (json!({ "links": ["sioul:project/taxes"] }), "closed to agents"),
+        (json!({ "body": "[code hidden] in it" }), "what Sioul hides"),
+        (json!({ "nope": 1 }), "takes no field"),
+        (json!({ "account": "nowhere" }), "nowhere"),
+    ] {
+        let refused = call(&mut server, "update_draft", json!({ "draft": uri, "fields": asked }));
+        assert!(refused["isError"] == true && text(&refused).contains(says), "{asked}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), written, "nothing written");
+    // Undo: the draft as it was, byte for byte.
+    assert!(said_about("Quince draft, again").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    // A message of the outbox: read, never changed nor taken out.
+    let mut boxed = Draft::new("home");
+    boxed.outbox = true;
+    boxed.subject = "Quince outbox".into();
+    let boxed_path = boxed.save().unwrap();
+    let boxed_uri = format!("sioul:draft/{}", boxed.id);
+    assert_eq!(record(&call(&mut server, "get_draft", json!({ "draft": boxed_uri })), "draft")["outbox"], true);
+    for (tool, arguments) in [("update_draft", json!({ "draft": boxed_uri, "fields": { "subject": "Other" } })), ("delete_draft", json!({ "draft": boxed_uri }))] {
+        let refused = call(&mut server, tool, arguments);
+        assert!(refused["isError"] == true && text(&refused).contains("outbox"), "{tool}: {refused}");
+    }
+    // Deleted: asked of the window, which deletes it with its Undo; the file stays until then.
+    let deleted = call(&mut server, "delete_draft", json!({ "draft": uri }));
+    assert_eq!(deleted["isError"], false, "{deleted}");
+    assert!(asks().last().is_some_and(|a| a.ask == Ask::Discard { draft: id.clone() } && a.line.contains("Quince draft")), "{:?}", asks().last());
+    assert!(path.exists(), "the window deletes it, not the agent");
+    let gone = call(&mut server, "get_draft", json!({ "draft": "sioul:draft/nonesuch" }));
+    assert_eq!(gone["isError"], true, "{gone}");
+    for file in [path, boxed_path, attach, outside] {
+        let _ = std::fs::remove_file(file);
+    }
+}

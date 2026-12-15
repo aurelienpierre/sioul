@@ -790,7 +790,9 @@ pub struct Now {
 
 impl Now {
     /// From what now is for (`quiet::mode`): the pause, sleep, Free time, then
-    /// the time itself; no layer, no hold.
+    /// the time itself; no hold. A time for you (`quiet::Reason::ForYou`) is
+    /// leisure with the layer of time for you on (docs/areas.md, "Time for
+    /// you"): what reaches you then is what reaches you in Time for you.
     pub fn of(mode: &Mode) -> Now {
         let times = if mode.paused() {
             vec![Column::Pause]
@@ -810,7 +812,8 @@ impl Now {
             }
         };
         let end = if mode.paused() { i64::MAX } else { mode.until.as_ref().map_or(i64::MAX, |u| u.timestamp().as_second()) };
-        Now { times, time: mode.time, week: mode.week, here: mode.here, slot: false, dnd: false, nothing: false, span: (i64::MIN, end), gathering: false, realtime: false, through: false, reachable: false, silenced: false, holds: Holds::default() }
+        let slot = mode.reason == crate::quiet::Reason::ForYou;
+        Now { times, time: mode.time, week: mode.week, here: mode.here, slot, dnd: false, nothing: false, span: (i64::MIN, end), gathering: false, realtime: false, through: false, reachable: false, silenced: false, holds: Holds::default() }
     }
 
     /// From a clock's moment (`reach::Clock`, ahead: the calls' frames, other
@@ -832,7 +835,7 @@ impl Now {
                 _ => vec![Column::Leisure],
             }
         };
-        Now { times, time: moment.time, week: moment.week, here: Here::default(), slot: false, dnd: false, nothing: moment.free && moment.nothing, span: (i64::MIN, i64::MAX), gathering: false, realtime: false, through: false, reachable: false, silenced: false, holds: Holds::default() }
+        Now { times, time: moment.time, week: moment.week, here: Here::default(), slot: moment.for_you, dnd: false, nothing: moment.free && moment.nothing, span: (i64::MIN, i64::MAX), gathering: false, realtime: false, through: false, reachable: false, silenced: false, holds: Holds::default() }
     }
 
     /// One time alone, no layer: for what has no hours (tests, a grid's card).
@@ -848,9 +851,11 @@ impl Now {
         Now { times: vec![column], time, week, here: Here::default(), slot: false, dnd: false, nothing: false, span: (i64::MIN, i64::MAX), gathering: false, realtime: false, through: false, reachable: false, silenced: false, holds: Holds::default() }
     }
 
-    /// The same moment with its two layers: a slot of time for you, do-not-disturb.
+    /// The same moment with its two layers: a slot of time for you (the
+    /// plan's, `Slots`; a time for you of the settings is on already, `of`),
+    /// do-not-disturb.
     pub fn layers(mut self, slot: bool, dnd: bool) -> Now {
-        self.slot = slot;
+        self.slot |= slot;
         self.dnd = dnd;
         self
     }

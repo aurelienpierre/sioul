@@ -878,12 +878,13 @@ pub(crate) fn availability_json() -> String {
                 .collect();
             let agendas: Vec<serde_json::Value> = a.agendas.iter().map(|p| serde_json::json!({ "id": p, "name": name_of(p) })).collect();
             let mirrors: Vec<String> = a.mirrors.iter().map(|m| format!("{}/{}", m.account, m.calendar)).collect();
-            serde_json::json!({ "id": a.id, "name": a.name, "agendas": agendas, "words": a.words, "rounding": a.rounding, "horizon": a.days_ahead(), "closing": a.closing, "shares": shares, "mirrors": mirrors })
+            serde_json::json!({ "id": a.id, "name": a.name, "agendas": agendas, "words": a.words, "rounding": a.rounding, "horizon": a.days_ahead(), "closing": a.closing, "shares": shares, "mirrors": mirrors, "for_you": a.counts_for_you() })
         })
         .collect();
     let agendas: Vec<serde_json::Value> = all.iter().filter(|a| a.whose == Whose::Yours && a.events && !a.busy() && !a.mirror).map(|a| serde_json::json!({ "id": a.id, "name": a.name, "account": a.account })).collect();
     let accounts: Vec<serde_json::Value> = config.accounts.iter().filter(|a| a.is_dav()).map(|a| serde_json::json!({ "id": a.id, "name": a.address.clone().unwrap_or_else(|| a.id.clone()), "google": a.auth.as_deref() == Some("google") })).collect();
-    json(&serde_json::json!({ "head": head, "items": items, "agendas": agendas, "accounts": accounts }))
+    // Times for you set (docs/areas.md, "Time for you"): each availability's switch for them shows.
+    json(&serde_json::json!({ "head": head, "items": items, "agendas": agendas, "accounts": accounts, "for_you_set": !config.for_you.is_empty() }))
 }
 
 #[derive(Deserialize, Default)]
@@ -897,6 +898,9 @@ struct Asked {
     agendas: Vec<String>,
     #[serde(default)]
     words: BTreeMap<String, String>,
+    /// Whether your times for you count as busy in it; unsaid, unchanged.
+    #[serde(default)]
+    for_you: Option<bool>,
     #[serde(default)]
     audience: String,
     #[serde(default)]
@@ -1035,6 +1039,10 @@ pub(crate) fn save_availability(text: &str) -> String {
         }
         if availability.name.is_empty() {
             return Err(tr().text("availability-needs-name", None));
+        }
+        // "Time for you counts as busy": on is unsaid, off written.
+        if let Some(on) = asked.for_you {
+            availability.for_you = (!on).then_some(false);
         }
         agendas::put_availability(&crate::backend::config_path(), &availability)?;
         Ok(availability.id)

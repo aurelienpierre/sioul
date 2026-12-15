@@ -267,6 +267,8 @@ fn genuine(s: &Session, file: &Path) -> Result<(), String> {
     if let Some((brand, domain)) = claimed.as_ref().filter(|(brand, domain)| forged::vouches(brand, domain, trust, &shared))
         && forged::vouch_for(&s.config_path, &s.config, brand, domain).map_err(|e| if e.starts_with("forged-") { s.tr.text(&e, None) } else { e })?
     {
+        // Said for every device to settle its words by (third review, 2).
+        mailbox::note_vouch(&sioul_core::spam::labels::Vouch::now(Some(brand.as_str()), domain, true)).map_err(|e| e.sentence(&s.tr, &account.id))?;
         vouched = Some((brand.clone(), domain.clone()));
     }
     // Your word, on every device (the label log), and back into the inbox from the folder for forged mail;
