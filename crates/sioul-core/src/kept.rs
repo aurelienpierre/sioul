@@ -63,6 +63,10 @@ const SURE: Duration = Duration::from_secs(2);
 /// whole rather than part by part (a sync's first run, a folder moved).
 pub const BOUND: usize = 512;
 
+/// Every file is looked at by its stamp at least this often, said or not:
+/// what a writer forgot to say, or a program no watch hears, shows within it.
+pub const LOOK_EVERY: Duration = Duration::from_secs(60);
+
 /// The Porch's checks are kept at most this long across readings: what they
 /// say of a message may change with the time (`porch::Gate`).
 const GATE_KEPT: Duration = Duration::from_secs(300);
@@ -97,7 +101,7 @@ impl Stamp {
 
 /// What a group of files says, without reading them (`stamps`): each
 /// file's stamp, none for one that is not there; a folder's files below it.
-type Stamps = Vec<(PathBuf, Option<Stamp>)>;
+pub type Stamps = Vec<(PathBuf, Option<Stamp>)>;
 
 /// The stamps of `paths`: a file's own, a folder's files' below it (four
 /// levels at most), in one order.
@@ -346,6 +350,8 @@ pub struct Kept {
     local: Piece<LocalLinks>,
     loaded: Option<Arc<Loaded>>,
     ties: Option<KeptTies>,
+    /// When every file was last looked at by its stamp.
+    looked: Option<Instant>,
 }
 
 /// A time zone by its name, as compared between updates.
@@ -398,6 +404,10 @@ impl Kept {
     /// those left out, but for `read_at`.
     pub fn refresh(&mut self, config: &Config, told: &Told, hidden: &BTreeSet<PathBuf>) -> (Arc<Loaded>, Refreshed) {
         let began = Instant::now();
+        // A look at every file at least each `LOOK_EVERY`, said or not.
+        let mut told = told.clone();
+        told.all |= self.looked.is_none_or(|at| at.elapsed() >= LOOK_EVERY);
+        let told = &told;
         let read_at = SystemTime::now();
         let zone = crate::zone::current();
         let day = crate::zone::now().date();
@@ -465,7 +475,7 @@ impl Kept {
         if let Some(root) = root.as_deref() {
             let mut named: BTreeSet<String> = told.names(Kind::Notes).cloned().collect();
             named.extend(told.files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")));
-            let notes_look = look(Kind::Notes) || self.notes.is_empty() && self.folders.is_empty();
+            let notes_look = look(Kind::Notes) || (self.notes.is_empty() && self.folders.is_empty());
             if notes_look || !named.is_empty() {
                 refreshed.files += self.look_notes(root, whole, notes_look, &named);
             }
@@ -509,13 +519,16 @@ impl Kept {
 
         // The budget's lines, the projects, `links.toml`: a few stamps, looked at every time.
         let records = config.records_root();
-        let paths = |of: &dyn Fn(&Path) -> Vec<PathBuf>| records.as_deref().map(of).unwrap_or_default();
+        // Files under the records' folder, none without one.
+        fn under(records: Option<&Path>, of: impl Fn(&Path) -> Vec<PathBuf>) -> Vec<PathBuf> {
+            records.map(of).unwrap_or_default()
+        }
         let day_moved = self.day != Some(day);
         self.day = Some(day);
-        if self.budget.refresh(&paths(&money_paths), whole || day_moved || told.any(Kind::Money), || crate::links::budget_refs(records.as_deref(), config)) {
+        if self.budget.refresh(&under(records.as_deref(), money_paths), whole || day_moved || told.any(Kind::Money), || crate::links::budget_refs(records.as_deref(), config)) {
             refreshed.pieces += 1;
         }
-        if self.projects.refresh(&paths(&|r: &Path| vec![r.join(crate::projects::FILE), r.join(crate::projects::OLD_FILE)]), whole || told.any(Kind::Projects), || {
+        if self.projects.refresh(&under(records.as_deref(), |r: &Path| vec![r.join(crate::projects::FILE), r.join(crate::projects::OLD_FILE)]), whole || told.any(Kind::Projects), || {
             records.as_deref().and_then(|r| crate::projects::ProjectStore::load(r).ok()).map(|s| s.projects).unwrap_or_default()
         }) {
             refreshed.pieces += 1;
@@ -530,6 +543,9 @@ impl Kept {
 
         let loaded = Arc::new(self.assemble(config, hidden, read_at));
         self.loaded = Some(Arc::clone(&loaded));
+        if told.all || whole {
+            self.looked = Some(began);
+        }
         refreshed.took = began.elapsed();
         (loaded, refreshed)
     }
@@ -790,18 +806,20 @@ impl Kept {
         if let Some(ties) = self.ties.as_ref().filter(|t| Arc::ptr_eq(&t.of, loaded) && told.is_empty()) {
             return (Arc::clone(&ties.built), TiesMade::default());
         }
-        let kept = self.ties.take().filter(|_| current);
+        // Another reading than the last one (an older one a page still holds): made whole for
+        // it alone, the index kept for the last reading left as it is.
+        let kept = if current { self.ties.take() } else { None };
         let Some(mut ties) = kept else {
             // Made whole: its stores read, each with its stamps.
             let mut sources = Sources::default();
-            let mut stamps: BTreeMap<SourcePart, (Stamps, bool)> = BTreeMap::new();
+            let mut stamped: BTreeMap<SourcePart, (Stamps, bool)> = BTreeMap::new();
             let now = SystemTime::now();
             for part in SourcePart::ALL {
                 // Stamped before it is read: a file written meanwhile is read again next time.
                 let taken = stamps(&source_paths(part, config));
                 sources.read_part(part, config, loaded);
                 let sure = all_sure(&taken, now);
-                stamps.insert(part, (taken, sure));
+                stamped.insert(part, (taken, sure));
             }
             sources.texts = texts;
             let read_in = began.elapsed();
@@ -813,7 +831,7 @@ impl Kept {
             index.built_in = began.elapsed();
             let built = Arc::new(Built { index, gates, read_in });
             if current {
-                self.ties = Some(KeptTies { sources, stamps, parts, gate: Some((Instant::now(), gate)), of: Arc::clone(loaded), built: Arc::clone(&built), told: Told::default(), mail: false, money: false });
+                self.ties = Some(KeptTies { sources, stamps: stamped, parts, gate: Some((Instant::now(), gate)), of: Arc::clone(loaded), built: Arc::clone(&built), told: Told::default(), mail: false, money: false });
             }
             return (built, TiesMade { made: true, whole: true, took: began.elapsed(), read_in, ..TiesMade::default() });
         };
@@ -828,7 +846,8 @@ impl Kept {
         for part in SourcePart::ALL {
             let taken = stamps(&source_paths(part, config));
             let (was, sure) = ties.stamps.get(&part).cloned().unwrap_or_default();
-            let said = |kinds: &[Kind]| told.all || kinds.iter().any(|k| told.any(*k));
+            // Said by its writers (a look at everything is made by the stamps here, not by reading every store).
+            let said = |kinds: &[Kind]| kinds.iter().any(|k| told.heard(*k));
             let before = |p: SourcePart| read_again.contains(&p);
             let needed = !sure
                 || taken != was
@@ -867,7 +886,7 @@ impl Kept {
         let mut index = ties.parts.assemble();
         index.built_in = began.elapsed();
         // The Porch's checks kept while what they read stays, for five minutes at most.
-        let porch_said = told.all || [Kind::Mail, Kind::Contacts, Kind::Persons, Kind::Projects, Kind::Links, Kind::Topics, Kind::Accounts].iter().any(|k| told.any(*k));
+        let porch_said = [Kind::Mail, Kind::Contacts, Kind::Persons, Kind::Projects, Kind::Links, Kind::Topics, Kind::Accounts].iter().any(|k| told.heard(*k));
         let gate = match ties.gate.take() {
             Some((made, gate)) if !porch_said && made.elapsed() < GATE_KEPT => (made, gate),
             _ => (Instant::now(), Arc::new(crate::porch::Gate::load(config, crate::zone::now().timestamp().as_second()))),
