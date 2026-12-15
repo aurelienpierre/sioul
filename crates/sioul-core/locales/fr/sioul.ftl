@@ -9790,6 +9790,7 @@ legs-kept-back = { $n ->
    *[other] { $Count } trajets tenus à l’écart des agents ne sont pas écrits ici : Sioul les remet en place à son prochain passage.
 }
 agenda-show-legs = Chaque trajet comme un événement à part
+agenda-show-dated-tasks = Les tâches qui ont une date
 reminder-legs-unconfirmed = (horaire non vérifié)
 task-step-after = Après le rendez-vous
 step-after-said = « { $title } » vient maintenant après son rendez-vous.

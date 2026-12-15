@@ -593,6 +593,14 @@ pub fn of_a_task(item: &Item) -> bool {
     matches!(item.kind, Kind::Step | Kind::Block | Kind::Done) || matches!(item.source, Source::Task { .. } | Source::Plan { .. } | Source::Dated { kind: crate::dated::Kind::Task, .. })
 }
 
+/// Whether an item is a task's date asked (`dated::Kind::Task`): what the
+/// agenda's Show brings back to What comes and the Month when asked
+/// (« Tasks with a date », off unless said); a step, a time block and a task
+/// done never.
+pub fn a_task_s_date(item: &Item) -> bool {
+    matches!(item.source, Source::Dated { kind: crate::dated::Kind::Task, .. })
+}
+
 /// A task once a day (the unified agenda, §3.4): a time block that holds
 /// its task's step, or its task done, gives way to it; a block over whose
 /// task is still open is not shown (it pins nothing: its task is laid again
@@ -1698,6 +1706,9 @@ mod tests {
         assert!(tasks.iter().all(of_a_task), "{:?}", tasks.iter().filter(|i| !of_a_task(i)).map(|i| &i.id).collect::<Vec<_>>());
         let events = [event, thing("lunch", Kind::Meal, "2026-10-05T12:30", "2026-10-05T13:00"), dated(crate::dated::Kind::Letter, "caf"), dated(crate::dated::Kind::Notice, "box")];
         assert!(!events.iter().any(of_a_task));
+        // Show's « Tasks with a date » brings back a date asked alone.
+        assert_eq!(tasks.iter().filter(|i| a_task_s_date(i)).count(), 2);
+        assert!(!events.iter().any(a_task_s_date));
     }
 
     /// A task once a day (§3.4): the block its step is laid in gives way to

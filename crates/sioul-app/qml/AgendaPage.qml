@@ -350,7 +350,7 @@ Item {
     // The step whose menu is open (a row of the timeline).
     property var stepTarget: null
     // What every view shows on this device ("Show", agenda-view.toml):
-    // {steps, needs, doses, legs}; all shown until you say.
+    // {steps, needs, doses, legs, dated_tasks}; all shown until you say, but legs and dated_tasks.
     property var view: JSON.parse(page.sioul.agendaView() || "{}")
     // What the views leave out: Show's parts, and the agendas the filter leaves out now, by
     // place ("account/id", the agenda's `hidden`: what the hours admit, or your word until
@@ -1694,6 +1694,18 @@ Item {
                     checked: page.view.legs === true
                     onTriggered: {
                         page.showPart("legs", checked)
+                        page.readAgain()
+                    }
+                }
+                // The person's own tasks with a date asked, in What comes and the Month (off unless
+                // said: those views are for events). Made in Rust, so the days are read again.
+                MenuItem {
+                    objectName: "agendaShowDatedTasks"
+                    text: page.sioul.text("agenda-show-dated-tasks")
+                    checkable: true
+                    checked: page.view.dated_tasks === true
+                    onTriggered: {
+                        page.showPart("dated_tasks", checked)
                         page.readAgain()
                     }
                 }
