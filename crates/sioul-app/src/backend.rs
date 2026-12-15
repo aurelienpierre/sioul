@@ -4591,6 +4591,11 @@ pub(crate) struct Shared {
     /// The Projects page (`projects::show_page`), and the project it asked open last.
     pub(crate) projects_job: Job,
     pub(crate) projects_asked: Mutex<String>,
+    /// The agenda filter's turns pressed (`agenda::turn_later`), in their order,
+    /// written by a writer's thread (`agenda_turn_job`), never on the window's:
+    /// the page shows each at once from what it holds (15 December 2026).
+    pub(crate) agenda_turns: Mutex<Vec<crate::agenda::Turned>>,
+    pub(crate) agenda_turn_job: Job,
     /// The agenda's days (`agenda::show_agenda`), and only the newest shown.
     pub(crate) agenda_job: Job,
     pub(crate) agenda_generation: AtomicU64,
@@ -8022,21 +8027,19 @@ impl qobject::Sioul {
         QString::from(&crate::batch::apply(&self.qt_thread(), &self.shared(), &things.to_string(), &asked.to_string()))
     }
 
+    // A turn of the agenda filter (15 December 2026: it took seconds on a phone): queued and
+    // written by the filter's writer thread, never here; the page shows it at once from what it
+    // holds, and every view follows once it is written (`agenda::turn_later`).
     fn turn_agendas_by_hand(self: Pin<&mut Self>, ids: &QString, on: bool) -> QString {
         let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
-        let problem = crate::agenda::turn_by_hand(&ids, on);
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
-        work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        crate::agenda::turn_later(&self.qt_thread(), &self.shared(), crate::agenda::Turned { ids, on, by_hand: true });
+        QString::default()
     }
 
     fn turn_agendas(self: Pin<&mut Self>, ids: &QString, on: bool) -> QString {
         let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
-        let problem = crate::agenda::turn(&ids, on);
-        // Every view follows the one filter: the agenda's days and the task views.
-        crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
-        work::show_work(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
+        crate::agenda::turn_later(&self.qt_thread(), &self.shared(), crate::agenda::Turned { ids, on, by_hand: false });
+        QString::default()
     }
 
     fn agendas_as_hours(self: Pin<&mut Self>) -> QString {

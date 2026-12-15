@@ -888,6 +888,56 @@ struct AgendaShown {
     place: Option<sioul_core::vdir::Kept>,
 }
 
+/// One turn of the agenda filter pressed: the agendas (their places), on or
+/// off, from a full list (`turn_by_hand`) or the calm one (`turn`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Turned {
+    pub(crate) ids: Vec<String>,
+    pub(crate) on: bool,
+    pub(crate) by_hand: bool,
+}
+
+/// A turn of the agenda filter, as the window asks it (15 December 2026: a
+/// turn took seconds on a phone, noticeably long on a computer): queued, and
+/// written by the filter's writer thread in the order pressed, never on the
+/// window's thread (`agenda_turn_job`); the page has drawn it already from
+/// what it holds (AgendaFilter.qml). Once written, every view follows (the
+/// agenda's days, the task views, each its own job); a write that fails is
+/// said on the status line.
+pub(crate) fn turn_later(qt: &QtThread, shared: &Arc<Shared>, turned: Turned) {
+    queue_turn(shared, turned);
+    let qt = qt.clone();
+    crate::backend::coalesced(shared, |s| &s.agenda_turn_job, move |shared| {
+        let problem = write_turns(shared);
+        if !problem.is_empty() {
+            crate::backend::tell(&qt, shared, problem);
+        }
+        show_agenda(&qt, shared);
+        work::show_work(&qt, shared);
+    });
+}
+
+/// A turn queued for the filter's writer: memory alone, no file read or written.
+pub(crate) fn queue_turn(shared: &Shared, turned: Turned) {
+    if let Ok(mut turns) = shared.agenda_turns.lock() {
+        turns.push(turned);
+    }
+}
+
+/// The turns queued so far, each written in its order (`turn`, `turn_by_hand`):
+/// what went wrong last, else "".
+pub(crate) fn write_turns(shared: &Shared) -> String {
+    let turns: Vec<Turned> = shared.agenda_turns.lock().map(|mut t| std::mem::take(&mut *t)).unwrap_or_default();
+    let mut problem = String::new();
+    for turned in turns {
+        let said = if turned.by_hand { turn_by_hand(&turned.ids, turned.on) } else { turn(&turned.ids, turned.on) };
+        if !said.is_empty() {
+            problem = said;
+        }
+    }
+    problem
+}
+
 /// Agendas turned on or off by hand (`ids`, their places): your word until
 /// work's hours change (`agendas::turned`), kept in Show's file under its
 /// lock. Returns what went wrong, else "".
@@ -2152,6 +2202,32 @@ pub(crate) mod tests {
             assert!(text.contains("Visit the printer"), "{what}: the appointment");
             assert!(!text.contains("Send the brochure") && !text.contains("Fix the flyer"), "{what}: no task's date asked");
         }
+    }
+
+    /// A turn of the agenda filter (15 December 2026: seconds on a phone): queued
+    /// on the window's thread with no file read or written, then written by the
+    /// writer in the order pressed: an agenda turned off then on again is shown.
+    #[test]
+    fn a_turn_is_queued_without_io_and_written_in_its_order() {
+        let _view = view_held();
+        sioul_core::config::stand_ins_only();
+        let _ = std::fs::remove_file(view_path());
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Turned agenda", None, &["VEVENT"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let place = sioul_core::agendas::place(&calendar);
+        let shared = Shared::default();
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: false, by_hand: true });
+        assert!(!view_path().exists(), "pressed: nothing written yet");
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: true, by_hand: true });
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: false, by_hand: true });
+        assert!(!view_path().exists(), "three presses: still nothing written");
+        assert_eq!(write_turns(&shared), "");
+        assert!(shared.agenda_turns.lock().unwrap().is_empty(), "the queue drained");
+        assert!(filter_now().hidden_in_agenda_full().contains(&place), "the last press holds: off");
+        queue_turn(&shared, Turned { ids: vec![place.clone()], on: true, by_hand: true });
+        assert_eq!(write_turns(&shared), "");
+        assert!(!filter_now().hidden_in_agenda_full().contains(&place), "on again");
+        let _ = std::fs::remove_file(view_path());
     }
 
     /// Show's « Tasks with a date » (the person's word of 15 December 2026):

@@ -77,8 +77,14 @@ Button {
         sheet.close()
     }
 
-    // Agendas turned on or off by hand: your word, kept until work's hours change.
+    // A turn pressed, for the page to show at once from what it holds (`turnedNow`).
+    signal turnedNow(var ids, bool on)
+
+    // Agendas turned on or off by hand: your word, kept until work's hours change. The page
+    // shows it at once (`turnedNow`); Sioul writes it on a thread of its own, then every view
+    // follows (15 December 2026: a turn took seconds on a phone).
     function turn(ids, on) {
+        filter.turnedNow(ids, on)
         const problem = filter.byHand ? filter.sioul.turnAgendasByHand(JSON.stringify(ids), on) : filter.sioul.turnAgendas(JSON.stringify(ids), on)
         if (problem !== "")
             filter.sioul.status = problem
