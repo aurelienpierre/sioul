@@ -52,6 +52,10 @@ pub(crate) struct LastView {
     pub tasks: String,
     /// The agenda's overlaps of the next two weeks, on the Porch (`Sioul::overlaps`).
     pub overlaps: String,
+    /// In memory only: a view changed since the last write (a phone put away
+    /// often writes nothing new).
+    #[serde(skip)]
+    pub changed: bool,
 }
 
 /// Where a view was shown: what must be the same for it to show again.
@@ -149,6 +153,7 @@ pub(crate) fn fresh(shared: &Arc<Shared>, part: Part, view: &str) {
             return false;
         }
         view.clone_into(slot);
+        last.changed = true;
         true
     });
     if changed && !shared.last_view_writing.swap(true, Ordering::SeqCst) {
@@ -160,11 +165,18 @@ pub(crate) fn fresh(shared: &Arc<Shared>, part: Part, view: &str) {
     }
 }
 
-/// The views in memory written now, as this process shows them (`Here::now`); nothing kept, nothing written.
+/// The views in memory written now, as this process shows them (`Here::now`),
+/// when one changed since the last write; nothing kept, nothing written.
 pub(crate) fn write_now(shared: &Shared) {
     shared.last_view_writing.store(false, Ordering::SeqCst);
-    let Ok(mut last) = shared.last_view.lock().map(|last| last.clone()) else { return };
-    if last.porch.is_empty() && last.tasks.is_empty() && last.overlaps.is_empty() {
+    let Ok(mut last) = shared.last_view.lock().map(|mut last| {
+        let taken = last.clone();
+        last.changed = false;
+        taken
+    }) else {
+        return;
+    };
+    if !last.changed || (last.porch.is_empty() && last.tasks.is_empty() && last.overlaps.is_empty()) {
         return;
     }
     last.version = VERSION;
@@ -310,6 +322,10 @@ mod tests {
         let shared = Shared::default();
         *shared.last_view.lock().unwrap() = LastView { porch: "{\"open\":true}".into(), ..LastView::default() };
         write_now(&shared);
+        assert!(read(&Here::now()).is_none_or(|v| v.porch != "{\"open\":true}"), "nothing changed since the last write: nothing written");
+        shared.last_view.lock().unwrap().changed = true;
+        write_now(&shared);
+        assert!(!shared.last_view.lock().unwrap().changed, "written: nothing left to write");
         let here = Here::now();
         let back = read(&here).expect("written and read back");
         assert_eq!((back.porch.as_str(), back.here.clone()), ("{\"open\":true}", here.clone()));
