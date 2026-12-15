@@ -3305,7 +3305,7 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
     std::thread::scope(|scope| {
         for _ in 0..FETCHED_AT_ONCE.min(planned.len()) {
             let (sender, next, stop, planned) = (sender.clone(), &next, &stop, &planned);
-            scope.spawn(move || {
+            sioul_core::thread_names::spawn_scoped(scope, "sharing fetch", move || {
                 while !stop.load(std::sync::atomic::Ordering::Relaxed) {
                     let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some((name, want, address)) = planned.get(at) else { break };
