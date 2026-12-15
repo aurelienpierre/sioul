@@ -1414,7 +1414,7 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("note")?;
     let path = notes::path_of(&wanted).unwrap_or_else(|| wanted.trim_start_matches('/').to_string());
     let loaded = Loaded::read(&s.config);
-    let vault = loaded.vault.as_ref().ok_or_else(|| s.tr.text("error-no-store", None))?;
+    let vault = loaded.vault.as_deref().ok_or_else(|| s.tr.text("error-no-store", None))?;
     let note = vault.note(&path).ok_or_else(|| s.say("note-not-found", &[("path", one_line(&path))]))?;
     let consent = access::of(s, &loaded);
     if !consent.allows_note(&note.path) {

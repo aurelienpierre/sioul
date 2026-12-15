@@ -554,7 +554,7 @@ pub(crate) fn tags_in_use(shared: &Shared, kind: &str) -> String {
     let config = load_config();
     let loaded = || loaded_known(shared);
     let names: Vec<String> = match kind {
-        looks::NOTE => loaded().and_then(|l| l.vault.as_ref().map(|v| v.notes.iter().flat_map(|n| n.tags.iter().cloned()).collect())).unwrap_or_default(),
+        looks::NOTE => loaded().and_then(|l| l.vault.as_deref().map(|v| v.notes.iter().flat_map(|n| n.tags.iter().cloned()).collect())).unwrap_or_default(),
         looks::GROUP => loaded().map(|l| l.contacts.iter().flat_map(|c| c.categories.iter().cloned()).collect()).unwrap_or_default(),
         looks::BOOKMARK => sioul_core::bookmarks::opened().ok().and_then(|door| sioul_core::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks.into_iter().flat_map(|b| b.categories).collect()).unwrap_or_default(),
         looks::SUPPLY => config.records_root().and_then(|r| sioul_core::supplies::List::load(&r).ok()).map(|list| list.supplies.into_iter().map(|s| s.category).collect()).unwrap_or_default(),
@@ -1890,7 +1890,7 @@ pub(crate) fn trash_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Str
 /// returns {"path"} or {"error"}.
 pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return answer(Err(tr().text("error-no-store", None))) };
+    let Some(vault) = loaded.vault.as_deref() else { return answer(Err(tr().text("error-no-store", None))) };
     // The notes naming it are read again and changed with the notes' lock held (an agent writing one meanwhile).
     let (new_path, _) = match notes::with_lock(|| notes::rename(vault, path, name)) {
         Ok(done) => done,
@@ -2951,7 +2951,7 @@ pub(crate) fn make_folder(qt: &QtThread, shared: &Arc<Shared>, parent: &str, nam
 /// returns {"path"} or {"error"}.
 pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return answer(Err(tr().text("error-no-store", None))) };
+    let Some(vault) = loaded.vault.as_deref() else { return answer(Err(tr().text("error-no-store", None))) };
     let (new_path, moved) = match notes::with_lock(|| notes::rename_folder(vault, path, name)) {
         Ok(done) => done,
         Err(e) => return answer(Err(e)),
@@ -3037,7 +3037,7 @@ pub(crate) fn set_view_flag(shared: &Shared, name: &str, value: bool) {
 /// its outline, and what is tied to it, as JSON.
 pub(crate) fn note(shared: &Shared, path: &str) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return String::new() };
+    let Some(vault) = loaded.vault.as_deref() else { return String::new() };
     let Some(file) = vault.file(path) else { return String::new() };
     // A picture, a PDF, a sound: shown or played here, tied like any note.
     if let Some(media) = vault.note(path).filter(|n| n.kind != notes::NoteKind::Text) {
@@ -3290,7 +3290,7 @@ pub(crate) fn memo_settled(url: &str) -> String {
 /// JSON [{"title", "url"}].
 pub(crate) fn calm_sounds(shared: &Shared) -> String {
     let loaded = loaded(shared);
-    let Some(vault) = loaded.vault.as_ref() else { return "[]".into() };
+    let Some(vault) = loaded.vault.as_deref() else { return "[]".into() };
     let names = sioul_core::words::current().tasks.sounds_folders.clone();
     let rows: Vec<serde_json::Value> = vault
         .notes
@@ -4046,7 +4046,7 @@ fn event_task_edit(shared: &Shared, key: &str, start: f64) -> Result<TaskEdit, S
 /// A task from a checkbox line of a note: its text, the note linked.
 pub(crate) fn task_from_line(qt: &QtThread, shared: &Arc<Shared>, path: &str, line: i32) -> String {
     let loaded = loaded(shared);
-    let Some(note) = loaded.vault.as_ref().and_then(|v| v.note(path)) else { return answer(Err(tr().text("note-gone", None))) };
+    let Some(note) = loaded.vault.as_deref().and_then(|v| v.note(path)) else { return answer(Err(tr().text("note-gone", None))) };
     let Some(checkbox) = note.checkboxes.iter().find(|c| c.line == line as usize) else { return answer(Err(tr().text("note-gone", None))) };
     let edit = TaskEdit { title: checkbox.text.clone(), links: vec![Link { uri: notes::uri_of(path), label: note.title.clone(), rel: "describedby".into() }], ..TaskEdit::default() };
     answer(create(qt, shared, &edit, ""))
@@ -4083,8 +4083,8 @@ pub(crate) fn draft_for_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> 
 /// A draft sending a note to the guests of the event it is about; returns its id.
 pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> String {
     let loaded = loaded(shared);
-    let Some(note) = loaded.vault.as_ref().and_then(|v| v.note(path)).cloned() else { return String::new() };
-    let Some(file) = loaded.vault.as_ref().and_then(|v| v.file(path)) else { return String::new() };
+    let Some(note) = loaded.vault.as_deref().and_then(|v| v.note(path)).cloned() else { return String::new() };
+    let Some(file) = loaded.vault.as_deref().and_then(|v| v.file(path)) else { return String::new() };
     let text = crate::files::read_to_string(&file).unwrap_or_default();
     let (_, body_start) = notes::front_matter(&text);
     // Without the front matter and the title: the text itself.
