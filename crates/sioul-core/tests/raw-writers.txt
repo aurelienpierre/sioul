@@ -33,6 +33,8 @@ sioul-app/src/faces.rs	said_none	1	crate::files::write(sioul_core::faces::none_m
 sioul-core/src/faces.rs	note_site	1	crate::files::write(site_mark(folder, domain), site.unwrap_or_default().as_bytes())
 
 # sioul-app/src/phonemsgs.rs: the codes that came to a phone and that this computer already said, kept a day (state, its own): no item.
+# The last view this device showed (cache/last-view.json, sealed with the store, never shared): no calendar's item.
+sioul-app/src/lastview.rs	write_now	1	crate::files::write(&path, text)
 sioul-app/src/phonemsgs.rs	tell_codes_in	1	sioul_core::filelock::replace(path, text.as_bytes())
 
 # sioul-app/src/attach.rs: pictures made smaller for a message, in a folder of their own: no item.
