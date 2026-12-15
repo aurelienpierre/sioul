@@ -230,7 +230,7 @@ cargo test -p sioul-core --test life -- --nocapture                # every scena
 SIOUL_LIFE=15m cargo test -p sioul-core --test life -- --nocapture # only those whose file name holds "15m"
 cargo test -p sioul-cli --bin sioul -- mcp::tests::life --nocapture # the same through MCP's tools
 ```
-`--nocapture` prints a line for each scenario: it holds, or it still shows its bug and where. A failure names the file, the line, what was done just before, and the difference in words: « 15m-both-every-day.life: line 27, after “09:00 done wash”: “hang: free”, but it waits for wash. » A change to `tests/life/` runs these two tests on CI and with `tools/affected-tests.py`.
+`--nocapture` prints a line for each scenario: it holds, or it still shows its bug and where. A failure names the file, the line, what was done just before, and the difference in words: « 15m-both-every-day.life: line 30, after “09:00 done wash”: “hang: free”, but it waits for wash. » A change to `tests/life/` runs these two tests on CI and with `tools/affected-tests.py`.
 
 **A known bug.** A scenario with `bug: 15m` (its TODO entry) shows a bug not fixed yet: it must fail at one of its checks, and CI stays green while it does. The day it holds, the test fails and says to take the line `bug: …` away: from then on the scenario guards the fix. Through MCP, a scenario whose failing checks MCP cannot read is said, not failed.
 
