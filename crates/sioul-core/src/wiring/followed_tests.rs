@@ -202,7 +202,13 @@ fn the_module_leaves_a_bigger_task_to_the_engine() {
     assert!(crate::composed::module_closes_with(false, &tasks, "whole-step", &none), "before this device ran phase 13: the module's");
     assert!(crate::composed::module_closes_with(true, &tasks, "errand-step", &none), "an errand's: the module's");
     let off: crate::config::Config = toml::from_str("[presets.bigger-task-closes]\non = false\n").unwrap();
-    assert!(!crate::composed::module_closes(&off, &tasks, "errand-step") && !crate::composed::module_closes(&off, &tasks, "whole-step"), "off: nobody");
+    let now = noon().timestamp().as_second();
+    assert!(!crate::composed::module_closes(&off, &tasks, "errand-step", now) && !crate::composed::module_closes(&off, &tasks, "whole-step", now), "off: nobody");
+    // A step done more than a week back (an agent's `done_on`): the engine never reads it, so it stays the module's (L2).
+    let since = at("2026-11-20T00:00").timestamp().as_second();
+    let claims = engine::Claims::of(Some(Moved::at(since)), &["bigger-task-closes"], now);
+    assert!(claims.engine_does("bigger-task-closes", now) && !claims.engine_does("bigger-task-closes", now - 8 * 86_400));
+    assert!(crate::composed::module_closes_with(claims.engine_does("bigger-task-closes", now - 8 * 86_400), &tasks, "whole-step", &none));
     let preset = declare::presets().into_iter().find(|p| p.id == "bigger-task-closes").unwrap();
     assert_eq!((preset.runs, preset.offered), ("engine", true));
     assert_eq!(preset.rule.needed(), declare::ITSELF);
@@ -212,20 +218,35 @@ fn the_module_leaves_a_bigger_task_to_the_engine() {
 /// An appointment in a calendar of this device, and the task that prepares
 /// it in a list of this device, with two steps: one done, one open.
 fn appointment(name: &str) -> (Collection, Collection, std::path::PathBuf) {
+    let (calendar, path) = appointment_alone(name);
+    let tasks = preparation_of(name);
+    (calendar, tasks, path)
+}
+
+/// The appointment of `appointment` alone, in a calendar of this device.
+fn appointment_alone(name: &str) -> (Collection, std::path::PathBuf) {
     crate::config::stand_ins_only();
     let calendar = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, &format!("{name} agenda"), None, &["VEVENT"]).unwrap();
-    let tasks = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, &format!("{name} errands"), None, &["VTODO"]).unwrap();
     let uid = format!("{name}-dentist");
     let event = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261121T080000Z\r\nCREATED:20261121T080000Z\r\nSUMMARY:Dentist\r\nDTSTART:20261123T090000Z\r\nDTEND:20261123T093000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
     let path = calendar.dir.join(format!("{uid}.ics"));
     crate::vdir::write_item(&path, &event).unwrap();
+    (calendar, path)
+}
+
+/// What prepares the appointment of `appointment`, in a list of this device:
+/// its task and two steps, one done, one open.
+fn preparation_of(name: &str) -> Collection {
+    crate::config::stand_ins_only();
+    let tasks = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, &format!("{name} errands"), None, &["VTODO"]).unwrap();
+    let uid = format!("{name}-dentist");
     let made = at("2026-11-22T09:00");
     let tie = crate::tasks::Link { uri: format!("sioul:event/{uid}"), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
     write(&tasks, &format!("{name}-go"), TaskEdit { links: vec![tie], ..TaskEdit::default() }, &made);
     write(&tasks, &format!("{name}-book"), TaskEdit { parent: format!("{name}-go"), ..TaskEdit::default() }, &made);
     write(&tasks, &format!("{name}-floss"), TaskEdit { parent: format!("{name}-go"), ..TaskEdit::default() }, &made);
     set(&tasks, &format!("{name}-book"), Status::Completed, &at("2026-11-22T10:00"));
-    (calendar, tasks, path)
+    tasks
 }
 
 /// The engine of `device` over this device's lists, D.1 on alone.
@@ -354,7 +375,8 @@ fn a_paired_task_follows_its_appointment_once() {
 /// B.6: a task done ends its time blocks through the engine, at its own
 /// completion (the same bytes on every device): the one to come taken out,
 /// the one under way ended then, once across two devices; Undo puts the end
-/// back; a block given a guest, a meeting with others now, is refused.
+/// back and makes the block taken out again; a block given a guest, a meeting
+/// with others now, stays as it is while the task's others are freed.
 #[test]
 fn a_task_done_ends_its_time_blocks_once() {
     let dir = scratch("blocks");
@@ -402,21 +424,31 @@ fn a_task_done_ends_its_time_blocks_once() {
     let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
     assert!(engine::undo(&act.act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
     assert_eq!(crate::agenda::first_times(&std::fs::read_to_string(&now_block).unwrap(), &zone).map(|(_, end)| end), Some(at("2026-11-23T11:30").timestamp().as_second()));
+    // Undo of a block taken out: made again where it was, at its times (review of bindings-1, M5).
     let gone = out.done.iter().find(|d| d.act.act == "unblocked").unwrap();
-    assert!(engine::undo(&gone.act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).is_err(), "taken out: the status line's Undo");
     assert_eq!(gone.said.files[0].before.as_deref().map(|t| t.contains("blocks-write-later")), Some(true));
-    // A block given a guest: a meeting with others, refused, never changed.
+    assert!(engine::undo(&gone.act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap().put_back, "made again");
+    assert_eq!(crate::agenda::first_times(&std::fs::read_to_string(&later).unwrap(), &zone), Some((at("2026-11-24T10:00").timestamp().as_second(), at("2026-11-24T11:00").timestamp().as_second())));
+    assert!(declare::undoable_act("unblocked") && declare::undoable_act("ended") && declare::OLDER_REDOES.contains(&"unblocked"));
+    // A block given a guest (a meeting with others) stays byte for byte, and the task's other block is freed
+    // all the same, with nothing refused (review of bindings-1, M7).
     write(&list, "blocks-meet", TaskEdit::default(), &at("2026-11-22T09:00"));
     let meet = tasks_of(&list).into_iter().find(|t| t.uid == "blocks-meet").unwrap();
     let text = crate::blocks::new_block(&meet, "blocks-meet-guest", at("2026-11-25T10:00").timestamp().as_second(), at("2026-11-25T11:00").timestamp().as_second(), false, &at("2026-11-22T09:00")).unwrap().replace("END:VEVENT", "ORGANIZER:mailto:jane@example.org\r\nATTENDEE:mailto:paul@example.org\r\nEND:VEVENT");
     let guest = blocks.dir.join("blocks-meet-guest.ics");
     crate::vdir::store_item(&guest, &text).unwrap();
+    let own = blocks.dir.join("blocks-meet-own.ics");
+    crate::vdir::write_item(&own, &crate::blocks::new_block(&meet, "blocks-meet-own", at("2026-11-26T10:00").timestamp().as_second(), at("2026-11-26T11:00").timestamp().as_second(), false, &at("2026-11-22T09:00")).unwrap()).unwrap();
     assert!(run("desk", &mut desk).done.is_empty());
     set(&list, "blocks-meet", Status::Completed, &at("2026-11-23T11:00"));
     let out = run("desk", &mut desk);
-    assert!(out.refused.iter().any(|r| r.why == "rules-refused-meeting"), "{:?}", out.refused);
-    assert_eq!(std::fs::read_to_string(&guest).unwrap(), text, "byte for byte");
+    assert!(out.refused.is_empty(), "{:?}", out.refused);
+    let did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(did, [("unblocked", "sioul:event/blocks-meet-own")]);
+    assert!(!own.exists(), "its own block freed");
+    assert_eq!(std::fs::read_to_string(&guest).unwrap(), text, "the meeting byte for byte");
     let _ = std::fs::remove_file(guest);
+    let _ = std::fs::remove_file(later);
     let _ = std::fs::remove_file(now_block);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -430,4 +462,433 @@ fn engine_of<'a>(dir: &Path, device: &str, config: &crate::config::Config) -> En
     engine.acts = Acts::read(&dir.join("acts"));
     engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
     engine
+}
+
+/// A configuration with every preset the engine runs off but `on`.
+fn only(on: &[&str]) -> crate::config::Config {
+    let mut config = crate::config::Config::default();
+    for id in declare::BY_ENGINE.iter().filter(|id| !on.contains(id)) {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    }
+    config
+}
+
+/// An appointment `uid` of an hour from `start`, its file stamped at `stamp`
+/// (LAST-MODIFIED and DTSTAMP, as Sioul's writers and most programs rewrite
+/// them at each change).
+fn visit(uid: &str, start: &str, stamp: &str) -> String {
+    let from = at(start).timestamp().as_second();
+    let stamp = crate::moves::utc(at(stamp).timestamp().as_second());
+    format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:{stamp}\r\nLAST-MODIFIED:{stamp}\r\nCREATED:20261120T100000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Visit\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        crate::moves::utc(from),
+        crate::moves::utc(from + 3_600)
+    )
+}
+
+/// `task` of `list` paired with the appointment in `path` as it is now.
+fn pair(list: &Collection, task: &str, path: &Path) {
+    let text = std::fs::read_to_string(path).unwrap();
+    let file = crate::pairs::EventFile { path, text: &text, writable: true };
+    crate::pairs::attach(&crate::tasks::all(&jiff::tz::TimeZone::UTC), task, &file, &crate::agenda::event_refs(), &|_: &str| true, &noon()).unwrap().write().unwrap();
+    assert!(tasks_of(list).iter().any(|t| t.uid == task && crate::pairs::appointment_of(t).is_some()));
+}
+
+/// The appointment `uid` as the rules read it, from the calendar `calendar`.
+fn appointment_item(calendar: &Collection, uid: &str) -> objects::Item {
+    let event = crate::agenda::event_refs().into_iter().find(|e| e.uid == uid).unwrap();
+    objects::of_event(&event, &format!("{}/{}", calendar.account, calendar.id))
+}
+
+/// The calendar of time blocks, made when missing.
+fn blocks_calendar() -> Collection {
+    crate::vdir::collections(Kind::Calendars)
+        .into_iter()
+        .find(|c| c.account == crate::vdir::LOCAL && c.id == crate::blocks::CALENDAR)
+        .unwrap_or_else(|| crate::vdir::create_as(Kind::Calendars, crate::vdir::LOCAL, crate::blocks::CALENDAR, "Planned tasks", None, &["VEVENT"]).unwrap())
+}
+
+/// Each preset that left the window's re-plan, switched off, is done by
+/// nobody: its rule is not run (`engine::presets_from`), and the module it
+/// left does nothing either; before the fix the module did it all again
+/// (review of bindings-1, H1). Switched on with no engine here (a newer
+/// Sioul's rules' list), the module does it: what the switch alone changes.
+#[test]
+fn a_following_preset_switched_off_is_done_by_nobody() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = noon().timestamp().as_second();
+    let since = at("2026-11-20T00:00").timestamp().as_second();
+    let off = engine::Claims::of(Some(Moved::at(since)), &[], now);
+    let by_module = |on: &str| engine::Claims::of(None, &[on], now);
+    // B.6: a task done, a task set aside; its block tomorrow.
+    let text = crate::tasks::new_task(&TaskEdit { title: "write the report".into(), ..TaskEdit::default() }, "off-report", &zone, &at("2026-11-22T09:00")).unwrap();
+    let block = crate::agenda::Occurrence { key: "/stand-in/blocks/off-report.ics".into(), task: "off-report".into(), start: at("2026-11-24T10:00").timestamp().as_second(), end: at("2026-11-24T11:00").timestamp().as_second(), ..Default::default() };
+    for (status, preset) in [(Status::Completed, crate::blocks::END_DONE), (Status::Cancelled, crate::blocks::END_ASIDE)] {
+        let task = crate::tasks::task_of_text(&crate::tasks::set_status(&text, status, &zone, &at("2026-11-23T11:00")).unwrap(), &zone).unwrap();
+        let fixes = |claims: &engine::Claims| crate::blocks::upkeep_where(std::slice::from_ref(&block), std::slice::from_ref(&task), now, &|t| crate::blocks::module_leaves(claims, t, now));
+        assert!(fixes(&off).is_empty(), "{preset} off: no block freed");
+        assert_eq!(fixes(&by_module(preset)), [("/stand-in/blocks/off-report.ics".to_string(), crate::blocks::Fix::Delete)], "{preset} on, no engine here: the window frees it");
+        assert!(engine::presets_from(&only(&[]), since, &Moved::at(since)).iter().all(|r| r.id != format!("preset:{preset}")), "{preset} off: no rule runs");
+    }
+    // D.1: an appointment over, what prepared it left as it is.
+    let (calendar, tasks, path) = appointment("off-prepared");
+    let all = crate::tasks::all(&zone);
+    let ours = |change: crate::composed::Change| change.written.into_iter().filter(|(f, _)| f.starts_with(&tasks.dir)).count();
+    assert_eq!(ours(crate::pairs::module_closing(&off, &all, &crate::agenda::event_refs(), i64::MIN, &noon(), crate::moves::Pull::default())), 0, "D.1 off: nothing set aside");
+    assert_eq!(ours(crate::pairs::module_closing(&by_module(crate::pairs::PREPARATION_SET_ASIDE), &all, &crate::agenda::event_refs(), i64::MIN, &noon(), crate::moves::Pull::default())), 2, "D.1 on, no engine here: the module sets it aside");
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    // D.2: an appointment moved, its paired task left where it was.
+    let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "off follows errands", None, &["VTODO"]).unwrap();
+    let agenda = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "off follows agenda", None, &["VEVENT"]).unwrap();
+    let path = agenda.dir.join("off-visit.ics");
+    std::fs::write(&path, visit("off-visit", "2026-11-25T13:00", "2026-11-22T08:00")).unwrap();
+    write(&list, "off-prepare", TaskEdit::default(), &at("2026-11-22T09:00"));
+    pair(&list, "off-prepare", &path);
+    // This test's own task and appointment alone: the module never touches another test's.
+    let mine = || (tasks_of(&list), crate::agenda::event_refs().into_iter().filter(|e| e.uid == "off-visit").collect::<Vec<_>>());
+    let mut seen = crate::moves::Seen::default();
+    let (tasks_here, events_here) = mine();
+    crate::moves::upkeep_where(&tasks_here, &events_here, &mut seen, &noon(), crate::moves::Pull::default(), &|_| true, false);
+    std::fs::write(&path, visit("off-visit", "2026-11-27T13:00", "2026-11-23T10:00")).unwrap();
+    let follows = |claims: &engine::Claims| {
+        let (tasks_here, events_here) = mine();
+        crate::moves::module_upkeep(claims, &tasks_here, &events_here, &mut seen.clone(), &noon(), crate::moves::Pull::default())
+    };
+    assert!(follows(&off).is_empty(), "D.2 off: nothing follows");
+    assert!(tasks_of(&list).iter().find(|t| t.uid == "off-prepare").unwrap().due.starts_with("2026-11-25"));
+    assert_eq!(follows(&by_module(crate::moves::PAIRED_TASK_FOLLOWS)).len(), 1, "D.2 on, no engine here: the module follows");
+    assert!(tasks_of(&list).iter().find(|t| t.uid == "off-prepare").unwrap().due.starts_with("2026-11-27"));
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&agenda.dir);
+}
+
+/// H2, a move: an appointment moved to Thursday, back to Tuesday, then to
+/// Thursday again: its paired task follows each time. Each move is named by
+/// the change's own stamp (`dispatch::once_object`); named by the start
+/// alone, the third was taken for the first and nothing followed.
+#[test]
+fn a_paired_task_follows_each_move_back_and_forth() {
+    crate::config::stand_ins_only();
+    let dir = scratch("back-and-forth");
+    let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "back and forth errands", None, &["VTODO"]).unwrap();
+    let calendar = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "back and forth agenda", None, &["VEVENT"]).unwrap();
+    let path = calendar.dir.join("baf-visit.ics");
+    std::fs::write(&path, visit("baf-visit", "2026-11-24T13:00", "2026-11-22T08:00")).unwrap();
+    write(&list, "baf-prepare", TaskEdit::default(), &at("2026-11-22T09:00"));
+    pair(&list, "baf-prepare", &path);
+    let due = || tasks_of(&list).into_iter().find(|t| t.uid == "baf-prepare").unwrap().due;
+    let config = only(&["paired-task-follows"]);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let mut run = || {
+        let items = [appointment_item(&calendar, "baf-visit")];
+        engine_of(&dir, "desk", &config).on_items(&items, &kinds_of(&items), &mut desk, &Translator::new("en"))
+    };
+    assert!(run().done.is_empty(), "the first look");
+    for (day, stamp) in [("2026-11-26", "2026-11-23T10:00"), ("2026-11-24", "2026-11-23T10:10"), ("2026-11-26", "2026-11-23T10:20")] {
+        std::fs::write(&path, visit("baf-visit", &format!("{day}T13:00"), stamp)).unwrap();
+        let out = run();
+        assert!(out.done.iter().any(|d| d.act.act == "followed" && d.act.result == "sioul:task/baf-prepare"), "moved to {day}: {:?} {:?}", out.done, out.refused);
+        assert!(due().starts_with(day), "{day}: {}", due());
+    }
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// H2, a task done: done, opened again, given a new block, done again: its
+/// new block is freed too. Named by the task's address alone, the second
+/// time was taken for the first and the block stayed.
+#[test]
+fn a_task_done_again_frees_its_new_blocks_again() {
+    let dir = scratch("done-again");
+    let list = list(&dir);
+    let blocks = blocks_calendar();
+    write(&list, "again-write", TaskEdit::default(), &at("2026-11-22T09:00"));
+    let block = |uid: &str, from: &str, to: &str| {
+        let task = tasks_of(&list).into_iter().find(|t| t.uid == "again-write").unwrap();
+        let path = blocks.dir.join(format!("{uid}.ics"));
+        crate::vdir::write_item(&path, &crate::blocks::new_block(&task, uid, at(from).timestamp().as_second(), at(to).timestamp().as_second(), false, &at("2026-11-22T09:00")).unwrap()).unwrap();
+        path
+    };
+    let first = block("again-write-first", "2026-11-24T10:00", "2026-11-24T11:00");
+    let config = only(&["time-blocks-end-done"]);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let mut run = || {
+        let items = steps_counted(&tasks_of(&list));
+        let mut engine = engine_of(&dir, "desk", &config);
+        let (one, two) = (list.clone(), list.clone());
+        engine.all_lists = Box::new(move || vec![one.clone()]);
+        engine.find_list = Box::new(move |_: &str| Some(two.clone()));
+        engine.on_items(&items, &kinds_of(&items), &mut desk, &Translator::new("en"))
+    };
+    assert!(run().done.is_empty());
+    set(&list, "again-write", Status::Completed, &at("2026-11-23T10:00"));
+    let acts = |out: &engine::Outcome| out.done.iter().map(|d| (d.act.act.clone(), d.act.result.clone())).collect::<Vec<_>>();
+    assert_eq!(acts(&run()), [("unblocked".to_string(), "sioul:event/again-write-first".to_string())]);
+    assert!(!first.exists());
+    // Opened again, given a new block, done again.
+    set(&list, "again-write", Status::NeedsAction, &at("2026-11-23T10:30"));
+    assert!(run().done.is_empty());
+    let second = block("again-write-second", "2026-11-25T10:00", "2026-11-25T11:00");
+    set(&list, "again-write", Status::Completed, &at("2026-11-23T11:00"));
+    assert_eq!(acts(&run()), [("unblocked".to_string(), "sioul:event/again-write-second".to_string())], "done again");
+    assert!(!second.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// H2, a last step: done (its bigger task closes), Undo in the status line
+/// (the rule's act and the step put back), then done again later: the bigger
+/// task closes again. Named by a digest that leaves out when the steps were
+/// done, the second time was taken for the first, undone, and it stayed open.
+#[test]
+fn a_last_step_undone_and_done_again_closes_its_bigger_task_again() {
+    let dir = scratch("again-bigger");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    write(&list, "tidy-the-shed", TaskEdit::default(), &made);
+    write(&list, "sort-the-tools", TaskEdit { parent: "tidy-the-shed".into(), ..TaskEdit::default() }, &made);
+    let step = list.dir.join("sort-the-tools.ics");
+    let open = std::fs::read_to_string(&step).unwrap();
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty());
+    set(&list, "sort-the-tools", Status::Completed, &at("2026-11-23T10:00"));
+    let out = pass(&dir, "desk", &mut desk);
+    let did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(did, [("whole-done", "sioul:task/tidy-the-shed")]);
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    assert!(engine::undo(&out.done[0].act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
+    crate::vdir::write_item(&step, &open).unwrap();
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty(), "its step open again");
+    assert_eq!(status(&list, "tidy-the-shed"), Status::NeedsAction);
+    set(&list, "sort-the-tools", Status::Completed, &at("2026-11-23T11:00"));
+    let out = pass(&dir, "desk", &mut desk);
+    let did: Vec<(&str, &str)> = out.done.iter().map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(did, [("whole-done", "sioul:task/tidy-the-shed")], "done again: closed again");
+    assert_eq!(status(&list, "tidy-the-shed"), Status::Completed);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M1: a bigger task closes from what it is now on every device: a step
+/// added and ticked before any pass saw it open, and steps made and finished
+/// elsewhere before this device ever looked. Before, each device needed to
+/// have seen the steps open in an earlier pass of its own.
+#[test]
+fn a_bigger_task_closes_whatever_this_device_saw_before() {
+    let dir = scratch("unseen-steps");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    write(&list, "plan-the-trip", TaskEdit::default(), &made);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty(), "no step: nothing");
+    // A step added and ticked within the minute.
+    write(&list, "book-the-train", TaskEdit { parent: "plan-the-trip".into(), ..TaskEdit::default() }, &at("2026-11-23T10:00"));
+    set(&list, "book-the-train", Status::Completed, &at("2026-11-23T10:01"));
+    let did: Vec<String> = pass(&dir, "desk", &mut desk).done.iter().map(|d| d.act.result.clone()).collect();
+    assert_eq!(did, ["sioul:task/plan-the-trip"]);
+    // Steps made and finished on another device, before the phone ever looked.
+    write(&list, "pack-the-bags", TaskEdit::default(), &made);
+    write(&list, "find-the-passports", TaskEdit { parent: "pack-the-bags".into(), ..TaskEdit::default() }, &made);
+    write(&list, "fold-the-clothes", TaskEdit { parent: "pack-the-bags".into(), ..TaskEdit::default() }, &made);
+    set(&list, "find-the-passports", Status::Completed, &at("2026-11-23T10:30"));
+    set(&list, "fold-the-clothes", Status::Completed, &at("2026-11-23T10:40"));
+    let mut phone = Memory::load(&dir.join("phone.json"));
+    let did: Vec<String> = pass(&dir, "phone", &mut phone).done.iter().map(|d| d.act.result.clone()).collect();
+    assert_eq!(did, ["sioul:task/pack-the-bags"], "its first look");
+    let whole = tasks_of(&list).into_iter().find(|t| t.uid == "pack-the-bags").unwrap();
+    assert_eq!(whole.completed, Some(at("2026-11-23T10:40").timestamp().as_second()), "stamped with its last step");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// L2: the preset's words say "when the last step is done": the last open
+/// step set aside after another was done closes nothing, as the module never
+/// did. Before, any step done made the bigger task close once none was open.
+#[test]
+fn the_last_step_set_aside_closes_nothing() {
+    let dir = scratch("last-aside");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    write(&list, "paint-the-fence", TaskEdit::default(), &made);
+    write(&list, "buy-the-brush", TaskEdit { parent: "paint-the-fence".into(), ..TaskEdit::default() }, &made);
+    write(&list, "hire-a-sprayer", TaskEdit { parent: "paint-the-fence".into(), ..TaskEdit::default() }, &made);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty());
+    set(&list, "buy-the-brush", Status::Completed, &at("2026-11-23T10:00"));
+    set(&list, "hire-a-sprayer", Status::Cancelled, &at("2026-11-23T11:00"));
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty());
+    assert!(status(&list, "paint-the-fence").is_open());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M2: what follows an appointment, half done, is tried again until all of
+/// it follows. Its paired task follows at once (this device saw the visit
+/// where the task was set for); its journey was set for a time this device
+/// never saw, and waits for its calendar's pull: the act waits whole and,
+/// once the pull came, the journey follows too. Before, the act was recorded
+/// done after the task, and the journey stayed at the old time for good.
+#[test]
+fn a_follow_half_done_is_tried_again_until_all_follows() {
+    crate::config::stand_ins_only();
+    let dir = scratch("half-followed");
+    let zone = jiff::tz::TimeZone::UTC;
+    let list = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "half errands", None, &["VTODO"]).unwrap();
+    let calendar = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "half agenda", None, &["VEVENT"]).unwrap();
+    let path = calendar.dir.join("half-visit.ics");
+    std::fs::write(&path, visit("half-visit", "2026-11-24T13:00", "2026-11-22T08:00")).unwrap();
+    write(&list, "half-prepare", TaskEdit::default(), &at("2026-11-22T09:00"));
+    pair(&list, "half-prepare", &path);
+    // Its bus, set for Wednesday's time, which this device never saw; this device saw the visit on Tuesday.
+    let wednesday = at("2026-11-25T13:00").timestamp().as_second();
+    let leg = calendar.dir.join("half-bus.ics");
+    let bus = format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:half-bus\r\nDTSTAMP:20261122T080000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Bus\r\nRELATED-TO;RELTYPE=PARENT:half-visit\r\nX-SIOUL-ANCHOR;GAP=PT25M;WAS={}:BEFORE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+        crate::moves::utc(wednesday - 3_000),
+        crate::moves::utc(wednesday - 1_500),
+        crate::moves::utc(wednesday)
+    );
+    std::fs::write(&leg, &bus).unwrap();
+    let tuesday = at("2026-11-24T13:00").timestamp().as_second();
+    crate::filelock::with_lock_or_unlocked(&crate::moves::Seen::path(), || {
+        let mut seen = crate::moves::Seen::load();
+        seen.note("half-visit", crate::moves::Instants { start: tuesday, end: tuesday + 3_600 });
+        seen.save().unwrap();
+    });
+    let config = only(&["paired-task-follows"]);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let mut run = |pulled: Option<i64>| {
+        let items = [appointment_item(&calendar, "half-visit")];
+        let mut engine = engine_of(&dir, "desk", &config);
+        // This device's own calendars carried by the sharing, pulled whole at `pulled` (none yet).
+        engine.local_pull = crate::moves::Pull { syncs: true, began: pulled };
+        engine.on_items(&items, &kinds_of(&items), &mut desk, &Translator::new("en"))
+    };
+    assert!(run(None).done.is_empty(), "the first look");
+    std::fs::write(&path, visit("half-visit", "2026-11-26T13:00", "2026-11-23T10:00")).unwrap();
+    let out = run(None);
+    assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-not-yet" && r.waits), "{:?} {:?}", out.done, out.refused);
+    let due = || tasks_of(&list).into_iter().find(|t| t.uid == "half-prepare").unwrap().due;
+    assert!(due().starts_with("2026-11-26"), "the task followed already: {}", due());
+    assert_eq!(std::fs::read_to_string(&leg).unwrap(), bus, "the bus waits");
+    // The pull came: tried again, the bus follows.
+    let out = run(Some(noon().timestamp().as_second()));
+    let did: Vec<&str> = out.done.iter().map(|d| d.act.result.as_str()).collect();
+    assert_eq!(did, ["sioul:event/half-bus"], "{:?}", out.refused);
+    let moved = crate::agenda::first_times(&std::fs::read_to_string(&leg).unwrap(), &zone).unwrap();
+    assert_eq!(moved.1, at("2026-11-26T13:00").timestamp().as_second() - 1_500, "25 minutes before the visit");
+    let _ = std::fs::remove_dir_all(&list.dir);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M3: the engine reads this device's own lists as the sharing last
+/// exchanged them (`Engine::local_pull`, the window's `share::local_pull`):
+/// an appointment over whose steps' list was last exchanged before its end
+/// waits (a step done on the phone after it may not be here yet) and sets
+/// nothing aside; once an exchange after its end went through, it does.
+/// Before, the engine read them as "follow at once" and set the step aside
+/// over the phone's "done".
+#[test]
+fn an_appointment_over_waits_for_the_sharing_of_its_lists() {
+    let dir = scratch("prepared-pull");
+    let (calendar, tasks, path) = appointment("pulled");
+    let item = appointment_item(&calendar, "pulled-dentist");
+    let tr = Translator::new("en");
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let d1_pulled = |pulled: &str, memory: &mut Memory| {
+        let mut engine = d1(&dir, "desk");
+        engine.local_pull = crate::moves::Pull { syncs: true, began: Some(at(pulled).timestamp().as_second()) };
+        engine.on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), memory, &tr)
+    };
+    let out = d1_pulled("2026-11-23T09:00", &mut memory);
+    assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-not-yet"), "{:?}", out.refused);
+    assert!(status(&tasks, "pulled-floss").is_open(), "nothing set aside before an exchange after its end");
+    let out = d1_pulled("2026-11-23T10:00", &mut memory);
+    assert_eq!(out.done.len(), 2, "{:?} {:?}", out.done, out.refused);
+    assert_eq!(status(&tasks, "pulled-floss"), Status::Cancelled);
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M4: a device that does not have what the act writes records nothing, so
+/// that a device that has it acts. An appointment over whose preparation's
+/// list is not here yet; a task done whose time blocks are not here yet:
+/// nothing recorded; once they arrive, the act is done. Before, a line
+/// "nothing to do" travelled and closed the moment for every device.
+#[test]
+fn a_device_without_the_data_records_nothing() {
+    let dir = scratch("without-data");
+    let tr = Translator::new("en");
+    // D.1: the list that prepares it is not on this device yet.
+    let (calendar, path) = appointment_alone("elsewhere");
+    let item = appointment_item(&calendar, "elsewhere-dentist");
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let out = d1(&dir, "desk").on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &tr);
+    assert!(out.done.is_empty(), "{:?}", out.done);
+    assert!(!Acts::read(&dir.join("acts")).touched("preset:preparation-set-aside", "sioul:event/elsewhere-dentist"), "nothing recorded");
+    let tasks = preparation_of("elsewhere");
+    let out = d1(&dir, "desk").on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &tr);
+    assert_eq!(out.done.len(), 2, "its list arrived: {:?}", out.done);
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    // B.6: the task done, its block not here yet.
+    let list = list(&dir);
+    let blocks = blocks_calendar();
+    write(&list, "without-call", TaskEdit::default(), &at("2026-11-22T09:00"));
+    let config = only(&["time-blocks-end-done"]);
+    let mut desk = Memory::load(&dir.join("desk-blocks.json"));
+    let mut run = || {
+        let items = steps_counted(&tasks_of(&list));
+        let mut engine = engine_of(&dir, "desk", &config);
+        let one = list.clone();
+        engine.all_lists = Box::new(move || vec![one.clone()]);
+        engine.on_items(&items, &kinds_of(&items), &mut desk, &tr)
+    };
+    assert!(run().done.is_empty());
+    set(&list, "without-call", Status::Completed, &at("2026-11-23T10:00"));
+    assert!(run().done.is_empty(), "no block here: nothing recorded");
+    let task = tasks_of(&list).into_iter().find(|t| t.uid == "without-call").unwrap();
+    let block = blocks.dir.join("without-call-block.ics");
+    crate::vdir::write_item(&block, &crate::blocks::new_block(&task, "without-call-block", at("2026-11-24T10:00").timestamp().as_second(), at("2026-11-24T11:00").timestamp().as_second(), false, &at("2026-11-22T09:00")).unwrap()).unwrap();
+    let did: Vec<String> = run().done.iter().map(|d| d.act.act.clone()).collect();
+    assert_eq!(did, ["unblocked"], "its block arrived");
+    assert!(!block.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// M5: Undo of what prepared an appointment, closed done, opens it marked
+/// brought back from that appointment, which every Sioul's module honours:
+/// an older device's module (`pairs::closing`, as phase 10 runs it) never
+/// closes it again. Before, it was opened without the mark, and the older
+/// module closed it again at its next re-plan. A freed time block's Undo is
+/// offered once every device runs this phase (`declare::OLDER_REDOES`).
+#[test]
+fn undo_of_a_preparation_stays_undone_on_an_older_device() {
+    let dir = scratch("prepared-undo");
+    let (calendar, tasks, path) = appointment("undone");
+    set(&tasks, "undone-floss", Status::Completed, &at("2026-11-22T11:00"));
+    let item = appointment_item(&calendar, "undone-dentist");
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let out = d1(&dir, "desk").on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &Translator::new("en"));
+    let go = out.done.iter().find(|d| d.act.result == "sioul:task/undone-go").unwrap_or_else(|| panic!("{:?} {:?}", out.done, out.refused));
+    assert_eq!(status(&tasks, "undone-go"), Status::Completed, "every step done: done");
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    assert!(engine::undo(&go.act, &place, None, &|_: &str| Some(tasks.clone()), noon().timestamp().as_millisecond()).unwrap().put_back);
+    let back = tasks_of(&tasks).into_iter().find(|t| t.uid == "undone-go").unwrap();
+    assert!(back.status.is_open() && back.brought_back && back.set_aside == "undone-dentist", "{back:?}");
+    let older = crate::pairs::closing(&crate::tasks::all(&jiff::tz::TimeZone::UTC), &crate::agenda::event_refs(), i64::MIN, &noon());
+    assert!(older.written.iter().all(|(f, _)| !f.ends_with("undone-go.ics")), "an older device's module leaves it open");
+    // A time block's Undo waits for every device (an older one would free it again); what followed a move has none.
+    assert!(declare::OLDER_REDOES.contains(&"ended") && !declare::undoable_act("followed"));
+    assert!(!engine::every_device_runs_here(declare::FOLLOWING));
+    engine::say_every_device_runs(declare::FOLLOWING, true);
+    assert!(engine::every_device_runs_here(declare::FOLLOWING));
+    engine::say_every_device_runs(declare::FOLLOWING, false);
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_dir_all(&tasks.dir);
+    let _ = std::fs::remove_dir_all(&dir);
 }

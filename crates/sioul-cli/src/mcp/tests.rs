@@ -4645,6 +4645,24 @@ fn said_about(words: &str) -> sioul_core::agentwrites::Said {
     sioul_core::agentwrites::since(0).0.into_iter().rev().find(|s| s.line.contains(words)).unwrap_or_else(|| panic!("nothing said about {words}"))
 }
 
+/// Sioul's rules over what is kept, one pass, as the window's minute or the
+/// phone's step runs it (`Engine::on_items_here`): since phase 13 what closes
+/// a bigger task with its last step (`bigger-task-closes`), which no agent's
+/// call runs (review of bindings-1, M6). The first call also marks when this
+/// device first ran phase 13, so that a step done after it is the engine's.
+fn rules_pass_as_the_window() -> sioul_core::wiring::engine::Outcome {
+    let config = sioul_core::config::Config::load(&home().config).unwrap();
+    let engine = sioul_core::wiring::engine::Engine::here(&config, "mcp-tests-window", &Zoned::now());
+    engine.on_items_here(&sioul_core::i18n::Translator::new("en"))
+}
+
+/// A rule's act put back, as the window's status line does.
+fn undo_rule_act(act: &sioul_core::wiring::acts::Act) -> bool {
+    let place = sioul_core::wiring::engine::Place::here("mcp-tests-window");
+    let find = |list: &str| tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == list);
+    sioul_core::wiring::engine::undo(act, &place, None, &find, jiff::Timestamp::now().as_millisecond()).unwrap().put_back
+}
+
 /// The file of the event `uid`, in any calendar.
 fn event_file_of(uid: &str) -> PathBuf {
     vdir::collections(Kind::Calendars).into_iter().flat_map(|c| c.items()).find(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{uid}\r\n")))).unwrap_or_else(|| panic!("no event {uid}"))
@@ -5183,12 +5201,20 @@ fn composed_tasks_are_changed_by_agents() {
     let asked = call(&mut server, "convert_item", json!({ "to": "item", "step": carrier }));
     assert_eq!(asked["isError"], true, "{asked}");
     assert!(text(&asked).contains("length") && text(&asked).contains("confirm"), "{asked}");
-    // Its last step done: the visit, without an estimate of its own, is done too; Undo puts both back.
+    // Its last step done: the visit, without an estimate of its own, is done too, by Sioul's own rule at the
+    // window's next pass (phase 13), never inside the agent's call (review of bindings-1, M6); the agent is
+    // told so. Undo puts both back: the rule's act from the status line, the step from the agent's.
+    rules_pass_as_the_window();
     let done = call(&mut server, "update_task", json!({ "task": carrier, "status": "completed" }));
     assert_eq!(done["isError"], false, "{done}");
-    assert!(text(&done).contains("Going to the vet"), "{done}");
+    assert!(text(&done).contains("“Going to the vet” will be done too in a moment"), "{done}");
+    assert!(task(&whole).unwrap().status.is_open(), "nothing of the rule inside the agent's call");
+    let out = rules_pass_as_the_window();
+    let closed = out.done.iter().find(|d| d.act.act == "whole-done" && d.act.result == format!("sioul:task/{whole}")).unwrap_or_else(|| panic!("{:?}", out.done));
+    assert_eq!(closed.line, "“Going to the vet” is done too: its last step is done.");
     assert_eq!(task(&whole).unwrap().status, sioul_core::tasks::Status::Completed);
-    assert!(said_about("“Going to the vet” is done too").put_back(), "Undo");
+    assert!(undo_rule_act(&closed.act), "the rule's Undo");
+    assert!(said_about("An AI agent changed the task “Find the cat carrier”").put_back(), "the agent's Undo");
     assert!(task(&whole).unwrap().status.is_open() && task(&carrier).unwrap().status.is_open());
     // A task of its own again.
     assert_eq!(call(&mut server, "update_task", json!({ "task": carrier, "parent": "none" }))["isError"], false);
@@ -5215,16 +5241,20 @@ fn a_repeating_last_step_closes_its_bigger_task_only_once_it_ends() {
     write("c2-balcony", TaskEdit::default());
     write("c2-water", TaskEdit { parent: "c2-balcony".into(), start: "2026-10-26".into(), due: "2026-10-26".into(), repeat: "weekly".into(), ..TaskEdit::default() });
     let task = |uid: &str| tasks::all(&zone).into_iter().find(|t| t.uid == uid).unwrap();
+    rules_pass_as_the_window();
     let done = call(&mut server, "complete_task", json!({ "task": "c2-water" }));
     assert_eq!(done["isError"], false, "{done}");
+    rules_pass_as_the_window();
     assert!(task("c2-water").status.is_open() && task("c2-balcony").status.is_open(), "a turn: both open");
     assert!(!text(&done).contains("c2-balcony"), "{done}");
-    // Its repeat ended: done for good, its bigger task with it.
+    // Its repeat ended: done for good, its bigger task with it, by Sioul's rule at the window's next pass (phase 13).
     let water = task("c2-water");
     let ended = std::fs::read_to_string(&water.key).unwrap().replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;UNTIL=20261001");
     std::fs::write(&water.key, ended).unwrap();
     let done = call(&mut server, "complete_task", json!({ "task": "c2-water" }));
     assert_eq!(done["isError"], false, "{done}");
+    assert!(text(&done).contains("c2-balcony"), "said to the agent: {done}");
+    rules_pass_as_the_window();
     assert_eq!(task("c2-balcony").status, tasks::Status::Completed, "{done}");
     for uid in ["c2-balcony", "c2-water"] {
         let _ = std::fs::remove_file(task(uid).key);
@@ -5271,8 +5301,9 @@ fn a_list_and_a_parent_at_once_undo_to_one_task() {
 /// kept from agents (in no project, things outside projects closed): done, the
 /// bigger task never named to the agent nor put in its Undo; a fold into it
 /// refused. Since phase 13 (bindings audit, row 1) the bigger task closes by
-/// Sioul's own rule `bigger-task-closes`, whoever ticked its last step, as it
-/// would a moment later on any device: the rule's act, not the agent's.
+/// Sioul's own rule `bigger-task-closes`, whoever ticked its last step, at the
+/// window's or the phone's next pass: the rule's act, not the agent's, and
+/// nothing of it inside the agent's call (review of bindings-1, M6).
 #[test]
 fn a_bigger_task_kept_from_agents_is_never_named() {
     let _home = home_lock();
@@ -5286,6 +5317,7 @@ fn a_bigger_task_kept_from_agents_is_never_named() {
     let list = tasks::default_list().unwrap();
     let write = |uid: &str, edit: TaskEdit| vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&edit, uid, &zone, &now).unwrap()).unwrap();
     let task = |uid: &str| tasks::all(&zone).into_iter().find(|t| t.uid == uid).unwrap();
+    rules_pass_as_the_window();
     // One errand and its step per tool: the rule acts once on each.
     for (tool, n) in [("complete_task", 1), ("update_task", 2)] {
         let (errand, step) = (format!("c6-errand-{n}"), format!("c6-call-{n}"));
@@ -5298,7 +5330,10 @@ fn a_bigger_task_kept_from_agents_is_never_named() {
         let done = call(&mut server, tool, arguments);
         assert_eq!(done["isError"], false, "{tool}: {done}");
         assert!(!text(&done).contains("private errand") && !done.to_string().contains(&errand), "{tool}: never named: {done}");
-        // Closed by Sioul's rule, as on any device; never in what the agent's Undo puts back.
+        // Nothing of the rule inside the agent's call (review of bindings-1, M6); closed by Sioul's rule at the
+        // window's next pass, as on any device; never in what the agent's Undo puts back.
+        assert!(task(&errand).status.is_open(), "{tool}: not by the agent's call");
+        rules_pass_as_the_window();
         assert_eq!(task(&errand).status, tasks::Status::Completed, "{tool}: the rule's act");
         let errand_file = PathBuf::from(task(&errand).key);
         assert!(!sioul_core::agentwrites::since(0).0.iter().any(|s| s.files.iter().any(|f| f.path == errand_file)), "{tool}: never in the agent's Undo");
