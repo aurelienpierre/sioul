@@ -1,7 +1,8 @@
 # The household account checked on the last day of each month, asked for
 # the 31st. February has no 31st: that turn falls on the 28th, and March's
-# is the 31st again. Today the next turn is counted from the turn before,
-# so once on the 28th it stays on the 28th for good.
+# is the 31st again: each turn is counted from the day the series was made
+# for (X-SIOUL-SERIES-DAY). Before chores-model (TODO 15q) it was counted
+# from the turn before, and stayed on the 28th for good.
 scenario: A monthly turn on the 31st falls on the 28th in February, and on the 31st again in March
 start: 2026-01-31 09:00
 

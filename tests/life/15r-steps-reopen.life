@@ -1,5 +1,6 @@
 # The kitchen cleaned every day, in two steps. Once the day's turn is done,
-# the next turn starts with its steps to do again. Today they stay done.
+# the next turn starts with its steps to do again. Before chores-model
+# (TODO 15r) they stayed done.
 scenario: A task that comes back reopens its steps at its next turn
 start: 2026-03-02 08:00
 

@@ -1,6 +1,7 @@
 # The dishwasher emptied every day; the new glasses put away once. The
 # glasses wait for one turn of the dishwasher done since they were added:
-# once it is done, they are free. Today they wait for ever.
+# once it is done, they are free. Before chores-model (TODO 15m) they
+# waited for ever.
 scenario: A chore that comes back, a task done once waiting for it: free once a turn is done
 start: 2026-03-02 08:00
 

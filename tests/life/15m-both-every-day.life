@@ -1,8 +1,8 @@
 # Two chores that come back every day: run the washing machine, then hang
 # the laundry. Hanging waits for this day's washing, never for tomorrow's:
 # once the washing is done, the laundry is free the same day.
-# (TODO 15m: today the laundry waits for ever, since the washing never
-# closes for good: ticked, it comes back at its next turn.)
+# Before chores-model (TODO 15m) the laundry waited for ever, since the
+# washing never closes for good: ticked, it comes back at its next turn.
 scenario: Both come back every day: the laundry is free once this day's washing is done
 start: 2026-03-02 08:00
 

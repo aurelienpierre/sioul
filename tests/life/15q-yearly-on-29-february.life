@@ -1,6 +1,7 @@
 # The boiler's yearly check, first asked for 29 February 2028. In the years
 # without a 29 February the turn falls on the 28th; in 2032 it is the 29th
-# again. Today it stays on the 28th for good once it got there.
+# again. Before chores-model (TODO 15q) it stayed on the 28th for good once
+# it got there.
 scenario: A yearly turn on 29 February falls on the 28th in other years, and on the 29th again in a leap year
 start: 2028-02-29 09:00
 
