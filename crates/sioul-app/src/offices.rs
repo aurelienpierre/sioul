@@ -248,7 +248,7 @@ fn typed_hours(text: &str, was: Option<&Hours>, holidays_tick: bool, today: jiff
     if parsed.windows.is_empty() {
         return None;
     }
-    Some(Hours { value: opening::written(&parsed.windows, holidays_off), source: opening::TYPED.into(), checked: today.to_string(), holidays_open: !holidays_off })
+    Some(Hours { value: opening::written(&parsed.windows, holidays_off), source: opening::TYPED.into(), checked: today.to_string(), holidays_open: !holidays_off, ..Hours::default() })
 }
 
 /// The card's hours once the form is saved (`typed`, as JSON) on `today`:
@@ -264,7 +264,7 @@ fn saved_hours(card: &CardHours, typed: &Typed, today: jiff::civil::Date) -> Car
             note = if note.is_empty() { part } else { format!("{note}; {part}") };
         }
     }
-    CardHours { open, phone, note, extra: card.extra.clone() }.folded()
+    CardHours { open, phone, note, other: card.other.clone(), extra: card.extra.clone() }.folded()
 }
 
 /// What writing a card's hours did.

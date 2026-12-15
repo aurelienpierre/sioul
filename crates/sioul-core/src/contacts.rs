@@ -813,7 +813,7 @@ pub fn with_hours(text: &str, hours: &crate::opening::CardHours) -> Option<Strin
     let wanted = hours.lines();
     let mut out: Vec<Option<String>> = card.iter().cloned().map(Some).collect();
     let mut added = Vec::new();
-    for name in [crate::opening::OPEN, crate::opening::PHONE, crate::opening::NOTE] {
+    for name in [crate::opening::OPEN, crate::opening::PHONE, crate::opening::NOTE, crate::opening::OTHER] {
         let present: Vec<usize> = card.iter().enumerate().filter(|(_, l)| lines::name(l) == name).map(|(i, _)| i).collect();
         for &i in &present {
             out[i] = None;
@@ -1433,7 +1433,7 @@ mod tests {
     #[test]
     fn opening_hours_on_a_card() {
         let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:hall\r\nFN:Example town hall\r\nTEL:01 23 45 67 89\r\nX-OTHER-APP:kept\r\nEND:VCARD\r\n";
-        let hours = crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: "typed".into(), checked: "2026-11-20".into(), holidays_open: false }), phone: None, note: "Closed in August".into(), extra: Vec::new() };
+        let hours = crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: "typed".into(), checked: "2026-11-20".into(), ..Default::default() }), phone: None, note: "Closed in August".into(), ..Default::default() };
         let written = with_hours(card, &hours).unwrap();
         let lines = lines::unfold(&written);
         assert!(lines.contains(&"X-OTHER-APP:kept".to_string()) && lines.contains(&"TEL:01 23 45 67 89".to_string()));

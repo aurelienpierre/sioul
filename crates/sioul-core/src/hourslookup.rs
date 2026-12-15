@@ -166,6 +166,31 @@ pub struct Found {
     /// `PH`, `24/7`): the pick ticks "Open on public holidays".
     #[serde(default)]
     pub holidays_open: bool,
+    /// The directory's own reference of its record (`id`), which a refresh
+    /// asks again by; "" for the map's.
+    pub reference: String,
+    /// The day the directory last changed its record
+    /// (`date_modification_datetime`), "2025-08-05"; "" unsaid.
+    pub updated: String,
+    /// Its page on the directory's site (`url_service_public`): "See its page".
+    pub page: String,
+    /// Its own site, as the directory gives it (`site_internet`): "Its site".
+    pub site: String,
+}
+
+/// An address a card may link to: https, or http, and nothing else
+/// (never `javascript:`, a file, a mail address).
+fn web_address(text: &str) -> bool {
+    let lower = text.trim().to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://")) && !lower.contains(char::is_whitespace) && lower.len() < 500
+}
+
+/// A record's reference as the directory writes it (a UUID, "f4a6cd55-a127-…"):
+/// letters, digits and hyphens alone, else none, so that a reference never
+/// carries anything into the question that asks for it again.
+pub fn reference_of(text: &str) -> Option<String> {
+    let text = text.trim();
+    (!text.is_empty() && text.len() <= 64 && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).then(|| text.to_string())
 }
 
 /// A JSON array the directory writes as a string, read; nothing when it is not one.
@@ -234,7 +259,23 @@ pub fn directory_answer(json: &str) -> Result<Vec<Found>, String> {
             });
             let phone = inner(record.get("telephone").unwrap_or(&serde_json::Value::Null)).first().map(|t| text_of(t, "valeur")).unwrap_or_default();
             let (windows, notes) = directory_hours(record);
-            Found { source: crate::opening::DIRECTORY.into(), name: text_of(record, "nom"), address: address.unwrap_or_default(), phone, hours: if windows.is_empty() { String::new() } else { crate::opening::written(&windows, true) }, note: notes.join("; "), holidays_open: false }
+            let site = inner(record.get("site_internet").unwrap_or(&serde_json::Value::Null)).first().map(|t| text_of(t, "valeur")).filter(|v| web_address(v)).unwrap_or_default();
+            let page = Some(text_of(record, "url_service_public")).filter(|v| web_address(v)).unwrap_or_default();
+            // Its day alone, "2025-08-05", from "2025-08-05T09:12:00+00:00".
+            let updated = text_of(record, "date_modification_datetime").get(..10).filter(|d| d.parse::<jiff::civil::Date>().is_ok()).unwrap_or_default().to_string();
+            Found {
+                source: crate::opening::DIRECTORY.into(),
+                name: text_of(record, "nom"),
+                address: address.unwrap_or_default(),
+                phone,
+                hours: if windows.is_empty() { String::new() } else { crate::opening::written(&windows, true) },
+                note: notes.join("; "),
+                holidays_open: false,
+                reference: reference_of(&text_of(record, "id")).unwrap_or_default(),
+                updated,
+                page,
+                site,
+            }
         })
         .filter(|f| !f.name.is_empty())
         .collect())
@@ -271,7 +312,7 @@ pub fn map_answer(json: &str) -> Result<Vec<Found>, String> {
             let phone = [text_of(&tags, "phone"), text_of(&tags, "contact:phone")].into_iter().find(|p| !p.is_empty()).unwrap_or_default();
             let parsed = crate::opening::parse(&text_of(&tags, "opening_hours"));
             let (hours, note) = crate::opening::tidied(&text_of(&tags, "opening_hours"));
-            Found { source: crate::opening::MAP.into(), name, address, phone, hours, note, holidays_open: parsed.holidays_said && !parsed.holidays_off }
+            Found { source: crate::opening::MAP.into(), name, address, phone, hours, note, holidays_open: parsed.holidays_said && !parsed.holidays_off, ..Found::default() }
         })
         .filter(|f| !f.name.is_empty())
         .collect())
@@ -285,7 +326,7 @@ pub fn map_answer(json: &str) -> Result<Vec<Found>, String> {
 pub fn picked(card: &crate::opening::CardHours, found: &Found, today: jiff::civil::Date) -> crate::opening::CardHours {
     let mut out = card.clone();
     if !found.hours.trim().is_empty() {
-        out.open = Some(crate::opening::Hours { value: found.hours.trim().to_string(), source: found.source.clone(), checked: today.to_string(), holidays_open: found.holidays_open });
+        out.open = Some(crate::opening::Hours { value: found.hours.trim().to_string(), source: found.source.clone(), checked: today.to_string(), holidays_open: found.holidays_open, updated: found.updated.clone(), reference: found.reference.clone() });
     }
     let note = found.note.trim();
     if !note.is_empty() && !out.note.contains(note) {
@@ -384,10 +425,10 @@ mod tests {
     #[test]
     fn a_pick_never_empties_what_is_there() {
         let today: jiff::civil::Date = "2026-11-20".parse().unwrap();
-        let typed = crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: "typed".into(), checked: "2025-01-02".into(), holidays_open: false }), phone: Some(crate::opening::Hours { value: "Mo 14:00-16:00".into(), ..Default::default() }), note: "Closed in August".into(), extra: Vec::new() };
+        let typed = crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: "typed".into(), checked: "2025-01-02".into(), ..Default::default() }), phone: Some(crate::opening::Hours { value: "Mo 14:00-16:00".into(), ..Default::default() }), note: "Closed in August".into(), ..Default::default() };
         let found = Found { source: crate::opening::DIRECTORY.into(), hours: "Mo-Fr 08:30-12:00; PH off".into(), note: "Uniquement sur rendez-vous".into(), ..Found::default() };
         let after = picked(&typed, &found, today);
-        assert_eq!(after.open.as_ref().unwrap(), &crate::opening::Hours { value: "Mo-Fr 08:30-12:00; PH off".into(), source: crate::opening::DIRECTORY.into(), checked: "2026-11-20".into(), holidays_open: false });
+        assert_eq!(after.open.as_ref().unwrap(), &crate::opening::Hours { value: "Mo-Fr 08:30-12:00; PH off".into(), source: crate::opening::DIRECTORY.into(), checked: "2026-11-20".into(), ..Default::default() });
         assert_eq!(after.phone, typed.phone, "the phone's hours stay");
         assert_eq!(after.note, "Closed in August; Uniquement sur rendez-vous");
         // A place with no hours: the card's hours stay, nothing doubled.

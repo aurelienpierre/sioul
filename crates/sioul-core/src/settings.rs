@@ -1128,6 +1128,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     ("tasks", "spam", &["spam.provider_tags"]),
+    ("tasks", "offices", &["offices.kinds", "offices.streets", "offices.not_the_office"]),
     ("tasks", "shield", &["shield.threats", "shield.insults", "shield.rude", "shield.topics.work", "shield.topics.support", "shield.topics.press", "shield.topics.thanks", "shield.topics.donation"]),
 ];
 

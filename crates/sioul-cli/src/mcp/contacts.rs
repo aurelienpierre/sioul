@@ -85,7 +85,7 @@ fn edit_of(contact: &Contact) -> ContactEdit {
 
 /// The lines a card's fields are read from, or that Sioul writes itself:
 /// every other line is given as it is (`other_lines`).
-const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", opening::OPEN, opening::PHONE, opening::NOTE];
+const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
 
 /// The card's other lines as written (another program's, vCard 4.0's
 /// GENDER or RELATED…), its picture's left out: kept byte for byte by every write.
@@ -174,13 +174,22 @@ fn hours_asked(was: Option<&Value>, value: &Value) -> Result<CardHours, String> 
         if !checked.is_empty() && checked.parse::<jiff::civil::Date>().is_err() {
             return Err(format!("“hours.{name}.checked” is the day they were checked, as 2026-11-20, or \"\"; not “{}”.", one_line(&checked)));
         }
-        Ok(Some(Hours { value, source: one_line(hours.source.trim()).trim().to_string(), checked, holidays_open: hours.holidays_open }).filter(|h| !h.value.is_empty()))
+        // The source's own day and its reference of the record (15 December 2026): a day, and letters, digits and hyphens.
+        let updated = hours.updated.trim().to_string();
+        if !updated.is_empty() && updated.parse::<jiff::civil::Date>().is_err() {
+            return Err(format!("“hours.{name}.updated” is the day the source last changed them, as 2025-08-05, or \"\"; not “{}”.", one_line(&updated)));
+        }
+        let reference = hours.reference.trim().to_string();
+        if !reference.is_empty() && sioul_core::hourslookup::reference_of(&reference).is_none() {
+            return Err(format!("“hours.{name}.reference” is the source's reference of its record (letters, digits and hyphens, as the directory's id), or \"\"; not “{}”.", one_line(&reference)));
+        }
+        Ok(Some(Hours { value, source: one_line(hours.source.trim()).trim().to_string(), checked, holidays_open: hours.holidays_open, updated, reference }).filter(|h| !h.value.is_empty()))
     };
     let note = one_line(given.note.trim()).trim().to_string();
     if note.chars().count() > opening::MOST_NOTE {
         return Err(format!("“hours.note” holds at most {} characters.", opening::MOST_NOTE));
     }
-    Ok(CardHours { open: set(given.open, "open")?, phone: set(given.phone, "phone")?, note, extra: given.extra }.folded())
+    Ok(CardHours { open: set(given.open, "open")?, phone: set(given.phone, "phone")?, note, other: set(given.other, "other")?, extra: given.extra }.folded())
 }
 
 /// What a card's `fields` ask (`given`, over `record` as the agent read it,

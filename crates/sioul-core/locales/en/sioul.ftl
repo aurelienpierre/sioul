@@ -9082,6 +9082,8 @@ words-line-spam = Your provider's spam marks
 words-line-spam-help = A mark your provider puts at the start of a subject (“[SPAM]”, “***Possible-SPAM***”) is taken off before your own spam filter reads the message, so that it never learns to copy your provider. A change counts from the filter's next training, on every device at once.
 words-line-shield = A public address
 words-line-shield-help = Mail to an address you protect is read first: these words make it hostile (set aside without its words shown) or rude, and say what it is about. Take a word away, and it weighs nothing.
+words-line-offices = Public services
+words-line-offices-help = A task to call or go out, an appointment, or an organisation's card that names one of these services is looked up in the State's directory by its type and its commune's code alone, never these words. A street, a square, a shop or a café named after one is none. Take a word away, and it names no public service.
 words-list-codes-code = Names of a code
 words-list-codes-password = A password given
 words-list-codes-reset = A password to reset
@@ -9177,6 +9179,10 @@ words-list-shield-topics-support = Topic: a question, support
 words-list-shield-topics-press = Topic: the press
 words-list-shield-topics-thanks = Topic: thanks
 words-list-shield-topics-donation = Topic: a donation
+words-list-offices-kinds = Public services, by the directory's type
+words-named-offices-kinds = One to a chip: the directory's type (mairie, caf, cpam…), a colon, then the words that name it, separated by commas.
+words-list-offices-streets = Streets and squares, never an office
+words-list-offices-not-the-office = Shops and cafés named after an office
 words-line-count = { $n ->
     [0] No word yet
     [one] One word, in { $languages }

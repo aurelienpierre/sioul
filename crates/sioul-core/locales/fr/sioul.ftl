@@ -9137,6 +9137,8 @@ words-line-spam = Les marques de spam de votre fournisseur
 words-line-spam-help = Une marque que votre fournisseur met au début d’un objet (« [SPAM] », « ***Potentiel-SPAM*** ») est enlevée avant que votre filtre à indésirables lise le courriel, pour qu’il n’apprenne jamais à copier votre fournisseur. Un changement compte à partir du prochain entraînement du filtre, sur tous les appareils à la fois.
 words-line-shield = Une adresse publique
 words-line-shield-help = Chaque courriel d’une adresse que vous protégez est lu d’abord : ces mots le rendent hostile (mis de côté sans que ses mots soient montrés) ou grossier, et disent de quoi il parle. Retirez un mot, et il ne pèse plus rien.
+words-line-offices = Services publics
+words-line-offices-help = Une tâche d’appel ou de sortie, un rendez-vous ou la fiche d’un organisme qui nomme l’un de ces services est cherché dans l’annuaire de l’État par son type et le code de sa commune seulement, jamais ces mots. Une rue, une place, une boutique ou un café qui porte son nom n’en est pas un. Retirez un mot, et il ne nomme plus de service public.
 words-list-codes-code = Noms d’un code
 words-list-codes-password = Un mot de passe donné
 words-list-codes-reset = Un mot de passe à réinitialiser
@@ -9232,6 +9234,10 @@ words-list-shield-topics-support = Sujet : une question, l’assistance
 words-list-shield-topics-press = Sujet : la presse
 words-list-shield-topics-thanks = Sujet : des remerciements
 words-list-shield-topics-donation = Sujet : un don
+words-list-offices-kinds = Services publics, par type de l’annuaire
+words-named-offices-kinds = Un par puce : le type de l’annuaire (mairie, caf, cpam…), deux-points, puis les mots qui le nomment, séparés par des virgules.
+words-list-offices-streets = Rues et places, jamais un service
+words-list-offices-not-the-office = Boutiques et cafés qui portent le nom d’un service
 words-line-count = { $n ->
     [0] Aucun mot pour l’instant
     [one] Un mot, { $languages }

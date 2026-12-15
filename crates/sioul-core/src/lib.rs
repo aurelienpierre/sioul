@@ -336,6 +336,10 @@ pub mod opening;
 // hourslookup: an office's hours looked up when the person asks (the administration's directory, OpenStreetMap).
 pub mod holidays;
 pub mod hourslookup;
+// publicservices: a public service named by a task, an appointment or a card, its hours asked of the State's directory by type and commune's code alone.
+pub mod publicservices;
+// communes: France's communes shipped with Sioul, so that a town becomes its code on the device.
+pub mod communes;
 // mapsearch: the map's search service (the contacts' map, an event's map, a lookup), its setting and its refusals.
 pub mod mapsearch;
 pub mod organizer;

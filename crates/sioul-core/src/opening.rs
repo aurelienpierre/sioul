@@ -50,6 +50,16 @@ pub const SOURCE: &str = "X-SIOUL-SOURCE";
 pub const CHECKED: &str = "X-SIOUL-CHECKED";
 /// "open": open on public holidays (a parameter of its line; unsaid: closed).
 pub const HOLIDAYS: &str = "X-SIOUL-HOLIDAYS";
+/// The day the source itself last changed them, "2025-08-05" (a parameter of
+/// its line): the directory's `date_modification_datetime`.
+pub const UPDATED: &str = "X-SIOUL-UPDATED";
+/// The source's own reference of its record (a parameter of its line): the
+/// directory's id, which a refresh asks again by.
+pub const REF: &str = "X-SIOUL-REF";
+/// Hours another source gives that differ from those followed (the
+/// directory's beside hours you typed): shown beside them, never counted,
+/// until you follow them instead (decided 15 December 2026).
+pub const OTHER: &str = "X-SIOUL-OTHER-HOURS";
 
 /// Hours typed by the person.
 pub const TYPED: &str = "typed";
@@ -78,6 +88,14 @@ pub struct Hours {
     /// public holidays, unless its value says otherwise (`holidays_off`).
     #[serde(default)]
     pub holidays_open: bool,
+    /// The day the source itself last changed them (`X-SIOUL-UPDATED`),
+    /// "2025-08-05"; "" unsaid (typed hours, an older Sioul's line).
+    #[serde(default)]
+    pub updated: String,
+    /// The source's reference of its record (`X-SIOUL-REF`): the directory's
+    /// id; "" unsaid.
+    #[serde(default)]
+    pub reference: String,
 }
 
 impl Hours {
@@ -104,6 +122,22 @@ impl Hours {
         self.checked.trim().parse().ok()
     }
 
+    /// The day the source last changed them, when it reads as one.
+    pub fn updated_on(&self) -> Option<Date> {
+        self.updated.trim().parse().ok()
+    }
+
+    /// Whether they come from the State's directory (`DIRECTORY`).
+    pub fn from_directory(&self) -> bool {
+        self.source.trim() == DIRECTORY
+    }
+
+    /// Whether the person typed them (or an older Sioul wrote them unsaid):
+    /// never replaced by a lookup Sioul makes by itself.
+    pub fn typed(&self) -> bool {
+        matches!(self.source.trim(), TYPED | "")
+    }
+
     /// Their line on a card: `name;X-SIOUL-SOURCE=…;X-SIOUL-CHECKED=…;X-SIOUL-HOLIDAYS=open:value`.
     fn line(&self, name: &str) -> String {
         let mut head = name.to_string();
@@ -116,6 +150,12 @@ impl Hours {
         if self.holidays_open {
             head.push_str(&format!(";{HOLIDAYS}=open"));
         }
+        if self.updated_on().is_some() {
+            head.push_str(&format!(";{UPDATED}={}", self.updated.trim()));
+        }
+        if !self.reference.trim().is_empty() {
+            head.push_str(&format!(";{REF}={}", crate::lines::param_value(self.reference.trim())));
+        }
         format!("{head}:{}", crate::lines::escape(self.value.trim()))
     }
 
@@ -125,6 +165,8 @@ impl Hours {
             source: crate::lines::param(line, SOURCE).unwrap_or_default().trim().to_string(),
             checked: crate::lines::param(line, CHECKED).unwrap_or_default().trim().to_string(),
             holidays_open: crate::lines::param(line, HOLIDAYS).is_some_and(|v| v.trim().eq_ignore_ascii_case("open")),
+            updated: crate::lines::param(line, UPDATED).unwrap_or_default().trim().to_string(),
+            reference: crate::lines::param(line, REF).unwrap_or_default().trim().to_string(),
         }
     }
 }
@@ -139,6 +181,11 @@ pub struct CardHours {
     pub phone: Option<Hours>,
     #[serde(default)]
     pub note: String,
+    /// Hours another source gives that differ from those followed
+    /// (`X-SIOUL-OTHER-HOURS`): the directory's beside hours you typed, shown
+    /// with their source, never counted (`followed` never reads them).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other: Option<Hours>,
     /// The text of a second line of the same name (a card merged from two,
     /// another program's): the first counts; these go to the free line at
     /// the next save by the person (`folded`), never lost unseen.
@@ -155,7 +202,7 @@ impl CardHours {
         let text = |l: &String| crate::lines::unescape(crate::lines::value(l)).trim().to_string();
         let hours = |name: &'static str| all(name).next().map(|l| Hours::of_line(l)).filter(|h| !h.value.is_empty());
         let extra: Vec<String> = [OPEN, PHONE, NOTE].into_iter().flat_map(|name| all(name).skip(1).map(text)).filter(|t| !t.is_empty()).map(|t| cut(&t, MOST_NOTE)).collect();
-        CardHours { open: hours(OPEN), phone: hours(PHONE), note: all(NOTE).next().map(text).map(|t| cut(&t, MOST_NOTE)).unwrap_or_default(), extra }
+        CardHours { open: hours(OPEN), phone: hours(PHONE), note: all(NOTE).next().map(text).map(|t| cut(&t, MOST_NOTE)).unwrap_or_default(), other: hours(OTHER), extra }
     }
 
     /// The same, the text of its second lines added to the free line (each
@@ -171,7 +218,7 @@ impl CardHours {
 
     /// Nothing at all: no hours, no free line.
     pub fn is_empty(&self) -> bool {
-        self.open.is_none() && self.phone.is_none() && self.note.trim().is_empty() && self.extra.is_empty()
+        self.open.is_none() && self.phone.is_none() && self.note.trim().is_empty() && self.other.is_none() && self.extra.is_empty()
     }
 
     /// Whether it holds hours Sioul counts, for a call or not.
@@ -198,13 +245,16 @@ impl CardHours {
         if !self.note.trim().is_empty() {
             out.push(format!("{NOTE}:{}", crate::lines::escape(self.note.trim())));
         }
+        if let Some(other) = self.other.as_ref().filter(|h| !h.value.trim().is_empty()) {
+            out.push(other.line(OTHER));
+        }
         out
     }
 
     /// Whether a card's line is one of these.
     pub fn is_line(line: &str) -> bool {
         let name = crate::lines::name(line);
-        name == OPEN || name == PHONE || name == NOTE
+        name == OPEN || name == PHONE || name == NOTE || name == OTHER
     }
 }
 
@@ -1116,7 +1166,7 @@ mod tests {
         // The phone's hours for a call, the opening hours otherwise.
         assert!(hours.followed(true).unwrap().1 && !hours.followed(false).unwrap().1);
         // Open on public holidays: a parameter of Sioul's own, kept beside the others, read back.
-        let open_days = CardHours { open: Some(Hours { value: "Mo-Su 08:00-20:00".into(), source: TYPED.into(), checked: "2026-11-20".into(), holidays_open: true }), ..CardHours::default() };
+        let open_days = CardHours { open: Some(Hours { value: "Mo-Su 08:00-20:00".into(), source: TYPED.into(), checked: "2026-11-20".into(), holidays_open: true, ..Hours::default() }), ..CardHours::default() };
         let line = open_days.lines();
         assert_eq!(line[0], "X-SIOUL-OPENING-HOURS;X-SIOUL-SOURCE=typed;X-SIOUL-CHECKED=2026-11-20;X-SIOUL-HOLIDAYS=open:Mo-Su 08:00-20:00");
         assert_eq!(CardHours::of(&line), open_days);
