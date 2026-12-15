@@ -63,6 +63,7 @@ mod settings;
 mod spam;
 mod tools;
 mod transport;
+mod weather;
 mod write;
 mod written;
 

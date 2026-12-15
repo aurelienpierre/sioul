@@ -197,6 +197,7 @@
 //! - [`sites`]: sites kept open in Sioul (a bank's secure mailbox, a chat), and what they notified.
 //! - [`presets`]: sites people commonly keep, offered when adding one.
 //! - [`weather`]: the weather at a place you chose, for the status line.
+//! - [`air`]: the air there, hour by hour, in a few calm words for cycling.
 //! - [`filelock`]: one writer at a time on a file that two parts of Sioul change.
 
 pub mod accounts;
@@ -208,6 +209,8 @@ pub mod anchors;
 #[cfg(test)]
 mod test_marks_tests;
 pub mod agentwrites;
+// The air at the weather's place, for cycling (docs/weather.md).
+pub mod air;
 pub mod appointments;
 pub mod appnotes;
 pub mod areafilter;

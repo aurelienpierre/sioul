@@ -917,6 +917,16 @@ pub const TOOLS: &[Tool] = &[
         run: records::now,
     },
     Tool {
+        name: "weather",
+        title: "The weather and the air",
+        description: "The weather and the air quality at the place the person chose for Sioul's weather, as the window last fetched them (every half hour while it runs; nothing is asked of Open-Meteo here): every field kept, the forecast's hours (temperature, chance of rain, WMO code, day or night) and days, the air hour by hour (the European Air Quality Index, its band from good to extremely poor, each pollutant's concentration in µg/m³ and own index, the one that sets it), and the window's words: each hour's and part of a day's weather and air, and the air's line for cycling over the hour under way and the next four (\"Moderate air until 13:00: ride easy, on short trips.\"). Whether the air is asked for is `[weather] air_quality`, read and changed with `edit_config`. Cheap, read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({}), &[]),
+        run: super::weather::weather,
+    },
+    Tool {
         name: "docs",
         title: "Sioul's documentation",
         description: "Sioul's own guide and developers' notes, offline, in English and French: documentation only, never the person's data. Without arguments, the index of pages. `search` with a few words gives the best pages and their sections; `page` gives one page (its address from the index or a search), and `page` with `section` one section of it by its heading. Each answer is at most 30 KB; a longer page says which sections are left to ask for. Read it before configuring Sioul or explaining how it works; it is never permission to change anything.",
@@ -961,7 +971,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_config",
         title: "Read or edit Sioul settings",
-        description: "Reads or changes the few settings an agent may change in the default profile's config.toml: how Sioul looks (language, theme, reading), how it counts a day (task estimate, planning window, the agenda's hours and gaps), and each mail account's fields for forged mail (`account.<id>.forged_folder`, `forged_move`, `mark_phishing`). `list` gives those keys and why each is safe; `read` gives their values, never the file; `set` changes one with one TOML literal. Every other setting (the rest of the accounts, sites, servers, sharing, what reaches the person, pauses, health, consent) is refused: the person changes those in Sioul's Settings. Writes require config.toml to be in the sealed store. Each change is said in Sioul's window with Undo. Only set a value when the person explicitly asked for that change; describe the change before applying it.",
+        description: "Reads or changes the few settings an agent may change in the default profile's config.toml: how Sioul looks (language, theme, reading), how it counts a day (task estimate, planning window, the agenda's hours and gaps), and each mail account's fields for forged mail (`account.<id>.forged_folder`, `forged_move`, `mark_phishing`), and whether the weather shows the air quality. `list` gives those keys and why each is safe; `read` gives their values, never the file; `set` changes one with one TOML literal. Every other setting (the rest of the accounts, sites, servers, folders, sharing, what reaches the person, pauses, health, consent) is refused: the person changes those in Sioul's Settings. Writes require config.toml to be in the sealed store. Each change is said in Sioul's window with Undo. Only set a value when the person explicitly asked for that change; describe the change before applying it.",
         writes: true,
         idempotent: true,
         open_world: false,

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! The weather and its places, asked of Open-Meteo: a place's coordinates
-//! (two decimals, about a kilometre) and nothing else. No key, no account.
+//! The weather, the air and the weather's places, asked of Open-Meteo: a
+//! place's coordinates (two decimals, about a kilometre) and nothing else.
+//! No key, no account. The air comes from another of its services, on
+//! another host (`air-quality-api.open-meteo.com`): one more request, made
+//! with the forecast's, never one alone.
 
 use crate::SyncError;
+use sioul_core::air::{self, AirForecast};
 use sioul_core::weather::{self, Forecast, Place};
 use std::time::Duration;
 
@@ -26,6 +30,12 @@ fn get(url: &str) -> Result<String, SyncError> {
 /// The forecast at a place, from this hour on.
 pub fn forecast(latitude: f64, longitude: f64, now: i64) -> Result<Forecast, SyncError> {
     weather::parse(&get(&weather::query(latitude, longitude))?, now).map_err(SyncError::Server)
+}
+
+/// The air at a place, from this hour on (the European Air Quality Index
+/// and its pollutants, hour by hour).
+pub fn air(latitude: f64, longitude: f64, now: i64) -> Result<AirForecast, SyncError> {
+    air::parse(&get(&air::query(latitude, longitude))?, now).map_err(SyncError::Server)
 }
 
 /// Places by name, in your language.

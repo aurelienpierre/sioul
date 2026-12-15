@@ -1925,6 +1925,11 @@ pub mod qobject {
         #[qinvokable]
         fn set_weather_place(self: Pin<&mut Sioul>, name: &QString, latitude: f64, longitude: f64);
 
+        /// The air quality beside the weather, shown and asked for, or not
+        /// (`[weather] air_quality`); off, its forecast kept is removed.
+        #[qinvokable]
+        fn set_weather_air(self: Pin<&mut Sioul>, on: bool);
+
         /// The health page: the week of the day shown, the medicines, the prescriptions, as JSON.
         #[qinvokable]
         fn health_page(self: &Sioul) -> QString;
@@ -5116,45 +5121,70 @@ const TOUR_LISTS: [&str; 8] = ["tour", "tour-pages", "tour-panels", "tour-settin
 
 /// Where the forecast is kept between fetches (the phone's card reads it too, `homecard`).
 pub(crate) fn weather_cache() -> PathBuf {
-    config::state_dir().join("weather.json")
+    sioul_core::weather::cache_in(&config::state_dir())
+}
+
+/// Where the air forecast is kept between fetches (the phone's card reads it too).
+pub(crate) fn air_cache() -> PathBuf {
+    sioul_core::air::cache_in(&config::state_dir())
 }
 
 /// A forecast is kept half an hour.
 const WEATHER_FRESH: i64 = 30 * 60;
 
 /// The weather applet, from the forecast kept, fetched again when it is half
-/// an hour old; nothing without a place.
+/// an hour old; nothing without a place. The air quality with it, unless
+/// `[weather] air_quality = false`: its forecast kept beside, fetched in the
+/// same round as the weather's, never alone (two services, two hosts: one
+/// request each).
 pub(crate) fn update_weather(qt: &QtThread, shared: &Arc<Shared>) {
     let config = load_config();
     let (Some(place), Some(latitude), Some(longitude)) = (config.weather.place.clone(), config.weather.latitude, config.weather.longitude) else {
         let _ = qt.queue(|mut sioul| sioul.as_mut().set_forecast(QString::default()));
         return;
     };
+    let air_on = config.weather.air();
     let now = sioul_core::zone::now();
     let kept: Option<sioul_core::weather::Forecast> = crate::files::read_to_string(weather_cache()).ok().and_then(|t| serde_json::from_str(&t).ok());
-    let shown = move |forecast: &sioul_core::weather::Forecast| {
-        let view = sioul_core::weather::view(forecast, &sioul_core::zone::now(), tr());
-        serde_json::json!({ "place": place, "view": view, "credit": tr().text("weather-credit", None) }).to_string()
+    let kept_air: Option<sioul_core::air::AirForecast> = air_on.then(|| crate::files::read_to_string(air_cache()).ok().and_then(|t| serde_json::from_str(&t).ok())).flatten();
+    let shown = move |forecast: &sioul_core::weather::Forecast, air: Option<&sioul_core::air::AirForecast>| {
+        let view = sioul_core::weather::view(forecast, air, &sioul_core::zone::now(), tr());
+        serde_json::json!({ "place": place, "view": view, "credit": tr().text("weather-credit", None), "air_on": air_on }).to_string()
     };
     if let Some(forecast) = kept.as_ref() {
-        let line = shown(forecast);
+        let line = shown(forecast, kept_air.as_ref());
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_forecast(QString::from(&line)));
     }
-    let stale = kept.as_ref().is_none_or(|f| now.timestamp().as_second() - f.fetched >= WEATHER_FRESH);
+    let old = |fetched: i64| now.timestamp().as_second() - fetched >= WEATHER_FRESH;
+    let stale = kept.as_ref().is_none_or(|f| old(f.fetched)) || (air_on && kept_air.as_ref().is_none_or(|a| old(a.fetched)));
     if !stale || offline() || shared.weather_fetching.swap(true, Ordering::Relaxed) {
         return;
     }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("backend", move || {
-        if let Ok(forecast) = sioul_sync::weather::forecast(latitude, longitude, sioul_core::zone::now().timestamp().as_second()) {
-            if let Ok(text) = serde_json::to_string(&forecast) {
+        let stamp = sioul_core::zone::now().timestamp().as_second();
+        let write = |path: PathBuf, text: Result<String, serde_json::Error>| {
+            if let Ok(text) = text {
                 let _ = crate::files::create_dir_all(config::state_dir());
-                let _ = crate::files::write(weather_cache(), text);
+                let _ = crate::files::write(path, text);
             }
+        };
+        let fetched = sioul_sync::weather::forecast(latitude, longitude, stamp).ok();
+        if let Some(forecast) = fetched.as_ref() {
+            write(weather_cache(), serde_json::to_string(forecast));
+        }
+        // The air in the same round, when it is asked for.
+        let new_air = if air_on { sioul_sync::weather::air(latitude, longitude, stamp).ok() } else { None };
+        if let Some(air) = new_air.as_ref() {
+            write(air_cache(), serde_json::to_string(air));
+        }
+        if fetched.is_some() || new_air.is_some() {
             // The phone's card shows it too, hour by hour.
             crate::homecard::weather_seen();
-            let line = shown(&forecast);
-            let _ = qt.queue(move |mut sioul| sioul.as_mut().set_forecast(QString::from(&line)));
+            if let Some(forecast) = fetched.as_ref().or(kept.as_ref()) {
+                let line = shown(forecast, new_air.as_ref().or(kept_air.as_ref()));
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().set_forecast(QString::from(&line)));
+            }
         }
         shared.weather_fetching.store(false, Ordering::Relaxed);
     });
@@ -9305,9 +9335,23 @@ impl qobject::Sioul {
             self.as_mut().set_status(QString::from(&e));
         }
         let _ = crate::files::remove_file(weather_cache());
+        let _ = crate::files::remove_file(air_cache());
         self.as_mut().set_forecast(QString::default());
         update_weather(&self.qt_thread(), &self.shared());
         // The phone's card: no place, where to choose one; a new place, its forecast once fetched.
+        crate::homecard::weather_seen();
+    }
+
+    fn set_weather_air(mut self: Pin<&mut Self>, on: bool) {
+        if let Err(e) = config::set_value(&config_path(), "weather.air_quality", &config::SettingValue::Bool(on)) {
+            self.as_mut().set_status(QString::from(&e));
+            return;
+        }
+        if !on {
+            // Nothing kept of what is no longer asked for.
+            let _ = crate::files::remove_file(air_cache());
+        }
+        update_weather(&self.qt_thread(), &self.shared());
         crate::homecard::weather_seen();
     }
 

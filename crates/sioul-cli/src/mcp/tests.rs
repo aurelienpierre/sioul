@@ -837,7 +837,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "time", "invoices", "books", "reminders", "now", "docs", "check_address",
+    "letters", "time", "invoices", "books", "reminders", "now", "weather", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -1244,10 +1244,14 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
     let catalogue: Value = serde_json::from_str(sioul_core::config::KEY_CATALOG_JSON).unwrap();
     let declared: Vec<&str> = catalogue["fields"].as_array().unwrap().iter().filter_map(|f| f["path"].as_str()).collect();
     let refused_prefixes = ["mcp", "bitwarden", "plain", "extensions", "case_store", "notes_folder", "known_senders", "blocked_senders", "share_", "format", "pause", "attention", "reach", "dnd", "screening", "quiet", "reminders", "notify", "calls", "device", "account", "site", "invoice", "github", "storage", "health", "free_time", "time_off", "routine", "map", "weather", "words", "porch"];
+    // Opened one by one under the standing rule of 12 December 2026 (every
+    // field to agents): the air quality's switch reaches no one new, Open-Meteo
+    // having the weather's place already (14 December 2026).
+    let opened = ["weather.air_quality"];
     for (key, _, why) in super::write::AGENT_EDITABLE {
         assert!(declared.contains(key), "{key} is declared by Sioul's catalogue");
         assert!(!declared.iter().any(|d| d.starts_with(&format!("{key}."))), "{key} is a leaf, not a table");
-        assert!(!refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
+        assert!(opened.contains(key) || !refused_prefixes.iter().any(|p| key.starts_with(p)), "{key} is of a kind kept from agents");
         assert!(why.ends_with('.') && why.len() > 10, "{key} says why it is safe");
         assert!(keys.iter().any(|k| k == key), "{key} is listed");
     }
@@ -1258,6 +1262,87 @@ fn an_agent_changes_only_the_settings_meant_for_agents() {
         assert!(text(&refused).contains(&format!("“{key}” takes")), "{key} = {body}: {}", text(&refused));
     }
     assert_eq!(listed["structuredContent"]["takes"]["reading.size"], "a whole number from 8 to 40");
+}
+
+/// The weather and the air through MCP (14 December 2026; the standing rule
+/// of 12 December, every field): `weather` gives every field the window keeps
+/// of them, read from its two files, with the window's words; the air's
+/// switch is a setting `edit_config` lists, reads and writes, and once off,
+/// the air is neither read nor said. No place chosen: said, nothing read.
+#[test]
+fn an_agent_reads_the_weather_and_the_air() {
+    use sioul_core::air::{self, AirForecast, AirHour};
+    use sioul_core::weather::{self, Forecast, Hour};
+    let _home = home_lock();
+    let home = home();
+    let base = std::fs::read_to_string(&home.config).unwrap();
+    // No place chosen: said so, nothing else.
+    let none = call(&mut server(), "weather", json!({}));
+    assert_eq!(none["isError"], false, "{none}");
+    assert!(text(&none).contains("No place is chosen") && none["structuredContent"]["place"].is_null(), "{none}");
+    // A place, its forecast and its air kept as the window keeps them: moderate for two hours, then good.
+    let path = home.root.join("config/sioul/weather-air.toml");
+    write_config_with(&path, &base, "weather.place", "\"Geneva, Geneva, Switzerland\"");
+    sioul_core::config::set_toml_literal(&path, "weather.latitude", "46.2").unwrap();
+    sioul_core::config::set_toml_literal(&path, "weather.longitude", "6.15").unwrap();
+    let state = sioul_core::config::state_dir();
+    std::fs::create_dir_all(&state).unwrap();
+    let now = jiff::Timestamp::now().as_second();
+    let first = now - now.rem_euclid(3600);
+    let index = |i: i64| if i < 2 { 45.0 } else { 15.0 };
+    let forecast = Forecast { fetched: now - 60, hours: (0..30).map(|i| Hour { at: first + i * 3600, temperature: 6.0, rain: Some(30), code: 3, day: true }).collect(), days: Vec::new() };
+    let kept_air = AirForecast {
+        fetched: now - 60,
+        hours: (0..30)
+            .map(|i| AirHour { at: first + i * 3600, index: index(i), pm2_5: Some(18.0), pm10: Some(20.0), nitrogen_dioxide: Some(12.0), ozone: Some(40.0), sulphur_dioxide: Some(1.0), index_pm2_5: Some(index(i)), index_pm10: Some(13.0), index_nitrogen_dioxide: Some(21.0), index_ozone: Some(13.0), index_sulphur_dioxide: Some(1.0) })
+            .collect(),
+    };
+    std::fs::write(weather::cache_in(&state), serde_json::to_string(&forecast).unwrap()).unwrap();
+    std::fs::write(air::cache_in(&state), serde_json::to_string(&kept_air).unwrap()).unwrap();
+    let mut server = Server::new(&path, "en");
+    let read = call(&mut server, "weather", json!({}));
+    assert_eq!(read["isError"], false, "{read}");
+    let data = &read["structuredContent"];
+    assert_eq!((data["place"].as_str(), data["latitude"].as_f64(), data["air_quality"].as_bool()), (Some("Geneva, Geneva, Switzerland"), Some(46.2), Some(true)));
+    // Every field of an hour of the air, its band and what sets it beside.
+    let hour = &data["air"]["hours"][0];
+    for field in ["at", "time", "index", "band", "main", "pm2_5", "pm10", "nitrogen_dioxide", "ozone", "sulphur_dioxide", "index_pm2_5", "index_pm10", "index_nitrogen_dioxide", "index_ozone", "index_sulphur_dioxide"] {
+        assert!(!hour[field].is_null(), "{field}: {hour}");
+    }
+    assert_eq!((hour["band"].as_str(), hour["main"].as_str(), hour["pm2_5"].as_f64(), hour["index"].as_f64()), (Some("moderate"), Some("pm2_5"), Some(18.0), Some(45.0)));
+    assert_eq!(data["air"]["hours"].as_array().unwrap().len(), 30);
+    // Every field of an hour of the forecast.
+    for field in ["at", "time", "temperature", "rain", "code", "day"] {
+        assert!(!data["forecast"]["hours"][0][field].is_null(), "{field}: {}", data["forecast"]);
+    }
+    // The window's words: each hour's air, and the line over the hour under way and the next four.
+    let until = jiff::Timestamp::from_second(first + 2 * 3600).unwrap().to_zoned(sioul_core::zone::current()).strftime("%H:%M").to_string();
+    let line = format!("Moderate air until {until}: ride easy, on short trips.");
+    assert_eq!(data["view"]["air"]["line"].as_str(), Some(line.as_str()), "{read}");
+    assert_eq!((data["view"]["air"]["band"].as_str(), data["view"]["air"]["matters"].as_bool()), (Some("moderate"), Some(true)));
+    assert_eq!(data["view"]["now"]["air"], "moderate");
+    assert!(text(&read).contains(&format!("Air: {line} Mostly fine particles (PM2.5).")), "{}", text(&read));
+    // The switch: listed, read (unset: on), refused with a wrong value, written as the window writes it.
+    let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
+    assert!(listed["structuredContent"]["keys"].as_array().unwrap().iter().any(|k| k == "weather.air_quality"), "{listed}");
+    let values = call(&mut server, "edit_config", json!({ "action": "read" }));
+    assert!(values["structuredContent"]["values"]["weather.air_quality"].is_null(), "{values}");
+    let wrong = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": "weather.air_quality", "body": "\"no\"" }));
+    assert_eq!(wrong["isError"], true, "{wrong}");
+    assert!(text(&wrong).contains("“weather.air_quality” takes"), "{}", text(&wrong));
+    super::write::set_and_say(&path, "weather.air_quality", "false", format!("An AI agent turned the air quality off ({}).", std::process::id())).unwrap();
+    let mut server = Server::new(&path, "en");
+    let values = call(&mut server, "edit_config", json!({ "action": "read" }));
+    assert_eq!(values["structuredContent"]["values"]["weather.air_quality"], false, "{values}");
+    // Off: the air neither read nor said, the weather as before.
+    let off = call(&mut server, "weather", json!({}));
+    let data = &off["structuredContent"];
+    assert_eq!((data["air_quality"].as_bool(), data["air"].is_null(), data["view"]["air"].is_null(), data["view"]["now"]["air"].as_str()), (Some(false), true, true, Some("")), "{off}");
+    assert!(text(&off).contains("The air quality is off"), "{}", text(&off));
+    assert_eq!(data["forecast"]["hours"].as_array().unwrap().len(), 30);
+    let _ = std::fs::remove_file(weather::cache_in(&state));
+    let _ = std::fs::remove_file(air::cache_in(&state));
+    let _ = std::fs::remove_file(path);
 }
 
 /// The rules' input schemas can be satisfied (mcp-ux, 2a): every object that
@@ -2357,6 +2442,7 @@ fn health_never_reaches_an_agent() {
         ("draft_invoice", json!({ "client": "North Studio", "lines": [{ "description": "Workshop", "price": 100 }] }), Answers),
         ("reminders", json!({ "days": 30 }), Answers),
         ("now", json!({}), Answers),
+        ("weather", json!({}), Answers),
         ("spam_status", json!({}), Answers),
         ("spam_review", json!({}), Answers),
         ("spam_eval", json!({}), Answers),
