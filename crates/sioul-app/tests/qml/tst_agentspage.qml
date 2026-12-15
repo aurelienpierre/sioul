@@ -220,6 +220,24 @@ Item {
             return walk(column, i => i.visible && i.width > 0 && i.height > 0 && (i.text !== undefined || i.checked !== undefined), []).filter(i => i.mapToItem(holder, i.width, 0).x > holder.width + 0.5).map(i => (i.text || i.objectName) + " ends at " + Math.round(i.mapToItem(holder, i.width, 0).x))
         }
 
+        // Waits until the page's rows stand in their order and the buttons named stop moving
+        // (two reads 100 ms apart alike), for a click to land on them.
+        function settled(page, holder, names) {
+            const order = ["mcp.reach", "mcp.outside_projects", "project", "person", "mcp.show_codes"]
+            const at = key => one(page, "setting:" + key).mapToItem(holder, 0, 0).y
+            const where = () => names.map(n => { const p = radio(page, n).mapToItem(holder, 0, 0); return p.x + "," + p.y }).join(" ")
+            let before = ""
+            for (let t = 0; t < 50; ++t) {
+                const inOrder = order.every((key, i) => i === 0 || at(order[i - 1]) < at(key))
+                const now = where()
+                if (inOrder && now === before)
+                    return
+                before = now
+                wait(100)
+            }
+            verify(false, "the rows never settled: " + where())
+        }
+
         function init() {
             mock.saved = []
             wide.reload()
@@ -285,6 +303,10 @@ Item {
                 // Its rows read again in English, after the tests in French.
                 page.reload()
                 tryVerify(() => walk(page, i => i.visible && i.checked !== undefined && i.Accessible.name === "Mail and drafts, Read", []).length === 1, 3000, "the grid of types, in English")
+                // The rows are laid out in the frames after the reload: a click on a button not yet
+                // where it stays lands elsewhere and saves nothing (CI run 49359678508: the three
+                // radios' clicks were lost, the switch's, clicked last, was saved).
+                settled(page, page === wide ? computer : phone, ["Mail and drafts, Read", "The flat, its lease and the long repairs of its roof, Open", "Léa, Open, their health too"])
                 mouseClick(radio(page, "Mail and drafts, Read"))
                 mouseClick(radio(page, "The flat, its lease and the long repairs of its roof, Open"))
                 mouseClick(radio(page, "Léa, Open, their health too"))

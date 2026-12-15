@@ -87,16 +87,59 @@ pub fn message_as(words: &Words, subject: &str, body: &str, mask: Mask) -> (Stri
     if found.kinds.is_empty() {
         return (text_as(subject, mask), text_as(body, mask));
     }
+    // An IBAN, a card or a social security number is a number, never a code (its groups of four
+    // digits look like codes beside "security code"): left to the numbers' own switch.
     let hide = |text: &str| {
-        // Links first: a code inside one goes with it.
-        let text = if mask.numbers { hide_links(text) } else { text.to_string() };
-        found.codes.iter().fold(text, |text, code| hide_code(&text, code))
+        outside_numbers(text, |part| {
+            // Links first: a code inside one goes with it.
+            let part = if mask.numbers { hide_links(part) } else { part.to_string() };
+            found.codes.iter().fold(part, |part, code| hide_code(&part, code))
+        })
     };
     if found.kinds.contains(&CodeKind::Password) {
         let own = secrets(words, subject, "").kinds.contains(&CodeKind::Password);
         return (if own { PASSWORD.to_string() } else { text_as(&hide(subject), mask) }, PASSWORD.to_string());
     }
     (text_as(&hide(subject), mask), text_as(&hide(body), mask))
+}
+
+/// The stretches of a text that are numbers with a check of their own (an
+/// IBAN by its mod 97, a social security number by its key, a card number by
+/// Luhn's), as `text` finds them, each from its first character to past its
+/// last: never codes, whatever a phrase near them says. A link is passed
+/// over whole: what it holds goes with it.
+fn number_spans(chars: &[char]) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if let Some(end) = link_end(chars, i) {
+            i = end;
+            continue;
+        }
+        let starts_word = i == 0 || !chars[i - 1].is_alphanumeric();
+        if starts_word && let Some((end, _)) = iban_at(chars, i).or_else(|| nir_at(chars, i)).or_else(|| card_at(chars, i)) {
+            spans.push((i, end));
+            i = end;
+            continue;
+        }
+        i += 1;
+    }
+    spans
+}
+
+/// `hide` applied to the stretches of a text between its numbers
+/// (`number_spans`), the numbers kept as written for `text_as`.
+fn outside_numbers(text: &str, hide: impl Fn(&str) -> String) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for (start, end) in number_spans(&chars) {
+        out.push_str(&hide(&chars[from..start].iter().collect::<String>()));
+        out.extend(&chars[start..end]);
+        from = end;
+    }
+    out.push_str(&hide(&chars[from..].iter().collect::<String>()));
+    out
 }
 
 /// What a message carries: the kinds of secret, and the codes themselves.
@@ -121,7 +164,11 @@ const OVERLAP: usize = 200;
 /// every digit blanked, so that a password or a link further on is not
 /// hidden behind a code. A piece cut inside a line never starts one (`piece_of`).
 fn secrets(words: &Words, subject: &str, body: &str) -> Secrets {
-    let chars: Vec<char> = format!("{subject}\n{body}").chars().collect();
+    let mut chars: Vec<char> = format!("{subject}\n{body}").chars().collect();
+    // The numbers with a check of their own are no codes: their digits are not looked at.
+    for (start, end) in number_spans(&chars) {
+        chars[start..end].iter_mut().filter(|c| c.is_ascii_digit()).for_each(|c| *c = '_');
+    }
     let mut found = Secrets::default();
     let joined = squeezed(&chars);
     for text in [&chars, &joined] {
@@ -559,6 +606,18 @@ mod tests {
     /// (`agents::Protection::Codes`, `agents::Protection::Numbers`): masked
     /// by default, a code, a link that signs in and an IBAN are each given
     /// once their own switch is on, and only then.
+    #[test]
+    fn an_iban_beside_a_code_is_a_number_never_codes() {
+        // CI run 49359678508: with the numbers open and the codes masked, an IBAN's groups of four
+        // digits came out as codes ("FR76 [code hidden] [code hidden] …"), beside "security code".
+        let words = Words::of(&crate::config::Config::default());
+        let body = "Your security code is: 482 913.\nRefunds go to FR76 3000 6000 0112 3456 7890 189.";
+        let all = message(&words, "Your security code", body).1;
+        assert!(all.contains("[IBAN …0189]") && all.contains(CODE) && !all.contains("482 913"), "the IBAN said by its last four, the code hidden: {all}");
+        let numbers = message_as(&words, "Your security code", body, Mask { codes: true, numbers: false }).1;
+        assert!(numbers.contains("FR76 3000 6000 0112 3456 7890 189") && !numbers.contains("482 913"), "the IBAN as written, the code hidden: {numbers}");
+    }
+
     #[test]
     fn each_protection_opens_its_own_part_alone() {
         let words = Words::of(&crate::config::Config::default());
