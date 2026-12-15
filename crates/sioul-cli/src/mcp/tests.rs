@@ -5517,6 +5517,10 @@ fn an_agent_reads_and_changes_the_brands() {
     let brands = all["structuredContent"]["brands"].as_array().unwrap().clone();
     assert!(brands.iter().any(|b| b["name"] == "Amazon" && b["from"] == "packs" && b["moves"] == true));
     assert!(brands.iter().any(|b| b["moves"] == false), "a brand the data is not sure of only marks");
+    // An alias of the data's (15 December 2026): from the brand data, guarded as an everyday name, marking only, the brand's facts naming it.
+    let alias = brands.iter().find(|b| b["name"] == "Apple Inc.").unwrap_or_else(|| panic!("{} brands", brands.len()));
+    assert_eq!((alias["from"].as_str(), alias["everyday"].as_bool(), alias["moves"].as_bool()), (Some("brand data"), Some(true), Some(false)), "{alias}");
+    assert!(alias["brand_data"]["alias_names"].as_array().is_some_and(|names| names.iter().any(|n| n == "Apple Inc.")), "{alias}");
     let before = std::fs::read(&home.config).unwrap();
     for (arguments, said) in [
         (json!({ "action": "set", "name": "Studio Exemple", "domains": ["studio.example"] }), "no sealed store"),

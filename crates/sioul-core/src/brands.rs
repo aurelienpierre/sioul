@@ -10,12 +10,14 @@
 //! those that are everyday words too (`everyday_names`: borrowed only alone
 //! or beside the words of a service), the domains it sends mail from, the
 //! countries it is of, and how sure the sources are (`confidence`). Sioul
-//! reads the brands of the person's countries and the worldwide ones
-//! (`in_use`); `words::Words` merges them after the packs, whose own entry of
-//! a name stands, and before the person's changes. Only a brand of high
-//! confidence moves mail into the folder for forged mail: the names of the
-//! others go to `brands.marks_only`, whose claims are marked and stay where
-//! they are (`forged::plan`).
+//! reads every brand of the file, and its other names that hold one of its
+//! own (`alias_names`); `words::Words` merges them after the packs, whose
+//! own entry of a name stands, and before the person's changes, with the
+//! file's mailbox providers (`shared`). Only a brand of high confidence of
+//! the person's countries or a worldwide one (`in_use`) moves mail into the
+//! folder for forged mail: the names of the others, another country's
+//! brands and the aliases go to `brands.marks_only`, whose claims are marked
+//! and stay where they are (`forged::plan`).
 //!
 //! Nothing is fetched while Sioul runs: the file is built into the program.
 
@@ -270,6 +272,33 @@ mod tests {
         assert!(used.iter().all(|b| b.worldwide || b.countries.iter().any(|c| c == "FR")));
         let none: Vec<String> = Vec::new();
         assert!(data.in_use(&none).all(|b| b.worldwide));
+    }
+
+    /// A brand's other names that hold one of its own and say more are its
+    /// aliases ("Apple Inc."), found by `claiming`; never one that holds
+    /// another brand's name ("La Poste", an alias of a Swiss brand, "BRED
+    /// Banque Populaire"), nor a phrase that holds none of its own, nor its
+    /// own name again (15 December 2026).
+    #[test]
+    fn a_brand_s_aliases_hold_its_own_name_and_no_other() {
+        let data = shipped();
+        let apple = data.claiming("Apple").unwrap();
+        assert!(apple.alias_names.iter().any(|n| n == "Apple Inc."), "{:?}", apple.alias_names);
+        assert_eq!(data.claiming("apple inc.").map(|b| b.id.as_str()), Some(apple.id.as_str()));
+        assert!(data.claiming("La Poste").unwrap().countries.iter().any(|c| c == "FR"), "France's, not the Swiss alias's");
+        for brand in &data.brands {
+            for alias in &brand.alias_names {
+                let alias = crate::words::folded(alias);
+                assert!(alias != "la poste" && !alias.contains("bred banque populaire"), "{}: {alias}", brand.id);
+            }
+        }
+        let one = Data::parse(r#"{"format": 1, "brands": [
+            {"id": "exemple", "claim_names": ["Exemple"], "names": {"en": ["Exemple", "Exemple SA", "Groupe Exemple Autre", "Point Relais"], "fr": ["EXEMPLE SA", "Exempleur Groupe"]}, "domains": [{"domain": "exemple.example", "sends": true}], "confidence": "high"},
+            {"id": "autre", "claim_names": ["Autre"], "domains": [{"domain": "autre.example", "sends": true}], "confidence": "high"}]}"#).unwrap();
+        assert_eq!(one.brands[0].alias_names, ["Exemple SA"]);
+        assert!(one.brands[1].alias_names.is_empty());
+        assert_eq!(one.claiming("exemple sa").map(|b| b.id.as_str()), Some("exemple"));
+        assert!(!serde_json::to_string(&one.brands[1]).unwrap().contains("alias_names"), "never written when there is none");
     }
 
     /// A later format is left aside whole; a text that does not read is an error.

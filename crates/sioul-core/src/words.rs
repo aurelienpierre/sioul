@@ -1019,9 +1019,9 @@ fn push_new(domains: &mut Vec<String>, domain: &str) {
 /// a first name `brands.first_names`, and a brand below high confidence
 /// `brands.marks_only` (it marks, never moves).
 ///
-/// A brand of another country is read too (her word of 15 December 2026:
-/// "use all available data to cover as many cases as possible"), with its
-/// own domains alone, and only marks: a name already listed is left as it
+/// A brand of another country is read too (15 December 2026: every source
+/// the data holds is used, to catch as many forged messages as possible),
+/// with its own domains alone, and only marks: a name already listed is left as it
 /// is, never given another country's domains. A brand's aliases
 /// (`brands::Brand::alias_names`, "Apple Inc.") come after its names, with
 /// the same domains, guarded as everyday names, and only mark; one already
@@ -1819,7 +1819,7 @@ mod tests {
     /// entry; the others come with their brand's domains, after the packs';
     /// a brand below high confidence only marks; your words take any of them
     /// away, add domains, or say which only mark; another country's brands
-    /// are not read, the worldwide ones are.
+    /// and a brand's aliases are read too, and only mark (15 December 2026).
     #[test]
     fn the_brand_data_between_the_packs_and_your_changes() {
         let france = Words::builtin();
