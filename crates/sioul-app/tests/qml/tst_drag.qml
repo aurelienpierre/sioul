@@ -642,10 +642,10 @@ Item {
             compare(kinds(), "event meal night night step")
         }
 
-        // A time for you (docs/areas.md, "Time for you"): a soft band at its place, titled
-        // Time for you with the person's words under it, its hours never written on it; no
-        // box, no grip, nothing dragged; shown and hidden with meals and the night; on a
-        // computer and on a phone.
+        // A time for you (docs/areas.md, "Time for you"): a band at its place with no words
+        // drawn (the person's word of 15 December 2026), its title and the person's words said
+        // to screen readers, its hours never written on it; no box, no grip, nothing dragged;
+        // shown and hidden with meals and the night; on a computer and on a phone.
         function test_agenda_a_time_for_you_is_a_soft_band_data() {
             return [{ tag: "computer", width: 900 }, { tag: "phone", width: 412 }]
         }
@@ -664,7 +664,8 @@ Item {
             verify(card !== null, "drawn")
             verify(card.isQuiet, "a soft band, as the plan's time for you")
             const words = root.all(card, c => c.visible && c.text !== undefined && String(c.text).indexOf("Music") >= 0)
-            verify(words.length > 0, "the person's words on it")
+            compare(words.length, 0, "the person's words are not drawn on it")
+            verify(card.Accessible.name.indexOf("capacity-gain-slot, Music") === 0, "said to screen readers: " + card.Accessible.name)
             const hours = root.all(card, c => c.visible && c.text !== undefined && /18:00|19:30/.test(String(c.text)))
             compare(hours.length, 0, "its hours are not written on it")
             // Nothing to drag: pressed and moved, it asks nothing.
@@ -682,6 +683,65 @@ Item {
             verify(kinds().indexOf("for-you") >= 0, "not a step")
             planning.hide = { needs: true }
             verify(kinds().indexOf("for-you") < 0, "hidden with meals and the night")
+        }
+
+        // The quiet bands (time for you, the time kept free in case steps take longer, the
+        // plan's time for you) draw no words in the Day nor in the Week: they sat behind the
+        // cards laid over them (the person's word of 15 December 2026). Each keeps its place,
+        // its name for screen readers, and its words on hover.
+        function test_agenda_quiet_bands_draw_no_words_data() {
+            return [{ tag: "day", one: true }, { tag: "week", one: false }]
+        }
+
+        function test_agenda_quiet_bands_draw_no_words(data) {
+            const days = week()
+            const band = (kind, from, to, title, line, owner) => placed({ id: kind + ":" + days[1].date + "/" + from, kind: kind, time: span(days[1], from, to), certainty: "usual", source: { type: "frame" }, can: { edit: "none", drag: "none" }, privacy: "frame", title: title, line: line, owner: owner, tone: "quiet" }, days[1], from, to)
+            days[1].timed.push(band("for-you", 420, 500, "capacity-gain-slot", "Music", "for-you:m"))
+            days[1].timed.push(band("slack", 600, 660, "capacity-slack", "", ""))
+            days[1].timed.push(band("gain", 660, 720, "capacity-gain-slot", "", ""))
+            const planning = makeWeek(data.one ? { days: [days[1]], today: days[1].date } : { days: days, today: days[1].date })
+            compare(planning.single, data.one)
+            const repeater = root.find(planning, "planningThings")
+            const cardOf = kind => {
+                for (let i = 0; i < repeater.count; i++) {
+                    if (repeater.itemAt(i).kind === kind)
+                        return repeater.itemAt(i)
+                }
+                return null
+            }
+            const said = { "for-you": "capacity-gain-slot, Music", slack: "capacity-slack", gain: "capacity-gain-slot" }
+            const tipped = { "for-you": "capacity-gain-slot · Music", slack: "capacity-slack", gain: "capacity-gain-slot" }
+            for (const kind of ["for-you", "slack", "gain"]) {
+                const card = cardOf(kind)
+                verify(card !== null, kind + ": drawn")
+                verify(card.isQuiet, kind + ": a quiet band")
+                verify(card.height > 0 && card.width > 0, kind + ": at its place")
+                const drawn = root.all(card, c => c.visible && c.text !== undefined && String(c.text) !== "")
+                compare(drawn.length, 0, kind + ": no words drawn: " + drawn.map(c => c.text))
+                verify(card.Accessible.name.indexOf(said[kind] + ", ") === 0, kind + ": its name for screen readers: " + card.Accessible.name)
+                const tip = root.find(card, "quietBandTip")
+                verify(tip !== null, kind + ": its words on hover")
+                compare(tip.ToolTip.text, tipped[kind])
+            }
+            // The other cards keep their words.
+            verify(root.all(cardOf("step"), c => c.visible && c.text === "letter").length === 1, "a step still says its title")
+            verify(root.find(cardOf("step"), "quietBandTip") === null, "a card that says its words has no tip")
+            // The pointer resting on a band: its words in a tip; moved off it, gone.
+            for (const kind of ["slack", "for-you"]) {
+                const card = cardOf(kind)
+                const tip = root.find(card, "quietBandTip")
+                verify(!tip.ToolTip.visible, kind + ": no tip before the pointer comes")
+                mouseMove(card, card.width / 2, card.height / 2)
+                tryVerify(() => tip.ToolTip.visible, 3000, kind + ": hovered, its words show")
+                compare(planning.tipKey, card.key)
+                mouseMove(planning, 1, 1)
+                tryVerify(() => !tip.ToolTip.visible, 3000, kind + ": the pointer gone, the tip goes")
+            }
+            const stepCard = cardOf("step")
+            mouseMove(stepCard, stepCard.width / 2, stepCard.height / 2)
+            wait(20)
+            compare(planning.tipKey, "", "a card that says its words gets no tip")
+            mouseMove(planning, 1, 1)
         }
 
         // On a phone the Week is a day planner (the person's word of 26 November, built 6 December
