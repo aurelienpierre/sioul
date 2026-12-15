@@ -13,6 +13,7 @@
 
 use crate::SyncError;
 use sioul_core::hourslookup::{self, Asked, Found};
+use sioul_core::publicservices::{self, Book, Question};
 use std::path::Path;
 
 /// The administration's directory's offices for `asked`; none asked when
@@ -62,6 +63,94 @@ pub(crate) fn map_at(endpoint: &str, question: &Asked, language: &str, state: &P
         return Err(refused);
     }
     hourslookup::map_answer(&text).map_err(SyncError::Server)
+}
+
+// ---------------------------------------------------------------- public services, by themselves
+
+/// At most this many questions are asked at each step (each one or two
+/// requests): an import of many cards never makes a burst, the rest waits
+/// for the next step.
+pub const MOST_PER_STEP: usize = 5;
+
+/// What a step of public services' hours did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Stepped {
+    /// Questions answered (the rules' next pass writes what they say).
+    pub answered: usize,
+    /// Questions that failed, asked again the next day at the earliest.
+    pub failed: usize,
+    /// The first lookup this device ever made: said once, with where to turn it off.
+    pub first: bool,
+}
+
+/// The questions the rules left in this device's book (`publicservices::Book`
+/// at `path`), asked of the State's directory on `today`, `MOST_PER_STEP` at
+/// most, each a type of service and a commune's code (or the references of
+/// records it gave): never your words, a title or a name; never
+/// OpenStreetMap. The caller runs it off the window's thread, on a network
+/// the device allows; the book is read and written under its lock, never
+/// while a request is out. A failure is quiet: the question waits for the
+/// next day.
+pub fn ask_due(path: &Path, today: jiff::civil::Date) -> Stepped {
+    ask_due_at(hourslookup::DIRECTORY_ENDPOINT, publicservices::SERVING_ENDPOINT, path, today)
+}
+
+pub(crate) fn ask_due_at(records: &str, serving: &str, path: &Path, today: jiff::civil::Date) -> Stepped {
+    let due: Vec<Question> = sioul_core::filelock::with_lock_or_unlocked(path, || Book::load(path).due(today)).into_iter().take(MOST_PER_STEP).collect();
+    if due.is_empty() {
+        return Stepped::default();
+    }
+    let asked: Vec<(Question, Result<Vec<Found>, SyncError>)> = due.into_iter().map(|q| {
+        let answer = question_at(records, serving, &q);
+        (q, answer)
+    }).collect();
+    // The book is a cache of the directory's answers, nothing of yours: written all the same when its lock is refused.
+    sioul_core::filelock::with_lock_or_unlocked(path, || {
+        let mut book = Book::load(path);
+        let mut stepped = Stepped { first: !book.told, ..Stepped::default() };
+        book.told = true;
+        for (question, answer) in asked {
+            match answer {
+                Ok(found) => {
+                    book.answered(&question, found, today);
+                    stepped.answered += 1;
+                }
+                Err(e) => {
+                    eprintln!("sioul: public services' hours: {}: {e}", question.sent());
+                    book.failed_today(&question, today);
+                    stepped.failed += 1;
+                }
+            }
+        }
+        if let Err(e) = book.save(path) {
+            eprintln!("sioul: public services' hours: {e}");
+        }
+        stepped
+    })
+}
+
+/// One question: who serves the commune, then their records; or records by their references.
+pub(crate) fn question_at(records: &str, serving: &str, question: &Question) -> Result<Vec<Found>, SyncError> {
+    let references = match question {
+        Question::Serving { .. } => {
+            let query = question.serving_query().ok_or_else(|| SyncError::Server("not a question to ask".into()))?;
+            let (status, text) = asked(serving, &query, None)?;
+            if status != 200 {
+                return Err(SyncError::Server(format!("service-public.gouv.fr: {status}")));
+            }
+            publicservices::serving_answer(&text).map_err(SyncError::Server)?
+        }
+        Question::Records { references } => references.clone(),
+    };
+    if references.is_empty() {
+        return Ok(Vec::new());
+    }
+    let query = publicservices::records_query(&references).ok_or_else(|| SyncError::Server("no reference to ask".into()))?;
+    let (status, text) = asked(records, &query, None)?;
+    if status != 200 {
+        return Err(SyncError::Server(format!("service-public.gouv.fr: {status}")));
+    }
+    hourslookup::directory_answer(&text).map_err(SyncError::Server)
 }
 
 #[cfg(test)]
@@ -165,5 +254,82 @@ mod tests {
         });
         assert!(directory_at(&url, &town_hall()).is_err(), "never read whole");
         let _ = served.join();
+    }
+
+    /// A stand-in server that answers each of `bodies` in turn, and gives back the requests it read.
+    fn stand_in_many(bodies: Vec<(&'static str, String)>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/records", listener.local_addr().unwrap());
+        let served = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            for (status, body) in bodies {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                let mut request = vec![0u8; 8192];
+                let n = stream.read(&mut request).unwrap();
+                write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+                requests.push(String::from_utf8_lossy(&request[..n]).to_string());
+            }
+            requests
+        });
+        (url, served)
+    }
+
+    /// Who serves the commune, then the record: two requests, each with a
+    /// type and a commune's code or a reference, nothing else of the person's;
+    /// answered, the question leaves the book's list; the first lookup said once.
+    #[test]
+    fn a_question_sends_a_type_and_a_commune_code_alone() {
+        let state = state("public");
+        std::fs::create_dir_all(&state).unwrap();
+        let path = state.join("public.json");
+        let today: jiff::civil::Date = "2026-12-15".parse().unwrap();
+        let question = Question::serving("mairie", "99999").unwrap();
+        let mut book = Book::default();
+        assert_eq!(book.look(&question, today, 7), publicservices::Lookup::Waiting);
+        book.save(&path).unwrap();
+        let serving = r#"{"total_count": 1, "results": [{"id_service_local": "[\"ex-record-1\"]"}]}"#.to_string();
+        let records = include_str!("../../sioul-core/tests/fixtures/hours-directory.json").to_string();
+        let (serving_url, serving_served) = stand_in_many(vec![("200 OK", serving)]);
+        let (records_url, records_served) = stand_in_many(vec![("200 OK", records)]);
+        let stepped = ask_due_at(&records_url, &serving_url, &path, today);
+        assert_eq!(stepped, Stepped { answered: 1, failed: 0, first: true });
+        let first = serving_served.join().unwrap().remove(0);
+        let second = records_served.join().unwrap().remove(0);
+        let line = |r: &str| r.lines().next().unwrap_or_default().to_string();
+        assert!(line(&first).contains("99999") && line(&first).contains("mairie"), "{first}");
+        assert!(line(&second).contains("ex-record-1"), "{second}");
+        for request in [&first, &second] {
+            let lower = request.to_lowercase();
+            assert!(lower.contains("user-agent: sioul/") && !lower.contains("cookie") && !lower.contains("authorization"), "{request}");
+            assert!(!lower.contains("affectation_personne"), "never the officials' names");
+        }
+        let book = Book::load(&path);
+        assert!(book.wanted.is_empty() && book.told);
+        assert!(matches!(book.answers.get(&question.key()), Some(a) if a.found.len() == 2));
+        // Nothing left to ask: no request at all (no server listens).
+        assert_eq!(ask_due_at("http://127.0.0.1:9/never", "http://127.0.0.1:9/never", &path, today), Stepped::default());
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    /// A refusal (429) is quiet: the question waits for the next day, and is
+    /// not asked again today.
+    #[test]
+    fn a_refusal_waits_for_the_next_day() {
+        let state = state("public-refused");
+        std::fs::create_dir_all(&state).unwrap();
+        let path = state.join("public.json");
+        let today: jiff::civil::Date = "2026-12-15".parse().unwrap();
+        let question = Question::records(&["ex-record-1".to_string()]).unwrap();
+        let mut book = Book { told: true, ..Book::default() };
+        let _ = book.look(&question, today, 0);
+        book.save(&path).unwrap();
+        let (url, served) = stand_in_many(vec![("429 Too Many Requests", "slow down".to_string())]);
+        let stepped = ask_due_at(&url, "http://127.0.0.1:9/never", &path, today);
+        served.join().unwrap();
+        assert_eq!(stepped, Stepped { answered: 0, failed: 1, first: false });
+        assert_eq!(ask_due_at("http://127.0.0.1:9/never", "http://127.0.0.1:9/never", &path, today), Stepped::default(), "not again today");
+        assert_eq!(Book::load(&path).due("2026-12-16".parse().unwrap()), vec![question], "tomorrow");
+        let _ = std::fs::remove_dir_all(&state);
     }
 }

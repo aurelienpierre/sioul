@@ -171,6 +171,8 @@ pub(crate) fn settle_in_background() {
         out.notices.extend(more.notices);
         out.problems.extend(more.problems);
     }
+    // Public services' hours the presets wait for: asked at this step, written at the next one.
+    let _ = crate::publichours::step(&config);
     for problem in &out.problems {
         eprintln!("sioul: rules: {problem}");
     }
@@ -225,6 +227,11 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
         let out = engine.on_items_here(tr());
         if !out.is_empty() {
             said(&qt, &shared, &out, &device);
+        }
+        // Public services' hours: what the rules' presets wait for, asked now (this thread is not the window's).
+        let stepped = crate::publichours::step(&config);
+        if let Some(line) = crate::publichours::first_line(&stepped) {
+            crate::backend::tell(&qt, &shared, line);
         }
         if let Ok(mut busy) = ITEMS.lock() {
             *busy = false;
@@ -333,7 +340,7 @@ fn said(qt: &QtThread, shared: &Arc<Shared>, rules: &Outcome, device: &str) {
         lines.push(crate::backend::say("rules-paper-taken-out", &[("title", title.clone())]));
     }
     if let Ok(mut told) = SAID.lock() {
-        for refused in &rules.refused {
+        for refused in rules.refused.iter().filter(|r| !sioul_core::wiring::dispatch::quiet(r.why)) {
             if told.insert((refused.rule.clone(), refused.why.to_string())) {
                 lines.push(tr().text(refused.why, None));
             }
