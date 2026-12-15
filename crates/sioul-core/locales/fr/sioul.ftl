@@ -14533,3 +14533,33 @@ for-you-opens-clear = N’ouvrir rien
 agent-for-you-busy = Un agent d’IA a dit que vos moments pour vous comptent comme occupés dans une disponibilité partagée.
 agent-for-you-not-busy = Un agent d’IA a dit que vos moments pour vous ne comptent plus comme occupés dans une disponibilité partagée.
 task-step-by-step = La faire pas à pas
+
+## Ce à quoi sert maintenant, en quelques mots dans la barre (la refonte de « maintenant », docs/pauses.md).
+now-short-work = Travail jusqu’à { $until }
+now-short-work-open = Travail
+now-short-admin = Démarches jusqu’à { $until }
+now-short-admin-open = Démarches
+now-short-leisure = Loisirs jusqu’à { $until }
+now-short-leisure-open = Loisirs
+now-short-time-off = { $label ->
+    [none] Congés
+   *[other] { $label }
+} jusqu’à { $until }
+now-short-time-off-open = { $label ->
+    [none] Congés
+   *[other] { $label }
+}
+now-short-meal = Repas jusqu’à { $until }
+now-short-meal-open = Repas
+now-short-nap = Sieste jusqu’à { $until }
+now-short-nap-open = Sieste
+now-short-night = Nuit jusqu’à { $until }
+now-short-night-open = Nuit
+now-short-for-you = Du temps pour vous jusqu’à { $until }
+now-short-for-you-open = Du temps pour vous
+now-short-free = Temps libre
+now-short-hold = Tout est en attente
+now-short-any = Maintenant
+now-then = { $line }, puis { $need }
+now-need-nap = la sieste
+now-need-night = la nuit

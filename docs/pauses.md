@@ -35,9 +35,27 @@ Each rule is marked:
 - **The setup** is in the configuration, `[free_time]` and `[pause]`, with the settings part.
 - A device whose time part is off pauses alone.
 
-## Which comes first
+## What you say, and what comes first
 
-The pause, then sleep, then Free time, then meals, then the hours' own overrides ("Work done for today", "A little longer", "Work until tonight", an older Sioul's "Work now"), then the hours (`quiet::mode`).
+What now is for can be changed by what you say in the card « Maintenant » (`qml/NowCard.qml`): « Je mange », « Je travaille » for a length, « Temps libre », « Travail fini pour aujourd'hui », and « C'est trop » at the bar's end. One rule decides what comes first, and the card's "?" says it in these words:
+
+> What you say comes before the plan. What you say last replaces what you said before, except a meal, which fits inside it: what you were doing comes back after it. The night and "Too much" come before everything.
+
+How the code keeps it (`crates/sioul-core/src/statements.rs`, which the window and agents' `say_now` both call): each statement clears what it replaces as it is written, so that `quiet::mode`'s fixed order only settles two statements said at once on two devices. Nothing stored changed shape: the same keys of `quiet.toml`.
+
+| Row | The rule | In the code | Its test (`statements_tests.rs`) |
+|---|---|---|---|
+| 1 | « C'est trop » comes before everything; nothing else can be said during it | `quiet::mode`: the pause first; `statements::say_*` refuse it | `row_too_much_comes_before_everything` |
+| 2 | The night (and a nap) comes before what you said | `quiet::mode`: sleep second; Free time ends at the night's start | `row_the_night_comes_before_what_you_said` |
+| 3 | A meal you start fits inside what you said, which comes back after it | `quiet::mode`: a meal started by hand (`Blocks::eating`) before « Je travaille » and Free time | `row_a_meal_you_start_fits_inside` |
+| 4 | What you say comes before the plan: « Je travaille » until the end of this time over a usual meal and a time for you; Free time over the hours, a usual meal and a time for you | `quiet::mode`: `work_now` and Free time before usual meals and times for you | `row_what_you_say_comes_before_the_plan` |
+| 5 | A length (an hour, two, until tonight) stops at a usual meal and a time for you, which show, and comes back after them; while one holds, only the end of this time is offered | `work_until`, read in `by_hours`, below meals and times for you; `statements::offers` | `row_a_length_stops_at_a_usual_meal_and_a_time_for_you` |
+| 6 | What you say last replaces what you said before: « Je travaille » ends Free time and reopens a day closed; Free time ends « Je travaille » of any length; « Travail fini » ends « Je travaille » | `statements::say_work`, `pause::start_free`, `pause::close_day` | `row_what_you_say_last_replaces_what_you_said_before` |
+| 7 | Free time said over a day closed comes back to the day closed | `pause::start_free` leaves `rest_until` | `row_free_time_over_a_day_closed_comes_back_to_it` |
+| 8 | While you eat a meal you started, « Je travaille » is not offered, and « Temps libre » says « après le repas » | `statements::offers`, `say_work` (`NotNow::Eating`) | `row_work_is_not_offered_while_you_eat_a_meal_you_started` |
+| 9 | Two statements said at once on two devices: « Je travaille » until the end of this time, then Free time, then a length | `quiet::mode`'s order | `row_two_said_at_once_on_two_devices` |
+
+Before 15 December 2026 this section and [attention.md](attention.md) §1.4 listed Free time before meals and left "Work now" out, while the code put a meal started by hand, then "Work now", before Free time: pressed during a meal started by hand, "Work now" changed nothing, and "Work an hour more" pressed during Free time changed nothing until Free time ended. Rows 6 and 8 are those regressions.
 
 | Now | Time | What still comes |
 |---|---|---|

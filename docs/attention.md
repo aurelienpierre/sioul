@@ -59,11 +59,15 @@ Thirty-nine rows in all (`Row::ALL`, `ROWS`), with ids such as `mail.people`, `m
 ### 1.4 When: seven times, two layers
 One **time** holds at any moment (`quiet::mode`, read by `Now::of`), the first that applies:
 
-1. **Pause** (« En pause »): pressed, until you come back.
+1. **Too much** (« C'est trop », the pause): pressed, until you come back.
 2. **Sleep**: from winding down to waking, and each nap.
-3. **Free time** (« Temps libre »): pressed, until you come back, the night or midnight.
-4. **Meals**: from getting one ready to its end.
-5. **The hours**: **Work**, **Admin** and **Leisure** as your week says; work and admin together when both are open, or when no hours are set at all.
+3. **A meal you started** (« Je mange »): it fits inside what you said, which comes back after it.
+4. **What you said** in the card « Maintenant »: **Work** (« Je travaille » until the end of this time, over a usual meal and a time for you) or **Free time** (« Temps libre »: until you come back, the night or midnight). What you say last replaces what you said before.
+5. **Meals**: from getting one ready to its end.
+6. **Time for you**, as the hours' own time ([areas.md](areas.md#time-for-you)).
+7. **The hours**: **Work**, **Admin** and **Leisure** as your week says, with what you said of them (« Je travaille » for a length, « Travail fini pour aujourd'hui »); work and admin together when both are open, or when no hours are set at all.
+
+The rule and its table, one test per row: [pauses.md](pauses.md#what-you-say-and-what-comes-first).
 
 Two **layers** hold on top of the time, never instead of it:
 

@@ -14074,3 +14074,33 @@ for-you-opens-clear = Open nothing
 agent-for-you-busy = An AI agent said your times for you count as busy in a shared availability.
 agent-for-you-not-busy = An AI agent said your times for you no longer count as busy in a shared availability.
 task-step-by-step = Go through it step by step
+
+## What now is for, in the bar's few words (the redesign of « now », docs/pauses.md).
+now-short-work = Work until { $until }
+now-short-work-open = Work
+now-short-admin = Admin until { $until }
+now-short-admin-open = Admin
+now-short-leisure = Leisure until { $until }
+now-short-leisure-open = Leisure
+now-short-time-off = { $label ->
+    [none] Time off
+   *[other] { $label }
+} until { $until }
+now-short-time-off-open = { $label ->
+    [none] Time off
+   *[other] { $label }
+}
+now-short-meal = Meal until { $until }
+now-short-meal-open = Meal
+now-short-nap = Nap until { $until }
+now-short-nap-open = Nap
+now-short-night = Night until { $until }
+now-short-night-open = Night
+now-short-for-you = Time for you until { $until }
+now-short-for-you-open = Time for you
+now-short-free = Free time
+now-short-hold = Everything is on hold
+now-short-any = Now
+now-then = { $line }, then { $need }
+now-need-nap = your nap
+now-need-night = the night
