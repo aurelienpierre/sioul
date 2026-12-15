@@ -218,6 +218,8 @@ pub mod appnotes;
 pub mod areafilter;
 pub mod areas;
 pub mod availability;
+// Tasks in the background: on your mind while your hands are on another (docs/tasks.md, "In the background").
+pub mod background;
 pub mod attention;
 pub mod behaviours;
 pub mod bank;
