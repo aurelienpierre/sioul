@@ -524,7 +524,7 @@ pub fn closes_bigger(config: &crate::config::Config) -> bool {
 /// Whether this module closes the bigger tasks of the step `done` itself, as
 /// it is done now (B.4): its preset on, and the rules' engine not running it
 /// on this device (`wiring::engine::by_rules`: from the first time this device
-/// ran phase 11, the engine closes a bigger task with its last step, once on
+/// ran phase 13, the engine closes a bigger task with its last step, once on
 /// every device, with Undo; `bigger-task-closes`). Health's errands and their
 /// steps, which no rule reads (`wiring::objects::errands`), stay this module's.
 /// An older Sioul closes them here as before, with the same status written.

@@ -308,7 +308,7 @@ pub fn then_part(rule: &Rule, names: &Names, tr: &Translator) -> String {
         ("task", "make") => said(tr, &id, Some(&args(&[("model", word("model")), ("same", same.into())]))).map(|main| {
             format!("{main}{}{}{}{}", part("project", "rule-do-task-make-project"), part("title", "rule-do-task-make-title"), part("days", "rule-do-task-make-days"), part("list", "rule-do-task-make-list"))
         }),
-        // A task's date after its appointment's day, its journeys with it (phase 11).
+        // A task's date after its appointment's day, its journeys with it (phase 13).
         ("task", "set-date") if param("day").is_some() => said(tr, "rule-do-task-set-date-day", Some(&args(&[("same", same.into())]))),
         ("none", "tell") => {
             let level = param("level").and_then(Param::text).unwrap_or_else(|| "now".into());

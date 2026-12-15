@@ -723,7 +723,7 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
         return Err(s.tr.text("task-read-only", None));
     }
     // A step: the rules' pass sees its bigger task with it still open first (`rules_pass`), so that the
-    // pass after the write reads "its last step is done" (phase 11), as the window's minute would.
+    // pass after the write reads "its last step is done" (phase 13), as the window's minute would.
     let step = task.parent().is_some() && status == Status::Completed;
     if step {
         rules_pass(s);
@@ -739,7 +739,7 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks");
     // only a step done for good: a repeating one's turn comes back open, and closes nothing.
-    // From phase 11 the rules' engine closes it (preset `bigger-task-closes`), here in the pass after the write
+    // From phase 13 the rules' engine closes it (preset `bigger-task-closes`), here in the pass after the write
     // (`rules_pass`) or on any device; this command only where the engine does not (`composed::module_closes`).
     if status == Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid) {
         let closing = sioul_core::composed::close_with(&desk.loaded.tasks, &task.uid, &sioul_core::zone::now()).map_err(|r| r.said(&s.tr))?;

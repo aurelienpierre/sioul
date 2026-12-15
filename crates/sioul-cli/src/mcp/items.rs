@@ -626,7 +626,7 @@ pub(super) fn closing_allowed(consent: &Consent, all: &[Task], uid: &str, now: &
 }
 
 /// The rules' pass over what is kept after an agent's change to a step
-/// (phase 11: a bigger task closes with its last step, `bigger-task-closes`),
+/// (phase 13: a bigger task closes with its last step, `bigger-task-closes`),
 /// as the window's minute runs it (`tasks::rules_outcome`). What it did to
 /// what this agent may change joins the call's change (`files`, for the
 /// window's Undo) and its words; what it did elsewhere is Sioul's own act,
@@ -1376,7 +1376,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(s.tr.text("task-read-only", None));
     }
     // A step: the rules' pass first sees its bigger task with it open, so that the pass after this change
-    // reads "its last step is done" (`rules_after`, phase 11).
+    // reads "its last step is done" (`rules_after`, phase 13).
     let step = task.parent().is_some();
     if step {
         crate::tasks::rules_outcome(s);

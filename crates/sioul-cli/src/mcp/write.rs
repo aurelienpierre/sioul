@@ -307,7 +307,7 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
     ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
-    // The switches of Sioul's own rules that follow a task or an appointment (phase 11, docs/rules.md):
+    // The switches of Sioul's own rules that follow a task or an appointment (phase 13, docs/rules.md):
     // each acts on the person's own tasks and appointments, never on a meeting with others, with Undo.
     ("presets.bigger-task-closes.on", Takes::Bool, "Whether a bigger task without an estimate of its own is done by itself once its last step is done (one of Sioul's rules, on the Rules page)."),
     ("presets.preparation-set-aside.on", Takes::Bool, "Whether the steps that prepared an appointment are set aside by themselves once it is over, its task closed (one of Sioul's rules, on the Rules page)."),
@@ -922,7 +922,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
     }
     // A step: the rules' pass first sees its bigger task with it open, so that the pass after this
-    // change reads "its last step is done" (`items::rules_after`, phase 11).
+    // change reads "its last step is done" (`items::rules_after`, phase 13).
     let step = task.parent().is_some();
     if step {
         crate::tasks::rules_outcome(s);
@@ -946,7 +946,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
-    // What the rules did after it (its bigger task closed by the engine, phase 11), as far as this agent may see.
+    // What the rules did after it (its bigger task closed by the engine, phase 13), as far as this agent may see.
     let mut by_rules = Vec::new();
     let rules = if step { super::items::rules_after(s, &desk.consent, &mut by_rules) } else { Vec::new() };
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.

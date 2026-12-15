@@ -28,12 +28,13 @@ use serde::Serialize;
 /// (`migrate::fold_mail_rules`). Phase 11 (14 December 2026): a letter is
 /// dealt with once the task made for it is done (a task's field `letter`,
 /// the action `letter/mark-done`, preset G.4 `letter-task-done`), which a
-/// Sioul of phase 10 does not know and never runs; and what followed a task
-/// or an appointment by itself in the window's re-plan moves into the engine
-/// as presets (`SINCE_PHASE_ELEVEN`): a bigger task closes with its last step
-/// (`ITSELF`), each module leaving to the engine what it claims
-/// (`engine::by_rules`).
-pub const PHASE: u8 = 11;
+/// Sioul of phase 10 does not know and never runs. Phase 12 is the next
+/// branch's (Pennylane). Phase 13 (`FOLLOWING`, 15 December 2026): what
+/// followed a task or an appointment by itself in the window's re-plan moves
+/// into the engine as presets (`SINCE_PHASE_FOLLOWING`): a bigger task closes
+/// with its last step (`ITSELF`), each module leaving to the engine what it
+/// claims (`engine::Claims`) and doing nothing while its preset is off.
+pub const PHASE: u8 = FOLLOWING;
 
 /// The mark of what is not planned at all: what the audit of 10 December
 /// 2026 left to the modules (automations/audit-presets.md). It was 9 until
@@ -641,7 +642,7 @@ pub const ENERGIES: &[Choice] = &[Choice { id: "light", phase: 3 }, Choice { id:
 
 const PRESENT: &[Test] = &[test("exists", Value::None), test("missing", Value::None)];
 const NUMBER_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number)];
-/// A task's estimate: a number, or none at all (phase 11: a bigger task without
+/// A task's estimate: a number, or none at all (phase 13: a bigger task without
 /// an estimate of its own closes with its last step, `bigger-task-closes`).
 const ESTIMATE_TESTS: &[Test] = &[test("above", Value::Number), test("below", Value::Number), test("exists", Value::None), test("missing", Value::None)];
 const CONTAINS: &[Test] = &[test("contains", Value::Text), test("not-contains", Value::Text)];
@@ -715,7 +716,7 @@ const TASK: TypeDecl = TypeDecl {
         },
         // Its target found from what triggered the rule: after a call, the task to call back whom it
         // was with (`call-back`'s); after a message sent, the task whose draft it was; after a task's
-        // last step done, that task itself (phase 11, `ITSELF`); after anything else, the tasks tied to it.
+        // last step done, that task itself (`ITSELF`); after anything else, the tasks tied to it.
         ActionDecl {
             id: "mark-done",
             group: "self",
@@ -744,7 +745,7 @@ const TASK: TypeDecl = TypeDecl {
             records: &["joined"],
         },
         // Its date asked: so many working days after the moment; or, after an appointment moved, its day
-        // (`day`, from its start: phase 11, preset D.2), the tasks paired with it and its journeys following
+        // (`day`, from its start: phase 13, preset D.2), the tasks paired with it and its journeys following
         // it by the pairing's own rules (`moves::upkeep_where`).
         ActionDecl {
             id: "set-date",
@@ -811,7 +812,7 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_task_edit),
             records: &["aside"],
         },
-        // What prepared an appointment over (preset D.1, phase 11): its open steps that came before it set
+        // What prepared an appointment over (preset D.1, phase 13): its open steps that came before it set
         // aside (marked with its end, brought back from its card), its task closed once none is left; the
         // pairing's own rules (`pairs::closing_where`), stamped with the appointment's end, so that every
         // device and an older Sioul's module write the same bytes.
@@ -900,7 +901,7 @@ const EVENT: TypeDecl = TypeDecl {
             back: Some(super::kept::back_event_edit),
             records: &["categorised"],
         },
-        // The time blocks kept for a task that is done or set aside (phase 11, presets B.6): those to come
+        // The time blocks kept for a task that is done or set aside (phase 13, presets B.6): those to come
         // taken out, one under way ended at that moment, as the window's Done always did (`blocks::closing`);
         // never a meeting with others, one that comes back, nor a calendar you may only read.
         ActionDecl {
@@ -1618,9 +1619,9 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // What a finished task used, what a task to resupply brought; the task to resupply.
         ("supply", "take-out" | "came-in") => &["task/is-done"],
         ("supply", "resupply") => &["supply/runs-low"],
-        // What prepared an appointment, set aside once it is over (phase 11).
+        // What prepared an appointment, set aside once it is over (phase 13).
         ("task", "set-aside-preparation") => &["event/is-over"],
-        // A task's time blocks ended once it is done or set aside (phase 11).
+        // A task's time blocks ended once it is done or set aside (phase 13).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
         // A bookmark's category and folder, after the bookmark.
         ("bookmark", _) => &["bookmark"],
@@ -1712,8 +1713,8 @@ pub fn tells_alone(kind: &str, then_kind: &str, action: &str) -> bool {
 pub const TELLS_ALONE: u8 = 9;
 
 /// The phase a rule that closes the task its event names needs (`on_itself`):
-/// a Sioul of phase 10 would close the tasks tied to it instead.
-pub const ITSELF: u8 = 11;
+/// an older Sioul would close the tasks tied to it instead.
+pub const ITSELF: u8 = FOLLOWING;
 
 /// Whether a rule's action is done to the very task its event names (phase
 /// 11): a task's last step done, that task marked done (`engine::mark_done`).
@@ -1722,8 +1723,11 @@ pub fn on_itself(when_kind: &str, event: &str, then_kind: &str, action: &str) ->
 }
 
 /// The phase of the acts that follow a task or an appointment, which moved
-/// into the engine from the window's re-plan (`SINCE_PHASE_ELEVEN`).
-pub const FOLLOWING: u8 = 11;
+/// into the engine from the window's re-plan (`SINCE_PHASE_FOLLOWING`): the
+/// one number to change if the branches land in another order (12 is
+/// Pennylane's, 11 the letter's preset). `PHASE`, `ITSELF`, `MOVED_PHASES`
+/// and `moved_in` follow it; the state file is `rules/presets-since-<it>`.
+pub const FOLLOWING: u8 = 13;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -1802,7 +1806,7 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
 
 /// The type a parameter taken from the trigger names when it is no field
-/// of a condition: an appointment's day (`start`, phase 11), else a message's.
+/// of a condition: an appointment's day (`start`, phase 13), else a message's.
 fn from_of(from: &str) -> &'static str {
     match from {
         "start" => "event",
@@ -2097,19 +2101,19 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("letter", "exists", &[])], ..preset("letter-task-done", "G.4", ("task", "is-done"), ("letter", "mark-done"), 11) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
-    // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 11).
+    // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 13).
     PresetDecl { conditions: &[("estimate", "missing", &[]), ("repeats", "missing", &[])], ..preset("bigger-task-closes", "B.4", ("task", "last-step-done"), ("task", "mark-done"), ITSELF) },
     PresetDecl { with: &[("level", "now")], setting: Some("reminders.waits"), ..preset("wait-over-told", "B.5", ("task", "is-done"), ("none", "tell"), 2) },
     preset("time-blocks-follow", "B.6", ("task", "is-put-off"), ("event", "move"), NOT_PLANNED),
-    // A task done or set aside: its time blocks to come go, one under way ends then (phase 11).
+    // A task done or set aside: its time blocks to come go, one under way ends then (phase 13).
     preset("time-blocks-end-done", "B.6", ("task", "is-done"), ("event", "end"), FOLLOWING),
     preset("time-blocks-end-aside", "B.6", ("task", "is-set-aside"), ("event", "end"), FOLLOWING),
     preset("first-estimate", "B.7", ("task", "is-made"), ("task", "estimate"), NOT_PLANNED),
     PresetDecl { with: &[("level", "now")], params: &[("days", "reminders.asked_days")], ..preset("date-asked-reminded", "C.3", ("task", "comes-due"), ("none", "tell"), 2) },
     PresetDecl { with: &[("level", "now")], params: &[("minutes", "reminders.before_event")], ..preset("event-reminded", "C.3", ("event", "starts-soon"), ("none", "tell"), 2) },
-    // What prepared an appointment over set aside, its task closed (phase 11); never a meeting with others nor a whole day.
+    // What prepared an appointment over set aside, its task closed (phase 13); never a meeting with others nor a whole day.
     PresetDecl { conditions: &[("guests", "missing", &[]), ("all-day", "missing", &[])], ..preset("preparation-set-aside", "D.1", ("event", "is-over"), ("task", "set-aside-preparation"), FOLLOWING) },
-    // The tasks paired with an appointment moved, and its journeys, follow its day (phase 11).
+    // The tasks paired with an appointment moved, and its journeys, follow its day (phase 13).
     PresetDecl { with: &[("day", "from:start")], ..preset("paired-task-follows", "D.2", ("event", "moves"), ("task", "set-date"), FOLLOWING) },
     PresetDecl { with: &[("level", "now")], ..preset("child-event-asked", "D.3", ("event", "is-made"), ("none", "tell"), NOT_PLANNED) },
     preset("child-event-follow-up", "D.3", ("event", "is-over"), ("task", "make"), NOT_PLANNED),
@@ -2230,17 +2234,17 @@ pub const SINCE_PHASE_FOUR: &[&str] = &["paper-renewal-told", "contract-notice-t
 /// (`supplies::settle`, `supplies::make_resupplies`), with the same ids.
 pub const SINCE_PHASE_FIVE: &[&str] = &["invoice-due-told", "supplies-used", "resupply-task"];
 
-/// Presets that moved into the engine in phase 11, acting from the moment
-/// this device first ran phase 11: a bigger task closed with its last step
+/// Presets that moved into the engine in phase `FOLLOWING`, acting from the
+/// moment this device first ran it: a bigger task closed with its last step
 /// (B.4, `composed::module_closes` leaving it to the engine from then); what
 /// prepared an appointment over set aside (D.1, `pairs::closing_where`); the
 /// tasks paired with an appointment moved and its journeys following it (D.2,
 /// `moves::upkeep_where`); the time blocks of a task done or set aside ended
 /// (B.6, `blocks::closing`).
-pub const SINCE_PHASE_ELEVEN: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
+pub const SINCE_PHASE_FOLLOWING: &[&str] = &["bigger-task-closes", "preparation-set-aside", "paired-task-follows", "time-blocks-end-done", "time-blocks-end-aside"];
 
 /// The phases in which presets moved into the engine from a module of their own (`moved_in`).
-pub const MOVED_PHASES: &[u8] = &[4, 5, 11];
+pub const MOVED_PHASES: &[u8] = &[4, 5, FOLLOWING];
 
 /// The phase in which a preset moved into the engine from a module of its
 /// own, which keeps what began before (`engine::Moved`); none for the others.
@@ -2249,8 +2253,8 @@ pub fn moved_in(preset: &str) -> Option<u8> {
         Some(4)
     } else if SINCE_PHASE_FIVE.contains(&preset) {
         Some(5)
-    } else if SINCE_PHASE_ELEVEN.contains(&preset) {
-        Some(11)
+    } else if SINCE_PHASE_FOLLOWING.contains(&preset) {
+        Some(FOLLOWING)
     } else {
         None
     }

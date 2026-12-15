@@ -1589,7 +1589,7 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
     let _ = std::fs::remove_file(path);
 }
 
-/// The switch of a rule of Sioul's that follows a task (phase 11) is read and
+/// The switch of a rule of Sioul's that follows a task (phase 13) is read and
 /// written through `edit_config`, as every setting meant for agents: the
 /// value read, set with Undo, and the engine's preset following it.
 #[test]
@@ -5270,7 +5270,7 @@ fn a_list_and_a_parent_at_once_undo_to_one_task() {
 /// Check of c792bd7, item 6: a step in an open project of its own, its bigger task
 /// kept from agents (in no project, things outside projects closed): done, the
 /// bigger task never named to the agent nor put in its Undo; a fold into it
-/// refused. Since phase 11 (bindings audit, row 1) the bigger task closes by
+/// refused. Since phase 13 (bindings audit, row 1) the bigger task closes by
 /// Sioul's own rule `bigger-task-closes`, whoever ticked its last step, as it
 /// would a moment later on any device: the rule's act, not the agent's.
 #[test]

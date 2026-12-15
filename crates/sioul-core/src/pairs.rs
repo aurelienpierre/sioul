@@ -838,7 +838,7 @@ pub fn sets_aside(config: &crate::config::Config) -> bool {
 /// What this module still closes and gives back by itself (`closing_where`),
 /// the preset on: the appointments whose end the rules' engine does not claim
 /// on this device (`wiring::engine::by_rules`, preset `preparation-set-aside`,
-/// from the first time this device ran phase 11), and what an appointment
+/// from the first time this device ran phase 13), and what an appointment
 /// moved later gives back while preset `paired-task-follows` is not the
 /// engine's here. An older Sioul's module does all of it, with the same bytes.
 pub fn module_closing(config: &crate::config::Config, tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned, local: crate::moves::Pull) -> Change {
@@ -885,7 +885,7 @@ pub fn closing_with(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned,
 
 /// `closing_with` for the appointments `closes` names (by UID and end): the
 /// module's for those the rules' engine does not claim, the engine's for the
-/// one whose end it was told of (preset `preparation-set-aside`, phase 11,
+/// one whose end it was told of (preset `preparation-set-aside`, phase 13,
 /// `wiring::kept::run_set_aside_preparation`); what an appointment moved later
 /// gives back, for those `gives` names. With it, the appointments named that
 /// wait for a pull begun after their end (or a step's list): nothing of them
@@ -1018,7 +1018,7 @@ fn pinned_beyond(task: &Task, events: &[EventRef], stamp: i64, zone: &TimeZone) 
 /// only when the appointment, as read, ends after the mark's end and after now (§3.8).
 /// For the appointments `gives` names (by UID): the
 /// rules' engine gives back what the appointment that moved set aside
-/// (preset `paired-task-follows`, phase 11), the module what it does not claim.
+/// (preset `paired-task-follows`, phase 13), the module what it does not claim.
 pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives: &dyn Fn(&str) -> bool) -> Vec<(PathBuf, String)> {
     let zone = now.time_zone();
     let stamp = now.timestamp().as_second();

@@ -122,7 +122,7 @@ fn edit_tasks(e: &Engine, c: &mut Call, act: &str, change: &dyn Fn(&str, &Task, 
 /// Set its date asked: the given number of working days after the moment
 /// the rule's event happened.
 pub fn run_set_date(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
-    // Its appointment's day: what follows an appointment moved follows it (phase 11).
+    // Its appointment's day: what follows an appointment moved follows it (phase 13).
     if c.rule.then.with.contains_key("day") {
         return follow_appointment(e, c);
     }
@@ -291,7 +291,7 @@ pub fn back_task_moved(act: &Act, u: &Undoing) -> Result<bool, String> {
     Ok(true)
 }
 
-// ---------------------------------------------------------------- what follows an appointment (phase 11)
+// ---------------------------------------------------------------- what follows an appointment (phase 13)
 
 /// Every task of the lists this device has, as its writers read them.
 fn every_task(e: &Engine) -> Vec<Task> {

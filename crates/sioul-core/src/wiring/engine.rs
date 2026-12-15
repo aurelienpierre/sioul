@@ -1146,7 +1146,7 @@ impl<'a> Engine<'a> {
     /// Mark done the tasks the object is for: after a message you sent, those
     /// its draft was tied to, as Send wrote it (`SENT_FOR`: the sent message
     /// `source` of the task); after a task's last step done, that task itself
-    /// (`declare::on_itself`, phase 11: a bigger task closes with its last
+    /// (`declare::on_itself`, phase 13: a bigger task closes with its last
     /// step); after anything else, the tasks tied to it (`links.toml`). Each
     /// open and in a list you can write, closed once, stamped by the moment
     /// (the last step's own completion for a bigger task, the same on every

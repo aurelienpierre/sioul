@@ -280,7 +280,7 @@ pub enum Closing {
 /// Whether the rules' engine ends the blocks of `task`, done or set aside as
 /// its file says now, at `at` (presets `time-blocks-end-done` and
 /// `time-blocks-end-aside`, `wiring::kept::run_end_blocks`, from the first time
-/// this device ran phase 11, `wiring::engine::by_rules`): then the window
+/// this device ran phase 13, `wiring::engine::by_rules`): then the window
 /// leaves them to it. A repeating task's turn, and a task open, stay the
 /// window's; so does everything on an older Sioul.
 pub fn engine_ends(config: &crate::config::Config, task: &Task, at: i64) -> bool {
@@ -330,7 +330,7 @@ pub fn upkeep(blocks: &[Occurrence], tasks: &[Task], now: i64) -> Vec<(String, F
 }
 
 /// `upkeep`, the blocks of a task done or set aside left alone where
-/// `engine` says the rules' engine ends them (`engine_ends`, phase 11).
+/// `engine` says the rules' engine ends them (`engine_ends`, phase 13).
 pub fn upkeep_where(blocks: &[Occurrence], tasks: &[Task], now: i64, engine: &dyn Fn(&Task) -> bool) -> Vec<(String, Fix)> {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     let mut seen = BTreeSet::new();

@@ -559,7 +559,7 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     }
     // Its last step done: none left open, one of them done (steps all set aside are no step done), from
     // open steps this device saw; stamped with when the latest of them was done, the same on every device
-    // (phase 11: what the bigger task closes with, `bigger-task-closes`), else the pass's moment.
+    // (phase 13: what the bigger task closes with, `bigger-task-closes`), else the pass's moment.
     let open_steps = |m: Option<&str>| m.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
     if item.memo.get("steps").is_some_and(|n| n != "0") && open_steps(item.memo.get("steps-open").map(String::as_str)) == 0 && open_steps(memo_of(before, "steps-open")) > 0 && item.steps_done_at.is_some() {
         let at = item.steps_done_at.filter(|at| *at > 0).unwrap_or(moment.now);

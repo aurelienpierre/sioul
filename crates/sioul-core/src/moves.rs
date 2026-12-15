@@ -237,7 +237,7 @@ pub fn upkeep_with(tasks: &[crate::tasks::Task], events: &[crate::agenda::EventR
 /// What this module still follows by itself (`upkeep_where`): every
 /// appointment while preset `paired-task-follows` is not the rules' engine's
 /// on this device (`wiring::engine::by_rules`, from the first time it ran
-/// phase 11), and the times of repeating events always, which the engine
+/// phase 13), and the times of repeating events always, which the engine
 /// never raises as moves. An older Sioul's module follows all of it, with the
 /// same bytes.
 pub fn module_upkeep(config: &crate::config::Config, tasks: &[crate::tasks::Task], events: &[crate::agenda::EventRef], seen: &mut Seen, now: &jiff::Zoned, local: Pull) -> Vec<PathBuf> {
@@ -248,7 +248,7 @@ pub fn module_upkeep(config: &crate::config::Config, tasks: &[crate::tasks::Task
 /// `upkeep_with` for the appointments `follows` names (by UID), the times
 /// of repeating events too when `turns`: the module's for what the rules'
 /// engine does not claim, the engine's for the appointment whose move it was
-/// told of (preset `paired-task-follows`, phase 11, `wiring::kept::run_set_date`
+/// told of (preset `paired-task-follows`, phase 13, `wiring::kept::run_set_date`
 /// with `day`), whose turns stay the module's. With the files written, the
 /// appointments named whose followers wait (set for an instant this device
 /// never saw, until a pull begun after the doubt went through), or could not

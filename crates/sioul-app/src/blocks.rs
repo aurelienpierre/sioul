@@ -366,9 +366,9 @@ pub(crate) fn unpin(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> String {
 /// then; those over kept, the record of when the work was done.
 pub(crate) fn closed(qt: &QtThread, shared: &Arc<Shared>, uid: &str, at: i64) {
     let zone = sioul_core::zone::current();
-    // From phase 11 the rules' engine ends them, once on every device (presets `time-blocks-end-done`,
+    // From phase 13 the rules' engine ends them, once on every device (presets `time-blocks-end-done`,
     // `time-blocks-end-aside`, its pass a moment later); this window a repeating task's turn, and what
-    // began before this device ran phase 11 (`blocks::engine_ends`).
+    // began before this device ran phase 13 (`blocks::engine_ends`).
     if let Some(task) = work::find_task(shared, uid).ok().and_then(|t| work::from_its_file(&t))
         && blocks::engine_ends(&load_config(), &task, at)
     {
@@ -444,7 +444,7 @@ pub(crate) fn upkeep(shared: &Shared, tasks: &[Task], now: &Zoned) -> bool {
     }
     let (removed, _) = mail::hidden_pim(shared);
     let found: Vec<Occurrence> = FOUND.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|b| !b.read_only && !removed.contains(Path::new(&b.key))).cloned().collect();
-    // A task done or set aside: its blocks the rules' engine's from phase 11 (`blocks::engine_ends`).
+    // A task done or set aside: its blocks the rules' engine's from phase 13 (`blocks::engine_ends`).
     let config = load_config();
     let stamp_now = now.timestamp().as_second();
     for (key, fix) in blocks::upkeep_where(&found, tasks, stamp_now, &|task| blocks::engine_ends(&config, task, stamp_now)) {
