@@ -1832,6 +1832,8 @@ Panel {
             window: reader.window
             source: reader.source
             deletable: reader.key !== "" || !!reader.rowKeys
+            // In the Trash it deletes for good, and says so (the review of the light cards, 10).
+            deleteWord: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-delete")
             onDeleteAsked: reader.act("trash")
         }
     }

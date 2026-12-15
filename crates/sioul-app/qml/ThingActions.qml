@@ -43,6 +43,8 @@ Rectangle {
     // Delete offered here; else greyed, a press saying why (`deleteWhy`).
     property bool deletable: false
     property string deleteWhy: ""
+    // Delete's word, when the thing's own says more (a message in the Trash: "Delete for good").
+    property string deleteWord: actions.sioul.text("ui-delete")
     // Icons alone on a phone, and wherever the four words would not fit side
     // by side (the Notes page's column beside a note); else each icon with its word.
     property bool iconsOnly: actions.theme.compact === true || actions.width < 440
@@ -256,7 +258,7 @@ Rectangle {
 
             objectName: "thingDelete"
             iconName: "edit-delete"
-            word: actions.sioul.text("ui-delete")
+            word: actions.deleteWord
             enabled: actions.source !== null
             greyed: !actions.deletable
             Accessible.description: actions.deletable ? "" : actions.why

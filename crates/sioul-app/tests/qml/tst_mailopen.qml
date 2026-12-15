@@ -465,6 +465,7 @@ Item {
             tryCompare(shown, "opening", false)
             const link = find(shown, "thingLink")
             verify(link !== null && link.visible, "the reader's Link to…, on the links toolbar")
+            compare(find(shown, "thingDelete").text, "ui-delete", "Delete, out of the Trash")
             tryVerify(() => link.enabled, 5000, "enabled once the message has its address")
             fakeWindow.linked = []
             link.clicked()
@@ -517,6 +518,16 @@ Item {
         // its sender's contact and sheet, its source) and holds "For future mail like this
         // one…", the one door to a rule; Add… makes something new; every act it offered
         // before is still there; on a computer, and on a phone whose row folds into ⋮.
+        // Regression (review of the light cards, 10): in the Trash the toolbar's Delete deletes
+        // for good under the plain word. It says so now, as Trash's button did.
+        function test_delete_says_for_good_in_the_trash() {
+            const trash = readerShown(900, { role: "trash" })
+            const remove = find(trash, "thingDelete")
+            verify(remove !== null && remove.visible)
+            compare(remove.text, "ui-delete-for-good")
+            compare(remove.Accessible.name, "ui-delete-for-good")
+        }
+
         function test_the_reader_s_acts_are_each_in_one_place_data() {
             return [{ tag: "computer", touch: false, width: 900 }, { tag: "phone", touch: true, width: 360 }]
         }
