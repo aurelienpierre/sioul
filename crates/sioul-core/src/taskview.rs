@@ -548,6 +548,8 @@ pub struct CardView {
     pub non_negotiable: bool,
     /// It comes back (a repeat): Put off…'s Give up says it will not come back.
     pub repeats: bool,
+    /// Its steps not done yet (`Planned::open_steps`): Give up gives them up too, and says how many.
+    pub open_steps: usize,
 }
 
 /// Where a task is pinned, as its panel shows it.
@@ -663,6 +665,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         after: task.after,
         non_negotiable: task.non_negotiable,
         repeats: !task.repeat.is_empty(),
+        open_steps: planned.open_steps,
         done_on,
         folded: false,
         fold_line: String::new(),
@@ -2160,6 +2163,7 @@ mod tests {
             let firm = Task { non_negotiable: true, ..once.clone() };
             assert_eq!((card(&cx, &firm).non_negotiable, card(&cx, &firm).repeats), (true, false));
             assert_eq!((card(&cx, &makeup).non_negotiable, card(&cx, &makeup).repeats), (false, true));
+            assert_eq!((card(&cx, &once).open_steps, card(&cx, &idle).open_steps), (1, 0), "its open steps, which Give up takes along");
         }
     }
 }

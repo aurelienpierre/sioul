@@ -2916,6 +2916,7 @@ Panel {
                 repeats: panel.repeats
                 skippable: panel.skippable
                 canGiveUp: panel.canEdit && !panel.busy
+                openSteps: panel.openSteps().length
                 onNotNow: panel.notNow()
                 onNotToday: panel.notToday()
                 onDoAt: doAt.now().ask()

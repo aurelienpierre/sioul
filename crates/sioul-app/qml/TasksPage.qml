@@ -958,6 +958,7 @@ Item {
                                                             firm: nowMenu.task !== null && nowMenu.task.non_negotiable === true
                                                             repeats: nowMenu.task !== null && nowMenu.task.repeats === true
                                                             canGiveUp: nowMenu.task !== null && !nowMenu.task.read_only
+                                                            openSteps: nowMenu.task !== null ? nowMenu.task.open_steps || 0 : 0
                                                             onNotNow: page.sioul.notNow(nowMenu.task.uid)
                                                             onNotToday: page.sioul.notToday(nowMenu.task.uid)
                                                             // Its card's own "Do at…": the task opened, its time asked there.

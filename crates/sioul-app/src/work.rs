@@ -2508,24 +2508,52 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
         let _ = qt.queue(move |mut sioul| sioul.as_mut().task_done(QString::from(&done)));
         return Ok(line);
     }
+    // Given up, a bigger task with its open steps (the review of the light cards, 5): each given
+    // up too, under the one Undo; the time blocks of each read first, for that Undo (4).
+    let giving_up: Vec<String> = if status == Status::Cancelled { sioul_core::today::with_open_steps(&before.loaded.tasks, uid) } else { vec![uid.to_string()] };
+    let blocks_before: Vec<(PathBuf, String)> = if status == Status::Cancelled { giving_up.iter().flat_map(|u| crate::blocks::kept_for_undo(u)).collect() } else { Vec::new() };
+    if status == Status::Cancelled {
+        for step in giving_up.iter().skip(1) {
+            let _ = change(qt, shared, step, |text| tasks::set_status(text, Status::Cancelled, &sioul_core::zone::current(), &sioul_core::zone::now()));
+        }
+    }
     // Done or dropped (a repeating one's turn done): its blocks not begun go, one under way ends now (`blocks`).
     if matches!(status, Status::Completed | Status::Cancelled) {
-        crate::blocks::closed(qt, shared, uid, Timestamp::now().as_second());
+        for done in &giving_up {
+            crate::blocks::closed(qt, shared, done, Timestamp::now().as_second());
+        }
     }
-    // Given up (« Abandonner », TODO 15j): said, with Undo, which opens it again as it was
-    // while it is still given up; a task that comes back says it will not (its whole series ends).
+    // Given up (« Abandonner », TODO 15j): said, with Undo, which opens each again as it was
+    // while it is still given up, and puts its time blocks back; a task that comes back says
+    // it will not (its whole series ends); a bigger task says how many steps went with it.
     if status == Status::Cancelled
         && let Some(was) = before.loaded.tasks.iter().find(|t| t.uid == uid)
     {
-        let word = if was.repeat.is_empty() { "task-given-up" } else { "task-given-up-repeat" };
-        let back_to = if was.status == Status::InProcess { "in-process" } else { "needs-action" };
-        let back_uid = uid.to_string();
-        mail::offer_back_quietly(qt, shared, say(word, &[("title", was.title.clone())]), move |qt, shared| match find(shared, &back_uid) {
-            Ok(now) if now.status == Status::Cancelled => {
-                crate::taskwrites::status(qt, shared, &back_uid, back_to);
-                String::new()
+        let steps = giving_up.len() - 1;
+        let line = if steps > 0 {
+            let mut args = tr().counted(steps);
+            args.set("title", was.title.clone());
+            tr().text("task-given-up-steps", Some(&args))
+        } else {
+            say(if was.repeat.is_empty() { "task-given-up" } else { "task-given-up-repeat" }, &[("title", was.title.clone())])
+        };
+        let back: Vec<(String, &'static str)> = giving_up
+            .iter()
+            .filter_map(|u| before.loaded.tasks.iter().find(|t| &t.uid == u).map(|t| (u.clone(), if t.status == Status::InProcess { "in-process" } else { "needs-action" })))
+            .collect();
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| {
+            let mut opened = false;
+            for (back_uid, back_to) in &back {
+                if find(shared, back_uid).is_ok_and(|now| now.status == Status::Cancelled) {
+                    crate::taskwrites::status(qt, shared, back_uid, back_to);
+                    opened = true;
+                }
             }
-            _ => tr().text("undo-too-late", None),
+            if !opened {
+                return tr().text("undo-too-late", None);
+            }
+            crate::blocks::put_back(qt, shared, &blocks_before);
+            String::new()
         });
     }
     if status != Status::Completed {
@@ -2624,11 +2652,21 @@ pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 }
 
 fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool) {
+    let all = loaded(shared);
+    let tasks = &all.tasks;
+    // Not negotiable: it stays on its date asked; "Not today" is refused, with why (review 9).
+    if until_tomorrow && tasks.iter().any(|t| t.uid == uid && t.non_negotiable) {
+        tell(qt, shared, tr().text("task-not-today-firm", None));
+        return;
+    }
     let mut today = Today::load(&Today::default_path(), sioul_core::zone::now().date());
-    if until_tomorrow {
-        today.put_off(uid);
-    } else {
-        today.put_back(uid);
+    // A bigger task: its open steps with it, the ones the plan proposes (review 5).
+    for each in sioul_core::today::with_open_steps(tasks, uid) {
+        if until_tomorrow {
+            today.put_off(&each);
+        } else {
+            today.put_back(&each);
+        }
     }
     let said = tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None);
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
@@ -4831,8 +4869,12 @@ mod tests {
         assert!(body.contains("\"task-given-up\"") && body.contains("\"task-given-up-repeat\"") && body.contains("mail::offer_back_quietly(") && body.contains("now.status == Status::Cancelled"), "{body}");
         let at = source.find("fn put_off(").unwrap();
         let body = source[at..].split("\n}\n").next().unwrap();
-        assert!(body.contains("today.put_off(uid)") && body.contains("today.put_back(uid)") && body.contains("\"task-set-later\""), "{body}");
-        for word in ["task-given-up", "task-given-up-repeat", "task-set-later", "task-set-aside"] {
+        assert!(body.contains("today.put_off(&each)") && body.contains("today.put_back(&each)") && body.contains("with_open_steps(") && body.contains("\"task-not-today-firm\"") && body.contains("\"task-set-later\""), "{body}");
+        // A bigger task given up gives up its open steps, under one Undo that puts the time blocks back (review 4 and 5).
+        let at = source.find("pub(crate) fn set_status_said(").unwrap();
+        let body = source[at..].split("\n}\n").next().unwrap();
+        assert!(body.contains("with_open_steps(") && body.contains("blocks::kept_for_undo(") && body.contains("blocks::put_back(") && body.contains("\"task-given-up-steps\""), "{body}");
+        for word in ["task-given-up", "task-given-up-repeat", "task-given-up-steps", "task-not-today-firm", "task-set-later", "task-set-aside"] {
             assert_ne!(tr().text(word, None), word, "{word} has its words");
         }
     }

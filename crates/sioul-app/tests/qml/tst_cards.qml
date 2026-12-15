@@ -2760,6 +2760,12 @@ Item {
             compare(means("taskNotToday"), "task-not-today-said", "no task can be skipped yet (the next branch)")
             compare(panel.spentShown, "8 min today")
             compare(root.find(panel, "taskWhen").word, "repeat-daily", "the repeat in the date's place")
+            // A task with steps: Give up says it takes its open steps along (review 5).
+            host.show({ kind: "step", owner: "t3" })
+            wait(50)
+            panel = host.taskPanel
+            menu = panel.menu("putOff")
+            compare(means("taskGiveUp"), "task-give-up-said-steps")
         }
 
         // Its first three ties, then "and 2 others", which opens the chain; Links counts five.

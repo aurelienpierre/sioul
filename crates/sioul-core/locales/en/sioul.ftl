@@ -14093,6 +14093,16 @@ task-give-up-said-once = kept struck out, can be opened again
 task-give-up-said-repeat = will not come back, kept struck out
 task-given-up = Given up: { $title }.
 task-given-up-repeat = Given up: { $title }. It will not come back.
+task-given-up-steps = { $n ->
+        [one] Given up: { $title }, and its open step.
+       *[other] Given up: { $title }, and its { $count } open steps.
+    }
+task-give-up-said-steps = { $n ->
+        [one] kept struck out, with its open step
+       *[other] kept struck out, with its { $count } open steps
+    }
+task-not-today-firm = This task is not negotiable: it stays on its date asked. “Not now” puts it later today.
+task-brought-back = Offered again now.
 task-set-later = Put back for later today.
 task-new-line = A new task, in one line
 task-title-field = Title

@@ -14555,6 +14555,16 @@ task-give-up-said-once = gardée barrée, peut se rouvrir
 task-give-up-said-repeat = ne revient plus, gardée barrée
 task-given-up = Abandonnée : { $title }.
 task-given-up-repeat = Abandonnée : { $title }. Elle ne reviendra plus.
+task-given-up-steps = { $n ->
+        [one] Abandonnée : { $title }, et son étape ouverte.
+       *[other] Abandonnée : { $title }, et ses { $count } étapes ouvertes.
+    }
+task-give-up-said-steps = { $n ->
+        [one] gardée barrée, avec son étape ouverte
+       *[other] gardée barrée, avec ses { $count } étapes ouvertes
+    }
+task-not-today-firm = Cette tâche n’est pas négociable : elle reste à sa date demandée. « Pas maintenant » la remet à plus tard aujourd’hui.
+task-brought-back = De nouveau proposée maintenant.
 task-set-later = Remise à plus tard aujourd’hui.
 task-new-line = Une nouvelle tâche, en une ligne
 task-title-field = Titre

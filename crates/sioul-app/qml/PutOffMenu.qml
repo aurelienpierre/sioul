@@ -44,6 +44,8 @@ SioulMenu {
     property bool skippable: false
     // Give up can be pressed (the task can be changed, and nothing of it is being written).
     property bool canGiveUp: true
+    // Its open steps: Give up gives them up too, and its line says how many.
+    property int openSteps: 0
 
     signal notNow
     signal notToday
@@ -105,7 +107,7 @@ SioulMenu {
     SaidItem {
         objectName: "taskGiveUp"
         word: putOff.sioul.text("task-give-up")
-        means: putOff.repeats ? putOff.sioul.text("task-give-up-said-repeat") : putOff.sioul.text("task-give-up-said-once")
+        means: putOff.openSteps > 0 ? putOff.sioul.textCounted("task-give-up-said-steps", putOff.openSteps) : putOff.repeats ? putOff.sioul.text("task-give-up-said-repeat") : putOff.sioul.text("task-give-up-said-once")
         enabled: putOff.canGiveUp
         onTriggered: putOff.giveUp()
     }

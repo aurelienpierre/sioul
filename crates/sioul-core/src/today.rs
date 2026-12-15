@@ -139,6 +139,13 @@ impl Today {
         self.aside.insert(uid.to_string());
     }
 
+    /// Offered again now: neither put back for later nor put off until tomorrow
+    /// (the way back of `put_back` and `put_off`).
+    pub fn bring_back(&mut self, uid: &str) {
+        self.later.remove(uid);
+        self.aside.remove(uid);
+    }
+
     /// Plan again: today's order forgotten, kept again from the next plan.
     pub fn plan_again(&mut self) {
         self.kept.clear();
@@ -152,6 +159,24 @@ impl Today {
     pub fn save(&self, path: &Path) -> Result<Option<PathBuf>, String> {
         crate::filelock::save_state_merged(path, &self.read, self)
     }
+}
+
+/// What "Not now", "Not today" and Give up act on for `uid`: the task, and its
+/// open steps however deep, since a bigger task is never proposed itself, only
+/// its steps (the review of the light cards, 5). Each once, the task first.
+pub fn with_open_steps(tasks: &[crate::tasks::Task], uid: &str) -> Vec<String> {
+    let mut out = vec![uid.to_string()];
+    let mut at = 0;
+    while at < out.len() {
+        let parent = out[at].clone();
+        for step in crate::tasks::steps_of(tasks, &parent) {
+            if step.status.is_open() && !out.contains(&step.uid) {
+                out.push(step.uid.clone());
+            }
+        }
+        at += 1;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -196,6 +221,29 @@ mod tests {
         let older = Today::load(&path, day);
         assert_eq!((older.later.len(), older.aside.len()), (0, 1));
         std::fs::remove_file(&path).unwrap();
+    }
+
+    /// The way back (review of the light cards, 9), and what a bigger task's Put off… acts
+    /// on (5): its open steps however deep, a step done left out.
+    #[test]
+    fn brought_back_and_a_bigger_task_s_open_steps() {
+        use crate::tasks::{Relation, Status, Task};
+        let mut today = Today::default();
+        today.put_back("socks");
+        today.put_off("shoes");
+        today.bring_back("socks");
+        today.bring_back("shoes");
+        assert_eq!((today.later.len(), today.aside.len()), (0, 0));
+        let step = |uid: &str, of: &str| Task { uid: uid.into(), title: uid.into(), relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], ..Task::default() };
+        let tasks = vec![
+            Task { uid: "case".into(), title: "case".into(), ..Task::default() },
+            step("socks", "case"),
+            Task { status: Status::Completed, ..step("shirts", "case") },
+            step("wash", "socks"),
+            Task { uid: "other".into(), title: "other".into(), ..Task::default() },
+        ];
+        assert_eq!(with_open_steps(&tasks, "case"), ["case", "socks", "wash"]);
+        assert_eq!(with_open_steps(&tasks, "other"), ["other"]);
     }
 
     /// A steady plan keeps today's order once, from the first plan of the
