@@ -1,0 +1,25 @@
+# The swimming bag packed every Monday, from its checklist. Once packed and
+# done, the next Monday starts with nothing ticked. Today the list stays
+# ticked, and the bag looks packed a week later.
+scenario: A task that comes back reopens its checklist at its next turn
+bug: 15r
+start: 2026-03-02 08:00
+
+task bag: Pack the swimming bag
+    repeat: weekly
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 5 min
+    checklist: Towel, Goggles, Swimsuit
+
+2026-03-02 17:00 ticked Towel on bag
+    bag: ticked Towel
+    bag: not ticked Goggles
+17:01 ticked Goggles on bag
+17:02 ticked Swimsuit on bag
+17:05 done bag
+    bag: starts 2026-03-09
+2026-03-09 08:00
+    bag: not ticked Towel
+    bag: not ticked Goggles
+    bag: not ticked Swimsuit
