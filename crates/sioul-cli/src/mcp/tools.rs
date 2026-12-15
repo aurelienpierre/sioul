@@ -66,7 +66,8 @@ pub fn all() -> impl Iterator<Item = &'static Tool> {
 
 /// Whether a tool is one of the spam filter's, which `[mcp] spam = false` keeps from agents.
 pub fn is_spam(tool: &Tool) -> bool {
-    tool.name.starts_with("spam_")
+    // Every tool of the spam filter's list, set_standing included, not only those named "spam_…".
+    super::spam::TOOLS.iter().any(|t| t.name == tool.name)
 }
 
 /// Whether a tool reads or drafts texts, or reads the calls, which only

@@ -4091,6 +4091,9 @@ fn the_spam_tools_can_be_kept_from_agents() {
     assert_eq!(names, READING.iter().chain(WRITING).chain(BOOKMARKS).copied().collect::<Vec<_>>());
     let refused = ask(&mut server, "tools/call", json!({ "name": "spam_status", "arguments": {} }));
     assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] spam = false"), "{refused}");
+    // A message's state too: it says spam or usurped, so it is the spam filter's.
+    let refused = ask(&mut server, "tools/call", json!({ "name": "set_standing", "arguments": { "message": "mid:offer-1@offers.invalid", "standing": "spam" } }));
+    assert!(refused["error"]["message"].as_str().unwrap().contains("[mcp] spam = false"), "{refused}");
     // On by default.
     assert!(ask(&mut self::server(), "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "spam_label"));
 }
