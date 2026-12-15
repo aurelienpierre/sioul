@@ -28,6 +28,7 @@
 //!
 //! Every write takes the file's lock, which the sharing takes too.
 
+use crate::tasks::{Status, Task};
 use crate::timelog::{self, Running, Session};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -177,6 +178,26 @@ pub fn spent(stretches: &[Stretch], from: i64, to: i64) -> BTreeMap<String, u32>
         *minutes = minutes.saturating_add(s.minutes);
     }
     out
+}
+
+/// When each of `tasks` closed, as `Background::stretches` reads it: done,
+/// when it was done; given up, `now` (its stretch then cut by its return
+/// time or three hours); open, or not known here, none.
+pub fn closed_of(tasks: &[Task], now: i64) -> impl Fn(&str) -> Option<i64> + '_ {
+    move |uid: &str| {
+        tasks.iter().find(|t| t.uid == uid).and_then(|t| match t.status {
+            Status::Completed => Some(t.completed.unwrap_or(now)),
+            Status::Cancelled => Some(now),
+            _ => None,
+        })
+    }
+}
+
+/// Every stretch in the background Sioul's own time folder holds, those
+/// still open ended now or when their task closed among `tasks`: what the
+/// day's load reads (`capacity::gather`).
+pub fn stretches_of(tasks: &[Task], now: i64) -> Vec<Stretch> {
+    read().stretches(now, &closed_of(tasks, now))
 }
 
 /// The file in the time folder `dir`.
