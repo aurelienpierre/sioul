@@ -1837,8 +1837,9 @@ mod tests {
     fn not_now_passes_a_step_s_free_siblings_and_keeps_its_day() {
         let today: Date = "2026-10-05".parse().unwrap();
         let task = |uid: &str| Task { uid: uid.into(), title: uid.into(), estimate: 15, ..Task::default() };
-        let step = |uid: &str| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 }], ..task(uid) };
-        let tasks = vec![task("case"), step("socks"), step("shirts")];
+        // Their order given (`sort_order`): steps without one go by title, which would put shirts first.
+        let step = |uid: &str, place: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "case".into(), gap: 0, months: 0 }], sort_order: Some(place), ..task(uid) };
+        let tasks = vec![task("case"), step("socks", 1), step("shirts", 2)];
         let none = BTreeSet::new();
         let plain = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &none);
         assert_eq!(plain.next.as_deref(), Some("socks"), "its first step first, as usual");
