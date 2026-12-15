@@ -314,6 +314,8 @@ sioul-core/src/clients.rs	remove	1	crate::files::write_whole(file, &temporary, d
 sioul-core/src/clients.rs	change	1	crate::files::write_whole(file, &temporary, doc.to_string())
 
 # sioul-core/src/wiring/preview_request.rs: the app's private-preview request queue (state): only the requested rule, no preview result or calendar item.
+# sioul-core/src/kept.rs: this device's sealed copy of what it last read (cache/kept.json, never shared): no item.
+sioul-core/src/kept.rs	save_snapshot	1	crate::filelock::replace(&path, bytes)
 sioul-core/src/wiring/preview_request.rs	write	1	crate::files::write_whole(path, &temporary, &bytes)
 
 # sioul-core/src/sealed/: the sealed store's door itself, its blobs, journals and locks (docs/store.md): no item written plain.
