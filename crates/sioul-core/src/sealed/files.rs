@@ -72,10 +72,14 @@ fn made_lock() -> std::sync::MutexGuard<'static, BTreeSet<(PathBuf, String)>> {
     MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The folders made in `store` (their logical paths).
-fn made_in(store: &Store) -> Vec<LogicalPath> {
+/// The folders made in `store` at or below `folder` (`is_within`), told
+/// by their names before any is parsed: until 15 December 2026 every folder
+/// made in this process was parsed at each look of a path's folder, which
+/// a walk of thousands of folders asks thousands of times (share-spin).
+fn made_within(store: &Store, folder: &LogicalPath) -> Vec<LogicalPath> {
     let key = &store.profile().config;
-    made_lock().iter().filter(|(k, _)| k == key).filter_map(|(_, m)| LogicalPath::new(m).ok()).collect()
+    let within = |m: &str| m == folder.as_str() || m.strip_prefix(folder.as_str()).is_some_and(|rest| rest.starts_with('/'));
+    made_lock().iter().filter(|(k, m)| k == key && within(m.as_str())).filter_map(|(_, m)| LogicalPath::new(m).ok()).collect()
 }
 
 fn made_insert(store: &Store, folder: &LogicalPath) {
@@ -792,7 +796,7 @@ fn rename_folder(store: &Store, from: &LogicalPath, to: &LogicalPath) -> io::Res
             store.rename(&entry.path, &target.join(&name).map_err(io_error)?, Expect::Any).map_err(io_error)?;
         }
     }
-    let moved: Vec<LogicalPath> = made_in(store).into_iter().filter(|m| m.is_within(from)).collect();
+    let moved: Vec<LogicalPath> = made_within(store, from);
     made_remove_within(store, from);
     for m in moved {
         if let Ok(target) = LogicalPath::new(&format!("{to}{}", &m.as_str()[from.as_str().len()..])) {
@@ -852,7 +856,7 @@ fn dir_exists(store: &Store, folder: &LogicalPath) -> bool {
     if real_place(store, folder).is_some_and(|place| place.is_dir()) {
         return true;
     }
-    if made_in(store).iter().any(|m| m.is_within(folder)) {
+    if !made_within(store, folder).is_empty() {
         return true;
     }
     store.folders(folder).is_ok_and(|below| below.iter().any(|f| store.holds_files(f).unwrap_or(false)))
@@ -1517,9 +1521,9 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
                 children.insert(parts[depth].to_string());
             }
         }
-        for made in made_in(&store) {
+        for made in made_within(&store, folder) {
             let parts: Vec<&str> = made.as_str().split('/').collect();
-            if parts.len() > depth && made.is_within(folder) {
+            if parts.len() > depth {
                 children.insert(parts[depth].to_string());
             }
         }
