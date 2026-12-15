@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// A forged message's banner in the Reader (ForgedBanner.qml), on a stand-in
-// for Sioul: nothing shows for other mail; its words are shown as written;
-// "It is genuine" and "Block" ask the Reader; no Block for a message whose
-// own domain disowns it; the first-time question offers the account's
-// folders and a name to make, and asks Rust for the one chosen; once a
-// folder is chosen, the question is gone and the message can be moved
-// there; inside a phone's 412 points. Run by tools/qml-test.sh.
+// A forged message's banner in the Reader (ForgedBanner.qml), and the
+// first-time question for usurped mail's folder (UsurpedFolder.qml), on a
+// stand-in for Sioul: nothing shows for other mail; its words are shown as
+// written; "Block" asks the Reader, and is the banner's one button (the
+// words of 15 December 2026: legitimate, usurped or spam is the card's one control); no
+// Block for a message whose own domain disowns it; the question offers the
+// account's folders and a name to make, and asks Rust for the one chosen,
+// with the message to move; inside a phone's 412 points. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -38,23 +39,23 @@ Item {
         function textWith(key, name, value) {
             return key + ":" + value
         }
-        function forgedFolder(account, name, create) {
-            mock.asked = mock.asked.concat([[account, name, create]])
+        function forgedFolder(account, name, create, key) {
+            mock.asked = mock.asked.concat([[account, name, create, key]])
         }
     }
 
-    function borrowed(folder) {
+    function borrowed() {
         return {
             title: "This message is not from <b>Exemple</b>.",
             text: "Its subject says it comes from Exemple, but it comes from web.example. Exemple writes from exemple.example. Sioul set it aside; nothing was deleted.",
             claims: "Exemple",
-            block: "@web.example",
-            account: "home",
-            folder: folder,
-            choices: [["INBOX.Club", "Club"], ["INBOX.Usurpations", "Usurpations"]],
-            suggested: "Usurpations"
+            block: "@web.example"
         }
     }
+
+    // A message's state with no folder chosen yet (`view::StandingView`).
+    readonly property var unfiled: ({ now: "usurped", by: "sioul", acts: { legitimate: "genuine", usurped: "forged", spam: "spam" }, note: "", account: "home", folder: "",
+                                     choices: [["INBOX.Club", "Club"], ["INBOX.Usurpations", "Usurpations"]], suggested: "Usurpations" })
 
     Component {
         id: shown
@@ -63,6 +64,17 @@ Item {
             width: root.width
             sioul: mock
             theme: testTheme
+        }
+    }
+
+    Component {
+        id: asking
+
+        UsurpedFolder {
+            width: root.width
+            sioul: mock
+            theme: testTheme
+            messageKey: "/stand-in/mail/home/cur/1"
         }
     }
 
@@ -97,57 +109,50 @@ Item {
             verify(!banner.visible)
         }
 
-        function test_its_words_as_written_and_its_buttons() {
-            const banner = open(root.borrowed("INBOX.Usurpations"))
+        function test_its_words_as_written_and_its_one_button() {
+            const banner = open(root.borrowed())
             verify(banner.visible)
             waitForRendering(banner)
             const title = named(banner, "forgedTitle")
             compare(title.text, "This message is not from <b>Exemple</b>.")
             compare(title.textFormat, Text.PlainText, "a name from a message is never markup")
             compare(named(banner, "forgedText").textFormat, Text.PlainText)
-            let acted = []
-            banner.acted.connect(action => acted.push(action))
-            mouseClick(named(banner, "forgedGenuine"))
+            let blocked = 0
+            banner.blocked.connect(() => blocked++)
             mouseClick(named(banner, "forgedBlock"))
-            compare(acted, ["genuine", "block"])
+            compare(blocked, 1)
             verify(named(banner, "forgedBlock").text.indexOf("@web.example") >= 0, "Block names the domain")
-            verify(named(banner, "forgedMove").visible, "a folder chosen: it can be moved there")
-            verify(!named(banner, "forgedChoose").visible, "no question once a folder is chosen")
+            for (const gone of ["forgedGenuine", "forgedMove", "forgedChoose", "forgedQuestion"])
+                compare(named(banner, gone), null, gone + ": the card's control does it")
             verify(banner.width <= root.width, "within a phone's edge")
         }
 
         function test_no_block_when_its_domain_disowns_it() {
-            const disowned = root.borrowed("INBOX.Usurpations")
+            const disowned = root.borrowed()
             disowned.claims = ""
             disowned.block = ""
             const banner = open(disowned)
             verify(!named(banner, "forgedBlock").visible, "the address was forged: blocking it would block its owner")
-            verify(named(banner, "forgedGenuine").visible)
-        }
-
-        function test_in_the_folder_it_is_not_moved_again() {
-            const banner = open(root.borrowed("INBOX.Usurpations"))
-            banner.role = "forged"
-            verify(!named(banner, "forgedMove").visible)
         }
 
         function test_the_first_time_question() {
-            const banner = open(root.borrowed(""))
-            const choose = named(banner, "forgedChoose")
-            verify(choose.visible, "no folder chosen yet: the question is offered")
-            verify(!named(banner, "forgedQuestion").visible, "asked only when pressed")
-            verify(!named(banner, "forgedMove").visible, "nowhere to move it yet")
-            mouseClick(choose)
-            verify(named(banner, "forgedQuestion").visible)
-            compare(named(banner, "forgedExisting").count, 2, "the account's own folders")
-            compare(named(banner, "forgedTyped").text, "Usurpations", "the name offered")
-            mouseClick(named(banner, "forgedCreate"))
-            compare(mock.asked, [["home", "Usurpations", true]], "made under the name typed")
-            named(banner, "forgedExisting").currentIndex = 0
-            mouseClick(named(banner, "forgedUse"))
-            compare(mock.asked[1], ["home", "INBOX.Club", false], "an existing one, by its server name")
-            named(banner, "forgedTyped").text = "  "
-            verify(!named(banner, "forgedCreate").enabled, "no folder without a name")
+            const question = createTemporaryObject(asking, root, { standing: root.unfiled })
+            verify(question)
+            waitForRendering(question)
+            compare(named(question, "usurpedExisting").count, 2, "the account's own folders")
+            compare(named(question, "usurpedTyped").text, "Usurpations", "the name offered")
+            mouseClick(named(question, "usurpedCreate"))
+            compare(mock.asked, [["home", "Usurpations", true, "/stand-in/mail/home/cur/1"]], "made under the name typed, the message moved once it is")
+            named(question, "usurpedExisting").currentIndex = 0
+            mouseClick(named(question, "usurpedUse"))
+            compare(mock.asked[1], ["home", "INBOX.Club", false, "/stand-in/mail/home/cur/1"], "an existing one, by its server name")
+            named(question, "usurpedTyped").text = "  "
+            verify(!named(question, "usurpedCreate").enabled, "no folder without a name")
+            let cancelled = 0
+            question.cancelled.connect(() => cancelled++)
+            mouseClick(named(question, "usurpedCancel"))
+            compare(cancelled, 1)
+            verify(question.width <= root.width && named(question, "usurpedCreate").x + named(question, "usurpedCreate").width <= root.width, "within a phone's edge")
         }
     }
 }

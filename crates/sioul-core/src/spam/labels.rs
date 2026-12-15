@@ -276,6 +276,24 @@ pub fn said_ham(card: &Card) -> bool {
     kept(|entries| said_ham_in(entries, card))
 }
 
+/// Your newest word on the message on `card` (docs/porch.md, "Spam, usurped
+/// or legitimate"): the newest line of every device's label log about it,
+/// else a `$NotJunk` your other mail apps set (`Source::NotJunk`); none when
+/// nobody said anything. `$Junk` alone is no word of yours: providers set it.
+pub fn said_word(card: &Card) -> Option<Source> {
+    let keywords = card.path.as_deref().map(crate::maildir::keywords_of).unwrap_or_default();
+    let logged = match card.account.as_deref() {
+        Some(account) => kept(|entries| word_as(entries, account, card)),
+        None => None,
+    };
+    logged.or_else(|| (keywords.not_junk && !keywords.junk).then_some(Source::NotJunk))
+}
+
+/// The newest entry of `entries` about the message on `card` in `account`, by its source.
+pub fn word_as(entries: &[Entry], account: &str, card: &Card) -> Option<Source> {
+    newest_as(entries, account, card).map(|e| e.source)
+}
+
 /// Whether the newest entry of `entries` (oldest first) about the message on
 /// `card` says it is not spam: an entry of its account with its Message-ID,
 /// wherever the message was then (the logs of other devices name it by the
@@ -298,6 +316,11 @@ pub fn said_in(entries: &[Entry], card: &Card) -> Option<Label> {
 }
 
 fn said_as(entries: &[Entry], account: &str, card: &Card) -> Option<Label> {
+    newest_as(entries, account, card).map(|e| e.label)
+}
+
+/// The newest entry of `entries` (oldest first) about the message on `card` in `account`.
+fn newest_as<'a>(entries: &'a [Entry], account: &str, card: &Card) -> Option<&'a Entry> {
     let id = card.message_id.as_deref().map(crate::mailindex::bare_id).filter(|id| !id.is_empty());
     entries
         .iter()
@@ -310,7 +333,6 @@ fn said_as(entries: &[Entry], account: &str, card: &Card) -> Option<Label> {
                     _ => false,
                 }
         })
-        .map(|e| e.label)
 }
 
 /// What "It is genuine" and "It is forged" did to your words (docs/porch.md,
@@ -635,6 +657,22 @@ mod tests {
         let line = serde_json::to_string(&Vouch::now(None, "Survey.Example.", false)).unwrap();
         assert!(line.contains("\"domain\":\"survey.example\"") && !line.contains("brand"), "{line}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The newest word on a message, by its source, for its state (legitimate,
+    /// usurped, spam): another account's line or another message's says nothing.
+    #[test]
+    fn the_newest_word_is_read_by_its_source() {
+        let mut card = Card::from_bytes(b"From: Exemple <a@web.example>\r\nMessage-ID: <word@web.example>\r\nSubject: x\r\n\r\nx\r\n").unwrap();
+        card.account = Some("home".into());
+        let said = |at: i64, account: &str, id: &str, source: Source| Entry { at, account: account.into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some(id.into()), label: source.label(), source };
+        assert_eq!(word_as(&[], "home", &card), None);
+        let entries = [said(10, "home", "word@web.example", Source::Junk), said(20, "home", "word@web.example", Source::Forged), said(30, "work", "word@web.example", Source::NotSpam), said(40, "home", "other@web.example", Source::Genuine)];
+        assert_eq!(word_as(&entries, "home", &card), Some(Source::Forged));
+        assert_eq!(said_in(&entries, &card), Some(Label::Spam));
+        // No account: no line read, and no keyword in a file name either.
+        card.account = None;
+        assert_eq!(said_word(&card), None);
     }
 
     /// "It is forged" after "It is genuine" takes the word back, on every

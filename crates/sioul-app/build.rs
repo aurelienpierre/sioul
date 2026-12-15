@@ -143,6 +143,8 @@ fn main() {
         "qml/SpamFilter.qml",
         "qml/LeaveSpam.qml",
         "qml/ForgedBanner.qml",
+        "qml/StandingControl.qml",
+        "qml/UsurpedFolder.qml",
         "qml/MailFilters.qml",
         "qml/AttentionGrid.qml",
         "qml/ExceptionCard.qml",

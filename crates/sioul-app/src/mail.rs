@@ -1097,7 +1097,11 @@ fn forged_act(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathB
             set_status(qt, tr().text("forged-folder-first", None));
             return;
         };
+        // In that folder already, another word said otherwise (spam, genuine): your word alone, at once.
         if mailbox::folder_of(&account, &file).is_some_and(|f| f.name == folder) {
+            let said = mailbox::label(&account, &file, sioul_core::spam::labels::Source::Forged);
+            set_status(qt, said.map_or_else(|e| e.sentence(tr(), &account.id), |()| tr().text("standing-said-usurped", None)));
+            show(qt, shared);
             return;
         }
         let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
@@ -1225,7 +1229,7 @@ pub(crate) fn forged_moved_line(account: &Account, moved: &[sioul_core::forged::
 /// typed (`create`: under the inbox where the server keeps its folders
 /// there): written in the account's settings, and the folders kept here
 /// marked at once. Sioul never makes it by itself (docs/porch.md, "Forged mail").
-pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool) {
+pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, name: String, create: bool, key: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("forged", move || {
         let config = load_config();
@@ -1262,6 +1266,15 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
         let title = mailbox::folders(&account.id).into_iter().find(|f| f.name == chosen).map_or(chosen, |f| f.display);
         set_status(&qt, say("forged-folder-made", &[("account", account.address.clone().unwrap_or(account.id.clone())), ("folder", title)]));
         show(&qt, &shared);
+        // Asked while choosing Usurped on a message (the words of 15 December 2026: the card did not show the
+        // folder once made): its card read again, then the move chosen, with Undo.
+        if key.is_empty() {
+            return;
+        }
+        crate::backend::read_now(&qt, &shared, key.clone());
+        if let Some((account, file)) = locate(&key) {
+            forged_act(&qt, &shared, account, file, false);
+        }
     });
 }
 
