@@ -669,6 +669,16 @@ pub const TOOLS: &[Tool] = &[
         run: read::list_projects,
     },
     Tool {
+        name: "get_project",
+        title: "Read a project",
+        description: "One project open to agents, by its id: in `fields` every field of it, as update_project takes them: its title, kind (\"project\" for work for a client), where it stands, client, hourly rate, budget, what it is for (area), the files of its record, its routes (which mail belongs to it) and its models of task; and, read only, its id and whether it is open to agents (the person's switch). A project closed to agents is refused. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "project": { "type": "string", "description": "Its id (list_projects), or its address sioul:project/<id>." } }), &["project"]),
+        run: super::projects::get_project,
+    },
+    Tool {
         name: "list_rules",
         title: "Rules",
         description: "The rules that automate Sioul, in words and as data: whether each is on, when it acts, its when conditions, its action and parameters, and any task models it names. With `id`, one rule. Reading only: no rule is made, changed or removed.",
@@ -870,7 +880,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "time",
         title: "Time noted",
-        description: "Time noted, by the timer or by hand, from a day to another (the last 30 days by default), one project or all: by project, the time, its billable part and what is not billed yet; then each stretch, with its day, length, task, and the invoice that billed it. Read-only.",
+        description: "Time noted, by the timer or by hand, from a day to another (the last 30 days by default), one project or all: by project, the time, its billable part and what is not billed yet; then each stretch, with its day, length, task, and the invoice that billed it, and in `fields` every field of it as update_time takes them (its `key` names it); `running`, the timer running now, every field of it (timer works it). Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -909,12 +919,22 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "reminders",
         title: "Reminders",
-        description: "What Sioul will remind the person of in the coming days (14 by default): events, dates asked, waits over, payments planned, papers to renew, contracts renewing, what the money watch noticed; each with when, and whether it was told already. Read-only.",
+        description: "What Sioul will remind the person of in the coming days (14 by default): events, dates asked, waits over, payments planned, papers to renew, contracts renewing, what the money watch noticed; each with when, whether it was told already, and in `fields` every field of it (its `key` names it for update_reminder). Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
         schema: || object(json!({ "days": { "type": "integer", "minimum": 1, "maximum": 92, "description": "14 by default." } }), &[]),
         run: records::reminders,
+    },
+    Tool {
+        name: "routines",
+        title: "Routines",
+        description: "The person's routines (Tasks ▸ Routines): each a sequence of timed steps played one at a time, with its id, title, whether each step starts by itself (auto), and its steps (step: title, minutes, what it opens: \"\", \"porch\" or a task's address), in `fields` as add_routine and update_routine take them. The admin window's own routine is Sioul's, made from what is there now: not listed. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({}), &[]),
+        run: super::routines::routines,
     },
     Tool {
         name: "now",
@@ -1041,7 +1061,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "agenda_settings",
         title: "An agenda's settings",
-        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time; or sets one of those for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
+        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time, and in `fields` every field of each, as update_calendar takes them (its name, colour, where it is kept, and all the person said of it); or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1529,7 +1549,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "link",
         title: "Tie two things",
-        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has (a message, a task, an event, a note, a contact, a project, a draft, a paper, a letter, a budget, a contract, an invoice, a money movement, a person, a site, a supply, a bookmark), or a web address (https://…); a thing the person keeps from agents is refused. Nothing else changes. Said in Sioul's window with Undo; unlink undoes a tie.",
+        description: "Ties two things, as the window's Link does: the tie is written into the task, the event or the note's front matter when one of the two can hold it (the next sync sends a changed task or event), else into Sioul's own links file (links.toml), as a message is never changed. Both are Sioul's addresses of things it has (a message, a task, an event, a note, a contact, a project, a draft, a paper, a letter, a budget, a contract, an invoice, a money movement, a person, a site, a supply, a bookmark), or a web address (https://…); a thing the person keeps from agents is refused. `fields` gives the tie a label and a relation (label, rel: related, describedby, via…), written in the task's or the event's link that holds it, a tie there already too; a tie kept in Sioul's own file or a note's front matter takes none. Nothing else changes. Said in Sioul's window with Undo; unlink undoes a tie.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1538,6 +1558,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "from": { "type": "string", "description": "An address: mid:…, sioul:task/…, sioul:event/…, sioul:note/…, sioul:contact/…, sioul:project/…, sioul:draft/…, sioul:paper/…, sioul:letter/…, sioul:budget/…" },
                     "to": { "type": "string", "description": "Another address." },
+                    "fields": super::fields::schema_read_by("link", "links"),
                 }),
                 &["from", "to"],
             )
@@ -1868,6 +1889,196 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: write::set_project_state,
+    },
+    Tool {
+        name: "add_time",
+        title: "Note time",
+        description: "Only when the person asked for it: notes time by hand, as the Time page's “Note time” does: `fields` as time gives a stretch's (minutes, a task by its UID or a project by its id, the note, unbilled), `at` for when it began (2026-10-05T09:00, the person's time; it ends now unsaid). Typed by hand, as the page notes it. Nothing else changes. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "fields": super::fields::schema_read_by("time", "time"),
+                    "at": { "type": "string", "description": "When it began, 2026-10-05T09:00 in the person's time, in place of fields.start." },
+                }),
+                &["fields"],
+            )
+        },
+        run: super::timenoted::add_time,
+    },
+    Tool {
+        name: "update_time",
+        title: "Correct time noted",
+        description: "Only when the person asked for it: changes a stretch of time noted, by the timer or by hand, as the Time page's form does: `fields` as time gives them, merged over it (when it began, minutes, its task or project, the note, unbilled, done); a stretch the timer measured whose minutes change becomes corrected. Billed time stays as billed. Nothing else changes. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "time": { "type": "string", "description": "The stretch's key, as time gives it in its fields." },
+                    "fields": super::fields::schema_read_by("time", "time"),
+                    "at": { "type": "string", "description": "When it began, 2026-10-05T09:00 in the person's time, in place of fields.start." },
+                }),
+                &["time"],
+            )
+        },
+        run: super::timenoted::update_time,
+    },
+    Tool {
+        name: "delete_time",
+        title: "Take out time noted",
+        description: "Only when the person asked for it: changes the time noted by taking out one stretch noted by mistake, as the Time page does; billed time stays. Nothing else changes. Said in Sioul's window with Undo, which puts it back.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "time": { "type": "string", "description": "The stretch's key, as time gives it in its fields." } }), &["time"]),
+        run: super::timenoted::delete_time,
+    },
+    Tool {
+        name: "timer",
+        title: "The timer",
+        description: "Only when the person asked for it: changes the timer as its buttons do: start on a task (minutes chosen, 25 unsaid, 0 counting up; a task not started is then started), pause, resume, extend by minutes, stop (the stretch noted, with a note of where the person stopped). One timer at a time: stop the one running first. complete_task marks a task done. Said in Sioul's window with Undo. time gives the timer running.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "action": { "type": "string", "enum": ["start", "pause", "resume", "extend", "stop"], "description": "What to do with it." },
+                    "task": { "type": "string", "description": "For start: the task, its UID or sioul:task/<uid>." },
+                    "minutes": { "type": "integer", "minimum": 0, "maximum": 600, "description": "For start, the minutes chosen (25 unsaid, 0 counting up); for extend, how many more." },
+                    "note": { "type": "string", "description": "For stop: where the person stopped, kept with the stretch." },
+                }),
+                &["action"],
+            )
+        },
+        run: super::timenoted::timer,
+    },
+    Tool {
+        name: "add_routine",
+        title: "Add a routine",
+        description: "Only when the person asked for it: changes the routines by adding one, as the Routines page does: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself). Its id is made from its title. Written in the default profile's configuration, in the sealed store; nothing else changes. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || object(json!({ "fields": super::fields::schema_read_by("routine", "routines") }), &["fields"]),
+        run: super::routines::add_routine,
+    },
+    Tool {
+        name: "update_routine",
+        title: "Change a routine",
+        description: "Only when the person asked for it: changes a routine's fields, as routines gives them, merged over it (its steps given whole). Written in the default profile's configuration, in the sealed store; nothing else changes. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "routine": { "type": "string", "description": "Its id (routines)." },
+                    "fields": super::fields::schema_read_by("routine", "routines"),
+                }),
+                &["routine", "fields"],
+            )
+        },
+        run: super::routines::update_routine,
+    },
+    Tool {
+        name: "delete_routine",
+        title: "Take out a routine",
+        description: "Only when the person asked for it: changes the routines by taking one out, as the Routines page does. Nothing else changes. Said in Sioul's window with Undo, which puts it back.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "routine": { "type": "string", "description": "Its id (routines)." } }), &["routine"]),
+        run: super::routines::delete_routine,
+    },
+    Tool {
+        name: "update_reminder",
+        title: "Mark a reminder told",
+        description: "Only when the person asked for it: changes whether a reminder was told (`fields.told`): true, it does not come (as once the window said it); false, it comes when its time is there. Every other field of a reminder is computed from what it is about: change that thing (a task's date asked, an event's reminder), and the reminder follows. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "reminder": { "type": "string", "description": "Its key, as reminders gives it." },
+                    "fields": super::fields::schema_read_by("reminder", "reminders"),
+                }),
+                &["reminder", "fields"],
+            )
+        },
+        run: super::kept::update_reminder,
+    },
+    Tool {
+        name: "update_calendar",
+        title: "Change a calendar or a task list",
+        description: "Only when the person asked for it: changes a calendar's or a task list's fields, as Agenda ⚙'s card does: `fields` as agenda_settings gives them, merged over it: its name (display_name) and colour, sent to its server by the next sync; and what the person says of it (whose it is, its person, what it is for, all day or outside work, read and write or availability, its tasks in the plan, busy time, a child's other parent and who usually takes each kind of event), written in the default profile's configuration, in the sealed store. One its server lets be read only keeps its name and colour; an agenda kept for a person's sake is refused. As the window does, a child's, a partner's or another parent's agenda takes its person by the name it says (found in the household, or made there); an agenda made someone's that names no one open to agents is then kept from agents, and the answer says so (kept_from_agents). Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "calendar": { "type": "string", "description": "Its place, account/id (agenda_settings)." },
+                    "fields": super::fields::schema_read_by("calendar", "agenda_settings"),
+                }),
+                &["calendar", "fields"],
+            )
+        },
+        run: super::calendars::update_calendar,
+    },
+    Tool {
+        name: "add_calendar",
+        title: "Make a calendar or a task list",
+        description: "Only when the person asked for it, with the name the person gave: changes the agendas by making a calendar or a task list, as Agenda ⚙'s “New agenda” does: on this computer only (account \"local\"), or on an account's server, which the next sync makes it on. Sioul never makes one on a server without a name the person typed: `name` is that name, never one an agent chose. Said in Sioul's window.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "name": { "type": "string", "description": "Its name, as the person gave it." },
+                    "account": { "type": "string", "description": "\"local\" to keep it on this computer only, or a calendars account's id (agenda_settings gives each agenda's account)." },
+                    "colour": { "type": "string", "description": "#rrggbb; none unsaid." },
+                    "events": { "type": "boolean", "description": "It takes events (true unsaid)." },
+                    "tasks": { "type": "boolean", "description": "It takes tasks: a task list (false unsaid)." },
+                }),
+                &["name", "account"],
+            )
+        },
+        run: super::calendars::add_calendar,
+    },
+    Tool {
+        name: "add_project",
+        title: "Add a project",
+        description: "Only when the person asked for it: changes the projects by adding one, as the Projects page does: `fields` as get_project gives one (its title at least; kind, client, rate, budget, area, files, routes, models). It opens to agents, as a new project does. Nothing else changes. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || object(json!({ "fields": super::fields::schema_read_by("project", "get_project") }), &["fields"]),
+        run: super::projects::add_project,
+    },
+    Tool {
+        name: "update_project",
+        title: "Change a project",
+        description: "Only when the person asked for it: changes a project's fields, as its page does: `fields` as get_project gives them, merged over it: title, kind, where it stands, client, rate, budget, area, the files of its record, its routes and its models of task (each list given whole). Whether it is open to agents is the person's alone. A project closed to agents is refused. Nothing else changes. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "project": { "type": "string", "description": "Its id (list_projects)." },
+                    "fields": super::fields::schema_read_by("project", "get_project"),
+                }),
+                &["project", "fields"],
+            )
+        },
+        run: super::projects::update_project,
     },
     Tool {
         name: "update_profile",

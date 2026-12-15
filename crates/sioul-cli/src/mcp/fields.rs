@@ -67,6 +67,15 @@ pub(super) fn schema(kind: &str) -> Value {
     })
 }
 
+/// The `fields` argument of a tool that writes a record Sioul keeps in its
+/// own files (`kind`: time, a routine, a reminder, a project, a calendar, a
+/// tie), whose whole record `reader` gives: as `schema`.
+pub(super) fn schema_read_by(kind: &str, reader: &str) -> Value {
+    let mut schema = schema(kind);
+    schema["description"] = json!(format!("Any field of the {kind}, as `fields` of {reader} gives them, merged over it (null: the field's default); the others stay as they are. A field given as it reads changes nothing, so the whole record read may be given back with what changes; a read-only one changed is refused, saying why."));
+    schema
+}
+
 /// The `fields` given, an object; None when not given.
 pub(super) fn given(args: &Args) -> Result<Option<Map<String, Value>>, String> {
     match args.raw("fields") {

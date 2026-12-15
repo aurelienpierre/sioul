@@ -60,7 +60,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 - **A person** (`profile`'s `fields`, `update_profile`'s `fields`) is written through the household's own writer (`persons::change`, under its lock), checked as the person's page checks it: a person of the household keeps a name no other of their side has; your own relation is never changed; a child's other parent's children are children of the household open to agents, and someone who is no child's other parent has none; phones, e-mail addresses and places are kept under their ids (a key that is no id gets one of its own; null takes one out), each entry's later-version keys kept. A card given to a person leaves whoever had it (a card is one person's at a time, as `Persons::link_card` keeps it), never someone closed to agents; a card or a child kept from agents is left out of what is read and kept in what is written. **The person's switches for agents** (`agents`, `agents_health`, and `health_to_agents` once it lands) are read only in every table that has them (`fields::SWITCHES`): agents never change their own access. **A rename** renames what named them by the old name, as their page does (the window's `rename_texts`): the papers' holder texts (`persons::rename_holders`, in the wallet under its lock) and the agendas' words (`persons::renamed_agendas`), in the same Undo; an agenda's words live in config.toml, written only through the sealed store's door (`settings::writable_config`), so a rename that would change one is refused, nothing written, where that door is closed.
 - **Who takes a child's task** (`holder`) is written as the child's page answers it (`holders::with_taken`): in a child's list alone, for you (one of your own addresses) or the child's other parent the agenda names, `since` stamped when the holder or the answer changes; null takes it off. The other parent is never asked by mail from here: the window drafts that invitation when you choose them on the child's page.
 
-**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task, a sample event, a contact card as a CardDAV server gives one and a person of the household, each with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo (the card where it was, byte for byte; the household's store byte for byte). A change of a card's notes alone leaves every other line as the server wrote it. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: time, routines, reminders, projects and calendars; papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches); a tie's label and relation. Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
+**The guard** (`crates/sioul-cli/src/mcp/tests/fields.rs`): a sample task, a sample event, a contact card as a CardDAV server gives one and a person of the household, each with every field set, written by their own writers, read back whole through MCP, then every field written through MCP and read back as written, and put back by Undo (the card where it was, byte for byte; the household's store byte for byte). A change of a card's notes alone leaves every other line as the server wrote it. A field the table writes that the sample does not change, or a field read that the table does not have, fails. Every data type is either guarded there, with a table, or a known gap (`fields::KNOWN_GAPS`), with the step of the plan that brings its table: papers, letters, contracts and supplies; money accounts, budgets, movements, invoices, clients, rules and settings; mail and drafts; texts, calls, the phone's messages, notes, bookmarks, captures, sites and devices; the person's own health (the Agents page and its switches). Time, the timer, routines, reminders, projects, calendars and ties are guarded in `tests/fields_kept.rs` (below). Each step takes its types out of that list, and the guard then holds them too. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_field`).
 
 #### A task's fields
 
@@ -220,6 +220,133 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `id` | read only | Made once with the person. |
 | `health_to_agents` | read only | Your own switch for your health, in `[me]` (once it lands): agents never change their own access. |
 
+### The records Sioul keeps: time, routines, reminders, projects, calendars, ties
+
+Step 4 of the plan of 12 December 2026 brings the records Sioul keeps in its own files and folders under the same rule, each with its table (`sioul_core::fields`, from the struct its writer keeps: `timelog::Session`, `timelog::Running`, `routines::Routine`, `reminders::Reminder`, `projects::ProjectEdit` beside `projects::Project`, `agendas::Said` beside `vdir::Collection`, `tasks::Link` beside `links::Edge`; `build.rs`'s `KEPT_RECORDS`), read whole in `fields` and written through the tools below, each change said in the window with Undo (the files it wrote, as they were: a month of time and the timer's own file, the configuration, the projects' file, a calendar's folder), merged as JSON Merge Patch, a field given as it reads changing nothing.
+- **Time noted** (`time` gives each stretch's `fields`, its `key` naming it, and `running`, the timer): `add_time` notes time by hand, typed, as the Time page's "Note time" (`timelog::record_in`); `update_time` corrects a stretch, moved to its month when its day changes, a measured one whose minutes change becoming corrected (`timelog::change_in`, `Session::set_minutes`); `delete_time` takes one out (`timelog::remove_in`). Billed time stays as billed. A task or a project must be one the agent may write into; time kept from agents is refused as kept.
+- **The timer** (`timer`): start on a task (the task then started, as the window's Start), pause, resume, extend, stop (the stretch noted, with a note of where the person stopped), as its buttons do (`keep_running_in`, `change_running_in`, `finish_noted_in`); one at a time. Its fields are read only: the tool's actions set them.
+- **Routines** (`routines`; `add_routine`, `update_routine`, `delete_routine`): written one at a time through the configuration's writer (`routines::change`, under its lock), as the Routines page saves one, its id made from its title; a step opens nothing, the Porch or a task the agent may see. In the default profile's configuration, in the sealed store, as `hours` writes (`settings::writable_config`). The admin window's own routine is Sioul's, made from what is there now: not listed.
+- **Reminders** (`reminders` gives each one's `fields`, its `key` naming it): computed from what each is about, every field read only but `told`, which `update_reminder` writes as the window marks one told (`reminders::claim`; false takes the mark off: it comes when its time is there).
+- **Projects** (`get_project`; `update_project`, `add_project`): the form's fields through `projects::save_project` (whether it is open to agents never: `ai` is the person's switch, read only), its files (`projects::set_files`), its routes (`set_routes`, as its page writes them) and its models of task (`set_models`, each by its id, as the route's form writes one), in one Undo. A project closed to agents is refused; a route makes one of the project's models or nothing. A new project opens to agents, as one made in the window does.
+- **Calendars and task lists** (`agenda_settings` gives each one's `fields`; `update_calendar`, `add_calendar`): its name and colour in its folder (`vdir::rename_collection`, `recolour_collection`), only one the person's own, as Agenda ⚙'s card offers it; what the person says of it (`[agenda.calendars."<place>"]`) checked as `agenda_settings` checks it (`settings::agenda_change`) and written in the configuration, in the sealed store, a child's other parent, how they answer and who usually takes each kind of event for a child's agenda alone; then, as the window does once whose it is, its person or a child's other parent changes (`persons::tie_role`), its person found in the household by the name it says, or made there (`calendars::tie_role`, `Persons::for_role`); one Undo for all. A change the window allows is allowed: an agenda made a child's, a partner's, a parent's or someone's that names no one open to agents is written, and is then kept from agents (`Persons::closed_agendas`), which the answer says (`kept_from_agents`), so that the agent knows it no longer reaches it. `add_calendar` makes one on this device only (account `local`) or on an account's server, only under the name the person gave (the rule of 3 December 2026: Sioul never makes a server's calendar by itself), said in the window without Undo, as the window's "New agenda" makes one.
+- **Ties** (`links` gives each tie's `fields`: its ends, how, where it is written, its label and relation): `link` takes `fields.label` and `fields.rel`, written in the task's or the event's LINK line that holds the tie (`Loaded::relabel`, `links::relabelled`), a tie there already given them alone; a tie kept in Sioul's own file, a note's front matter, a contact's or a project's line holds none, and is refused so; the pairing's own relation is never written.
+
+The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; what lives in the configuration is refused through MCP in the tests' home, which keeps no sealed store, and written by the same functions on a configuration of the test's own. The tables below are checked against the code (`fields::tests::the_developers_note_lists_every_kept_field`).
+
+#### Time noted: a stretch's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `id` | read only | Given once when the time is noted. |
+| `task` | read and written | A task the agent may see; "" for a project alone. |
+| `project` | read and written | A project open to agents; "" for its task's. |
+| `unbilled` | read and written | |
+| `invoice` | read only | Written when an invoice bills it. |
+| `start` | read and written | Unix seconds; moved to its month. |
+| `minutes` | read and written | A measured stretch whose minutes change becomes corrected. |
+| `done` | read and written | |
+| `note` | read and written | |
+| `kind` | read only | Measured, typed or corrected: how its minutes were known. |
+| `key` | read only | What update_time and delete_time name it by. |
+| `when` | read only | `start` in the person's time zone. |
+| `title` | read only | Its task's or its project's. |
+
+#### The timer's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `task` | read only | `timer start`. |
+| `start` | read only | `timer start`. |
+| `planned` | read only | `timer start` and `extend`. |
+| `paused_at` | read only | `timer pause` and `resume`. |
+| `paused` | read only | `timer pause` and `resume`. |
+| `busy` | read only | `timer start`, as its task says. |
+| `elapsed` | read only | Computed. |
+| `title` | read only | Its task's. |
+
+#### A routine's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `id` | read only | Made from its title when it is added. |
+| `title` | read and written | |
+| `auto` | read and written | |
+| `step` | read and written | Its steps in order: title, minutes, what each opens. |
+
+#### A reminder's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `key` | read only | Worked out from what it is about and its date. |
+| `kind` | read only | Computed from what it is about. |
+| `at` | read only | Computed. |
+| `until` | read only | Computed. |
+| `title` | read only | Computed. |
+| `body` | read only | Computed. |
+| `target` | internal | Sioul's own handle: `about` names it. |
+| `work` | read only | Computed. |
+| `starts` | read only | Computed. |
+| `names` | read only | Computed. |
+| `event` | read only | Computed. |
+| `about` | read only | Its thing's address. |
+| `told` | read and written | Its mark of told (`reminders::claim`). |
+
+#### A project's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `title` | read and written | |
+| `kind` | read and written | "project", or "" for a matter of the person's own. |
+| `status` | read and written | open (""), waiting, closed, archived. |
+| `client` | read and written | |
+| `rate` | read and written | |
+| `budget` | read and written | |
+| `area` | read and written | Written only when its kinds change. |
+| `ai` | read only | The person's own switch: agents never change their own access. |
+| `id` | read only | Made from its title when it is added. |
+| `files` | read and written | `projects::set_files`. |
+| `routes` | read and written | `projects::set_routes`. |
+| `models` | read and written | `projects::set_models`. |
+
+#### A calendar's or a task list's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `whose` | read and written | In the configuration, checked as `agenda_settings` checks it. |
+| `role` | read only | Written with `whose`. |
+| `name` | read only | Written with `person`. |
+| `area` | read and written | |
+| `reaches` | read and written | |
+| `access` | read and written | |
+| `parent` | read and written | A child's agenda alone. |
+| `parent_address` | read and written | A child's agenda alone. |
+| `parent_answers` | read and written | A child's agenda alone. |
+| `holders` | read and written | A child's agenda alone (`agendas::set_standing`). |
+| `titles` | read and written | |
+| `plan` | read and written | |
+| `person` | read and written | Someone of the household open to agents, of the agenda's relation. |
+| `parent_person` | read and written | A child's other parent open to agents. |
+| `busy_time` | read and written | Through its switch's own door (`agendas::set_busy_time`). |
+| `place` | read only | Its account and id. |
+| `file` | internal | Its folder: its place names it. |
+| `display_name` | read and written | Its folder's name; the next sync tells its server. |
+| `colour` | read and written | Its folder's colour; the next sync tells its server. |
+| `read_only` | read only | Its server's. |
+| `components` | read only | Said when it is made. |
+| `kept` | read only | On this device only (""), or its server's domain. |
+
+#### A tie's fields
+
+| Field | Access | Where it is written, or why it is not |
+|---|---|---|
+| `uri` | read only | The address as its line writes it. |
+| `label` | read and written | In the task's or the event's LINK line. |
+| `rel` | read and written | In the task's or the event's LINK line. |
+| `from` | read only | `link` and `unlink` make and undo the tie. |
+| `to` | read only | `link` and `unlink` make and undo the tie. |
+| `how` | read only | Said by where and how it is written. |
+| `held_in` | read only | Where link wrote it. |
+
 ### Reading and changing settings
 
 The explicit `edit_config` tool works on an allow-list kept in code (`mcp::write::AGENT_EDITABLE`, review of 8 December 2026, B1–B3): a few leaves of how Sioul looks and counts a day (language, theme, reading, the task estimate, the planning window, the agenda's hours and gaps), and whether the weather shows the air quality (`weather.air_quality`, 14 December 2026: it reaches no one new, Open-Meteo having the weather's place already), each with the reason it is safe; and each mail account's three fields for forged mail, by the account's id (`mcp::write::AGENT_EDITABLE_ACCOUNT`: `account.<id>.forged_folder`, `account.<id>.forged_move`, `account.<id>.mark_phishing`; the standing rule of 12 December 2026 that every field ships with MCP, review of the second build, SF8). A folder for forged mail is checked as the window checks it (`forged::choose`: one the server has, with no other purpose, by either name, written by its server name; `""` for none), and never made: the person makes one in Sioul; the folders kept here take its role at once (`mcp::write::set_account_and_say`). Nothing else of an account is read or written. `list` gives those keys, what each takes and why it is safe, in its text as in its data (a client may pass on the text alone, issue #3); `read` gives their parsed values, never the file's text, which holds accounts, sites (health portals among them), invoices' bank details and the person's own words; `set` changes one of them with a TOML literal. Every other key is refused, a key added to Sioul later included until it joins the list with its reason: servers, secrets, paths, the sharing, formats, what reaches the person, pauses and doses, health and every `[mcp]` consent setting stay the person's, in Sioul's Settings. A change is said in the window with Undo (`agentwrites`), as other MCP writes are. It parses the edited TOML as a Sioul `Config` before writing, preserving unrelated keys and comments. The tool only works with the default profile and only when `config.toml` is currently routed through its sealed store. Both reads and writes go through `sioul_core::sealed::files`: Sioul opens the file through the store and seals each successful write again, with the previous version recoverable. MCP never receives or handles the store key or raw encrypted blobs. A custom `--config` path, a link, or a config file not yet sealed is refused, so the endpoint never silently edits a clear file.
@@ -335,6 +462,13 @@ The new reading tools change nothing anywhere. Health (medicines, doses, needs, 
 | `update_profile` | Your details, or those of someone opened to agents, changed when you asked ([persons.md](persons.md#defaults)): `full_name`, `usual_name`, `name`, `born`, and `phones`, `emails` or `places` each given whole, an entry equal to one before keeping its id so that the sharing merges it as one (and what a later version wrote in it); or any field in `fields` ("Every field", "A person"); someone closed refused, never named; their switches refused. Written under the store's lock (`persons::change`), said in the window with Undo (`agentwrites`). |
 | `add_contact` | A new card, as the form writes one (vCard 3.0, its own UID), into `fields.book` or the book new contacts go into; a name or an e-mail address needed. Refused while things in no project are closed to agents. Said in the window with Undo. |
 | `update_contact` | A card's fields, as the window writes a card ("Every field", "A contact card"); `confirm` to move it to a book that would not keep everything, or that changes who reaches you. Said in the window with Undo. |
+| `add_time`, `update_time`, `delete_time` | Time noted by hand, a stretch corrected or taken out, as the Time page does (`timelog::record_in`, `change_in`, `remove_in`), in its month's file; billed time stays. Said in the window with Undo. |
+| `timer` | The timer started on a task (the task then started), paused, resumed, extended or stopped (the stretch noted), as its buttons do; `time/running.toml` and the month's file. Said in the window with Undo. |
+| `add_routine`, `update_routine`, `delete_routine` | One routine of `[[routine]]` added, changed or taken out (`routines::change`), in the default profile's configuration, in the sealed store. Said in the window with Undo. |
+| `update_reminder` | A reminder's mark of told made or taken off (`reminders::claim`). Said in the window with Undo. |
+| `update_calendar` | A calendar's or a task list's name and colour in its folder (the next sync tells its server), and what the person says of it in the configuration, in the sealed store. Said in the window with Undo. |
+| `add_calendar` | A calendar or a task list made on this device only or on an account's server (by the next sync), only under the name the person gave. Said in the window. |
+| `get_project`, `add_project`, `update_project` | Nothing (`get_project`); a project added, or its fields changed, in the projects' file: its form (`save_project`), files, routes and models of task, never whether it is open to agents. Said in the window with Undo. |
 
 **Said in the window, with Undo** (25 October 2026, `agentwrites`): each change of an event or a task an agent makes is written as one line in `$XDG_STATE_HOME/sioul/mcp/said.jsonl` (yours alone, never shared, a day kept): what the window says ("An AI agent moved the event “Dentist” to Personnel."), and each file it wrote as it was before and after. Each line stamps `$XDG_STATE_HOME/sioul/changes/agents` beside the kinds' stamps, and the window reads what was added when that stamp moves (it looked every two seconds until 13 December 2026; [client.md](client.md#every-view-shows-a-change-at-once)), says it in the status line and offers **Undo**, which puts the files back only while they are still as the agent left them (a sync or you changed one since: "Too late to undo"). Its server learns of a change, and of its undoing, at the next sync. Writes go through the same consent as every tool: nothing kept from agents is found, nothing in a project closed to them is changed (`items::may_change`); tested in `mcp::tests::events_and_tasks_are_changed_one_by_one`.
 
@@ -455,6 +589,7 @@ Not there yet:
 - reading: a note found and read; a message by its Message-ID and by its file, genuine, in its project, its IBAN masked; a code never given; paths outside the mail refused (`..`, another computer's share, a relative path, a link inside the Maildir pointing out); the Porch; tasks, projects, links;
 - the mailbox (`the_mailbox_for_agents`): each message once with every address holding it, never a file's path; spam, sent, unread and one address asked apart; blocked senders counted; spam refused with `[mcp] spam = false` (`search_mail`'s `kind` too); a cursor across three answers, a message arriving between them, nothing twice, nothing skipped; `mid:` and `sioul:mail/` naming the inbox's copy rather than the trash's in `read_message`, `links`, `draft_reply` and `spam_label`; nothing marked read; a closed project's message never listed nor named, its count the same whatever the kind and the unread filter (`a_closed_project_is_never_shown`); a work Microsoft address kept (`work_microsoft_accounts_are_kept_from_agents`); its subjects masked (`codes_in_every_form`) and hostile mail "someone at" its domain (`hostile_mail_is_kept_from_agents`); health's planted words in none of its answers (`health_never_reaches_an_agent`); the log's retained arguments and handed-over addresses (`the_log_keeps_no_words`); the resting lines first and the cursor's form (`mailbox::tests`);
 - mail as data: a subject that would add a line kept on one, a text that plays the frame and Sioul kept inside a frame of its own, a new mark each answer; hostile mail (by its AI reading) neither read, nor listed by name, nor found by its words, nor answered;
+- every field of the records Sioul keeps (`tests/fields_kept.rs`, step 4): time noted, typed, read whole, every field changed (to another month) and read back, put back by Undo, taken out and put back; closed, kept and future time refused; the timer started (its task started), paused, resumed, extended, stopped and put back; a routine added, changed, taken out and put back on a configuration of the test's own, refused through MCP outside the sealed store; a reminder marked told and back; a project added, every field changed and put back, its switch, a closed project and a route making no model of its refused; a calendar made on this device only (none without a name), renamed and recoloured and put back, what the person says of it refused outside the sealed store and written on a configuration of the test's own; a tie's label and relation written in its task's link and put back, refused for a tie kept in Sioul's own file;
 - every field (`tests/fields.rs`, the guard of 12 December 2026): a task, an event, a contact card as a CardDAV server gives one (`every_field_of_a_contact_is_read_and_written_through_mcp`: its other lines, grouped label and picture kept byte for byte, moved to another book through the journal, a change of its notes alone leaving every other line as written, Undo putting it back byte for byte) and a person of the household (`every_field_of_a_person_is_read_and_written_through_mcp`: a card given leaving whoever had it, a card kept from agents kept, the store put back byte for byte by Undo; their switches, the other read-only fields, a closed child, a card kept from agents, a relation unknown, a name taken and your own relation refused) with every field set, read whole; what a card refuses and what a new one takes, the open call tied to an office ticked when it first gets hours, one Undo for both (`contact_fields_refuse_what_they_cannot_write_and_add_what_they_can`); who takes a child's task (`a_child_s_task_says_who_takes_it`); a person renamed renaming a paper's holder text in the same Undo, a rename an agenda would follow refused where config.toml cannot be written (`a_person_renamed_renames_the_texts_that_named_them`); a task and an event with every field set, read whole, every field written through `fields` and read back as written, put back by Undo; a type with a table and no guard, or a field written and left out of the sample, fails; what `fields` refuses (an unknown field, a read-only one, one given twice, a mask's mark, a wait for a task kept from agents, a closed project), nothing written; a meeting's own time written in the person's own file, the meeting byte for byte; `link` and `unlink` said with Undo;
 - writing: a task made from a message, in its project, tied to it, then done; a reply drafted, kept in Drafts, never sent; two notes of one title, neither over the other; an event, and a note tied to it inside it; wrong arguments refused; ties with a line break, to a file or to another scheme refused; titles, places, tags and subjects on one line in their files; a time in UTC moved to your zone; an event's own clock (`an_event_keeps_the_clock_it_is_given`): kept in UTC, its title changed and its times given in your zone, put on New York's, said in the agenda, a name that is no zone refused; note folders out of the notes, drives, device names and links refused, a very long title; recipients that hold a second address, a header or a borrowed name refused;
 - settings beyond one value: the hours (`an_agent_changes_the_hours_a_day_at_a_time`): listed; a kind, a day, a time, the same range twice or a range not there refused before anything is written, a day of several ranges changed only by its start, the profile left as it was; the default profile without a sealed store refused; a kind's week written as Settings ▸ Hours writes it, the other kind's kept, said in the window, put back by Undo; days and times read as the hours write them (`window::tests::days_and_times_read_as_the_hours_write_them`); a day's two ranges both written (`config::tests::settings_are_written_in_place`); an agenda's own settings (`an_agent_sets_an_agendas_own_settings`): a closed child's agenda left out, counted, refused by its place; a field, a value, a person of another relation or no one open, a child's agenda made yours refused before anything is written; busy time written as the switch writes it, nothing for an agenda not there; the devices (`an_agent_sets_what_a_device_is_for_and_what_a_phone_lets_ring`): this computer listed with no section Calls; a device, a field, an area, a cell, a name too long and a calls line on a computer refused before anything is written; a phone's switch `commercial` written through the card's door, a switch that does not read and a profile of one's own refused;

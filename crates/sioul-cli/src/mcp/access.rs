@@ -73,12 +73,17 @@ fn agendas_for_persons(s: &Session) -> (std::collections::BTreeSet<String>, std:
 /// (`persons::Persons::closed_agendas`) and Sioul's own calendars of busy
 /// blocks (`Agenda::mirror`); and the places of those kept for a person's sake.
 pub(super) fn open_agendas(s: &Session) -> (Vec<sioul_core::agendas::Agenda>, std::collections::BTreeSet<String>, sioul_core::persons::Persons) {
+    open_agendas_in(&s.config)
+}
+
+/// `open_agendas`, as a configuration says them (one just written: `update_calendar`).
+pub(super) fn open_agendas_in(config: &sioul_core::config::Config) -> (Vec<sioul_core::agendas::Agenda>, std::collections::BTreeSet<String>, sioul_core::persons::Persons) {
     use sioul_core::agendas;
     use sioul_core::persons::Persons;
-    let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
-    let own = sioul_core::persons::own_names(&s.config, &Persons::load(&Persons::default_path()));
-    let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
-    let all: Vec<agendas::Agenda> = agendas::all(&s.config).into_iter().filter(|a| !a.mirror).map(|a| a.with_persons(&persons)).collect();
+    let papers = config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
+    let own = sioul_core::persons::own_names(config, &Persons::load(&Persons::default_path()));
+    let persons = Persons::as_read(&Persons::default_path(), &config.agenda.calendars, &papers, &own);
+    let all: Vec<agendas::Agenda> = agendas::all(config).into_iter().filter(|a| !a.mirror).map(|a| a.with_persons(&persons)).collect();
     let closed = persons.closed_agendas(&all);
     let open = all.into_iter().filter(|a| !closed.contains(&a.id)).collect();
     (open, closed, persons)

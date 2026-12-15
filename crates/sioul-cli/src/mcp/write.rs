@@ -1280,13 +1280,82 @@ pub fn link(s: &Session, args: &Args) -> Result<Answer, String> {
     if from == to {
         return Err("A thing is not tied to itself.".into());
     }
-    let (written, change) = tie(s, &loaded, &from, &to)?;
+    // Its label and relation (`fields`, the standing rule of 12 December 2026), checked before anything is written.
+    let asked = match super::fields::given(args)? {
+        Some(given) => tie_asked(&loaded, &from, &to, &given)?,
+        None => None,
+    };
+    // A tie a LINK line holds already, given a label or a relation: that line alone is written again.
+    let (mut written, change) = if asked.is_some() && loaded.tie_link(&from, &to).is_some() { (String::new(), None) } else { tie(s, &loaded, &from, &to)? };
+    let made = change.is_some();
+    let mut files: Vec<FileChange> = change.into_iter().collect();
+    if let Some((label, rel)) = &asked {
+        // In the LINK line that holds the tie, as it is now that it is written.
+        let fresh = Loaded::read(&s.config);
+        let now = sioul_core::zone::now();
+        let labelled = notes::with_lock(|| -> Result<Option<FileChange>, String> {
+            let Some(line) = fresh.relabel(&from, &to, label, rel, &now) else { return Ok(None) };
+            let before = crate::files::read_to_string(&line.path).ok();
+            rewrite(s, &line)?;
+            Ok(Some(FileChange::of(&line.path, before)))
+        })?;
+        match labelled {
+            // One change per file, for one Undo: as it was before the tie, as it is now.
+            Some(change) if written.is_empty() => {
+                written = change.path.display().to_string();
+                files.push(change);
+            }
+            Some(change) => match files.iter_mut().find(|f| f.path == change.path) {
+                Some(first) => first.after = change.after,
+                None => files.push(change),
+            },
+            None => return Err("The tie was made, but no line of a task or an event holds it to take a label: it stays without one.".into()),
+        }
+    }
+    files.retain(|f| f.before != f.after);
     let text = s.say("link-made", &[("title", one_line(&shown_title(s, &world, &to)))]);
     // Said in the window with Undo, as every write of an agent's (R9 of the field audit, 12 December 2026).
-    if let Some(change) = change {
-        super::items::say_in_window(s.say("agent-tied", &[("from", one_line(&shown_title(s, &world, &from))), ("to", one_line(&shown_title(s, &world, &to)))]), vec![change]);
+    if !files.is_empty() {
+        let (from_title, to_title) = (one_line(&shown_title(s, &world, &from)), one_line(&shown_title(s, &world, &to)));
+        let line = if made { s.say("agent-tied", &[("from", from_title), ("to", to_title)]) } else { s.say("agent-tie-changed", &[("from", from_title), ("to", to_title)]) };
+        super::items::say_in_window(line, files);
     }
-    Ok(Answer { text, data: json!({ "from": from, "to": to, "written_in": written }) })
+    let fields = super::kept::tie_record(&Loaded::read(&s.config), &from, &to, "");
+    Ok(Answer { text, data: json!({ "from": from, "to": to, "written_in": written, "fields": fields }) })
+}
+
+/// The label and the relation `fields` asks of a tie (`link`), checked
+/// before anything is written: none when they are as the tie has them; a
+/// tie that no task's or event's LINK line would hold (Sioul's own file, a
+/// note's front matter, a contact's or a project's line) takes none; a
+/// relation is a word or an address (RFC 8288), never the pairing's own.
+fn tie_asked(loaded: &Loaded, from: &str, to: &str, given: &serde_json::Map<String, serde_json::Value>) -> Result<Option<(String, String)>, String> {
+    let record = super::kept::tie_record(loaded, from, to, "");
+    let changed = super::fields::changed("link", &record, given)?;
+    if changed.is_empty() {
+        return Ok(None);
+    }
+    let text_of = |key: &str| -> Result<String, String> {
+        match changed.get(key).or_else(|| record.get(key)) {
+            Some(serde_json::Value::String(text)) => Ok(one_line(text.trim())),
+            Some(serde_json::Value::Null) | None => Ok(String::new()),
+            Some(_) => Err(format!("“{key}” is a text.")),
+        }
+    };
+    let (label, rel) = (text_of("label")?, text_of("rel")?);
+    let rel = if rel.is_empty() { "related".to_string() } else { rel };
+    if rel.chars().any(char::is_whitespace) || sioul_core::pairs::is_pair_link(&Link { uri: String::new(), label: String::new(), rel: rel.clone() }) {
+        return Err(format!("“rel” is a relation, a word (related, describedby, via) or an address, never a task's pairing with its appointment (attach_to_event makes that); not “{}”.", one_line(&rel)));
+    }
+    // Held in a LINK line already, or about to be: the line the tie would be written as.
+    let now = sioul_core::zone::now();
+    let world = loaded.world();
+    let held = loaded.tie_link(from, to).is_some()
+        || loaded.tie(from, to, &now).is_some_and(|planned| [from, to].iter().any(|other| links::relabelled(&world, planned.kind, &planned.text, &world.canonical(other), &label, &rel, &now).is_some()));
+    if !held {
+        return Err("This tie is kept where no label nor relation is written (Sioul's own links file, a note's front matter, a contact's or a project's line): only a task's or an event's link holds them. Nothing was changed.".into());
+    }
+    Ok(Some((label, rel)))
 }
 
 /// What a thing is called where a tie is said: its title, a message's subject as an agent reads it.

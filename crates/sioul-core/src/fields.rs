@@ -71,7 +71,7 @@ pub struct Field {
 
 /// Every data type Sioul keeps, by the name its table has or will have.
 pub const TYPES: &[&str] = &[
-    "task", "event", "routine", "reminder", "project", "time", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
+    "task", "event", "routine", "reminder", "project", "time", "timer", "link", "calendar", "contact", "person", "message", "draft", "text", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
     "movement", "invoice", "client", "rule", "setting",
 ];
 
@@ -79,11 +79,6 @@ pub const TYPES: &[&str] = &[
 /// it (`mcp/field-audit/plan.md`, 12 December 2026): the guard test lets
 /// them pass until then. Each step takes its types out of this list.
 pub const KNOWN_GAPS: &[(&str, &str)] = &[
-    ("routine", "step 4: time, routines, projects, calendars"),
-    ("reminder", "step 4: time, routines, projects, calendars"),
-    ("project", "step 4: time, routines, projects, calendars"),
-    ("time", "step 4: time, routines, projects, calendars"),
-    ("calendar", "step 4: time, routines, projects, calendars"),
     ("paper", "step 5: papers, letters, contracts, supplies"),
     ("letter", "step 5: papers, letters, contracts, supplies"),
     ("contract", "step 5: papers, letters, contracts, supplies"),
@@ -106,7 +101,6 @@ pub const KNOWN_GAPS: &[(&str, &str)] = &[
     ("site", "step 8: texts, calls, notes, bookmarks, sites, devices"),
     ("device", "step 8: texts, calls, notes, bookmarks, sites, devices"),
     ("health", "step 9: the Agents page and its switches (the person's own health)"),
-    ("link", "step 4: a tie's label and relation (link and unlink make and undo ties since step 1)"),
 ];
 
 /// The records' catalogue, made when Sioul is built (`build.rs`).
@@ -252,6 +246,113 @@ const PERSON_FORM: &[FormRule] = &[
 ];
 
 const PERSON_FACTS: &[Fact] = &[("id", ReadOnly, "String", "Its id; its address is sioul:person/<id>, sioul:person/me for the person.", "Made once with the person.", "")];
+const TIME_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Given once when the time is noted: every device knows the stretch by it.", ""),
+    ("invoice", ReadOnly, "Written when an invoice bills it (draft_invoice, the window's invoices): billed time stays as billed.", ""),
+    ("kind", ReadOnly, "How its minutes were known: measured by the timer, typed by hand (add_time), corrected once its minutes change by hand (update_time).", ""),
+    ("start", ReadWrite, "", "Unix seconds; `when` says it in the person's time zone. Moved to another month, it is written there first, then taken out of its old month."),
+    ("minutes", ReadWrite, "", "Whole minutes, one at least: a stretch the timer measured becomes corrected (docs/capacity.md)."),
+];
+
+const TIME_FACTS: &[Fact] = &[
+    ("key", ReadOnly, "String", "What update_time and delete_time name it by: its id, or for time an older Sioul noted without one, when it began, for what and how long.", "Its id, or worked out from what it holds.", ""),
+    ("when", ReadOnly, "String", "When it began, in the person's time zone (2026-10-05T09:00).", "start said as a day and a time: start writes it.", ""),
+    ("title", ReadOnly, "String", "What it was given to: its task's title, else its project's.", "Its task's or its project's own title.", ""),
+];
+
+const TIMER: &str = "Set by the timer tool as the window's buttons set it: start (its task, the minutes chosen, busy as its task says), pause and resume, extend (more minutes), stop (the stretch then noted, read through time).";
+
+const TIMER_FORM: &[FormRule] = &[
+    ("task", ReadOnly, TIMER, ""),
+    ("start", ReadOnly, TIMER, ""),
+    ("planned", ReadOnly, TIMER, ""),
+    ("paused_at", ReadOnly, TIMER, ""),
+    ("paused", ReadOnly, TIMER, ""),
+    ("busy", ReadOnly, TIMER, ""),
+];
+
+const TIMER_FACTS: &[Fact] = &[
+    ("elapsed", ReadOnly, "u32", "Whole minutes of focus so far, the pauses left out.", "Computed from start and the pauses.", ""),
+    ("title", ReadOnly, "String", "Its task's title.", "Its task's own title.", ""),
+];
+
+const ROUTINE_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Made once from its title when it is added (add_routine), as the window makes it: what its runs name it by.", ""),
+    ("step", ReadWrite, "", "Its steps in order, each {title, minutes, open}: open is \"\", \"porch\" or a task's address (sioul:task/<uid>); one step at least."),
+];
+
+const COMPUTED: &str = "Computed from what it is about (a task's date asked, an event and its reminder, a wait, a payment, a paper, a contract) and the reminders' settings: change that thing, and the reminder follows.";
+
+const REMINDER_FORM: &[FormRule] = &[
+    ("key", ReadOnly, "Worked out from what it is about and its date: update_reminder names it by it.", ""),
+    ("kind", ReadOnly, COMPUTED, ""),
+    ("at", ReadOnly, COMPUTED, ""),
+    ("until", ReadOnly, COMPUTED, ""),
+    ("title", ReadOnly, COMPUTED, ""),
+    ("body", ReadOnly, COMPUTED, ""),
+    ("target", Internal, "Sioul's own handle on what it is about (an event's file): `about` names it by its address.", ""),
+    ("work", ReadOnly, COMPUTED, ""),
+    ("starts", ReadOnly, COMPUTED, ""),
+    ("names", ReadOnly, COMPUTED, ""),
+    ("event", ReadOnly, COMPUTED, ""),
+];
+
+const REMINDER_FACTS: &[Fact] = &[
+    ("about", ReadOnly, "String", "What it is about, by its address (sioul:task/…, sioul:event/…, sioul:paper/…).", "Its thing's own address.", ""),
+    ("told", ReadWrite, "bool", "Told already: it does not come again.", "", "Its mark of told, as the window marks it once said (reminders::claim): true, it does not come; false, it comes when its time is there."),
+];
+
+const PROJECT_FORM: &[FormRule] = &[
+    ("status", ReadWrite, "", "As set_project_state and the project's page write it: open (\"\"), waiting, closed, archived (closed beside archived = true)."),
+    ("area", ReadWrite, "", "Its kinds as the project's form ticks them (work, admin, personal, joined by +); written only when they differ from what its record says."),
+    ("ai", ReadOnly, "The person's own switch for agents, set on the project's page: agents never change their own access.", ""),
+];
+
+const PROJECT_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id; its address is sioul:project/<id>.", "Made once from its title when it is added: its tasks, events and notes name it by it.", ""),
+    ("files", ReadWrite, "Vec<String>", "The files of its record, relative to the notes folder's root.", "", "Its `files`, each relative to the notes folder, its other keys and the file's comments kept."),
+    ("routes", ReadWrite, "Vec<RouteValue>", "Which mail belongs to it: each route {id, from_domains, from_addresses, subject_contains, text_contains, attachment_contains, makes}; retired when a rule does its work.", "", "As the project's page writes its routes (projects::set_routes): each keeps its id, a new one takes one, one left empty goes."),
+    ("models", ReadWrite, "Vec<ModelValue>", "Its models of task, each {id, name, list, prefix, business_days, estimate, supplies}: what a task a route makes of a message is.", "", "Each model by its id (a new one, its id made from its name), as the route's form writes one; a model left out is taken out."),
+];
+
+/// The project's read fields (`projects::Project`) under another name in the record.
+const PROJECT_READ_AS: &[(&str, &str)] = &[("archived", "status"), ("route", "routes"), ("model", "models")];
+
+const CALENDAR_FORM: &[FormRule] = &[
+    ("role", ReadOnly, "Written with whose: someone else's agenda says whose = shared beside role = someone, which an older Sioul reads.", ""),
+    ("name", ReadOnly, "Written with person: their name kept beside their id for older versions.", ""),
+];
+
+const CALENDAR_FACTS: &[Fact] = &[
+    ("place", ReadOnly, "String", "Its place, account/id: the tools name it by it (local/… kept here only).", "Made once with it.", ""),
+    ("file", Internal, "String", "Its folder on this computer.", "Sioul's own handle on it: its place names it.", ""),
+    ("display_name", ReadWrite, "String", "Its name.", "", "As Agenda ⚙'s card renames it (vdir::rename_collection): the next sync tells its server."),
+    ("colour", ReadWrite, "Option<String>", "Its colour, #rrggbb; null without one.", "", "As Agenda ⚙'s card recolours it (vdir::recolour_collection): the next sync tells its server."),
+    ("read_only", ReadOnly, "bool", "Its server lets it be read only.", "Its server's: a calendar that can only be read is never written.", ""),
+    ("components", ReadOnly, "Vec<String>", "What it takes: VEVENT (events), VTODO (tasks); [] when its server does not say.", "Said when it is made (add_calendar's events and tasks), then its server's.", ""),
+    ("kept", ReadOnly, "String", "Where it is kept: \"\" kept here only, else its server's domain (example.org).", "Its account's: chosen when it is made (add_calendar's account).", ""),
+];
+
+/// The calendar's read fields (`vdir::Collection`) under another name in the record.
+const CALENDAR_READ_AS: &[(&str, &str)] = &[("kind", "components"), ("account", "place"), ("id", "place"), ("dir", "file"), ("name", "display_name"), ("color", "colour")];
+
+const LINK_FORM: &[FormRule] = &[
+    ("uri", ReadOnly, "The address as its line writes it: link and unlink make and undo the tie itself.", ""),
+    ("label", ReadWrite, "", "In the LINK line that holds the tie, in a task or an event an agent may change; a tie kept elsewhere (Sioul's own file, a note's front matter, a contact's or a project's line) holds no label."),
+    ("rel", ReadWrite, "", "In the LINK line that holds the tie, as label: describedby, related, via… (RFC 8288); never the pairing's own relation, which attach_to_event writes."),
+];
+
+const TIED: &str = "link and unlink make and undo the tie itself, wherever it is written.";
+
+const LINK_FACTS: &[Fact] = &[
+    ("from", ReadOnly, "String", "The end asked about, by its address (links' uri).", TIED, ""),
+    ("to", ReadOnly, "String", "The other end, by its address.", TIED, ""),
+    ("how", ReadOnly, "String", "How it is tied, seen from `from`: note, source, made, waits-for, step, contact, project, mentions, link…", "Said by where and how the tie is written.", ""),
+    ("held_in", ReadOnly, "String", "Where the tie is written: task, event (its LINK line), note, sioul (Sioul's own file), or \"\" when another line holds it (a contact, a project, a step, a wait).", "Where link wrote it, by what each end can hold.", ""),
+];
+
+/// The tie's read fields (`links::Edge`): the same names in the record.
+const LINK_READ_AS: &[(&str, &str)] = &[];
 
 fn catalogue() -> Value {
     serde_json::from_str(CATALOGUE).unwrap_or(Value::Null)
@@ -265,6 +366,13 @@ fn struct_fields(kind: &str, part: &str) -> Vec<(String, String, String)> {
 
 fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'static [(&'static str, &'static str)])> {
     match kind {
+        "time" => Some((TIME_FORM, TIME_FACTS, &[])),
+        "timer" => Some((TIMER_FORM, TIMER_FACTS, &[])),
+        "routine" => Some((ROUTINE_FORM, &[], &[])),
+        "reminder" => Some((REMINDER_FORM, REMINDER_FACTS, &[])),
+        "project" => Some((PROJECT_FORM, PROJECT_FACTS, PROJECT_READ_AS)),
+        "calendar" => Some((CALENDAR_FORM, CALENDAR_FACTS, CALENDAR_READ_AS)),
+        "link" => Some((LINK_FORM, LINK_FACTS, LINK_READ_AS)),
         "task" => Some((TASK_FORM, TASK_FACTS, TASK_READ_AS)),
         "event" => Some((EVENT_FORM, EVENT_FACTS, EVENT_READ_AS)),
         "contact" => Some((CONTACT_FORM, CONTACT_FACTS, CONTACT_READ_AS)),
@@ -501,6 +609,115 @@ mod tests {
     fn the_developers_note_lists_every_field() {
         let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
         for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields"), ("contact", "#### A contact's fields"), ("person", "#### A person's fields")] {
+            let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
+            for field in table(kind).unwrap() {
+                let access = match field.access {
+                    ReadWrite => "read and written",
+                    ReadOnly => "read only",
+                    Internal => "internal",
+                };
+                let row = format!("| `{}` | {access} |", field.name);
+                assert!(section.contains(&row), "docs/mcp.md, “{heading}”: no row “{row}”");
+            }
+        }
+    }
+
+    /// The records Sioul keeps in its own files and folders (step 4 of the plan of 12 December 2026).
+    const KEPT: [&str; 7] = ["time", "timer", "routine", "reminder", "project", "calendar", "link"];
+
+    /// Each kept record's table holds every field of its structs once, as a
+    /// task's and an event's do; no rule names a field gone; each field
+    /// read only or internal says why.
+    #[test]
+    fn every_field_of_the_kept_records_has_its_place() {
+        for kind in KEPT {
+            let table = table(kind).unwrap_or_else(|| panic!("{kind}: a table"));
+            let names: Vec<&str> = table.iter().map(|f| f.name.as_str()).collect();
+            let mut unique = names.clone();
+            unique.sort_unstable();
+            unique.dedup();
+            assert_eq!(unique.len(), names.len(), "{kind}: a field twice: {names:?}");
+            assert!(!form_fields(kind).is_empty() && !read_fields(kind).is_empty(), "{kind}: the build's catalogue has its structs");
+            for (read, record) in read_fields(kind) {
+                assert!(names.contains(&record.as_str()), "{kind}: the file's {read} has no place in the record (as {record})");
+            }
+            assert!(stale_rules(kind).is_empty(), "{kind}: rules for fields gone: {:?}", stale_rules(kind));
+            for field in &table {
+                assert!(field.access == ReadWrite || !field.reason.is_empty(), "{kind}: {} is {:?} with no reason", field.name, field.access);
+                assert!(!field.about.is_empty(), "{kind}: {} says nothing of what it holds", field.name);
+            }
+            assert!(!KNOWN_GAPS.iter().any(|(gap, _)| *gap == kind), "{kind}: tabled, no longer a known gap");
+        }
+    }
+
+    /// The kept records as serde writes them are in their tables; what
+    /// agents write of each, and what they never write (the person's switch
+    /// for a project, what a reminder is computed from, the timer's state).
+    #[test]
+    fn the_kept_records_as_written_are_in_their_tables() {
+        let check = |kind: &str, value: serde_json::Value| {
+            let names: Vec<String> = table(kind).unwrap_or_default().into_iter().map(|f| f.name).collect();
+            for key in value.as_object().expect("an object").keys() {
+                assert!(names.contains(key), "{kind}: {key}");
+            }
+        };
+        check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), kind: Some(crate::timelog::Kind::Typed) }).unwrap());
+        check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
+        check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }] }).unwrap());
+        check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), ..Default::default() }).unwrap());
+        let said = Some("x".to_string());
+        let calendar = crate::agendas::Said {
+            whose: said.clone(),
+            role: said.clone(),
+            name: said.clone(),
+            area: said.clone(),
+            reaches: said.clone(),
+            access: said.clone(),
+            parent: said.clone(),
+            parent_address: said.clone(),
+            parent_answers: said.clone(),
+            holders: [("dentist".to_string(), "other".to_string())].into(),
+            titles: said.clone(),
+            plan: said.clone(),
+            person: said.clone(),
+            parent_person: said.clone(),
+            busy_time: said,
+        };
+        check("calendar", serde_json::to_value(calendar).unwrap());
+        check("link", serde_json::to_value(crate::tasks::Link { uri: "https://example.org".into(), label: "The form".into(), rel: "related".into() }).unwrap());
+        check("link", serde_json::to_value(crate::links::Edge { from: "sioul:task/a".into(), to: "sioul:task/b".into(), how: "link".into() }).unwrap());
+        let reminder = crate::reminders::Reminder { key: "k".into(), kind: crate::reminders::Kind::Asked, at: 1, until: 2, title: "T".into(), body: "B".into(), target: "sioul:task/a".into(), work: true, starts: Some(3), names: Some("sioul:task/b".into()), event: Some("sioul:event/c".into()) };
+        check("reminder", serde_json::to_value(reminder).unwrap());
+        assert_eq!(writable("reminder"), ["told"], "a reminder is computed: only its mark of told is written");
+        assert!(writable("timer").is_empty(), "the timer's own tool sets it");
+        assert!(!writable("project").contains(&"ai".to_string()), "agents never change their own access");
+        for kind in ["project", "calendar", "time", "routine", "link"] {
+            assert!(!writable(kind).is_empty(), "{kind}");
+        }
+        for written in ["files", "routes", "models", "title", "status"] {
+            assert!(writable("project").iter().any(|w| w == written), "project: {written}");
+        }
+        for written in ["display_name", "colour", "whose", "busy_time", "plan"] {
+            assert!(writable("calendar").iter().any(|w| w == written), "calendar: {written}");
+        }
+        assert_eq!(writable("link"), ["label", "rel"]);
+        assert!(!readable("calendar").contains(&"file".to_string()) && !readable("reminder").contains(&"target".to_string()), "internal");
+    }
+
+    /// The developers' note lists each field of each kept record with its access.
+    #[test]
+    fn the_developers_note_lists_every_kept_field() {
+        let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
+        let headings = [
+            ("time", "#### Time noted: a stretch's fields"),
+            ("timer", "#### The timer's fields"),
+            ("routine", "#### A routine's fields"),
+            ("reminder", "#### A reminder's fields"),
+            ("project", "#### A project's fields"),
+            ("calendar", "#### A calendar's or a task list's fields"),
+            ("link", "#### A tie's fields"),
+        ];
+        for (kind, heading) in headings {
             let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
             for field in table(kind).unwrap() {
                 let access = match field.access {

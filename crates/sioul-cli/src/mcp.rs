@@ -52,6 +52,13 @@ pub(crate) mod bookmarks;
 pub(crate) mod follow;
 mod filing;
 mod items;
+// kept, timenoted, routines, calendars, projects: the records Sioul keeps in its own files and
+// folders, every field read and written (step 4 of the plan of 12 December 2026).
+mod kept;
+mod calendars;
+mod projects;
+mod routines;
+mod timenoted;
 mod log;
 mod mailbox;
 mod money;
