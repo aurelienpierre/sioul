@@ -143,7 +143,7 @@ It keeps two slots of **Time for you**, half an hour each:
 
 They are yours to fill or to leave empty, and they are quiet: messages from sites and the pauses to move wait until they end. Doses, meals, codes you asked for, calls and an event's alarm still come. Once you have said some things gave back well ([How was it?](#how-was-it)), one of them may be suggested, a different one each day. **Time for you** can be turned off in the Tasks ⚙.
 
-After the last step, some time is **Kept free, in case steps take longer** ([How long things take](time.md#how-long-things-take)). When something changed what today holds, a line above the day says why, in words.
+After the last step, some time is kept free, in case steps take longer ([How long things take](time.md#how-long-things-take)). Like the slots of time for you, it keeps its place in the day with no words written on it; rest the pointer on it to read them, and a screen reader says them. When something changed what today holds, a line above the day says why, in words.
 
 <figure markdown="span">
   [![The day: Today, ◂ and ▸ beside its date, then Agendas, All areas and Show; a sentence on what comes next, and a question from Léa's agenda, "Who takes it?", with Me, Sam and Later. Below, a column of hours under a legend for work and your admin: the meals, a task done this morning, an event, a line at the current hour, the afternoon's steps at their times beside a block of Sam's, then "Kept free, in case steps take longer", "Time for you" and the evening's choir rehearsal.](../assets/screens/tasks-day.png){ loading=lazy }](../assets/screens/tasks-day.png "Open the picture at full size")

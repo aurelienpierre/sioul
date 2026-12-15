@@ -466,8 +466,8 @@ msgstr "Ils sont à vous, à remplir ou à laisser vides, et calmes : les mess
 
 #. paragraph
 #: docs/guide/tasks.md:146
-msgid "After the last step, some time is **Kept free, in case steps take longer** ([How long things take](time.md#how-long-things-take)). When something changed what today holds, a line above the day says why, in words."
-msgstr "Après la dernière étape, un peu de temps est **Gardé libre, si des étapes prennent plus longtemps** ([Combien de temps prennent les choses](time.md#how-long-things-take)). Quand quelque chose a changé ce que tient aujourd’hui, une ligne au-dessus de la journée dit pourquoi, en mots."
+msgid "After the last step, some time is kept free, in case steps take longer ([How long things take](time.md#how-long-things-take)). Like the slots of time for you, it keeps its place in the day with no words written on it; rest the pointer on it to read them, and a screen reader says them. When something changed what today holds, a line above the day says why, in words."
+msgstr "Après la dernière étape, un peu de temps est gardé libre, si des étapes prennent plus longtemps ([Combien de temps prennent les choses](time.md#how-long-things-take)). Comme les créneaux de temps pour vous, il garde sa place dans la journée sans mots écrits dessus ; laissez le pointeur dessus pour les lire, et un lecteur d’écran les dit. Quand quelque chose a changé ce que tient aujourd’hui, une ligne au-dessus de la journée dit pourquoi, en mots."
 
 #. paragraph
 #: docs/guide/tasks.md:149
