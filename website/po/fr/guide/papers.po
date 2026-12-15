@@ -314,8 +314,8 @@ msgstr "L’enveloppe reste dehors. Un scan, une photo prise au téléphone ou u
 
 #. paragraph
 #: docs/guide/papers.md:86
-msgid "The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here."
-msgstr "Les lettres ont leur propre page, **Courrier** dans la barre latérale. Elle s’ouvre sur les lettres qui attendent, chacune une carte, puis sur celles classées, par année, la plus récente d’abord. Une nouvelle lettre vient aussi sur le Porche, comme un courriel : tant que le Porche est ouvert, jamais pendant votre sommeil, et sans notification ; elle s’ouvre ici."
+msgid "The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here. It leaves the Porch once it is filed, or once the task made for it is done (a rule you can turn off, [Papers, letters and sites](rules.md#papers-letters-sites)), and then shows here among the letters filed ([Paper letters on the Porch](porch.md#paper-letters))."
+msgstr "Les lettres ont leur propre page, **Courrier** dans la barre latérale. Elle s’ouvre sur les lettres qui attendent, chacune une carte, puis sur celles classées, par année, la plus récente d’abord. Une nouvelle lettre vient aussi sur le Porche, comme un courriel : tant que le Porche est ouvert, jamais pendant votre sommeil, et sans notification ; elle s’ouvre ici. Elle quitte le Porche une fois rangée, ou une fois la tâche faite pour elle faite (une règle que vous pouvez éteindre, [Papiers, lettres et sites](rules.md#papers-letters-sites)), et s’affiche alors ici parmi les lettres classées ([Le courrier papier sur le Porche](porch.md#paper-letters))."
 
 #. heading
 #: docs/guide/papers.md:88
@@ -659,8 +659,8 @@ msgstr "Une lettre que vous écrivez arrive dans la fenêtre d’une enveloppe q
 
 #. paragraph
 #: docs/guide/papers.md:200
-msgid "A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 95)."
-msgstr "Une lettre avec des papiers reste une seule lettre. Ses fichiers joints sont des copies gardées à côté d’elle, pour que ce qui est parti se revoie tel qu’il est parti, sur chaque appareil. Une page d’une autre taille que votre papier est signalée, et ce qu’elle devient, c’est à vous de le choisir : mise au format entière, le papier de toute la lettre changé, ou gardée telle quelle. Les scans gardent leur taille réelle quand ils l’indiquent, pour qu’une carte s’imprime à la taille d’une carte, et partagent des pages quand vous le demandez, parce que le papier et l’encre coûtent. Une image est redressée une fois, quand elle est ajoutée, et le redressement se voit là où vous pouvez le défaire. Les champs remplis d’un formulaire vivent à côté de ses pages, pas dedans, si bien qu’une copie de ses seules pages imprimerait le formulaire vide : Sioul le dit plutôt que de l’imprimer vierge (constat 95)."
+msgid "A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 100)."
+msgstr "Une lettre avec des papiers reste une seule lettre. Ses fichiers joints sont des copies gardées à côté d’elle, pour que ce qui est parti se revoie tel qu’il est parti, sur chaque appareil. Une page d’une autre taille que votre papier est signalée, et ce qu’elle devient, c’est à vous de le choisir : mise au format entière, le papier de toute la lettre changé, ou gardée telle quelle. Les scans gardent leur taille réelle quand ils l’indiquent, pour qu’une carte s’imprime à la taille d’une carte, et partagent des pages quand vous le demandez, parce que le papier et l’encre coûtent. Une image est redressée une fois, quand elle est ajoutée, et le redressement se voit là où vous pouvez le défaire. Les champs remplis d’un formulaire vivent à côté de ses pages, pas dedans, si bien qu’une copie de ses seules pages imprimerait le formulaire vide : Sioul le dit plutôt que de l’imprimer vierge (constat 100)."
 
 #. paragraph
 #: docs/guide/papers.md:202
@@ -669,8 +669,8 @@ msgstr "Ce qui part est une trace. Une lettre envoyée garde l’adresse avec la
 
 #. paragraph
 #: docs/guide/papers.md:204
-msgid "More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 95."
-msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 55 à 60, 94 et 95."
+msgid "More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 100."
+msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 55 à 60, 94 et 100."
 
 #. heading
 #: docs/guide/papers.md:206

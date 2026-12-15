@@ -76,6 +76,7 @@ pub fn event_of(task: &Task, time: Option<(i64, i64)>, today: Date, zone: &TimeZ
         geo: String::new(),
         // A task marked busy stays busy; one that is not keeps its kind's own (a time busy).
         busy: task.busy.then_some(true),
+        for_you: false,
     }
 }
 

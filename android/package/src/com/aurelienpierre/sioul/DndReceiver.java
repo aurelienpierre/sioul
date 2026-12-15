@@ -52,7 +52,8 @@ public final class DndReceiver extends BroadcastReceiver
     /**
      * "Let everything through", pressed on the persistent notification
      * (StepService's buttons), on the lock screen too: extras `on` and
-     * `minutes` (0: until you stop it). Sent by Sioul alone (not exported).
+     * `minutes` (0: until you stop it). Started on CardPress since 0.5.5;
+     * heard here from a card an older Sioul posted. Sent by Sioul alone (not exported).
      * Its time is taken as it is heard, so that of two presses in a row the
      * second stays, whichever thread writes first.
      */
@@ -110,16 +111,12 @@ public final class DndReceiver extends BroadcastReceiver
             });
             return;
         case THROUGH: {
+            // A card posted by Sioul 0.5.4 or older, whose buttons were broadcasts; since, CardPress.
             final boolean on = intent.getBooleanExtra("on", false);
             final int minutes = Math.max(0, intent.getIntExtra("minutes", 0));
             // Its time heard, here, in the order of the presses: each is applied on a thread of its own.
             final long at = System.currentTimeMillis();
-            Log.i(DoseAlarms.TAG, "Let everything through: " + (on ? (minutes > 0 ? "for " + minutes + " min." : "until stopped.") : "stopped."));
-            later(goAsync(), "let through", () -> {
-                DoseAlarms.load(app);
-                // Applied here, the card's words told to the service (Rust's `steps::tell_note`), then sent.
-                nativeThrough("{\"on\":" + on + ",\"minutes\":" + minutes + ",\"at\":" + at + "}");
-            });
+            later(goAsync(), "let through", () -> through(app, on, minutes, at));
             return;
         }
         case NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED:
@@ -133,6 +130,19 @@ public final class DndReceiver extends BroadcastReceiver
         default:
             return;
         }
+    }
+
+    /**
+     * "Let everything through" pressed (CardPress, from the background
+     * service's card): applied here, the card's words told to the service
+     * (Rust's `steps::tell_note`), then sent. `at`: when the press was heard
+     * (Unix milliseconds). Blocks: never on Android's main thread.
+     */
+    static void through(Context app, boolean on, int minutes, long at)
+    {
+        Log.i(DoseAlarms.TAG, "Let everything through: " + (on ? (minutes > 0 ? "for " + minutes + " min." : "until stopped.") : "stopped."));
+        DoseAlarms.load(app);
+        nativeThrough("{\"on\":" + on + ",\"minutes\":" + minutes + ",\"at\":" + at + "}");
     }
 
     /** A change of the phone's own do-not-disturb: decided, looked at again once Sioul's own change settled, pressed (Rust). */

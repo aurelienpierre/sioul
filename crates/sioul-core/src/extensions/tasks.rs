@@ -760,12 +760,27 @@ pub fn take(extension: &str, sets: &[TaskSet], places: &BTreeMap<String, String>
     // when every such set is whole, no longer the person's, as the connector itself would
     // have said, once, in its own line. GitHub's extension alone: another extension's sets
     // say nothing of GitHub's issues. Nothing else of them is touched; none is deleted.
+    //
+    // And, whole or not, a second task of one issue: one the connector made, on a device that
+    // still runs it, of an issue whose own task the door had already made or bound (its item
+    // held by its mark in another file) while the move had not reached that device. It is never
+    // bound (the mark is held), so it would stay open beside the door's until the issue left
+    // every set, then be dropped rather than done: let go the same way, once (the GitHub review
+    // of 3 December 2026, M1).
     let brought_sets: Vec<&TaskSet> = sets.iter().filter(|s| lists.contains_key(s.id.as_str())).collect();
-    if extension == crate::github::EXTENSION && !brought_sets.is_empty() && brought_sets.iter().all(|s| s.whole) {
-        let addresses: BTreeSet<String> = brought_sets.iter().flat_map(|s| s.items.iter()).flat_map(|i| std::iter::once(&i.address).chain(i.also.iter())).filter(|a| !a.is_empty()).map(|a| address_key(a)).collect();
+    if extension == crate::github::EXTENSION && !brought_sets.is_empty() {
+        let addresses_of = |i: &TaskItem| std::iter::once(i.address.clone()).chain(i.also.iter().cloned()).filter(|a| !a.is_empty()).map(|a| address_key(&a)).collect::<Vec<_>>();
+        let every_whole = brought_sets.iter().all(|s| s.whole);
+        let addresses: BTreeSet<String> = brought_sets.iter().flat_map(|s| s.items.iter()).flat_map(addresses_of).collect();
+        let doubled: BTreeSet<String> = sets.iter().flat_map(|s| s.items.iter()).filter(|i| found.held.contains_key(&super::item_mark(extension, &i.id))).flat_map(addresses_of).collect();
         let mut let_go_now = 0;
         for (at, candidate) in found.candidates.iter().enumerate() {
-            if !candidate.core_open || taken_candidates.contains(&at) || written.contains(&candidate.path) || candidate.addresses.iter().any(|a| addresses.contains(a)) {
+            if !candidate.core_open || taken_candidates.contains(&at) || written.contains(&candidate.path) {
+                continue;
+            }
+            let double = candidate.addresses.iter().any(|a| doubled.contains(a));
+            let no_longer_brought = every_whole && !candidate.addresses.iter().any(|a| addresses.contains(a));
+            if !double && !no_longer_brought {
                 continue;
             }
             let Some(text) = crate::files::read_to_string(&candidate.path).ok().and_then(|text| core_gone(&text, now)) else { continue };
@@ -1127,6 +1142,42 @@ mod tests {
         assert!(std::fs::read_to_string(&left).unwrap().contains("X-SIOUL-GITHUB:gone"));
         assert_eq!(task_at(&kept).status, crate::tasks::Status::NeedsAction);
         assert_eq!(done(&run(EXT, &whole, &places(&list, &["assigned"]), NOW + 120), "assigned").gone, 0, "once");
+        let _ = std::fs::remove_dir_all(&list.dir);
+    }
+
+    /// A task the connector made on a device that still runs it, of an issue
+    /// the door already made a task of here (the move not yet there), is let
+    /// go once, whole set or not: never a second open task of one issue left
+    /// beside the door's until it is dropped as gone (the GitHub review of 3
+    /// December 2026, M1). The door's own task, and every other line of the
+    /// connector's, stay as they are; nothing is deleted.
+    #[test]
+    fn a_second_task_the_connector_made_during_the_move_is_let_go_once() {
+        const EXT: &str = crate::github::EXTENSION;
+        let list = list("Tasks connector doubled");
+        // Not whole: absence would prove nothing, but the item is held by its mark.
+        let reply = sets(json!([{ "id": "assigned", "name": "A", "items": [item("octo--org/project#77", json!({}))] }]));
+        assert_eq!(done(&run(EXT, &reply, &places(&list, &["assigned"]), NOW), "assigned").made, 1);
+        let ours = list.dir.join(event_file(&item_mark(EXT, "octo--org/project#77")));
+        let ours_before = std::fs::read_to_string(&ours).unwrap();
+        // The phone's connector, before the switch reached it, made its own task of the same issue.
+        let doubled = core_task(&list, 77, "open", "NEEDS-ACTION");
+        let taken = run(EXT, &reply, &places(&list, &["assigned"]), NOW + 60);
+        assert_eq!((done(&taken, "assigned").gone, done(&taken, "assigned").made), (1, 0));
+        let text = std::fs::read_to_string(&doubled).unwrap();
+        assert!(text.contains("X-SIOUL-GITHUB:gone") && text.contains("UID:github:octo--org/project#77") && text.contains("X-SIOUL-REFID:octo"), "its own line, the rest kept: {text}");
+        assert_eq!(task_at(&doubled).status, crate::tasks::Status::Cancelled);
+        assert_eq!(std::fs::read_to_string(&ours).unwrap(), ours_before, "the door's own task untouched");
+        assert_eq!(task_at(&ours).status, crate::tasks::Status::NeedsAction);
+        // Once: the next run writes nothing to it.
+        let after = std::fs::read_to_string(&doubled).unwrap();
+        assert_eq!(done(&run(EXT, &reply, &places(&list, &["assigned"]), NOW + 120), "assigned").gone, 0);
+        assert_eq!(std::fs::read_to_string(&doubled).unwrap(), after);
+        // A connector's task the door has no task of yet is bound by its link, as at the move, never let go.
+        let unbound = core_task(&list, 78, "open", "NEEDS-ACTION");
+        let two = sets(json!([{ "id": "assigned", "name": "A", "items": [item("octo--org/project#77", json!({})), item("octo--org/project#78", json!({}))] }]));
+        assert_eq!(done(&run(EXT, &two, &places(&list, &["assigned"]), NOW + 180), "assigned").bound, 1);
+        assert_eq!(task_at(&unbound).status, crate::tasks::Status::NeedsAction);
         let _ = std::fs::remove_dir_all(&list.dir);
     }
 

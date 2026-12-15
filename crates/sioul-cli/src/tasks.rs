@@ -240,7 +240,7 @@ pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_cor
         pins,
         needs: &needs,
         days,
-        hour_blocks: sioul_core::quiet::Blocks::read(&now, &read),
+        hour_blocks: sioul_core::quiet::Blocks::read_with(&now, &read, &s.config.for_you),
         weather,
         situation,
         projects,
@@ -264,13 +264,15 @@ impl Desk {
         // On this device: the lists keep what comes forward on it, as the window's task pages do
         // (docs/areas.md, "What each device is for"); the plan reads the hours alone. Agents have their own desk (mcp/read.rs).
         let lines = sioul_sync::dispatch::Known::read(&s.config, &sioul_core::config::state_dir(), now.timestamp().as_second()).lines();
-        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now(&now), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts)).on(&lines);
+        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts)).on(&lines);
         let mut settings = settings(s, today.weather, &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
         settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &settings, &s.config.planning, &own, &now).planning;
         // As the window plans: a task that prepares an appointment gone waits for a date (`pairs`).
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
+        // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
+        settings.kept = today.kept_for(&s.config.planning);
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);

@@ -83,7 +83,7 @@ The list, `sioul-papers.toml`, is one of Sioul's own lists, a plain text file in
 
 The envelope stays outside. A scan, a phone photo or a PDF dropped in a folder, by you, a scanner, or someone who opens the post for you, is read by Sioul on a computer (Android does not read them) and waits for your hours as a card, like mail. Opening post is part of admin anxiety (Money and Mental Health 2018), and a delay written "within two months" is remembered by no one: the card says it as a date.
 
-The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here.
+The letters have their own page, **Letters** in the sidebar. It opens on the letters waiting, each a card, then those filed, by year, the newest first. A new letter also comes on the Porch, as mail does: while the Porch is open, never while you sleep, and with no notification; it opens here. It leaves the Porch once it is filed, or once the task made for it is done (a rule you can turn off, [Papers, letters and sites](rules.md#papers-letters-sites)), and then shows here among the letters filed ([Paper letters on the Porch](porch.md#paper-letters)).
 
 ### Received, sent, drafts, and your folders {#states-and-folders}
 
@@ -197,11 +197,11 @@ Each relation gives you a different part. A child's papers are kept for the chil
 
 A letter you write lands in the window of an envelope you may not own yet, sent by a post that reads its last line by machine. So the address is placed by measure, inside the part of the window that always shows however the folded sheet slides, at least 2 mm from its edges, as La Poste asks; its size shrinks down to 9 points, and when it still does not fit, Sioul says which line and by how much rather than printing it where it may be cut. Nothing else is printed where the window may show. The French address keeps to La Poste's six lines of 38 characters, its last line in capitals without accents or punctuation (finding 94).
 
-A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 95).
+A letter with papers is still one letter. Its attachments are copies kept beside it, so that what left can be seen again as it left, on every device. A page of another size than your paper is said, and what becomes of it is yours to choose: resized whole, the whole letter's paper changed, or kept as it is. Scans keep their true size when they state it, so that a card prints at a card's size, and share pages when you ask, because paper and ink cost. A picture is turned upright once, when it is added, and the turn shows where you can undo it. A form's filled fields live beside its pages, not in them, so a copy of its pages alone would print the form empty: Sioul says so rather than print it blank (finding 100).
 
 What leaves is a record. A sent letter keeps the address it left with and is never drawn again; a draft follows a change of your address until then. Sioul posts nothing itself: every service that prints and posts a letter for you receives the letter and its recipient's address, and asks for an account with it.
 
-More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 95.
+More in [what the research says](../dev/research.md), findings 55 to 60, 94 and 100.
 
 ## Compared with other apps {#compared-with-other-apps}
 

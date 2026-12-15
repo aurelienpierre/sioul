@@ -75,6 +75,7 @@ The pause, then sleep, then Free time, then meals, then the hours' own overrides
   - the wind-down less an hour (G: an hour of low-arousal time before it);
   - your latest end of work: usual end + 2 hours unless set (G);
   - the last moment that leaves the evening's time for you its room before the night (capacity.md §9);
+  - the start of a time for you you set ([areas.md](areas.md#time-for-you)): the moved end never enters it, and one going on at the usual end leaves nothing to move (`pause::extend`);
   - midnight.
   The evening's events, meals and admin hours are gone around (G).
 - **Hours, not capacity** (GP9): the day's budgets do not grow; the plan gives the moved end's room to **light steps only** (O: "only light, non-anxious steps"; GP12 allows usual ones, the decision wins); they go there first; nothing heavy or worrying after the usual end (GP12–GP13). (R, O)

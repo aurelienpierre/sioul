@@ -37,6 +37,8 @@ Item {
 
         function text(key) { return key }
         function zoneName() { return "Europe/Paris" }
+        // The line of a time for you its hours fall in (`for_you::falls_line`): none here.
+        function forYouFalls(start, end, clock) { return "" }
         function clockLine(start, end, clock) { return "" }
         function textWith(key, name, value) { return key + ":" + value }
         function textArgs(key, args) { return key }

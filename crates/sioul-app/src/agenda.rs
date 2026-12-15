@@ -346,6 +346,8 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     } else {
         String::new()
     };
+    // An invitation whose hours fall in a time for you (said before its answer goes into the card).
+    let for_you_said = for_you_line(&o, &own_answer, &zone);
     let mut card = serde_json::json!({
         "id": item.as_ref().map(|i| i.id.clone()).unwrap_or_default(),
         "key": o.key,
@@ -403,7 +405,23 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     card["another_persons"] = serde_json::json!(o.another_persons());
     // Its categories, each with its look (EventCard.qml, docs/looks.md).
     card["categories"] = serde_json::json!(o.categories);
+    // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
+    // whose hours fall in one, said once on its card (nothing answered by itself).
+    card["for_you"] = serde_json::json!(o.for_you);
+    card["for_you_line"] = serde_json::json!(for_you_said);
     json(&card)
+}
+
+/// An invitation's line when its hours fall in a time for you of the
+/// settings (`for_you::falls_in`): "This falls in your time for you (18:00
+/// to 19:30)."; "" for an event that counts as time for you itself, a whole
+/// day, or no invitation of yours (`own_answer` "").
+fn for_you_line(o: &Occurrence, own_answer: &str, zone: &TimeZone) -> String {
+    if o.for_you || o.all_day || own_answer.is_empty() || o.organized {
+        return String::new();
+    }
+    let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+    sioul_core::for_you::falls_in(&load_config().for_you, &changes, o.start, o.end, zone).map(|(from, to)| sioul_core::for_you::said_falls(from, to, zone, tr())).unwrap_or_default()
 }
 
 /// Whether a calendar's name names `person` already, as whole words, case
@@ -1259,6 +1277,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
         let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
+        // The times for you, each day's own as it has them (docs/areas.md, "Time for you").
+        items.extend(for_you_items(&load_config().for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, state.from, state.days, &now));
         let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
         match &health {
             Ok(health) => items.extend(dose_items(health, state.from, state.days, &now)),
@@ -1490,6 +1510,45 @@ fn laid_items(plan: &work::PlanShown, occurrences: &[Occurrence], from: jiff::ci
         let events: Vec<Occurrence> = occurrences.iter().filter(|o| o.end > start && o.start < end).cloned().collect();
         let laid = sioul_core::dayview::lay_on(date, now, &events, plan.plan(), tasks, plan.settings(), sioul_core::dayview::Drawn::ADMIN);
         out.extend(timeline::from_day(&laid, date, tasks));
+    }
+    out
+}
+
+/// The times for you of the settings (docs/areas.md, "Time for you"), each
+/// day's own as it has them (`for_you::kept_on`: moved that day, or taken out
+/// of it: not there), one from the evening before the first day running past
+/// its midnight among them: a soft band each, no box, no timer and no hours
+/// written on it (KT1, KT13), titled "Time for you", the person's words on the
+/// line under it. What its band's menu offers is the window's (`owner`: its
+/// key; `id`: its day and id).
+fn for_you_items(list: &[sioul_core::for_you::ForYou], changes: &std::collections::BTreeMap<String, String>, from: jiff::civil::Date, count: i64, now: &Zoned) -> Vec<timeline::Item> {
+    use sioul_core::timeline::{Can, Certainty, Item, Kind, Privacy, Source, Time, Tone};
+    let zone = now.time_zone();
+    let first = midnight(from, zone);
+    let mut out = Vec::new();
+    for date in from.yesterday().ok().into_iter().chain(dates(from, count)) {
+        for kept in sioul_core::for_you::kept_on(list, changes, date, zone).into_iter().filter(|k| k.end > first) {
+            let id = kept.key.trim_start_matches(sioul_core::for_you::KEY_PREFIX).to_string();
+            let changed = changes.get(&id).and_then(|s| sioul_core::for_you::change_of(s)).is_some_and(|(day, _)| day == date);
+            out.push(Item {
+                id: format!("for-you:{date}/{id}"),
+                kind: Kind::ForYou,
+                time: Time::span(kept.start, kept.end),
+                certainty: if changed { Certainty::ThatDay } else { Certainty::Usual },
+                source: Source::Frame,
+                can: Can::nothing(),
+                privacy: Privacy::Frame,
+                title: tr().text("capacity-gain-slot", None),
+                line: kept.name.clone(),
+                said: String::new(),
+                tone: Tone::Quiet,
+                colour: None,
+                // What its words open, when the person gave it (a note, a project…): the band's menu opens it.
+                address: list.iter().find(|f| f.key() == kept.key).map(|f| f.open.clone()).unwrap_or_default(),
+                owner: kept.key.clone(),
+                holds_time: true,
+            });
+        }
     }
     out
 }
@@ -3058,6 +3117,31 @@ pub(crate) mod tests {
     /// adapter); the agenda's Rust says what may move it: a meal over moves
     /// no more (`Move::None`), and its writer refuses a day gone by (review of
     /// 21436bf, later 7 and later 9).
+    /// The day's band of each time for you (docs/areas.md, "Time for you"):
+    /// one per day it comes, titled "Time for you", the person's words on the
+    /// line under it, no box and nothing to press; one taken out of a day is
+    /// not there that day, one moved is where it was moved and said changed
+    /// that day; one from the evening before reaches into the first day.
+    #[test]
+    fn the_band_of_a_time_for_you_on_each_day() {
+        use sioul_core::for_you::{Change, ForYou, stamp};
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let now = "2026-10-05T08:00[Europe/Paris]".parse::<Zoned>().unwrap();
+        let (monday, tuesday) = (now.date(), now.date().tomorrow().unwrap());
+        let list = vec![ForYou { id: "m".into(), name: "Music".into(), from: "18:00".into(), to: "19:30".into(), ..ForYou::default() }, ForYou { id: "late".into(), from: "23:30".into(), to: "00:30".into(), ..ForYou::default() }];
+        let changes = std::collections::BTreeMap::from([("m".to_string(), stamp(tuesday, Change::Off)), ("late".to_string(), stamp(monday, Change::Moved(jiff::civil::Time::constant(22, 0, 0, 0), jiff::civil::Time::constant(23, 0, 0, 0))))]);
+        let items = for_you_items(&list, &changes, monday, 2, &now);
+        let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert!(ids.contains(&"for-you:2026-10-05/m") && !ids.contains(&"for-you:2026-10-06/m"), "taken out on Tuesday: {ids:?}");
+        assert!(ids.contains(&"for-you:2026-10-04/late"), "Sunday's, into Monday's first half hour: {ids:?}");
+        let music = items.iter().find(|i| i.id == "for-you:2026-10-05/m").unwrap();
+        assert_eq!((music.kind, music.title.as_str(), music.line.as_str(), music.owner.as_str()), (timeline::Kind::ForYou, tr().text("capacity-gain-slot", None).as_str(), "Music", "for-you:m"));
+        assert!(!music.can.tick && music.can.drag == timeline::Move::None && music.address.is_empty(), "no box, nothing to press");
+        let late = items.iter().find(|i| i.id == "for-you:2026-10-05/late").unwrap();
+        assert_eq!((late.time.whole(&zone).0, late.certainty.clone()), ("2026-10-05T22:00[Europe/Paris]".parse::<Zoned>().unwrap().timestamp().as_second(), timeline::Certainty::ThatDay));
+        assert_eq!(serde_json::to_value(timeline::Kind::ForYou).unwrap(), "for-you", "the window's word for its kind");
+    }
+
     #[test]
     fn health_s_list_and_the_agenda_give_lunch_one_time() {
         let _health_tests = crate::health::health_files_held();

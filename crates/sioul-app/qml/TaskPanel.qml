@@ -95,7 +95,24 @@ Panel {
     }
 
     signal closed
+    // Start chosen: the host starts the timer, and hands back what went wrong (`focusSaid`).
     signal focusRequested(string uid, int minutes)
+
+    // The timer's start as Sioul answered it: what went wrong, said on the card
+    // where Start was pressed; "" started (the focus panel shows at once), which
+    // takes away only a refusal of an earlier Start, never another line still
+    // to read (a change that could not be saved).
+    property string startRefused: ""
+    function focusSaid(said) {
+        if (said) {
+            error.text = said
+            panel.startRefused = said
+        } else if (error.text === panel.startRefused) {
+            error.text = ""
+        }
+        if (!said)
+            panel.startRefused = ""
+    }
     // A new task made from the form, once its title was given.
     signal made(string uid)
 
@@ -530,6 +547,17 @@ Panel {
     property int menuStep: -1
     property string focusStep: ""
     readonly property bool canMoveSteps: panel.canEdit && panel.detail !== null && panel.detail.steps.length > 1
+
+    // Its steps still open, in their order.
+    function openSteps() {
+        return (panel.detail ? panel.detail.steps : []).filter(s => s.status !== "completed" && s.status !== "cancelled")
+    }
+
+    // Its open steps as a sequence to go through step by step (RoutinePanel.qml): each
+    // without minutes, so without a timer, each opening its step; nothing written.
+    function stepByStep() {
+        return { id: "task:" + panel.uid, title: panel.card !== null ? panel.card.title : "", auto: false, step: panel.openSteps().map(s => ({ title: s.title, minutes: 0, open: "sioul:task/" + s.uid })) }
+    }
 
     // The step a drop at this height of the window comes before: the first
     // whose middle is below it; "" after them all.
@@ -1206,6 +1234,33 @@ Panel {
                 font.pixelSize: 12
                 color: panel.theme.muted
             }
+            // Not negotiable (« Non négociable », docs/tasks.md): kept, with its steps in their
+            // order, on its date asked and before its hour, whatever the day holds. A list that
+            // keeps no such mark (Google Tasks) greys it, as its other fields.
+            Switch {
+                id: firmSwitch
+
+                objectName: "taskNonNegotiable"
+                visible: busySwitch.visible
+                enabled: panel.canEdit && panel.keeps("non_negotiable")
+                opacity: panel.keeps("non_negotiable") ? 1 : 0.45
+                text: panel.sioul.text("task-non-negotiable")
+                checked: panel.detail !== null && panel.detail.edit.non_negotiable === true
+                onToggled: {
+                    panel.change("non_negotiable", firmSwitch.checked)
+                    firmSwitch.checked = Qt.binding(() => panel.detail !== null && panel.detail.edit.non_negotiable === true)
+                }
+            }
+            // What it holds, or what it needs to hold: a date asked.
+            Label {
+                objectName: "taskNonNegotiableHelp"
+                visible: firmSwitch.visible
+                Layout.fillWidth: true
+                text: panel.sioul.text(firmSwitch.checked && panel.detail !== null && !panel.detail.edit.due ? "task-non-negotiable-no-date" : "task-non-negotiable-help")
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: panel.theme.muted
+            }
             Button {
                 visible: panel.card !== null && (panel.card.status === "completed" || panel.card.status === "cancelled")
                 flat: true
@@ -1399,6 +1454,7 @@ Panel {
             CopyText {
                 id: error
 
+                objectName: "taskError"
                 sioul: panel.sioul
                 theme: panel.theme
                 activeFocusOnTab: false
@@ -1529,6 +1585,17 @@ Panel {
                 font.weight: Font.DemiBold
                 color: panel.theme.text
                 Layout.topMargin: 6
+            }
+            // Its open steps played one at a time, the next one said (docs/tasks.md, "Step by step"):
+            // nothing to write again, no timer, nothing recorded; Play pressed, nothing starts by itself.
+            Button {
+                objectName: "taskStepByStep"
+                visible: !panel.form && panel.openSteps().length > 0
+                flat: true
+                icon.name: "media-playback-start"
+                icon.color: panel.theme.text
+                text: panel.sioul.text("task-step-by-step")
+                onClicked: panel.window.playRoutine(panel.stepByStep())
             }
             Repeater {
                 id: stepRows

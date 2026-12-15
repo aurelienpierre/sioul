@@ -6,10 +6,10 @@
 //! matrix says (`attention_now`, `comes`; the model is
 //! `sioul_core::attention`, docs/attention.md). One place for the pages and
 //! the notifications; the rule itself is `sioul_core::quiet::mode`. Health's
-//! meals, naps and nights are read again when its files change, today's
-//! events at most every five minutes, today's slots of time for you when
-//! their file changes: this is asked often (every list of sites, every
-//! notification).
+//! meals, naps and nights are read again when its files change, the times
+//! for you when the settings or the day's changes do, today's events at most
+//! every five minutes, today's slots of time for you when their file
+//! changes: this is asked often (every list of sites, every notification).
 
 use crate::backend::load_config;
 use jiff::Zoned;
@@ -20,9 +20,11 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-/// When a file last changed; none when it is not there.
-fn changed(path: &Path) -> Option<SystemTime> {
-    crate::files::metadata(path).and_then(|m| m.modified()).ok()
+/// When a file last changed, with its length; none when it is not there.
+/// The length too, since a file's time may not move between two writes
+/// close together (Windows' and the store's coarse clocks).
+fn changed(path: &Path) -> Option<(SystemTime, u64)> {
+    crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
 /// Today's events as the time they hold (their margins counted), read again
@@ -30,8 +32,11 @@ fn changed(path: &Path) -> Option<SystemTime> {
 /// thread (`OffWindow`, docs/store.md, "Threads"): a reader on it is given
 /// what was last read (nothing before the first read, at the start) while a
 /// thread reads them again; any other thread reads them at once.
-fn held(now: &Zoned) -> Vec<(i64, i64)> {
-    static KEPT: sioul_core::sealed::OffWindow<(i64, jiff::civil::Date), Vec<(i64, i64)>> = sioul_core::sealed::OffWindow::new();
+/// With them, those of today's events that count as time for you
+/// (`for_you::of_events`), read with them.
+fn held(now: &Zoned) -> (Vec<(i64, i64)>, Vec<sioul_core::needs::Kept>) {
+    type Read = (Vec<(i64, i64)>, Vec<sioul_core::needs::Kept>);
+    static KEPT: sioul_core::sealed::OffWindow<(i64, jiff::civil::Date), Read> = sioul_core::sealed::OffWindow::new();
     let (stamp, day) = (now.timestamp().as_second(), now.date());
     let at = now.clone();
     let held = KEPT.get(
@@ -39,7 +44,8 @@ fn held(now: &Zoned) -> Vec<(i64, i64)> {
         move || {
             let midnight = at.date().to_zoned(at.time_zone().clone()).map_or(stamp, |z| z.timestamp().as_second());
             // From yesterday (a meeting past midnight) to tomorrow night.
-            ((stamp, at.date()), sioul_core::plan::event_spans(&sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), 0))
+            let events = sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400);
+            ((stamp, at.date()), (sioul_core::plan::event_spans(&events, 0), sioul_core::for_you::of_events(&events)))
         },
     );
     // On the window's thread while they are read again: as last read (spans in time, right across midnight).
@@ -47,12 +53,15 @@ fn held(now: &Zoned) -> Vec<(i64, i64)> {
 }
 
 /// Health's meals, naps and nights around now, each day's changes applied
-/// and the meals pushed past events, as the Health page has them.
+/// and the meals pushed past events, as the Health page has them; the times
+/// for you of the settings with their day's changes, and today's events that
+/// count as time for you (docs/areas.md, "Time for you").
 pub(crate) fn blocks(now: &Zoned) -> Blocks {
-    type Key = (i64, Option<SystemTime>, Option<SystemTime>);
+    type Key = (i64, [Option<(SystemTime, u64)>; 4]);
     static KEPT: Mutex<Option<(Key, Blocks)>> = Mutex::new(None);
     let (health, days) = (sioul_core::health::Health::default_path(), sioul_core::needs::Days::default_path());
-    let key = (now.timestamp().as_second() / 60, changed(&health), changed(&days));
+    let (config_path, quiet_path) = (sioul_core::config::default_path(), Overrides::default_path());
+    let key = (now.timestamp().as_second() / 60, [changed(&health), changed(&days), changed(&config_path), changed(&quiet_path)]);
     if let Some((known, blocks)) = KEPT.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
         && *known == key
     {
@@ -62,7 +71,9 @@ pub(crate) fn blocks(now: &Zoned) -> Blocks {
     // read here, so that "Doses during sleep: stay silent" holds then too
     // (review of 36002ea's check, low 21).
     let needs = crate::health::needs();
-    let blocks = Blocks::of(&needs, &sioul_core::needs::Days::load(&days), &held(now), now);
+    let (spans, marked) = held(now);
+    let changes = Overrides::load(&quiet_path).for_you;
+    let blocks = Blocks::of(&needs, &sioul_core::needs::Days::load(&days), &spans, now).with_for_you(&load_config().for_you, &changes, &marked, now);
     *KEPT.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, blocks.clone()));
     blocks
 }
@@ -105,7 +116,7 @@ pub(crate) fn mode_now() -> Mode {
 /// every process of this device reads the same, so that Time for you holds
 /// everywhere. Read again when the file changes.
 pub(crate) fn slots() -> Slots {
-    static KEPT: Mutex<Option<(Option<SystemTime>, Slots)>> = Mutex::new(None);
+    static KEPT: Mutex<Option<(Option<(SystemTime, u64)>, Slots)>> = Mutex::new(None);
     let path = Slots::default_path();
     let stamp = changed(&path);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());

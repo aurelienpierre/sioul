@@ -210,12 +210,13 @@ impl Default for Needs {
     }
 }
 
-/// One time kept free on a day.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// One time kept free on a day: a meal, a nap, the night, or a time for
+/// you (`for_you`, kind "for-you").
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Kept {
     /// "meal:0", "nap:1", "sleep": what "Later" and "Skip today" name.
     pub key: String,
-    /// "meal", "nap", "sleep".
+    /// "meal", "nap", "sleep", "for-you" (`for_you::KIND`).
     pub kind: &'static str,
     /// Its place among its kind, from 0.
     pub index: usize,
@@ -227,7 +228,12 @@ pub struct Kept {
     pub at: i64,
     /// …to its end, waking up included.
     pub end: i64,
+    /// Its notices: a need's two, the heads-up and the one at its time; a
+    /// time for you's heads-up about the work alone (`ForYou::before`).
     pub notices: bool,
+    /// A time for you's quiet notice at its opening (`ForYou::opening`), its
+    /// only notice at its time; never a need's, whose `notices` say both.
+    pub opening: bool,
     /// A meal started by hand ("I'm eating now", `DayBlock::taken`): while
     /// it lasts, it comes before Free time and "Work now" (`quiet::mode`).
     pub taken: bool,
@@ -591,6 +597,12 @@ pub fn said_at(block: &Kept, sleep_dnd: bool) -> i64 {
     if sleep_dnd && (block.kind == "sleep" || block.kind == "nap") { block.start - BEFORE_SLEEP_DND } else { block.start }
 }
 
+/// Whether a block's own notice comes at its time: a need's with its
+/// notices; a time for you's only when its opening is said (`Kept::opening`).
+pub fn told_at_start(block: &Kept) -> bool {
+    if block.kind == crate::for_you::KIND { block.opening } else { block.notices }
+}
+
 /// `at` (Unix seconds) on the clock in `zone`: "12:30".
 fn clock(at: i64, zone: &TimeZone) -> String {
     jiff::Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default()
@@ -621,13 +633,13 @@ impl Today {
     /// are off.
     pub fn due<'a>(&mut self, kept: &'a [Kept], heads_up: u32, sleep_dnd: bool, now: i64) -> Vec<(&'a Kept, bool)> {
         let mut out = Vec::new();
-        for block in kept.iter().filter(|k| k.notices && !self.skipped.contains(&k.key)) {
+        for block in kept.iter().filter(|k| (k.notices || k.opening) && !self.skipped.contains(&k.key)) {
             let at = said_at(block, sleep_dnd);
             let ahead = block.start - i64::from(heads_up) * 60;
-            if heads_up > 0 && now >= ahead && now < at && now - ahead < 10 * 60 && self.sent.insert(format!("{}:heads-up", block.key)) {
+            if block.notices && heads_up > 0 && now >= ahead && now < at && now - ahead < 10 * 60 && self.sent.insert(format!("{}:heads-up", block.key)) {
                 out.push((block, true));
             }
-            if now >= at && now - at < 15 * 60 && self.sent.insert(format!("{}:start", block.key)) {
+            if told_at_start(block) && now >= at && now - at < 15 * 60 && self.sent.insert(format!("{}:start", block.key)) {
                 out.push((block, false));
             }
         }
@@ -738,6 +750,7 @@ impl Needs {
             at: start_at,
             end: start_at + i64::from(minutes + after) * 60,
             taken: kind == "meal" && changes.and_then(|c| c.get(&key)).is_some_and(|c| c.taken),
+            opening: false,
             key,
             kind,
             index,
@@ -844,6 +857,7 @@ impl Needs {
             at: bed_at,
             end: wake_at,
             notices: self.sleep.notices && !change.is_some_and(|c| c.quiet),
+            opening: false,
             taken: false,
         })
     }

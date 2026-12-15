@@ -702,3 +702,112 @@ fn a_site_s_news_seen_at_once_still_reaches_the_rules() {
     notices.seen_at("chat", 2_000 + crate::sites::GONE_KEPT + 1);
     assert!(super::site_notices_of(&sites, &notices).is_empty(), "forgotten after an hour");
 }
+
+/// Preset G.4 (14 December 2026: a request whose task was done stayed on
+/// the Porch): the task made for a letter done, the letter is dealt with
+/// (its status done, its scan where it was), once; a letter sent and a
+/// draft the same task names, and a task made for no letter, are left as
+/// they are. Undo puts it back waiting while it is as the rule left it,
+/// never once you filed it since. The task opened again leaves the letter
+/// dealt with, and done again acts no more. The preview says it and
+/// writes nothing; the preset off does nothing.
+#[test]
+fn a_letter_is_dealt_with_once_the_task_made_for_it_is_done() {
+    use crate::letters::State;
+    use crate::tasks::{Status, Task};
+    let dir = scratch("letter-done");
+    let all = places(&dir);
+    letter(&dir, "l-request", "2026-11-17", b"%PDF request", Reading { sender: "Health insurer".into(), deadline: Some(day("2026-12-16")), ..Reading::default() });
+    letter(&dir, "l-reply", "2026-11-21", b"%PDF reply", Reading { sender: "Health insurer".into(), ..Reading::default() });
+    letter(&dir, "l-draft", "2026-11-22", b"%PDF draft", Reading { sender: "Town hall".into(), ..Reading::default() });
+    letter(&dir, "l-other", "2026-11-22", b"%PDF other", Reading { sender: "Water board".into(), ..Reading::default() });
+    Letters::change_at(&all, |l| {
+        for letter in l.list.iter_mut() {
+            match letter.id.as_str() {
+                "l-request" => letter.task = "t-send".into(),
+                "l-reply" => {
+                    letter.task = "t-send".into();
+                    letter.state = State::Sent;
+                }
+                "l-draft" => {
+                    letter.task = "t-send".into();
+                    letter.state = State::Draft;
+                }
+                _ => {}
+            }
+        }
+    })
+    .unwrap();
+    let task = |uid: &str, title: &str, done: bool| Task { uid: uid.into(), title: title.into(), status: if done { Status::Completed } else { Status::NeedsAction }, completed: done.then(|| at("2026-11-23T10:00")), created: at("2026-11-17T09:00"), ..Task::default() };
+    // The tasks and letters of the test, as the readers give them: a task made for a letter marked so.
+    let items = |tasks: &[Task]| {
+        let mut items = crate::wiring::objects::steps_counted(tasks);
+        crate::wiring::objects::made_for_letters(&mut items, &super::tasks_of_letters(&Letters::load_at(&all).unwrap().list));
+        items.extend(read_here(&dir));
+        items
+    };
+    let kinds: std::collections::BTreeSet<&'static str> = ["letter", "paper", "task"].into();
+    let status = |id: &str| Letters::load_at(&all).unwrap().get(id).unwrap().status.clone();
+    let done_tasks = [task("t-send", "Hand the answer in", true), task("t-other", "Water the plants", true)];
+    let made = items(&done_tasks);
+    assert!(made.iter().any(|i| i.address == "sioul:task/t-send" && !i.field("letter").is_empty()), "made for a letter");
+    assert!(made.iter().any(|i| i.address == "sioul:task/t-other" && i.field("letter").is_empty()), "made for none");
+    // The preset off: nothing.
+    let mut memory = Memory::load(&dir.join("memory-off.json"));
+    let off = engine_with(&dir, "desk", "acts-off", vec![], &[], Scanned::Clean, crate::config::Config::default());
+    assert!(off.on_items(&made, &kinds, &mut memory, &Translator::new("en")).done.is_empty());
+    // The preview: what it would do, written nowhere. Each pass by a new engine, which reads the record of acts again.
+    let desk = || engine_with(&dir, "desk", "acts", vec![], &["letter-task-done"], Scanned::Clean, crate::config::Config::default());
+    let preset = crate::wiring::declare::presets().into_iter().find(|p| p.id == "letter-task-done").unwrap();
+    assert!(preset.offered && preset.runs == "engine" && crate::wiring::call::preset_on(&crate::config::Config::default(), preset.id), "on until you turn it off");
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let would = desk().preview_items(&Rule { since: 0, ..preset.rule.clone() }, &made, &memory, &Translator::new("en"));
+    assert_eq!(would.iter().filter(|w| w.refused.is_none() && !w.done_already).map(|w| (w.act.act.as_str(), w.act.result.as_str(), w.act.wrote)).collect::<Vec<_>>(), [("letter-done", "sioul:letter/l-request", true)], "{would:?}");
+    assert!(would.iter().all(|w| w.line.contains("dealt with")), "{would:?}");
+    assert_eq!(status("l-request"), "new", "a preview writes nothing");
+    // The pass: the request dealt with, once; the reply sent, the draft and the other letter left as they are.
+    let out = desk().on_items(&made, &kinds, &mut memory, &Translator::new("en"));
+    assert_eq!(out.done.iter().map(|d| (d.act.act.as_str(), d.act.object.as_str(), d.act.result.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("letter-done", "sioul:task/t-send", "sioul:letter/l-request", true)], "{:?}", out.refused);
+    assert_eq!((status("l-request").as_str(), status("l-reply").as_str(), status("l-draft").as_str(), status("l-other").as_str()), ("done", "new", "new", "new"));
+    let kept = Letters::load_at(&all).unwrap();
+    assert_eq!(kept.get("l-request").unwrap().file, "letters/l-request.pdf", "its scan where it was");
+    assert!(!kept.get("l-request").unwrap().waits_on_porch(), "off the Porch");
+    let line = crate::wiring::words::act_line(&out.done[0].act, &desk().names(&[("sioul:task/t-send".into(), "Hand the answer in".into())]), &Translator::new("en"));
+    assert!(line.contains("Hand the answer in") && line.contains("dealt with"), "{line}");
+    let french = crate::wiring::words::act_line(&out.done[0].act, &desk().names(&[]), &Translator::new("fr"));
+    assert!(french.contains("traitée") && !french.contains("rule-"), "{french}");
+    assert!(desk().on_items(&made, &kinds, &mut memory, &Translator::new("en")).done.is_empty(), "once");
+    // Another device that acts before it reads the first's record: it finds the letter done and writes nothing.
+    let phone = engine_with(&dir, "phone", "acts-phone", vec![], &["letter-task-done"], Scanned::Clean, crate::config::Config::default());
+    let elsewhere = phone.on_items(&made, &kinds, &mut Memory::load(&dir.join("memory-phone.json")), &Translator::new("en"));
+    assert_eq!(elsewhere.done.iter().map(|d| (d.act.result.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("sioul:letter/l-request", false)]);
+    // The task opened again: the letter stays dealt with; done again: nothing more.
+    let reopened = items(&[task("t-send", "Hand the answer in", false)]);
+    assert!(desk().on_items(&reopened, &kinds, &mut memory, &Translator::new("en")).done.is_empty());
+    assert_eq!(status("l-request"), "done", "left to you: the rule's Undo is in its history");
+    assert!(desk().on_items(&made, &kinds, &mut memory, &Translator::new("en")).done.is_empty(), "never twice on one task");
+    // Undo: waiting again while it is as the rule left it.
+    let here = desk();
+    let u = undoing(&here.place, &all);
+    let act = out.done[0].act.clone();
+    assert!(crate::wiring::dispatch::put_back(&act, &u).unwrap());
+    assert_eq!(status("l-request"), "new");
+    assert!(Letters::load_at(&all).unwrap().get("l-request").unwrap().waits_on_porch(), "back on the Porch");
+    // Filed by you since (its scan moved): Undo leaves it filed.
+    Letters::change_at(&all, |l| {
+        for letter in l.list.iter_mut().filter(|l| l.id == "l-request") {
+            letter.status = "done".into();
+            letter.file = "received/2026/2026-11-17 health-insurer other.pdf".into();
+        }
+    })
+    .unwrap();
+    assert!(!crate::wiring::dispatch::put_back(&act, &u).unwrap());
+    assert_eq!(status("l-request"), "done");
+    // A rule of yours with no letter tied to its task: said once, never tried again.
+    let yours = rule("r-yours", "task", "is-done", vec![condition("title", "has-words", &["plants"])], ("letter", "mark-done"), &[]);
+    let alone = engine_with(&dir, "desk", "acts-yours", vec![yours], &[], Scanned::Clean, crate::config::Config::default());
+    let refused = alone.on_items(&made, &kinds, &mut Memory::load(&dir.join("memory-yours.json")), &Translator::new("en"));
+    assert!(refused.done.is_empty() && refused.refused.iter().any(|r| r.why == "rules-refused-no-letter" && !r.waits), "{:?}", refused.refused);
+    assert!(!crate::wiring::dispatch::retried("rules-refused-no-letter"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -172,7 +172,7 @@ In the part **Projects and money** of the sharing ([database.md](database.md)), 
 
 ## For agents and the command line
 
-`get_task` gives `supplies` (what it plans: `supply`, `name`, `quantity`, `unit`) and, done, `supplies_used`; `complete_task` and `update_task` apply them as the window does and say what was used ([mcp.md](mcp.md)); `sioul tasks show` says "Uses: …" and, done, "Used: …"; `sioul tasks done` says what it used. No tool of its own: supplies are read where tasks are.
+`get_task` gives `supplies` (what it plans: `supply`, `name`, `quantity`, `unit`) and, done, `supplies_used`; `complete_task` and `update_task` apply them as the window does and say what was used ([mcp.md](mcp.md)); `sioul tasks show` says "Uses: …" and, done, "Used: …"; `sioul tasks done` says what it used. `update_task`'s `fields.supplies_used` puts right what a task done used, as the window's "What it used" does (`with_used`, then `settle`). The supplies have tools of their own too (step 5 of the agents' plan, [mcp.md](mcp.md#papers-letters-contracts-supplies-every-field)): `supplies` lists them, `get_supply` gives every field with the lots and movements, `add_supply` and `update_supply` write the card's fields through `change` and a lot's through `change_item`, and `supply_stock` says what came in (`add_item`) or counts again (`record`, `count_item`), in this computer's own file of movements.
 
 ## Not done
 

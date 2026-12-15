@@ -1129,6 +1129,12 @@ fn set_availability_fields(table: &mut toml_edit::Table, availability: &crate::a
     table.insert("rounding", toml_edit::value(i64::from(availability.rounding)));
     table.insert("horizon", toml_edit::value(i64::from(availability.days_ahead())));
     table.insert("closing", toml_edit::value(availability.closing));
+    // Times for you count as busy unless switched off: only `false` is written.
+    if availability.counts_for_you() {
+        table.remove("for_you");
+    } else {
+        table.insert("for_you", toml_edit::value(false));
+    }
 }
 
 fn set_mirror_fields(table: &mut toml_edit::Table, mirror: &crate::availability::Mirror) {

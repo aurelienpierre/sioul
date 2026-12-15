@@ -470,8 +470,8 @@ msgstr "**Quitter une liste de diffusion**, seulement quand vous choisissez **Se
 
 #. item
 #: docs/privacy.md:134
-msgid "**Weather**, if you choose a place: Open-Meteo receives that place's coordinates, rounded to two decimals, at most every half hour, or the name of a town you search."
-msgstr "**La météo**, si vous choisissez un lieu : Open-Meteo reçoit les coordonnées de ce lieu, arrondies à deux décimales, au plus une fois par demi-heure, ou le nom d’une ville que vous cherchez."
+msgid "**Weather**, if you choose a place: Open-Meteo receives that place's coordinates, rounded to two decimals, at most every half hour, or the name of a town you search; while the air quality is shown, its air quality service receives the same coordinates, in the same round."
+msgstr "**La météo**, si vous choisissez un lieu : Open-Meteo reçoit les coordonnées de ce lieu, arrondies à deux décimales, au plus une fois par demi-heure, ou le nom d’une ville que vous cherchez ; tant que la qualité de l’air est affichée, son service de qualité de l’air reçoit les mêmes coordonnées, dans le même passage."
 
 #. item
 #: docs/privacy.md:135

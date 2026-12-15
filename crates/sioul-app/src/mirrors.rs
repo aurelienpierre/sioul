@@ -606,7 +606,12 @@ pub(crate) fn keep(config: &Config, now: i64) -> Vec<String> {
         let availability = &made_again(config, availability, now, &sharing_since);
         // Only what is marked busy: the busy tasks' times, worked out here or carried over (module's words).
         let times = busy_times_now(config, Some(&availability.id), &tasks, &events, now);
-        let task_time = times.time();
+        let mut task_time = times.time();
+        // Your times for you, busy without saying why, unless its switch is off (docs/areas.md, "Time for you").
+        if availability.counts_for_you() {
+            let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+            task_time.spans.extend(av::for_you_spans(&config.for_you, &changes, av::window(availability, now), &zone));
+        }
         let files = av::mirror_files(&events, availability, &words, &health, &task_time, now);
         let mut wrote = false;
         for mirror in &availability.mirrors {
