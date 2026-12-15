@@ -5,7 +5,9 @@
 // task offers is shown in its box, never "any" while it filters, a kept person
 // too; a filter
 // that hides every task says so and clears in one press, on a computer and
-// with the filters folded on a phone. Fiction only. Run by tools/qml-test.sh.
+// with the filters folded on a phone; the tasks assigned to others alone said
+// once above the full views, with the button that shows them. Fiction only.
+// Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -40,6 +42,15 @@ Item {
             mock.assignees_asked = mock.assignees_asked.concat([who])
             mock.kept_assignee = who
         }
+        // The tasks assigned to others alone (`work::OthersShown`): how many the views leave
+        // out, and whether theirs alone show, as asked by the line's button.
+        property int others_count: 0
+        property bool others_shown: false
+        property var others_asked: []
+        function showTasksOfOthers(on) {
+            mock.others_asked = mock.others_asked.concat([on])
+            mock.others_shown = on
+        }
         signal linksChanged
         signal porchChanged
         property string status: ""
@@ -50,6 +61,7 @@ Item {
             kinds: [],
             categories: ["Home"],
             assignees: [{ id: "alex@example.org", name: "Alex" }],
+            others: { shown: mock.others_shown, count: mock.others_count, line: mock.others_shown ? "task-others-shown" : mock.others_count > 0 ? mock.others_count + " tasks given to Alex are not in your plan." : "" },
             weather: "clear",
             now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
             list: { groups: mock.kept_category === "" && mock.kept_assignee === "" ? [{ title: "Studio Lumen", rows: [mock.row] }] : [] },
@@ -140,6 +152,9 @@ Item {
             mock.kept_assignee = ""
             mock.filtered = []
             mock.assignees_asked = []
+            mock.others_count = 0
+            mock.others_shown = false
+            mock.others_asked = []
         }
 
         // A kept category no open task offers (it was taken off every task): its box shows it,
@@ -187,6 +202,34 @@ Item {
             compare(mock.assignees_asked, [""], "the person cleared in the same press")
             tryCompare(page, "assigneeFilter", "")
             tryVerify(() => !clear.visible, 2000, "no filter: no clear button")
+        }
+
+        // Tasks assigned to others alone (14 December 2026): said once, quietly, above the full
+        // views, never in Now; its button shows theirs alone, then yours again; nothing left
+        // out, no line.
+        function test_tasks_assigned_to_others_are_said_once_with_a_way_to_see_them() {
+            mock.others_count = 20
+            const page = createTemporaryObject(pageComponent, root)
+            verify(page !== null)
+            const line = named(page, "taskOthersLine")
+            verify(line !== null)
+            page.mode = "now"
+            verify(!line.visible, "Now is yours alone: no line there")
+            page.mode = "list"
+            tryVerify(() => line.visible, 2000, "the list says it")
+            compare(named(page, "taskOthersText").text, "20 tasks given to Alex are not in your plan.")
+            const button = named(page, "taskOthersShow")
+            compare(button.text, "task-others-show")
+            mouseClick(button)
+            compare(mock.others_asked, [true], "theirs asked")
+            tryCompare(button, "text", "task-others-back")
+            compare(named(page, "taskOthersText").text, "task-others-shown")
+            page.mode = "board"
+            verify(line.visible, "the board says it too")
+            mouseClick(button)
+            compare(mock.others_asked, [true, false], "yours again")
+            mock.others_count = 0
+            tryVerify(() => !line.visible, 2000, "none left out: no line")
         }
 
         // A view's filters show what they apply after a reload: the kept value read again

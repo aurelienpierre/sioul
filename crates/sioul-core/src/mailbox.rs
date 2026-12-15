@@ -782,6 +782,26 @@ pub fn page_with(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTree
     }
 }
 
+/// One message's row as the mailbox lists it (`page_with`), by its address
+/// `uri`: every other message left out at once, the days read back to
+/// `sent` (Unix seconds), spam's rows asked apart (the mailbox's Every
+/// leaves them out). None where the mailbox lists it nowhere: in the trash,
+/// a draft, a folder not kept, older mail still being read into its
+/// folder's index. What an agent reads of a message (`sioul mcp`,
+/// read_message's `fields`) holds the window's row whole (step 7 of the
+/// field plan, 14 December 2026).
+#[allow(clippy::too_many_arguments)]
+pub fn row_of(addresses: &[Address], world: &World, tr: &Translator, now: i64, zone: &jiff::tz::TimeZone, uri: &str, sent: i64) -> Option<Row> {
+    let span = WINDOW_DAYS * 86_400;
+    let back = now.saturating_sub(sent).max(0) + 86_400;
+    let windows = u32::try_from((back + span - 1) / span).unwrap_or(u32::MAX).max(1);
+    let shown_resting: Vec<String> = addresses.iter().map(|a| a.account.id.clone()).collect();
+    [Chip::Every, Chip::Spam].into_iter().find_map(|chip| {
+        let ask = Ask { chip, windows, shown_resting: shown_resting.clone(), rows: usize::MAX, ..Ask::default() };
+        page_with(addresses, world, &ask, &BTreeSet::new(), tr, now, zone, STEP_FILL, &|other| other != uri).rows.into_iter().find(|r| r.uri == uri)
+    })
+}
+
 /// `page_with` over `ask.windows` two-week windows back (one at least).
 #[allow(clippy::too_many_arguments)]
 fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTreeSet<PathBuf>, tr: &Translator, now: i64, zone: &jiff::tz::TimeZone, fill: usize, keep_out: &dyn Fn(&str) -> bool) -> Page {
@@ -889,7 +909,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         let said_anything = waiting.is_some() || copies.iter().any(|c| c.flags.contains(maildir::JUNK)) || labels::said_in(&world.said, &card).is_some();
         let handled = || card.message_id.as_deref().map(crate::mailindex::bare_id).is_some_and(|id| labels::handled(&world.backs, &address.account.id, &id));
         let kept_proven = |c: &Copy| c.role == Role::Junk && world.proven != crate::spam::vouched::Proven::Nothing && !said_ham && !said_anything && !handled() && vouched();
-        let received_copy = |c: &Copy| (matches!(c.role, Role::Inbox | Role::Other | Role::Archive | Role::All) || (c.role == Role::Junk && (said_ham || kept_proven(c)))) && !sent_copy(c);
+        // Forged mail moved into its folder keeps its place among what you received, with its word (review of dde0aba0, B1).
+        let received_copy = |c: &Copy| (matches!(c.role, Role::Inbox | Role::Other | Role::Archive | Role::All | Role::Forged) || (c.role == Role::Junk && (said_ham || kept_proven(c)))) && !sent_copy(c);
         let spam_word = |c: &Copy| -> Option<String> {
             if said_ham {
                 return None;
@@ -947,6 +968,8 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             })
             .flatten();
         let flag_word = provider_mark.or(flag_word);
+        // In the folder for forged mail: its quiet word, whatever else is said of it.
+        let flag_word = if copies.iter().any(|c| c.role == Role::Forged) { Some(tr.text("mailbox-forged", None)) } else { flag_word };
         let sent_kind = copies.iter().any(sent_copy);
         let received_kind = copies.iter().zip(&spam_words).any(|(c, s)| received_copy(c) && s.is_none());
         let spam = (!sent_kind && !received_kind).then(|| spam_words.iter().flatten().next().cloned()).flatten();
@@ -1496,6 +1519,27 @@ mod tests {
         let words: BTreeMap<&str, &str> = spam.rows.iter().map(|r| (r.subject.as_str(), r.spam.as_str())).collect();
         assert_eq!(words, BTreeMap::from([("In the junk", "in the junk"), ("Moved by your filter", "maybe spam"), ("Flagged where it lies", "probably spam"), ("Your provider's word", "your provider: spam")]));
         assert!(spam.rows.iter().all(|r| !r.unread && r.kinds == ["spam"]));
+    }
+
+    /// Mail in the folder for forged mail keeps its place among what you
+    /// received, with the quiet word "forged", never under Spam (review of
+    /// dde0aba0, B1).
+    #[test]
+    fn forged_mail_keeps_its_place_with_its_word() {
+        let mut stand = Stand::new("forged");
+        let forged = crate::folders::with_forged(vec![folder("Usurpations", Some("/"), None)], Some("Usurpations")).remove(0);
+        for sub in ["tmp", "new", "cur"] {
+            std::fs::create_dir_all(stand.addresses[0].account.maildir_path().join(&forged.local).join(sub)).unwrap();
+        }
+        stand.addresses[0].folders.push(forged);
+        let at = NOW - 3600;
+        stand.put(0, "Usurpations", 1, "fake@web.example", "PayPal <service@web.example>", "noa@work.example.org", "Votre compte", at, at, "S", "", "Renouvelez.");
+        let world = world_at(crate::areas::Time::Work, "", "ana@example.org");
+        let all = stand.page(&world, &Ask::default(), &BTreeSet::new());
+        let row = all.rows.iter().find(|r| r.subject == "Votre compte").expect("among your mail");
+        assert_eq!((row.flag.as_str(), row.spam.as_str(), row.kinds.clone()), ("forged", "", vec!["received"]));
+        let spam = stand.page(&world, &Ask { chip: Chip::Spam, ..Ask::default() }, &BTreeSet::new());
+        assert!(!spam.rows.iter().any(|r| r.subject == "Votre compte"));
     }
 
     /// Proven mail from someone you deal with (part 2 of 4 November 2026):

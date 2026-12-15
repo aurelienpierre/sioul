@@ -51,7 +51,19 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // person's health is not open to agents (a child's as anyone's).
     let (closed, health_kept) = agendas_for_persons(s);
     consent.keep_agendas(loaded, &closed, &health_kept);
+    tie_budgets(s, &mut consent);
     consent
+}
+
+/// Each budget's own links to projects given to `consent`
+/// (`Consent::tie_budgets`), so that a budget tied to a closed project by
+/// its links alone is kept from agents by every tool alike: its lines and
+/// presets (`read::open_ledger`) and the rules that name it (`rule_open`).
+/// No budgets' file, nothing to give.
+pub fn tie_budgets(s: &Session, consent: &mut Consent) {
+    if let Some(ledger) = s.config.records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()) {
+        consent.tie_budgets(&ledger.budgets);
+    }
 }
 
 /// The agendas kept for the persons' sake, by place, and the agendas, by
@@ -73,12 +85,17 @@ fn agendas_for_persons(s: &Session) -> (std::collections::BTreeSet<String>, std:
 /// (`persons::Persons::closed_agendas`) and Sioul's own calendars of busy
 /// blocks (`Agenda::mirror`); and the places of those kept for a person's sake.
 pub(super) fn open_agendas(s: &Session) -> (Vec<sioul_core::agendas::Agenda>, std::collections::BTreeSet<String>, sioul_core::persons::Persons) {
+    open_agendas_in(&s.config)
+}
+
+/// `open_agendas`, as a configuration says them (one just written: `update_calendar`).
+pub(super) fn open_agendas_in(config: &sioul_core::config::Config) -> (Vec<sioul_core::agendas::Agenda>, std::collections::BTreeSet<String>, sioul_core::persons::Persons) {
     use sioul_core::agendas;
     use sioul_core::persons::Persons;
-    let papers = s.config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
-    let own = sioul_core::persons::own_names(&s.config, &Persons::load(&Persons::default_path()));
-    let persons = Persons::as_read(&Persons::default_path(), &s.config.agenda.calendars, &papers, &own);
-    let all: Vec<agendas::Agenda> = agendas::all(&s.config).into_iter().filter(|a| !a.mirror).map(|a| a.with_persons(&persons)).collect();
+    let papers = config.records_root().and_then(|root| sioul_core::papers::Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default();
+    let own = sioul_core::persons::own_names(config, &Persons::load(&Persons::default_path()));
+    let persons = Persons::as_read(&Persons::default_path(), &config.agenda.calendars, &papers, &own);
+    let all: Vec<agendas::Agenda> = agendas::all(config).into_iter().filter(|a| !a.mirror).map(|a| a.with_persons(&persons)).collect();
     let closed = persons.closed_agendas(&all);
     let open = all.into_iter().filter(|a| !closed.contains(&a.id)).collect();
     (open, closed, persons)
@@ -237,6 +254,8 @@ pub fn redact(loaded: &mut Loaded, consent: &Consent) {
         project.client = None;
         project.files.clear();
         project.routes.clear();
+        // Where things stand, said by hand: its words too.
+        (project.outcome, project.waiting_for, project.look_again, project.record) = (None, None, None, None);
     }
 }
 
@@ -271,15 +290,16 @@ pub fn rule_open(rule: &sioul_core::wiring::store::Rule, consent: &Consent) -> b
         return false;
     }
     let mut projects = rule_projects(rule);
-    // A budget it names ("budget is …", a planned movement's budget): its projects, as `movements` keeps it.
+    // A budget it names ("budget is …", a planned movement's budget): open as
+    // `budgets` and `movements` keep it (`Consent::budget_open`: the projects
+    // its invoices come from and those its own links name; in none, as things
+    // outside projects are), its projects weighed with the rule's own.
     let budgets = rule.when.conditions.iter().filter(|c| c.field == "budget").flat_map(|c| c.value.clone()).chain(rule.then.with.get("budget").and_then(|p| p.text()));
     for budget in budgets.map(|b| b.trim().to_string()).filter(|b| !b.is_empty()) {
-        let theirs = consent.budget_projects(&budget);
-        // A budget of no project, as things outside projects are.
-        if theirs.is_empty() && !consent.outside {
+        if !consent.budget_open(&budget) {
             return false;
         }
-        projects.extend(theirs);
+        projects.extend(consent.budget_projects(&budget));
     }
     rule.unknown.is_empty() && consent.allows_projects(projects.iter().map(String::as_str))
 }

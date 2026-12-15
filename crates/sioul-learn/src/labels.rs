@@ -23,6 +23,13 @@
 //!   "Not spam", block) beat everything, the newest one winning: a message
 //!   you said is not spam is never learned as spam, whatever its folder,
 //!   its keywords or your filter say of it.
+//! - **Forged mail, left out**: a message with a copy in an account's folder
+//!   of forged mail (`Role::Forged`, docs/porch.md, "Forged mail"), whatever
+//!   its other copies, keywords, flags or your words say: a fake copies the
+//!   words of the genuine mail it imitates, and teaches them as spam or as
+//!   ham alike. Its folder's role alone says it; nothing else is read. A
+//!   message whose newest word of yours is "It is forged" is left out too,
+//!   wherever it lies: that word says nothing of spam.
 //! - **One message, one label**: copies (the same Message-ID in several
 //!   folders or accounts) become one; when they disagree, the log beats the
 //!   keywords, which beat the Junk folder, which beats your filter's flag,
@@ -44,9 +51,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The rules the labels are decided by, numbered: 2 since proven mail from
 /// someone you deal with in a Junk folder is left out (part 2 of 4 November
-/// 2026). A training made under older ones is followed by one at the next
-/// good moment, the week not waited for (`auto::decide`).
-pub const RULES: u32 = 2;
+/// 2026); 3 since a message with a copy in the folder of forged mail is left
+/// out (`Role::Forged`, 12 December 2026), and one whose newest word is
+/// "It is forged" (`Source::Forged`). A training made under older ones
+/// is followed by one at the next good moment, the week not waited for
+/// (`auto::decide`).
+pub const RULES: u32 = 3;
 
 /// What decided a label, weakest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -198,6 +208,9 @@ pub struct Summary {
     /// you said nothing: left out (your provider's word alone is no label for it).
     #[serde(default)]
     pub vouched: u64,
+    /// Messages with a copy in the folder of forged mail: left out.
+    #[serde(default)]
+    pub forged: u64,
     /// Labels decided by each kind of evidence.
     pub by_log: u64,
     pub by_keyword: u64,
@@ -266,11 +279,21 @@ pub fn decide(copies: Vec<Copy>, log: &[Entry], moved: &[Moved], flagged: &[Flag
     }
     let mut labeled = Vec::with_capacity(groups.len());
     for (key, mut copies) in groups {
+        // In the folder of forged mail: left out, by that folder's role alone.
+        if copies.iter().any(|c| c.role == Role::Forged) {
+            summary.forged += 1;
+            continue;
+        }
         let date = copies.iter().map(|c| c.date).filter(|d| *d > 0).min().unwrap_or(0);
         let action = std::iter::once(by_id.get(key.as_str()).copied())
             .chain(copies.iter().map(|c| by_place.get(&(c.place.account.as_str(), c.place.folder.as_str(), c.place.uidvalidity, c.place.uid)).copied()))
             .flatten()
             .max_by_key(|a| a.at);
+        // Your newest word is "It is forged": a word about a forged message, never about spam, left out as the folder's mail is (review of the second build, SF2).
+        if action.is_some_and(|a| !a.source.of_spam()) {
+            summary.forged += 1;
+            continue;
+        }
         // Your filter's doubt, about which you said nothing: that copy has no say.
         if action.is_none() && copies.iter().any(|c| doubted(c)) {
             copies.retain(|c| !doubted(c));
@@ -370,6 +393,48 @@ mod tests {
         assert_eq!(says("kept@notif.post.example"), Some((Label::Ham, Evidence::Folder)), "its inbox copy speaks");
         assert_eq!(says("ads@lottery.example"), Some((Label::Spam, Evidence::JunkFolder)));
         assert_eq!(summary.vouched, 1);
+    }
+
+    /// A message with a copy in the folder of forged mail is left out,
+    /// whatever its inbox's or Junk's copy, its keyword or your word says;
+    /// the others are labelled as before.
+    #[test]
+    fn forged_mail_is_left_out_by_its_folder() {
+        let copies = vec![
+            copy("home", "INBOX", Role::Inbox, 1, "fake@web.example"),
+            copy("home", "Usurpations", Role::Forged, 2, "fake@web.example"),
+            Copy { junk: true, ..copy("home", "Junk", Role::Junk, 3, "fake-junk@web.example") },
+            copy("home", "Usurpations", Role::Forged, 4, "fake-junk@web.example"),
+            copy("home", "Usurpations", Role::Forged, 5, "only-there@web.example"),
+            copy("home", "INBOX", Role::Inbox, 6, "genuine@example.org"),
+            copy("home", "Junk", Role::Junk, 7, "ads@lottery.example"),
+        ];
+        let log = [action(10, "INBOX", 1, Some("fake@web.example"), Label::Ham)];
+        let (labeled, summary) = decide(copies, &log, &[], &[]);
+        for key in ["fake@web.example", "fake-junk@web.example", "only-there@web.example"] {
+            assert!(label_of(&labeled, key).is_none(), "{key}: left out");
+        }
+        assert_eq!(label_of(&labeled, "genuine@example.org").map(|l| l.label), Some(Label::Ham));
+        assert_eq!(label_of(&labeled, "ads@lottery.example").map(|l| l.label), Some(Label::Spam));
+        assert_eq!((summary.forged, summary.ham, summary.spam), (3, 1, 1));
+        assert_eq!(summary.rules, 3);
+    }
+
+    /// "It is forged", your newest word on a message wherever it lies (not
+    /// moved yet, or moved back since): left out, never learned as spam;
+    /// an earlier word of it, followed by another, is no longer the word
+    /// (review of the second build, SF2).
+    #[test]
+    fn it_is_forged_is_no_word_about_spam() {
+        use sioul_core::spam::labels::Source;
+        let copies = vec![copy("home", "INBOX", Role::Inbox, 1, "fake@web.example"), copy("home", "INBOX", Role::Inbox, 2, "taken-back@web.example")];
+        let forged = |at: i64, uid: u32, id: &str| Entry { source: Source::Forged, ..action(at, "INBOX", uid, Some(id), Label::Spam) };
+        let genuine = |at: i64, uid: u32, id: &str| Entry { source: Source::Genuine, ..action(at, "INBOX", uid, Some(id), Label::Ham) };
+        let log = [genuine(10, 1, "fake@web.example"), forged(20, 1, "fake@web.example"), forged(10, 2, "taken-back@web.example"), genuine(20, 2, "taken-back@web.example")];
+        let (labeled, summary) = decide(copies, &log, &[], &[]);
+        assert!(label_of(&labeled, "fake@web.example").is_none(), "left out");
+        assert_eq!(label_of(&labeled, "taken-back@web.example").map(|l| l.label), Some(Label::Ham));
+        assert_eq!((summary.forged, summary.ham, summary.spam), (1, 1, 0));
     }
 
     fn action(at: i64, folder: &str, uid: u32, id: Option<&str>, label: Label) -> Entry {

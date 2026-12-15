@@ -8,6 +8,8 @@
 
 # Agenda ⚙'s New agenda (and Tasks ⚙'s new list, and an extension's new calendar or list through it): the name typed in its form, refused when empty ("agenda-new-needs-name").
 sioul-app/src/servers.rs	make	vdir::create(Kind::Calendars, &asked.account, name,
+# An agent's add_calendar (`sioul mcp`), as Agenda ⚙'s New agenda: only under the name the person gave the agent (`name`, required, refused when blank); never one an agent chose.
+sioul-cli/src/mcp/calendars.rs	add_calendar	vdir::create(Kind::Calendars, &account, &name,
 # Contacts ⚙'s new address book (and an extension's new book): the name typed, refused when empty ("book-needs-name").
 sioul-core/src/addressbooks.rs	make	vdir::create(Kind::Contacts, account, name, None, &[])
 # A busy-time mirror: only under the name typed in the share's chooser (`MirrorPlace::Named`, never blank).

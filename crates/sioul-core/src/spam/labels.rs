@@ -79,15 +79,35 @@ pub enum Source {
     NotSpam,
     /// Its sender blocked from it.
     Block,
+    /// "It is genuine", on a message Sioul took for forged (docs/porch.md,
+    /// "Forged mail"): wanted, so a ham; said by you in Sioul, or by the
+    /// window's Undo of a move, never inferred from where a copy lies. The
+    /// Porch reads it before any forged verdict, on every device. An older
+    /// Sioul leaves the line out (`read_from`).
+    Genuine,
+    /// "It is forged", said by you in Sioul (docs/porch.md, "Forged mail"):
+    /// not wanted, so newer than an earlier "It is genuine" it takes back,
+    /// on every device (review of the second build, SF2). A word about that
+    /// message alone, never about spam: the training, the dealings your
+    /// provider's Junk is judged by and the lists you leave read no line of
+    /// it (`said_spam`). An older Sioul leaves the line out (`read_from`).
+    Forged,
 }
 
 impl Source {
     /// What the act says of the message.
     pub fn label(self) -> Label {
         match self {
-            Source::Junk | Source::Block => Label::Spam,
-            Source::NotJunk | Source::NotSpam => Label::Ham,
+            Source::Junk | Source::Block | Source::Forged => Label::Spam,
+            Source::NotJunk | Source::NotSpam | Source::Genuine => Label::Ham,
         }
+    }
+
+    /// Whether the act says something of spam, for the readers of spam (the
+    /// training, the dealings, the lists you leave): every act but "It is
+    /// forged", a word about one forged message that says nothing of spam.
+    pub fn of_spam(self) -> bool {
+        self != Source::Forged
     }
 }
 
@@ -130,7 +150,7 @@ impl Entry {
 
 /// A stored message's Message-ID, bare, read from its headers alone (the
 /// first 256 KB of the file at most), as its card reads it.
-fn message_id_of(file: &Path) -> Option<String> {
+pub fn message_id_of(file: &Path) -> Option<String> {
     let raw = crate::files::read_head(file, 256 * 1024).ok()?;
     let id = crate::mailindex::bare_id(mail_parser::MessageParser::default().parse_headers(&raw[..])?.message_id()?);
     (!id.is_empty()).then_some(id)
@@ -326,6 +346,34 @@ impl Moved {
     }
 }
 
+/// One message Sioul moved into its account's folder for forged mail, by
+/// itself or by `sioul forged scan --move` (docs/porch.md, "Forged mail"):
+/// one line in this device's log of moves (`moved/`), which every device
+/// reads. No device moves it again (`forged::plan`), and a copy of it found
+/// outside the folder says nothing of it: it is no word of yours (review of
+/// the second build, SF1). Without a `class` nor a `back`, it is no line for the
+/// other readers of the moves (`Moved`, `Back`): they leave it out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForgedMove {
+    /// When, as Unix seconds.
+    pub at: i64,
+    pub account: String,
+    /// The folder it was moved out of, on the server.
+    pub folder: String,
+    /// Without its angle brackets; none when the message has none.
+    #[serde(default)]
+    pub message_id: Option<String>,
+    /// The folder it was moved into, the account's folder for forged mail.
+    pub forged: String,
+}
+
+/// Every device's lines of forged mail moved (`ForgedMove`) under `root`, oldest first.
+pub fn read_forged_moves_in(root: &Path) -> Vec<ForgedMove> {
+    let mut lines: Vec<ForgedMove> = logs_in(&root.join(MOVED), None).iter().flat_map(|p| read_from::<ForgedMove>(p)).collect();
+    lines.sort_by_key(|m| m.at);
+    lines
+}
+
 /// What the matrix's row "Proven mail your provider called spam" did with
 /// one message lying in a Junk folder where your provider put it
 /// (`spam::vouched`, part 2 of 4 November 2026): one line in this device's
@@ -477,12 +525,22 @@ fn seal_of(files: &[PathBuf]) -> Seal {
     files.iter().map(|p| crate::files::metadata(p).map_or((p.clone(), 0, None), |m| (p.clone(), m.len(), m.modified().ok()))).collect()
 }
 
+/// The label logs as `kept` read them last: where, when, their seal, their lines.
+type KeptLabels = Option<(PathBuf, std::time::Instant, Seal, Vec<Entry>)>;
+static KEPT: std::sync::Mutex<KeptLabels> = std::sync::Mutex::new(None);
+
+/// The label logs read again at the next look (`said_ham`), without waiting
+/// the two seconds `kept` lets pass: what an exchange just brought counts at
+/// once (forged mail judged again before it moves, review of the second
+/// build, SF3).
+pub fn look_again() {
+    *KEPT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// `f` on every device's label log, read again when one of the files
 /// changed (its size or its time) or came: the folder is looked at again
-/// after two seconds at most.
+/// after two seconds at most, or at once after `look_again`.
 fn kept<T>(f: impl FnOnce(&[Entry]) -> T) -> T {
-    type Kept = Option<(PathBuf, std::time::Instant, Seal, Vec<Entry>)>;
-    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(None);
     let root = state();
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     let fresh = kept.as_ref().is_some_and(|(at, looked, _, _)| *at == root && looked.elapsed() < LOOKED);
@@ -499,6 +557,43 @@ fn kept<T>(f: impl FnOnce(&[Entry]) -> T) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A forged move's line and "It is genuine" in the logs: each reader reads
+    /// its own kind alone, and "It is genuine" says the message is wanted.
+    #[test]
+    fn forged_moves_and_genuine_are_lines_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("sioul-labels-forged-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let log = own_moved_log(&dir, "device-a");
+        append_to(&log, &ForgedMove { at: 10, account: "home".into(), folder: "INBOX".into(), message_id: Some("fake@web.example".into()), forged: "Usurpations".into() }).unwrap();
+        append_to(&log, &Moved { at: 20, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 2, message_id: Some("ads@lottery.example".into()), class: crate::spam::Class::Spam }).unwrap();
+        let forged = read_forged_moves_in(&dir);
+        assert_eq!(forged.iter().map(|m| m.message_id.as_deref()).collect::<Vec<_>>(), vec![Some("fake@web.example")]);
+        assert_eq!(read_moved_in(&dir).len(), 1, "no move of the filter's");
+        assert!(read_back_in(&dir).is_empty());
+        assert_eq!(Source::Genuine.label(), Label::Ham);
+        let entry = Entry { at: 30, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("fake@web.example".into()), label: Label::Ham, source: Source::Genuine };
+        let line = serde_json::to_string(&entry).unwrap();
+        assert!(line.contains("\"source\":\"genuine\""), "{line}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "It is forged" after "It is genuine" takes the word back, on every
+    /// device: the newest of the two decides (review of the second build,
+    /// SF2). It is a word of its own, which no reader of spam reads.
+    #[test]
+    fn it_is_forged_takes_back_it_is_genuine() {
+        let mut card = Card::from_bytes(b"From: Exemple <a@web.example>\r\nMessage-ID: <fake@web.example>\r\nSubject: x\r\n\r\nx\r\n").unwrap();
+        card.account = Some("home".into());
+        let said = |at: i64, source: Source| Entry { at, account: "home".into(), folder: "INBOX".into(), uidvalidity: 1, uid: 3, message_id: Some("fake@web.example".into()), label: source.label(), source };
+        assert!(said_ham_in(&[said(10, Source::Genuine)], &card));
+        assert!(!said_ham_in(&[said(10, Source::Genuine), said(20, Source::Forged)], &card), "forged, said later");
+        assert!(said_ham_in(&[said(10, Source::Forged), said(20, Source::Genuine)], &card), "genuine, said later");
+        let line = serde_json::to_string(&said(20, Source::Forged)).unwrap();
+        assert!(line.contains("\"label\":\"spam\"") && line.contains("\"source\":\"forged\""), "{line}");
+        assert!(!Source::Forged.of_spam());
+        assert!([Source::Junk, Source::NotJunk, Source::NotSpam, Source::Block, Source::Genuine].iter().all(|s| s.of_spam()));
+    }
     use crate::card::ImapOrigin;
 
     fn scratch(name: &str) -> PathBuf {

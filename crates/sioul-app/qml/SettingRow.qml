@@ -53,7 +53,7 @@ ColumnLayout {
 
     Label {
         // A block under a heading of its own (the panel's Section) says no title again.
-        visible: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch"
+        visible: field.setting.kind !== "note" && field.setting.kind !== "filters" && field.setting.kind !== "action" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "addressbooks" && field.setting.kind !== "contactbatches" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
         text: field.setting.label
         textFormat: Text.PlainText
@@ -310,6 +310,22 @@ ColumnLayout {
                 sioul: field.sioul
                 theme: field.theme
                 about: field.setting.help
+            }
+        }
+    }
+
+    // Settings ▸ Hours ▸ Time for you (ForYouSettings.qml): its sentence and reason first, then each one's card.
+    Loader {
+        active: field.setting.kind === "foryou"
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ForYouSettings {
+                setting: field.setting
+                sioul: field.sioul
+                theme: field.theme
+                onSave: (key, value, shown) => field.save(key, value, shown)
             }
         }
     }
@@ -1416,7 +1432,7 @@ ColumnLayout {
 
     Label {
         // The blocks say their sentence first themselves.
-        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
+        visible: text !== "" && field.setting.kind !== "routes" && field.setting.kind !== "spam" && field.setting.kind !== "filters" && field.setting.kind !== "agendas" && field.setting.kind !== "addressbooks" && field.setting.kind !== "availability" && field.setting.kind !== "conflicts" && field.setting.kind !== "topics" && field.setting.kind !== "taglooks" && field.setting.kind !== "leavespam" && field.setting.kind !== "invoicing" && field.setting.kind !== "needs" && field.setting.kind !== "foryou" && field.setting.kind !== "textssending" && field.setting.kind !== "mapsearch"
         Layout.fillWidth: true
         text: field.setting.kind === "note" ? field.setting.help.split("\n").filter(line => line !== "").map(line => "•  " + line).join("\n") : field.setting.help
         textFormat: Text.PlainText

@@ -241,7 +241,9 @@ pub fn merged(uses: Vec<Use>) -> Vec<Use> {
 /// One supply, as the list holds it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Supply {
+    /// Its id, made once from its name: its address is `sioul:supply/<id>`.
     pub id: String,
+    /// Its name, as its card and the tasks' lines show it.
     pub name: String,
     /// A word of the person's: one kind of category.
     pub category: String,

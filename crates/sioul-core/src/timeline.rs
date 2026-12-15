@@ -122,6 +122,10 @@ pub enum Kind {
     Gain,
     /// The free time kept after the last step.
     Slack,
+    /// A time for you of the settings (`for_you`, docs/areas.md, "Time for
+    /// you"): a soft band at its place, no box, no timer, no hours written on
+    /// it; its title Sioul's words, the person's own on the line under it.
+    ForYou,
     /// A ride or a walk around an appointment (composed tasks, part E).
     Leg,
 }

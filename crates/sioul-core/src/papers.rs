@@ -195,15 +195,19 @@ impl Kind {
 }
 
 /// One paper.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Paper {
+    /// Its id, made once from its title when it enters the wallet: its address is `sioul:paper/<id>`.
     pub id: String,
+    /// What it is: an identity card, a passport, a tax notice, a certificate… (`Kind`).
     #[serde(default)]
     pub kind: Kind,
+    /// Its title, as the Papers page shows it.
     pub title: String,
     /// Its file: in the notes folder (`papers/…`), or anywhere.
     #[serde(default)]
     pub file: String,
+    /// The day it was issued.
     #[serde(default, deserialize_with = "crate::budget::dates::optional")]
     pub issued: Option<Date>,
     /// The last day it holds.
@@ -212,6 +216,7 @@ pub struct Paper {
     /// Whose, in a household.
     #[serde(default)]
     pub holder: String,
+    /// The person's own notes about it.
     #[serde(default)]
     pub notes: String,
     /// The task made to renew it, by UID.

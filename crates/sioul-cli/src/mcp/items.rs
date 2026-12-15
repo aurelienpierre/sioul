@@ -127,6 +127,9 @@ fn event_json(found: &Found, edit: &EventEdit, s: &Session) -> Value {
         // Its guests as the rule reads them, never an email alarm's recipient (review of 36002ea, low 26).
         "guests": agenda::guests(&found.text),
         "task_block": appointments::block_of(&found.text, ""),
+        // It counts as time for you (docs/areas.md, "Time for you"): an appointment all the same;
+        // a meeting with others keeps it in the person's own file.
+        "for_you": edit.for_you,
     })
 }
 
@@ -157,7 +160,7 @@ pub(super) fn event_shown<'a>(s: &Session, loaded: &'a Loaded, consent: &Consent
     if agenda::with_others(&found.text)
         && let Some(own) = sioul_core::own_time::current().events.get(&found.uid)
     {
-        (edit.margins, edit.demands, edit.remind) = (own.margins(), own.demands, own.remind.clone());
+        (edit.margins, edit.demands, edit.remind, edit.for_you) = (own.margins(), own.demands, own.remind.clone(), own.for_you);
     }
     // Its time kept before and after from the legs the agent may see (part E3, `anchors::mark`),
     // else its own (D18): a leg kept from agents counts for nothing here (review of 4d7bab4, later 13).
@@ -329,6 +332,10 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(m) = minutes(args, "after")? {
         edit.margins.after = m;
     }
+    // It counts as time for you (docs/areas.md, "Time for you"): its own line, Sioul's.
+    if args.has("for_you") {
+        edit.for_you = args.flag("for_you")?;
+    }
     let timed = |m: &str| m.contains('T');
     if (edit.all_day && (timed(&edit.start) || timed(&edit.end))) || (!edit.all_day && (!timed(&edit.start) || !timed(&edit.end))) {
         return Err("A whole-day event starts and ends on days, as 2026-10-05; one at a time, at times, as 2026-10-05T09:00.".into());
@@ -411,20 +418,22 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
 }
 
 /// A meeting with others asked to change: only the person's own time
-/// around it (`fields::OWN_TIME`: its margins, costs and gain, reminder; or
-/// the arguments before, after, remind), written in the person's own file,
+/// around it (`fields::OWN_TIME`: its margins, costs and gain, reminder,
+/// whether it counts as time for you; or the arguments before, after,
+/// remind, for_you), written in the person's own file,
 /// never in the meeting (`own_time`, as the window's "Your time around it");
 /// anything else asked refused before anything is written, the meeting's
 /// file never touched (its server would tell every guest).
 fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_json::Map<String, Value>, given: Option<&serde_json::Map<String, Value>>) -> Result<Answer, String> {
     let refused = || s.tr.text("agent-meeting-never-written", None);
-    if args.given().iter().any(|name| !matches!(*name, "event" | "before" | "after" | "remind" | "fields")) {
+    if args.given().iter().any(|name| !matches!(*name, "event" | "before" | "after" | "remind" | "for_you" | "fields")) {
         return Err(refused());
     }
     let zone = sioul_core::zone::current();
     let file = agenda::edit_of_text(&found.text, &zone).ok_or("This event's file does not read.")?;
     // As the person's own file holds it, else as an older Sioul wrote it into the meeting.
-    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone() });
+    let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone(), for_you: false });
+    let first = own.clone();
     let remind_of = |remind: &str| -> Result<String, String> {
         let remind = remind.trim();
         if remind.is_empty() || remind == "usual" {
@@ -454,6 +463,8 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
                 own.demands = demands.bounded();
             }
             "remind" => own.remind = remind_of(value.as_str().ok_or("“remind” is a text: usual, none, or minutes before it.")?)?,
+            // It counts as time for you (docs/areas.md, "Time for you"): the person's own, never the meeting's.
+            "for_you" => own.for_you = value.as_bool().ok_or("“for_you” is true or false.")?,
             _ => return Err(refused()),
         }
     }
@@ -466,14 +477,36 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     if let Some(remind) = args.text("remind")? {
         own.remind = remind_of(&remind)?;
     }
+    if args.has("for_you") {
+        own.for_you = args.flag("for_you")?;
+    }
+    // Its mark alone changed: said as such (docs/areas.md, "Time for you").
+    let for_you = own.for_you;
+    let mark_alone = sioul_core::own_time::Own { for_you: first.for_you, ..own.clone() } == first;
+    let words = match (mark_alone, for_you) {
+        (true, true) => "agent-event-for-you",
+        (true, false) => "agent-event-not-for-you",
+        (false, _) => "agent-own-time-changed",
+    };
     let path = sioul_core::own_time::default_path();
     let was = crate::files::read_to_string(&path).ok();
     if !sioul_core::own_time::set(&path, &found.uid, Some(own))? {
         return Ok(Answer { text: "Nothing changed: the person's own time around this meeting says so already.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": false }) });
     }
-    let line = s.say("agent-own-time-changed", &[("title", one_line(&file.title))]);
+    let line = s.say(words, &[("title", one_line(&file.title))]);
     say_in_window(line.clone(), vec![FileChange::of(&path, was)]);
-    Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "sent": false }) })
+    Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "for_you": for_you, "sent": false }) })
+}
+
+/// The line said once when an event's times (a form's, on `clock`: "" the
+/// person's time zone) fall in a time for you of the settings
+/// (`for_you::falls_line`): "This falls in your time for you (18:00 to
+/// 19:30)."; "" otherwise. The event holds; nothing is asked.
+pub(super) fn for_you_line(s: &Session, start: &str, end: &str, clock: &str) -> String {
+    let zone = sioul_core::zone::current();
+    let own = agenda::clock_zone(clock).unwrap_or_else(|| zone.clone());
+    let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
+    sioul_core::for_you::falls_line(&s.config.for_you, &changes, start, end, &own, &zone, &s.tr)
 }
 
 /// The collection a file is in.
@@ -1454,12 +1487,24 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(felt) = &asked.felt {
         text = tasks::set_felt(&text, felt, now.date(), &now)?;
     }
+    // Who takes a child's task (`fields.holder`), as the child's page answers it.
+    if let Some(holder) = &asked.holder {
+        text = super::fields::holder_written(s, &task.list_id, &text, holder.as_ref())?;
+    }
     // When it was done (`fields.done_on`, or `done_on`), for a task done once this change is made.
     if let Some(at) = super::write::done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err("“done_on” is when a task done was done: give it with its status completed, or use complete_task.".into());
         }
         text = super::write::completed_on(&text, &at, &now)?;
+    }
+    // What it used (`fields.supplies_used`), as the window's "What it used" puts it right: for a
+    // task done once this change is made; the stock follows once it is written (`supplies_after`).
+    if let Some(used) = &asked.used {
+        if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
+            return Err(s.tr.text("supplies-not-done", None));
+        }
+        text = sioul_core::supplies::with_used(&text, used, &now)?;
     }
     // A time asked (`at`, `block_minutes`): planned before anything is written, from the task as
     // this change leaves it, written last (`PinPlan`, `unpin`). Cleared: left to the plan again.
@@ -1741,7 +1786,8 @@ pub fn task_to_event(s: &Session, args: &Args) -> Result<Answer, String> {
         let new_uid = appointments::uid_in(&path);
         let line = s.say("agent-attached", &[("title", one_line(&task.title)), ("event", one_line(&edit.title))]);
         say_in_window(line.clone(), files);
-        return Ok(Answer { text: format!("{line}\n<{}>", links::event_uri(&new_uid)), data: json!({ "uri": links::event_uri(&new_uid), "task": links::task_uri(&task.uid), "kept": true, "sent": false }) });
+        let falls = for_you_line(s, &edit.start, &edit.end, &edit.clock);
+        return Ok(Answer { text: format!("{line}\n<{}>{}", links::event_uri(&new_uid), if falls.is_empty() { String::new() } else { format!("\n{falls}") }), data: json!({ "uri": links::event_uri(&new_uid), "task": links::task_uri(&task.uid), "kept": true, "sent": false, "for_you_line": falls }) });
     }
     let plan = appointments::task_to_event(&task, &desk.loaded.tasks, &blocks, &edit, &target, &zone).map_err(|r| r.said(&s.tr))?;
     let mut before = before_of(&plan);
@@ -1753,7 +1799,9 @@ pub fn task_to_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let files = after_of(before);
     let line = s.say("agent-task-to-event", &[("title", one_line(&task.title)), ("calendar", target.label(&s.config, &s.tr))]);
     say_in_window(line.clone(), files.into_iter().filter(|f| f.before.is_some() || f.after.is_some()).collect());
-    Ok(Answer { text: format!("{line}\n<{}>", links::event_uri(&new_uid)), data: json!({ "uri": links::event_uri(&new_uid), "was": links::task_uri(&task.uid), "sent": false }) })
+    // Its hours in a time for you (docs/areas.md, "Time for you"): said once, for the agent to say; the event holds.
+    let falls = for_you_line(s, &edit.start, &edit.end, &edit.clock);
+    Ok(Answer { text: format!("{line}\n<{}>{}", links::event_uri(&new_uid), if falls.is_empty() { String::new() } else { format!("\n{falls}") }), data: json!({ "uri": links::event_uri(&new_uid), "was": links::task_uri(&task.uid), "sent": false, "for_you_line": falls }) })
 }
 
 pub fn event_to_task(s: &Session, args: &Args) -> Result<Answer, String> {

@@ -53,7 +53,7 @@ pub(crate) fn faces(shared: &Shared) -> Arc<Faces> {
 /// Any other sender's site is asked, a stranger's too (`Faces::wanted`).
 pub(crate) fn asks(spam: &str, trust_level: &str, hostile: bool, role: sioul_core::folders::Role) -> bool {
     use sioul_core::folders::Role;
-    spam.is_empty() && trust_level != "forged" && !hostile && !matches!(role, Role::Junk | Role::Trash)
+    spam.is_empty() && trust_level != "forged" && !hostile && !matches!(role, Role::Junk | Role::Trash | Role::Forged)
 }
 
 /// The picture beside `address`, as a URL, "" for its initials; when the row
@@ -380,6 +380,7 @@ mod tests {
         for (spam, trust, hostile, role, what) in [
             ("", "verified", false, Role::Junk, "in Junk"),
             ("", "verified", false, Role::Trash, "in Trash"),
+            ("", "verified", false, Role::Forged, "in the forged-mail folder"),
             ("your provider: spam", "verified", false, Role::Inbox, "spam"),
             ("", "forged", false, Role::Inbox, "forged"),
             ("", "verified", true, Role::Inbox, "hostile"),
