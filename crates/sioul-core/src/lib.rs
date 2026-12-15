@@ -205,6 +205,7 @@ pub mod accounts;
 pub mod adding;
 pub mod agenda;
 pub mod agendas;
+pub mod agendaview;
 pub mod agendamoves;
 pub mod anchors;
 #[cfg(test)]

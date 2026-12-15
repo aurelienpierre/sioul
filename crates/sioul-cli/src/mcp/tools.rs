@@ -1143,7 +1143,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "agenda_settings",
         title: "An agenda's settings",
-        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time, and in `fields` every field of each, as update_calendar takes them (its name, colour, where it is kept, and all the person said of it); or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
+        description: "Lists the agendas with whose each is, its person, what it is for and whether it counts as busy time, and in `fields` every field of each, as update_calendar takes them (its name, colour, where it is kept, and all the person said of it), and `show`, what the agenda's Show menu draws on this device; or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does, or one of Show's choices (`show.steps`, `show.needs`, `show.doses`, `show.legs`, `show.dated_tasks`: yes or no, no agenda), as that menu does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked for it; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1152,8 +1152,8 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List the agendas, or set one field of one." },
                     "agenda": { "type": "string", "description": "For set: its place, account/id, as list gives it." },
-                    "field": { "type": "string", "enum": ["busy_time", "whose", "person", "area"], "description": "For set." },
-                    "value": { "type": "string", "description": "busy_time: yes or no. whose: yours, child, parent, partner, someone or shared. person: a person's address from `persons`. area: work, admin, leisure, joined by +. Empty: back to the default." }
+                    "field": { "type": "string", "enum": ["busy_time", "whose", "person", "area", "show.steps", "show.needs", "show.doses", "show.legs", "show.dated_tasks"], "description": "For set. show.*: the agenda's Show menu on this device (the plan's steps in the Day and the Week; meals, naps and the night; the doses; each ride or walk as an event of its own; the person's own tasks with a date in What comes and the Month), no agenda named." },
+                    "value": { "type": "string", "description": "busy_time and show.*: yes or no. whose: yours, child, parent, partner, someone or shared. person: a person's address from `persons`. area: work, admin, leisure, joined by +. Empty: back to the default." }
                 }),
                 &["action"],
             )
