@@ -354,6 +354,15 @@ pub fn finish_in(dir: &Path, now: i64, done: bool) -> Result<Option<Session>, St
 
 /// Ends the running session kept in `dir`, with where you stopped.
 pub fn finish_noted_in(dir: &Path, now: i64, done: bool, note: &str) -> Result<Option<Session>, String> {
+    finish_noted_with(dir, now, done, note, |dir| keep_running_in(dir, None))
+}
+
+/// `finish_noted_in`, the running session forgotten by `forget`. Recorded
+/// but not forgotten (a removal refused right after a write in the same
+/// folder), the record is taken back out and why is said: the session runs
+/// on, recorded nowhere, and the next Start or Stop records it once, never
+/// twice (review N1, 15 December 2026).
+fn finish_noted_with(dir: &Path, now: i64, done: bool, note: &str, forget: impl FnOnce(&Path) -> Result<(), String>) -> Result<Option<Session>, String> {
     let Some(running) = running_in(dir) else { return Ok(None) };
     let mut session = running.finished(now, done);
     session.note = note.to_string();
@@ -364,7 +373,12 @@ pub fn finish_noted_in(dir: &Path, now: i64, done: bool, note: &str) -> Result<O
         session.kind = Some(Kind::Corrected);
     }
     record_in(dir, &session)?;
-    keep_running_in(dir, None)?;
+    if let Err(e) = forget(dir) {
+        return Err(match remove_in(dir, &[session.key()]) {
+            Ok(_) => e,
+            Err(undone) => format!("{e}; {undone}"),
+        });
+    }
     Ok(Some(session))
 }
 
@@ -569,6 +583,25 @@ mod tests {
         let second = Running { task: "b".into(), start: start + 600, planned: 15, ..Running::default() };
         assert!(start_in(&dir, &stopped, &second, start + 600).is_err(), "said, not swallowed");
         assert_eq!(running_in(&dir), Some(first), "the first still runs");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A session recorded but still running (its removal refused): the
+    /// record taken back out, the session running on, so that the next Stop
+    /// records it once (review N1).
+    #[test]
+    fn a_session_recorded_but_not_forgotten_is_never_recorded_twice() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let start = 1_797_285_869;
+        let running = Running { task: "a".into(), start, planned: 25, ..Running::default() };
+        keep_running_in(&dir, Some(&running)).unwrap();
+        let refused = finish_noted_with(&dir, start + 600, false, "", |_| Err("running.toml: refused".to_string()));
+        assert_eq!(refused, Err("running.toml: refused".to_string()));
+        assert!(sessions_in(&dir).is_empty(), "the record taken back out");
+        assert_eq!(running_in(&dir), Some(running), "the session runs on");
+        assert_eq!(finish_noted_in(&dir, start + 900, false, "").unwrap().map(|s| s.minutes), Some(15));
+        assert_eq!(sessions_in(&dir).len(), 1, "recorded once");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

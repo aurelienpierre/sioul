@@ -1136,7 +1136,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
                 return;
             }
             sioul.as_mut().set_tasks(QString::from(&tasks_json));
-            if sioul.shared().focus_said.load(Ordering::SeqCst) == focus_seen {
+            if focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst)) {
                 sioul.as_mut().set_focus_session(QString::from(&focus_json));
             }
             // A new reading is in place: the cards ask their ties again. Never left to
@@ -2569,12 +2569,31 @@ fn focus_json(desk: &Desk) -> String {
 /// the plan already read (nothing read again but the session's two small
 /// files): what `focus_said` shows at once.
 fn focus_now(shared: &Shared) -> String {
+    focus_now_in(shared, &timelog::folder(), &sioul_core::stopped::Stopped::default_path())
+}
+
+/// `focus_now`, the session kept in `dir`, the line left at its pause in `stopped`.
+fn focus_now_in(shared: &Shared, dir: &Path, stopped: &Path) -> String {
     let known = loaded_known(shared);
     let tasks = known.as_ref().map_or(&[][..], |l| &l.tasks[..]);
     let plan = plan_shown();
     let none = BTreeMap::new();
     let last = plan.as_ref().map_or(&none, |p| &p.desk.stopped);
-    focus_view(timelog::running().as_ref(), tasks, sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()), last)
+    focus_view(timelog::running_in(dir).as_ref(), tasks, sioul_core::stopped::Stopped::load(stopped), last)
+}
+
+/// A new answer about the time running (`focus_said`): its number, the
+/// counter moved past every answer and plan read before it.
+fn focus_said_next(counter: &std::sync::atomic::AtomicU64) -> u64 {
+    counter.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// Whether what was read as the counter said `read` may still be shown,
+/// the counter saying `now`: only when no answer came since. An answer
+/// queued (`focus_said`) is shown only if no newer one followed; a plan's
+/// reading (`replan_now`) only if no answer came while it read.
+fn focus_still_newest(read: u64, now: u64) -> bool {
+    read == now
 }
 
 /// The time running shown at once, wherever it changed (Start, Pause, Stop,
@@ -2586,11 +2605,11 @@ fn focus_now(shared: &Shared) -> String {
 /// was held; Start on a phone showed nothing (14 December, three presses).
 /// A plan read before this answer never takes it back (`Shared::focus_said`).
 pub(crate) fn focus_said(qt: &QtThread, shared: &Arc<Shared>) {
-    let said = shared.focus_said.fetch_add(1, Ordering::SeqCst) + 1;
+    let said = focus_said_next(&shared.focus_said);
     let json = focus_now(shared);
     let _ = qt.queue(move |mut sioul| {
         // Only the newest answer: two said at once never land in the wrong order.
-        if sioul.shared().focus_said.load(Ordering::SeqCst) == said && sioul.focus_session().to_string() != json {
+        if focus_still_newest(said, sioul.shared().focus_said.load(Ordering::SeqCst)) && sioul.focus_session().to_string() != json {
             sioul.as_mut().set_focus_session(QString::from(&json));
         }
     });
@@ -4699,10 +4718,61 @@ mod tests {
         let start = body("pub(crate) fn focus_start(");
         assert!(start.contains("-> String") && start.contains("return line;"), "a start that fails returns why");
         let replan = body("fn replan_now(");
-        assert!(replan.contains("focus_said.load(Ordering::SeqCst) == focus_seen"), "a plan read before the answer never sets the focus window back");
+        assert!(replan.contains("focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst))"), "a plan read before the answer never sets the focus window back");
         let tick = include_str!("backend.rs");
         assert!(tick.contains("crate::work::focus_said(&qt_time, &shared_time)"), "the window's minute shows what changed elsewhere");
         let host = include_str!("../qml/CardHost.qml");
         assert!(host.contains("panel.focusSaid(host.sioul.focusStart(uid, minutes))"), "the card says why a start failed");
+    }
+
+    /// Start shown with no plan made (review S2): the session as written and
+    /// the tasks read last give the focus window its task, its start and its
+    /// length at once; nothing runs, nothing shown.
+    #[test]
+    fn start_shows_with_no_plan_made() {
+        let dir = std::env::temp_dir().join(format!("sioul-focus-now-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let shared = Shared::default();
+        assert!(plan_shown().is_none(), "no plan made");
+        let mut loaded = Loaded::default();
+        loaded.tasks = vec![Task { uid: "shoes".into(), title: "Polish the shoes".into(), ..Task::default() }];
+        *shared.loaded_last.lock().unwrap() = Some(Arc::new(loaded));
+        assert_eq!(focus_now_in(&shared, &dir, &stopped), "", "nothing runs");
+        let start = 1_797_285_869;
+        timelog::start_in(&dir, &stopped, &Running { task: "shoes".into(), start, planned: 15, ..Running::default() }, start).unwrap();
+        let shown: serde_json::Value = serde_json::from_str(&focus_now_in(&shared, &dir, &stopped)).unwrap();
+        assert_eq!((shown["task"].as_str(), shown["title"].as_str(), shown["start"].as_i64(), shown["planned"].as_u64()), (Some("shoes"), Some("Polish the shoes"), Some(start), Some(15)));
+        // Paused on the card: shown paused at once.
+        assert!(timelog::press_in(&dir, &stopped, timelog::Press::Pause, start + 300).unwrap());
+        let shown: serde_json::Value = serde_json::from_str(&focus_now_in(&shared, &dir, &stopped)).unwrap();
+        assert_eq!(shown["paused_at"].as_i64(), Some(start + 300));
+        // Stopped: gone at once.
+        assert!(timelog::press_in(&dir, &stopped, timelog::Press::Stop, start + 400).unwrap());
+        assert_eq!(focus_now_in(&shared, &dir, &stopped), "");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The order of the answers about the time running (review S2): an
+    /// answer queued shows only if no newer one followed; a plan's reading
+    /// only if no answer came while it read; two answers in a row, the
+    /// second wins whatever order the window's thread takes them in.
+    #[test]
+    fn the_newest_answer_about_the_time_running_wins() {
+        let counter = std::sync::atomic::AtomicU64::new(0);
+        // A plan starts reading; Start is pressed meanwhile and answered.
+        let plan_read = counter.load(Ordering::SeqCst);
+        let start = focus_said_next(&counter);
+        assert!(focus_still_newest(start, counter.load(Ordering::SeqCst)), "the answer to Start shows");
+        assert!(!focus_still_newest(plan_read, counter.load(Ordering::SeqCst)), "the plan read before it never sets it back");
+        // Pause then Stop, their answers taken by the window in either order.
+        let pause = focus_said_next(&counter);
+        let stop = focus_said_next(&counter);
+        assert!(!focus_still_newest(pause, counter.load(Ordering::SeqCst)), "the pause, overtaken, never shows after the stop");
+        assert!(focus_still_newest(stop, counter.load(Ordering::SeqCst)));
+        // A plan read after the last answer shows what it read.
+        let plan_after = counter.load(Ordering::SeqCst);
+        assert!(focus_still_newest(plan_after, counter.load(Ordering::SeqCst)));
+        assert!(start < pause && pause < stop, "each answer has a number of its own");
     }
 }

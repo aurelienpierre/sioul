@@ -99,9 +99,19 @@ Panel {
     signal focusRequested(string uid, int minutes)
 
     // The timer's start as Sioul answered it: what went wrong, said on the card
-    // where Start was pressed; "" started (the focus panel shows at once).
+    // where Start was pressed; "" started (the focus panel shows at once), which
+    // takes away only a refusal of an earlier Start, never another line still
+    // to read (a change that could not be saved).
+    property string startRefused: ""
     function focusSaid(said) {
-        error.text = said || ""
+        if (said) {
+            error.text = said
+            panel.startRefused = said
+        } else if (error.text === panel.startRefused) {
+            error.text = ""
+        }
+        if (!said)
+            panel.startRefused = ""
     }
     // A new task made from the form, once its title was given.
     signal made(string uid)

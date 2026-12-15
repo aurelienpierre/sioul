@@ -1533,7 +1533,12 @@ Item {
             compare(mock.calls.filter(c => c.what === "focusStart").length, 2)
             compare(said.text, "")
             verify(!said.visible, "started: nothing to say on the card")
+            // A line still to read (a change not saved) stays when Start succeeds.
+            said.text = "The change could not be saved."
+            panel.focusRequested("t1", 15)
+            compare(said.text, "The change could not be saved.")
             mock.focusAnswer = ""
+            said.text = ""
         }
 
         // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as
