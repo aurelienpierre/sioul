@@ -2568,6 +2568,11 @@ mod tests {
         assert_eq!(known.field, "sender");
         let office = sender_condition("Impots.Example", Some("no-reply@impots.example".into()), &shared, false);
         assert_eq!((office.field.as_str(), office.value.join(",")), ("sender-domain", "impots.example".to_string()));
+        // A provider only the brand data's list names (MISP's, merged into `brands.shared`, 15 December 2026):
+        // a friend there is named by address too, never "everyone at freenet.de".
+        let words = crate::words::Words::builtin();
+        let friend = sender_condition("freenet.de", Some("ami@freenet.de".into()), &words.brands.shared, false);
+        assert_eq!((friend.field.as_str(), friend.value.join(",")), ("sender", "ami@freenet.de".to_string()));
     }
 
     /// Every setting a preset names, its own switch or a parameter's, is one

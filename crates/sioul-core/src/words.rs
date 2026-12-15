@@ -1006,34 +1006,54 @@ fn push_new(domains: &mut Vec<String>, domain: &str) {
     }
 }
 
-/// The brand data's brands (`brands::Data::in_use`: those of `countries` and
-/// the worldwide ones) after the packs' (docs/words.md, "Brands"), merged
-/// brand by brand: every name of one brand, the packs' entries among them,
-/// holds all of that brand's domains, so that a brand's own mail never claims
-/// another of its names ("RED by SFR" from red-by-sfr.fr is SFR's own; review
-/// 2, SF4). A pack's entry keeps its own domains first and its everyday
-/// choice: the packs override the sources. Every other name comes with the
-/// brand's domains; an everyday one joins `brands.everyday`, a first name
-/// `brands.first_names`, and a brand below high confidence `brands.marks_only`
-/// (it marks, never moves). Your changes come after, so that you may take any
-/// of them away or add your own.
+/// The brand data after the packs (docs/words.md, "Brands"): every brand of
+/// the file, and its mailbox providers.
+///
+/// A brand of your countries or a worldwide one (`brands::Brand::read_in`)
+/// is merged brand by brand: every name of one brand, the packs' entries
+/// among them, holds all of that brand's domains, so that a brand's own mail
+/// never claims another of its names ("RED by SFR" from red-by-sfr.fr is
+/// SFR's own; review 2, SF4). A pack's entry keeps its own domains first and
+/// its everyday choice: the packs override the sources. Every other name
+/// comes with the brand's domains; an everyday one joins `brands.everyday`,
+/// a first name `brands.first_names`, and a brand below high confidence
+/// `brands.marks_only` (it marks, never moves).
+///
+/// A brand of another country is read too (her word of 15 December 2026:
+/// "use all available data to cover as many cases as possible"), with its
+/// own domains alone, and only marks: a name already listed is left as it
+/// is, never given another country's domains. A brand's aliases
+/// (`brands::Brand::alias_names`, "Apple Inc.") come after its names, with
+/// the same domains, guarded as everyday names, and only mark; one already
+/// listed is left as it is.
+///
+/// The file's mailbox providers (`brands::Data::shared`) join
+/// `brands.shared` after the packs' own, which come first. Your changes come
+/// after all of it, so that you may take any of them away or add your own.
 fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[String]) {
     let Some(brands) = child(tree, "brands", Node::table) else { return };
     let (mut everyday, mut first, mut marks) = (Vec::new(), Vec::new(), Vec::new());
     {
         let Some(Node::Table(named)) = child(brands, "brands", Node::table) else { return };
-        for brand in data.in_use(countries) {
-            // The brand's domains: those of the packs' entries of its names, then its own.
+        for brand in &data.brands {
+            let yours = brand.read_in(countries);
+            // The brand's domains: those of the packs' entries of its names (a brand of yours), then its own.
             let mut domains: Vec<String> = Vec::new();
-            for name in &brand.claim_names {
-                if let Some((_, Node::List(theirs))) = named.iter().find(|(n, _)| folded(n) == folded(name)) {
-                    theirs.iter().for_each(|d| push_new(&mut domains, d));
+            if yours {
+                for name in &brand.claim_names {
+                    if let Some((_, Node::List(theirs))) = named.iter().find(|(n, _)| folded(n) == folded(name)) {
+                        theirs.iter().for_each(|d| push_new(&mut domains, d));
+                    }
                 }
             }
             brand.domains.iter().for_each(|d| push_new(&mut domains, &d.domain));
             for name in &brand.claim_names {
                 match named.iter_mut().find(|(n, _)| folded(n) == folded(name)) {
-                    Some((_, Node::List(theirs))) => domains.iter().for_each(|d| push_new(theirs, d)),
+                    Some((_, Node::List(theirs))) => {
+                        if yours {
+                            domains.iter().for_each(|d| push_new(theirs, d));
+                        }
+                    }
                     Some(_) => {}
                     None => {
                         named.push((name.clone(), Node::List(domains.clone())));
@@ -1043,17 +1063,33 @@ fn with_brand_data(tree: &mut Node, data: &crate::brands::Data, countries: &[Str
                         if brand.first_names.contains(name) {
                             first.push(name.clone());
                         }
-                        if !brand.moves() {
+                        if !yours || !brand.moves() {
                             marks.push(name.clone());
                         }
                     }
                 }
+            }
+            for alias in &brand.alias_names {
+                if named.iter().any(|(n, _)| folded(n) == folded(alias)) {
+                    continue;
+                }
+                named.push((alias.clone(), Node::List(domains.clone())));
+                everyday.push(alias.clone());
+                marks.push(alias.clone());
             }
         }
     }
     for (key, names) in [("everyday", everyday), ("first_names", first), ("marks_only", marks)] {
         if let Some(Node::List(list)) = child(brands, key, || Node::List(Vec::new())) {
             list.extend(names);
+        }
+    }
+    if let Some(Node::List(shared)) = child(brands, "shared", || Node::List(Vec::new())) {
+        for domain in &data.shared {
+            let domain = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+            if !domain.is_empty() && !shared.iter().any(|s| s.trim().eq_ignore_ascii_case(&domain)) {
+                shared.push(domain);
+            }
         }
     }
 }
@@ -1808,11 +1844,22 @@ mod tests {
         let sure = data.in_use(&countries).find(|b| b.moves() && !b.sources.iter().any(|s| s == "sioul")).unwrap().claim_names[0].clone();
         assert!(france.brands.marks_only.contains(&unsure) && !france.brands.marks_only.contains(&sure), "{unsure} / {sure}");
         assert!(!france.brands.marks_only.iter().any(|n| n == "Amazon"), "the packs' brands move");
-        // Another country's brand is not read; with that country, it is.
-        assert_eq!(brand(&france, "ZoomInfo"), None);
+        // Another country's brand is read too, with its own domains, and only marks; with that country, it moves (15 December 2026).
+        assert!(brand(&france, "ZoomInfo").unwrap().contains(&"zoominfo-notifications.com".to_string()));
+        assert!(france.brands.marks_only.iter().any(|n| n == "ZoomInfo"), "another country's brand marks only");
         let us = Words::of(&config("[words]\nlanguages = [\"en\"]\ncountries = [\"US\"]\n"));
         assert!(brand(&us, "ZoomInfo").unwrap().contains(&"zoominfo-notifications.com".to_string()));
-        assert_eq!(brand(&us, "Ameli"), None, "France's names, read in France");
+        assert!(!us.brands.marks_only.iter().any(|n| n == "ZoomInfo"), "its own country's brand moves");
+        assert!(brand(&us, "Ameli").unwrap().contains(&"ameli.fr".to_string()));
+        assert!(us.brands.marks_only.iter().any(|n| n == "Ameli"), "France's brand, read in the US, only marks");
+        // Its aliases: one that holds a name of its own and says more, with the brand's domains, guarded as an everyday name, marking only.
+        let alias = brand(&france, "Apple Inc.").unwrap();
+        assert!(alias.contains(&"apple.com".to_string()), "{alias:?}");
+        assert!(france.brands.everyday.iter().any(|n| n == "Apple Inc.") && france.brands.marks_only.iter().any(|n| n == "Apple Inc."));
+        assert!(!france.brands.marks_only.iter().any(|n| n == "Apple"), "the brand's own name still moves");
+        // Never another brand's name: the Swiss brand's alias "La Poste" leaves France's as it is.
+        assert!(!brand(&france, "La Poste").unwrap().contains(&"post.ch".to_string()));
+        assert!(!france.brands.marks_only.iter().any(|n| n == "La Poste"));
         // Your changes come last: a domain added, a brand taken away, which only mark.
         let yours = Words::of(&config(&format!(
             "[words]\nlanguages = [\"fr\"]\ncountries = [\"FR\"]\n[words.brands.brands]\nadd = {{ Leclerc = [\"leclerc.example\"] }}\nremove = [\"temu\"]\n[words.brands.marks_only]\nadd = [\"Leclerc\"]\nremove = [\"{unsure}\"]\n"
@@ -1842,6 +1889,40 @@ mod tests {
         assert!(names.contains(&"Mon Studio"), "yours, as you wrote it");
         assert!(names.contains(&"Gmail") || names.contains(&"Google"), "a shared provider's address makes nothing yours: {names:?}");
         assert!(names.contains(&"Amazon"));
+    }
+
+    /// The brand data's mailbox providers (MISP's list) join the packs' in
+    /// `brands.shared`, after them; your changes still take one away. Then,
+    /// for a provider only that list names (freenet.de), an address there is
+    /// nobody's own domain, its server no mail host to borrow, and "It is
+    /// genuine" never writes it (the spam filter's dealings, faces and rules
+    /// read the same list: `spam::vouched`, `faces` and `wiring::declare`
+    /// test it with the same provider).
+    #[test]
+    fn the_brand_data_s_mailbox_providers_are_shared() {
+        let shared = &Words::builtin().brands.shared;
+        let at = |domain: &str| shared.iter().position(|s| s == domain).unwrap_or_else(|| panic!("{domain}"));
+        assert_eq!(shared[0], "gmail.com", "the packs' first");
+        assert!(at("freenet.de") > at("verizon.net"), "the data's after the packs'");
+        assert!(shared.len() >= crate::brands::shipped().shared.len() && shared.len() > 2000, "{}", shared.len());
+        assert_eq!(shared.iter().filter(|s| s.as_str() == "gmail.com").count(), 1, "named by both: once");
+        let text = "[[account]]\nid = \"f\"\nkind = \"imap\"\naddress = \"jo@freenet.de\"\nhost = \"mx.freenet.de\"\n[words]\nlanguages = [\"en\"]\ncountries = [\"FR\"]\n";
+        let mine = config(text);
+        assert!(mine.own_domains().is_empty(), "an address there is nobody's own domain");
+        assert!(crate::lookalike::own_domains(&Words::of(&mine).brands.shared, ["jo@freenet.de"]).is_empty());
+        assert!(!Words::of(&mine).brands.brands.iter().any(|(n, domains)| folded(n) == "freenet" || domains.iter().any(|d| d == "freenet.de")), "nor its server a mail host to borrow");
+        // "It is genuine" from a sender there: never written.
+        let dir = std::env::temp_dir().join(format!("sioul-words-shared-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, text).unwrap();
+        assert!(!crate::forged::vouch_for(&path, &mine, "Temu", "freenet.de").unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "nothing written");
+        let _ = std::fs::remove_dir_all(&dir);
+        // Taken away in your words, it is a domain like any other again.
+        let yours = config(&format!("{text}[words.brands.shared]\nremove = [\"freenet.de\"]\n"));
+        assert_eq!(yours.own_domains(), vec!["freenet.de".to_string()]);
     }
 
     #[test]

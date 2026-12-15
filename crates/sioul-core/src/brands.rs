@@ -115,6 +115,14 @@ pub struct Brand {
     pub phished_in: Vec<String>,
     pub sources: Vec<String>,
     pub confidence: Option<Confidence>,
+    /// Its other names (`names`) that hold one of its `claim_names` as whole
+    /// words and say more ("Apple Inc.", "Groupe Darty"), none of them
+    /// another brand's name: worked out when the file is read (`Data::parse`,
+    /// `aliases`), never written in it. Borrowed like an everyday name, alone
+    /// or beside a service's words, and they only mark
+    /// (`words::with_brand_data`).
+    #[serde(skip_deserializing, skip_serializing_if = "Vec::is_empty")]
+    pub alias_names: Vec<String>,
 }
 
 impl Brand {
@@ -138,9 +146,11 @@ pub struct Data {
     pub generator: String,
     pub licence: String,
     pub sources: BTreeMap<String, Source>,
-    /// Mailbox providers anyone can use, from MISP's list: kept in the file,
-    /// not read yet (the packs' `brands.shared` decides own domains, the spam
-    /// filter's dealings and faces; docs/words.md, "Brands").
+    /// Mailbox providers anyone can use, from MISP's list: merged into
+    /// `brands.shared` after the packs' own (`words::with_brand_data`), so
+    /// that an address there is nobody's own domain, a dealing with one
+    /// address there vouches for no other, and neither a face nor a rule
+    /// names the whole domain (docs/words.md, "Brands").
     pub shared: Vec<String>,
     pub brands: Vec<Brand>,
 }
@@ -148,9 +158,14 @@ pub struct Data {
 impl Data {
     /// A file's text read; a later format, or text that does not read, is an error said in a sentence.
     pub fn parse(text: &str) -> Result<Data, String> {
-        let data: Data = serde_json::from_str(text).map_err(|e| format!("the brand data does not read: {e}"))?;
+        let mut data: Data = serde_json::from_str(text).map_err(|e| format!("the brand data does not read: {e}"))?;
         if data.format > FORMAT {
             return Err(format!("the brand data is of format {}, this Sioul reads {FORMAT}", data.format));
+        }
+        let claimed: Vec<(usize, String)> = data.brands.iter().enumerate().flat_map(|(i, b)| b.claim_names.iter().map(move |n| (i, crate::words::folded(n)))).filter(|(_, n)| !n.is_empty()).collect();
+        for (i, brand) in data.brands.iter_mut().enumerate() {
+            let others: Vec<&str> = claimed.iter().filter(|(j, _)| *j != i).map(|(_, n)| n.as_str()).collect();
+            brand.alias_names = aliases(brand, &others);
         }
         Ok(data)
     }
@@ -160,11 +175,43 @@ impl Data {
         self.brands.iter().filter(move |b| b.read_in(countries))
     }
 
-    /// The brand that claims this name, compared folded.
+    /// The brand that claims this name, one of its `claim_names` or of its
+    /// `alias_names`, compared folded.
     pub fn claiming(&self, name: &str) -> Option<&Brand> {
         let name = crate::words::folded(name);
-        self.brands.iter().find(|b| b.claim_names.iter().any(|n| crate::words::folded(n) == name))
+        self.brands.iter().find(|b| b.claim_names.iter().chain(&b.alias_names).any(|n| crate::words::folded(n) == name))
     }
+}
+
+/// The other names of `brand` it may be borrowed by (`Brand::alias_names`):
+/// each holds one of its `claim_names` as whole words, and more words than
+/// that name ("Apple Inc." for "Apple"), and holds none of `others` (every
+/// other brand's claim names, folded), so that an alias never joins another
+/// brand's name ("La Poste", an alias of a Swiss brand, stays France's) nor
+/// makes the brand's own mail claim another ("BRED Banque Populaire" from
+/// bred.fr would claim Banque Populaire). Wikidata's other names that hold
+/// none of its own (a description, an old name, a common phrase: "Point
+/// Relais", "Allocations familiales") are left out: a stranger's genuine
+/// mail may bear them.
+fn aliases(brand: &Brand, others: &[&str]) -> Vec<String> {
+    let words = |text: &str| text.split(|c: char| !crate::text::is_word_char(c)).filter(|w| !w.is_empty()).count();
+    let own: Vec<(String, usize)> = brand.claim_names.iter().map(|n| (crate::words::folded(n), words(n.as_str()))).filter(|(n, _)| !n.is_empty()).collect();
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for name in brand.names.values().flatten() {
+        let name = name.trim();
+        let key = crate::words::folded(name);
+        if key.is_empty() || seen.contains(&key) || own.iter().any(|(n, _)| *n == key) {
+            continue;
+        }
+        let folded: Vec<char> = key.chars().collect();
+        let count = words(name);
+        if own.iter().any(|(n, w)| count > *w && crate::text::find_word(&folded, n, 0).is_some()) && !others.iter().any(|n| crate::text::find_word(&folded, n, 0).is_some()) {
+            seen.push(key);
+            out.push(name.to_string());
+        }
+    }
+    out
 }
 
 /// The file built in. One that does not read (it is checked by the tests and
