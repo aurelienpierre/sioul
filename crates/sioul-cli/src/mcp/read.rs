@@ -50,7 +50,7 @@ const MARGIN: usize = 300;
 /// A text read up to `LONGEST` characters and a margin, masked, as it is
 /// given: cut where the agent's part ends, saying how much is left; `total`
 /// is how long the whole text was.
-fn given(masked: &str, total: usize) -> String {
+pub(super) fn given(masked: &str, total: usize) -> String {
     let text = tools::text_lines(masked.trim());
     let count = text.chars().count().max(total);
     let kept: String = text.chars().take(LONGEST).collect();
@@ -58,7 +58,7 @@ fn given(masked: &str, total: usize) -> String {
 }
 
 /// The first characters of a text, and how long it is.
-fn head(text: &str) -> (String, usize) {
+pub(super) fn head(text: &str) -> (String, usize) {
     (text.chars().take(LONGEST + MARGIN).collect(), text.chars().count())
 }
 
@@ -489,6 +489,8 @@ pub fn read_message(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(access::kept("This message"));
     }
     let mut answer = message_answer(s, &here.path, &t, store.as_ref());
+    // Its whole record (`fields`), and what was asked beside: its HTML, its headers, an attachment.
+    super::messages::more(s, args, &here.path, &t, store.as_ref(), &mut answer)?;
     // Someone reused its Message-ID: said, as the reader says it.
     if here.reused {
         answer.text = format!("{}\n{}", s.tr.text("mail-find-reused", None), answer.text);
@@ -594,7 +596,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
 }
 
 /// A message's lane's title, as the Porch shows it (what you sent yourself apart from the people you know).
-fn lane_title(s: &Session, t: &Triaged, store: Option<&ProjectStore>) -> String {
+pub(super) fn lane_title(s: &Session, t: &Triaged, store: Option<&ProjectStore>) -> String {
     if t.lane == Lane::RightNow {
         return s.tr.text("right-now-title", None);
     }

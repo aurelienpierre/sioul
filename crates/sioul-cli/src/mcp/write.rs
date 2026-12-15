@@ -1149,7 +1149,7 @@ fn draft_body(args: &Args) -> Result<String, String> {
 /// A recipient as the agent wrote it, checked: one address
 /// ("jane@example.org", or "Jane <jane@example.org>"), and a name that can
 /// neither hold another address nor pass for one, nor break a header.
-fn recipient(entry: &str) -> Result<String, String> {
+pub(super) fn recipient(entry: &str) -> Result<String, String> {
     let entry = entry.trim();
     let wrong = || format!("“{}” is not one address: jane@example.org, or Jane <jane@example.org>.", one_line(entry));
     let address = compose::address_of(entry).filter(|_| !entry.chars().any(char::is_control)).ok_or_else(wrong)?;
