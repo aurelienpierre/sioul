@@ -133,8 +133,12 @@ pub fn parse_day_with(w: &CaptureWords, text: &str, today: Date) -> Option<Date>
                 return Some(date);
             }
             let parts: Vec<&str> = word.split(['/', '.']).collect();
+            // A day and a month with dots needs a third part, its year or a closing dot
+            // ("12.01.", "12.01.2027"): "2.3" is a chapter or a version, never a date (review 2).
+            let dotted = word.contains('.') && !word.contains('/');
             if let [d, m, rest @ ..] = parts.as_slice()
                 && rest.len() <= 1
+                && (!dotted || rest.len() == 1)
             {
                 let year = rest.first().and_then(|y| y.parse::<i16>().ok());
                 return next_date(today, m.parse().ok()?, d.parse().ok()?, year);
@@ -225,7 +229,8 @@ pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[Strin
             words.pop();
             continue;
         }
-        if let Some(tag) = last.strip_prefix('#').filter(|t| !t.is_empty()) {
+        // "#12345" (digits alone) is a number in the title, an order's or a ticket's, never a category.
+        if let Some(tag) = last.strip_prefix('#').filter(|t| !t.is_empty() && !t.chars().all(|c| c.is_ascii_digit())) {
             let is_project = projects.iter().any(|c| c.eq_ignore_ascii_case(tag));
             if is_project {
                 edit.projects.push(tag.to_string());
@@ -377,6 +382,20 @@ mod tests {
         assert_eq!((tagged.edit.title.as_str(), tagged.edit.start.as_str()), ("Prepare the tomorrow meeting notes", "2026-10-05"));
         assert_eq!(tagged.edit.categories, vec!["health"]);
         assert_eq!(capture("Book room 12", today(), &projects, &[]).edit.title, "Book room 12");
+    }
+
+    /// Regression (review of light-cards, 2): "Read chapter 2.3" read 2 March as its start
+    /// and lost "2.3"; "Your order #12345" became the category "12345". A dotted day needs
+    /// its year or a closing dot; digits alone after "#" stay in the title.
+    #[test]
+    fn a_number_stays_in_the_title() {
+        let projects: Vec<String> = Vec::new();
+        let chapter = capture("Read chapter 2.3", today(), &projects, &[]);
+        assert_eq!((chapter.edit.title.as_str(), chapter.edit.start.as_str()), ("Read chapter 2.3", ""));
+        let order = capture("Your order #12345", today(), &projects, &[]);
+        assert_eq!((order.edit.title.as_str(), order.edit.categories.len()), ("Your order #12345", 0));
+        assert_eq!((day("2.3"), day("12.01.").as_deref(), day("12.01.2027").as_deref()), (None, Some("2027-01-12"), Some("2027-01-12")));
+        assert_eq!(day("30/10").as_deref(), Some("2026-10-30"), "slashes as before");
     }
 
     /// Words added in your configuration: German days, a German "in", a German verb.
