@@ -588,7 +588,7 @@ impl Tight {
 /// The tight day's line (`Tight`).
 pub const TIGHT: &str = "X-SIOUL-TIGHT";
 
-/// Self-care or chore (TODO 15g): said by her, never assumed. For a task
+/// Self-care or chore (TODO 15g): said by the person, never assumed. For a task
 /// done once it is the task's (`X-SIOUL-MEANING:CARE`); for a task that
 /// comes back it is one turn's, dated (`X-SIOUL-MEANING;X-SIOUL-ON=20261215:CARE`),
 /// and the next turn starts with nothing said.

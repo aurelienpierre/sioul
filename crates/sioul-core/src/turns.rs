@@ -266,7 +266,7 @@ pub fn reopen_text(text: &str, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> 
 }
 
 /// Whether a task given up for good holds what waits for it (TODO 15m,
-/// decided on 15 December 2026): its waiters are no longer offered until she
+/// decided on 15 December 2026): its waiters are no longer offered until the person
 /// gives them up too or says they no longer need it. A task set aside
 /// (its appointment over) is not given up.
 pub fn given_up(task: &Task) -> bool {
