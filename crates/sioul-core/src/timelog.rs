@@ -377,6 +377,76 @@ pub fn finish_with_note(now: i64, done: bool, note: &str) -> Result<Option<Sessi
     finish_noted_in(&folder(), now, done, note)
 }
 
+/// Starts `running` in `dir`: the session running before ends first, kept,
+/// with the line left at a pause of it (`stopped`), as Stop keeps it. When
+/// that one cannot be kept, nothing changes and why is said: a new start
+/// written over it would lose its time. Returns the session it ended.
+pub fn start_in(dir: &Path, stopped: &Path, running: &Running, now: i64) -> Result<Option<Session>, String> {
+    let ended = stop_in(dir, stopped, now, false, "")?;
+    keep_running_in(dir, Some(running))?;
+    Ok(ended)
+}
+
+/// `start_in`, in Sioul's own folders.
+pub fn start(running: &Running, now: i64) -> Result<Option<Session>, String> {
+    start_in(&folder(), &crate::stopped::Stopped::default_path(), running, now)
+}
+
+/// Stops the session running in `dir`, kept with `note`, else with the line
+/// left at a pause of this very session (`stopped`), as every Stop does: the
+/// window's, a notification's, the command line's. `done`: its task was done.
+/// None when nothing ran.
+pub fn stop_in(dir: &Path, stopped: &Path, now: i64, done: bool, note: &str) -> Result<Option<Session>, String> {
+    let Some(running) = running_in(dir) else { return Ok(None) };
+    let left = if note.trim().is_empty() { crate::stopped::Stopped::load(stopped).filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text).unwrap_or_default() } else { note.trim().to_string() };
+    finish_noted_in(dir, now, done, &left)
+}
+
+/// A press on the time running, from a button that may come a moment
+/// behind (a notification's, while another device paused meanwhile).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Press {
+    Pause,
+    /// Going on after a pause ("Go on", « Reprendre »).
+    Resume,
+    Stop,
+}
+
+impl Press {
+    /// From a button's word: "pause", "resume", "stop".
+    pub fn of(word: &str) -> Option<Press> {
+        match word {
+            "pause" => Some(Press::Pause),
+            "resume" => Some(Press::Resume),
+            "stop" => Some(Press::Stop),
+            _ => None,
+        }
+    }
+}
+
+/// A press on the session running in `dir`, as the window's buttons do:
+/// Pause pauses only what runs, Resume goes on only with what is paused
+/// (over the session as the file holds it then, under its lock), Stop keeps
+/// it as `stop_in` does. Whether it changed anything.
+pub fn press_in(dir: &Path, stopped: &Path, press: Press, now: i64) -> Result<bool, String> {
+    let Some(running) = running_in(dir) else { return Ok(false) };
+    let paused = running.paused_at.is_some();
+    match press {
+        Press::Pause | Press::Resume if paused != (press == Press::Resume) => Ok(false),
+        Press::Pause | Press::Resume => {
+            let mut changed = false;
+            change_running_in(dir, |running| {
+                if running.paused_at.is_some() == (press == Press::Resume) {
+                    running.toggle_pause(now);
+                    changed = true;
+                }
+            })?;
+            Ok(changed)
+        }
+        Press::Stop => stop_in(dir, stopped, now, false, "").map(|session| session.is_some()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -463,6 +533,77 @@ mod tests {
         assert!(record_in(&dir, &meeting).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "[[session]]\nstart = \"half written");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Start while a session runs (14 December 2026: Start pressed three
+    /// times on a phone that showed nothing): the one running ends, kept with
+    /// the line left at its pause, and the new one runs.
+    #[test]
+    fn a_start_ends_the_session_running_kept_with_its_line() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869; // 14 December 2026, 23:04:29 in Paris
+        let first = Running { task: "shoes".into(), start, planned: 2, ..Running::default() };
+        assert_eq!(start_in(&dir, &stopped, &first, start).unwrap(), None, "nothing ran before");
+        assert_eq!(running_in(&dir), Some(first));
+        crate::stopped::Stopped::keep(&stopped, "the left shoe", "shoes", start + 30).unwrap();
+        let second = Running { task: "shoes".into(), start: start + 75, planned: 25, ..Running::default() };
+        let ended = start_in(&dir, &stopped, &second, start + 75).unwrap().unwrap();
+        assert_eq!((ended.task.as_str(), ended.minutes, ended.note.as_str(), ended.done), ("shoes", 1, "the left shoe", false));
+        assert_eq!(running_in(&dir), Some(second));
+        assert_eq!(sessions_in(&dir).len(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A start never writes over a session it could not keep: its time would be lost.
+    #[test]
+    fn a_start_never_writes_over_a_session_it_cannot_keep() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869;
+        let first = Running { task: "a".into(), start, planned: 25, ..Running::default() };
+        keep_running_in(&dir, Some(&first)).unwrap();
+        std::fs::write(month_file(&dir, start), "[[session]]\nstart = \"half written").unwrap();
+        let second = Running { task: "b".into(), start: start + 600, planned: 15, ..Running::default() };
+        assert!(start_in(&dir, &stopped, &second, start + 600).is_err(), "said, not swallowed");
+        assert_eq!(running_in(&dir), Some(first), "the first still runs");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The time running's states and its buttons, as a notification's come:
+    /// running → paused → running → stopped; a press a moment behind changes
+    /// nothing; Stop keeps the session as the window's Stop does, with the
+    /// line left at its pause, or the word given.
+    #[test]
+    fn presses_pause_go_on_and_stop_once() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-press-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let stopped = dir.join("stopped.toml");
+        let start = 1_797_285_869;
+        keep_running_in(&dir, Some(&Running { task: "t1".into(), start, planned: 25, ..Running::default() })).unwrap();
+        assert!(!press_in(&dir, &stopped, Press::Resume, start + 60).unwrap(), "going on with what runs changes nothing");
+        assert!(press_in(&dir, &stopped, Press::Pause, start + 600).unwrap());
+        assert_eq!(running_in(&dir).unwrap().paused_at, Some(start + 600));
+        assert!(!press_in(&dir, &stopped, Press::Pause, start + 700).unwrap(), "a button a moment behind changes nothing");
+        assert_eq!(running_in(&dir).unwrap().paused_at, Some(start + 600));
+        assert!(press_in(&dir, &stopped, Press::Resume, start + 900).unwrap());
+        let running = running_in(&dir).unwrap();
+        assert_eq!((running.paused_at, running.paused, running.elapsed(start + 900)), (None, 300, 600));
+        crate::stopped::Stopped::keep(&stopped, "the second paragraph", "t1", start + 610).unwrap();
+        assert!(press_in(&dir, &stopped, Press::Stop, start + 1500).unwrap());
+        assert_eq!(running_in(&dir), None);
+        let kept = sessions_in(&dir);
+        assert_eq!((kept.len(), kept[0].minutes, kept[0].note.as_str(), kept[0].done, kept[0].kind), (1, 20, "the second paragraph", false, Some(Kind::Measured)));
+        assert!(!press_in(&dir, &stopped, Press::Stop, start + 1600).unwrap(), "nothing left to stop");
+        // A word given at Stop wins over the line left; a line about another task is not taken.
+        keep_running_in(&dir, Some(&Running { task: "t2".into(), start: start + 2000, planned: 0, ..Running::default() })).unwrap();
+        assert_eq!(stop_in(&dir, &stopped, start + 2600, true, " sent ").unwrap().map(|s| (s.note, s.done, s.minutes)), Some(("sent".to_string(), true, 10)));
+        keep_running_in(&dir, Some(&Running { task: "t3".into(), start: start + 3000, planned: 0, ..Running::default() })).unwrap();
+        assert_eq!(stop_in(&dir, &stopped, start + 3600, false, "").unwrap().map(|s| s.note), Some(String::new()));
+        assert_eq!((Press::of("pause"), Press::of("resume"), Press::of("stop"), Press::of("jump")), (Some(Press::Pause), Some(Press::Resume), Some(Press::Stop), None));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

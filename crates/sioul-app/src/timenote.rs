@@ -22,7 +22,6 @@ use sioul_core::stopped::Stopped;
 use sioul_core::tasks::{self, Task};
 use sioul_core::timelog::{self, Running};
 use std::ffi::c_char;
-use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// What the notification says while a session runs.
@@ -215,55 +214,41 @@ fn pressed(qt: &QtThread, shared: &Arc<Shared>, key: &str) {
 }
 
 /// A button pressed, "pause", "resume" or "stop": with the window, as its own
-/// buttons (`work::focus_pause`, `work::focus_stop`); without, on the
-/// session's file. A button a moment behind (another device paused the
-/// session meanwhile) changes nothing: "pause" pauses only what runs,
-/// "resume" goes on only with what is paused. Returns whether it changed.
+/// buttons (`work::focus_pause`, `work::focus_stop`), which show the change
+/// in the window at once; without, on the session's file
+/// (`timelog::press_in`). A button a moment behind (another device paused
+/// the session meanwhile) changes nothing: "pause" pauses only what runs,
+/// "resume" goes on only with what is paused. Returns whether it changed;
+/// what went wrong is said in the phone's log and the window's status line.
 fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
     let _acting = ACTING.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(press) = timelog::Press::of(action) else { return false };
     let Some((qt, shared)) = window else {
-        return act_in(&timelog::folder(), &Stopped::default_path(), action, Timestamp::now().as_second()).unwrap_or_else(|e| {
+        return timelog::press_in(&timelog::folder(), &Stopped::default_path(), press, Timestamp::now().as_second()).unwrap_or_else(|e| {
             eprintln!("Sioul: the time running: {e}");
             false
         });
     };
     let Some(running) = timelog::running() else { return false };
-    match action {
-        "pause" | "resume" if running.paused_at.is_some() == (action == "resume") => crate::work::focus_pause(qt, shared),
-        "stop" => drop(crate::work::focus_stop(qt, shared, false, "")),
+    match press {
+        timelog::Press::Pause | timelog::Press::Resume if running.paused_at.is_some() == (press == timelog::Press::Resume) => crate::work::focus_pause(qt, shared),
+        timelog::Press::Stop => drop(crate::work::focus_stop(qt, shared, false, "")),
         _ => return false,
     }
     true
 }
 
-/// A button pressed without the window: the session's file in `dir` changed
-/// as the window's buttons change it; Stop keeps the line left at a pause of
-/// this session (`stopped`), as the window's Stop with no word does.
-fn act_in(dir: &Path, stopped: &Path, action: &str, now: i64) -> Result<bool, String> {
-    let Some(running) = timelog::running_in(dir) else { return Ok(false) };
-    match action {
-        // Over the session as the file holds it now, under its lock: a pause pressed elsewhere meanwhile is not undone.
-        "pause" | "resume" if running.paused_at.is_some() == (action == "resume") => timelog::change_running_in(dir, |running| {
-            if running.paused_at.is_some() == (action == "resume") {
-                running.toggle_pause(now);
-            }
-        }),
-        "stop" => {
-            let left = Stopped::load(stopped).filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text).unwrap_or_default();
-            timelog::finish_noted_in(dir, now, false, &left).map(|session| session.is_some())
-        }
-        _ => Ok(false),
-    }
-}
-
 /// A button of Android's notification, "pause", "resume" or "stop", pressed,
-/// Sioul's window running or not (TimeReceiver.java): done here first, as the
-/// window would, so that nothing slow can lose it (Android lets the button go
-/// after a few seconds, and may stop Sioul then); then sent at once, with what
-/// your other devices did, in an exchange without notes and papers; the
-/// notification then put up as it follows, in the order the buttons were
-/// pressed. Answers that note as JSON, "" when no session is left. Blocks
-/// while the sharing exchanges: never on Android's main thread.
+/// Sioul's window running or not (CardPress.java, through
+/// `TimeReceiver.act`): done here first, as the window would, so that
+/// nothing slow can lose it (Android may stop Sioul a moment later); the
+/// notification then put up as it follows, at once, before anything that
+/// may wait (an exchange running, the sync app given twenty seconds); then
+/// sent with what your other devices did, in an exchange without notes and
+/// papers, and the notification put up again if that changed it. Buttons
+/// pressed in a row show in their order. Answers the note last put up as
+/// JSON, "" when no session is left. Blocks while the sharing exchanges:
+/// never on Android's main thread.
 ///
 /// # Safety
 /// `action` is null, or a zero-terminated text valid for the call.
@@ -275,16 +260,27 @@ pub unsafe extern "C" fn sioul_time_action(action: *const c_char) -> *mut c_char
     let answer = std::panic::catch_unwind(|| {
         let window = WINDOW.lock().ok().and_then(|w| w.clone());
         let window = window.as_ref().map(|(qt, shared)| (qt, shared));
-        act(&action, window);
-        crate::calls::timer_changed();
-        let _ = crate::share::exchange_here(false);
-        post(window).map(|note| crate::backend::json(&note)).unwrap_or_default()
+        pressed_then_sent(|| act(&action, window), || post(window), || drop(crate::share::exchange_here(false)), crate::calls::timer_changed)
+            .map(|note| crate::backend::json(&note))
+            .unwrap_or_default()
     })
     .unwrap_or_else(|_| {
         eprintln!("Sioul: the time running: \"{action}\" broke");
         String::new()
     });
     crate::alarms::handed(answer)
+}
+
+/// A press's order (`sioul_time_action`): acted, the note put up at once,
+/// then the exchange, which may wait, then the note as it follows. The
+/// calls' table follows a change of the timer. Returns the last note.
+fn pressed_then_sent<N>(act: impl FnOnce() -> bool, mut post: impl FnMut() -> N, exchange: impl FnOnce(), timer_changed: impl FnOnce()) -> N {
+    if act() {
+        timer_changed();
+    }
+    post();
+    exchange();
+    post()
 }
 
 /// Sioul quits: the computer's notification goes with it, its buttons having
@@ -345,6 +341,9 @@ mod tests {
         assert_eq!(title_of("t3", &tasks, &projects), "", "a task not here yet");
     }
 
+    /// The note follows each state of the time running, as the buttons leave
+    /// it: running, its task and a chronometer; paused, "Go on" and the time
+    /// so far; stopped, gone.
     #[test]
     fn its_buttons_pause_go_on_and_stop_once() {
         let dir = std::env::temp_dir().join(format!("sioul-timenote-{}", std::process::id()));
@@ -357,21 +356,37 @@ mod tests {
         timelog::keep_running_in(&dir, Some(&Running { task: "t1".into(), start, planned: 25, ..Running::default() })).unwrap();
         assert_eq!(note(start).map(|n| (n.title, n.paused)), Some(("Write to the bank".to_string(), false)));
         // Going on with what runs changes nothing; paused, the note says so.
-        assert!(!act_in(&dir, &stopped, "resume", start + 60).unwrap());
-        assert!(act_in(&dir, &stopped, "pause", start + 600).unwrap());
+        assert!(!timelog::press_in(&dir, &stopped, timelog::Press::Resume, start + 60).unwrap());
+        assert!(timelog::press_in(&dir, &stopped, timelog::Press::Pause, start + 600).unwrap());
         assert_eq!(note(start + 700).map(|n| (n.text, n.paused)), Some(("Paused, 10 min so far".to_string(), true)));
-        assert!(!act_in(&dir, &stopped, "pause", start + 700).unwrap(), "a button a moment behind changes nothing");
+        assert!(!timelog::press_in(&dir, &stopped, timelog::Press::Pause, start + 700).unwrap(), "a button a moment behind changes nothing");
         assert_eq!(timelog::running_in(&dir).unwrap().paused_at, Some(start + 600));
-        assert!(act_in(&dir, &stopped, "resume", start + 900).unwrap());
+        assert!(timelog::press_in(&dir, &stopped, timelog::Press::Resume, start + 900).unwrap());
         assert!(note(start + 900).is_some_and(|n| !n.paused && n.since == (start + 300) * 1000));
         // Stopped: kept, with the line left at its pause; no note left.
         Stopped::keep(&stopped, "the second paragraph", "t1", start + 610).unwrap();
-        assert!(act_in(&dir, &stopped, "stop", start + 1500).unwrap());
+        assert!(timelog::press_in(&dir, &stopped, timelog::Press::Stop, start + 1500).unwrap());
         assert_eq!(note(start + 1500), None);
         let kept = timelog::sessions_in(&dir);
         assert_eq!((kept.len(), kept[0].minutes, kept[0].note.as_str(), kept[0].done), (1, 20, "the second paragraph", false));
-        assert!(!act_in(&dir, &stopped, "stop", start + 1600).unwrap(), "nothing left to stop");
-        assert!(!act_in(&dir, &stopped, "jump", start + 1600).unwrap());
+        assert!(!timelog::press_in(&dir, &stopped, timelog::Press::Stop, start + 1600).unwrap(), "nothing left to stop");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Regression (15 December 2026: Pause, Go on and Stop changed the card
+    /// only after the exchange that follows them, which waits behind an
+    /// exchange running, or the sync app's twenty seconds): a press is
+    /// acted, the note put up at once, then the exchange, then the note again
+    /// as it follows. The calls' table follows only a press that changed
+    /// something.
+    #[test]
+    fn a_press_shows_on_its_card_before_the_exchange() {
+        let order = std::cell::RefCell::new(Vec::new());
+        let last = pressed_then_sent(|| { order.borrow_mut().push("act"); true }, || { order.borrow_mut().push("post"); order.borrow().len() }, || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        assert_eq!(*order.borrow(), ["act", "calls", "post", "exchange", "post"]);
+        assert_eq!(last, 5, "the note answered is the one put up after the exchange");
+        order.borrow_mut().clear();
+        pressed_then_sent(|| { order.borrow_mut().push("act"); false }, || order.borrow_mut().push("post"), || order.borrow_mut().push("exchange"), || order.borrow_mut().push("calls"));
+        assert_eq!(*order.borrow(), ["act", "post", "exchange", "post"], "a press that changed nothing still shows the card as it is");
     }
 }

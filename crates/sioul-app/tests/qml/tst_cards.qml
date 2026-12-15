@@ -437,7 +437,12 @@ Item {
             return ""
         }
         function textCounted(key, n) { return key }
-        function focusStart(uid, minutes) {}
+        // What starting the timer answers: "" started, else why not.
+        property string focusAnswer: ""
+        function focusStart(uid, minutes) {
+            mock.calls.push({ what: "focusStart", uid: uid, minutes: minutes })
+            return mock.focusAnswer
+        }
     }
 
     // The window, as the cards see it.
@@ -1503,6 +1508,32 @@ Item {
             compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 1, JSON.stringify(mock.calls))
             compare(host.ref.owner, "t9")
             verify(!host.ref.making)
+        }
+
+        // Start on a task's card (15 December 2026: on a phone, Start showed nothing, no
+        // timer and no error): the card asks Sioul to start at once, with the length
+        // chosen, and says on itself what went wrong; started, it says nothing (the
+        // focus panel shows the time running).
+        function test_start_on_a_task_s_card_answers_there() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            mock.calls = []
+            mock.focusAnswer = "The timer did not start: the disk is full."
+            panel.focusRequested("t1", 25)
+            const started = mock.calls.filter(c => c.what === "focusStart")
+            compare(started.length, 1, JSON.stringify(mock.calls))
+            compare(started[0].uid + " " + started[0].minutes, "t1 25")
+            const said = root.find(panel, "taskError")
+            verify(said !== null && said.visible, "why it did not start, on the card")
+            compare(said.text, "The timer did not start: the disk is full.")
+            mock.focusAnswer = ""
+            panel.focusRequested("t1", 2)
+            compare(mock.calls.filter(c => c.what === "focusStart").length, 2)
+            compare(said.text, "")
+            verify(!said.visible, "started: nothing to say on the card")
+            mock.focusAnswer = ""
         }
 
         // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as

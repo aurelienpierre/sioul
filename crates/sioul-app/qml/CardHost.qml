@@ -357,7 +357,8 @@ Item {
         onLoaded: {
             const panel = taskLoader.item
             panel.closed.connect(host.close)
-            panel.focusRequested.connect((uid, minutes) => host.sioul.focusStart(uid, minutes))
+            // Started at once, or why not said on the card itself.
+            panel.focusRequested.connect((uid, minutes) => panel.focusSaid(host.sioul.focusStart(uid, minutes)))
             // The form's title given: the task made goes on in its card, unless it was being closed.
             panel.made.connect(uid => {
                 if (host.ref !== null && host.ref.card === "task" && host.ref.making)

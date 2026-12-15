@@ -95,7 +95,14 @@ Panel {
     }
 
     signal closed
+    // Start chosen: the host starts the timer, and hands back what went wrong (`focusSaid`).
     signal focusRequested(string uid, int minutes)
+
+    // The timer's start as Sioul answered it: what went wrong, said on the card
+    // where Start was pressed; "" started (the focus panel shows at once).
+    function focusSaid(said) {
+        error.text = said || ""
+    }
     // A new task made from the form, once its title was given.
     signal made(string uid)
 
@@ -1399,6 +1406,7 @@ Panel {
             CopyText {
                 id: error
 
+                objectName: "taskError"
                 sioul: panel.sioul
                 theme: panel.theme
                 activeFocusOnTab: false

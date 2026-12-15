@@ -1653,9 +1653,9 @@ pub mod qobject {
         fn search_tasks(self: &Sioul, query: &QString, except: &QString) -> QString;
 
 
-        /// Starts a focus session on a task.
+        /// Starts a focus session on a task, shown at once; returns what went wrong, else "".
         #[qinvokable]
-        fn focus_start(self: Pin<&mut Sioul>, uid: &QString, minutes: i32);
+        fn focus_start(self: Pin<&mut Sioul>, uid: &QString, minutes: i32) -> QString;
 
         /// Pauses the focus session, or goes on.
         #[qinvokable]
@@ -4452,6 +4452,9 @@ pub(crate) struct Shared {
     pub(crate) work: Mutex<work::WorkState>,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
+    /// Each time the time running was shown at once (`work::focus_said`): a
+    /// plan read before it never sets the focus window back to what it read.
+    pub(crate) focus_said: AtomicU64,
     /// Everything links reach, read after the last change.
     pub(crate) loaded: Mutex<Option<Arc<sioul_core::links::Loaded>>>,
     /// The last read of everything, kept when the cache is emptied: what the
@@ -8521,8 +8524,8 @@ impl qobject::Sioul {
         QString::from(&work::search(&self.shared(), &query.to_string(), &except.to_string()))
     }
 
-    fn focus_start(self: Pin<&mut Self>, uid: &QString, minutes: i32) {
-        work::focus_start(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes);
+    fn focus_start(self: Pin<&mut Self>, uid: &QString, minutes: i32) -> QString {
+        QString::from(&work::focus_start(&self.qt_thread(), &self.shared(), &uid.to_string(), minutes))
     }
 
     fn focus_pause(self: Pin<&mut Self>) {
@@ -10032,10 +10035,10 @@ impl qobject::Sioul {
         // Doses to remind, errands to make: off the window's thread.
         let (qt, shared_tick) = (self.qt_thread(), self.shared());
         crate::spawn_named("health-tick", move || crate::health::tick(&qt, &shared_tick));
-        // The time running's notification: what changed elsewhere (another
-        // device, the command line), or while a phone had Sioul put away.
+        // The time running, in the focus window and its notification: what changed
+        // elsewhere (another device, the command line), or while a phone had Sioul put away.
         let (qt_time, shared_time) = (self.qt_thread(), self.shared());
-        crate::spawn_named("time-note", move || crate::timenote::follow(&qt_time, &shared_time));
+        crate::spawn_named("time-note", move || crate::work::focus_said(&qt_time, &shared_time));
         // The spam filter trains again by itself, plugged in and idle, on the computer that made its table.
         let qt_spam = self.qt_thread();
         crate::spawn_named("spam-by-itself", move || crate::spam::by_itself(qt_spam));
