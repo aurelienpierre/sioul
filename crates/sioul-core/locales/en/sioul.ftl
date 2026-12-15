@@ -14100,6 +14100,7 @@ task-pill-category-empty = Category
 task-pill-when-empty = No date
 task-pill-area-empty = Domain
 task-pill-length-empty = Length
+task-line-keep = Keep “{ $words }” in the title
 task-pill-add = Add a detail
 task-pill-list = List: { $name }
 task-pill-area = Domain: { $names }

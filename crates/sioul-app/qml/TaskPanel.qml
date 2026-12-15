@@ -140,7 +140,33 @@ Panel {
     // The task's fields as the card shows them: a new task's with what its line says.
     readonly property var edit: panel.detail === null ? null : panel.making ? panel.merged(panel.detail.edit, panel.lineEdit) : panel.detail.edit
     // What a new task's line says (`capture`, docs/tasks.md, "One line makes a task").
-    readonly property var lineEdit: panel.making && title.text.trim() !== "" && typeof panel.sioul.capture === "function" ? (JSON.parse(panel.sioul.capture(title.text) || "{}").edit || ({})) : ({})
+    // A title Sioul gave the new task itself (a message's subject, any Add ▾): never read,
+    // only what is typed after it (the review of the light cards, 2).
+    property string givenTitle: ""
+    // What the line understood and the person keeps as words (each chip's ✕), for this task:
+    // "kind\u0000words".
+    property var keptWords: []
+    // The part of the line typed by the person: after a given title, else the whole line.
+    readonly property string typedLine: !panel.making ? "" : panel.givenTitle === "" ? title.text : title.text.startsWith(panel.givenTitle) ? title.text.slice(panel.givenTitle.length) : ""
+    // The typed part read (`capture`, docs/tasks.md, "One line makes a task"): {chips, edit}.
+    readonly property var lineRead: panel.making && panel.typedLine.trim() !== "" && typeof panel.sioul.capture === "function" ? JSON.parse(panel.sioul.capture(panel.typedLine) || "{}") : ({ chips: [], edit: {} })
+    // What it understood and the person did not keep as words, each shown as a pill with its ✕.
+    readonly property var lineChips: (panel.lineRead.chips || []).filter(c => panel.keptWords.indexOf(c.kind + "\u0000" + c.text) < 0)
+    // The fields those chips set.
+    readonly property var lineEdit: {
+        const e = {}
+        for (const c of panel.lineChips) {
+            if (c.kind === "start" || c.kind === "due" || c.kind === "kind")
+                e[c.kind] = c.value
+            else if (c.kind === "estimate")
+                e.estimate = Number(c.value)
+            else if (c.kind === "project")
+                e.projects = (e.projects || []).concat([c.value])
+            else if (c.kind === "tag")
+                e.categories = (e.categories || []).concat([c.value])
+        }
+        return e
+    }
     // It comes back (a repeat): Put off… and the time spent speak of today's turn.
     readonly property bool repeats: panel.edit !== null && (panel.edit.repeat || "") !== ""
     // Not negotiable: no « Not today ».
@@ -175,11 +201,58 @@ Panel {
         }
         if (line.estimate > 0 && panel.byHand.estimate !== true)
             out.estimate = line.estimate
+        // Added to what the task has (a project it was made from stays), never replacing it.
         for (const field of ["projects", "categories"]) {
             if ((line[field] || []).length > 0 && panel.byHand[field] !== true)
-                out[field] = line[field]
+                out[field] = (edit[field] || []).concat(line[field].filter(v => (edit[field] || []).indexOf(v) < 0))
         }
         return out
+    }
+
+    // The title a new task gets: its given title, then the words typed, less those the line
+    // understood and the person did not keep as words.
+    function lineTitle() {
+        const line = title.text.trim()
+        if (panel.typedLine.trim() === "" || typeof panel.sioul.capture !== "function")
+            return line
+        let typed = panel.typedLine
+        if (panel.keptWords.length === 0 && panel.lineRead.edit && panel.lineRead.edit.title !== undefined) {
+            typed = panel.lineRead.edit.title
+        } else {
+            for (const c of panel.lineChips) {
+                const at = c.text !== "" ? typed.lastIndexOf(c.text) : -1
+                if (at >= 0)
+                    typed = typed.slice(0, at) + typed.slice(at + c.text.length)
+            }
+        }
+        const made = (panel.givenTitle + " " + typed.replace(/\s+/g, " ")).trim()
+        return made !== "" ? made : line
+    }
+
+    // A chip's ✕: what it understood goes back into the title as words, for this task.
+    function keepAsWords(chip) {
+        panel.keptWords = panel.keptWords.concat([chip.kind + "\u0000" + chip.text])
+    }
+
+    // A chip in words, as its pill says it.
+    function chipWords(chip) {
+        switch (chip.kind) {
+        case "start":
+            return panel.dayWords(chip.value)
+        case "due":
+            return panel.sioul.textWith("task-pill-due", "date", panel.dayWords(chip.value))
+        case "estimate":
+            return panel.minutesText(Number(chip.value))
+        case "project": {
+            const project = panel.projects.find(p => p.id === chip.value)
+            return project ? project.title : chip.value
+        }
+        case "kind": {
+            const kind = panel.kinds.find(k => k.id === chip.value)
+            return kind ? kind.label : chip.value
+        }
+        }
+        return chip.value
     }
 
     // What the task has of a detail of « + Detail ».
@@ -294,9 +367,12 @@ Panel {
         panel.unsaved = false
         panel.areaByHand = false
         panel.byHand = ({})
+        panel.keptWords = []
         panel.added = ({})
         panel.editing = false
         panel.titleEditing = false
+        // A title Sioul gives is kept as it is: only what is typed after it is read.
+        panel.givenTitle = blank.edit.title || ""
         panel.making = true
         panel.detail = blank
         title.text = blank.edit.title || ""
@@ -321,6 +397,8 @@ Panel {
         if (!panel.making || !panel.detail)
             return
         title.text = edit.title || ""
+        // Made once already: its title is kept as it is, nothing read again.
+        panel.givenTitle = edit.title || ""
         panel.areaByHand = true
         panel.hold(Object.assign({}, panel.detail.edit, edit))
     }
@@ -331,7 +409,7 @@ Panel {
         const line = title.text.trim()
         if (!panel.making || line === "" || !panel.detail)
             return
-        const given = (panel.lineEdit.title || "").trim() !== "" ? panel.lineEdit.title.trim() : line
+        const given = panel.lineTitle()
         const edit = Object.assign({}, panel.edit, { title: given })
         // Refused at once when it cannot be made; else its UID at once, written on its own line.
         const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(edit), panel.detail.list || ""))
@@ -342,6 +420,8 @@ Panel {
         error.text = ""
         panel.making = false
         panel.byHand = ({})
+        panel.keptWords = []
+        panel.givenTitle = ""
         panel.madeUid = answer.uid
         title.text = given
         panel.detail = Object.assign({}, panel.detail, { edit: edit })
@@ -596,7 +676,9 @@ Panel {
     function change(field, value) {
         if (!panel.detail || !panel.canEdit)
             return
-        const edit = Object.assign({}, panel.form ? panel.edit : panel.detail.edit)
+        // A new task's own fields, never what its line says: words taken out of the line take
+        // what they set with them, unless it was set by hand (`byHand`).
+        const edit = Object.assign({}, panel.detail.edit)
         edit[field] = value
         if (panel.making)
             panel.byHand = Object.assign({}, panel.byHand, { [field]: true })
@@ -901,6 +983,8 @@ Panel {
         property bool plain: false
 
         implicitHeight: 36
+        // The line keeps the keyboard: a pill never takes the focus from it.
+        focusPolicy: Qt.NoFocus
         topInset: 3
         bottomInset: 3
         leftPadding: 11
@@ -1122,11 +1206,18 @@ Panel {
                     border.width: title.activeFocus ? 2 : 1
                 }
                 Accessible.name: panel.making ? panel.sioul.text("task-new-line") : panel.sioul.text("task-title-field")
-                // A new task is made as its line is given; a title written in place is saved.
-                onEditingFinished: {
+                // A new task is made by Enter, or as the card is left (`leave`), never because a pill,
+                // a menu or the phone's going to the background takes the focus: what was typed
+                // stays in the line (the review of the light cards, 1). A title written in place
+                // is saved as it is left.
+                onAccepted: {
                     if (panel.making)
                         panel.make()
-                    else if (panel.fresh)
+                }
+                onEditingFinished: {
+                    if (panel.making)
+                        return
+                    if (panel.fresh)
                         panel.change("title", title.text.trim())
                     else if (panel.titleEditing)
                         panel.endTitle()
@@ -1201,6 +1292,31 @@ Panel {
                     Layout.fillWidth: true
                     spacing: 0
 
+                    // A new task: what its line understood, a pill each with its ✕, which puts the
+                    // words back into the title for good, for this task.
+                    Flow {
+                        objectName: "taskLineChips"
+                        visible: panel.making && panel.lineChips.length > 0
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 2
+                        spacing: 6
+
+                        Repeater {
+                            model: panel.making ? panel.lineChips : []
+
+                            delegate: Pill {
+                                id: chip
+
+                                required property var modelData
+
+                                objectName: "taskLineChip:" + chip.modelData.kind
+                                plain: true
+                                word: panel.chipWords(chip.modelData) + "  ✕"
+                                Accessible.name: panel.sioul.textWith("task-line-keep", "words", chip.modelData.text !== "" ? chip.modelData.text : panel.chipWords(chip.modelData))
+                                onClicked: panel.keepAsWords(chip.modelData)
+                            }
+                        }
+                    }
                     Flow {
                         objectName: "taskPillsFiled"
                         Layout.fillWidth: true

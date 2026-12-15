@@ -405,6 +405,9 @@ Item {
             const chosen = list === "" ? "dav/work" : list
             blank.lists = [{ id: "dav/work", name: "Work tasks", tasks: true, kept: null }, { id: "dav/home", name: "Home", tasks: true, kept: null }]
             blank.list = chosen
+            // From a message (Add ▾ ▸ A task): its subject as the title, which Sioul never reads.
+            if (uri === "mid:subject@example.org")
+                blank.edit.title = "Meeting tomorrow ~20m"
             // From a client's project (Add ▾ ▸ A task): its project says work, nothing preset over it.
             if (uri.indexOf("sioul:project/") === 0) {
                 blank.edit.projects = ["client"]
@@ -417,6 +420,35 @@ Item {
             blank.area_how = "hours"
             blank.area_from = "preset"
             return JSON.stringify(blank)
+        }
+        // A typed line read as the core reads it (`capture`), for the words these tests type:
+        // "tomorrow" a day to start, "~20m" a length, "#client" the project, "#word" a category.
+        function capture(line) {
+            const words = line.split(/\s+/).filter(w => w !== "")
+            const chips = []
+            const edit = { title: "", start: "", due: "", estimate: 0, kind: "", projects: [], categories: [] }
+            while (words.length > 0) {
+                const last = words[words.length - 1]
+                if (/^~\d+m$/.test(last) && edit.estimate === 0) {
+                    edit.estimate = parseInt(last.slice(1), 10)
+                    chips.unshift({ kind: "estimate", text: last, value: String(edit.estimate) })
+                } else if (/^#[^0-9]/.test(last)) {
+                    const tag = last.slice(1)
+                    if (tag === "client")
+                        edit.projects.push(tag)
+                    else
+                        edit.categories.push(tag)
+                    chips.unshift({ kind: tag === "client" ? "project" : "tag", text: last, value: tag })
+                } else if (last === "tomorrow" && edit.start === "") {
+                    edit.start = "2096-10-02"
+                    chips.unshift({ kind: "start", text: last, value: edit.start })
+                } else {
+                    break
+                }
+                words.pop()
+            }
+            edit.title = words.join(" ")
+            return JSON.stringify({ chips: chips, edit: edit })
         }
         // The form's dates refused, as `work::save` says it.
         property bool refuseDates: false
@@ -433,7 +465,7 @@ Item {
             mock.calls.push({ what: "saveTask", uid: uid, edit: JSON.parse(edit) })
         }
         function makeTask(edit, list) {
-            mock.calls.push({ what: "saveTask", uid: "", edit: JSON.parse(edit) })
+            mock.calls.push({ what: "saveTask", uid: "", edit: JSON.parse(edit), list: list })
             return JSON.stringify({ uid: "t9" })
         }
         function retryTaskSave(uid) { mock.calls.push({ what: "retryTaskSave", uid: uid }) }
@@ -1418,6 +1450,95 @@ Item {
             verify(!root.find(meeting.contentItem, "eventBusy").enabled, "a meeting with others: greyed")
         }
 
+        // Regression (review of the light cards, 1): a tap on a pill of a new task made the task
+        // at once, in the list preset (the line lost the focus). It is made by Enter, or as the
+        // card is left; the list stays choosable until then, by a tap on its pill; the line losing
+        // the focus (a menu, the phone going to the background) makes nothing and keeps the words.
+        function test_a_pill_tapped_never_makes_the_new_task() {
+            const host = makeHost()
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            title.text = "Prepare the board meeting"
+            title.forceActiveFocus()
+            const list = root.find(panel, "taskList")
+            mouseClick(list)
+            const menu = panel.menu("list")
+            tryVerify(() => menu.visible, 2000, "its menu under it")
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing made by the tap")
+            verify(list.enabled, "the list still choosable")
+            const home = root.all(menu.contentItem, c => c.text === "Home" && c.triggered !== undefined)[0]
+            home.triggered()
+            menu.close()
+            tryVerify(() => !menu.visible)
+            compare(panel.detail.list, "dav/home")
+            // The focus gone elsewhere, as when the phone goes to the background: nothing made, the words kept.
+            root.forceActiveFocus()
+            wait(10)
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing made by the focus leaving")
+            compare(title.text, "Prepare the board meeting")
+            verify(host.ref.making)
+            title.accepted()
+            const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
+            compare(made.length, 1, "made by Enter")
+            compare([made[0].edit.title, made[0].list].join(" | "), "Prepare the board meeting | dav/home")
+        }
+
+        // Regression (review of the light cards, 2): the line cut words out of the title with no
+        // way back, read a title Sioul gave (a message's subject), replaced the project a task was
+        // made from with a "#word", and kept what deleted words had set. Each understood item now
+        // shows as a pill whose ✕ puts its words back into the title for good; a given title is
+        // never read; a "#word" adds a category; words deleted take what they set with them,
+        // unless it was set by hand.
+        function test_the_line_s_words_can_be_kept() {
+            const host = makeHost()
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            const panel = host.taskPanel
+            const title = root.find(panel, "taskTitle")
+            title.text = "Polish the shoes tomorrow ~20m #shoes"
+            wait(10)
+            compare(panel.lineChips.length, 3)
+            compare([panel.edit.start, panel.edit.estimate, panel.edit.categories.join(",")].join(" "), "2096-10-02 20 shoes")
+            mouseClick(root.find(panel, "taskLineChip:start"))
+            compare(panel.edit.start, "", "kept as words: no day to start")
+            verify(root.find(panel, "taskLineChip:start") === null || !root.find(panel, "taskLineChip:start").visible, "its pill gone")
+            title.accepted()
+            let made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "").pop()
+            compare([made.edit.title, made.edit.start, made.edit.estimate, made.edit.categories.join(",")].join(" | "), "Polish the shoes tomorrow |  | 20 | shoes")
+            // Words deleted take what they set with them; what was set by hand stays.
+            compare(host.startNewTask(null), "")
+            wait(20)
+            title.text = "Polish tomorrow"
+            wait(10)
+            compare(panel.edit.start, "2096-10-02")
+            panel.change("estimate", 45)
+            title.text = "Polish"
+            wait(10)
+            compare([panel.edit.start, panel.edit.estimate].join(" "), " 45", "the day gone with its word, the length set by hand kept")
+            host.close()
+            // A title Sioul gives (a message's subject) is never read.
+            mock.calls = []
+            compare(host.startNewTask({ uri: "mid:subject@example.org", key: "", start: 0 }), "")
+            wait(20)
+            compare(title.text, "Meeting tomorrow ~20m")
+            compare(panel.lineChips.length, 0, "nothing read in it")
+            title.accepted()
+            made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "").pop()
+            compare([made.edit.title, made.edit.start, made.edit.estimate].join(" | "), "Meeting tomorrow ~20m |  | 30")
+            // A "#word" adds a category; the project it was made from stays.
+            mock.calls = []
+            compare(host.startNewTask({ uri: "sioul:project/client", key: "", start: 0 }), "")
+            wait(20)
+            title.text = "Invoice #urgent"
+            title.accepted()
+            made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "").pop()
+            compare([made.edit.title, made.edit.projects.join(","), made.edit.categories.join(",")].join(" | "), "Invoice | client | urgent")
+        }
+
         // Busy while I work on it, a line of « + Detail » (the light cards): absent from a task
         // that is not busy, shown once chosen, saved at once with the task's fields.
         function test_busy_on_a_task() {
@@ -1592,7 +1713,7 @@ Item {
             verify(host.ref.making)
             wait(20)
             title.text = "Book the room"
-            title.editingFinished()
+            title.accepted()
             compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").length, 1, JSON.stringify(mock.calls))
             compare(host.ref.owner, "t9")
             verify(!host.ref.making)
@@ -1610,7 +1731,7 @@ Item {
             const panel = host.taskPanel
             const title = root.find(panel, "taskTitle")
             title.text = "Answer the offer"
-            title.editingFinished()
+            title.accepted()
             compare(host.ref.owner, "t9")
             const rows = () => root.all(panel, c => c.objectName === "relatedRow" && c.visible && c.modelData.uri === mock.offer)
             wait(20)
@@ -1674,7 +1795,7 @@ Item {
             compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing written before the line")
             // Made with them.
             title.text = "Book the room"
-            title.editingFinished()
+            title.accepted()
             const made = mock.calls.filter(c => c.what === "saveTask" && c.uid === "")
             compare(made.length, 1)
             compare(made[0].edit.area, "admin")
@@ -1878,7 +1999,7 @@ Item {
             const panel = host.taskPanel
             const title = root.find(panel, "taskTitle")
             title.text = "Book the room"
-            title.editingFinished()
+            title.accepted()
             compare(host.ref.owner, "t9")
             mock.calls = []
             mock.taskSaves = JSON.stringify({ t9: { saving: false, settling: false, problem: "task-list-gone", failed: "make", to: "" } })
@@ -1893,7 +2014,7 @@ Item {
             compare(mock.calls.filter(c => c.what === "setAsideTaskSave").map(c => c.uid).join(" "), "t9")
             verify(root.find(panel, "taskList").enabled, "a list to choose")
             // Made again, failed again: Leave it closes the form.
-            title.editingFinished()
+            title.accepted()
             mock.taskSaves = JSON.stringify({ t9: { saving: false, settling: false, problem: "task-list-gone", failed: "make", to: "" } })
             wait(20)
             root.find(panel, "taskSaveLeave").clicked()
