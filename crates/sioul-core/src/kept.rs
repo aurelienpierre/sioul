@@ -374,7 +374,7 @@ impl Refreshed {
             loaded.tasks.len(),
             loaded.events.len(),
             loaded.contacts.len(),
-            loaded.vault.as_ref().map_or(0, |v| v.notes.len()),
+            loaded.vault.as_deref().map_or(0, |v| v.notes.len()),
             loaded.drafts.len(),
             loaded.mail.len()
         )
@@ -422,7 +422,21 @@ pub struct Kept {
     mail_roots: String,
     mail_folders: BTreeMap<(PathBuf, String), MailFolder>,
     mail_order: Vec<(PathBuf, String)>,
-    mail: MailIndex,
+    mail: Arc<MailIndex>,
+    /// The parts of the last reading, made again only when what they are made of changed:
+    /// the tasks marked and the events (with what waited to be deleted then, and the persons'
+    /// stamp the marks read), the cards, the notes dated and resolved, the drafts.
+    made_tasks: Option<(Vec<Task>, Vec<EventRef>)>,
+    made_hidden: BTreeSet<PathBuf>,
+    made_persons: Option<Stamp>,
+    made_contacts: Option<Vec<Contact>>,
+    made_vault: Option<Arc<Vault>>,
+    made_drafts: Option<Vec<Draft>>,
+    /// What was read again since the last reading was made, by kind.
+    dirty_cal: bool,
+    dirty_cards: bool,
+    dirty_notes: bool,
+    dirty_drafts: bool,
     budget: Piece<Vec<BudgetRef>>,
     projects: Piece<Vec<Project>>,
     local: Piece<LocalLinks>,
@@ -559,6 +573,7 @@ impl Kept {
                 None => cal_look = true,
             }
         }
+        let files_before = refreshed.files;
         if cal_look {
             refreshed.files += self.look_calendars(whole, &cal_named, &zone);
         } else if !cal_named.is_empty() {
@@ -567,6 +582,7 @@ impl Kept {
                 None => refreshed.files += self.look_calendars(false, &cal_named, &zone),
             }
         }
+        self.dirty_cal |= refreshed.files > files_before;
         refreshed.calendars = step.elapsed();
         step = Instant::now();
 
@@ -574,6 +590,7 @@ impl Kept {
         let mut card_named: BTreeSet<PathBuf> = told.names(Kind::Contacts).filter_map(|n| named_path(n)).collect();
         card_named.extend(told.files.iter().filter(|f| self.books.iter().any(|b| f.parent() == Some(b.dir.as_path()))).cloned());
         let card_uids = card_named.is_empty() && told.names(Kind::Contacts).any(|n| named_path(n).is_none());
+        let files_before = refreshed.files;
         if look(Kind::Contacts) || card_uids {
             refreshed.files += self.look_cards(whole, &card_named);
         } else if !card_named.is_empty() {
@@ -582,6 +599,7 @@ impl Kept {
                 None => refreshed.files += self.look_cards(false, &card_named),
             }
         }
+        self.dirty_cards |= refreshed.files > files_before;
         refreshed.cards = step.elapsed();
         step = Instant::now();
 
@@ -593,7 +611,9 @@ impl Kept {
             self.resolved.clear();
             self.resolution.clear();
             self.notes_root = root.clone();
+            self.dirty_notes = true;
         }
+        let files_before = refreshed.files;
         if let Some(root) = root.as_deref() {
             let mut named: BTreeSet<String> = told.names(Kind::Notes).cloned().collect();
             named.extend(told.files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")));
@@ -617,14 +637,18 @@ impl Kept {
             if self.births.refresh(&[Births::path()], whole, Births::read) {
                 refreshed.pieces += 1;
                 self.unsaved = true;
+                self.dirty_notes = true;
             }
         }
+        self.dirty_notes |= refreshed.files > files_before;
         refreshed.notes = step.elapsed();
         step = Instant::now();
 
         // Drafts: one folder, looked at whenever they are said.
         if whole || told.any(Kind::Drafts) || told.files.iter().any(|f| f.parent() == Some(Draft::folder().as_path())) {
-            refreshed.files += self.look_drafts(whole);
+            let read = self.look_drafts(whole);
+            self.dirty_drafts |= read > 0;
+            refreshed.files += read;
         }
         refreshed.drafts = step.elapsed();
         step = Instant::now();
@@ -926,7 +950,7 @@ impl Kept {
         self.mail_folders = next;
         self.mail_order = order;
         if changed {
-            self.mail = MailIndex::of_entries(self.mail_order.iter().filter_map(|key| self.mail_folders.get(key)).flat_map(|folder| folder.entries.iter()));
+            self.mail = Arc::new(MailIndex::of_entries(self.mail_order.iter().filter_map(|key| self.mail_folders.get(key)).flat_map(|folder| folder.entries.iter())));
             if let Some(ties) = self.ties.as_mut() {
                 ties.mail = true;
             }
@@ -935,80 +959,111 @@ impl Kept {
         read
     }
 
-    /// The reading made of what is kept, in the order `Loaded::read` gives.
+    /// The reading made of what is kept, in the order `Loaded::read` gives:
+    /// each part made again only when what it is made of changed since the
+    /// last reading (`dirty_*`, what waits to be deleted, the persons' stamp
+    /// the tasks' marks read), else taken as it was; the notes and the mail
+    /// shared with the last reading (`Arc`), the rest copied.
     fn assemble(&mut self, config: &Config, hidden: &BTreeSet<PathBuf>, read_at: SystemTime) -> Loaded {
         // Tasks and events: calendar by calendar, each one's files in their order (`vdir::Collection::items`).
-        let (mut tasks, mut events) = (Vec::new(), Vec::new());
-        for calendar in &self.calendars {
-            let holds_tasks = calendar.holds("VTODO");
-            for (path, file) in self.cal.range(calendar.dir.clone()..).take_while(|(path, _)| path.starts_with(&calendar.dir)) {
-                if path.parent() != Some(calendar.dir.as_path()) {
-                    continue;
-                }
-                if holds_tasks && let Some(task) = &file.task {
-                    tasks.push(task.clone());
-                }
-                if let Some(event) = &file.event {
-                    events.push(event.clone());
+        let persons = Stamp::read(&crate::persons::Persons::default_path());
+        if self.made_tasks.is_none() || self.dirty_cal || *hidden != self.made_hidden || persons != self.made_persons {
+            let (mut tasks, mut events) = (Vec::new(), Vec::new());
+            for calendar in &self.calendars {
+                let holds_tasks = calendar.holds("VTODO");
+                for (path, file) in self.cal.range(calendar.dir.clone()..).take_while(|(path, _)| path.starts_with(&calendar.dir)) {
+                    if path.parent() != Some(calendar.dir.as_path()) {
+                        continue;
+                    }
+                    if holds_tasks && let Some(task) = &file.task {
+                        tasks.push(task.clone());
+                    }
+                    if let Some(event) = &file.event {
+                        events.push(event.clone());
+                    }
                 }
             }
+            // Marked as the whole list says, then what waits to be deleted left out (as `work::read_loaded`).
+            crate::tasks::mark_all(&mut tasks);
+            tasks.retain(|t| !hidden.contains(Path::new(&t.key)));
+            events.retain(|e| !hidden.contains(Path::new(&e.key)));
+            self.made_tasks = Some((tasks, events));
+            self.made_hidden = hidden.clone();
+            self.made_persons = persons;
+            self.dirty_cal = false;
         }
-        // Marked as the whole list says, then what waits to be deleted left out (as `work::read_loaded`).
-        crate::tasks::mark_all(&mut tasks);
-        tasks.retain(|t| !hidden.contains(Path::new(&t.key)));
-        events.retain(|e| !hidden.contains(Path::new(&e.key)));
 
-        let mut contacts = Vec::new();
-        for book in &self.books {
-            for (path, file) in self.cards.range(book.dir.clone()..).take_while(|(path, _)| path.starts_with(&book.dir)) {
-                if path.parent() == Some(book.dir.as_path())
-                    && let Some(contact) = &file.contact
-                {
-                    contacts.push(contact.clone());
+        if self.made_contacts.is_none() || self.dirty_cards {
+            let mut contacts = Vec::new();
+            for book in &self.books {
+                for (path, file) in self.cards.range(book.dir.clone()..).take_while(|(path, _)| path.starts_with(&book.dir)) {
+                    if path.parent() == Some(book.dir.as_path())
+                        && let Some(contact) = &file.contact
+                    {
+                        contacts.push(contact.clone());
+                    }
                 }
             }
+            crate::contacts::sort_by_name(&mut contacts);
+            self.made_contacts = Some(contacts);
+            self.dirty_cards = false;
         }
-        crate::contacts::sort_by_name(&mut contacts);
 
-        let vault = self.notes_root.clone().map(|root| {
-            let notes: Vec<Note> = self.notes.values().filter_map(|file| Some(crate::notes::dated_at(file.parsed.clone()?, file.modified, file.born, &root, &self.births.value))).collect();
-            let mut vault = Vault::unresolved(&root, notes, self.folders.clone());
-            // Links are resolved among the notes' paths and aliases alone: while those stay, a note not read again keeps its own.
-            let resolution: Vec<(String, Vec<String>)> = vault.notes.iter().map(|n| (n.path.clone(), n.aliases.clone())).collect();
-            let same = resolution == self.resolution;
-            let links: Vec<Vec<NoteLink>> = vault
-                .notes
-                .iter()
-                .map(|note| match self.resolved.get(&note.path) {
-                    Some(links) if same && !self.reparsed.contains(&note.path) => links.clone(),
-                    _ => vault.resolved_links(note),
-                })
-                .collect();
-            for (note, links) in vault.notes.iter_mut().zip(links) {
-                note.links = links;
-            }
-            self.resolved = vault.notes.iter().map(|n| (n.path.clone(), n.links.clone())).collect();
-            self.resolution = resolution;
-            vault
-        });
+        if self.notes_root.is_none() {
+            self.made_vault = None;
+        } else if self.made_vault.is_none() || self.dirty_notes {
+            let root = self.notes_root.clone();
+            let vault = root.map(|root| Arc::new(self.vault_of(&root)));
+            self.made_vault = vault;
+            self.dirty_notes = false;
+        }
         self.reparsed.clear();
 
-        let drafts = Draft::in_order(self.drafts.iter().filter_map(|(path, file)| Some((file.modified?, path.clone(), file.draft.clone()?))).collect());
+        if self.made_drafts.is_none() || self.dirty_drafts {
+            self.made_drafts = Some(Draft::in_order(self.drafts.iter().filter_map(|(path, file)| Some((file.modified?, path.clone(), file.draft.clone()?))).collect()));
+            self.dirty_drafts = false;
+        }
 
+        let (tasks, events) = self.made_tasks.clone().unwrap_or_default();
         Loaded {
             tasks,
             events,
-            contacts,
-            vault,
+            contacts: self.made_contacts.clone().unwrap_or_default(),
+            vault: self.made_vault.clone(),
             places: config.places(),
-            drafts,
-            mail: self.mail.clone(),
+            drafts: self.made_drafts.clone().unwrap_or_default(),
+            mail: Arc::clone(&self.mail),
             projects: self.projects.value.clone(),
             budget: self.budget.value.clone(),
             local: self.local.value.clone(),
             sites: crate::sites::sites(config),
             read_at: Some(read_at),
         }
+    }
+
+    /// The notes as kept, dated and their links resolved (`Vault::open`'s
+    /// reading): a note not read again keeps the links it was resolved to
+    /// while the notes' paths and aliases stay.
+    fn vault_of(&mut self, root: &Path) -> Vault {
+        let notes: Vec<Note> = self.notes.values().filter_map(|file| Some(crate::notes::dated_at(file.parsed.clone()?, file.modified, file.born, root, &self.births.value))).collect();
+        let mut vault = Vault::unresolved(root, notes, self.folders.clone());
+        // Links are resolved among the notes' paths and aliases alone: while those stay, a note not read again keeps its own.
+        let resolution: Vec<(String, Vec<String>)> = vault.notes.iter().map(|n| (n.path.clone(), n.aliases.clone())).collect();
+        let same = resolution == self.resolution;
+        let links: Vec<Vec<NoteLink>> = vault
+            .notes
+            .iter()
+            .map(|note| match self.resolved.get(&note.path) {
+                Some(links) if same && !self.reparsed.contains(&note.path) => links.clone(),
+                _ => vault.resolved_links(note),
+            })
+            .collect();
+        for (note, links) in vault.notes.iter_mut().zip(links) {
+            note.links = links;
+        }
+        self.resolved = vault.notes.iter().map(|n| (n.path.clone(), n.links.clone())).collect();
+        self.resolution = resolution;
+        vault
     }
 
     /// The copy of what is kept, for the next run (`snapshot_path`): due when
@@ -1048,6 +1103,8 @@ impl Kept {
                 .map(|(relative, f)| SavedNote { relative: relative.clone(), path: f.path.clone(), name: f.name.clone(), kind: f.kind, modified: f.modified, born: f.born, stamp: saved(&f.stamp), sure: f.sure, parsed: f.parsed.clone() })
                 .collect(),
             folders: self.folders.clone(),
+            vault: self.made_vault.as_deref().cloned(),
+            resolution: self.resolution.clone(),
             births: self.births.value.clone(),
             births_stamps: self.births.stamps.iter().map(|(p, s)| (p.clone(), saved(s))).collect(),
             drafts: self.drafts.iter().map(|(path, f)| SavedDraft { path: path.clone(), stamp: saved(&f.stamp), sure: f.sure, modified: f.modified, draft: f.draft.clone() }).collect(),
@@ -1102,10 +1159,22 @@ impl Kept {
         kept.books = books;
         kept.notes_root = snapshot.notes_root;
         for note in snapshot.notes {
-            kept.reparsed.insert(note.relative.clone());
+            if other_build {
+                kept.reparsed.insert(note.relative.clone());
+            }
             kept.notes.insert(note.relative, NoteFile { path: note.path, name: note.name, kind: note.kind, modified: note.modified, born: note.born, stamp: note.stamp.map(Stamp::from), sure: note.sure && !other_build, parsed: note.parsed });
         }
         kept.folders = snapshot.folders;
+        // The notes as the last run made them, its links resolved: nothing resolved again at the start.
+        // Another build's: made again from the notes as parsed, and resolved again.
+        match snapshot.vault.filter(|_| !other_build) {
+            Some(vault) => {
+                kept.resolved = vault.notes.iter().map(|n| (n.path.clone(), n.links.clone())).collect();
+                kept.resolution = snapshot.resolution;
+                kept.made_vault = Some(Arc::new(vault));
+            }
+            None => kept.dirty_notes = true,
+        }
         kept.births = Piece { value: snapshot.births, stamps: snapshot.births_stamps.into_iter().map(|(p, s)| (p, s.map(Stamp::from))).collect(), sure: true, read: true };
         for draft in snapshot.drafts {
             kept.drafts.insert(draft.path, DraftFile { stamp: draft.stamp.map(Stamp::from), sure: draft.sure, modified: draft.modified, draft: draft.draft });
@@ -1116,7 +1185,7 @@ impl Kept {
             kept.mail_order.push(key.clone());
             kept.mail_folders.insert(key, MailFolder { stamps: folder.stamps.into_iter().map(|(p, s)| (p, s.map(Stamp::from))).collect(), sure: folder.sure && !other_build, entries: folder.entries });
         }
-        kept.mail = MailIndex::of_entries(kept.mail_order.iter().filter_map(|key| kept.mail_folders.get(key)).flat_map(|folder| folder.entries.iter()));
+        kept.mail = Arc::new(MailIndex::of_entries(kept.mail_order.iter().filter_map(|key| kept.mail_folders.get(key)).flat_map(|folder| folder.entries.iter())));
         // Its first update gives this reading at once; the caller looks at every file next.
         kept.restored = true;
         kept.looked = Some(Instant::now());
@@ -1469,6 +1538,14 @@ struct Snapshot {
     notes_root: Option<PathBuf>,
     notes: Vec<SavedNote>,
     folders: Vec<String>,
+    /// The notes as the last reading had them, dated and resolved: a start
+    /// from the copy dates and resolves nothing (`Kept::restore`). Absent
+    /// from a copy kept before 16 December 2026: the notes resolved once.
+    #[serde(default)]
+    vault: Option<Vault>,
+    /// The paths and aliases they were resolved among.
+    #[serde(default)]
+    resolution: Vec<(String, Vec<String>)>,
     births: Births,
     births_stamps: Vec<(PathBuf, Option<SavedStamp>)>,
     drafts: Vec<SavedDraft>,

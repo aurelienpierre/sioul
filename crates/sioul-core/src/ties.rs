@@ -1223,8 +1223,10 @@ impl Changed {
             let after: HashMap<String, &T> = after.collect();
             before.iter().filter(|(key, value)| after.get(*key) != Some(*value)).map(|(key, _)| key.clone()).chain(after.keys().filter(|key| !before.contains_key(*key)).cloned()).collect()
         }
-        let notes = |l: &Loaded| l.vault.as_ref().map(|v| v.notes.clone()).unwrap_or_default();
-        let (notes_before, notes_after) = (notes(before), notes(after));
+        let notes = |l: &Loaded| l.vault.as_deref().map(|v| v.notes.clone()).unwrap_or_default();
+        // The same notes shared by both readings (`kept`): none changed, none compared.
+        let shared = matches!((&before.vault, &after.vault), (Some(a), Some(b)) if Arc::ptr_eq(a, b));
+        let (notes_before, notes_after) = if shared { (Vec::new(), Vec::new()) } else { (notes(before), notes(after)) };
         Changed {
             tasks: keyed(before.tasks.iter().map(|t| (t.key.clone(), t)), after.tasks.iter().map(|t| (t.key.clone(), t))),
             events: keyed(before.events.iter().map(|e| (e.key.clone(), e)), after.events.iter().map(|e| (e.key.clone(), e))),

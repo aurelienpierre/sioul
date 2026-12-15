@@ -3381,7 +3381,7 @@ mod tests {
         std::fs::write(root.join("cur").join(format!("1777000004.U7-4.sioul{}2,S", maildir::INFO)), &copy).unwrap();
         let roots = [sioul_core::mailindex::Root { account: format!("invitation-uid-{}", std::process::id()), path: root.clone(), folders: Vec::new() }];
         let shared = Shared::default();
-        *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots), ..Default::default() }));
+        *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots).into(), ..Default::default() }));
         maildir::parses_reset();
         assert_eq!(invitation_of(&shared, &file.display().to_string()), newest.display().to_string());
         assert_eq!(maildir::parses(), 0, "no message read");
@@ -3434,7 +3434,7 @@ mod tests {
         let account = format!("invitation-since-{}", std::process::id());
         let roots = || [sioul_core::mailindex::Root { account: account.clone(), path: root.clone(), folders: Vec::new() }];
         let shared = Shared::default();
-        let index = |shared: &Shared| *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots()), ..Default::default() }));
+        let index = |shared: &Shared| *shared.loaded.lock().unwrap() = Some(Arc::new(sioul_core::links::Loaded { mail: sioul_core::mailindex::MailIndex::build_ranked(&roots()).into(), ..Default::default() }));
         let view = |path: &Path| serde_json::from_str::<serde_json::Value>(&invitation(&shared, &path.display().to_string())).unwrap();
         let when = |at: i64| tr().date(&jiff::Timestamp::from_second(at).unwrap().to_zoned(sioul_core::zone::current()), false);
         index(&shared);

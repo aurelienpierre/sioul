@@ -877,7 +877,7 @@ pub fn dated_at(mut note: Note, modified: i64, born: Option<i64>, root: &Path, b
     note
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Vault {
     pub root: PathBuf,
     pub notes: Vec<Note>,
@@ -937,8 +937,9 @@ impl Vault {
     /// path, case aside, then as written (two notes whose names differ by
     /// case alone keep one order whatever the disk lists first).
     pub fn unresolved(root: &Path, mut notes: Vec<Note>, mut folders: Vec<String>) -> Vault {
-        notes.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()).then_with(|| a.path.cmp(&b.path)));
-        folders.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)));
+        // Each key made once, not at each comparison.
+        notes.sort_by_cached_key(|n| (n.path.to_lowercase(), n.path.clone()));
+        folders.sort_by_cached_key(|f| (f.to_lowercase(), f.clone()));
         Vault { root: root.to_path_buf(), notes, folders }
     }
 

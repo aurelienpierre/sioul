@@ -70,7 +70,7 @@ impl Place {
         let events: Vec<&EventRef> = loaded.events.iter().filter(|e| in_calendar(&e.key)).collect();
         let contacts: Vec<&Contact> = loaded.contacts.iter().filter(|c| c.uid.starts_with(&self.mark)).collect();
         let drafts: Vec<&Draft> = loaded.drafts.iter().filter(|d| d.id.starts_with(&self.mark)).collect();
-        let notes = loaded.vault.as_ref().map(|v| (v.root.clone(), v.notes.clone(), v.folders.clone()));
+        let notes = loaded.vault.as_deref().map(|v| (v.root.clone(), v.notes.clone(), v.folders.clone()));
         format!("{tasks:#?}\n{events:#?}\n{contacts:#?}\n{notes:#?}\n{drafts:#?}\n{:#?}\n{:#?}", loaded.budget, loaded.projects)
     }
 
@@ -553,7 +553,7 @@ fn a_look_with_nothing_changed_reads_no_note() {
     place.same(&after, "a note made, named");
     std::fs::remove_file(place.notes.join("work/plan.md")).unwrap();
     let (after, _) = kept.refresh(&place.config, &told, &BTreeSet::new());
-    assert!(after.vault.as_ref().is_some_and(|v| !v.notes.iter().any(|n| n.path == "work/plan.md")), "gone");
+    assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path == "work/plan.md")), "gone");
 }
 
 /// One message come into one folder: that folder alone is read again, and
@@ -598,4 +598,45 @@ fn the_kept_line_says_the_time_of_each_kind() {
     for kind in ["calendars 0 ms", "cards 0 ms", "notes 0 ms", "drafts 0 ms", "mail 0 ms", "budget, projects and links 0 ms", "assembled 0 ms", "from the copy kept"] {
         assert!(line.contains(kind), "{kind}: {line}");
     }
+}
+
+/// A start from the copy dates and resolves no note (the copy holds them
+/// as the last reading had them), and gives a full read's reading; an
+/// update that changes no note shares the notes and the mail with the
+/// reading before it instead of copying them. A copy kept before the notes
+/// were in it reads too, its notes resolved once.
+#[test]
+fn a_restored_start_and_quiet_updates_make_nothing_again() {
+    let place = Place::new("assembled");
+    place.task("rent", "Pay the rent", None);
+    for i in 0..20 {
+        settled(&place.note(&format!("n{i}.md"), &format!("# Note {i}\n\n[[n{}]] [[lease]]\n", (i + 1) % 20)));
+    }
+    settled(&place.note("flat/lease.md", "# Lease\n"));
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let bytes = kept.snapshot().unwrap();
+    let mut again = Kept::restore(&bytes).unwrap();
+    again.notes_away = true;
+    assert!(!again.resolution.is_empty() && again.made_vault.is_some(), "the notes as made, from the copy");
+    let (first, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.restored);
+    place.same(&first, "restored, nothing resolved again");
+    // A task said changed: the notes and the mail are the same as the reading before's.
+    let rent = place.calendar.dir.join(format!("{}-rent.ics", place.mark));
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Pay the rent now")).unwrap();
+    let (second, _) = again.refresh(&place.config, &place.told_calendar(&[rent.as_path()]), &BTreeSet::new());
+    assert!(matches!((&first.vault, &second.vault), (Some(a), Some(b)) if Arc::ptr_eq(a, b)), "the notes shared");
+    assert!(Arc::ptr_eq(&first.mail, &second.mail), "the mail shared");
+    place.same(&second, "a task changed, the notes shared");
+    // A copy kept before the notes were in it: read, the notes made and resolved once.
+    let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let object = value.as_object_mut().unwrap();
+    object.remove("vault");
+    object.remove("resolution");
+    let older = serde_json::to_vec(&value).unwrap();
+    let mut old = Kept::restore(&older).expect("an older copy reads");
+    old.notes_away = true;
+    let (from_old, _) = old.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    place.same(&from_old, "from a copy without the notes made");
 }

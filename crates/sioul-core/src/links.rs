@@ -1162,11 +1162,13 @@ pub struct Loaded {
     pub tasks: Vec<Task>,
     pub events: Vec<EventRef>,
     pub contacts: Vec<Contact>,
-    pub vault: Option<Vault>,
+    /// Shared between readings (`kept`): a reading whose notes did not change holds the same.
+    pub vault: Option<std::sync::Arc<Vault>>,
     /// Where the lists, papers and letters are, as `read` found them (`Config::places`).
     pub places: Option<crate::storage::Places>,
     pub drafts: Vec<Draft>,
-    pub mail: MailIndex,
+    /// Shared between readings (`kept`), as the notes.
+    pub mail: std::sync::Arc<MailIndex>,
     pub projects: Vec<Project>,
     pub budget: Vec<BudgetRef>,
     pub local: LocalLinks,
@@ -1273,7 +1275,7 @@ impl ReadTimes {
             ms(self.contacts),
             loaded.contacts.len(),
             ms(self.notes),
-            loaded.vault.as_ref().map_or(0, |v| v.notes.len()),
+            loaded.vault.as_deref().map_or(0, |v| v.notes.len()),
             ms(self.drafts),
             loaded.drafts.len(),
             ms(self.mail),
@@ -1365,7 +1367,7 @@ impl Loaded {
                 Some(Rewrite { kind: Kind::Event, path, text })
             }
             Kind::Note => {
-                let vault = self.vault.as_ref()?;
+                let vault = self.vault.as_deref()?;
                 let path = vault.file(&notes::path_of(holder)?)?;
                 let text = crate::files::read_to_string(&path).ok()?;
                 Some(Rewrite { kind: Kind::Note, path, text: notes::add_front_link(&text, other) })
@@ -1456,7 +1458,7 @@ impl Loaded {
                     }
                 }
                 Kind::Note => {
-                    if let Some(vault) = self.vault.as_ref()
+                    if let Some(vault) = self.vault.as_deref()
                         && let Some(path) = notes::path_of(holder).and_then(|p| vault.file(&p))
                         && let Ok(text) = crate::files::read_to_string(&path)
                     {
@@ -1531,7 +1533,7 @@ impl Loaded {
         }
         for (holder, other) in [(&a, &b), (&b, &a)] {
             if kind_of(holder) == Kind::Note
-                && let Some(vault) = self.vault.as_ref()
+                && let Some(vault) = self.vault.as_deref()
                 && let Some(path) = notes::path_of(holder).and_then(|p| vault.file(&p))
                 && let Ok(text) = crate::files::read_to_string(&path)
                 && notes::remove_front_link(&text, |v| world.canonical(v) == **other).1
@@ -1592,11 +1594,11 @@ impl Loaded {
         timed(&mut times.projects, &mut step);
         // The notes are the notes folder's, wherever Sioul's own lists live: read from
         // `root`, where the lists went once moved, the window showed no note at all.
-        let vault = config.notes_root_path().as_deref().map(Vault::open);
+        let vault = config.notes_root_path().as_deref().map(Vault::open).map(std::sync::Arc::new);
         timed(&mut times.notes, &mut step);
         let drafts = Draft::all();
         timed(&mut times.drafts, &mut step);
-        let mail = MailIndex::build_ranked(&MailIndex::roots_of(config));
+        let mail = std::sync::Arc::new(MailIndex::build_ranked(&MailIndex::roots_of(config)));
         timed(&mut times.mail, &mut step);
         let loaded = Loaded {
             tasks,
@@ -1622,7 +1624,7 @@ impl Loaded {
             tasks: &self.tasks,
             events: &self.events,
             contacts: &self.contacts,
-            vault: self.vault.as_ref(),
+            vault: self.vault.as_deref(),
             places: self.places.as_ref(),
             drafts: &self.drafts,
             mail: &self.mail,
@@ -1672,12 +1674,12 @@ mod tests {
         std::fs::write(notes.join("Plan.md"), "# Plan\n").unwrap();
         let mut config: crate::config::Config = toml::from_str(&format!("case_store = \"{}\"\n", notes.display().to_string().replace('\\', "/"))).unwrap();
         let before = Loaded::read(&config);
-        assert_eq!(before.vault.as_ref().map(|v| v.notes.len()), Some(1), "before the move");
+        assert_eq!(before.vault.as_deref().map(|v| v.notes.len()), Some(1), "before the move");
         config.storage = crate::storage::Storage { moved: 1, from: notes.display().to_string(), ..Default::default() };
         assert!(config.storage.is_moved() && config.records_root().is_some_and(|records| records != notes), "the lists live elsewhere");
         let after = Loaded::read(&config);
-        assert_eq!(after.vault.as_ref().map(|v| v.root.clone()), Some(notes.clone()), "the notes folder, not where the lists went");
-        assert_eq!(after.vault.as_ref().map(|v| v.notes.len()), Some(1), "its notes");
+        assert_eq!(after.vault.as_deref().map(|v| v.root.clone()), Some(notes.clone()), "the notes folder, not where the lists went");
+        assert_eq!(after.vault.as_deref().map(|v| v.notes.len()), Some(1), "its notes");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1695,7 +1697,7 @@ mod tests {
         });
         let loaded = Loaded {
             tasks: task.into_iter().collect(),
-            vault: Some(Vault::open(&dir.join("vault"))),
+            vault: Some(Vault::open(&dir.join("vault")).into()),
             contacts: vec![Contact { uid: "jane".into(), name: "Jane".into(), ..Contact::default() }],
             ..Loaded::default()
         };
@@ -1730,7 +1732,7 @@ mod tests {
         let event_file = dir.join("e.ics");
         let event_text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTART:20261203T100000Z\r\nSUMMARY:Facial\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         std::fs::write(&event_file, event_text).unwrap();
-        let with_event = Loaded { events: vec![crate::agenda::EventRef { uid: "e".into(), key: event_file.display().to_string(), ..Default::default() }], ..Loaded { tasks: loaded.tasks.clone(), vault: Some(Vault::open(&dir.join("vault"))), ..Loaded::default() } };
+        let with_event = Loaded { events: vec![crate::agenda::EventRef { uid: "e".into(), key: event_file.display().to_string(), ..Default::default() }], ..Loaded { tasks: loaded.tasks.clone(), vault: Some(Vault::open(&dir.join("vault")).into()), ..Loaded::default() } };
         for (a, b) in [("sioul:event/e", "sioul:client/c-1"), ("sioul:client/c-1", "sioul:event/e"), ("sioul:task/t", "sioul:client/c-1"), ("sioul:note/plan.md", "sioul:client/c-1/db/k/r")] {
             assert_eq!(with_event.tie(a, b, &now), None, "{a} {b}");
             assert_eq!(with_event.tie_into_event("e", "sioul:client/c-1", &now), None);
@@ -1743,7 +1745,7 @@ mod tests {
         // Undone where written.
         std::fs::write(&task_file, &tied.text).unwrap();
         std::fs::write(&noted.path, &noted.text).unwrap();
-        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault"))), ..loaded };
+        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault")).into()), ..loaded };
         let undone = loaded.untie("mid:abc@example.org", "sioul:task/t", &now);
         assert_eq!(undone.len(), 1);
         assert!(!undone[0].text.contains("mid:abc@example.org"));
@@ -1776,7 +1778,7 @@ mod tests {
         mail.insert("abc@example.org", crate::mailindex::MailRef { path: message.clone(), subject: "The plan".into(), ..Default::default() });
         let other = dir.join("mail/cur/2.U1-2.sioul");
         mail.insert("other@example.org", crate::mailindex::MailRef { path: other.clone(), subject: "Another".into(), ..Default::default() });
-        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault"))), mail, ..Loaded::default() };
+        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault")).into()), mail: mail.into(), ..Loaded::default() };
         let world = loaded.world();
         for href in ["mid:<abc@example.org>", "mid:abc@example.org", "mid:abc%40example.org", " mid:%3Cabc%40example.org%3E"] {
             let target = world.link_target("sioul:note/plan.md", href);
@@ -1803,7 +1805,7 @@ mod tests {
         std::fs::create_dir_all(&state).unwrap();
         std::fs::write(vault_dir.join("plan.md"), "# Plan\n").unwrap();
         let kept = dir.join("links.toml");
-        let loaded = Loaded { vault: Some(Vault::open(&vault_dir)), ..Loaded::default() };
+        let loaded = Loaded { vault: Some(Vault::open(&vault_dir).into()), ..Loaded::default() };
         let now = jiff::Zoned::now();
         std::thread::scope(|s| {
             for writer in 0..8 {
@@ -2063,7 +2065,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("records").join("letters")).unwrap();
         std::fs::write(dir.join("records/letters/letters.toml"), "[[letter]]\nid = \"l1\"\nfile = \"2026/l1.pdf\"\nkind = \"other\"\nstatus = \"new\"\nsender = \"Example Office\"\n").unwrap();
         let places = crate::storage::Places::apart(&dir.join("records"), Some(&dir.join("vault")), &dir.join("Papers"), &dir.join("Letters"));
-        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault"))), places: Some(places), ..Loaded::default() };
+        let loaded = Loaded { vault: Some(Vault::open(&dir.join("vault")).into()), places: Some(places), ..Loaded::default() };
         let described = loaded.world().describe(&letter_uri("l1"));
         assert_eq!(described.title, "Example Office", "{described:?}");
         let _ = std::fs::remove_dir_all(&dir);

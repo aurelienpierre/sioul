@@ -143,7 +143,7 @@ pub fn kept_accounts(config: &sioul_core::config::Config) -> Vec<(String, std::p
 /// `index` (the mail's headers), which comes back with it.
 pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
     let projects = s.config.records_root().and_then(|root| sioul_core::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
-    let loaded = Loaded { projects, mail: index, local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
+    let loaded = Loaded { projects, mail: index.into(), local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
     let consent = of(s, &loaded);
     (consent, loaded.mail)
 }
