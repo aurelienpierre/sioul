@@ -14486,6 +14486,21 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+
+# Ce qu’un agent d’IA a changé des SMS, des appels, des messages du téléphone, des notes, des signets et des sites (étape 8 du plan du 12 décembre 2026), dit avec Annuler.
+agent-text-marked = Un agent d’IA a marqué un SMS de { $who }.
+agent-text-draft-changed = Un agent d’IA a changé son brouillon de SMS à { $who }. Il n’est pas envoyé.
+agent-call-marked = Un agent d’IA a marqué un appel avec { $who }.
+agent-phone-message-marked = Un agent d’IA a marqué un message de { $app }.
+agent-note-changed = Un agent d’IA a changé la note « { $title } ».
+agent-note-renamed = Un agent d’IA a renommé la note « { $title } » : { $path }.
+agent-bookmark-made = Un agent d’IA a ajouté le signet « { $title } ».
+agent-bookmark-changed = Un agent d’IA a changé le signet « { $title } ».
+agent-capture-kept = Un agent d’IA a gardé la capture du { $day } de « { $title } ».
+agent-capture-let-go = Un agent d’IA a laissé partir la capture du { $day } de « { $title } » : elle s’en ira quand une plus récente viendra.
+agent-site-made = Un agent d’IA a ajouté le site « { $site } ».
+agent-site-changed = Un agent d’IA a changé le site « { $site } ».
+
 ## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
 lane-forged = Usurpations
 lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.

@@ -1646,6 +1646,80 @@ fn remove_front_in(text: &str, keys: &[&str], same: impl Fn(&str) -> bool) -> (S
 
 /// A YAML scalar, quoted when it would not read back as written; on one
 /// line, as a line break would start another key of the front matter.
+/// Where a note's body starts, in bytes: after its front matter and the
+/// line that closes it (`front_matter`'s line, counted in bytes, its line
+/// endings kept); 0 without one.
+pub fn body_start(text: &str) -> usize {
+    let (_, line) = front_matter(text);
+    text.split_inclusive('\n').take(line).map(str::len).sum()
+}
+
+/// A note's body: its text after the front matter, as written.
+pub fn body_of(text: &str) -> &str {
+    &text[body_start(text)..]
+}
+
+/// The text with `body` after its front matter, which stays byte for byte
+/// (an agent's change of a note's body, as the Notes page saves a note).
+pub fn with_body(text: &str, body: &str) -> String {
+    format!("{}{body}", &text[..body_start(text)])
+}
+
+/// The text with its front matter's `key` set to `values` (one value on
+/// its line, several as a list under it), or taken out when `values` is
+/// empty: the key's lines and the items below them replaced where they
+/// were, the other keys, their comments and the body as written. A front
+/// matter is made when there is none and a value is given; a front matter
+/// left without a key keeps its two lines.
+pub fn with_front(text: &str, key: &str, values: &[String]) -> String {
+    let key = key.trim().to_lowercase();
+    let rendered: Vec<String> = match values {
+        [] => Vec::new(),
+        [one] => vec![format!("{key}: {}", yaml_value(one))],
+        many => std::iter::once(format!("{key}:")).chain(many.iter().map(|v| format!("  - {}", yaml_value(v)))).collect(),
+    };
+    let (_, start) = front_matter(text);
+    if start == 0 {
+        if rendered.is_empty() {
+            return text.to_string();
+        }
+        return format!("---\n{}\n---\n\n{text}", rendered.join("\n"));
+    }
+    // The front matter's lines alone; the body after them stays byte for byte.
+    let end = body_start(text);
+    let lines: Vec<&str> = text[..end].lines().collect();
+    let close = start - 1;
+    let mut out: Vec<String> = vec![lines[0].to_string()];
+    let mut placed = false;
+    let mut i = 1;
+    while i < close {
+        let line = lines[i];
+        let named = !line.starts_with([' ', '\t']) && !line.trim_start().starts_with('#') && !line.trim_start().starts_with("- ") && line.split_once(':').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(&key));
+        if !named {
+            out.push(line.to_string());
+            i += 1;
+            continue;
+        }
+        // The key's line, and the items that belong to it.
+        i += 1;
+        while i < close && !lines[i].trim().is_empty() && (lines[i].starts_with([' ', '\t']) || lines[i].trim_start().starts_with("- ")) {
+            i += 1;
+        }
+        if !placed {
+            out.extend(rendered.iter().cloned());
+            placed = true;
+        }
+    }
+    if !placed {
+        out.extend(rendered.iter().cloned());
+    }
+    out.push(lines[close].to_string());
+    let mut joined = out.join("\n");
+    joined.push('\n');
+    joined.push_str(&text[end..]);
+    joined
+}
+
 fn yaml_value(value: &str) -> String {
     let value: String = value.chars().filter(|c| !c.is_control()).collect();
     let value = value.as_str();
@@ -1660,6 +1734,37 @@ mod find_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An agent's change of a note's front matter, key by key, and of its
+    /// body (step 8 of the plan of 12 December 2026): the key's lines and
+    /// items replaced where they were, one value on its line and several as
+    /// a list, a key taken out with its items, a front matter made when
+    /// there is none; the other keys, their comments and the body byte for
+    /// byte, its CRLF line endings kept; read back as written.
+    #[test]
+    fn a_note_s_front_matter_and_body_are_written_apart() {
+        let text = "---\ntitle: Letters\n# my comment\ntags:\n  - admin\n  - post\naliases: [Mail]\n---\r\n\r\n# Letters\r\n\r\nWords.\r\n";
+        assert_eq!(body_of(text), "\r\n# Letters\r\n\r\nWords.\r\n");
+        let tagged = with_front(text, "tags", &["home".to_string()]);
+        assert_eq!(tagged, "---\ntitle: Letters\n# my comment\ntags: home\naliases: [Mail]\n---\n\r\n# Letters\r\n\r\nWords.\r\n");
+        assert_eq!(read("a.md", &tagged).tags, ["home"]);
+        let listed = with_front(&tagged, "Aliases", &["Mail".to_string(), "Post: letters".to_string()]);
+        assert_eq!(front_matter(&listed).0["aliases"], ["Mail", "Post: letters"], "{listed}");
+        assert!(listed.contains("aliases:\n  - Mail\n  - \"Post: letters\"\n---"), "{listed}");
+        let untitled = with_front(&listed, "title", &[]);
+        assert!(!untitled.contains("title:") && untitled.contains("# my comment"), "{untitled}");
+        assert_eq!(body_of(&untitled), body_of(text), "the body as it was");
+        let added = with_front(&untitled, "created", &["2026-12-14".to_string()]);
+        assert!(added.contains("aliases:\n  - Mail\n  - \"Post: letters\"\ncreated: 2026-12-14\n---"), "{added}");
+        let bare = "# Plain\n\nNo front matter.\n";
+        assert_eq!(with_front(bare, "tags", &[]), bare, "nothing to take out");
+        let made = with_front(bare, "tags", &["home".to_string()]);
+        assert_eq!(made, "---\ntags: home\n---\n\n# Plain\n\nNo front matter.\n");
+        assert_eq!(body_of(&made), "\n# Plain\n\nNo front matter.\n");
+        let rewritten = with_body(&tagged, "# Letters\n\nOther words.\n");
+        assert_eq!(rewritten, "---\ntitle: Letters\n# my comment\ntags: home\naliases: [Mail]\n---\n# Letters\n\nOther words.\n");
+        assert_eq!(with_body(bare, "New.\n"), "New.\n", "no front matter: the body is the text");
+    }
 
     /// A tick and an untick change one byte and keep every other byte of the
     /// file (CRLF, a byte-order mark, no last line break, its permissions); a

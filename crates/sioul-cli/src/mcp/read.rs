@@ -1439,7 +1439,9 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     lines.extend(related.iter().map(|r| format!("{}: {}  <{}>", one_line(r["how"].as_str().unwrap_or_default()), one_line(r["title"].as_str().unwrap_or_default()), r["uri"].as_str().unwrap_or_default())));
     lines.extend(open.iter().map(|c| format!("○ {} (l. {})", one_line(c["text"].as_str().unwrap_or_default()), c["line"])));
     lines.extend(access::left_out(closed));
-    let data = json!({ "uri": note.uri(), "path": note.path, "title": note.title, "kind": note.kind, "tags": note.tags, "text": text, "related": related, "open_checkboxes": open, "kept_from_agents": closed });
+    // Its whole record (step 8 of the plan of 12 December 2026): update_note takes it back.
+    let fields = super::shared::note_record(vault, note);
+    let data = json!({ "uri": note.uri(), "path": note.path, "title": note.title, "kind": note.kind, "tags": note.tags, "text": text, "related": related, "open_checkboxes": open, "kept_from_agents": closed, "fields": fields });
     Ok(Answer { text: lines.join("\n"), data })
 }
 

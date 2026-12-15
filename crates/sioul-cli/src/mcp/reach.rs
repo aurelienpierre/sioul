@@ -161,6 +161,9 @@ pub const GATES: &[(&str, Gate)] = &[
     ("bookmarks", Gate::Type(&["bookmarks"])),
     ("read_bookmark", Gate::Type(&["bookmarks"])),
     ("search_bookmarks", Gate::Type(&["bookmarks"])),
+    ("add_bookmark", Gate::Type(&["bookmarks"])),
+    ("update_bookmark", Gate::Type(&["bookmarks"])),
+    ("update_capture", Gate::Type(&["bookmarks"])),
     ("spam_status", Gate::Type(&["spam"])),
     ("spam_eval", Gate::Type(&["spam"])),
     ("spam_dry_run", Gate::Type(&["spam"])),
@@ -169,6 +172,14 @@ pub const GATES: &[(&str, Gate)] = &[
     ("spam_label", Gate::Type(&["spam"])),
     ("spam_fetch", Gate::Type(&["spam"])),
     ("spam_train", Gate::Type(&["spam"])),
+    ("update_text", Gate::Type(&["texts"])),
+    ("update_text_draft", Gate::Type(&["texts"])),
+    ("update_call", Gate::Protection(Protection::Calls)),
+    ("update_phone_message", Gate::Type(&["phone"])),
+    ("update_note", Gate::Type(&["notes"])),
+    ("sites", Gate::Type(&["sites"])),
+    ("add_site", Gate::Type(&["sites"])),
+    ("update_site", Gate::Type(&["sites"])),
 ];
 
 /// What opens this tool; none for a tool without its line, never offered.
@@ -282,10 +293,10 @@ mod tests {
         for name in READING.iter().map(|(name, _)| *name).chain(READ_ONLY.iter().copied()) {
             assert!(super::super::tools::find(name).is_some_and(|t| t.writes), "{name} writes at times");
         }
-        // Every type with a tool of its own, but those whose tools are still to come.
+        // Every type has a tool of its own.
         for t in &agents::TYPES {
             let tooled = GATES.iter().any(|(_, gate)| matches!(gate, Gate::Type(types) if types.contains(&t.id)));
-            assert!(tooled || ["sites"].contains(&t.id), "{}: no tool", t.id);
+            assert!(tooled, "{}: no tool", t.id);
         }
     }
 }

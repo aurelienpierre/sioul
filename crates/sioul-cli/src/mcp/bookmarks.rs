@@ -29,7 +29,7 @@ use sioul_core::clients::door::Door;
 /// The most characters of captured text in one answer; `cursor` gives the rest.
 pub const LONGEST: usize = 60_000;
 
-pub const TOOLS: [Tool; 3] = [
+pub const TOOLS: [Tool; 6] = [
     Tool {
         name: "bookmarks",
         title: "Bookmarks",
@@ -87,7 +87,203 @@ pub const TOOLS: [Tool; 3] = [
         },
         run: search,
     },
+    // Every field written (step 8 of the plan of 12 December 2026), through the store's door, said in the window with Undo.
+    Tool {
+        name: "add_bookmark",
+        title: "Add a bookmark",
+        description: "Adds one bookmark of a web page (https or http), as the Bookmarks page adds one: `address`, `title` (else made from the address), and in `fields` folder, categories, note and links (each an address Sioul knows, or a web page). It changes the bookmarks in the sealed store; a file is added in the Bookmarks page. Only when the person asked; said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "address": { "type": "string", "description": "The page's web address, https://…" },
+                    "title": { "type": "string" },
+                    "fields": super::fields::schema_read_by("bookmark", "read_bookmark"),
+                }),
+                &["address"],
+            )
+        },
+        run: add,
+    },
+    Tool {
+        name: "update_bookmark",
+        title: "Change a bookmark",
+        description: "Changes one bookmark, by its sioul:bookmark/ address or id: `fields` title, folder, categories, note and links (each an address Sioul knows, or a web page), as `read_bookmark` gives them in its `fields`. It changes the bookmarks in the sealed store. Only when the person asked; said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "bookmark": { "type": "string", "description": "Its address (sioul:bookmark/…) or id." },
+                    "fields": super::fields::schema_read_by("bookmark", "read_bookmark"),
+                }),
+                &["bookmark", "fields"],
+            )
+        },
+        run: update,
+    },
+    Tool {
+        name: "update_capture",
+        title: "Keep a capture",
+        description: "Changes one capture of a bookmark, by the bookmark and the capture's id (as `read_bookmark` gives them): `fields` keep, true as its card's Keep this one (never removed to make room), false as Let go (it goes once a newer capture comes, never at once). Whether agents may read a capture is the person's word alone, on its card. It changes the bookmarks in the sealed store; said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "bookmark": { "type": "string", "description": "Its address (sioul:bookmark/…) or id." },
+                    "capture": { "type": "string", "description": "The capture's id (\"20261203-194012\") or \"last\"." },
+                    "fields": super::fields::schema_read_by("capture", "read_bookmark's captures"),
+                }),
+                &["bookmark", "capture", "fields"],
+            )
+        },
+        run: update_capture,
+    },
 ];
+
+/// A bookmark's whole record (`read_bookmark`'s and `bookmarks`' `fields`, update_bookmark).
+fn bookmark_record(mark: &Bookmark) -> serde_json::Map<String, Value> {
+    super::shared::record("bookmark", serde_json::to_value(mark).unwrap_or(Value::Null), vec![("uri", json!(mark.uri()))])
+}
+
+/// A capture's whole record (`read_bookmark`'s captures' `fields`, update_capture).
+fn capture_record(record: &capture::Record) -> serde_json::Map<String, Value> {
+    super::shared::record("capture", serde_json::to_value(record).unwrap_or(Value::Null), Vec::new())
+}
+
+/// A text field of a bookmark asked in `fields`.
+fn text_asked(changes: &serde_json::Map<String, Value>, key: &str) -> Result<Option<String>, String> {
+    match changes.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(String::new())),
+        Some(Value::String(text)) => Ok(Some(text.clone())),
+        Some(_) => Err(format!("“{key}” is text.")),
+    }
+}
+
+/// A list of texts of a bookmark asked in `fields`.
+fn list_asked(changes: &serde_json::Map<String, Value>, key: &str) -> Result<Option<Vec<String>>, String> {
+    match changes.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(Vec::new())),
+        Some(Value::Array(items)) => items.iter().map(|v| v.as_str().map(str::to_string).ok_or_else(|| format!("“{key}” is a list of texts."))).collect::<Result<Vec<String>, String>>().map(Some),
+        Some(_) => Err(format!("“{key}” is a list of texts.")),
+    }
+}
+
+/// A bookmark's ties as asked, each new one checked as `link` checks it
+/// (`write::known`): an address Sioul knows and the agent may see, or a web
+/// page; those it holds already stay as they are.
+fn ties_asked(s: &Session, had: &[String], asked: Vec<String>) -> Result<Vec<String>, String> {
+    if asked.iter().all(|l| had.contains(l)) {
+        return Ok(asked);
+    }
+    let loaded = sioul_core::links::Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    let world = loaded.world();
+    asked.into_iter().map(|l| if had.contains(&l) { Ok(l) } else { super::write::known(&world, &consent, &l) }).collect()
+}
+
+/// What `fields` asks of a bookmark, as its card writes it (`bookmarks::Edit`).
+fn edit_asked(s: &Session, mark: &Bookmark, changes: &serde_json::Map<String, Value>) -> Result<bookmarks::Edit, String> {
+    let title = text_asked(changes, "title")?;
+    if title.as_deref().is_some_and(|t| t.trim().is_empty()) {
+        return Err("“title” is needed: a bookmark has one.".into());
+    }
+    let links = match list_asked(changes, "links")? {
+        Some(asked) => Some(ties_asked(s, &mark.links, asked)?),
+        None => None,
+    };
+    Ok(bookmarks::Edit { title, folder: text_asked(changes, "folder")?, categories: list_asked(changes, "categories")?, note: text_asked(changes, "note")?, links })
+}
+
+/// The store's file of a change, as it was before and after: what Undo puts back through the door.
+fn store_change(door: &dyn Door, path: &str, before: Option<String>) -> sioul_core::agentwrites::FileChange {
+    let after = bookmarks::text_now(door, path).ok().flatten();
+    sioul_core::agentwrites::FileChange { path: bookmarks::undo_path(path), before, after }
+}
+
+pub fn add(s: &Session, args: &Args) -> Result<Answer, String> {
+    let address = args.needed_line("address")?;
+    let title = args.line("title")?.unwrap_or_default();
+    let given = super::fields::given(args)?.unwrap_or_default();
+    if given.contains_key("title") && !title.is_empty() {
+        return Err("“title” is given twice: as an argument and in `fields`.".into());
+    }
+    let changes = super::fields::changed("bookmark", &serde_json::Map::new(), &given)?;
+    if !bookmarks::web_address(&address) {
+        return Err("“address” is a web page's address, https://… (a file is added in the Bookmarks page).".into());
+    }
+    let door = door(s)?;
+    let links = match list_asked(&changes, "links")? {
+        Some(asked) => ties_asked(s, &[], asked)?,
+        None => Vec::new(),
+    };
+    let new = bookmarks::New {
+        title: text_asked(&changes, "title")?.unwrap_or(title),
+        address: Some(address),
+        file: None,
+        folder: text_asked(&changes, "folder")?.unwrap_or_default(),
+        categories: list_asked(&changes, "categories")?.unwrap_or_default(),
+        note: text_asked(&changes, "note")?.unwrap_or_default(),
+        links,
+    };
+    let mark = bookmarks::add(door.as_ref(), new).map_err(|e| refusal(s, &e))?;
+    let line = s.say("agent-bookmark-made", &[("title", one_line(&mask::text(&mark.title)))]);
+    super::items::say_in_window(line.clone(), vec![store_change(door.as_ref(), &bookmarks::file_of(&mark.id), None)]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo.  <{}>", mark.uri()), data: json!({ "uri": mark.uri(), "changed": true, "fields": bookmark_record(&mark) }) })
+}
+
+pub fn update(s: &Session, args: &Args) -> Result<Answer, String> {
+    let door = door(s)?;
+    let wanted = args.needed("bookmark")?;
+    let id = bookmarks::id_of(&wanted).ok_or_else(|| s.tr.text("bookmarks-agents-not-found", None))?;
+    let given = super::fields::given(args)?.ok_or_else(|| "“fields” is needed: what changes of the bookmark, as `fields` of read_bookmark gives them.".to_string())?;
+    let mark = bookmarks::get(door.as_ref(), &id).map_err(|e| refusal(s, &e))?;
+    let record = bookmark_record(&mark);
+    let changes = super::fields::changed("bookmark", &record, &given)?;
+    if changes.is_empty() {
+        return Ok(Answer { text: super::settings::told(None), data: json!({ "uri": mark.uri(), "changed": false, "fields": record }) });
+    }
+    let edit = edit_asked(s, &mark, &changes)?;
+    let path = bookmarks::file_of(&id);
+    let before = bookmarks::text_now(door.as_ref(), &path).map_err(|e| refusal(s, &e))?;
+    let changed = bookmarks::change(door.as_ref(), &id, edit).map_err(|e| refusal(s, &e))?;
+    let line = s.say("agent-bookmark-changed", &[("title", one_line(&mask::text(&changed.title)))]);
+    super::items::say_in_window(line.clone(), vec![store_change(door.as_ref(), &path, before)]);
+    Ok(Answer { text: super::settings::told(Some(line)), data: json!({ "uri": changed.uri(), "changed": true, "fields": bookmark_record(&changed) }) })
+}
+
+pub fn update_capture(s: &Session, args: &Args) -> Result<Answer, String> {
+    let door = door(s)?;
+    let wanted = args.needed("bookmark")?;
+    let which = args.needed_line("capture")?;
+    let id = bookmarks::id_of(&wanted).ok_or_else(|| s.tr.text("bookmarks-agents-not-found", None))?;
+    let given = super::fields::given(args)?.ok_or_else(|| "“fields” is needed: keep, true or false.".to_string())?;
+    let mark = bookmarks::get(door.as_ref(), &id).map_err(|e| refusal(s, &e))?;
+    let found = capture::find(door.as_ref(), &id, &which).map_err(|_| s.say("bookmarks-agents-no-capture", &[("which", one_line(&which))]))?;
+    if !found.record.open_to_agents() {
+        return Err(s.tr.text("bookmarks-agents-signed-in", None));
+    }
+    let record = capture_record(&found.record);
+    let changes = super::fields::changed("capture", &record, &given)?;
+    let keep = match changes.get("keep") {
+        None => return Ok(Answer { text: super::settings::told(None), data: json!({ "uri": mark.uri(), "capture": found.record.id, "changed": false, "fields": record }) }),
+        Some(Value::Bool(keep)) => *keep,
+        Some(_) => return Err("“keep” is true or false.".into()),
+    };
+    let path = format!("{}/capture.toml", found.folder);
+    let before = bookmarks::text_now(door.as_ref(), &path).map_err(|e| refusal(s, &e))?;
+    let (kept, written) = capture::mark_keep(door.as_ref(), &id, &found.record.id, keep).map_err(|e| refusal(s, &e))?;
+    let line = s.say(if keep { "agent-capture-kept" } else { "agent-capture-let-go" }, &[("title", one_line(&mask::text(&mark.title))), ("day", kept.folder_name())]);
+    super::items::say_in_window(line.clone(), vec![store_change(door.as_ref(), &written, before)]);
+    Ok(Answer { text: super::settings::told(Some(line)), data: json!({ "uri": mark.uri(), "capture": kept.id, "changed": true, "fields": capture_record(&kept) }) })
+}
 
 /// The store's refusal, in the person's words, with the step to take.
 pub(crate) fn refusal(s: &Session, e: &Error) -> String {
@@ -176,6 +372,7 @@ pub fn list(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("{} · {place}{folder}{categories}{captured}  <{}>", one_line(&mask::text_as(&mark.title, mask::of(s))), mark.uri()));
         let mut row = mark_data(mark, mask::of(s));
         row["last_capture"] = last.map(|c| capture_data(&c.record)).unwrap_or(Value::Null);
+        row["fields"] = Value::Object(bookmark_record(mark));
         rows.push(row);
     }
     if lines.is_empty() {
@@ -304,7 +501,16 @@ fn about(s: &Session, door: &dyn Door, mark: &Bookmark, captures: &[capture::Fou
     }
     let mut data = mark_data(mark, mask::of(s));
     data["note"] = json!(mask::text_as(&mark.note, mask::of(s)));
-    data["captures"] = Value::Array(open.iter().map(|c| capture_data(&c.record)).collect());
+    data["fields"] = Value::Object(bookmark_record(mark));
+    data["captures"] = Value::Array(
+        open.iter()
+            .map(|c| {
+                let mut capture = capture_data(&c.record);
+                capture["fields"] = Value::Object(capture_record(&c.record));
+                capture
+            })
+            .collect(),
+    );
     data["captures_kept_from_agents"] = json!(closed);
     data["file_text"] = json!(file_text);
     Answer { text: out, data }

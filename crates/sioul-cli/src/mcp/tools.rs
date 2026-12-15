@@ -64,7 +64,7 @@ pub struct Tool {
 
 /// Every tool: the general ones, the bookmarks', then the spam filter's.
 pub fn all() -> impl Iterator<Item = &'static Tool> {
-    TOOLS.iter().chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter())
+    TOOLS.iter().chain(super::bookmarks::TOOLS.iter()).chain(super::spam::TOOLS.iter()).chain(super::shared::TOOLS.iter())
 }
 
 /// The tool with this name.
@@ -1196,7 +1196,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "devices",
         title: "Devices and what a phone lets ring",
-        description: "Lists the devices in the sharing (id, name, kind, joined or not, what each is for, what a phone lets ring, a phone's faster fetch for codes after an unlock); or sets one field of one device, as its card in Settings ▸ Devices does: name, area, a cell at.<time>, code_fetch (a phone's faster fetch for codes, said for it in its line: on, off, or usual for the phone's own switch), or a phone's calls line (calls.profile, calls.switch.<key> such as commercial, calls.cell.<row>.<when>). A change changes config.toml, reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
+        description: "Lists the devices in the sharing (id, name, kind, joined or not, what each is for, what a phone lets ring, a phone's faster fetch for codes after an unlock); or sets one field of one device, as its card in Settings ▸ Devices does: name, area, a cell at.<time>, code_fetch (a phone's faster fetch for codes, said for it in its line: on, off, or usual for the phone's own switch), or a phone's calls line (calls.profile, calls.switch.<key> such as commercial, calls.cell.<row>.<when>); or, with `fields` (as list gives each device's), its name, area, cells (at) and a phone's own number at once. A change changes config.toml, reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked for it; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1206,7 +1206,8 @@ pub const TOOLS: &[Tool] = &[
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List the devices, or set one field of one." },
                     "device": { "type": "string", "description": "For set: its id from list, or its name." },
                     "field": { "type": "string", "description": "For set: name, area, at.work|admin|leisure|meals|sleep, code_fetch, calls.profile, calls.switch.<commercial|twice|called|impossible|unverified>, calls.cell.<safe|contacts|restricted|unknown|hidden>.<work|day|night|busy>, calls.group.add, calls.group.remove, calls.clear." },
-                    "value": { "type": "string", "description": "area: work, admin, leisure joined by +, or everything. A cell: the same, none, or usual. calls.profile: professional, personal, both or as-android. A switch: on or off. A calls cell: rings or voicemail (usual while busy). code_fetch: on, off or usual. Empty: back to the default." }
+                    "value": { "type": "string", "description": "area: work, admin, leisure joined by +, or everything. A cell: the same, none, or usual. calls.profile: professional, personal, both or as-android. A switch: on or off. A calls cell: rings or voicemail (usual while busy). code_fetch: on, off or usual. Empty: back to the default." },
+                    "fields": super::fields::schema_read_by("device", "devices list")
                 }),
                 &["action"],
             )
