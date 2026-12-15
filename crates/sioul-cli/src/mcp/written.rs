@@ -52,13 +52,14 @@ fn context<'a>(s: &Session, profile: &'a dyn letter::Profile) -> Context<'a> {
 }
 
 /// A written draft marked as sent by `update_letter` (state "sent"), as the
-/// window's "Mark as sent" does: written out, rendered one last time, filed
-/// under sent/. Today is the day it went; how and the tracking number are
-/// left for the person.
-pub(super) fn freeze(s: &Session, all: &mut Letters, id: &str) -> Result<sioul_core::letters::Letter, String> {
+/// window's "Mark as sent…" does: written out with the day it went (today
+/// when unsaid), how and its tracking number, rendered one last time, filed
+/// under sent/.
+pub(super) fn freeze(s: &Session, all: &mut Letters, id: &str, sent: Option<jiff::civil::Date>, how: &str, tracking: &str) -> Result<sioul_core::letters::Letter, String> {
     let me = profile(s);
     let ctx = context(s, &me);
-    written::mark_sent(all, id, &ctx, ctx.today, "", "")
+    let day = sent.unwrap_or(ctx.today);
+    written::mark_sent(all, id, &ctx, day, how, tracking)
 }
 
 /// A recipient from an address Sioul knows (a card, a person), checked as `link` checks it.

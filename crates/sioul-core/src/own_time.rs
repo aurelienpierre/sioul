@@ -3,7 +3,8 @@
 
 //! Your own time around a meeting with others (the unified agenda's decision
 //! 18, part 4): the time kept before and after it, what it costs and gives
-//! back, and your reminder for it, kept in a file of yours by the event's
+//! back, your reminder for it, and whether it counts as time for you
+//! (`for_you`), kept in a file of yours by the event's
 //! UID (`$XDG_DATA_HOME/sioul/own-time.toml`), never in the meeting's own
 //! file: its server tells every guest of any change to it (RFC 6638), so no
 //! writer of Sioul's writes into it any more (`agenda::may_change`).
@@ -40,6 +41,13 @@ pub struct Own {
     /// Your reminder before it, as `reminders::REMIND` says it: "" as usual, "NONE", "15".
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub remind: String,
+    /// It counts as time for you (`for_you`, the owner's decision of 13
+    /// December 2026): kept here for a meeting with others, never written
+    /// into the meeting. An older Sioul passes it over, and writes this
+    /// meeting's entry again without it when it changes the time kept around
+    /// it: the mark is then lost for that meeting, on every device.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_you: bool,
 }
 
 fn is_unsaid(demands: &Demands) -> bool {
@@ -169,6 +177,7 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
             o.margins = mine.margins();
             o.demands = mine.demands;
             o.remind = mine.remind.clone();
+            o.for_you = mine.for_you;
         }
     }
 }
@@ -194,6 +203,15 @@ mod tests {
         assert_eq!((seen[0].margins, seen[0].remind.as_str()), (Margins { before: 15, after: 10 }, "30"), "this file wins");
         assert_eq!(seen[1].margins, Margins { before: 5, after: 0 }, "the others as their files say");
         assert_eq!((seen[2].margins, seen[2].remind.as_str()), (Margins { before: 5, after: 0 }, "NONE"), "no meeting any more: its own lines (later 4)");
+        // Counting as time for you: kept here, read over the meeting's (13 December 2026).
+        assert!(!seen[0].for_you);
+        assert!(set(&path, "board-1", Some(Own { for_you: true, ..own.clone() })).unwrap());
+        assert!(std::fs::read_to_string(&path).unwrap().contains("for_you = true"));
+        let mut seen = vec![meeting("board-1"), meeting("other")];
+        apply(&mut seen, &load(&path));
+        assert!(seen[0].for_you && !seen[1].for_you);
+        // An older Sioul's file, without the mark: none, and nothing else lost.
+        assert_eq!(toml::from_str::<OwnTime>("[event.old]\nbefore = 10\n").unwrap().events["old"], Own { before: 10, ..Own::default() });
         assert!(set(&path, "board-1", None).unwrap());
         assert!(load(&path).events.is_empty());
         std::fs::write(&path, "not toml = [").unwrap();

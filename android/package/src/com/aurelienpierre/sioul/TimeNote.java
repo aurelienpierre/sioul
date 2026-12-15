@@ -21,8 +21,8 @@ import org.json.JSONObject;
  * from its start, the time paused left out, and Pause (Go on, while paused)
  * and Stop. Rust says what to show (crates/sioul-app/src/timenote.rs, through
  * android/main.cpp) whenever the session changes, here or on another
- * device; a button reaches Rust through TimeReceiver, Sioul's window running
- * or not; a tap opens Sioul. An ongoing notification the app posts stays
+ * device; a button reaches Rust through CardPress (TimeReceiver.act), Sioul's
+ * window running or not; a tap opens Sioul. An ongoing notification the app posts stays
  * while Sioul is away, or stopped by Android: no foreground service, which
  * would keep Sioul running all day for a notification that needs nothing
  * running.
@@ -89,11 +89,14 @@ final class TimeNote
         Notices.tidy(context, java.util.Collections.singletonList(new Notices.Child(NOTE, null, GROUP, 0)), java.util.Collections.emptySet());
     }
 
-    /** A button: its broadcast to TimeReceiver, by no other app. */
+    /**
+     * A button: CardPress started, by no other app; never a broadcast,
+     * which would wait behind those Sioul's process holds open (CardPress).
+     */
     private static Notification.Action button(Context context, String action, String label)
     {
-        PendingIntent press = PendingIntent.getBroadcast(context, action.hashCode(), new Intent(context, TimeReceiver.class).setAction(action),
-                                                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent press = PendingIntent.getService(context, action.hashCode(), new Intent(context, CardPress.class).setAction(action),
+                                                       PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Action.Builder(Icon.createWithResource(context, R.drawable.sioul_notification), label, press).build();
     }
 

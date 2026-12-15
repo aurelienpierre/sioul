@@ -385,6 +385,9 @@ struct LetterView {
     written: bool,
     /// The person's number with the sender, as read: a reply's "your reference".
     reference: String,
+    /// Whether it waits on the Porch (`Letter::waits_on_porch`): received and
+    /// not done, its own state alone; one dealt with stays on this page, filed.
+    porch: bool,
 }
 
 /// The letters filed in one year, the newest first.
@@ -442,10 +445,7 @@ pub(crate) fn task_shown(letter: &Letter, tasks: Option<&[sioul_core::tasks::Tas
 /// The letter's task among `tasks`: by its UID, or by the id a list that
 /// keeps no UID gave it (`Letter::task_in`'s rule).
 fn found_task<'a>(letter: &Letter, tasks: &'a [sioul_core::tasks::Task]) -> Option<&'a sioul_core::tasks::Task> {
-    if letter.task.is_empty() {
-        return None;
-    }
-    tasks.iter().find(|t| t.uid == letter.task || (!letter.task_elsewhere.is_empty() && t.uid == letter.task_elsewhere))
+    letter.task_of(tasks)
 }
 
 /// A task on disk made for this letter elsewhere, whose letters.toml has
@@ -604,6 +604,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             folder: letters.folder_of(letter),
             written: !letter.markdown.is_empty(),
             reference: r.reference.clone(),
+            porch: letter.waits_on_porch(),
         };
         if letter.status == "done" {
             let date = r.dated.or(letter.received).unwrap_or(today);
@@ -971,6 +972,55 @@ mod tests {
         assert!(!shown.read);
         assert_eq!(shown.states.len(), 3);
         assert!(shown.states.iter().all(|st| st["folders"].as_array().is_some_and(Vec::is_empty)));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The Porch's rows of letters read the letter's own state (14 December
+    /// 2026): a letter received and not done is a row; done, as preset G.4
+    /// writes it once the task made for it is done, it leaves the Porch and
+    /// stays on the Letters page among those filed; waiting again (the rule's
+    /// Undo), it is a row again. A draft and a letter sent are the person's
+    /// own: never a row, whatever their task.
+    #[test]
+    fn a_letter_done_leaves_the_porch_and_stays_here() {
+        use sioul_core::letters::{Letter, Letters, Reading, State};
+        sioul_core::config::stand_ins_only();
+        let base = sioul_core::config::data_dir().join(format!("letters-porch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("Notes");
+        std::fs::create_dir_all(&root).unwrap();
+        let places = Places::under(&root);
+        let reading = |sender: &str| Reading { sender: sender.into(), deadline: Some(jiff::civil::date(2030, 1, 16)), ..Reading::default() };
+        Letters::change_at(&places, |letters| {
+            letters.put(Letter { id: "request".into(), status: "new".into(), task: "sioul-1".into(), received: Some(jiff::civil::date(2029, 12, 1)), reading: reading("Health insurer"), ..Letter::default() });
+            letters.put(Letter { id: "reply".into(), status: "new".into(), task: "sioul-1".into(), state: State::Sent, received: Some(jiff::civil::date(2029, 12, 12)), reading: reading("Health insurer"), ..Letter::default() });
+            letters.put(Letter { id: "draft".into(), status: "new".into(), state: State::Draft, received: Some(jiff::civil::date(2029, 12, 13)), reading: reading("Town hall"), ..Letter::default() });
+        })
+        .unwrap();
+        let view = || {
+            let mut shown = super::View::default();
+            super::fill(&mut shown, &places, None);
+            shown
+        };
+        let porch = |shown: &super::View| -> Vec<String> {
+            let value: serde_json::Value = serde_json::from_str(&crate::backend::json(shown)).unwrap();
+            crate::notices::letter_rows(&value).into_iter().map(|(row, _)| row["letter"]["id"].as_str().unwrap().to_string()).collect()
+        };
+        let waiting = |shown: &super::View| -> Vec<String> { shown.letters.iter().map(|l| l.id.clone()).collect() };
+        let filed = |shown: &super::View| -> Vec<String> { shown.filed.iter().flat_map(|y| y.letters.iter().map(|l| l.id.clone())).collect() };
+        let set = |status: &str| Letters::change_at(&places, |letters| letters.list.iter_mut().filter(|l| l.id == "request").for_each(|l| l.status = status.into())).unwrap();
+        // Received and not done: a row; the reply sent and the draft wait on this page alone.
+        let open = view();
+        assert_eq!(porch(&open), ["request"]);
+        assert_eq!(waiting(&open), ["request", "reply", "draft"]);
+        // Done (the rule's act, or "Done, filed"): off the Porch, filed here.
+        set("done");
+        let done = view();
+        assert!(porch(&done).is_empty(), "dealt with: off the Porch");
+        assert_eq!(filed(&done), ["request"], "the letter stays on the Letters page");
+        // Waiting again (the rule's Undo): a row again.
+        set("new");
+        assert_eq!(porch(&view()), ["request"]);
         let _ = std::fs::remove_dir_all(&base);
     }
 

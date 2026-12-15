@@ -675,7 +675,8 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             }
         }
     }
-    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess);
+    // Yours alone: a task assigned to others alone asks nothing of you (docs/tasks.md, "Assigned to").
+    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.for_others;
     for task in tasks.iter().filter(open) {
         // A date asked, a few working days before.
         if settings.asked_days > 0
@@ -1069,7 +1070,13 @@ pub fn claim(dir: &Path, key: &str) -> bool {
 
 /// Whether a reminder was told already.
 pub fn told(dir: &Path, key: &str) -> bool {
-    dir.join(format!("{:016x}", fnv(key))).present()
+    told_path(dir, key).present()
+}
+
+/// The file that marks a reminder told, in `dir` (`claim` makes it): an
+/// agent's mark is taken back, or made, there (`sioul mcp`'s update_reminder).
+pub fn told_path(dir: &Path, key: &str) -> PathBuf {
+    dir.join(format!("{:016x}", fnv(key)))
 }
 
 /// Marks older than two months forgotten: their dates are past. The mark of
@@ -1242,6 +1249,21 @@ mod tests {
         assert_eq!(asked.at, at("2026-10-06T09:00").timestamp().as_second());
         assert_eq!(asked.until, at("2026-10-08T16:00").timestamp().as_second());
     }
+
+    /// A task assigned to others alone asks nothing of you: no reminder of
+    /// its date asked, nor of its wait over (14 December 2026).
+    #[test]
+    fn a_task_assigned_to_others_alone_reminds_you_of_nothing() {
+        let tr = Translator::new("en");
+        let config = config();
+        let now = at("2026-10-05T08:00");
+        let theirs = crate::tasks::Task { for_others: true, ..task("theirs", "2026-10-08") };
+        let tasks = vec![theirs, task("mine", "2026-10-08")];
+        let all = all(&config, &tr, &now, &[], &tasks, None, &[], &[], None, |_| false);
+        let asked: Vec<&str> = all.iter().filter(|r| r.kind == Kind::Asked).map(|r| r.key.as_str()).collect();
+        assert_eq!(asked, ["asked:mine:2026-10-08"], "{all:#?}");
+    }
+
     #[test]
     fn once_each_at_its_time() {
         let tr = Translator::new("en");
@@ -1700,7 +1722,7 @@ mod tests {
         use crate::quiet::{Blocks, Mode, Reason};
         let now = at("2026-10-07T23:30").timestamp().as_second();
         let mode = |time: Time, reason: Reason, until: Option<&str>| Mode { quiet: true, time, week: Week::default(), reason, until: until.map(at), back: None, label: String::new(), here: crate::areas::Here::default() };
-        let night = crate::needs::Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: now - 3600, at: now, end: now + 7 * 3600, notices: false, taken: false };
+        let night = crate::needs::Kept { key: "sleep".into(), kind: "sleep", index: 0, name: String::new(), start: now - 3600, at: now, end: now + 7 * 3600, notices: false, opening: false, taken: false };
         let blocks = Blocks { kept: vec![night], sleep: true, night: true, ..Blocks::default() };
         assert_eq!(wait_of(&mode(Time::Sleep, Reason::Sleep, Some("2026-10-08T06:30")), &blocks, now), Wait::Sleep { from: now - 3600, until: now + 7 * 3600 });
         assert_eq!(wait_of(&mode(Time::Sleep, Reason::Paused, None), &blocks, now), Wait::Paused, "the pause first: its time is sleep's too");

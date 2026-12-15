@@ -164,6 +164,7 @@ pub struct Person {
     /// The relation's period; `until` set and past, it ended.
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::budget::dates::optional", serialize_with = "date")]
     pub since: Option<Date>,
+    /// When the relation ends ("Ends…" on the person's page): past, it ended.
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::budget::dates::optional", serialize_with = "date")]
     pub until: Option<Date>,
     /// Open to AI agents; closed until opened on the person's page.

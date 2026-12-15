@@ -78,6 +78,8 @@ nav = [
       { "Les heures : travail, démarches, loisirs, repas, sommeil" = "guide/hours.md" },
       { "Ce qui vous joint, et quand" = "guide/notifications.md" },
       { "Les pauses : temps libre et pause" = "guide/pauses.md" },
+      { "La météo et l’air" = "guide/weather.md" },
+      { "Du temps pour vous : des heures gardées pour ce qui vous plaît" = "guide/time-for-you.md" },
       { "Les appels : qui peut sonner, et quand" = "guide/calls.md" },
       # texts: SMS phase (b).
       { "Les SMS : lus et envoyés depuis votre ordinateur" = "guide/texts.md" },

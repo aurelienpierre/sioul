@@ -212,6 +212,12 @@
 #   verbs and the names refused, the version before's files taken in once;
 #   the calls' list and numbers called sealed; read from the sources, Calls,
 #   HomeCard and TextSend reach no file by its path.
+# - CardPressCheck: the cards' buttons that act in Sioul's own process (the
+#   alarm's Stop and 10 min later, Let everything through, the time's
+#   buttons, Copy) start CardPress, never a broadcast, which waited behind
+#   those the process holds open (CardPress.kind, CardPress.Working); read
+#   from the sources, no press's action sent to a receiver, the manifest's
+#   service, and the calls' press said on the card before its step.
 # - MmsCheck, compiled and run apart: the multimedia messages Rust writes
 #   (mms-samples.jsonl, which sioul-core's `mms` tests keep equal to what its
 #   encoder writes now) read by Android's own parser, as Android's MMS service
@@ -237,7 +243,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 src="$root/android/package/src"
-checks=(DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck)
+checks=(DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck)
 json_url=https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
 json_sha256=3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
 

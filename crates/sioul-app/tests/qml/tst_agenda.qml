@@ -3,7 +3,7 @@
 
 // The agenda's page on a stand-in for Sioul and its window (the unified
 // agenda, part 5): What comes (today in full and its doses as the Porch lists
-// them, unnamed, nothing to press; other days what differs; the plan's line
+// them, unnamed, a press opening their card; other days what differs; the plan's line
 // opening its day), the Month (dates, then appointments; a phone's marks and
 // list), and a phone's Day head (DayHead.qml, as the page uses it). Fiction
 // only. Run by tools/qml-test.sh.
@@ -383,6 +383,10 @@ Item {
             mouseClick(come)
             compare(shell.opened.length, 1)
             compare([shell.opened[0].kind, shell.opened[0].date, shell.opened[0].srcKey].join(" "), "dose 2099-01-05 b@1")
+            // Its card's reference (DoseCard.qml): every dose due at its minute, and its time.
+            mouseClick(later)
+            compare(shell.opened.length, 2)
+            compare([shell.opened[1].kind, shell.opened[1].date, shell.opened[1].keys.join(" "), shell.opened[1].when].join(" | "), "dose | 2099-01-05 | a@2 b@2 | 20:00")
             const plans = root.all(page, c => c.objectName === "comesPlan" && c.visible)
             compare(plans.map(p => p.text).join(" | "), "The plan: Write, then Sort | The plan: Call first")
             mouseClick(plans[1])

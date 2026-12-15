@@ -426,6 +426,7 @@ pub fn beyond_words(tasks: &[Task], step: &Task, blocks: &[PathBuf]) -> Vec<&'st
     add(!step.repeat.is_empty(), "repeat");
     add(step.priority > 0, "priority");
     add(!step.kind.is_empty() || step.office_hours, "kind");
+    add(step.non_negotiable, "non-negotiable");
     add(!step.links.is_empty(), "links");
     add(!step.contacts.is_empty(), "contacts");
     add(!step.categories.is_empty(), "categories");

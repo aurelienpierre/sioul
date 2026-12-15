@@ -163,7 +163,7 @@ One tab away from Now:
   <figcaption>The list, by project.</figcaption>
 </figure>
 
-Three choices under the tabs, **Every project**, **All kinds** and **Any category**, show only the tasks of one project, one kind or one category, in every view, Now included: "the next call". When tasks are assigned to people, a fourth, **Anyone**, shows only the tasks of one person. Search has its own, which start on the first three. The plan stays whole: a call that waits for a message still waits. Sioul remembers your choices. On a phone, they fold behind one button, **Filters**, which says how many are set: "Filters (2)".
+Three choices under the tabs, **Every project**, **All kinds** and **Any category**, show only the tasks of one project, one kind or one category, in every view, Now included: "the next call". When tasks are assigned to people, a fourth, **Anyone**, shows only the tasks of one person, those given to them alone included ([Tasks given to others](#tasks-given-to-others)). Search has its own, which start on the first three. The plan stays whole: a call that waits for a message still waits. Sioul remembers your choices. On a phone, they fold behind one button, **Filters**, which says how many are set: "Filters (2)".
 
 **Your hours shape Now alone.** The day, List, Board, Gantt and Search show every task, work, admin and leisure, whatever the hour: a work task is there in the evening too, and The day shows today's steps of all of them. Now stays calm and shows what the hour is for.
 
@@ -202,7 +202,7 @@ A task opens in its card on the right, beside the list (on a small screen, it ta
 **Edit**, at the top, turns the details into its form, and **Details** turns it back. Each field is kept as you change it:
 
 - **its tags**, each with × to take it off, and one more typed, or chosen among those in use ("+ tag");
-- **Assigned to**: the people who do it, on a list you share with them. Each has × to take them off; "+ someone" adds one, by name or address, completed from your contacts. Their contact card stays tied to the task, and nobody receives an invitation;
+- **Assigned to**: the people who do it, on a list you share with them. Each has × to take them off; "+ someone" adds one, by name or address, completed from your contacts. Their contact card stays tied to the task, and nobody receives an invitation. A task assigned to others and not to you leaves your plan ([Tasks given to others](#tasks-given-to-others));
 - **its steps**, and one more in a line ("A step, in one line"), which goes after the others. Their order is yours: each step has a handle ⠿; drag a step with a mouse to another place, or use its menu (right click, or a long press on a touch screen), **Move up** and **Move down**; on the keyboard, Alt+↑ and Alt+↓. The same menu offers **Break this step down** (the step opened, to give it steps of its own), **Make it a task of its own**, and **Fold into the list**, which makes the step an item of the task's list to tick (a step with more than words and a tick, such as a length or a wait, says what it would lose first); **a step of…**: the task it is part of, found by its title ("A step of… (a task's title)"); it moves into that task's list with its own steps, after the steps there. A step shows "A step of …" instead, with × to make it a task of its own again. A task's menu in the lists offers **Make it a step of…** too, and, for a step, **Make it a task of its own**. Each change says so in the status line, with **Undo**; **what it waits for** ("Waits for…": another task, found by its title), and, for the next wait you add, **Then wait**: a gap in days, weeks or months after the other is done ("the answer comes within two weeks", "two months' silence is a refusal"; 0, none), months counted on the calendar (from 31 December, two months end on the last day of February);
 - under **More**: **Can start from**, **Date asked** with its hour ([A date asked and its hour](#a-date-asked-and-its-hour)), **Takes about**, **Before** and **After** (the time to get ready, get there and come back: kept free around it in your plan, never counted as a pause; the day never cuts such a task in parts), what it costs and what it gives back, **Project**, **Billed** ([Time](time.md)), **What it takes**, **Kind**, **Needs an open office** (and its office's own hours, when they are not the usual ones), **Comes back** (repeating), and **Notes, in Markdown**, with **Add a list to tick** under them. Its **List** and what it is **For** (work, your admin, leisure: see [Hours](hours.md)) stand at the top of the form, above its title. Another **List** moves the task there; when that list would not keep everything (Google Tasks keeps less), Sioul says what, and asks first.
 
@@ -324,6 +324,7 @@ A task tagged `joy` is offered under **If you want**, never proposed as the next
 - **The days**: each task goes into the first days with room. The room is your hours, each kind for its own tasks: working hours for work, hours for your admin for your admin; leisure has no hours, so what is only for leisure takes no room and waits for none ([Hours](hours.md)). Events are taken out of it, with their **Before** and **After**, and five minutes before and after each; not an event marked free in its calendar (shown as available), nor an invitation you declined, which still show in the agenda; each step leaves five minutes after it. A task's own **Before** and **After** take room with it. Your meals, naps and night are kept free too ([Health](health.md#meals-rest-and-sleep)). A step of up to an hour is never cut; a longer one is cut into parts of a quarter of an hour at least. A task with a **Before** or an **After** is never cut: it goes whole on a day whose room holds it, or gets a day of its own. Without any hours set, the room is Monday to Friday, 9:00 to 17:00. Each task takes its corrected length ([How long things take](time.md#how-long-things-take)), and each day keeps some time free for steps running long, and half an hour for you. Today's room starts now, and haze or fog make it smaller. Days off, and today once closed, have none.
 - **Your dates stay yours.** The days the plan gives are worked out again each time, and never written into your tasks. Only what you set is kept: a day to start, a date asked, an order, and the times you pin tasks to, as events in your calendar.
 - **Always up to date**: the plan is made again at once whenever something it depends on changes (a task, its estimate or the time noted for it, an event, a meal or the night, your hours or days off, the day's weather, **Work done for today**, what your other devices or a sync bring), as well as when Sioul starts, every twelve hours and at midnight.
+- **Adaptive or steady**, in the Tasks ⚙, **How the plan follows changes**. *Adaptive*, unless you change it, is the plan above, made again at each change. *Steady* keeps today's order as it was first planned, on every device: a new task, a date that moves or a step running long change the days after, not today's order. Only a step that must start today for its date to hold comes before it; a step done, put off with **Not now**, or waiting leaves its place. Now then says "Today's order stays as it was first planned.", with **Plan again**, which plans today anew from now. Tomorrow starts afresh.
 - **When a date will not hold**, the task says so once: "At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date." Near a date asked, Now says how much fits: "Until Wednesday 7 October: about 30 min of steps, 3 h of room."
 
 A reminder comes, once, two working days before a date asked (**Dates asked: working days before**, in Settings ▸ Reminders), and when a wait is over (**A wait over**, in the Tasks ⚙). A computer tells these two while Sioul is open or, if you ask, with its window closed, and a tablet tells them too; a phone does not, and its card on the home screen lists them instead ([Settings](settings.md#reminders)).
@@ -347,17 +348,18 @@ The plan also learns, from your own days, how much a day holds for you: in think
 
 How each rule is set, which numbers come from research and which are guesses still to check: [What a day holds](../dev/capacity.md).
 
-### Routines {#routines}
+### Step by step {#routines}
 
-A **routine** is a sequence you go through often, in the same order: getting ready to go out, starting the work day, your admin hours. You write its steps once, each with its minutes; Sioul then plays them one at a time on a timer and says the next step before it comes, so the order and the clock are not yours to keep in mind. Autistic adults who find starting and switching hard name routines among what helps, "so that I don't have to think about it quite so hard" (Buckle et al. 2021). A routine is not a task: nothing is planned, counted or late, and you can stop at any step.
+**Step by step** (once called Routines) is for when starting is the hard part, or keeping the order in mind: Sioul shows one step at a time and says the next. You press Play, and nothing starts by itself. Nothing is counted, nothing is planned or late, and you can stop at any step. Autistic adults who find starting and switching hard name such sequences among what helps, "so that I don't have to think about it quite so hard" (Buckle et al. 2021).
 
-**Routines**, at the top of the Tasks page, lists them; a new one is written one step a line, with its minutes: "10 min Open the Porch", "Make tea 5".
+- **A task with steps** has **Go through it step by step** on its card: its open steps play in their order, each with **Open** to its step, nothing to write again and no timer. Done in the player moves on; it does not tick the step.
+- **A sequence of your own** (getting ready to go out, starting the work day): **Step by step**, at the top of the Tasks page, lists them; a new one is written one step a line. Give a step minutes only if you want a timer for it: "10 min Open the Porch", "Make tea".
 
-A routine plays in a small window on top (on a phone, over the page, at its bottom right corner, stepping aside while you write a message): the step, its time draining in a neutral colour, "Then: …", and the routine as dots. **Done**, **Open** (what the step opens), **+5 min**, **Skip**, **Pause**, **Stop**. None of it is counted.
+It plays in a small window on top (on a phone, over the page, at its bottom right corner, stepping aside while you write a message): the step, "Then: …", and the sequence as dots; **Done**, **Open** (what the step opens), **Skip**, **Stop**. A step with minutes has its time draining in a neutral colour, with **+5 min** and **Pause**; when its time is up, the next one starts by itself only if the sequence says so, otherwise it waits and asks without a sound: "Its time is up: done, or a few more minutes?" A step without minutes has no timer at all: **Done** moves on.
 
-When a step's time is up, the next one starts by itself only if the routine says so. Otherwise it waits, and asks without a sound: "Its time is up: done, or a few more minutes?"
+**The admin window** is a sequence made from what is there now: the Porch, the plan's next step, and a line to come back to.
 
-**The admin window** is a routine made from what is there now: the Porch, the plan's next step, and a line to come back to.
+Step by step is not [Time for you](time-for-you.md): a sequence says how to get through something; a time for you says when nothing else may take the time.
 
 ### Sounds {#sounds}
 
@@ -388,7 +390,8 @@ The ⚙ at the top of the page:
     - **Start from**: *As now*, *Lighter* or *Much lighter*;
     - **Days learned from**: 28 unless you change it, from 14 to 90;
     - **Even days**: off unless you turn it on;
-    - **Time for you**: on unless you turn it off.
+    - **Time for you**: on unless you turn it off;
+    - **How the plan follows changes**: *Adaptive* unless you change it, or *Steady* ([The plan](#the-plan)).
 - **What is work** and **What is yours**: the categories that say what a task is for ([Hours](hours.md)).
 - **Code**, last, only where Sioul's own GitHub connector (Sioul 0.1.0 and before) was on: "GitHub now comes as an extension.", with **Enable**, which brings the same tasks into the same list, with the token Sioul already keeps (if that sign-in fails, offline for instance, the extension's **Sign in…** uses that token again). Until then those tasks stay as they are and are no longer refreshed. GitHub's issues and pull requests now come through [its extension](settings.md#extensions), into a list you choose.
 
@@ -412,6 +415,28 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - A list on Google Tasks keeps no tie, so its form offers none.
 - There is no "each time": a task tied to one time of a series stays with that time until you move it.
 
+### Tasks given to others {#tasks-given-to-others}
+
+On a list you share, a task assigned to other people and not to you is theirs: Sioul never puts it in your plan. It is never Now's step, never in The day nor in the agenda's day; its date asked is not in your agenda, and it asks for no reminder of it. A task that names you, names you and someone else, or names nobody is yours, as before. A step that names nobody belongs to whoever its bigger task is assigned to; a step that names you is yours, even in a task given to someone else, and it is planned for you.
+
+List, Board and Gantt show your tasks. One quiet line above them says what is left out: "20 tasks given to Alex are not in your plan." **Show them** shows those tasks alone; **Back to your tasks** shows yours again, and so does leaving the page. **Anyone** set to one person shows every task assigned to them, theirs alone included. Their tasks stay tasks like any other: you can open, change or finish them, and a task of yours that waits for one of them waits until it is done.
+
+Sioul knows you by the cards and e-mail addresses on your own page, **Your details**, and by your accounts' addresses. When it knows neither, every task stays yours: nothing is left out on a guess.
+
+### Not negotiable {#not-negotiable}
+
+Some things must be done before a time, however the day goes: before leaving home at 8:10, the children dressed, the bags packed, the windows closed. In a task's details, the switch **Not negotiable** keeps it on its date asked and before its hour. It does not become an appointment: nothing is written in your calendars, and its hour stays "done by".
+
+- Give the task a date asked, with an hour when it must be done by one. Without a date, nothing holds it, and the switch says so.
+- A list of things to do before leaving is a task with steps: the switch on the task holds every step, in their order.
+- The plan keeps it on that day whatever the day holds: a full day, a hazy or foggy one, more heavy steps than the day takes, a day off. Its time is taken from that day, so the rest of the day gets lighter, and other steps go to later days when they must. Now says it once: "Before 08:10, what cannot wait comes first. To make room, the plan moved some of today's other steps to later days."
+- The day lays its steps one after the other, the last ending at its hour, even before your hours begin. When something is in the way, a meal or an event, they go one after the other in the free time before it. Nothing of it is left out.
+- On Now, its steps come first, in order, in fog too and before your hours begin, with the reason "It cannot wait: before 08:10." **Not now** still sets it aside when you choose.
+- Before an appointment: a task tied to an event ([A task before an event](#a-task-before-an-event)) and marked so ends when you leave, its rides and walks counted.
+- Once its hour has passed, the switch holds nothing more: the task, if it is not done, is an ordinary task again. Nothing marks it, nothing counts it.
+- A list on Google Tasks keeps no such mark, so the switch is greyed there.
+- An AI agent you connect reads and writes it as `non_negotiable`.
+
 ### Elsewhere in Sioul {#elsewhere-in-sioul}
 
 - **An AI agent you connect** ([Using an AI agent](ai-agent.md)) can read your tasks, add some and mark them done, on this device's files; when you ask, it also changes, deletes or moves them, their steps and their list to tick, each change said in the window with **Undo**. It sees a project's tasks only once you open that project to agents. What it does with what it reads is up to the agent.
@@ -431,8 +456,10 @@ In a task's form, **Its appointment…** finds an event by a few words of its ti
 - A task before an event writes nothing into the event, because a server tells every guest of any change to a meeting (RFC 6638). No standard names one time of a repeating event in a tie (RFC 5545, RFC 9253), so the task carries it, on a line of Sioul's own, and writes its date out where every CalDAV program can read it. That no program loses that line, or what it does if it does, was not tested.
 - A time passed moves nothing by itself: a task is about that meeting, and which one comes next is yours to say. This is a design rule of Sioul's, not a finding: no study of it turned up.
 - A full view is for managing, so it hides nothing; only the calm tab, Now, follows your hours. A design rule of Sioul's too: fighting a page for the whole picture weighs more than seeing it.
+- Not negotiable is an exception you make, never one Sioul makes for you. The plan judges a day by what you can do, and some things, a child's bag before school, cannot wait for a better day. Its time is taken from that day rather than added to it, so that the day stays as light as it can. A design rule of Sioul's, not a finding.
+- A plan that moves by itself can be a load of its own, and a plan that never moves misleads: the W3C's guidance on cognitive accessibility asks for consistency and for control over when content changes (W3C 2021), so a steady plan is one choice away, and adaptive stays the default. Which one helps whom was not tested.
 
-More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72 and 73.
+More in [what the research says](../dev/research.md), findings 6 to 23, 71, 72, 73 and 99.
 
 ## Compared with other apps {#compared-with-other-apps}
 
@@ -456,7 +483,7 @@ Things 3 and OmniFocus, which run on Apple's devices only (OmniFocus also on the
 | Nothing counted against you: no red overdue, no points | ✓ | ✗¹⁴ | ✗¹⁵ | ? | ✗¹⁶ |
 | An end-of-day review | ✓ | ✗ | partly¹⁷ | ✗¹⁸ | ✗ |
 | Reminders at a place | ✗ | ✓¹⁹ | ✓²⁰ | ✗²¹ | ✓ |
-| Shared lists, tasks given to others | partly²² | ✓ | ✓ | ✓ | partly²³ |
+| Shared lists, tasks given to others | ✓²² | ✓ | ✓ | ✓ | partly²³ |
 | Standard tasks on a server you choose (CalDAV); free software | ✓ | ✗ | ✗²⁴ | ✗²⁵ | ✓ |
 | Tasks encrypted end to end when they sync | partly²⁶ | ✗²⁷ | ✗²⁷ | ? | partly²⁸ |
 | Steps inside a task | ✓²⁹ | ✓³⁰ | ✓³¹ | ✓³² | ✓³³ |
@@ -483,7 +510,7 @@ Things 3 and OmniFocus, which run on Apple's devices only (OmniFocus also on the
 19. On the Pro plan, on phones.
 20. On phones (its help says iOS and Android; its feature page says iOS only).
 21. Requested on Microsoft's own forum since 2019.
-22. A child's tasks, each taken by you or by the other parent, whom Sioul asks ([Agenda, Children's events](agenda.md#childrens-events)); no other shared list, and no assigning.
+22. A list shared on your CalDAV server, its tasks assigned to people by their contact cards, with no invitation sent; a task assigned to others alone stays out of your plan ([Tasks given to others](#tasks-given-to-others)). A child's tasks, each taken by you or by the other parent, whom Sioul asks ([Agenda, Children's events](agenda.md#childrens-events)).
 23. Shared lists through its cloud, or a Nextcloud, ownCloud or sabre/dav server; no assigning.
 24. It can show CalDAV calendars; its own tasks are not offered over CalDAV.
 25. Tasks live in Exchange Online.
@@ -696,6 +723,7 @@ Also checked, with steps at most and no waits: GNOME Evolution, GNOME Endeavour,
 - **Lengths**: each task is laid at its corrected length ([How long things take](time.md#how-long-things-take)); each day keeps as free time the 85th percentile of a seeded simulation of its steps (one effect shared by the day, one per step), at most a third of the day. The simulation is seeded by the date and the tasks, so every device lays the same day.
 - **What a day holds** is replayed from your days each time, never stored: the same record gives the same plan on every device. Its rules, and which numbers are guesses: [What a day holds](../dev/capacity.md).
 - The plan is made again at start, every twelve hours, at midnight, and at once after any change it depends on, off the window's thread.
+- **A steady plan** (`[planning] pace = "steady"`): the first plan of the day keeps the tasks it lays today, in its order (`kept` in `today.toml`, which travels with the rest of today); later plans rank them first in that order, after a task whose latest start is today, then the others as usual. **Plan again** forgets it, and the next plan keeps its own.
 
 ### Security, precisely {#security-precisely}
 

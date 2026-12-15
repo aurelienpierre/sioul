@@ -177,6 +177,19 @@ ColumnLayout {
                     }
                 }
             }
+            // Your times for you (docs/areas.md, "Time for you"): busy for others, never why; on unless switched off.
+            WrapCheckBox {
+                objectName: "availabilityForYou"
+                visible: avail.view.for_you_set === true
+                Layout.fillWidth: true
+                text: avail.sioul.text("availability-for-you")
+                checked: card.modelData.for_you !== false
+                onToggled: {
+                    const answer = JSON.parse(avail.sioul.saveAvailability(JSON.stringify({ id: card.modelData.id, for_you: checked })) || "{}")
+                    avail.problem = answer.problem || ""
+                    avail.read()
+                }
+            }
             Repeater {
                 model: card.modelData.shares || []
 

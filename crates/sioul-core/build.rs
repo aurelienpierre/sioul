@@ -311,17 +311,59 @@ fn config_catalog(structs: &std::collections::HashMap<String, ConfigType>) -> se
     })
 }
 
+/// The records Sioul files in its own lists (step 5 of the plan of 12
+/// December 2026), as `RECORDS`: a paper of the wallet, a letter (what it
+/// says, `letters::Reading`, the person puts right; the letter beside it),
+/// a contract, a supply (its lots and stock beside it). A struct the window
+/// writes whole is its own form.
+const FILED_RECORDS: &[(&str, &str, &str)] = &[
+    ("paper", "papers::Paper", "papers::Paper"),
+    ("letter", "letters::Reading", "letters::Letter"),
+    ("contract", "contracts::Contract", "contracts::Contract"),
+    ("supply", "supplies::Supply", "supplies::Supply"),
+];
+
 /// The data types agents read and write field by field (`fields`, the
 /// standing rule of 12 December 2026): each by the struct the window's form
 /// writes (`form`) and the struct Sioul reads from the item's file (`read`).
-const RECORDS: &[(&str, &str, &str)] = &[("task", "tasks::TaskEdit", "tasks::Task"), ("event", "agenda::EventEdit", "agenda::EventRef")];
+const RECORDS: &[(&str, &str, &str)] = &[
+    ("task", "tasks::TaskEdit", "tasks::Task"),
+    ("event", "agenda::EventEdit", "agenda::EventRef"),
+    ("contact", "contacts::ContactEdit", "contacts::Contact"),
+    // A person's form and file are one struct: the household's store writes it whole.
+    ("person", "persons::Person", "persons::Person"),
+];
+
+/// The records Sioul keeps in its own files and folders (step 4 of the
+/// plan of 12 December 2026), as `RECORDS`: time noted and the timer
+/// running (`time/`), routines (`[[routine]]`), reminders (computed, their
+/// mark of told kept apart), projects (the projects' file), calendars and
+/// task lists (their folder, and what the person said of each in
+/// `[agenda.calendars]`), and a tie (a task's or an event's LINK, or an edge
+/// of Sioul's own file). A struct the window writes whole is its own form.
+const KEPT_RECORDS: &[(&str, &str, &str)] = &[
+    ("time", "timelog::Session", "timelog::Session"),
+    ("timer", "timelog::Running", "timelog::Running"),
+    ("routine", "routines::Routine", "routines::Routine"),
+    ("reminder", "reminders::Reminder", "reminders::Reminder"),
+    ("project", "projects::ProjectEdit", "projects::Project"),
+    ("calendar", "agendas::Said", "vdir::Collection"),
+    ("link", "tasks::Link", "links::Edge"),
+];
+
+/// Mail (step 7 of the plan of 12 December 2026), as `RECORDS`: a message
+/// by the acts the window's menu and buttons do on it (`agentmail::MessageEdit`)
+/// and the row the mailbox shows of it (`mailbox::Row`), so that a field the
+/// window's row gains is a field agents read; a draft by itself, which the
+/// window's form writes whole (`compose::Draft`).
+const MAIL_RECORDS: &[(&str, &str, &str)] = &[("message", "agentmail::MessageEdit", "mailbox::Row"), ("draft", "compose::Draft", "compose::Draft")];
 
 /// The records' catalogue (`record-fields.json`, read by `fields`): for each
 /// type of `RECORDS`, both structs' fields, each with its name as serde
 /// writes it, its type and its documentation.
 fn record_catalog(every: &std::collections::HashMap<String, ConfigType>) -> serde_json::Value {
     let mut types = serde_json::Map::new();
-    for (kind, form, read) in RECORDS {
+    for (kind, form, read) in RECORDS.iter().chain(KEPT_RECORDS).chain(FILED_RECORDS).chain(MAIL_RECORDS) {
         let part = |key: &str| {
             let found = every.get(key).unwrap_or_else(|| panic!("sioul-core declares the struct {key}"));
             let fields: Vec<serde_json::Value> = found.fields.iter().map(|(name, ty, description)| serde_json::json!({"name": name, "type": ty, "description": description})).collect();

@@ -782,6 +782,26 @@ pub fn page_with(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTree
     }
 }
 
+/// One message's row as the mailbox lists it (`page_with`), by its address
+/// `uri`: every other message left out at once, the days read back to
+/// `sent` (Unix seconds), spam's rows asked apart (the mailbox's Every
+/// leaves them out). None where the mailbox lists it nowhere: in the trash,
+/// a draft, a folder not kept, older mail still being read into its
+/// folder's index. What an agent reads of a message (`sioul mcp`,
+/// read_message's `fields`) holds the window's row whole (step 7 of the
+/// field plan, 14 December 2026).
+#[allow(clippy::too_many_arguments)]
+pub fn row_of(addresses: &[Address], world: &World, tr: &Translator, now: i64, zone: &jiff::tz::TimeZone, uri: &str, sent: i64) -> Option<Row> {
+    let span = WINDOW_DAYS * 86_400;
+    let back = now.saturating_sub(sent).max(0) + 86_400;
+    let windows = u32::try_from((back + span - 1) / span).unwrap_or(u32::MAX).max(1);
+    let shown_resting: Vec<String> = addresses.iter().map(|a| a.account.id.clone()).collect();
+    [Chip::Every, Chip::Spam].into_iter().find_map(|chip| {
+        let ask = Ask { chip, windows, shown_resting: shown_resting.clone(), rows: usize::MAX, ..Ask::default() };
+        page_with(addresses, world, &ask, &BTreeSet::new(), tr, now, zone, STEP_FILL, &|other| other != uri).rows.into_iter().find(|r| r.uri == uri)
+    })
+}
+
 /// `page_with` over `ask.windows` two-week windows back (one at least).
 #[allow(clippy::too_many_arguments)]
 fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTreeSet<PathBuf>, tr: &Translator, now: i64, zone: &jiff::tz::TimeZone, fill: usize, keep_out: &dyn Fn(&str) -> bool) -> Page {

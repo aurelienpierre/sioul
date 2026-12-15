@@ -15,7 +15,9 @@ import android.os.PersistableBundle;
 import android.util.Log;
 
 /**
- * The presses on Sioul's notices that open nothing (Notices): Copy, a code
+ * The presses on Sioul's notices that open nothing (Notices): Copy (since
+ * 0.5.5 started on CardPress, which calls {@link #copy}; heard here from a
+ * notice an older Sioul posted), a code
  * put on the clipboard, marked sensitive (Android shows no preview of it),
  * its notice then taken away, its work done; and a notice swiped away, its
  * group's summary following it (Android 16). Sent by the notices alone, by
@@ -35,27 +37,40 @@ public final class NoticeReceiver extends BroadcastReceiver
         Uri data = intent == null ? null : intent.getData();
         String tag = data != null && SCHEME.equals(data.getScheme()) ? data.getSchemeSpecificPart() : "";
         if (COPY.equals(action)) {
-            String text = intent.getStringExtra(TEXT);
-            if (text != null && !text.isEmpty()) {
-                ClipData clip = ClipData.newPlainText("Sioul", text);
-                PersistableBundle extras = new PersistableBundle();
-                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-                clip.getDescription().setExtras(extras);
-                context.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-                Log.i(DoseAlarms.TAG, "Notices: a code copied.");
-            }
-            Notices.dismiss(context, tag);
+            // A notice an older Sioul posted, whose Copy was a broadcast; since 0.5.5, CardPress.
+            copy(context, intent);
             return;
         }
         if (DELETED.equals(action))
             Notices.tidy(context, java.util.Collections.emptyList(), java.util.Collections.singleton(Notices.key(Notices.NOTE, tag)));
     }
 
-    /** Copy on the notice `tag`: `text` on the clipboard, then the notice taken away. */
+    /** Copy pressed: its text on the clipboard, marked sensitive, then its notice taken away (CardPress). */
+    static void copy(Context context, Intent intent)
+    {
+        Uri data = intent.getData();
+        String tag = data != null && SCHEME.equals(data.getScheme()) ? data.getSchemeSpecificPart() : "";
+        String text = intent.getStringExtra(TEXT);
+        if (text != null && !text.isEmpty()) {
+            ClipData clip = ClipData.newPlainText("Sioul", text);
+            PersistableBundle extras = new PersistableBundle();
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+            context.getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+            Log.i(DoseAlarms.TAG, "Notices: a code copied.");
+        }
+        Notices.dismiss(context, tag);
+    }
+
+    /**
+     * Copy on the notice `tag`: `text` on the clipboard, then the notice
+     * taken away. Started on CardPress, never a broadcast, which would wait
+     * behind the ones Sioul's process holds open (CardPress).
+     */
     static PendingIntent copying(Context context, String tag, String text)
     {
-        Intent press = new Intent(context, NoticeReceiver.class).setAction(COPY).setData(Uri.fromParts(SCHEME, tag, null)).putExtra(TEXT, text);
-        return PendingIntent.getBroadcast(context, Notices.requestCode(tag, "copy"), press, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent press = new Intent(context, CardPress.class).setAction(COPY).setData(Uri.fromParts(SCHEME, tag, null)).putExtra(TEXT, text);
+        return PendingIntent.getService(context, Notices.requestCode(tag, "copy"), press, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     /** The notice `tag` swiped away, or cleared: its group's summary looked at again. */
