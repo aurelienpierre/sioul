@@ -94,6 +94,11 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `assigned_to` | read and written | |
 | `projects` | read and written | Each open to agents. |
 | `repeat` | read and written | |
+| `every` | read and written | Every so many of `repeat`'s unit (INTERVAL); 1 for every one. |
+| `rhythm` | read and written | "fixed" (each turn from the day the series was made for) or "since-done" (a delay from the day the last turn ended). |
+| `tight` | read and written | "", "waits" or "skips": what a tight day does to its turn; "skips" makes « Not today » skip the turn. |
+| `meaning` | read and written | "", "care" (self-care) or "chore", for a task done once; a turn's own is `meaning_on`. |
+| `estimate_long` | read and written | The long version's length, minutes; 0 for none. |
 | `wait_gaps` | read and written | In the task waited for (FINISHTOSTART with its GAP). |
 | `wait_months` | read and written | In the task waited for, in calendar months. |
 | `sort_order` | read only | A step's place: move_step changes it. |
@@ -128,6 +133,11 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `resupply` | read only | Written when Sioul makes the resupply task. |
 | `origin` | read only | Written once by the route that made it. |
 | `brought` | read only | The extension's service's own. |
+| `series_day` | read only | Written when a turn ends: the day a series on fixed dates was made for; editing the dates or the repeat starts a new series. |
+| `turn` | read only | Its last turn (how it ended, the day it was for, when), written when a turn ends: complete_task, put_off until tomorrow on a turn that skips. |
+| `meaning_on` | read only | Self-care or chore said for one turn; written by the card's pill (the build of its pills is next). |
+| `long_on` | read only | The version chosen for one turn; written by the card's length pill (next). |
+| `optional_on` | read only | The day it is free for (offered, never laid), written by the rules when what waited for its turn skips its own. |
 
 #### An event's fields
 

@@ -725,10 +725,10 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             }
             crate::turns::end_after_turn(task, first, gap, &zone).filter(|_| !crate::turns::waits_for_turn(task, first, now.date()))
         };
-        if settings.waits && waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(first, *gap).is_some()) {
+        if settings.waits && waits.iter().any(|(_, gap)| gap.minutes > 0) && waits.iter().all(|(first, gap)| ended(*first, *gap).is_some()) {
             // The gap is the task file's: one too long to be a time waits for nothing; one in
             // calendar months ends that many months on, at the same hour (`Gap::end_after`).
-            let ends: Option<Vec<(i64, &Task)>> = waits.iter().map(|(first, gap)| Some((ended(first, *gap)?, *first))).collect();
+            let ends: Option<Vec<(i64, &Task)>> = waits.iter().map(|(first, gap)| Some((ended(*first, *gap)?, *first))).collect();
             if let Some((end, last)) = ends.and_then(|ends| ends.into_iter().max_by_key(|(end, _)| *end))
                 && task.created <= end
                 && waits.iter().all(|(first, _)| first.created <= end)
