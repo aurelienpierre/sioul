@@ -24,14 +24,17 @@ pub(crate) fn start() {
     if STARTED.swap(true, Ordering::Relaxed) {
         return;
     }
-    crate::spawn_named("stage-watch", || {
-        loop {
-            std::thread::sleep(EVERY);
-            for line in said(Instant::now()) {
-                eprintln!("{line}");
-            }
+    crate::spawn_named("stage-watch", watch);
+}
+
+/// The watch's own thread: a look every `EVERY`, for the process's life.
+fn watch() {
+    loop {
+        std::thread::sleep(EVERY);
+        for line in said(Instant::now()) {
+            eprintln!("{line}");
         }
-    });
+    }
 }
 
 /// What the watch writes at `now`.
