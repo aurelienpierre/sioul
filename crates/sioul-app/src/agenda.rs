@@ -1299,6 +1299,11 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             let areas = plan.as_ref().map_or_else(|| sioul_core::areas::TaskAreas::of_config(&load_config(), &[]), |p| p.settings().areas.clone());
             items.retain(|item| !step_left_out(item, &tasks, &areas, steps_ticked));
         }
+        // Tasks done or given up are not drawn (the person's word of 15 December 2026: a
+        // dozen ticks of one afternoon, drawn over one another, could not be read): neither
+        // their done mark nor a time block left to a task closed. Tasks ▸ Now's "Done this
+        // week" and Search's "Done" keep them; appointments over stay as they are.
+        items.retain(|item| !closed_task_drawn(item, &tasks));
     }
     named(&mut items);
     // The agenda filter (several agendas): in What comes, the calm tab, what the
@@ -1718,6 +1723,17 @@ fn step_left_out(item: &timeline::Item, tasks: &[sioul_core::tasks::Task], areas
     matches!(item.kind, timeline::Kind::Step | timeline::Kind::Done | timeline::Kind::Block) && !item.owner.is_empty() && tasks.iter().find(|t| t.uid == item.owner).is_some_and(|t| !areas.of(t).meets(ticked))
 }
 
+/// Whether `item` draws a task done or given up in the Day and the Week: its
+/// done mark, or a time block whose task is closed (`Status::is_open`). Steps
+/// are laid for open tasks alone; events are never its.
+fn closed_task_drawn(item: &timeline::Item, tasks: &[sioul_core::tasks::Task]) -> bool {
+    match item.kind {
+        timeline::Kind::Done => true,
+        timeline::Kind::Block => !item.owner.is_empty() && tasks.iter().find(|t| t.uid == item.owner).is_some_and(|t| !t.status.is_open()),
+        _ => false,
+    }
+}
+
 /// Whether the agenda filter leaves out `item` by its task's list (`off`,
 /// the places the filter leaves out): a task's step, its time block and its
 /// done mark go with the list unticked, wherever the block itself lies.
@@ -1957,6 +1973,47 @@ pub(crate) mod tests {
         let replan = &replan[..replan.find("\n}\n").unwrap()];
         assert!(replan.contains("if !published {\n            crate::agenda::show_agenda(&qt, shared);"), "not published: the agenda asked");
         assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, &shared);"), "published: the agenda asked");
+    }
+
+    /// The Day and the Week draw no task done or given up (the person's word of
+    /// 15 December 2026): a done mark never, a time block only while its task
+    /// is open (or not known); an appointment over, and a step, stay.
+    #[test]
+    fn tasks_done_or_given_up_are_not_drawn() {
+        let item = |kind: timeline::Kind, owner: &str| timeline::Item {
+            id: format!("{kind:?}:{owner}"),
+            kind,
+            time: timeline::Time::span(1_000, 2_800),
+            certainty: timeline::Certainty::Fixed,
+            source: timeline::Source::Calendar { key: "/c/b.ics".into(), uid: owner.into(), start: 1_000, recurring: false, calendar: "c".into(), collection: "c".into(), clock: String::new() },
+            can: timeline::Can::nothing(),
+            privacy: timeline::Privacy::Admin,
+            title: owner.into(),
+            line: String::new(),
+            said: String::new(),
+            tone: timeline::Tone::Plain,
+            colour: None,
+            address: String::new(),
+            owner: owner.into(),
+            holds_time: true,
+        };
+        let task = |uid: &str, status: sioul_core::tasks::Status| sioul_core::tasks::Task { uid: uid.into(), status, ..Default::default() };
+        let tasks = [
+            task("open", sioul_core::tasks::Status::NeedsAction),
+            task("going", sioul_core::tasks::Status::InProcess),
+            task("done", sioul_core::tasks::Status::Completed),
+            task("dropped", sioul_core::tasks::Status::Cancelled),
+        ];
+        assert!(closed_task_drawn(&item(timeline::Kind::Done, "done"), &tasks), "a done mark");
+        assert!(closed_task_drawn(&item(timeline::Kind::Done, "elsewhere"), &tasks), "a done mark, its task not known here");
+        assert!(closed_task_drawn(&item(timeline::Kind::Block, "done"), &tasks), "the block of a task done");
+        assert!(closed_task_drawn(&item(timeline::Kind::Block, "dropped"), &tasks), "the block of a task given up");
+        assert!(!closed_task_drawn(&item(timeline::Kind::Block, "open"), &tasks), "the block of a task to do");
+        assert!(!closed_task_drawn(&item(timeline::Kind::Block, "going"), &tasks), "the block of a task under way");
+        assert!(!closed_task_drawn(&item(timeline::Kind::Block, "unknown"), &tasks), "a block whose task is not known");
+        assert!(!closed_task_drawn(&item(timeline::Kind::Block, ""), &tasks), "a block of no task");
+        assert!(!closed_task_drawn(&item(timeline::Kind::Event, "done"), &tasks), "an appointment over stays");
+        assert!(!closed_task_drawn(&item(timeline::Kind::Step, "open"), &tasks), "a step stays");
     }
 
     /// 0c (13 December 2026): the agenda filter's kept word on agendas that

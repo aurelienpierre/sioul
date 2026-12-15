@@ -4548,6 +4548,10 @@ pub(crate) struct Shared {
     /// The reading was made from the copy the last run kept: the re-plan
     /// that showed it asks a look at every file next (`work::read_loaded`).
     pub(crate) kept_look_due: AtomicBool,
+    /// An update asked a look at the notes (`work::read_loaded`), made after
+    /// the re-plan on a thread of its own; and whether one runs now.
+    pub(crate) notes_check_due: AtomicBool,
+    pub(crate) notes_checking: AtomicBool,
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,

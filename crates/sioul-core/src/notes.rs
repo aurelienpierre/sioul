@@ -816,6 +816,21 @@ fn relative_in(root: &Path, path: &Path) -> String {
 }
 
 impl Listed {
+    /// The file at `relative` under `root` as a walk would list it (`Vault::walk`'s
+    /// rules: a file, of a kind the notes hold, in no hidden or tools' folder);
+    /// none otherwise. One look at one file: a note named by its writer.
+    pub fn at(root: &Path, relative: &str) -> Option<Listed> {
+        let parts: Vec<&str> = relative.split('/').collect();
+        if parts.iter().any(|part| part.is_empty() || part.starts_with('.') || SKIPPED.contains(part)) {
+            return None;
+        }
+        let name = parts.last()?.to_string();
+        let kind = kind_of_file(&name)?;
+        let path = parts.iter().fold(root.to_path_buf(), |path, part| path.join(part));
+        let metadata = crate::files::symlink_metadata(&path).ok().filter(|m| m.file_type().present_file())?;
+        Some(Listed { path, relative: relative.to_string(), name, kind, metadata: Some(metadata) })
+    }
+
     /// Its note as its text says (`read`), not dated yet; a picture, a PDF
     /// or a sound by its name. None when a text's file does not read.
     pub fn parsed(&self) -> Option<Note> {
