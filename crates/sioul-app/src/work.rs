@@ -2606,7 +2606,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
             if !opened {
                 return tr().text("undo-too-late", None);
             }
-            crate::blocks::put_back(qt, shared, &blocks_before);
+            crate::blocks::restore_kept(qt, shared, &blocks_before);
             String::new()
         });
     }
@@ -5008,7 +5008,7 @@ mod tests {
         // A bigger task given up gives up its open steps, under one Undo that puts the time blocks back (review 4 and 5).
         let at = source.find("pub(crate) fn set_status_said(").unwrap();
         let body = source[at..].split("\n}\n").next().unwrap();
-        assert!(body.contains("with_open_steps(") && body.contains("blocks::kept_for_undo(") && body.contains("blocks::put_back(") && body.contains("\"task-given-up-steps\""), "{body}");
+        assert!(body.contains("with_open_steps(") && body.contains("blocks::kept_for_undo(") && body.contains("blocks::restore_kept(") && body.contains("\"task-given-up-steps\""), "{body}");
         for word in ["task-given-up", "task-given-up-repeat", "task-given-up-steps", "task-not-today-firm", "task-set-later", "task-set-aside"] {
             assert_ne!(tr().text(word, None), word, "{word} has its words");
         }

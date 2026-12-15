@@ -399,7 +399,7 @@ pub(crate) fn kept_for_undo(uid: &str) -> Vec<(PathBuf, String)> {
 
 /// Blocks put back as `kept_for_undo` read them: each file that no longer
 /// says so written again, its account told; the agenda and the day redrawn.
-pub(crate) fn put_back(qt: &QtThread, shared: &Arc<Shared>, files: &[(PathBuf, String)]) {
+pub(crate) fn restore_kept(qt: &QtThread, shared: &Arc<Shared>, files: &[(PathBuf, String)]) {
     let mut changed = false;
     for (path, text) in files {
         if crate::files::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
