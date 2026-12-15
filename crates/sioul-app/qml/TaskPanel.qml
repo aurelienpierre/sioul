@@ -1568,10 +1568,13 @@ Panel {
                     onDoneAsked: panel.editing = false
                 }
 
-                // What it says of itself in words: what it waits for and frees, where you stopped,
-                // when it was done, its steps' total, its time budget, and a date it cannot keep.
+                // What it says of itself in words: a date it has from its appointment (its own date
+                // asked is its pill's), what it waits for and frees, where you stopped, when it was
+                // done, its steps' total, its time budget, and a date it cannot keep.
                 Repeater {
-                    model: panel.card ? [panel.detail.budget || "", panel.card.waits, panel.card.unblocks, panel.card.stopped, panel.card.done_on, panel.detail.steps_total].filter(t => t !== "" && t !== undefined && t !== null) : []
+                    readonly property string tiedDate: panel.card && panel.edit && (panel.edit.due || "") === "" && !(panel.detail.appointment && panel.detail.appointment.turn && panel.detail.appointment.turn.line === panel.card.due) ? panel.card.due || "" : ""
+
+                    model: panel.card ? [tiedDate, panel.detail.budget || "", panel.card.waits, panel.card.unblocks, panel.card.stopped, panel.card.done_on, panel.detail.steps_total].filter(t => t !== "" && t !== undefined && t !== null) : []
 
                     // Each selected and copied (CopyText.qml).
                     delegate: CopyText {
@@ -1585,6 +1588,29 @@ Panel {
                         wrapMode: TextEdit.Wrap
                         color: panel.theme.muted
                     }
+                }
+                // How long things like it take you, against the first guess: on request only.
+                BareButton {
+                    id: ratioAsk
+
+                    property bool shown: false
+
+                    objectName: "taskRatioAsk"
+                    visible: !panel.form && panel.detail !== null && (panel.detail.ratio_line || "") !== ""
+                    flat: true
+                    text: (ratioAsk.shown ? "▾  " : "▸  ") + panel.sioul.text("task-ratio-ask")
+                    onClicked: ratioAsk.shown = !ratioAsk.shown
+                }
+                CopyText {
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    activeFocusOnTab: false
+                    copyButton: false
+                    visible: ratioAsk.visible && ratioAsk.shown
+                    Layout.fillWidth: true
+                    text: panel.detail ? (panel.detail.ratio_line || "") : ""
+                    wrapMode: TextEdit.Wrap
+                    color: panel.theme.muted
                 }
                 CopyText {
                     sioul: panel.sioul
