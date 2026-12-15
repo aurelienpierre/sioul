@@ -619,16 +619,18 @@ pub(super) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 35] = [
+    const TOOLS: [&str; 40] = [
         "add_task", "update_task", "delete_task", "complete_task", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
+        // Contracts and supplies, every field (step 5 of the plan of 12 December 2026).
+        "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
     let mut unlocked = Vec::new();
-    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_kept.rs")] {
+    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_kept.rs"), src.join("tests/fields_filed.rs")] {
         let text = std::fs::read_to_string(&file).unwrap();
         for test in text.split("#[test]\n").skip(1) {
             let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
@@ -839,7 +841,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "time", "invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "books", "reminders", "routines", "now", "weather", "docs", "check_address",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -890,7 +892,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings", "devices", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "add_movement", "update_movement", "delete_movement", "same_movement", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact"];
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
@@ -2507,6 +2509,17 @@ fn health_never_reaches_an_agent() {
         ("add_calendar", json!({ "name": " ", "account": "local" }), Refused),
         ("add_project", json!({ "fields": { "title": "" } }), Refused),
         ("update_project", json!({ "project": "none-such", "fields": { "title": "Nothing" } }), Refused),
+        // Papers, letters, contracts and supplies, every field (step 5 of the plan of 12 December 2026).
+        ("get_paper", json!({ "paper": "sioul:paper/none-such" }), Refused),
+        ("get_letter", json!({ "letter": "sioul:letter/none-such" }), Refused),
+        ("get_contract", json!({ "contract": "sioul:contract/none-such" }), Refused),
+        ("supplies", json!({ "archived": true }), Answers),
+        ("get_supply", json!({ "supply": "none-such" }), Refused),
+        ("add_contract", json!({ "fields": { "title": "" } }), Refused),
+        ("update_contract", json!({ "contract": "none-such", "fields": { "title": "Nothing" } }), Refused),
+        ("add_supply", json!({ "fields": { "name": "" } }), Refused),
+        ("update_supply", json!({ "supply": "none-such", "fields": { "name": "Nothing" } }), Refused),
+        ("supply_stock", json!({ "supply": "none-such", "kind": "count", "quantity": 1 }), Refused),
         ("unlink", json!({ "from": "sioul:task/none-such", "to": "sioul:project/none-such" }), Refused),
         // Bookmarks live in the sealed store, which this home does not keep: refused, saying so (read whole in tests/bookmarks.rs).
         ("bookmarks", json!({}), Refused),
@@ -5873,3 +5886,5 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
 mod fields;
 mod fields_kept;
+// Every field of a paper, a letter, a contract and a supply (step 5 of the plan).
+mod fields_filed;

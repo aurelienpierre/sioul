@@ -79,10 +79,6 @@ pub const TYPES: &[&str] = &[
 /// it (`mcp/field-audit/plan.md`, 12 December 2026): the guard test lets
 /// them pass until then. Each step takes its types out of this list.
 pub const KNOWN_GAPS: &[(&str, &str)] = &[
-    ("paper", "step 5: papers, letters, contracts, supplies"),
-    ("letter", "step 5: papers, letters, contracts, supplies"),
-    ("contract", "step 5: papers, letters, contracts, supplies"),
-    ("supply", "step 5: papers, letters, contracts, supplies"),
     ("money-account", "step 6: money and settings"),
     ("budget", "step 6: money and settings"),
     ("movement", "step 6: money and settings"),
@@ -151,7 +147,7 @@ const TASK_FACTS: &[Fact] = &[
     ("holder", ReadWrite, "Option<Holder>", "Who takes a child's task: name, address, answer (needs-action, accepted, declined), since, back.", "", "As the child's page answers who takes it: its holder line (X-SIOUL-TAKEN-BY), in a child's list only, for the person or the child's other parent, stamped now; null takes it off. The other parent is never asked by mail from here."),
     ("elsewhere", ReadOnly, "bool", "Someone else takes it, or nobody yet, in a child's list.", "Computed from the child's holders.", ""),
     ("for_others", ReadOnly, "bool", "Assigned to others alone: it names people and none is the person, or it is a step naming nobody of such a task; never in the plan.", "Computed from assigned_to and the person's own cards and addresses; change assigned_to to change it.", ""),
-    ("supplies_used", ReadOnly, "Vec<Use>", "What it used, once done.", "Noted by Sioul when it is done; put right through MCP with the supplies (step 5 of the plan).", ""),
+    ("supplies_used", ReadWrite, "Vec<Use>", "What it used, once done.", "", "As the window's “What it used” puts it right, for a task done: its lines of what it used written anew (a supply it planned and not given, at 0), the stock following (supplies::with_used, settle)."),
     ("used_said", ReadOnly, "bool", "It says what it used.", "Noted with supplies_used.", ""),
     ("resupply", ReadOnly, "String", "The supply a resupply task refills.", "Written by Sioul when it makes the resupply task.", ""),
     ("origin", ReadOnly, "String", "The message a project's route made it from (mid:…).", "Written once by the route that made it.", ""),
@@ -246,6 +242,7 @@ const PERSON_FORM: &[FormRule] = &[
 ];
 
 const PERSON_FACTS: &[Fact] = &[("id", ReadOnly, "String", "Its id; its address is sioul:person/<id>, sioul:person/me for the person.", "Made once with the person.", "")];
+
 const TIME_FORM: &[FormRule] = &[
     ("id", ReadOnly, "Given once when the time is noted: every device knows the stretch by it.", ""),
     ("invoice", ReadOnly, "Written when an invoice bills it (draft_invoice, the window's invoices): billed time stays as billed.", ""),
@@ -354,6 +351,95 @@ const LINK_FACTS: &[Fact] = &[
 /// The tie's read fields (`links::Edge`): the same names in the record.
 const LINK_READ_AS: &[(&str, &str)] = &[];
 
+const PAPER_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Made once from its title when it enters the wallet: its tasks, ties and reminders name it by it.", ""),
+    ("file", ReadWrite, "", "A whole path on this computer, checked as add_paper checks it (Downloads, the Desktop, Documents, the notes folder, the letters' inbox): copied into the papers' folder under a free name, as the window keeps a file chosen; the file it had stays where it is."),
+    ("until", ReadWrite, "", "A new end clears its renewal, as the window does: a new renewal to plan."),
+    ("holder", ReadWrite, "", "Names, as the window writes them; a holder naming someone the person keeps from agents is refused."),
+    ("renewal", ReadWrite, "", "The task planned to renew it, by its address (sioul:task/<uid>), a task the agent may see; \"\" for none."),
+    ("added", ReadOnly, "Stamped when it entered the wallet: one added after its renewal began is not reminded.", ""),
+    ("measure", Internal, "The wallet's mark of a kind an older Sioul does not know, beside kind = other: read back into kind.", ""),
+    ("unchecked", ReadOnly, "The antivirus's mark: taken off once an antivirus reads its file, or with a new file.", ""),
+];
+
+const TIES: &str = "link and unlink tie and untie it.";
+
+const PAPER_FACTS: &[Fact] = &[
+    ("standing", ReadOnly, "String", "Where it stands today: valid, renew (renewing starts now), ended, fresh (recent enough to send), old, undated.", "Computed from its dates and its kind.", ""),
+    ("renew_from", ReadOnly, "String", "The day renewing it starts; \"\" without an end, or for a kind that is not renewed.", "Computed from until and its kind.", ""),
+    ("for", ReadOnly, "Vec<String>", "Whom it is for, by address: sioul:person/me, sioul:person/<id>.", "Worked out from holder and its ties to persons: holder and link write them.", ""),
+    ("projects", ReadOnly, "Vec<String>", "The projects it is tied to, by id.", TIES, ""),
+];
+
+const LETTER_FORM: &[FormRule] = &[
+    ("amount", ReadWrite, "", "A number, in the books' currency (12.5); null for none."),
+    ("appointment", ReadWrite, "", "A day, or a day and a time (2026-10-05T09:30); null for none."),
+    ("addressee", ReadWrite, "", "As its address block names them; a letter addressed to someone the person keeps from agents is refused."),
+];
+
+const LETTER_FACTS: &[Fact] = &[
+    ("id", ReadOnly, "String", "Its id; its address is sioul:letter/<id>.", "Made once from its scan when it is filed.", ""),
+    ("file", ReadOnly, "String", "Its scan or PDF, named from the letters' folder.", "Filed by Sioul under its state, folder and year: state and folder move it.", ""),
+    ("source", Internal, "String", "Its scan as it was when read: its name, size and time.", "Sioul's own mark, so that a scan is read once.", ""),
+    ("received", ReadWrite, "Option<Date>", "The day it came.", "", ""),
+    ("reading", Internal, "Reading", "What it says, as a whole.", "Each of its parts is a field of the record: sender, kind, amount, dated, deadline, why, appointment, registered, reference, addressee.", ""),
+    ("project", ReadWrite, "String", "Its project, by id; \"\" for none.", "", "A project open to agents, written as `case`, the key every Sioul reads."),
+    ("status", ReadWrite, "String", "new until the person is done with it, done then.", "", ""),
+    ("task", ReadWrite, "String", "The task made for its date, by its address (sioul:task/<uid>); \"\" for none.", "", "A task the agent may see, tied to the letter as link ties it."),
+    ("task_elsewhere", Internal, "String", "The id a list that keeps no UID gave its task.", "Noted by Sioul at its sync, so that the task is found everywhere by it.", ""),
+    ("problem", ReadOnly, "String", "Why its scan could not be read, if it could not.", "Sioul's reading of its scan: cleared once a sender is given.", ""),
+    ("linked", ReadOnly, "bool", "A scan linked where it is, elsewhere on this computer: never moved.", "Set when the person links scans on the Letters page.", ""),
+    ("tags", ReadWrite, "Vec<String>", "Its tags, the person's own words, each once.", "", ""),
+    ("state", ReadWrite, "String", "received, sent or draft.", "", "Its scan moved under the state's folder. A written draft made sent is frozen as the window's Mark as sent… freezes it, with sent_on, sent_how and tracking; a written letter sent made a draft again goes back as the window's Back to draft."),
+    ("extra", ReadOnly, "Vec<(String, String)>", "The keys of its entry a newer Sioul wrote, each with its value as written.", "Kept as they are, for that newer Sioul.", ""),
+    ("markdown", ReadOnly, "String", "The editable source of a letter written in Sioul, named from the letters' folder; \"\" for a scan.", "update_letter_draft changes a draft's source; it moves with the letter.", ""),
+    ("folder", ReadWrite, "String", "The person's own folder its scan is in, as a/b; \"\" for none.", "", "Its scan moved there, never copied; a scan linked from elsewhere stays where it is."),
+    ("sent_on", ReadWrite, "String", "The day a written letter went, as its header says; \"\" until then.", "", "With state sent, for a written draft, as the window's Mark as sent…: today when unsaid. A sent letter stays as it left."),
+    ("sent_how", ReadWrite, "String", "How a written letter went: post, registered, hand, email or online.", "", "With state sent, for a written draft, as sent_on."),
+    ("tracking", ReadWrite, "String", "Its tracking number, as Mark as sent… notes it.", "", "With state sent, for a written draft, as sent_on."),
+    ("text", ReadOnly, "String", "Its text as Sioul read it (a scan's text layer, else OCR; a written letter's words), masked as any text.", "Read by Sioul when the letter was filed or written.", ""),
+];
+
+const CONTRACT_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Made once from its title when it is added: its address is sioul:contract/<id>.", ""),
+    ("preset", ReadWrite, "", "A recurring payment of the budgets, by its id (budgets gives them); \"\" for none."),
+    ("every", ReadWrite, "", "year, month, or \"\" when it does not renew on a date."),
+    ("notice_days", ReadWrite, "", "0 to 365 days, as the form takes them."),
+    ("paper", ReadWrite, "", "A paper of the wallet the agent may see, by its id or address; \"\" for none."),
+];
+
+const CONTRACT_FACTS: &[Fact] = &[
+    ("next_renewal", ReadOnly, "String", "Its next renewal on or after today; \"\" when none comes.", "Computed from renews and every.", ""),
+    ("cancel_by", ReadOnly, "String", "The last day a notice can leave to stop its next renewal.", "Computed from its next renewal and notice_days.", ""),
+    ("open", ReadOnly, "bool", "It has not ended.", "Computed from ended.", ""),
+    ("projects", ReadOnly, "Vec<String>", "The projects it is tied to, by id.", TIES, ""),
+];
+
+const SUPPLY_FORM: &[FormRule] = &[
+    ("id", ReadOnly, "Made once from its name when it is added: tasks and movements name it by it.", ""),
+    ("area", ReadWrite, "", "work, admin, leisure or personal, joined by + (admin+leisure); \"\" for every time."),
+    ("low_at", ReadWrite, "", "A number, of what is free; null: never low."),
+    ("bought_by", ReadWrite, "", "A number above 0; null: unsaid."),
+    ("project", ReadWrite, "", "A project open to agents, by id; \"\" for none."),
+    ("ean", ReadWrite, "", "Checked as its card checks it (8, 12, 13 or 14 digits, its check digit right); \"\" for none."),
+    ("picture", ReadWrite, "", "A data: address of an image (data:image/…); \"\" for none."),
+    ("fields", ReadWrite, "", "By field id, as the supplies' own fields define them: a text, a number, true or false; \"\" takes a value out."),
+    ("items", ReadWrite, "", "What is known of each lot, by its id (lots gives them): in, expiry, batch, order, order_mail, each as its card writes it (supplies::change_item); a new lot comes in through supply_stock."),
+    ("opening", Internal, "When the list moved to its second format with this supply in it: Sioul's own mark for its first lot.", ""),
+];
+
+const STOCK: &str = "Worked out from its movements: supply_stock says a count or what came in; a task done says what it used.";
+
+const SUPPLY_FACTS: &[Fact] = &[
+    ("stock", ReadOnly, "Qty", "How many there are now.", STOCK, ""),
+    ("planned", ReadOnly, "Qty", "What open tasks plan to use of it.", "Computed from the open tasks' supplies.", ""),
+    ("free", ReadOnly, "Qty", "The stock less what open tasks plan.", "Computed from stock and planned.", ""),
+    ("low", ReadOnly, "bool", "What is free is at or under low_at.", "Computed from free and low_at.", ""),
+    ("none_left", ReadOnly, "bool", "Nothing is free.", "Computed from free.", ""),
+    ("lots", ReadOnly, "Vec<Lot>", "Each lot as it stands, the first taken first: {id, quantity, in, expiry, batch, order, order_mail}.", STOCK, ""),
+    ("moves", ReadOnly, "Vec<Move>", "Its movements, as said: {id, at, on, kind (count, received, used), quantity, task, for, item}.", STOCK, ""),
+];
+
 fn catalogue() -> Value {
     serde_json::from_str(CATALOGUE).unwrap_or(Value::Null)
 }
@@ -373,6 +459,10 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
         "project" => Some((PROJECT_FORM, PROJECT_FACTS, PROJECT_READ_AS)),
         "calendar" => Some((CALENDAR_FORM, CALENDAR_FACTS, CALENDAR_READ_AS)),
         "link" => Some((LINK_FORM, LINK_FACTS, LINK_READ_AS)),
+        "paper" => Some((PAPER_FORM, PAPER_FACTS, &[])),
+        "letter" => Some((LETTER_FORM, LETTER_FACTS, &[])),
+        "contract" => Some((CONTRACT_FORM, CONTRACT_FACTS, &[])),
+        "supply" => Some((SUPPLY_FORM, SUPPLY_FACTS, &[])),
         "task" => Some((TASK_FORM, TASK_FACTS, TASK_READ_AS)),
         "event" => Some((EVENT_FORM, EVENT_FACTS, EVENT_READ_AS)),
         "contact" => Some((CONTACT_FORM, CONTACT_FACTS, CONTACT_READ_AS)),
@@ -747,5 +837,139 @@ mod tests {
         assert!(described(at).contains("Written: As its time block"), "{}", described(at));
         assert_eq!(writable("task").iter().filter(|n| *n == "title").count(), 1);
         assert!(!readable("task").contains(&"file".to_string()), "internal");
+    }
+
+    /// The records Sioul files in its own lists (step 5 of the plan of 12 December 2026).
+    const FILED: [&str; 4] = ["paper", "letter", "contract", "supply"];
+
+    /// Each filed record's table holds every field of its structs once, the
+    /// form's and the file's; no rule names a field gone; each field read
+    /// only or internal says why.
+    #[test]
+    fn every_field_of_the_filed_records_has_its_place() {
+        for kind in FILED {
+            let table = table(kind).unwrap_or_else(|| panic!("{kind}: a table"));
+            let names: Vec<&str> = table.iter().map(|f| f.name.as_str()).collect();
+            let mut unique = names.clone();
+            unique.sort_unstable();
+            unique.dedup();
+            assert_eq!(unique.len(), names.len(), "{kind}: a field twice: {names:?}");
+            assert!(!form_fields(kind).is_empty() && !read_fields(kind).is_empty(), "{kind}: the build's catalogue has its structs");
+            for form in form_fields(kind) {
+                assert!(names.contains(&form.as_str()), "{kind}: the form's {form} has no place");
+            }
+            for (read, record) in read_fields(kind) {
+                assert!(names.contains(&record.as_str()), "{kind}: the file's {read} has no place in the record (as {record})");
+            }
+            assert!(stale_rules(kind).is_empty(), "{kind}: rules for fields gone: {:?}", stale_rules(kind));
+            for field in &table {
+                assert!(field.access == ReadWrite || !field.reason.is_empty(), "{kind}: {} is {:?} with no reason", field.name, field.access);
+                assert!(!field.about.is_empty(), "{kind}: {} says nothing of what it holds", field.name);
+            }
+            assert!(!KNOWN_GAPS.iter().any(|(gap, _)| *gap == kind), "{kind}: tabled, no longer a known gap");
+        }
+    }
+
+    /// The filed records as serde writes them are in their tables; what
+    /// agents write of each, and what stays Sioul's (a paper's id, when it
+    /// was added, its antivirus mark; a letter's scan, moved by its state and
+    /// folder; a supply's stock, worked out from its movements).
+    #[test]
+    fn the_filed_records_as_written_are_in_their_tables() {
+        let check = |kind: &str, value: serde_json::Value| {
+            let names: Vec<String> = table(kind).unwrap_or_default().into_iter().map(|f| f.name).collect();
+            for key in value.as_object().expect("an object").keys() {
+                assert!(names.contains(key), "{kind}: {key}");
+            }
+        };
+        let day = jiff::civil::date(2030, 1, 2);
+        let paper = crate::papers::Paper {
+            id: "p".into(),
+            kind: crate::papers::Kind::Protection,
+            title: "T".into(),
+            file: "papers/p.pdf".into(),
+            issued: Some(day),
+            until: Some(day),
+            holder: "Sam".into(),
+            notes: "n".into(),
+            renewal: "r".into(),
+            added: Some(day),
+            measure: "protection".into(),
+            unchecked: true,
+            tags: vec!["home".into()],
+        };
+        check("paper", serde_json::to_value(paper).unwrap());
+        let contract = crate::contracts::Contract {
+            id: "c".into(),
+            kind: crate::contracts::Kind::Energy,
+            title: "T".into(),
+            party: "P".into(),
+            reference: "R".into(),
+            preset: "p".into(),
+            started: Some(day),
+            renews: Some(day),
+            every: "year".into(),
+            notice_days: 30,
+            cancel: "https://example.org/stop".into(),
+            covers: "c".into(),
+            notes: "n".into(),
+            paper: "p".into(),
+            ended: Some(day),
+        };
+        check("contract", serde_json::to_value(contract).unwrap());
+        let item = crate::supplies::Item { id: "i".into(), came_in: "2030-01-02".into(), expiry: "2031-01-02".into(), batch: "b".into(), order: "o".into(), order_mail: "mid:o@example.org".into() };
+        let supply = crate::supplies::Supply {
+            id: "s".into(),
+            name: "Stamps".into(),
+            low_at: Some(crate::supplies::Qty::whole(2)),
+            bought_by: Some(crate::supplies::Qty::whole(10)),
+            fields: [("colour".to_string(), toml::Value::String("red".into()))].into(),
+            items: vec![item],
+            opening: Some(1),
+            ..Default::default()
+        };
+        check("supply", serde_json::to_value(supply).unwrap());
+        let never: [(&str, &[&str]); 4] = [
+            ("paper", &["id", "added", "unchecked", "measure", "standing", "for"]),
+            ("letter", &["id", "file", "source", "reading", "task_elsewhere", "problem", "linked", "extra", "markdown", "text"]),
+            ("contract", &["id", "next_renewal", "cancel_by", "open"]),
+            ("supply", &["id", "opening", "stock", "lots", "moves"]),
+        ];
+        for (kind, names) in never {
+            for name in names {
+                assert!(!writable(kind).iter().any(|w| w == name), "{kind}: {name} is not written by agents");
+            }
+        }
+        let written: [(&str, &[&str]); 4] = [
+            ("paper", &["kind", "title", "file", "until", "holder", "notes", "renewal", "tags"]),
+            ("letter", &["sender", "amount", "appointment", "registered", "addressee", "reference", "received", "tags", "state", "folder", "sent_on", "sent_how", "tracking", "project", "task", "status"]),
+            ("contract", &["kind", "reference", "preset", "renews", "every", "notice_days", "cancel", "paper", "ended"]),
+            ("supply", &["name", "unit", "low_at", "bought_by", "project", "archived", "ean", "items", "fields", "picture"]),
+        ];
+        for (kind, names) in written {
+            for name in names {
+                assert!(writable(kind).iter().any(|w| w == name), "{kind}: {name} is written by agents");
+            }
+        }
+        assert!(writable("task").contains(&"supplies_used".to_string()) && !writable("task").contains(&"used_said".to_string()), "what a task used is put right; that it says so follows");
+        assert!(!readable("letter").iter().any(|n| n == "source" || n == "reading" || n == "task_elsewhere"), "internal");
+    }
+
+    /// The developers' note lists each field of each filed record with its access.
+    #[test]
+    fn the_developers_note_lists_every_filed_field() {
+        let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
+        for (kind, heading) in [("paper", "#### A paper's fields"), ("letter", "#### A letter's fields"), ("contract", "#### A contract's fields"), ("supply", "#### A supply's fields")] {
+            let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
+            for field in table(kind).unwrap() {
+                let access = match field.access {
+                    ReadWrite => "read and written",
+                    ReadOnly => "read only",
+                    Internal => "internal",
+                };
+                let row = format!("| `{}` | {access} |", field.name);
+                assert!(section.contains(&row), "docs/mcp.md, “{heading}”: no row “{row}”");
+            }
+        }
     }
 }

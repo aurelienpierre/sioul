@@ -356,6 +356,10 @@ pub fn rule_schema(description: &str) -> Value {
 }
 
 const DAY: &str = "A day, as 2026-10-05.";
+/// A letter's appointment, as add_letter and update_letter take it.
+const APPOINTMENT: &str = "An appointment it sets: a day (2026-10-05) or a day and a time (2026-10-05T09:30); \"none\" for none.";
+/// A letter's addressee, as add_letter and update_letter take it.
+const ADDRESSEE: &str = "Whom it is addressed to, as its address block names them (\"Sam Example\"); someone of the household the person keeps from agents is refused.";
 /// The people a task is assigned to, as add_task and update_task take them.
 const ASSIGNED_TO: &str = "Whom it is assigned to: contacts' addresses (sioul:contact/<UID>, best), mail addresses, or names that match one contact alone. Written as ATTENDEE lines with no organizer: nobody is invited, nothing is sent. In update_task, the whole list in place of the one it has; [] for nobody.";
 const MOMENT: &str = "A day (2026-10-05) or a day and a time (2026-10-05T09:00), in the person's time zone.";
@@ -830,7 +834,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "papers",
         title: "Papers",
-        description: "The papers wallet: each paper the person keeps (an identity card, a tax notice, rent receipts, bank details…), its kind, who it is for (by name, and by address: sioul:person/me for the person, sioul:person/<id> for someone of their household), when it was issued, until when it holds, when renewing starts, and whether it is recent enough to send. Its file is not given; the papers of someone the person keeps from agents, and the health papers of anyone whose health the person has not opened to agents, are left out. Read-only.",
+        description: "The papers wallet: each paper the person keeps (an identity card, a tax notice, rent receipts, bank details…), its kind, who it is for (by name, and by address: sioul:person/me for the person, sioul:person/<id> for someone of their household), when it was issued, until when it holds, when renewing starts, and whether it is recent enough to send; its file, named from the papers' folder. get_paper gives one paper's every field. The papers of someone the person keeps from agents, and the health papers of anyone whose health the person has not opened to agents, are left out. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -860,7 +864,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "contracts",
         title: "Contracts",
-        description: "Contracts and subscriptions the person is bound to (rent, energy, phone, insurances, hosting…): with whom, when each renews, the notice it needs and the last day to send it to stop it, what it covers, when it ended. Facts about their contracts, read-only; nothing is cancelled or sent.",
+        description: "Contracts and subscriptions the person is bound to (rent, energy, phone, insurances, hosting…), each by its address (sioul:contract/…): with whom, the person's number with them, when each renews, the notice it needs and the last day to send it to stop it, how to stop it, what it covers, when it ended. get_contract gives one contract's every field. A contract follows the projects it is tied to; in none, as things outside projects do. Facts about their contracts, read-only; nothing is cancelled or sent.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -870,12 +874,62 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "letters",
         title: "Paper letters",
-        description: "Paper letters, received, sent or drafts, as Sioul read their scans, newest first: each by its address (sioul:letter/…), who sent it (or to whom, for one sent), what it is (a bill, a decision, a reminder…), its state and the person's own folder it is in, its date, when it came, the amount, the date by which something is asked and why, an appointment, its project and the task made for it. The letter's text is not given. Read-only.",
+        description: "Paper letters, received, sent or drafts, as Sioul read their scans, newest first: each by its address (sioul:letter/…), who sent it (or to whom, for one sent), what it is (a bill, a decision, a reminder…), its state and the person's own folder it is in, its date, when it came, the amount, the date by which something is asked and why, an appointment, its project and the task made for it. get_letter gives one letter's every field, its text as read among them. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
         schema: || object(json!({ "limit": { "type": "integer", "minimum": 1, "maximum": 500, "description": "30 by default." } }), &[]),
         run: records::letters,
+    },
+    Tool {
+        name: "get_paper",
+        title: "One paper, every field",
+        description: "One paper of the wallet by its address (sioul:paper/…) or id, every field in `fields`, as update_paper takes them back: its kind, title, file (named from the papers' folder), issued, until, holder, notes, the task planned to renew it, when it entered the wallet, whether an antivirus has read its file yet, its tags; then where it stands, whom it is for and its projects. A paper kept from agents is refused. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "paper": { "type": "string", "description": "Its address, sioul:paper/…, or its id." } }), &["paper"]),
+        run: super::filed::get_paper,
+    },
+    Tool {
+        name: "get_letter",
+        title: "One letter, every field",
+        description: "One paper letter by its address (sioul:letter/…) or id, every field in `fields`, as update_letter takes them back: what it says (sender, kind, amount, its date, the date asked, why, an appointment, registered, the person's reference, its addressee), the day it came, its project, whether it is done, its task, its tags, its state and the person's own folder, its scan and a written letter's source, a written letter's day sent, way and tracking number, and its text as Sioul read it. A letter kept from agents is refused. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "letter": { "type": "string", "description": "Its address, sioul:letter/…, or its id." } }), &["letter"]),
+        run: super::filed::get_letter,
+    },
+    Tool {
+        name: "get_contract",
+        title: "One contract, every field",
+        description: "One contract by its address (sioul:contract/…) or id, every field in `fields`, as update_contract takes them back: its kind, title, party, the person's reference with them, the recurring payment that pays it, when it started and renews, every year or month, the notice in days, how to stop it, what it covers, notes, its paper, when it ended; then its next renewal, the last day to send a notice, whether it is open and its projects. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "contract": { "type": "string", "description": "Its address, sioul:contract/…, or its id." } }), &["contract"]),
+        run: super::filed::get_contract,
+    },
+    Tool {
+        name: "supplies",
+        title: "Supplies",
+        description: "What the person keeps a stock of (stamps, envelopes, cards printed by hand, cat food), each by its address (sioul:supply/…): its name and unit, how many there are, what open tasks plan to use, what is free, whether it runs low or none is free, its nearest expiry, its project. Archived ones only with archived. get_supply gives one supply's every field, its lots and movements. A supply follows its project; in none, as things outside projects do. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "archived": { "type": "boolean", "description": "The archived ones too." } }), &[]),
+        run: super::filed::supplies,
+    },
+    Tool {
+        name: "get_supply",
+        title: "One supply, every field",
+        description: "One supply by its address (sioul:supply/…) or id, every field in `fields`, as update_supply takes them back: its name, category, what it is for, unit, prices, when it runs low, what an order brings, its project, archived, its codes (EAN, SKU, the supplier's reference), packaging, link, note, picture, its own fields, what is known of each lot; then its stock, what is planned and free, its lots as they stand and its movements. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "supply": { "type": "string", "description": "Its address, sioul:supply/…, or its id." } }), &["supply"]),
+        run: super::filed::get_supply,
     },
     Tool {
         name: "time",
@@ -1613,7 +1667,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_paper",
         title: "Change a paper",
-        description: "Changes what is given of one paper of the wallet (title, kind, issued, until, holder, notes), the rest kept; a day given as \"none\" is cleared. Its file stays. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Changes what is given of one paper of the wallet (title, kind, issued, until, holder, notes, or any field in `fields`, as get_paper gives them: its file, its renewal task, its tags…), the rest kept; a day given as \"none\" is cleared. A new file is copied into the papers' folder, the old one left where it is. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1627,6 +1681,7 @@ pub const TOOLS: &[Tool] = &[
                     "until": { "type": "string" },
                     "holder": { "type": "string" },
                     "notes": { "type": "string" },
+                    "fields": super::fields::schema("paper"),
                 }),
                 &["paper"],
             )
@@ -1655,6 +1710,10 @@ pub const TOOLS: &[Tool] = &[
                     "amount": { "type": ["number", "string"], "description": "An amount it asks or gives; \"none\" for none, whatever was read." },
                     "reference": { "type": "string", "description": "The person's number with the sender." },
                     "notes": { "type": "string", "description": "A line on its card: what it asks, or that it was sent." },
+                    "appointment": { "type": "string", "description": APPOINTMENT },
+                    "registered": { "type": "boolean", "description": "Sent registered, with acknowledgment of receipt." },
+                    "addressee": { "type": "string", "description": ADDRESSEE },
+                    "tags": { "type": "array", "items": { "type": "string" }, "description": "Its tags, the person's own words." },
                     "done": { "type": "boolean", "description": "Nothing left to do with it (a sent letter is done unless said)." },
                     "project": { "type": "string", "description": "Its project, by id or address." },
                     "task": { "type": "string", "description": "The task already made for its date (sioul:task/…): tied, and no other proposed." },
@@ -1669,7 +1728,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_letter",
         title: "Change a letter",
-        description: "Changes what is given of one letter, the rest kept: its state (a draft becomes sent), its folder of the person's own (\"\" for none), its sender, kind, date, deadline, amount, reference, notes, project, task, and whether it is done; a day given as \"none\" is cleared. A new state or folder moves its scan there, never leaving a copy; a scan linked from elsewhere stays where it is. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Changes what is given of one letter, the rest kept: its state (a draft becomes sent), its folder of the person's own (\"\" for none), its sender, kind, date, deadline, amount, reference, notes, appointment, registered, addressee, the day it came, project, task, tags, and whether it is done, or any field in `fields`, as get_letter gives them; a day given as \"none\" is cleared. A new state or folder moves its scan there, never leaving a copy; a scan linked from elsewhere stays where it is. A written draft made sent is frozen as the window's Mark as sent… freezes it, with the day it went (today by default), how and its tracking number; a written letter sent made a draft again goes back as the window's Back to draft. It changes nothing else, and sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1688,7 +1747,16 @@ pub const TOOLS: &[Tool] = &[
                     "notes": { "type": "string" },
                     "done": { "type": "boolean" },
                     "project": { "type": "string" },
-                    "task": { "type": "string" },
+                    "task": { "type": "string", "description": "The task made for its date (sioul:task/…); \"\" for none." },
+                    "received": { "type": "string", "description": "The day it came; \"none\" for unsaid." },
+                    "appointment": { "type": "string", "description": APPOINTMENT },
+                    "registered": { "type": "boolean", "description": "Sent registered, with acknowledgment of receipt." },
+                    "addressee": { "type": "string", "description": ADDRESSEE },
+                    "tags": { "type": "array", "items": { "type": "string" }, "description": "Its tags, the person's own words: the whole list, [] for none." },
+                    "sent_on": { "type": "string", "description": "With state sent, for a written draft: the day it went, as 2026-12-14; today by default." },
+                    "sent_how": { "type": "string", "enum": ["post", "registered", "hand", "email", "online"], "description": "With state sent, for a written draft: how it went." },
+                    "tracking": { "type": "string", "description": "With state sent, for a written draft: its tracking number." },
+                    "fields": super::fields::schema("letter"),
                 }),
                 &["letter"],
             )
@@ -1787,6 +1855,92 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: written::render_letter,
+    },
+    // Contracts and supplies, every field (step 5 of the plan of 12 December 2026).
+    Tool {
+        name: "add_contract",
+        title: "Add a contract",
+        description: "Adds one contract or subscription the person is bound to, as Budgets ▸ Contracts adds one: its fields in `fields`, as get_contract gives them, its title at least; the notice its kind usually asks is proposed when none is given. Tied to the projects given, open to agents; in none, while things outside projects are open. It changes nothing else, and cancels or sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "fields": super::fields::schema("contract"),
+                    "projects": { "type": "array", "items": { "type": "string" }, "description": "Projects it belongs with, by id or address, each open to agents." },
+                }),
+                &["fields"],
+            )
+        },
+        run: super::filed::add_contract,
+    },
+    Tool {
+        name: "update_contract",
+        title: "Change a contract",
+        description: "Changes the fields given in `fields` of one contract, as get_contract gives them (its reference, the payment that pays it, its renewal, notice, how to stop it, its paper, when it ended…), the rest kept; a field given as it reads changes nothing. It changes nothing else, and cancels or sends nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "contract": { "type": "string", "description": "Its address, sioul:contract/…, or its id." },
+                    "fields": super::fields::schema("contract"),
+                }),
+                &["contract", "fields"],
+            )
+        },
+        run: super::filed::update_contract,
+    },
+    Tool {
+        name: "add_supply",
+        title: "Add a supply",
+        description: "Adds one supply to keep a stock of, as the Supplies page's New supply does: its fields in `fields`, as get_supply gives them, its name at least; its id is made from its name. What there is comes through supply_stock. In its project, open to agents; in none, while things outside projects are open. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || object(json!({ "fields": super::fields::schema("supply") }), &["fields"]),
+        run: super::filed::add_supply,
+    },
+    Tool {
+        name: "update_supply",
+        title: "Change a supply",
+        description: "Changes the fields given in `fields` of one supply, as get_supply gives them (its name, unit, prices, when it runs low, its codes, its own fields, what is known of a lot…), the rest kept, as its card writes them; a field given as it reads changes nothing. Its stock changes through supply_stock. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "supply": { "type": "string", "description": "Its address, sioul:supply/…, or its id." },
+                    "fields": super::fields::schema("supply"),
+                }),
+                &["supply", "fields"],
+            )
+        },
+        run: super::filed::update_supply,
+    },
+    Tool {
+        name: "supply_stock",
+        title: "Say what came in, or count again",
+        description: "Says what came in of one supply (kind received: a lot of its own, with what is known of it in `lot`), or how many there are now (kind count: of the whole supply, or of one lot by `item`), as its card's Received… and Count again… do; the stock is worked out from these movements, written in this computer's own file of them. It changes nothing else, and orders nothing. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "supply": { "type": "string", "description": "Its address, sioul:supply/…, or its id." },
+                    "kind": { "type": "string", "enum": ["received", "count"], "description": "received: so many came in; count: there are so many now." },
+                    "quantity": { "type": ["number", "string"], "description": "How many, 0 or more: 12, 1.5." },
+                    "item": { "type": "string", "description": "With count: the lot counted again, by its id (get_supply's lots)." },
+                    "lot": { "type": "object", "description": "With received: what is known of what came in, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…).", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" } } },
+                }),
+                &["supply", "kind", "quantity"],
+            )
+        },
+        run: super::filed::supply_stock,
     },
     // Money movements: records, never payments.
     Tool {
