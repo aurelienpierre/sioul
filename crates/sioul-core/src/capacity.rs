@@ -1834,7 +1834,7 @@ mod tests {
         let worked = total(&[helped.clone()]);
         assert!(worked > 0.0, "your time on theirs counts");
         assert_eq!(total(&[helped.clone(), theirs.clone()]), worked, "their work done is none of your day's");
-        let mine = Task { uid: "mine".into(), for_others: false, ..theirs };
+        let mine = Task { uid: "mine".into(), for_others: false, not_yours: false, ..theirs };
         assert!(total(&[helped, mine]) > worked, "yours done counts as before");
     }
 
