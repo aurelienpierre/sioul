@@ -259,7 +259,7 @@ fn each_kept_row_follows_its_module_s_switch() {
 
 /// Review, contested rows B.4 and D.1: a bigger task closed with its last
 /// step and an appointment's preparation set aside keep their switch, on as
-/// shipped (what they always did), off once said; since phase 13 the engine
+/// shipped (what they always did), off once said; since phase 12 the engine
 /// runs them (their row a preset's, no longer a module's ↗) under that switch.
 #[test]
 fn a_bigger_task_closed_and_a_preparation_set_aside_have_their_switch() {

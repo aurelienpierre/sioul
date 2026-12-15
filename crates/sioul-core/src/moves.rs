@@ -258,7 +258,7 @@ pub fn module_upkeep(claims: &crate::wiring::engine::Claims, tasks: &[crate::tas
 /// `upkeep_with` for the appointments `follows` names (by UID), the times
 /// of repeating events too when `turns`: the module's for what the rules'
 /// engine does not claim, the engine's for the appointment whose move it was
-/// told of (preset `paired-task-follows`, phase 13, `wiring::kept::run_set_date`
+/// told of (preset `paired-task-follows`, phase 12, `wiring::kept::run_set_date`
 /// with `day`), whose turns stay the module's. With the files written, the
 /// appointments named whose followers wait (set for an instant this device
 /// never saw, until a pull begun after the doubt went through), or could not

@@ -365,7 +365,7 @@ pub(crate) fn unpin(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> String {
 /// repeating one done: its blocks not begun deleted, their time freed; one
 /// under way ending then; those over kept, the record of when the work was
 /// done. Only while its preset is on (`time-blocks-end-done`,
-/// `time-blocks-end-aside`: off, nothing is freed). From phase 13 the rules'
+/// `time-blocks-end-aside`: off, nothing is freed). From phase 12 the rules'
 /// engine frees them, once on every device, its pass run at once; this window
 /// a repeating task's turn, and what the engine does not do
 /// (`blocks::module_leaves`).
@@ -451,7 +451,7 @@ pub(crate) fn upkeep(shared: &Shared, tasks: &[Task], now: &Zoned, claims: &siou
     let (removed, _) = mail::hidden_pim(shared);
     let found: Vec<Occurrence> = FOUND.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|b| !b.read_only && !removed.contains(Path::new(&b.key))).cloned().collect();
     // A task done or set aside: its blocks left alone while its preset is off, and to the rules' engine where it
-    // frees them (phase 13, `blocks::module_leaves`).
+    // frees them (phase 12, `blocks::module_leaves`).
     let stamp_now = now.timestamp().as_second();
     for (key, fix) in blocks::upkeep_where(&found, tasks, stamp_now, &|task| blocks::module_leaves(claims, task, stamp_now)) {
         let path = PathBuf::from(&key);

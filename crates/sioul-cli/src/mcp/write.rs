@@ -307,7 +307,7 @@ pub(super) const AGENT_EDITABLE: &[(&str, Takes, &str)] = &[
     ("agenda.day_start", Takes::Whole(0, 23), "The hour the day planning opens on."),
     ("agenda.between", Takes::Whole(0, 240), "The minutes kept between two events."),
     ("agenda.new_event", Takes::Whole(5, 1440), "The minutes a new event lasts."),
-    // The switches of Sioul's own rules that follow a task or an appointment (phase 13, docs/rules.md):
+    // The switches of Sioul's own rules that follow a task or an appointment (phase 12, docs/rules.md):
     // each acts on the person's own tasks and appointments, never on a meeting with others, with Undo.
     ("presets.bigger-task-closes.on", Takes::Bool, "Whether a bigger task without an estimate of its own is done by itself once its last step is done (one of Sioul's rules, on the Rules page)."),
     ("presets.preparation-set-aside.on", Takes::Bool, "Whether the steps that prepared an appointment are set aside by themselves once it is over, its task closed (one of Sioul's rules, on the Rules page)."),
@@ -940,7 +940,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     } else {
         (sioul_core::composed::Change::default(), None)
     };
-    // From phase 13 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
+    // From phase 12 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
     // pass, said there with Undo: nothing of it runs inside an agent's call (review of bindings-1, M6). The agent
     // is told of a bigger task it may see.
     let soon = if for_good && !module && sioul_core::composed::closes_bigger(&s.config) {

@@ -1505,7 +1505,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let for_good = task.status != Status::Completed && sioul_core::composed::done_for_good(&text);
     let module = for_good && sioul_core::composed::module_closes(&s.config, &desk.loaded.tasks, &task.uid, now.timestamp().as_second());
     let closing = if module { Some(closing_allowed(&desk.consent, &tasks::all(&zone), &task.uid, &now).map_err(|r| r.said(&s.tr))?) } else { None };
-    // From phase 13 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
+    // From phase 12 Sioul's own rule closes it (preset `bigger-task-closes`), at the window's or the phone's next
     // pass, said there with Undo: nothing of it runs inside an agent's call (review of bindings-1, M6). The agent
     // is told of a bigger task it may see.
     let soon = if for_good && !module && sioul_core::composed::closes_bigger(&s.config) { closing_allowed(&desk.consent, &tasks::all(&zone), &task.uid, &now).ok().and_then(|(_, title)| title) } else { None };

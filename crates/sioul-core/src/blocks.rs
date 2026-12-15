@@ -298,7 +298,7 @@ pub fn closed_at(task: &Task, at: i64) -> i64 {
 /// `time-blocks-end-aside`): its preset off (off means off: nobody frees
 /// them, review of bindings-1, H1), or the rules' engine freeing them itself
 /// (`wiring::kept::run_end_blocks`, `Claims::engine_does`: from the first time
-/// this device ran phase 13, within the week). A repeating task's turn, and
+/// this device ran phase 12, within the week). A repeating task's turn, and
 /// what the engine does not claim, stay the window's while the preset is on;
 /// everything stays the window's on an older Sioul.
 pub fn module_leaves(claims: &crate::wiring::engine::Claims, task: &Task, at: i64) -> bool {
@@ -348,7 +348,7 @@ pub fn upkeep(blocks: &[Occurrence], tasks: &[Task], now: i64) -> Vec<(String, F
 
 /// `upkeep`, the blocks of a task done or set aside left alone where
 /// `engine` says so (`module_leaves`: its preset off, or the rules' engine
-/// freeing them, phase 13).
+/// freeing them, phase 12).
 pub fn upkeep_where(blocks: &[Occurrence], tasks: &[Task], now: i64, engine: &dyn Fn(&Task) -> bool) -> Vec<(String, Fix)> {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     let mut seen = BTreeSet::new();

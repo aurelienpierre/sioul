@@ -838,7 +838,7 @@ pub fn sets_aside(config: &crate::config::Config) -> bool {
 /// What this module still closes and gives back by itself (`closing_where`):
 /// the appointments over whose end the rules' engine does not do on this
 /// device (`wiring::engine::Claims::engine_does`, preset
-/// `preparation-set-aside`, from the first time this device ran phase 13,
+/// `preparation-set-aside`, from the first time this device ran phase 12,
 /// within the week), and what an appointment moved later gives back while
 /// preset `paired-task-follows` is not the engine's here; each only while its
 /// preset is on (off means off: review of bindings-1, H1). An older Sioul's
@@ -889,7 +889,7 @@ pub fn closing_with(tasks: &[Task], events: &[EventRef], from: i64, now: &Zoned,
 
 /// `closing_with` for the appointments `closes` names (by UID and end): the
 /// module's for those the rules' engine does not claim, the engine's for the
-/// one whose end it was told of (preset `preparation-set-aside`, phase 13,
+/// one whose end it was told of (preset `preparation-set-aside`, phase 12,
 /// `wiring::kept::run_set_aside_preparation`); what an appointment moved later
 /// gives back, for those `gives` names. With it, the appointments named that
 /// wait for a pull begun after their end (or a step's list): nothing of them
@@ -1022,7 +1022,7 @@ fn pinned_beyond(task: &Task, events: &[EventRef], stamp: i64, zone: &TimeZone) 
 /// only when the appointment, as read, ends after the mark's end and after now (§3.8).
 /// For the appointments `gives` names (by UID): the
 /// rules' engine gives back what the appointment that moved set aside
-/// (preset `paired-task-follows`, phase 13), the module what it does not claim.
+/// (preset `paired-task-follows`, phase 12), the module what it does not claim.
 pub fn given_back_where(tasks: &[Task], events: &[EventRef], now: &Zoned, gives: &dyn Fn(&str) -> bool) -> Vec<(PathBuf, String)> {
     let zone = now.time_zone();
     let stamp = now.timestamp().as_second();

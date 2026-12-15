@@ -709,7 +709,7 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let used = if used.is_empty() { used } else { format!(" {}", one_line(&used)) };
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks");
     // only a step done for good: a repeating one's turn comes back open, and closes nothing.
-    // From phase 13 Sioul's own rule closes it (preset `bigger-task-closes`) at the window's or the phone's next
+    // From phase 12 Sioul's own rule closes it (preset `bigger-task-closes`) at the window's or the phone's next
     // pass, said there with Undo, never inside this command (review of bindings-1, M6); this command only where
     // the engine does not (`composed::module_closes`), and says which one closes in a moment otherwise.
     if status == Status::Completed && sioul_core::composed::done_for_good(&text) && sioul_core::composed::closes_bigger(&s.config) {

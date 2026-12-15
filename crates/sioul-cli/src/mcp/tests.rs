@@ -1594,7 +1594,7 @@ fn a_setting_an_agent_changed_is_said_with_undo() {
     let _ = std::fs::remove_file(path);
 }
 
-/// The switch of a rule of Sioul's that follows a task (phase 13) is read and
+/// The switch of a rule of Sioul's that follows a task (phase 12) is read and
 /// written through `edit_config`, as every setting meant for agents: the
 /// value read, set with Undo, and the engine's preset following it.
 #[test]
@@ -4651,10 +4651,10 @@ fn said_about(words: &str) -> sioul_core::agentwrites::Said {
 }
 
 /// Sioul's rules over what is kept, one pass, as the window's minute or the
-/// phone's step runs it (`Engine::on_items_here`): since phase 13 what closes
+/// phone's step runs it (`Engine::on_items_here`): since phase 12 what closes
 /// a bigger task with its last step (`bigger-task-closes`), which no agent's
 /// call runs (review of bindings-1, M6). The first call also marks when this
-/// device first ran phase 13, so that a step done after it is the engine's.
+/// device first ran phase 12, so that a step done after it is the engine's.
 fn rules_pass_as_the_window() -> sioul_core::wiring::engine::Outcome {
     let config = sioul_core::config::Config::load(&home().config).unwrap();
     let engine = sioul_core::wiring::engine::Engine::here(&config, "mcp-tests-window", &Zoned::now());
@@ -5207,7 +5207,7 @@ fn composed_tasks_are_changed_by_agents() {
     assert_eq!(asked["isError"], true, "{asked}");
     assert!(text(&asked).contains("length") && text(&asked).contains("confirm"), "{asked}");
     // Its last step done: the visit, without an estimate of its own, is done too, by Sioul's own rule at the
-    // window's next pass (phase 13), never inside the agent's call (review of bindings-1, M6); the agent is
+    // window's next pass (phase 12), never inside the agent's call (review of bindings-1, M6); the agent is
     // told so. Undo puts both back: the rule's act from the status line, the step from the agent's.
     rules_pass_as_the_window();
     let done = call(&mut server, "update_task", json!({ "task": carrier, "status": "completed" }));
@@ -5252,7 +5252,7 @@ fn a_repeating_last_step_closes_its_bigger_task_only_once_it_ends() {
     rules_pass_as_the_window();
     assert!(task("c2-water").status.is_open() && task("c2-balcony").status.is_open(), "a turn: both open");
     assert!(!text(&done).contains("c2-balcony"), "{done}");
-    // Its repeat ended: done for good, its bigger task with it, by Sioul's rule at the window's next pass (phase 13).
+    // Its repeat ended: done for good, its bigger task with it, by Sioul's rule at the window's next pass (phase 12).
     let water = task("c2-water");
     let ended = std::fs::read_to_string(&water.key).unwrap().replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;UNTIL=20261001");
     std::fs::write(&water.key, ended).unwrap();
@@ -5305,7 +5305,7 @@ fn a_list_and_a_parent_at_once_undo_to_one_task() {
 /// Check of c792bd7, item 6: a step in an open project of its own, its bigger task
 /// kept from agents (in no project, things outside projects closed): done, the
 /// bigger task never named to the agent nor put in its Undo; a fold into it
-/// refused. Since phase 13 (bindings audit, row 1) the bigger task closes by
+/// refused. Since phase 12 (bindings audit, row 1) the bigger task closes by
 /// Sioul's own rule `bigger-task-closes`, whoever ticked its last step, at the
 /// window's or the phone's next pass: the rule's act, not the agent's, and
 /// nothing of it inside the agent's call (review of bindings-1, M6).

@@ -1078,7 +1078,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let desk = Desk::new(fresh, &shared);
         // What changed elsewhere in the blocks set right, a time given by a drag before them made one:
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
-        // What the rules' engine claims of the presets that left this re-plan (phase 13), read once for it.
+        // What the rules' engine claims of the presets that left this re-plan (phase 12), read once for it.
         let claims = sioul_core::wiring::engine::Claims::here(&load_config());
         if crate::blocks::upkeep(&shared, &desk.loaded.tasks, &sioul_core::zone::now(), &claims) {
             show_work(&qt, &shared);
@@ -1100,7 +1100,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             // What closes by itself, from the first pass on only (kept, never moved): the past at the
             // install is never set aside; a clock behind this build starts nothing (`Seen::closing_since`).
             let closing_from = seen.closing_since(now.timestamp().as_second());
-            // From phase 13 the rules' engine follows each move it sees (preset `paired-task-follows`); this
+            // From phase 12 the rules' engine follows each move it sees (preset `paired-task-follows`); this
             // module the times of repeating events, and what the engine does not do; nothing while it is off.
             let moved = sioul_core::moves::module_upkeep(&claims, &desk.loaded.tasks, &desk.loaded.events, &mut seen, &now, local);
             if seen != before {
@@ -1123,7 +1123,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
         let mut moved = moved;
         // Each preset turned off on the Rules page does nothing: nothing set aside nor closed (D.1), nothing
-        // given back (D.2). From phase 13 the rules' engine does it for what ends after this device first ran it
+        // given back (D.2). From phase 12 the rules' engine does it for what ends after this device first ran it
         // (`wiring::kept::run_set_aside_preparation`); this module what the engine does not do (`pairs::module_closing`).
         let closed = closing_from.map(|from| sioul_core::pairs::module_closing(&claims, &desk.loaded.tasks, &desk.loaded.events, from, &now, local)).unwrap_or_default();
         if !closed.is_empty()
@@ -2454,14 +2454,14 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let result = change(qt, shared, uid, |text| tasks::set_status(text, status, &sioul_core::zone::current(), &sioul_core::zone::now()));
     result?;
     // A step done: the rules' pass at once rather than at the next minute (its bigger task closed with it,
-    // `bigger-task-closes`, phase 13), said with Undo as every rule's act (`arrivals::items_tick`).
+    // `bigger-task-closes`, phase 12), said with Undo as every rule's act (`arrivals::items_tick`).
     if status == Status::Completed && before.loaded.tasks.iter().any(|t| t.uid == uid && t.parent().is_some()) {
         crate::arrivals::items_tick(qt, shared);
     }
     // Its bigger task, without an estimate of its own, done with its last step (docs/tasks.md, "Composed tasks"): said, with Undo.
-    // Only a step done for good: a repeating one's turn comes back open, and closes nothing. From phase 13 the rules'
+    // Only a step done for good: a repeating one's turn comes back open, and closes nothing. From phase 12 the rules'
     // engine does it (preset `bigger-task-closes`, its pass a moment later), and this window only where it does not
-    // (`composed::module_closes`: before this device ran phase 13, and health's errands).
+    // (`composed::module_closes`: before this device ran phase 12, and health's errands).
     let for_good = step_was.as_ref().and_then(|(path, _)| crate::files::read_to_string(path).ok()).is_some_and(|text| sioul_core::composed::done_for_good(&text));
     if status == Status::Completed
         && for_good

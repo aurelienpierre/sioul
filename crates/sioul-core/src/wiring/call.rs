@@ -278,7 +278,7 @@ pub const NOT_DRAWN: &[&str] = &["conversation-follows-project"];
 pub const KEPT_ALSO: &[&str] = &["calls-screened"];
 
 /// Presets kept by their module whose switch is their own (`[presets.<id>]
-/// on`, on unless said), turned on the Rules page: none since phase 13, when
+/// on`, on unless said), turned on the Rules page: none since phase 12, when
 /// a bigger task closed with its last step (B.4) and an appointment's
 /// preparation set aside (D.1) became the engine's, each with the same key.
 pub const OWN_SWITCH: &[&str] = &[];

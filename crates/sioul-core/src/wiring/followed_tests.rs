@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-//! Phase 13: what followed a task or an appointment by itself in the
-//! window's re-plan, run by the engine as presets (docs/rules.md, "Phase 13").
+//! Phase 12: what followed a task or an appointment by itself in the
+//! window's re-plan, run by the engine as presets (docs/rules.md, "Phase 12").
 //! A bigger task closed with its last step (B.4): once across two devices,
 //! stamped with the step's own completion, with Undo; the module leaving it
-//! to the engine from this device's first run of phase 13. Invented names only.
+//! to the engine from this device's first run of phase 12. Invented names only.
 
 use crate::i18n::Translator;
 use crate::tasks::{Status, TaskEdit};
@@ -183,10 +183,10 @@ fn a_bigger_task_with_its_own_estimate_or_no_step_done_stays_open() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The handover (supplies' way): once this device ran phase 13 (`by_rules`),
+/// The handover (supplies' way): once this device ran phase 12 (`by_rules`),
 /// the modules leave a bigger task to the engine (`composed::module_closes`),
 /// but a health errand's, which the engine never reads; off, neither closes
-/// it. A rule of yours made from the preset needs phase 13: a Sioul of phase
+/// it. A rule of yours made from the preset needs phase 12: a Sioul of phase
 /// 10 would close the tasks tied to it instead, and keeps it as written.
 #[test]
 fn the_module_leaves_a_bigger_task_to_the_engine() {
@@ -199,7 +199,7 @@ fn the_module_leaves_a_bigger_task_to_the_engine() {
     let tasks = vec![task("errand", "", "X-SIOUL-ERRAND:REFILL\r\n"), task("errand-step", "errand", ""), task("whole", "", ""), task("whole-step", "whole", "")];
     let none = Default::default();
     assert!(!crate::composed::module_closes_with(true, &tasks, "whole-step", &none), "the engine's");
-    assert!(crate::composed::module_closes_with(false, &tasks, "whole-step", &none), "before this device ran phase 13: the module's");
+    assert!(crate::composed::module_closes_with(false, &tasks, "whole-step", &none), "before this device ran phase 12: the module's");
     assert!(crate::composed::module_closes_with(true, &tasks, "errand-step", &none), "an errand's: the module's");
     let off: crate::config::Config = toml::from_str("[presets.bigger-task-closes]\non = false\n").unwrap();
     let now = noon().timestamp().as_second();
