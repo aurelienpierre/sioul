@@ -82,24 +82,32 @@ label = "Holidays"
 # threshold_spam = 0.95
 # threshold_unsure = 0.5
 
-# An AI agent connected to `sioul mcp` (docs/mcp.md) may use the spam
-# filter's tools: its numbers and worst errors, what it would do, the review
-# queue, a label, the corpus's download and a training run apart. Never a
-# move. Set to false to keep them from agents.
+# What an AI agent connected to `sioul mcp` reaches (docs/mcp.md, "The five
+# rules"): Settings ▸ AI agents writes it here, and no agent can change it.
+# What you have not set stays kept from agents: every type of thing, things
+# in no project, the spam filter's tools and each new project, until you
+# open them (a configuration Sioul starts says it). A profile from before
+# 15 December 2026 has open_unsaid = true written once, so that what its
+# agents reached stays as it was.
 # [mcp]
-# spam = false
+# open_unsaid = false
+# outside_projects = true
+# spam = true
 #
-# What else Settings ▸ AI agents writes here (docs/mcp.md, "What reaches
-# agents"): the protections, each closed unless set to true (one-time codes
-# and passwords; account, card and social security numbers and sign-in links;
-# deleting for good a message already in the trash), the calls (unsaid: as
-# the texts), and how far agents reach each type of thing, "off", "read" or
-# "write" (unsaid: "write"; the texts and the spam filter as their switches
-# say).
+# The protections and the special permissions, each closed unless set to
+# true: one-time codes and passwords; account, card and social security
+# numbers and sign-in links; deleting for good a message already in the
+# trash; the calls (unsaid: as the texts); turning rules on; turning on an
+# automatic reply (with rules_on); unsubscribing from a mailing list. Then
+# how far agents reach each type of thing, "off", "read" or "write" (unsaid:
+# as open_unsaid says; the texts and the spam filter as their switches say).
 # show_codes = false
 # show_numbers = false
 # purge_trash = false
 # calls = false
+# rules_on = false
+# autoreplies = false
+# unsubscribe = false
 #
 # [mcp.reach]
 # mail = "read"

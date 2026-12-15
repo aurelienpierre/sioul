@@ -128,10 +128,10 @@ fn every_field_of_a_text_is_read_and_written_through_mcp() {
     assert_eq!((back["read"].as_bool(), back["archived"].as_bool(), back["mark"].as_str()), (Some(false), Some(false), Some("new")), "after Undo: {back:?}");
     let none = call(&mut server, "update_text", json!({ "text": "sioul:text/none", "fields": { "read": true } }));
     assert_eq!(none["isError"], true, "{none}");
-    // Off with the texts' switch: neither listed nor called.
+    // Off with the texts' row (Settings ▸ AI agents): neither listed nor called.
     let mut off = server_off();
     let refused = super::ask(&mut off, "tools/call", json!({ "name": "update_text", "arguments": { "text": address, "fields": { "read": true } } }));
-    assert!(refused["error"]["message"].as_str().is_some_and(|m| m.contains("[mcp] texts = true")), "{refused}");
+    assert!(refused["error"]["message"].as_str().is_some_and(|m| m.contains("“Texts” is kept from agents")), "{refused}");
 }
 
 /// The home's own server: the texts and the calls off.
@@ -223,7 +223,7 @@ fn every_field_of_a_call_is_read_and_written_through_mcp() {
     let listed = super::ask(&mut off, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().clone();
     assert!(!listed.iter().any(|t| t["name"] == "update_call" || t["name"] == "calls"));
     let refused = super::ask(&mut off, "tools/call", json!({ "name": "update_call", "arguments": { "call": address, "fields": { "mark": "done" } } }));
-    assert!(refused["error"]["message"].as_str().is_some_and(|m| m.contains("texts and calls")), "{refused}");
+    assert!(refused["error"]["message"].as_str().is_some_and(|m| m.contains("The calls of the person's phones are kept from agents")), "{refused}");
     assert_eq!((std::fs::read(&log).ok(), std::fs::read(&seen).ok()), (log_before, seen_before), "nothing written");
 }
 

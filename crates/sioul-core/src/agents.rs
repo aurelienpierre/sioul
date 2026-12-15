@@ -14,20 +14,35 @@
 //! 2. a row per type of thing (`TYPES`): off, read, or read and write (`Reach`);
 //! 3. the projects, the people of the household and the clients, each open
 //!    or kept from agents, with the things in no project;
-//! 4. the protections (`Protection`), each a switch said in calm words.
+//! 4. the protections and special permissions (`Protection`), each a switch
+//!    said in calm words.
 //!
-//! **Lean and permissive**: every type is read and written unless the person
-//! says otherwise, the texts and the spam filter as their older switches say
-//! (`reach_in`). The protections are the person's own list and nothing more:
-//! one-time codes and passwords masked; account, card and social security
-//! numbers and sign-in links masked; a message in the trash never deleted for
-//! good; the calls apart from the texts; and the person's own health.
+//! **The owner's five rules of 15 December 2026** (docs/mcp.md, "The five
+//! rules"): (1) agents read and write every field of every type, health and
+//! money included, once the person opened it; (2) agents may configure all of
+//! Sioul, and on a populated profile a setting of a type needs that type's
+//! row (`type_of_setting`); (3) what agents reach is said here and set by the
+//! person alone, a project's switch AND a type's row (a type off is off in
+//! every project); (4) turning rules on, automatic replies and unsubscribing
+//! are special permissions, each closed until opened; (5) **default access
+//! is conservative**: on a new profile every type, things in no project and
+//! each new project are kept until the person opens them
+//! (`McpSettings::open_unsaid`, false unsaid; a profile from before that day
+//! has it true, so that nothing it reached was closed by the update).
+//!
+//! The protections, each closed until opened: one-time codes and passwords
+//! masked; account, card and social security numbers and sign-in links
+//! masked; a message in the trash never deleted for good; the calls apart
+//! from the texts; the person's own health; turning rules on; automatic
+//! replies; unsubscribing from lists.
 //!
 //! **Fixed**, whatever the page says, since both reach other people: nothing
-//! sends mail (unsubscribing from a list counts as sending), and nothing
-//! writes a meeting with others. **Agents never change their own access**:
-//! no tool writes `[mcp]`, a project's or a person's switch, nor a client's
-//! mark (`edit_config` refuses `mcp.*`; the field tables read those switches only).
+//! sends mail but what the person opened as a special permission (an
+//! automatic reply, an unsubscription), and nothing writes a meeting with
+//! others. **Agents never change their own access**: no tool writes
+//! `[mcp]`, a project's or a person's switch, nor a client's mark
+//! (`edit_config` refuses `mcp.*`; the field tables read those switches
+//! only), and a project an agent makes takes the profile's default.
 //!
 //! **Stored** in `[mcp]` of config.toml, shared with the settings: `reach`
 //! (a table, one key per type set), `show_codes`, `show_numbers`,
@@ -91,15 +106,15 @@ pub struct Type {
     /// what the consent keeps while it is off (`Access::kept_kinds`). None
     /// where no address names it alone (time, rules, settings…): its tools alone are closed.
     pub kinds: &'static [Kind],
-    /// Whether an agent can write anything of it: never the phone's
-    /// messages, which other apps sent; read at most.
+    /// Whether an agent can write anything of it (every type now: the phone's
+    /// messages by the Porch's marks on them, their words never).
     pub writable: bool,
 }
 
 /// Every type of thing, in the page's order: mail and what the day holds
 /// first, then money and papers, then the phone, then Sioul's own workings.
 pub const TYPES: [Type; 22] = [
-    Type { id: "mail", kinds: &[Kind::Mail], writable: true },
+    Type { id: "mail", kinds: &[Kind::Mail, Kind::Draft], writable: true },
     Type { id: "tasks", kinds: &[Kind::Task], writable: true },
     Type { id: "agenda", kinds: &[Kind::Event], writable: true },
     Type { id: "contacts", kinds: &[Kind::Contact], writable: true },
@@ -117,7 +132,7 @@ pub const TYPES: [Type; 22] = [
     Type { id: "contracts", kinds: &[Kind::Contract], writable: true },
     Type { id: "supplies", kinds: &[Kind::Supply], writable: true },
     Type { id: "texts", kinds: &[Kind::Text], writable: true },
-    Type { id: "phone", kinds: &[], writable: false },
+    Type { id: "phone", kinds: &[], writable: true },
     Type { id: "rules", kinds: &[], writable: true },
     Type { id: "settings", kinds: &[], writable: true },
     Type { id: "spam", kinds: &[], writable: true },
@@ -131,6 +146,34 @@ pub fn type_of(id: &str) -> Option<&'static Type> {
 /// The type a kind of thing belongs to, if one holds it alone.
 pub fn type_of_kind(kind: Kind) -> Option<&'static Type> {
     TYPES.iter().find(|t| t.kinds.contains(&kind))
+}
+
+/// The type a setting of config.toml belongs to, by its section (the first
+/// part of its key, as `edit_config` names it: `account[].host`,
+/// `invoice.rate`): the row an agent's change of it needs read and written on
+/// a populated profile (rule 2 of 15 December 2026, `config::populated`).
+/// None for Sioul's own workings (looks, hours, notices, the sharing…),
+/// which the settings row alone opens.
+pub fn type_of_setting(key: &str) -> Option<&'static str> {
+    let section = key.trim().split(['.', '[']).next().unwrap_or_default();
+    let id = match section {
+        "account" | "accounts" | "accounts_off" | "mail" | "known_senders" | "blocked_senders" | "porch" | "filed_words" => "mail",
+        "spam" => "spam",
+        "tasks" | "planning" | "routines" => "tasks",
+        "agenda" | "office_hours" | "time_off" | "vacations" => "agenda",
+        "contacts" => "contacts",
+        "notes_root" | "notes_folder" => "notes",
+        "invoice" => "invoices",
+        "clients" => "clients",
+        "letters" => "letters",
+        "papers" => "papers",
+        "supplies" => "supplies",
+        "site" | "sites" | "site_order" => "sites",
+        "presets" => "rules",
+        "calls" => "phone",
+        _ => return None,
+    };
+    Some(id)
 }
 
 /// The older switch an older Sioul reads for a type (`[mcp] texts`, `[mcp]
@@ -147,24 +190,34 @@ pub fn legacy_key(id: &str) -> Option<&'static str> {
 fn legacy(mcp: &McpSettings, id: &str) -> Option<bool> {
     match id {
         "texts" => Some(mcp.texts),
-        "spam" => Some(mcp.spam),
+        "spam" => mcp.spam,
         _ => None,
     }
 }
 
+/// Whether what the person has not set opens to agents (`[mcp]
+/// open_unsaid`): false on a new profile (rule 5 of 15 December 2026), true
+/// on one from before. The one default every unsaid switch follows: a type's
+/// row, things in no project, a new project, and the person's own health's
+/// switch once Sioul has it (branch health-open: unsaid, it reads this).
+pub fn opens_unsaid(mcp: &McpSettings) -> bool {
+    mcp.open_unsaid
+}
+
 /// How far agents reach type `id`, as `[mcp]` says it: the person's word in
-/// `[mcp.reach]`, else read and written. The texts and the spam filter keep
-/// their older switch too (`legacy_key`), which the page writes beside its
-/// row: when the two disagree, an older Sioul (or a hand) changed the switch
-/// since, and the switch wins, on read and written, off kept. A type with
-/// nothing to write (the phone's messages) is read at most.
+/// `[mcp.reach]`, else what is unsaid says (`opens_unsaid`: kept on a new
+/// profile, read and written on one from before). The texts and the spam
+/// filter keep their older switch too (`legacy_key`), which the page writes
+/// beside its row: when the two disagree, an older Sioul (or a hand) changed
+/// the switch since, and the switch wins, on read and written, off kept. A
+/// type with nothing to write is read at most.
 pub fn reach_in(mcp: &McpSettings, id: &str) -> Reach {
     let as_switch = |on: bool| if on { Reach::Write } else { Reach::Off };
     let reach = match (mcp.reach.get(id).copied(), legacy(mcp, id)) {
         (Some(set), Some(on)) if set.writes() != on => as_switch(on),
         (Some(set), _) => set,
         (None, Some(on)) => as_switch(on),
-        (None, None) => Reach::Write,
+        (None, None) => as_switch(opens_unsaid(mcp)),
     };
     match type_of(id) {
         Some(t) if !t.writable && reach == Reach::Write => Reach::Read,
@@ -186,16 +239,28 @@ pub enum Protection {
     /// The calls of the person's phones, apart from the texts (`[mcp] calls`; unsaid, as the texts).
     /// The gate the calls' tools ask (`Access::opens`, `consent::Consent::calls`).
     Calls,
-    /// The person's own health: open unless closed. Its switch is the
-    /// persons' store's (`[me] health_to_agents`, branch health-open), which
-    /// this Sioul does not have yet: here it stays kept from agents
-    /// (`consent::Consent::keep_errands`), as before.
+    /// The person's own health. Its switch is the persons' store's (`[me]
+    /// health_to_agents`, branch health-open), which this Sioul does not
+    /// have yet: here it stays kept from agents
+    /// (`consent::Consent::keep_errands`), as before. Unsaid, it follows
+    /// `opens_unsaid`: closed on a new profile (the owner's answer of 15
+    /// December 2026), open on a profile from before.
     OwnHealth,
+    /// Turning a rule on, Sioul's own or the agent's, when the person asks
+    /// (`[mcp] rules_on`, rule 4 of 15 December 2026): closed unless opened.
+    RulesOn,
+    /// Turning on a rule that answers mail by itself, an automatic reply,
+    /// with `RulesOn` (`[mcp] autoreplies`): closed unless opened.
+    Autoreplies,
+    /// Unsubscribing the person from a mailing list, when the person asks
+    /// (`[mcp] unsubscribe`): closed unless opened. Sending the unsubscription
+    /// is the window's act, as a message's other changes are.
+    Unsubscribe,
 }
 
 impl Protection {
-    /// The five, in the page's order.
-    pub const ALL: [Protection; 5] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth];
+    /// The eight, in the page's order: the protections, then the special permissions.
+    pub const ALL: [Protection; 8] = [Protection::Codes, Protection::Numbers, Protection::PurgeTrash, Protection::Calls, Protection::OwnHealth, Protection::RulesOn, Protection::Autoreplies, Protection::Unsubscribe];
 
     /// Its id, for its words (`set-ai-<id>`, `set-ai-<id>-help`).
     pub fn id(self) -> &'static str {
@@ -205,6 +270,9 @@ impl Protection {
             Protection::PurgeTrash => "purge-trash",
             Protection::Calls => "calls",
             Protection::OwnHealth => "own-health",
+            Protection::RulesOn => "rules-on",
+            Protection::Autoreplies => "autoreplies",
+            Protection::Unsubscribe => "unsubscribe",
         }
     }
 
@@ -216,6 +284,9 @@ impl Protection {
             Protection::PurgeTrash => "mcp.purge_trash",
             Protection::Calls => "mcp.calls",
             Protection::OwnHealth => OWN_HEALTH_KEY,
+            Protection::RulesOn => "mcp.rules_on",
+            Protection::Autoreplies => "mcp.autoreplies",
+            Protection::Unsubscribe => "mcp.unsubscribe",
         }
     }
 }
@@ -263,6 +334,12 @@ pub struct Access {
     pub calls: bool,
     /// The person's own health.
     pub own_health: bool,
+    /// Rules may be turned on.
+    pub rules_on: bool,
+    /// Automatic replies may be turned on (with `rules_on`).
+    pub autoreplies: bool,
+    /// The person may be unsubscribed from a list.
+    pub unsubscribe: bool,
 }
 
 impl Access {
@@ -284,6 +361,9 @@ impl Access {
             purge_trash: mcp.purge_trash,
             calls: mcp.calls.unwrap_or_else(|| reach_in(mcp, "texts").reads()),
             own_health: own_health.unwrap_or(false),
+            rules_on: mcp.rules_on,
+            autoreplies: mcp.autoreplies,
+            unsubscribe: mcp.unsubscribe,
         }
     }
 
@@ -319,6 +399,10 @@ impl Access {
                 Protection::PurgeTrash => self.purge_trash,
                 Protection::Calls => self.calls,
                 Protection::OwnHealth => self.own_health,
+                Protection::RulesOn => self.rules_on,
+                // An automatic reply is a rule turned on: both switches.
+                Protection::Autoreplies => self.rules_on && self.autoreplies,
+                Protection::Unsubscribe => self.unsubscribe,
             }
     }
 
@@ -355,28 +439,33 @@ mod tests {
         toml::from_str::<Config>(toml_text).unwrap().mcp
     }
 
-    /// Lean and permissive: every type read and written, the texts kept and
-    /// the spam filter open as their older switches say, every protection
-    /// closed, the calls with the texts, the person's own health kept while
-    /// this Sioul has no switch for it.
+    /// Conservative (rule 5 of 15 December 2026): on a new profile every
+    /// type kept, the texts and the spam filter with them, every protection
+    /// closed; on a profile from before (`open_unsaid`), every type read and
+    /// written but the texts, as before, the spam filter on, every
+    /// protection still closed.
     #[test]
-    fn the_page_s_defaults_are_lean() {
-        let access = Access::of(&Config::default());
+    fn the_page_s_defaults_are_conservative() {
+        let new = Access::of(&Config::default());
         for t in &TYPES {
-            let expected = match t.id {
-                "texts" => Reach::Off,
-                "phone" => Reach::Read,
-                _ => Reach::Write,
-            };
-            assert_eq!(access.reach(t.id), expected, "{}", t.id);
+            assert_eq!(new.reach(t.id), Reach::Off, "{} kept on a new profile", t.id);
         }
         for p in Protection::ALL {
-            assert!(!access.opens(p), "{p:?} closed by default");
+            assert!(!new.opens(p), "{p:?} closed by default");
         }
-        assert_eq!(access.mask(), Mask::ALL);
-        assert_eq!(access.kept_kinds(), vec![Kind::Text]);
-        assert_eq!(access.reach("no-such-type"), Reach::Off);
-        assert_eq!(access.reach_of_kind(Kind::Web), Reach::Write);
+        assert_eq!(new.mask(), Mask::ALL);
+        assert!(new.kept_kinds().contains(&Kind::Mail) && new.kept_kinds().contains(&Kind::Draft) && new.kept_kinds().contains(&Kind::Text));
+        assert_eq!(new.reach_of_kind(Kind::Web), Reach::Write, "a web page is no one's type: as agents are, on");
+        let before = Access::in_settings(&mcp("[mcp]\nopen_unsaid = true\n"), None, None);
+        for t in &TYPES {
+            let expected = if t.id == "texts" { Reach::Off } else { Reach::Write };
+            assert_eq!(before.reach(t.id), expected, "{} as before on a profile from before", t.id);
+        }
+        for p in Protection::ALL {
+            assert!(!before.opens(p), "{p:?} closed whatever is unsaid");
+        }
+        assert_eq!(before.kept_kinds(), vec![Kind::Text]);
+        assert_eq!(before.reach("no-such-type"), Reach::Off);
         let ids: Vec<&str> = TYPES.iter().map(|t| t.id).collect();
         let mut unique = ids.clone();
         unique.sort_unstable();
@@ -385,24 +474,40 @@ mod tests {
         for kind in TYPES.iter().flat_map(|t| t.kinds) {
             assert_eq!(TYPES.iter().filter(|t| t.kinds.contains(kind)).count(), 1, "{kind:?} in one type alone");
         }
+        assert!(TYPES.iter().all(|t| t.writable), "every type written once opened (rule 1)");
+    }
+
+    /// A setting belongs to the type of its section; Sioul's own workings to none.
+    #[test]
+    fn a_setting_belongs_to_its_type() {
+        for (key, id) in [("account[].host", Some("mail")), ("invoice.rate", Some("invoices")), ("agenda.week_starts", Some("agenda")), ("site[].url", Some("sites")), ("presets.letter-done.on", Some("rules")), ("looks.size", None), ("language", None)] {
+            assert_eq!(type_of_setting(key), id, "{key}");
+        }
+        for id in TYPES.iter().filter_map(|t| type_of_setting(t.id)) {
+            assert!(type_of(id).is_some(), "{id}");
+        }
     }
 
     /// Each row as the person sets it; the texts' and the spam filter's
     /// older switches agree with it, or win when they changed since (an
-    /// older Sioul); the phone's messages read at most.
+    /// older Sioul); the phone's messages written by their marks.
     #[test]
     fn a_row_says_how_far_agents_reach_a_type() {
         let set = mcp("[mcp]\ntexts = false\n[mcp.reach]\nmail = \"read\"\nnotes = \"off\"\ntexts = \"read\"\nphone = \"write\"\n");
-        assert_eq!((reach_in(&set, "mail"), reach_in(&set, "notes"), reach_in(&set, "tasks")), (Reach::Read, Reach::Off, Reach::Write));
+        assert_eq!((reach_in(&set, "mail"), reach_in(&set, "notes"), reach_in(&set, "tasks")), (Reach::Read, Reach::Off, Reach::Off), "a type never set: kept on a new profile");
+        let before = mcp("[mcp]\nopen_unsaid = true\ntexts = false\n[mcp.reach]\nmail = \"read\"\nnotes = \"off\"\ntexts = \"read\"\n");
+        assert_eq!(reach_in(&before, "tasks"), Reach::Write, "never set, on a profile from before: as before");
         assert_eq!(reach_in(&set, "texts"), Reach::Read, "read, its switch off as the page writes it");
-        assert_eq!(reach_in(&set, "phone"), Reach::Read, "nothing to write");
+        assert_eq!(reach_in(&set, "phone"), Reach::Write, "the Porch's marks on them");
         // An older Sioul turned the texts on since: its switch wins.
         assert_eq!(reach_in(&mcp("[mcp]\ntexts = true\n[mcp.reach]\ntexts = \"read\"\n"), "texts"), Reach::Write);
         // … or off.
         assert_eq!(reach_in(&mcp("[mcp]\ntexts = false\n[mcp.reach]\ntexts = \"write\"\n"), "texts"), Reach::Off);
         assert_eq!(reach_in(&mcp("[mcp]\nspam = false\n"), "spam"), Reach::Off);
+        assert_eq!(reach_in(&mcp("[mcp]\nspam = true\n"), "spam"), Reach::Write, "said: as said, whatever is unsaid");
+        assert_eq!(reach_in(&mcp("[mcp]\nopen_unsaid = true\n"), "spam"), Reach::Write, "unsaid on a profile from before: on, as before");
         assert_eq!(reach_in(&mcp("[mcp]\ntexts = true\n"), "texts"), Reach::Write);
-        let access = Access::in_settings(&set, None, None);
+        let access = Access::in_settings(&before, None, None);
         assert_eq!(access.read_only_and_off(), (vec!["mail", "texts"], vec!["notes"]));
         assert_eq!(access.kept_kinds(), vec![Kind::Note]);
         assert_eq!(access.reach_of_kind(Kind::Mail), Reach::Read);
@@ -412,7 +517,7 @@ mod tests {
     /// the texts until said; the general switch off closes everything.
     #[test]
     fn each_protection_has_its_own_switch() {
-        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\n"), None, Some(true));
+        let open = Access::in_settings(&mcp("[mcp]\nshow_codes = true\nshow_numbers = true\npurge_trash = true\ncalls = true\nrules_on = true\nautoreplies = true\nunsubscribe = true\n"), None, Some(true));
         for p in Protection::ALL {
             assert!(open.opens(p), "{p:?}");
         }
@@ -420,6 +525,12 @@ mod tests {
         let codes = Access::in_settings(&mcp("[mcp]\nshow_codes = true\n"), None, None);
         assert_eq!(codes.mask(), Mask { codes: false, numbers: true });
         assert!(!codes.opens(Protection::Numbers) && !codes.opens(Protection::PurgeTrash));
+        // The special permissions (rule 4): each its own; an automatic reply needs rules turned on too.
+        let replies = Access::in_settings(&mcp("[mcp]\nautoreplies = true\n"), None, None);
+        assert!(!replies.opens(Protection::Autoreplies) && !replies.opens(Protection::RulesOn), "an automatic reply is a rule turned on");
+        let rules = Access::in_settings(&mcp("[mcp]\nrules_on = true\n"), None, None);
+        assert!(rules.opens(Protection::RulesOn) && !rules.opens(Protection::Autoreplies) && !rules.opens(Protection::Unsubscribe));
+        assert!(Access::in_settings(&mcp("[mcp]\nunsubscribe = true\n"), None, None).opens(Protection::Unsubscribe));
         // The calls: with the texts while unsaid, as before; their own once said.
         assert!(Access::in_settings(&mcp("[mcp]\ntexts = true\n"), None, None).opens(Protection::Calls));
         assert!(!Access::in_settings(&mcp("[mcp]\ntexts = true\ncalls = false\n"), None, None).opens(Protection::Calls));

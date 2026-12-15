@@ -42,7 +42,7 @@ fn home(name: &str) -> PathBuf {
     }
     std::fs::create_dir_all(root.join("config/sioul")).unwrap();
     let store = Store::create(&profile(&root), &RootKey::test(), Options::default()).unwrap();
-    store.write(&sioul_core::sealed::LogicalPath::new("config/config.toml").unwrap(), b"language = \"en\"\n", Default::default()).unwrap();
+    store.write(&sioul_core::sealed::LogicalPath::new("config/config.toml").unwrap(), b"language = \"en\"\n\n[mcp]\nopen_unsaid = true\n", Default::default()).unwrap();
     root
 }
 

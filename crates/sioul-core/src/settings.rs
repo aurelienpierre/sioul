@@ -294,9 +294,11 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     let s = b.push("mcp.reach", "ai-reach", Kind::Radios, SettingValue::Texts(cells));
     s.rows = agents::TYPES.iter().map(|t| Choice { value: SettingValue::Text(t.id.to_string()), label: tr.text(&format!("set-ai-type-{}", t.id), None) }).collect();
     s.choices = Reach::ALL.iter().map(|r| Choice { value: SettingValue::Text(r.id().to_string()), label: tr.text(&format!("set-ai-reach-{}", r.id()), None) }).collect();
+    // What the person has not set: kept on a new profile, open on one from before (rule 5 of 15 December 2026).
+    b.push("mcp.open_unsaid", "ai-open-unsaid", Kind::Bool, SettingValue::Bool(agents::opens_unsaid(&config.mcp)));
     // Where: things in no project, then each project, person and client, each open or kept.
     b.group = tr.text("set-ai-where-group", None);
-    b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects));
+    b.push("mcp.outside_projects", "mcp-outside-projects", Kind::Bool, SettingValue::Bool(config.mcp.outside_projects()));
     // Each project but those put away: its switch, `project.<id>.ai`, a row of the grid "project".
     let projects: Vec<crate::projects::Project> = config.records_root().and_then(|root| crate::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
     let projects: Vec<&crate::projects::Project> = projects.iter().filter(|p| p.state() != crate::projects::State::Archived).collect();
@@ -338,6 +340,10 @@ fn agents_rows(b: &mut Builder<'_>, config: &Config) {
     if let Some(open) = agents::own_health_switch() {
         b.push(Protection::OwnHealth.key(), "ai-own-health", Kind::Bool, SettingValue::Bool(open));
     }
+    // The special permissions (rule 4 of 15 December 2026), each closed until opened.
+    b.push(Protection::RulesOn.key(), "ai-rules-on", Kind::Bool, SettingValue::Bool(config.mcp.rules_on));
+    b.push(Protection::Autoreplies.key(), "ai-autoreplies", Kind::Bool, SettingValue::Bool(config.mcp.autoreplies));
+    b.push(Protection::Unsubscribe.key(), "ai-unsubscribe", Kind::Bool, SettingValue::Bool(config.mcp.unsubscribe));
     b.group = tr.text("set-ai-limits-group", None);
     b.note(tr.text("set-ai-limits", None), Vec::new());
 }
@@ -2092,7 +2098,7 @@ mod tests {
                 "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.asked_days", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"
+                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"
             ]
         );
         // Notes, papers and letters on your server: the Sharing tab's, the folders there once an account is chosen.
@@ -2517,7 +2523,7 @@ mod tests {
         }
         assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
         let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
-        assert_eq!(keys, ["mcp.reach", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"]);
+        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"]);
         for row in &rows {
             assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
         }
@@ -2525,11 +2531,14 @@ mod tests {
         assert_eq!(grid.rows.len(), crate::agents::TYPES.len());
         assert_eq!(grid.choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>(), ["off", "read", "write"].map(|w| SettingValue::Text(w.into())));
         let SettingValue::Texts(cells) = &grid.value else { panic!("{grid:?}") };
-        assert!(cells.contains(&"mail:write".to_string()) && cells.contains(&"texts:off".to_string()) && cells.contains(&"phone:read".to_string()) && cells.contains(&"spam:write".to_string()), "{cells:?}");
+        // A new profile (rule 5 of 15 December 2026): every type kept until opened, what is unsaid kept too.
+        assert!(cells.iter().all(|c| c.ends_with(":off")) && cells.contains(&"mail:off".to_string()) && cells.contains(&"spam:off".to_string()), "{cells:?}");
+        assert_eq!(rows.iter().find(|s| s.key == "mcp.open_unsaid").unwrap().value, SettingValue::Bool(false));
+        assert_eq!(rows.iter().find(|s| s.key == "mcp.outside_projects").unwrap().value, SettingValue::Bool(false));
         let projects = rows.iter().find(|s| s.key == "project").unwrap();
         assert_eq!(projects.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["Taxes", "The flat"], "the one put away is left out");
         assert_eq!(projects.value, SettingValue::Texts(vec!["taxes.ai:open".into(), "flat.ai:closed".into()]));
-        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls"] {
+        for key in ["mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe"] {
             assert_eq!(rows.iter().find(|s| s.key == key).unwrap().value, SettingValue::Bool(false), "{key} closed by default");
         }
         // Each row saved as the window saves it (`change`: the grid's row by `<key>.<row>`).
@@ -2539,9 +2548,9 @@ mod tests {
         change(&path, "project.flat.ai", Some(&projects.value), &SettingValue::Text("open".into())).unwrap();
         change(&path, "mcp.show_codes", None, &SettingValue::Bool(true)).unwrap();
         let written = Config::load(&path).unwrap();
-        assert_eq!((written.mcp.reach.get("mail"), written.mcp.reach.get("phone")), (Some(&Reach::Read), Some(&Reach::Read)), "nothing to write of the phone's messages: read");
+        assert_eq!((written.mcp.reach.get("mail"), written.mcp.reach.get("phone")), (Some(&Reach::Read), Some(&Reach::Write)), "the phone's messages written by their marks");
         assert_eq!((crate::agents::reach_in(&written.mcp, "texts"), crate::agents::reach_in(&written.mcp, "spam")), (Reach::Read, Reach::Read));
-        assert!(!written.mcp.texts && !written.mcp.spam, "an older Sioul, on or off alone: off, never looser than the page");
+        assert!(!written.mcp.texts && written.mcp.spam == Some(false), "an older Sioul, on or off alone: off, never looser than the page");
         change(&path, "mcp.reach.texts", None, &SettingValue::Text("write".into())).unwrap();
         assert!(Config::load(&path).unwrap().mcp.texts, "read and written: on for an older Sioul too");
         assert!(written.mcp.show_codes && crate::projects::ProjectStore::load(&notes).unwrap().get("flat").unwrap().ai);

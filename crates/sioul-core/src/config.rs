@@ -1518,20 +1518,30 @@ impl ExtensionSettings {
 /// adding (`[mcp]`, docs/mcp.md).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct McpSettings {
+    /// Whether what the person has not set opens to agents (the owner's rule
+    /// 5 of 15 December 2026: default access is conservative). Unsaid, false:
+    /// a type's row never set, things in no project, the spam filter's tools
+    /// and a new project are kept from agents until opened. A profile from
+    /// before that day has it written true once (`migrate_agents_defaults`),
+    /// so that nothing it reached is closed by the update; a new
+    /// configuration file is born with it false (`read_document`).
+    #[serde(default)]
+    pub open_unsaid: bool,
     /// The spam filter's tools (`spam_status`… `spam_label`): its numbers,
     /// its worst errors, what it would do, the review queue, a label, the
-    /// corpus's download and a training run apart. On unless set to false.
-    #[serde(default = "yes")]
-    pub spam: bool,
+    /// corpus's download and a training run apart. Unsaid, as `open_unsaid`
+    /// says (on before 15 December 2026); the page's spam row writes it.
+    #[serde(default)]
+    pub spam: Option<bool>,
     /// Things in no project (the Porch's other mail, tasks of no project,
     /// general notes, the agenda, contacts, the phone's messages, papers,
-    /// letters, budgets no project uses): open to agents unless set to false
-    /// (since 0.5.2: an agent is an aid only when it can reach the person's
-    /// admin; closed before). Projects are each opened on their own (`ai` in
-    /// `sioul-projects.toml`, `consent`); health and the persons of the
-    /// household keep their own switches.
-    #[serde(default = "yes")]
-    pub outside_projects: bool,
+    /// letters, budgets no project uses), `outside_projects` in the file:
+    /// unsaid, as `open_unsaid` says (open since 0.5.2 until 15 December
+    /// 2026; read it through `outside_projects()`). Projects are each opened
+    /// on their own (`ai` in `sioul-projects.toml`, `consent`); health and
+    /// the persons of the household keep their own switches.
+    #[serde(default, rename = "outside_projects")]
+    pub outside: Option<bool>,
     /// Your texts (SMS and MMS, docs/texts.md): read and searched, a draft
     /// written that waits in the Texts page. Off unless set to true: texts
     /// carry other people's words.
@@ -1568,11 +1578,32 @@ pub struct McpSettings {
     /// they did before.
     #[serde(default)]
     pub calls: Option<bool>,
+    /// An agent may turn rules on, Sioul's own and its own, when the person
+    /// asks (`agents::Protection::RulesOn`, rule 4 of 15 December 2026):
+    /// closed unless set to true.
+    #[serde(default)]
+    pub rules_on: bool,
+    /// An agent may turn on a rule that answers mail by itself (an automatic
+    /// reply), with `rules_on` (`agents::Protection::Autoreplies`): closed
+    /// unless set to true.
+    #[serde(default)]
+    pub autoreplies: bool,
+    /// An agent may unsubscribe the person from a mailing list, when the
+    /// person asks (`agents::Protection::Unsubscribe`): closed unless set to true.
+    #[serde(default)]
+    pub unsubscribe: bool,
+}
+
+impl McpSettings {
+    /// Whether things in no project reach agents: as set, else as what is unsaid (`open_unsaid`).
+    pub fn outside_projects(&self) -> bool {
+        self.outside.unwrap_or(self.open_unsaid)
+    }
 }
 
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { spam: true, outside_projects: true, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None }
+        McpSettings { open_unsaid: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false }
     }
 }
 
@@ -2777,6 +2808,50 @@ pub fn migrate_attention(path: &Path) -> Result<bool, String> {
     })
 }
 
+/// A configuration file as Sioul starts it: what the person has not set
+/// stays kept from AI agents (`McpSettings::open_unsaid`, rule 5 of 15
+/// December 2026), said in the file so that no later start takes the
+/// profile for one from before (`migrate_agents_defaults`).
+const BORN: &str = "# Sioul configuration (examples/config.toml explains each setting).\n\n[mcp]\n# What you have not set stays kept from AI agents (Settings ▸ AI agents).\nopen_unsaid = false\n";
+
+/// Whether a profile holds things already, as its settings say: an account
+/// (on or off) or a site (rule 2 of 15 December 2026: configuration on a
+/// populated profile honours the types' rows; `migrate_agents_defaults`).
+/// The settings alone, so that the answer never depends on what another
+/// store on this computer holds.
+pub fn populated(config: &Config) -> bool {
+    !config.accounts.is_empty() || !config.accounts_off.is_empty() || !config.sites.is_empty()
+}
+
+/// What AI agents reach on a profile from before 15 December 2026, kept as
+/// it was (the owner's rule 5 that day: default access is conservative, and
+/// nothing the person opened is closed by the update): `[mcp] open_unsaid = true`
+/// written once, when the file says nothing of it and the profile is
+/// populated (`populated`) or already says something of agents (`[mcp]`).
+/// A file that says it, either way, is left as it is; a file that is not
+/// there is left to be born (`read_document`, false). Run at each start of
+/// the window and of `sioul mcp`, before anything reads `[mcp]`. Returns
+/// whether it wrote.
+pub fn migrate_agents_defaults(path: &Path) -> Result<bool, String> {
+    if !path.present() {
+        return Ok(false);
+    }
+    crate::filelock::with_lock(path, || {
+        let mut doc = read_document(path)?;
+        let said = doc.get("mcp").and_then(Item::as_table_like).is_some_and(|mcp| mcp.contains_key("open_unsaid"));
+        if said {
+            return Ok(false);
+        }
+        let config = Config::from_text(path, &doc.to_string())?;
+        let from_before = doc.get("mcp").is_some() || populated(&config);
+        let mcp = doc.entry("mcp").or_insert(Item::Table(Table::new()));
+        let Some(table) = mcp.as_table_like_mut() else { return Err(format!("{}: `mcp` is not a table", path.display())) };
+        table.insert("open_unsaid", value(from_before));
+        write_document(path, &doc)?;
+        Ok(true)
+    })
+}
+
 /// The two old switches (`[porch] call_back`, `call_again`) as the preset
 /// says them: on when either is; its ways those that are on; both off, off,
 /// its ways as they were (`kept`), else both.
@@ -3819,7 +3894,7 @@ fn filter_table(filter: &crate::rules::Filter) -> Result<Table, String> {
 pub(crate) fn read_document(path: &Path) -> Result<DocumentMut, String> {
     let text = match crate::files::read_to_string(path) {
         Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::from("# Sioul configuration (examples/config.toml explains each setting).\n"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::from(BORN),
         Err(e) => return Err(format!("{}: {e}", path.display())),
     };
     text.parse().map_err(|e: toml_edit::TomlError| format!("{}: {}", path.display(), toml_parse_error(&text, e.span(), &e.to_string())))
@@ -4459,13 +4534,65 @@ mod tests {
     use super::*;
 
     #[test]
-    fn things_outside_projects_are_open_unless_closed() {
-        assert!(McpSettings::default().outside_projects);
-        assert!(toml::from_str::<Config>("").unwrap().mcp.outside_projects);
-        assert!(toml::from_str::<Config>("[mcp]\nspam = false\n").unwrap().mcp.outside_projects);
-        assert!(!toml::from_str::<Config>("[mcp]\noutside_projects = false\n").unwrap().mcp.outside_projects);
-        // What stays closed until opened: texts and calls, work and school accounts.
-        assert!(!McpSettings::default().texts && !McpSettings::default().work_accounts);
+    fn things_outside_projects_follow_what_is_unsaid() {
+        // A new profile: kept until opened (rule 5 of 15 December 2026).
+        assert!(!McpSettings::default().outside_projects());
+        assert!(!toml::from_str::<Config>("").unwrap().mcp.outside_projects());
+        assert!(!toml::from_str::<Config>("[mcp]\nspam = false\n").unwrap().mcp.outside_projects());
+        assert!(toml::from_str::<Config>("[mcp]\noutside_projects = true\n").unwrap().mcp.outside_projects());
+        // A profile from before: open, as since 0.5.2, unless closed.
+        assert!(toml::from_str::<Config>("[mcp]\nopen_unsaid = true\n").unwrap().mcp.outside_projects());
+        assert!(!toml::from_str::<Config>("[mcp]\nopen_unsaid = true\noutside_projects = false\n").unwrap().mcp.outside_projects());
+        // What stays closed until opened whatever is unsaid: texts and calls, work and school
+        // accounts, the special permissions.
+        let open = toml::from_str::<Config>("[mcp]\nopen_unsaid = true\n").unwrap().mcp;
+        assert!(!open.texts && !open.work_accounts && !open.rules_on && !open.autoreplies && !open.unsubscribe);
+    }
+
+    /// Rule 5 of 15 December 2026: a profile from before keeps what its
+    /// agents reached (`open_unsaid = true` written once: populated, or
+    /// already saying something of agents); a new one stays conservative (a
+    /// file Sioul starts says `open_unsaid = false`, which no later start
+    /// turns, even once the profile holds an account); a file that says it
+    /// is left as it is; no file, nothing written.
+    #[test]
+    fn a_profile_from_before_keeps_what_its_agents_reached() {
+        let dir = std::env::temp_dir().join(format!("sioul-agents-defaults-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, text: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let account = "[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n";
+        // Hers: accounts, nothing said of agents. Written once, her comments kept.
+        let hers = file("hers.toml", &format!("# mine\nlanguage = \"fr\"\n\n{account}"));
+        assert!(migrate_agents_defaults(&hers).unwrap());
+        let text = std::fs::read_to_string(&hers).unwrap();
+        assert!(text.starts_with("# mine\n") && text.contains("open_unsaid = true"), "{text}");
+        let config = Config::load(&hers).unwrap();
+        assert!(config.mcp.open_unsaid && config.mcp.outside_projects() && crate::agents::reach_in(&config.mcp, "mail") == crate::agents::Reach::Write);
+        assert!(!migrate_agents_defaults(&hers).unwrap(), "once");
+        // A profile that said something of agents already, with no account: from before too.
+        let said = file("said.toml", "[mcp]\nshow_codes = true\n");
+        assert!(migrate_agents_defaults(&said).unwrap() && Config::load(&said).unwrap().mcp.open_unsaid);
+        // An empty profile of before: conservative, and said, so that a later account changes nothing.
+        let empty = file("empty.toml", "language = \"en\"\n");
+        assert!(migrate_agents_defaults(&empty).unwrap());
+        assert!(!Config::load(&empty).unwrap().mcp.open_unsaid);
+        std::fs::write(&empty, format!("{}\n{account}", std::fs::read_to_string(&empty).unwrap())).unwrap();
+        assert!(!migrate_agents_defaults(&empty).unwrap() && !Config::load(&empty).unwrap().mcp.open_unsaid);
+        // A file Sioul starts: conservative, said, kept so whatever it holds later.
+        let born = dir.join("born.toml");
+        set_toml_literal(&born, "language", "\"en\"").unwrap();
+        let text = std::fs::read_to_string(&born).unwrap();
+        assert!(text.contains("open_unsaid = false"), "{text}");
+        std::fs::write(&born, format!("{text}\n{account}")).unwrap();
+        assert!(!migrate_agents_defaults(&born).unwrap() && !Config::load(&born).unwrap().mcp.open_unsaid);
+        // No file: nothing written.
+        assert!(!migrate_agents_defaults(&dir.join("none.toml")).unwrap() && !dir.join("none.toml").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Settings ▸ AI agents' keys in `[mcp]` (`agents`): each type's reach

@@ -87,7 +87,7 @@ pub fn changes_what_reaches(action: &str, writes: declare::Writes) -> bool {
 /// The projects open to agents in `store`, by id (`consent::Consent`).
 pub fn open_projects(store: Option<&crate::projects::ProjectStore>, config: &crate::config::Config) -> BTreeSet<String> {
     let projects = store.map(|s| s.projects.clone()).unwrap_or_default();
-    crate::consent::Consent::new(&projects, config.mcp.outside_projects).open_projects().into_iter().collect()
+    crate::consent::Consent::new(&projects, config.mcp.outside_projects()).open_projects().into_iter().collect()
 }
 
 /// The rules' list on this device: `$XDG_DATA_HOME/sioul/rules.toml`.

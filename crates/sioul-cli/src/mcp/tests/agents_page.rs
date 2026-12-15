@@ -148,16 +148,16 @@ fn the_mail_s_doors_follow_the_page() {
 fn the_instructions_say_the_page_as_it_is() {
     let instructions = |server: &mut Server| ask(server, "initialize", json!({ "protocolVersion": PROTOCOL_VERSION }))["result"]["instructions"].as_str().unwrap().to_string();
     let usual = instructions(&mut server());
-    for said in ["[code hidden]", "[link hidden]", "kept from you: texts", "no message is deleted for good from the trash", "the phones' calls kept from you", "their own health kept from you", "an unsubscription included", "a meeting with others is never written", "Settings ▸ AI agents", "no tool changes it"] {
+    for said in ["[code hidden]", "[link hidden]", "kept from you: texts", "no message is deleted for good from the trash", "the phones' calls kept from you", "their own health kept from you", "nothing here sends mail but what the person opened", "no rule turned on, no automatic reply, no unsubscription by you", "a meeting with others is never written", "Settings ▸ AI agents", "no tool changes it"] {
         assert!(usual.contains(said), "{said}: {usual}");
     }
     assert!(!usual.contains("sioul:call/") && usual.chars().count() <= 3_600, "{} characters", usual.chars().count());
     let path = with(
         "open",
-        &[("mcp.show_codes", "true"), ("mcp.show_numbers", "true"), ("mcp.purge_trash", "true"), ("mcp.calls", "true"), ("mcp.texts", "true"), ("mcp.reach.mail", "\"read\""), ("mcp.reach.money", "\"off\""), ("mcp.reach.notes", "\"off\"")],
+        &[("mcp.show_codes", "true"), ("mcp.show_numbers", "true"), ("mcp.purge_trash", "true"), ("mcp.calls", "true"), ("mcp.texts", "true"), ("mcp.reach.mail", "\"read\""), ("mcp.reach.money", "\"off\""), ("mcp.reach.notes", "\"off\""), ("mcp.rules_on", "true")],
     );
     let open = instructions(&mut Server::new(&path, "en"));
-    for said in ["given as written", "given whole", "may be deleted for good, only when the person asks", "the phones' calls given", "sioul:call/", "read only, mail and drafts", "kept from you, notes, budgets and payments", "an unsubscription included", "a meeting with others is never written"] {
+    for said in ["given as written", "given whole", "may be deleted for good, only when the person asks", "the phones' calls given", "sioul:call/", "read only, mail and drafts", "kept from you, notes, budgets and payments", "special permissions given, each only when the person asks: turning rules on", "nothing here sends mail but what the person opened", "a meeting with others is never written"] {
         assert!(open.contains(said), "{said}: {open}");
     }
     assert!(!open.contains("[code hidden]") && !open.contains("[link hidden]"), "{open}");
@@ -193,4 +193,101 @@ fn agents_never_change_their_own_access() {
         assert!(!text(&answer).is_empty());
     }
     assert_eq!(std::fs::read_to_string(&home.config).unwrap(), before, "nothing written");
+}
+
+/// Rule 5 of 15 December 2026, default access is conservative: a profile
+/// that says nothing of agents but `open_unsaid = false` (as Sioul starts a
+/// new one) offers only the tools of no type, keeps every type's things and
+/// things in no project; the server never takes it for a profile from
+/// before. The test home, a profile from before (`open_unsaid = true`),
+/// offers what it offered.
+#[test]
+fn a_new_profile_keeps_everything_until_opened() {
+    let _home = home_lock();
+    let path = with("new-profile", &[("mcp.open_unsaid", "false")]);
+    std::fs::write(&path, std::fs::read_to_string(&path).unwrap().replace("outside_projects = true\n", "")).unwrap();
+    let mut new = Server::new(&path, "en");
+    let listed = names(&mut new);
+    for kept in ["porch", "list_tasks", "agenda", "search_contacts", "budgets", "search_notes", "list_projects", "edit_config", "spam_status", "add_task"] {
+        assert!(!listed.iter().any(|n| n == kept), "{kept} kept on a new profile: {listed:?}");
+    }
+    for open in ["now", "docs", "find", "links"] {
+        assert!(listed.iter().any(|n| n == open), "{open}, of no type, listed: {listed:?}");
+    }
+    let tasks = refused(&mut new, "list_tasks", json!({}));
+    assert!(tasks.contains("kept from agents") && tasks.contains("Settings ▸ AI agents"), "{tasks}");
+    let found = call(&mut new, "find", json!({ "query": "rent" }));
+    assert!(!found.to_string().contains("sioul:task/") && !found.to_string().contains("mid:"), "nothing of a kept type: {found}");
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert!(!config.mcp.open_unsaid && !config.mcp.outside_projects(), "still a new profile after the server read it");
+    let usual = names(&mut server());
+    for there in ["porch", "list_tasks", "edit_config", "spam_status", "add_task"] {
+        assert!(usual.iter().any(|n| n == there), "{there} on a profile from before: {usual:?}");
+    }
+}
+
+/// Rule 3: a project's switch AND a type's row. With money off, an open
+/// project's rate and budget are left out of its record and refused when
+/// given; with mail off, a message of an open project is kept from `links`
+/// and `find` as from the mail's own tools.
+#[test]
+fn a_type_off_is_off_in_every_project() {
+    let _home = home_lock();
+    let path = with("money-off", &[("mcp.reach.money", "\"off\""), ("mcp.reach.mail", "\"off\"")]);
+    let mut page = Server::new(&path, "en");
+    let project = call(&mut page, "get_project", json!({ "project": "housing" }));
+    assert_eq!(project["isError"], false, "{project}");
+    let fields = &project["structuredContent"]["fields"];
+    assert!(fields["title"].is_string() && fields.get("rate").is_none() && fields.get("budget").is_none(), "{fields}");
+    assert!(fields.get("client").is_some(), "the clients' row stays open: {fields}");
+    let rate = call(&mut page, "update_project", json!({ "project": "housing", "fields": { "rate": 80 } }));
+    assert_eq!(rate["isError"], true, "{rate}");
+    assert!(text(&rate).contains("belongs to money"), "{rate}");
+    let ties = call(&mut page, "links", json!({ "uri": "sioul:project/housing" }));
+    assert!(!ties.to_string().contains("mid:letter-1"), "no message of the open project: {ties}");
+    let found = call(&mut page, "find", json!({ "query": "housing aid" }));
+    assert!(!found.to_string().contains("mid:letter-1"), "{found}");
+    let usual = call(&mut server(), "get_project", json!({ "project": "housing" }));
+    assert!(usual["structuredContent"]["fields"].get("rate").is_some(), "money open: {usual}");
+}
+
+/// Rule 2: on a populated profile (the home has accounts), a setting of a
+/// type needs that type's row: read to read it, read and written to change
+/// it. Sioul's own workings follow the settings row alone.
+#[test]
+fn a_setting_of_a_type_follows_that_type_s_row() {
+    let _home = home_lock();
+    let path = with("settings-by-type", &[("mcp.reach.invoices", "\"read\""), ("mcp.reach.mail", "\"off\"")]);
+    let before = std::fs::read_to_string(&path).unwrap();
+    let mut page = Server::new(&path, "en");
+    let rate = call(&mut page, "edit_config", json!({ "action": "set", "key": "invoice.rate", "value": 90 }));
+    assert_eq!(rate["isError"], true, "{rate}");
+    assert!(text(&rate).contains("setting of invoices"), "{rate}");
+    let read = call(&mut page, "edit_config", json!({ "action": "read", "key": "invoice.rate" }));
+    assert_eq!(read["isError"], false, "invoices read: {read}");
+    let mail = call(&mut page, "edit_config", json!({ "action": "read", "key": "account" }));
+    assert_eq!(mail["isError"], true, "mail kept: {mail}");
+    let whole = call(&mut page, "edit_config", json!({ "action": "read" }));
+    assert!(whole["structuredContent"]["values"].get("account").is_none() && whole["structuredContent"]["values"].get("mcp").is_some(), "{whole}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "nothing written");
+}
+
+/// Rules 3 and 5: a project an agent makes takes the profile's default,
+/// never opens itself: kept on a new profile, open on one from before.
+#[test]
+fn an_agent_s_new_project_takes_the_profile_s_default() {
+    let _home = home_lock();
+    let config = sioul_core::config::Config::load(&home().config).unwrap();
+    let file = sioul_core::projects::file_in(&config.records_root().unwrap());
+    let kept = std::fs::read_to_string(&file).unwrap();
+    let ai_of = |id: &str| sioul_core::projects::ProjectStore::load(&config.records_root().unwrap()).unwrap().get(id).map(|p| p.ai);
+    let new = with("new-project", &[("mcp.open_unsaid", "false"), ("mcp.reach.projects", "\"write\"")]);
+    let made = call(&mut Server::new(&new, "en"), "add_project", json!({ "fields": { "title": "Garden shed" } }));
+    assert_eq!(made["isError"], false, "{made}");
+    let id = made["structuredContent"]["project"].as_str().unwrap().to_string();
+    assert_eq!(ai_of(&id), Some(false), "kept on a new profile");
+    let before = call(&mut server(), "add_project", json!({ "fields": { "title": "Bike repairs" } }));
+    let id = before["structuredContent"]["project"].as_str().unwrap().to_string();
+    assert_eq!(ai_of(&id), Some(true), "open on a profile from before, as a new project in the window");
+    std::fs::write(&file, kept).unwrap();
 }

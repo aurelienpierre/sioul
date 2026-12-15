@@ -41,6 +41,17 @@ SafeDialog {
 
     // `page` is the project's page, or null for a new one; a new one made by
     // Add… starts with `fill`'s title and its tie (`work::add_fill`).
+    // Whether a new project starts open to agents: the row "What you have not set yet"
+    // (`mcp.open_unsaid`) of Settings ▸ AI agents; kept when it cannot be read.
+    function newProjectsOpen() {
+        try {
+            const row = JSON.parse(dialog.sioul.settings("parameters")).find(r => r.key === "mcp.open_unsaid")
+            return row !== undefined && row.value === true
+        } catch (e) {
+            return false
+        }
+    }
+
     function edit(id, page, fill) {
         dialog.projectId = id
         dialog.tie = id === "" && fill ? fill.tie || "" : ""
@@ -56,8 +67,9 @@ SafeDialog {
         waitingFor.text = page ? page.waiting_for || "" : ""
         lookAgain.date = page ? page.look_again || "" : ""
         record.text = page ? page.record || "" : ""
-        // A new project opens to agents unless the switch is turned off (since 0.5.2).
-        openToAi.checked = page ? page.ai === true : true
+        // A new project opens to agents as "What you have not set yet" says on Settings ▸ AI
+        // agents (rule 5 of 15 December 2026): kept on a profile made since then, open on an older one.
+        openToAi.checked = page ? page.ai === true : dialog.newProjectsOpen()
         dialog.open()
         title.forceActiveFocus()
     }

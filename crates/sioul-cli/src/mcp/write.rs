@@ -90,7 +90,7 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let now = jiff::Timestamp::now().as_second();
     let path = store::path();
     let projects = s.config.places().and_then(|places| sioul_core::projects::ProjectStore::open(&places).ok());
-    let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects);
+    let mut consent = Consent::new(&projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(), s.config.mcp.outside_projects());
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.follow(&sioul_core::agents::Access::of(&s.config));
     // A rule naming a budget is kept as that budget is, its links to projects counted.
@@ -113,7 +113,22 @@ pub(super) fn edit_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let rule = stored(&id)?;
         if on {
-            return Err("An agent does not turn a rule on: the person turns it on in Sioul's Rules page, after its preview.".into());
+            // A special permission of the person's (rule 4 of 15 December 2026): "Turn rules on", and
+            // "Turn automatic replies on" for a rule that replies to mail by itself.
+            if let Some(why) = turning_on_refusal(&sioul_core::agents::Access::of(&s.config), &rule.then) {
+                return Err(why);
+            }
+            if rule.on {
+                return Ok(Answer { text: format!("Rule {id} is already on."), data: json!({"id": id, "on": true, "changed": false}) });
+            }
+            let before = crate::files::read_to_string(&path).ok();
+            let turned = Rules::change(&path, |rules| rules.set_on(&id, true, now)).map_err(rule_refusal)?;
+            if !turned {
+                return Err(format!("Rule {id} cannot be turned on as it is: the Rules page says what it still needs."));
+            }
+            let line = s.say("agent-rule-on", &[("rule", sioul_core::wiring::words::sentence(&rule, &names, &s.tr))]);
+            super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(&path, before)]);
+            return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"id": id, "on": true, "changed": true}) });
         }
         if !rule.by_agent() {
             return Err(format!("Rule {id} is the person's own: an agent does not turn it off. Tell the person, who can in Sioul's Rules page."));
@@ -222,18 +237,44 @@ fn budget_mail_stays(s: &Session, args: &Args, consent: &Consent) -> Result<Answ
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({"budget": budget_id, "stays": stays, "changed": changed.len(), "origins": changed}) })
 }
 
+/// What an agent is told while "Turn rules on" is closed.
+const RULES_ON_CLOSED: &str = "Turning a rule on is a special permission the person has not given (Settings ▸ AI agents, “Turn rules on”): the person turns it on in Sioul's Rules page, or opens that permission. Nothing was changed.";
+
+/// What an agent is told while "Turn automatic replies on" is closed.
+const AUTOREPLIES_CLOSED: &str = "This rule replies to mail by itself, to other people: turning it on is a special permission the person has not given (Settings ▸ AI agents, “Turn automatic replies on”). Nothing was changed.";
+
+/// Whether a rule's action answers mail by itself (the automatic reply).
+fn replies_by_itself(then: &sioul_core::wiring::store::Then) -> bool {
+    (then.kind.as_str(), then.action.as_str()) == ("message", "auto-reply")
+}
+
+/// Why an agent may not turn a rule on, by the person's special permissions
+/// (the owner's rule 4 of 15 December 2026): "Turn rules on" closed, or a
+/// rule that replies to mail by itself while "Turn automatic replies on" is
+/// closed; none when it may.
+pub(super) fn turning_on_refusal(access: &sioul_core::agents::Access, then: &sioul_core::wiring::store::Then) -> Option<String> {
+    use sioul_core::agents::Protection;
+    if !access.opens(Protection::RulesOn) {
+        return Some(RULES_ON_CLOSED.to_string());
+    }
+    if replies_by_itself(then) && !access.opens(Protection::Autoreplies) {
+        return Some(AUTOREPLIES_CLOSED.to_string());
+    }
+    None
+}
+
 /// Why an agent may not turn a preset of Sioul's own on (`on`) or off, in a
-/// sentence; none when it may (14 December 2026). Only a preset the rules'
-/// engine runs, whose switch is its own (`[presets.<id>]`); one its module
-/// keeps has that module's setting for a switch, the person's. Never on, a
-/// preset that sends mail (the automatic reply): nothing sends mail without
-/// the person's act.
-pub(super) fn preset_switch_refusal(preset: &sioul_core::wiring::declare::Preset, on: bool) -> Option<String> {
+/// sentence; none when it may. Only a preset the rules' engine runs, whose
+/// switch is its own (`[presets.<id>]`); one its module keeps has that
+/// module's setting for a switch, the person's. On, only with the person's
+/// special permissions (`turning_on_refusal`): an automatic reply needs
+/// "Turn automatic replies on" too.
+pub(super) fn preset_switch_refusal(preset: &sioul_core::wiring::declare::Preset, on: bool, access: &sioul_core::agents::Access) -> Option<String> {
     if preset.runs != "engine" {
         return Some(format!("preset:{} is kept by its own module: its switch is a setting of the person's, in Sioul's Rules page.", preset.id));
     }
-    if on && (preset.rule.then.kind.as_str(), preset.rule.then.action.as_str()) == ("message", "auto-reply") {
-        return Some(format!("preset:{} sends mail: an agent never turns it on. The person turns it on in Sioul's Rules page.", preset.id));
+    if on {
+        return turning_on_refusal(access, &preset.rule.then);
     }
     None
 }
@@ -252,7 +293,7 @@ fn preset_set_on(s: &Session, consent: &Consent, id: &str, on: bool) -> Result<A
     if !access::rule_open(&engine::preset_with_params(&s.config, &preset), consent) {
         return Err(missing());
     }
-    if let Some(why) = preset_switch_refusal(&preset, on) {
+    if let Some(why) = preset_switch_refusal(&preset, on, &sioul_core::agents::Access::of(&s.config)) {
         return Err(why);
     }
     if call::preset_on(&s.config, id) == on {
@@ -695,7 +736,7 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
             asked
         }
         None => {
-            if !s.config.mcp.outside_projects {
+            if !s.config.mcp.outside_projects() {
                 return Err(access::OUTSIDE_CLOSED.into());
             }
             (serde_json::Map::new(), super::fields::EventAsked::default())

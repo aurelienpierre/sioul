@@ -648,9 +648,14 @@ impl Consent {
         out
     }
 
-    /// Whether a message reaches an agent: not in an account kept from
-    /// agents, and in projects that are all open (or in none, while those are).
+    /// Whether a message reaches an agent: its type's row not off (a type
+    /// off is off in every project: the owner's rule 3 of 15 December 2026),
+    /// not in an account kept from agents, and in projects that are all open
+    /// (or in none, while those are).
     pub fn allows_mail(&self, message_id: Option<&str>, card: Option<&Card>) -> bool {
+        if self.kept_kinds.contains(&Kind::Mail) {
+            return false;
+        }
         if self.kept_by_account(message_id.or(card.and_then(|c| c.message_id.as_deref())), card) {
             return false;
         }
@@ -772,8 +777,9 @@ mod tests {
 
     /// Settings ▸ AI agents, through `follow`: the calls and the texts each
     /// by their own switch, with what a rule made of each; a type's row off
-    /// keeps every thing of its kind, whatever its projects; the defaults
-    /// keep the texts and the calls as before, and nothing else.
+    /// keeps every thing of its kind, whatever its projects; on a profile
+    /// from before (`open_unsaid`), the defaults keep the texts and the calls
+    /// as before, and nothing else.
     #[test]
     fn the_agents_page_keeps_what_it_says() {
         let tasks = vec![
@@ -785,20 +791,27 @@ mod tests {
         let mcp = |text: &str| toml::from_str::<crate::config::Config>(text).unwrap().mcp;
         let page = |text: &str| crate::agents::Access::in_settings(&mcp(text), None, None);
         let mut consent = Consent::of(&loaded, true, None);
-        consent.follow(&page(""));
+        consent.follow(&page("[mcp]\nopen_unsaid = true\n"));
         let call = "sioul:call/phone-1:1793000000000-in";
         let text = "sioul:text/phone-1:1793000000000-in";
         assert!(!consent.allows(call) && !consent.allows(text) && !consent.allows(&links::task_uri("t-call")) && !consent.allows(&links::task_uri("t-text")));
         assert!(consent.allows(&links::task_uri("t-plain")) && consent.allows("sioul:note/plain.md"), "nothing else kept");
         // The texts read, the calls kept: each by its own.
-        consent.follow(&page("[mcp]\ncalls = false\n[mcp.reach]\ntexts = \"read\"\n"));
+        consent.follow(&page("[mcp]\nopen_unsaid = true\ncalls = false\n[mcp.reach]\ntexts = \"read\"\n"));
         assert!(consent.allows(text) && consent.allows(&links::task_uri("t-text")) && !consent.allows(call) && !consent.allows(&links::task_uri("t-call")));
         // The calls open, the texts kept.
-        consent.follow(&page("[mcp]\ncalls = true\n"));
+        consent.follow(&page("[mcp]\nopen_unsaid = true\ncalls = true\n"));
         assert!(consent.allows(call) && consent.allows(&links::task_uri("t-call")) && !consent.allows(text));
         // A type's row off: its things kept, whatever their projects; another type's stay.
-        consent.follow(&page("[mcp.reach]\ntasks = \"off\"\nnotes = \"read\"\n"));
+        consent.follow(&page("[mcp]\nopen_unsaid = true\n[mcp.reach]\ntasks = \"off\"\nnotes = \"read\"\n"));
         assert!(!consent.allows(&links::task_uri("t-plain")) && consent.allows("sioul:note/plain.md"));
+        // Mail off is off wherever it is, its drafts with it (rule 3: project AND type): a
+        // message open by where it is, asked by its address or read whole, is kept.
+        let mut mail = Consent::new(&[project("lumen", true)], true);
+        mail.follow(&page("[mcp]\nopen_unsaid = true\n"));
+        assert!(mail.allows_mail(Some("m1@example.org"), None) && mail.allows("mid:m1@example.org"));
+        mail.follow(&page("[mcp]\nopen_unsaid = true\n[mcp.reach]\nmail = \"off\"\n"));
+        assert!(!mail.allows_mail(Some("m1@example.org"), None) && !mail.allows("mid:m1@example.org") && !mail.allows("sioul:draft/d1"));
     }
 
     /// The pharmacy and renewal errands are health, whatever their projects:

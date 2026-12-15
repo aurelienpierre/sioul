@@ -1454,7 +1454,7 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
     let names = words::Names::load(&s.config, projects.as_ref(), &rules);
     let mut consent = Consent::new(
         &projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(),
-        s.config.mcp.outside_projects,
+        s.config.mcp.outside_projects(),
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.follow(&sioul_core::agents::Access::of(&s.config));
@@ -1516,7 +1516,7 @@ pub fn list_rules(s: &Session, args: &Args) -> Result<Answer, String> {
             "sentence": s.tr.own(&format!("rule-preset-{}", preset.id)).unwrap_or_else(|| words::sentence(&rule, &names, &s.tr)),
             "when": rule.when,
             "then": rule.then,
-            "agent_may_switch": super::write::preset_switch_refusal(&preset, true).is_none(),
+            "agent_may_switch": super::write::preset_switch_refusal(&preset, true, &sioul_core::agents::Access::of(&s.config)).is_none(),
         }));
     }
     if wanted.is_some() && shown.is_empty() && in_file.is_empty() && presets.is_empty() {
@@ -1679,7 +1679,7 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     let projects = s.config.places().and_then(|places| ProjectStore::open(&places).ok());
     let mut consent = Consent::new(
         &projects.as_ref().map(|p| p.projects.clone()).unwrap_or_default(),
-        s.config.mcp.outside_projects,
+        s.config.mcp.outside_projects(),
     );
     // The rules about texts follow the texts' switch, as the texts do (review of rules-3-4, B4).
     consent.follow(&sioul_core::agents::Access::of(&s.config));

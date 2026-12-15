@@ -89,7 +89,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("edit_config", Gate::Type(&["settings"])),
     ("hours", Gate::Type(&["settings"])),
     ("meal_now", Gate::Type(&["settings"])),
-    ("agenda_settings", Gate::Type(&["settings"])),
+    ("agenda_settings", Gate::Type(&["settings", "agenda"])),
     ("devices", Gate::Type(&["settings"])),
     ("edit_rule", Gate::Type(&["rules"])),
     ("preview_rule", Gate::Type(&["rules"])),
@@ -270,6 +270,9 @@ pub fn closed(protection: Protection) -> String {
         Protection::OwnHealth => "The person's own health is kept from agents (Settings ▸ AI agents, “Your own health”).".to_string(),
         Protection::Codes => "One-time codes and passwords are masked for agents (Settings ▸ AI agents, “One-time codes and passwords”): hidden on purpose; do not look for them another way.".to_string(),
         Protection::Numbers => "Account, card and social security numbers and sign-in links are masked for agents (Settings ▸ AI agents): hidden on purpose; do not look for them another way.".to_string(),
+        Protection::RulesOn => "Turning a rule on is a special permission the person has not given (Settings ▸ AI agents, “Turn rules on”).".to_string(),
+        Protection::Autoreplies => "Turning on a rule that replies to mail by itself is a special permission the person has not given (Settings ▸ AI agents, “Turn automatic replies on”).".to_string(),
+        Protection::Unsubscribe => "Unsubscribing from a mailing list is a special permission the person has not given (Settings ▸ AI agents, “Unsubscribe from lists”).".to_string(),
     }
 }
 

@@ -109,7 +109,7 @@ fn make(root: &Path) -> PathBuf {
     std::fs::write(
         &config,
         format!(
-            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\noutside_projects = true\n",
+            "language = \"en\"\ncase_store = \"{}\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\nmaildir = \"{}\"\ntrusted_authserv_ids = [\"mx.example.org\"]\n\n[[account]]\nid = \"public\"\nkind = \"imap\"\naddress = \"contact@public.example\"\nhost = \"imap.public.example\"\nmaildir = \"{}\"\nshield = true\n\n[[site]]\nid = \"chatter\"\nname = \"Chatter\"\nurl = \"https://chat.example\"\n\n[mcp]\nopen_unsaid = true\noutside_projects = true\n",
             store.display().to_string().replace('\\', "\\\\"),
             mail.display().to_string().replace('\\', "\\\\"),
             public.display().to_string().replace('\\', "\\\\"),
@@ -947,7 +947,8 @@ fn the_tools_listed() {
 /// Rules through MCP (review of 8 December 2026, B4 to B7): what an agent
 /// writes is saved off, marked as an agent's, held by a condition to
 /// projects open to agents, and never changes what reaches the person; an
-/// agent never turns a rule on, never changes the person's own; a rule kept
+/// agent turns no rule on while "Turn rules on" is closed (the default),
+/// never changes the person's own; a rule kept
 /// from agents (a closed project named in its conditions or its "then") is
 /// never listed and answers as one that does not exist; each change is said
 /// in the window with Undo. One test: the rules' file is the home's.
@@ -1196,7 +1197,9 @@ fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
 /// `preset:<id>` with their switch, the letters' preset G.4 on by default;
 /// an agent turns a preset the engine runs off and on again when the person
 /// asks, written as the Rules page writes it and said in the window with
-/// Undo; never on one that sends mail, never one its module keeps; previewed
+/// Undo; on only with the person's special permission "Turn rules on" (an
+/// agent's own rule too), one that replies to mail by itself with "Turn
+/// automatic replies on" as well (rule 4 of 15 December 2026); never one its module keeps; previewed
 /// by its id. With things outside projects closed to agents, none is listed
 /// nor switched. Each profile its own: the shared home's settings unwritten.
 #[test]
@@ -1210,7 +1213,8 @@ fn presets_are_listed_switched_and_previewed_for_agents() {
     assert_eq!(listed["isError"], false, "{listed}");
     let presets = listed["structuredContent"]["presets"].as_array().unwrap().clone();
     let letter = presets.iter().find(|p| p["id"] == "preset:letter-task-done").expect("listed");
-    assert_eq!((letter["on"].as_bool(), letter["runs"].as_str(), letter["agent_may_switch"].as_bool()), (Some(true), Some("engine"), Some(true)), "{letter}");
+    // Turning a rule on is a special permission, closed by default (rule 4 of 15 December 2026).
+    assert_eq!((letter["on"].as_bool(), letter["runs"].as_str(), letter["agent_may_switch"].as_bool()), (Some(true), Some("engine"), Some(false)), "{letter}");
     assert!(letter["sentence"].as_str().unwrap().contains("dealt with"), "{letter}");
     assert!(text(&listed).contains("on preset:letter-task-done (Sioul's own)"), "{listed}");
     let one = call(&mut server, "list_rules", json!({"id": "preset:letter-task-done"}));
@@ -1225,12 +1229,38 @@ fn presets_are_listed_switched_and_previewed_for_agents() {
     assert_eq!(said.files[0].path, own, "Undo puts the settings back");
     let again = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": false}));
     assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    // On again: only once the person opened "Turn rules on".
+    let closed_on = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": true}));
+    assert_eq!(closed_on["isError"], true, "{closed_on}");
+    assert!(text(&closed_on).contains("Turn rules on"), "{closed_on}");
+    assert!(!sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "letter-task-done"), "nothing changed");
+    sioul_core::config::set_toml_literal(&own, "mcp.rules_on", "true").unwrap();
+    let mut server = Server::new(&own, "en");
     let on = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-task-done", "on": true}));
     assert_eq!(on["isError"], false, "{on}");
     assert!(sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "letter-task-done"));
-    // Never one that sends mail turned on, never one its module keeps, never one that does not exist.
+    // One that replies to mail by itself: "Turn automatic replies on" too.
     let sends = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:away-reply", "on": true}));
     assert_eq!(sends["isError"], true, "{sends}");
+    assert!(text(&sends).contains("Turn automatic replies on"), "{sends}");
+    sioul_core::config::set_toml_literal(&own, "mcp.autoreplies", "true").unwrap();
+    let mut server = Server::new(&own, "en");
+    let replies = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:away-reply", "on": true}));
+    assert_eq!(replies["isError"], false, "{replies}");
+    assert!(sioul_core::wiring::call::preset_on(&sioul_core::config::Config::load(&own).unwrap(), "away-reply"));
+    // An agent's own rule, written off, turned on once rules may be (said in the window with Undo).
+    let _ = std::fs::remove_file(sioul_core::wiring::store::path());
+    let held = json!({"type": "task", "event": "is-made", "if": [{"field": "project", "test": "is", "value": ["housing"]}]});
+    let added = call(&mut server, "edit_rule", json!({"action": "add", "rule": {"when": held, "then": {"type": "none", "action": "tell", "with": {"level": "quiet"}}}}));
+    let id = added["structuredContent"]["id"].as_str().expect("added").to_string();
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let turned = call(&mut server, "edit_rule", json!({"action": "set_on", "id": id.clone(), "on": true}));
+    assert_eq!((turned["isError"].as_bool(), turned["structuredContent"]["on"].as_bool()), (Some(false), Some(true)), "{turned}");
+    assert!(sioul_core::wiring::store::Rules::load(&sioul_core::wiring::store::path()).unwrap().get(&id).unwrap().on);
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    assert!(said.iter().any(|s| s.line.starts_with("An AI agent turned a rule on")), "said in the window");
+    let _ = std::fs::remove_file(sioul_core::wiring::store::path());
+    // Never one its module keeps, never one that does not exist.
     let kept = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:letter-read", "on": false}));
     assert_eq!(kept["isError"], true, "{kept}");
     let unknown = call(&mut server, "edit_rule", json!({"action": "set_on", "id": "preset:no-such", "on": false}));
@@ -5958,17 +5988,18 @@ fn an_agent_drafts_renders_and_checks_letters() {
 }
 
 /// Things outside projects reach agents while `[mcp] outside_projects` is
-/// true, and by default: a budget no project uses, a paper, a letter and a
-/// task in no project are each shown, none counted as kept. A configuration
-/// that says nothing of it opens them (since 0.5.2); one that closes them
-/// keeps them.
+/// true: a budget no project uses, a paper, a letter and a task in no
+/// project are each shown, none counted as kept. A configuration that says
+/// nothing of it follows what is unsaid: open on a profile from before 15
+/// December 2026 (`open_unsaid`, this home), as since 0.5.2; one that closes
+/// them keeps them.
 #[test]
 fn things_outside_projects_reach_agents_when_open() {
     let _home = home_lock();
     let home = home();
     let source = std::fs::read_to_string(&home.config).unwrap();
     let silent = home.root.join("config/sioul/outside-default.toml");
-    std::fs::write(&silent, source.replace("[mcp]\noutside_projects = true\n", "")).unwrap();
+    std::fs::write(&silent, source.replace("outside_projects = true\n", "")).unwrap();
     assert!(!std::fs::read_to_string(&silent).unwrap().contains("outside_projects"));
     let closed = home.root.join("config/sioul/outside-shut.toml");
     write_config_with(&closed, &source, "mcp.outside_projects", "false");

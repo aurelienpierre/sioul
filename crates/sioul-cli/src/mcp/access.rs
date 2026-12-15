@@ -36,7 +36,7 @@ pub const KEPT: &str = "(kept from agents)";
 /// (`Consent::keep_errands`): their tasks, steps and time blocks.
 pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     let gate = sioul_core::porch::Gate::load(&s.config, jiff::Timestamp::now().as_second());
-    let mut consent = Consent::of(loaded, s.config.mcp.outside_projects, Some(std::sync::Arc::new(gate)));
+    let mut consent = Consent::of(loaded, s.config.mcp.outside_projects(), Some(std::sync::Arc::new(gate)));
     // Settings ▸ AI agents: the calls and the texts by their own switch and row, the types kept.
     consent.follow(&sioul_core::agents::Access::of(&s.config));
     consent.keep_accounts(kept_accounts(&s.config), &loaded.mail);

@@ -6576,6 +6576,10 @@ impl qobject::Sioul {
         if let Err(e) = config::migrate_presets(&config_path()) {
             eprintln!("{e}");
         }
+        // What AI agents reach on a profile from before 15 December 2026, kept as it was (rule 5).
+        if let Err(e) = config::migrate_agents_defaults(&config_path()) {
+            eprintln!("{e}");
+        }
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
         self.as_mut().set_reading(QString::from(&reading_json()));

@@ -237,6 +237,27 @@ fn refusal(key: &str, value: &Value) -> Option<String> {
     None
 }
 
+/// Why a setting is refused by its type's row (the owner's rule 2 of 15
+/// December 2026): on a populated profile (`config::populated`), a setting
+/// of mail, of the agenda, of invoices… belongs to that type
+/// (`agents::type_of_setting`), so reading it needs its row read, changing it
+/// its row read and written. On an empty profile the settings row alone
+/// decides: configuring before there is any data is safe. None when it may.
+fn type_refusal(s: &Session, key: &str, writing: bool) -> Option<String> {
+    let id = sioul_core::agents::type_of_setting(key)?;
+    if !sioul_core::config::populated(&s.config) {
+        return None;
+    }
+    let reach = sioul_core::agents::Access::of(&s.config).reach(id);
+    if writing && !reach.writes() {
+        Some(format!("“{key}” is a setting of {id}, which Settings ▸ AI agents does not let agents change here: the person opens it there (read and write) if they want it."))
+    } else if !reach.reads() {
+        Some(format!("“{key}” is a setting of {id}, which Settings ▸ AI agents keeps from agents here: the person opens it there if they want it."))
+    } else {
+        None
+    }
+}
+
 /// Every leaf of a value given at `key`: an object's keys one by one (a
 /// table is never written whole), anything else as it is.
 fn leaves(key: &str, value: &Value, out: &mut Vec<(String, Value)>) {
@@ -411,14 +432,20 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// `read` of the configuration at `path`: a section's or a key's values,
 /// or the whole file's, as written (unset: Sioul's default).
-pub(super) fn read_in(_s: &Session, path: &Path, args: &Args) -> Result<Answer, String> {
+pub(super) fn read_in(s: &Session, path: &Path, args: &Args) -> Result<Answer, String> {
     let source = match crate::files::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("The configuration cannot be read: {e}")),
     };
-    let file: toml::Value = toml::Value::Table(source.parse::<toml::Table>().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?);
+    let mut table = source.parse::<toml::Table>().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?;
     let asked = args.text("key")?.or(args.text("section")?);
+    if let Some(why) = asked.as_deref().and_then(|key| type_refusal(s, key, false)) {
+        return Err(why);
+    }
+    // The whole file: the sections of a type kept from agents left out (rule 2).
+    table.retain(|section, _| type_refusal(s, section, false).is_none());
+    let file: toml::Value = toml::Value::Table(table);
     let (value, text) = match &asked {
         Some(key) => match value_at(&file, key) {
             Some(found) => {
@@ -481,6 +508,9 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
     let mut file = toml::Value::Table(source.parse::<toml::Table>().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?);
     for (key, value) in &given {
         if let Some(why) = refusal(key, value) {
+            return Err(format!("{why} Nothing was changed."));
+        }
+        if let Some(why) = type_refusal(s, key, true) {
             return Err(format!("{why} Nothing was changed."));
         }
         if entry_of(&entries, key).is_none() {
