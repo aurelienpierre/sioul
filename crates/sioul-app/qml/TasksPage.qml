@@ -27,6 +27,9 @@ Item {
     // again when it comes back; results landing meanwhile cost nothing.
     property string tasksText: ""
     readonly property var shown: page.tasksText ? JSON.parse(page.tasksText) : null
+    // The last view this device kept, shown at the start until the fresh lists replace it in
+    // place (lastview.rs; docs/android.md, "Starting"): the page waits for them to act.
+    readonly property bool kept: page.shown !== null && page.shown.kept === true
 
     function takeShown() {
         if (page.visible)
@@ -315,6 +318,7 @@ Item {
         anchors.fill: parent
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
+        enabled: !page.kept
 
         ColumnLayout {
             Layout.fillHeight: true

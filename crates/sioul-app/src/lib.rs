@@ -194,6 +194,8 @@ mod hours;
 mod join;
 mod kept;
 mod languages;
+// The last view this device showed, shown with the next start's first frame until the fresh views replace it.
+mod lastview;
 mod mail;
 mod mailsearch;
 mod mailnote;

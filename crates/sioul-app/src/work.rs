@@ -1256,6 +1256,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             }
             sioul.as_mut().set_tasks(QString::from(&tasks_json));
             crate::perf::filled(&sioul.shared().start, crate::perf::View::Tasks, false);
+            crate::lastview::fresh(&sioul.shared(), crate::lastview::Part::Tasks, &tasks_json);
             if focus_still_newest(focus_seen, sioul.shared().focus_said.load(Ordering::SeqCst)) {
                 sioul.as_mut().set_focus_session(QString::from(&focus_json));
             }

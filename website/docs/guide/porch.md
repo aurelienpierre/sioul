@@ -205,6 +205,10 @@ Each row says who, what and when on one line (two on a small screen), with its m
 
 Both act at once on all your devices, with ten seconds to change your mind: **Undo**, at the foot of the list. On a small screen, both are in the row's menu, in words, behind the **⋮** every row shows (a long press opens it too); its main action, such as **Open** or **Copy**, stays on the row in words. On a computer, each button keeps its own column, so that Dismiss stands at the same place on every row, and the menu (**⋮**, a right click) holds the rest of what can be done, and something new made from it, such as a task. A message read elsewhere, on your phone or in another mail program, leaves the Porch by itself; so does its notification, where Sioul showed one.
 
+## When Sioul starts {#when-sioul-starts}
+
+Sioul shows the Porch and your tasks as you last saw them on this device, at once, while it reads what changed since. They update in place within seconds, without the list moving under your finger. Until then their rows do not respond, because a message may have been moved, or a task done, on another device meanwhile. Codes are never shown from that last view. It is kept on this device only, encrypted like everything Sioul keeps, and never shared.
+
 ## Paper letters {#paper-letters}
 
 Paper letters have their own page, **Letters**, where their folder and the two programs that read them are set up ([Papers and letters](papers.md#paper-letters)). Within a minute or two of its scan, each letter waiting is also a row of **Paper letters** here, what it asks under it: the row opens it on the Letters page, **See the scan** opens the scan, and its menu makes a task for its date, puts its appointment in the agenda, or files it when you are done.

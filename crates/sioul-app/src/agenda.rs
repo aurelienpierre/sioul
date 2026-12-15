@@ -1908,6 +1908,7 @@ pub(crate) fn show_agenda(qt: &QtThread, shared: &Arc<Shared>) {
             if shared.agenda_generation.load(Ordering::Relaxed) == generation && shared.agenda_shown_generation.fetch_max(generation, Ordering::Relaxed) <= generation {
                 sioul.as_mut().set_overlaps(QString::from(&overlaps));
                 crate::perf::filled(&shared.start, crate::perf::View::Overlaps, false);
+                crate::lastview::fresh(&shared, crate::lastview::Part::Overlaps, &overlaps);
             }
         });
     });

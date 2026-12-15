@@ -280,6 +280,31 @@ Item {
             compare(rows()[0].y, top.y, "in its place")
         }
 
+        // The last view this device kept (lastview.rs: the Porch as last shown, marked `kept`)
+        // shows at once; its rows wait, a message may have moved since. The fresh Porch replaces
+        // it in place: the row at the top stays at its pixel, and the rows act again.
+        function test_the_last_view_kept_is_replaced_in_place() {
+            const kept = JSON.parse(mock.porch)
+            kept.kept = true
+            mock.porch = JSON.stringify(kept)
+            wait(0)
+            frame()
+            verify(porch.kept, "shown as the last view kept")
+            const top = toMiddle()
+            mouseClick(all(rows()[3].row, i => i.visible && i.objectName === "dismissButton")[0])
+            wait(0)
+            compare(mock.asked.length, 0, "a row of the last view does not act")
+            this.porch([])
+            wait(0)
+            frame()
+            verify(!porch.kept, "the fresh Porch")
+            compare(rows()[0].who, top.who, "the same row at the top")
+            compare(rows()[0].y, top.y, "at the same pixel")
+            mouseClick(all(rows()[3].row, i => i.visible && i.objectName === "dismissButton")[0])
+            wait(0)
+            compare(mock.asked[mock.asked.length - 1][0], "dismiss", "its rows act again")
+        }
+
         function test_read_elsewhere_and_come_above_keep_the_place() {
             const top = toMiddle()
             this.porch([103])

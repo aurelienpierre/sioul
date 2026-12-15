@@ -100,6 +100,13 @@ impl Start {
         self.kept.lock().is_ok_and(|showing| showing.contains(&view))
     }
 
+    /// `view` no longer shows the last view kept (taken away, `lastview::STALE_AT_MOST`).
+    pub(crate) fn forget_kept(&self, view: View) {
+        if let Ok(mut showing) = self.kept.lock() {
+            showing.remove(&view);
+        }
+    }
+
     fn once(&self, what: String, after: Duration) -> Option<String> {
         let mut said = self.said.lock().ok()?;
         let line = format!("sioul-perf: shown: {what} {} ms after the start", after.as_millis());
@@ -207,6 +214,9 @@ mod tests {
         // A view with no last view: fresh at once.
         assert_eq!(start.filled(View::Tasks, false, ms(7000)).as_deref(), Some("sioul-perf: shown: the tasks' lists filled fresh 7000 ms after the start"));
         assert!(!start.shows_kept(View::Tasks));
+        start.filled(View::Overlaps, true, ms(90));
+        start.forget_kept(View::Overlaps);
+        assert!(!start.shows_kept(View::Overlaps), "taken away");
         assert_eq!(View::from_word("agenda"), Some(View::Agenda));
         assert_eq!(View::from_word("Agenda"), None);
     }

@@ -27,6 +27,10 @@ Item {
     // again when it comes back; results landing meanwhile cost nothing.
     property string porchText: ""
     readonly property var view: page.porchText ? JSON.parse(page.porchText) : ({ open: false, closed: null, right_now: [], summary: "", status: "", lanes: [] })
+    // The last view this device kept, shown at the start until the fresh Porch replaces it in
+    // place (lastview.rs; docs/android.md, "Starting"): its rows wait, since a message may have
+    // moved since; its codes are never kept.
+    readonly property bool kept: page.view.kept === true
 
     function takeShown() {
         if (page.visible)
@@ -527,6 +531,7 @@ Item {
         anchors.fill: parent
         anchors.margins: page.theme.gap
         spacing: page.theme.gap
+        enabled: !page.kept
 
         // Widths are given, not left to the text: a long line would otherwise
         // widen its column under the other one.

@@ -29,7 +29,8 @@ Item {
         property string status: ""
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
-        readonly property string tasks: JSON.stringify({
+        property string tasks: mock.fresh
+        readonly property string fresh: JSON.stringify({
             view: { by: "project", done: false, project: "", filter: { kind: "", category: "" } },
             kinds: [],
             categories: [],
@@ -123,6 +124,22 @@ Item {
         // No line types a task (30 November 2026: a task is made in its form, its domain and
         // list first): asleep, the page holds no field above the cover, nor on it; "New task"
         // is in the page's head.
+        // The last view this device kept (lastview.rs: the lists as last shown, marked `kept`)
+        // shows at once and waits; the fresh lists replace it and the page acts again.
+        function test_the_last_view_kept_waits_for_the_fresh_lists() {
+            const kept = JSON.parse(mock.fresh)
+            kept.kept = true
+            mock.tasks = JSON.stringify(kept)
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            verify(page.kept, "the last view kept")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, false, "nothing acts on it")
+            mock.tasks = mock.fresh
+            waitForRendering(page)
+            verify(!page.kept, "the fresh lists")
+            compare(all(page, i => i.objectName === "taskNew")[0].enabled, true, "the page acts again")
+        }
+
         function test_no_line_types_a_task() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

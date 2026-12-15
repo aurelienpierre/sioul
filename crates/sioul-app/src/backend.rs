@@ -4600,6 +4600,9 @@ pub(crate) struct Shared {
     pub(crate) agenda_prefilled: AtomicBool,
     /// The first page's views as they came, from the last view kept or fresh, for their timing lines (`perf`).
     pub(crate) start: crate::perf::Start,
+    /// The views the window shows now, kept for the next start (`lastview::fresh`), and whether their write is asked.
+    pub(crate) last_view: Mutex<crate::lastview::LastView>,
+    pub(crate) last_view_writing: AtomicBool,
 }
 
 /// The window's `Shared` (`SioulRust`), made as QML makes the window's
@@ -5506,6 +5509,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
             }
             sioul.as_mut().set_porch(QString::from(&views.porch));
             crate::perf::filled(&shared.start, crate::perf::View::Porch, false);
+            crate::lastview::fresh(&shared, crate::lastview::Part::Porch, &views.porch);
             sioul.as_mut().set_budgets(QString::from(&views.budgets));
             sioul.as_mut().set_accounts(QString::from(&views.accounts));
             sioul.as_mut().set_blocked(QString::from(&views.blocked));
@@ -6667,6 +6671,9 @@ impl qobject::Sioul {
         update_weather(&self.qt_thread(), &self.shared());
         // The task pages as you left them are read already, with the window's object (`WindowShared`).
         let (qt, shared) = (self.qt_thread(), self.shared());
+        // The Porch, its overlaps and the tasks' lists as this device last showed them, with the
+        // first frame, until the fresh ones below replace them in place (lastview.rs).
+        crate::lastview::show_at_start(&qt);
         show(&qt, &shared);
         pim::show_pim(&qt, &shared);
         work::show_work(&qt, &shared);
@@ -9794,6 +9801,11 @@ impl qobject::Sioul {
         self.as_mut().set_away(true);
         AWAY.store(true, Ordering::SeqCst);
         crate::spawn_named("backend", crate::alarms::schedule);
+        // The views as Sioul leaves them, kept now for the next start: Android may end Sioul put away (lastview.rs).
+        {
+            let shared = self.shared();
+            crate::spawn_named("lastview", move || crate::lastview::write_now(&shared));
+        }
         // The events' reminders as they are, for Android's alarm clock (`eventalarms`).
         crate::spawn_named("backend", crate::eventalarms::schedule);
         // The home screen's card as Sioul leaves it, drawn at once (homecard.rs).
