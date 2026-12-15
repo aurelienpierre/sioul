@@ -1,0 +1,19 @@
+# The same with time noted by hand, as an agent notes it through MCP.
+scenario: Minutes noted by hand count for this turn only
+bug: 15k
+start: 2026-03-02 08:00
+
+task litter: Clean the cat's litter box
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 20 min
+
+2026-03-02 09:30 noted 20 min on litter
+    litter: spent 20 min
+    litter: left 5 min
+09:31 done litter
+    litter: starts 2026-03-03
+next day 08:00
+    litter: spent 0 min
+    litter: left 20 min

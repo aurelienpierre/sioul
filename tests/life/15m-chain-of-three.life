@@ -1,0 +1,35 @@
+# A chain of three chores, every day: wash, hang, fold. Each is free once
+# this day's turn of the one before it is done, link by link.
+scenario: A chain of three chores every day: each is free once this day's turn before it is done
+bug: 15m
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+task fold: Fold the dry laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+    waits for: hang
+
+2026-03-02 08:00
+    wash: free
+    hang: waiting for wash
+    fold: waiting for hang
+09:00 done wash
+    hang: free
+    fold: waiting for hang
+12:00 done hang
+    fold: free

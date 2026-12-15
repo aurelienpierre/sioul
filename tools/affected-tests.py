@@ -97,6 +97,9 @@ EVERYTHING = [
     re.compile(r"^\.github/workflows/build\.yml$"),
     re.compile(r"^tools/affected-tests\.py$"),
 ]
+# The scenarios of a life (docs/building.md, "Scenarios of a life") and the
+# files both their runners share.
+LIFE = ("tests/life/", "crates/sioul-core/tests/life/")
 # Nothing of the code's tests reads these.
 NOTHING = [
     re.compile(r"^website/"),
@@ -469,6 +472,13 @@ def plan_for(files: list[str], index: Index, base: str | None, head: str | None)
                 if rel.startswith(QML_DIR) and (base is None or diff_mentions_icon(base, head, rel)):
                     plan.test("sioul-app", "icons", f"{rel}: its change names an icon")
                 continue
+        if rel.startswith(LIFE):
+            # The scenarios of a life, their reader and their writer: played by the
+            # core (tests/life.rs) and through MCP (mcp::tests::life), whose #[path]
+            # reaches them from the command line's sources.
+            plan.test("sioul-core", "life", f"{rel}: the scenarios of a life, played by the core")
+            plan.unit("sioul-cli", "bin:sioul", "mcp::tests::life", f"{rel}: the scenarios of a life, played through MCP")
+            continue
         parts = Path(rel).parts
         if rel.startswith("crates/sioul-app/cpp/"):
             # The window's C++ (Qt types the QML uses, built by build.rs): the
