@@ -892,8 +892,8 @@ const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "agenda_settings"
 /// The bookmarks', read-only, listed after the general ones.
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks"];
 /// The spam filter's, listed after the others; those that write, and the one that reads your servers.
-const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train"];
-const SPAM_WRITING: &[&str] = &["spam_label", "spam_fetch", "spam_train"];
+const SPAM: &[&str] = &["spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "set_standing", "spam_fetch", "spam_train"];
+const SPAM_WRITING: &[&str] = &["spam_label", "set_standing", "spam_fetch", "spam_train"];
 
 #[test]
 fn the_tools_listed() {
@@ -1703,6 +1703,7 @@ fn a_closed_project_is_never_shown() {
         ("draft_message", json!({ "to": ["office@example.org"], "subject": "Taxes", "body": "Hello.", "links": ["sioul:project/taxes"] })),
         ("complete_task", json!({ "task": "zeugma-pay" })),
         ("spam_label", json!({ "message": "mid:zeugma-1@finances.example", "label": "spam" })),
+        ("set_standing", json!({ "message": "mid:zeugma-1@finances.example", "standing": "usurped" })),
         ("add_movement", json!({ "who": "Tax office", "net": -100, "budget": "zeugma", "on": "2026-11-05" })),
         ("add_paper", json!({ "title": "Tax receipt", "projects": ["taxes"] })),
         ("update_letter", json!({ "letter": "sioul:letter/zeugma-letter", "notes": "Paid." })),
@@ -2368,6 +2369,7 @@ fn health_never_reaches_an_agent() {
         ("spam_dry_run", json!({}), Answers),
         ("spam_job", json!({}), Answers),
         ("spam_label", json!({ "message": "mid:zeugma-1@finances.example", "label": "spam" }), Refused),
+        ("set_standing", json!({ "message": "mid:zeugma-1@finances.example", "standing": "maybe" }), Refused),
         ("spam_fetch", json!({ "account": "nowhere" }), Refused),
         ("spam_train", json!({ "threads": 0 }), Refused),
         ("get_event", json!({ "event": "sioul:event/errand-block" }), Kept),
@@ -4009,6 +4011,39 @@ fn a_label_only_labels() {
     // Not a message of the accounts: refused, whatever path it is.
     assert!(report::label(&s, &dirs, &home.config.display().to_string(), sioul_core::spam::labels::Label::Spam, false).is_err());
     assert!(report::label(&s, &dirs, "mid:nobody@nowhere.invalid", sioul_core::spam::labels::Label::Spam, false).is_err());
+    assert_eq!(snapshot(&mail), before, "nothing moved, no file touched");
+}
+
+/// Legitimate, usurped or spam, three exclusive states of one message
+/// (15 December 2026): read_message gives the state and who set it;
+/// set_standing writes the word for each in this computer's label log, read
+/// back at once; the same word again writes nothing; nothing ever moves.
+#[test]
+fn a_message_s_standing_is_read_and_written() {
+    let home = home();
+    let _spam = spam_lock();
+    let mail: Vec<PathBuf> = ["mail/home/cur", "mail/home/new", "mail/home/tmp"].iter().map(|p| home.root.join(p)).collect();
+    let before = snapshot(&mail);
+    let mut server = server();
+    let key = home.root.join("mail/home/cur").join(seen("1759300006.U1-6.test")).display().to_string();
+    let first = call(&mut server, "read_message", json!({ "message": key }));
+    assert_eq!(first["isError"], false, "{first}");
+    assert!(["legitimate", "usurped", "spam"].contains(&first["structuredContent"]["standing"].as_str().unwrap()), "{first}");
+    assert!(text(&first).contains("Standing: "), "{}", text(&first));
+    let words = [("usurped", "forged"), ("spam", "junk"), ("legitimate", "not-spam"), ("usurped", "forged"), ("legitimate", "genuine")];
+    for (to, word) in words {
+        let said = call(&mut server, "set_standing", json!({ "message": key, "standing": to }));
+        assert_eq!((said["isError"].clone(), said["structuredContent"]["word"].clone()), (json!(false), json!(word)), "{to}: {said}");
+        let read = call(&mut server, "read_message", json!({ "message": key }));
+        let content = &read["structuredContent"];
+        assert_eq!((content["standing"].as_str(), content["standing_by"].as_str()), (Some(to), Some("you")), "{to}: {read}");
+        assert!(text(&read).contains(&format!("Standing: {to} (by you)")), "{}", text(&read));
+    }
+    // By its mid: address too, and the same word again: nothing written.
+    let again = call(&mut server, "set_standing", json!({ "message": "mid:offer-1@offers.invalid", "standing": "legitimate" }));
+    assert_eq!((again["isError"].clone(), again["structuredContent"]["word"].clone()), (json!(false), Value::Null), "{again}");
+    assert_eq!(call(&mut server, "set_standing", json!({ "message": key, "standing": "phishing" }))["isError"], true);
+    assert_eq!(call(&mut server, "set_standing", json!({ "message": "mid:nobody@nowhere.invalid", "standing": "spam" }))["isError"], true);
     assert_eq!(snapshot(&mail), before, "nothing moved, no file touched");
 }
 
