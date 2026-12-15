@@ -400,3 +400,107 @@ fn one_task_changed_bench() {
     eprintln!("sioul-perf: bench: one task changed, kept: {} ms ({} ties)", after.as_millis(), built.index.len());
     place.same(&reading, "the bench");
 }
+
+/// A restart from the copy kept at the last run: its first update gives
+/// the full read's reading at once, no file looked at, and the look after
+/// it finds nothing to read again.
+#[test]
+fn a_restart_from_the_kept_copy_gives_the_full_read_s_reading() {
+    let place = Place::new("restart");
+    place.task("rent", "Pay the rent", Some("sioul:note/flat/lease.md"));
+    place.event("dentist", "Dentist");
+    place.card("mina", "Mina Okafor", "mina@landlord.example");
+    place.note("flat/lease.md", "# Lease\n\n[[rent]] and [the task](sioul:task/x).\n");
+    let mut kept = Kept::new();
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let bytes = kept.snapshot().expect("a copy");
+    let mut again = Kept::restore(&bytes).expect("the copy reads back");
+    assert!(again.restored());
+    let (restored, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.restored && !done.whole && done.files == 0, "{done:?}");
+    assert_eq!(place.own(&restored), place.own(&first), "the copy's reading is the last run's");
+    place.same(&restored, "restored from the copy");
+    let (looked, done) = again.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(!done.restored);
+    place.same(&looked, "the look after the restart");
+    ties_same(&mut again, &place.config, &looked, "the index after the restart");
+}
+
+/// A change made while Sioul was stopped (another device's sync, an
+/// editor): the first reading is the copy's, and the look right after it
+/// finds the change by its stamp.
+#[test]
+fn a_change_missed_while_stopped_is_found_after_a_restart() {
+    let place = Place::new("missed");
+    let rent = place.task("rent", "Pay the rent", None);
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    let mut kept = Kept::new();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let bytes = kept.snapshot().unwrap();
+    std::fs::write(&rent, std::fs::read_to_string(&rent).unwrap().replace("Pay the rent", "Rent paid while away")).unwrap();
+    std::fs::remove_file(&lease).unwrap();
+    place.note("flat/new.md", "# New\n");
+    let mut again = Kept::restore(&bytes).unwrap();
+    let (first, _) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(first.tasks.iter().any(|t| t.title == "Pay the rent"), "the copy's reading first");
+    let (looked, done) = again.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(done.files >= 2, "{done:?}");
+    place.same(&looked, "the changes missed, found by the look");
+    assert!(looked.tasks.iter().any(|t| t.title == "Rent paid while away"));
+}
+
+/// A copy of another format or another Sioul is never read: the reading is made whole.
+#[test]
+fn a_copy_of_another_version_is_not_read() {
+    assert!(Kept::restore(b"{}").is_none());
+    assert!(Kept::restore(b"not a copy").is_none());
+    let mut kept = Kept::new();
+    let place = Place::new("version");
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let text = String::from_utf8(kept.snapshot().unwrap()).unwrap().replace(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION")), "\"version\":\"0.0.1\"");
+    assert!(Kept::restore(text.as_bytes()).is_none());
+}
+
+/// One message come into one folder: that folder alone is read again, and
+/// the index equals one made of every folder (`MailIndex::build_ranked`).
+#[test]
+fn a_mail_folder_changed_is_read_again_alone() {
+    crate::config::stand_ins_only();
+    let base = std::env::temp_dir().join(format!("sioul-kept-mail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let an_hour_ago = SystemTime::now() - Duration::from_secs(3600);
+    let put = |folder: &str, name: &str, id: &str| {
+        let dir = base.join(folder).join("cur");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(base.join(folder).join("new")).unwrap();
+        std::fs::write(dir.join(format!("{name}.U1-1.sioul{}2,S", crate::maildir::INFO)), format!("Message-ID: <{id}>\r\nFrom: A <a@example.org>\r\nSubject: Hello {name}\r\n\r\nBody\r\n")).unwrap();
+    };
+    let settle = |folder: &str| {
+        for part in ["cur", "new"] {
+            std::fs::File::open(base.join(folder).join(part)).unwrap().set_modified(an_hour_ago).unwrap();
+        }
+    };
+    put("", "1", "one@example.org");
+    put(".Archives", "2", "two@example.org");
+    settle("");
+    settle(".Archives");
+    let roots = [crate::mailindex::Root { account: format!("kept-{}", std::process::id()), path: base.clone(), folders: Vec::new() }];
+    let mut kept = Kept::new();
+    assert_eq!(kept.look_mail(&roots, true), 2);
+    assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
+    assert_eq!(kept.look_mail(&roots, false), 0, "nothing moved: nothing read");
+    put(".Archives", "3", "three@example.org");
+    assert_eq!(kept.look_mail(&roots, false), 1, "the archive alone");
+    assert_eq!(format!("{:?}", kept.mail), format!("{:?}", MailIndex::build_ranked(&roots)));
+    assert!(kept.mail.get("three@example.org").is_some());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The update's line says where its time went, kind by kind, counts and times only.
+#[test]
+fn the_kept_line_says_the_time_of_each_kind() {
+    let line = Refreshed { restored: true, ..Refreshed::default() }.line(&Loaded::default());
+    for kind in ["calendars 0 ms", "cards 0 ms", "notes 0 ms", "drafts 0 ms", "mail 0 ms", "budget, projects and links 0 ms", "assembled 0 ms", "from the copy kept"] {
+        assert!(line.contains(kind), "{kind}: {line}");
+    }
+}

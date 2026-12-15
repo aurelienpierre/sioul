@@ -4539,6 +4539,9 @@ pub(crate) struct Shared {
     /// (`changes::listen`, the exchange's files, Sioul back in front): held
     /// only to add to it or take it, never while anything is read.
     pub(crate) told: Mutex<sioul_core::kept::Told>,
+    /// The reading was made from the copy the last run kept: the re-plan
+    /// that showed it asks a look at every file next (`work::read_loaded`).
+    pub(crate) kept_look_due: AtomicBool,
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,

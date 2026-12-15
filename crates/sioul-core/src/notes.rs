@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 const SKIPPED: &[&str] = &["node_modules", "target", ".git", ".obsidian", ".trash"];
 
 /// A link found in a note.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct NoteLink {
     /// Another note: `sioul:note/<path>`; else the address as written (`mid:…`, `sioul:task/…`, `https://…`).
     pub target: String,
@@ -40,7 +40,7 @@ pub struct NoteLink {
 }
 
 /// A checkbox line: `- [ ] call the CAF`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Checkbox {
     pub line: usize,
     pub done: bool,
@@ -53,7 +53,7 @@ pub struct Checkbox {
 /// a book: one a site offered and you filed in Notes, docs/sites.md,
 /// "Downloads"), named and tied like any note, opened in another program.
 /// Any other file is not a note.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NoteKind {
     #[default]
@@ -106,7 +106,7 @@ pub fn text_stem(name: &str) -> &str {
 }
 
 /// One note, as the index knows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Note {
     /// Its place in the vault, with "/": "admin/letters.md".
     pub path: String,
@@ -828,22 +828,38 @@ impl Listed {
         }
     }
 
+    /// When its file was last changed, Unix seconds (0 unknown), as the walk's look says.
+    pub fn modified_secs(&self) -> i64 {
+        self.metadata.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64)
+    }
+
+    /// When its file was made, as the walk's look says (`born`).
+    pub fn born_secs(&self) -> Option<i64> {
+        self.metadata.as_ref().and_then(born)
+    }
+
     /// `note` with when it was last changed and made, from the walk's look
     /// at its file and the days kept (`Births`): its own front matter's day first.
-    pub fn dated(&self, mut note: Note, root: &Path, births: &Births) -> Note {
-        let metadata = self.metadata.as_ref();
-        note.modified = metadata.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
-        if note.created.is_none() {
-            // Its file's day, or an earlier one kept when Sioul wrote it again.
-            let file = metadata.and_then(born);
-            let kept = births.of(&root.join(&note.path));
-            note.created = match (file, kept) {
-                (Some(file), Some(kept)) => Some(file.min(kept)),
-                (file, kept) => file.or(kept),
-            };
-        }
-        note
+    pub fn dated(&self, note: Note, root: &Path, births: &Births) -> Note {
+        dated_at(note, self.modified_secs(), self.born_secs(), root, births)
     }
+}
+
+/// `note` dated: changed at `modified`, its file made at `born` (Unix
+/// seconds), or an earlier day kept when Sioul wrote it again (`births`);
+/// its own front matter's day first. The kept index dates a note it keeps
+/// so, from the numbers its last look took (`kept`).
+pub fn dated_at(mut note: Note, modified: i64, born: Option<i64>, root: &Path, births: &Births) -> Note {
+    note.modified = modified;
+    if note.created.is_none() {
+        // Its file's day, or an earlier one kept when Sioul wrote it again.
+        let kept = births.of(&root.join(&note.path));
+        note.created = match (born, kept) {
+            (Some(file), Some(kept)) => Some(file.min(kept)),
+            (file, kept) => file.or(kept),
+        };
+    }
+    note
 }
 
 #[derive(Debug, Clone, Default)]
