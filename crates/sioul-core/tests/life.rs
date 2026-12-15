@@ -359,7 +359,8 @@ impl Life<'_> {
         let sessions = timelog::sessions_in(&self.time);
         let spent = spent_as_counted(&sessions, &tasks);
         let today = Today::load(&self.today, date);
-        let settings = plan::Settings::flat([self.s.room; 7]);
+        // The plan's own instant, the scenario's (a wait counted to the minute ends against it, TODO 15ad).
+        let settings = plan::Settings { now: Some(now.timestamp().as_second()), ..plan::Settings::flat([self.s.room; 7]) };
         let made = plan::plan(&tasks, date, &settings, &spent, &today.aside);
         // Now's page, as the window shows it (`work.rs`: `taskview::now`).
         let tr = sioul_core::i18n::Translator::new("en");

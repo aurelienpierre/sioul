@@ -318,7 +318,7 @@ fn repeat_of(text: &str, line: usize) -> Result<(String, u32), Unread> {
     Ok((repeat.to_string(), n))
 }
 
-/// "NAME", or "NAME, 2 days after" (hours, days, weeks, months, years).
+/// "NAME", or "NAME, 2 days after" (minutes, hours, days, weeks, months, years).
 fn wait_of(text: &str, line: usize) -> Result<Wait, Unread> {
     let (name, delay) = text.split_once(',').unwrap_or((text, ""));
     let name = name.trim();
@@ -329,7 +329,7 @@ fn wait_of(text: &str, line: usize) -> Result<Wait, Unread> {
     if delay.is_empty() {
         return Ok(Wait { name: name.to_string(), delay: Delay::None });
     }
-    let bad = || unread(line, format!("“{delay}” is not a delay, as 2 days after (hours, days, weeks, months)"));
+    let bad = || unread(line, format!("“{delay}” is not a delay, as 2 days after (minutes, hours, days, weeks, months)"));
     let words: Vec<&str> = delay.split_whitespace().collect();
     let [n, unit, after] = words.as_slice() else { return Err(bad()) };
     if *after != "after" || !digits(n) {
@@ -337,6 +337,7 @@ fn wait_of(text: &str, line: usize) -> Result<Wait, Unread> {
     }
     let n: i64 = n.parse().map_err(|_| bad())?;
     let delay = match *unit {
+        "min" | "minute" | "minutes" => Delay::Minutes(n),
         "hour" | "hours" => Delay::Minutes(n * 60),
         "day" | "days" => Delay::Days(n),
         "week" | "weeks" => Delay::Weeks(n),

@@ -1891,6 +1891,7 @@ task-date-asked = Date asked: { $date }
 task-waits-for = Waits for: { $titles }
 task-waits-for-given-up = { $title }, given up
 task-waits-until = Waits until { $date }
+task-waits-until-hour = Waits until { $time }
 task-steps-left = { $Count } of { $total } { $n ->
         [one] step left
        *[other] steps left

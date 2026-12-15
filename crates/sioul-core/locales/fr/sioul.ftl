@@ -1913,6 +1913,7 @@ task-date-asked = Date demandée : le { $date }
 task-waits-for = Attend : { $titles }
 task-waits-for-given-up = { $title }, abandonnée
 task-waits-until = Attend le { $date }
+task-waits-until-hour = Attend jusqu’à { $time }
 task-steps-left = { $Countf } { $n ->
         [one] étape reste
        *[other] étapes restent

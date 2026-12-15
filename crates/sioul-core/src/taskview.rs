@@ -617,6 +617,10 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         cx.say("task-waits-for", &[("titles", titles.join(", "))])
     } else if let Some(day) = planned.not_before.filter(|d| *d > cx.today) {
         cx.say("task-waits-until", &[("date", cx.tr.day(day))])
+    } else if let Some(at) = planned.not_before_at {
+        // A wait counted to the minute that ends today (TODO 15ad): its hour.
+        let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
+        cx.say("task-waits-until-hour", &[("time", Timestamp::from_second(at).map(|t| t.to_zoned(zone).strftime("%H:%M").to_string()).unwrap_or_default())])
     } else {
         String::new()
     };
@@ -2074,6 +2078,26 @@ mod tests {
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &Translator::new("en"), projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         assert_eq!(gap_words(&cx, crate::tasks::Gap::minutes(1440)), "a day after it");
         assert_eq!(gap_words(&cx, crate::tasks::Gap::months(2)), "two months after it");
+    }
+
+    /// A wait counted to the minute (TODO 15ad) says its hour on the card
+    /// while it runs: « Attend jusqu'à 09:30 ».
+    #[test]
+    fn a_wait_of_minutes_says_its_hour() {
+        let zone = crate::zone::current();
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |hm: &str| today.to_datetime(hm.parse::<jiff::civil::Time>().unwrap()).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let fold = Task { status: Status::Completed, completed: Some(at("09:00")), ..task("fold", "First fold") };
+        let mut next = task("next", "Second fold");
+        next.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: 30, months: 0 });
+        let tasks = vec![fold, next];
+        let plan = plan(&tasks, today, &Settings { now: Some(at("09:10")), ..Settings::default() }, &BTreeMap::new(), &BTreeSet::new());
+        for (language, said) in [("en", "Waits until 09:30"), ("fr", "Attend jusqu’à 09:30")] {
+            let tr = Translator::new(language);
+            let everything = Filter::default();
+            let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            assert_eq!(card(&cx, &tasks[1]).waits, said, "{language}");
+        }
     }
 
     /// A task that waits for one given up for good says so on its card

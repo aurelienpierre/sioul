@@ -287,6 +287,11 @@ pub struct Settings {
     /// still laid today, after the day's other steps, so that the next step
     /// comes from the others; offered again once nothing else is free.
     pub later: BTreeSet<String>,
+    /// The instant the plan is made at, Unix seconds; None: the clock's, on
+    /// `today` (`moment_of`). What a wait counted to the minute is compared
+    /// with (TODO 15ad), given by whoever makes the plan rather than read
+    /// from a process-wide clock (`settings_from`'s `now`, a life played).
+    pub now: Option<i64>,
 }
 
 impl Default for Settings {
@@ -338,6 +343,7 @@ impl Settings {
             out_of_plan: BTreeSet::new(),
             kept: Vec::new(),
             later: BTreeSet::new(),
+            now: None,
         }
     }
 
@@ -586,6 +592,8 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
     let mut settings = Settings::of_hours(&config.week_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
+    // The plan's own instant: a wait counted to the minute ends against it (TODO 15ad).
+    settings.now = Some(now.timestamp().as_second());
     settings.default_estimate = config.tasks.estimate.unwrap_or(settings.default_estimate);
     // Today by its weather, and no heavier than a hazy day after a pause (docs/pauses.md).
     (settings.today_percent, settings.heavy_today) = crate::pause::today_level(&overrides, now.date(), weather);
@@ -610,6 +618,13 @@ pub struct Planned {
     pub waits_for: Vec<String>,
     /// It cannot start before this day: its start date, or the end of a gap after a task done.
     pub not_before: Option<Date>,
+    /// It cannot start before this instant, Unix seconds, on `not_before`'s
+    /// day: a wait counted to the minute after a task done (TODO 15ad).
+    pub not_before_at: Option<i64>,
+    /// The waits counted to the minute among `waits_for`, by UID: how many
+    /// minutes after that task's end it may start (TODO 15ad), for the day's
+    /// layout to keep the gap (`dayview`).
+    pub wait_minutes: BTreeMap<String, i64>,
     /// The open tasks that wait for it, directly or further down the chain.
     pub unblocks: usize,
     /// The last day it can start for every date after it to hold.
@@ -979,7 +994,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.not_yours).collect();
     let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
     let plan_zone = crate::zone::current();
-    let moment = moment_of(today, &plan_zone);
+    let moment = settings.now.unwrap_or_else(|| moment_of(today, &plan_zone));
     // Not negotiable (`Task::non_negotiable`): a task marked so, or a step of one, open, keeps to
     // the nearest date asked up its chain (its own, a bigger step's, the marked task's): that day,
     // before that hour. Held while that moment is to come; over, an ordinary task, nothing counted.
@@ -1103,7 +1118,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     let left: Vec<u32> = (0..n).map(|i| minutes_left(i, false)).collect();
     let laid: Vec<u32> = (0..n).map(|i| minutes_left(i, true)).collect();
-    let not_before: Vec<Option<Date>> = (0..n)
+    let mut not_before: Vec<Option<Date>> = (0..n)
         .map(|i| {
             let mut day = tasks[i].start_date().filter(|d| *d > today);
             // A step of a task that prepares an appointment, without a start of its own: the
@@ -1150,6 +1165,29 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             day
         })
         .collect();
+    // A wait counted to the minute (TODO 15ad: "1 h 30 after", "26 h after") after a task done, or a
+    // turn of one done: what waits is free at that instant, not at the first hour of its day. Until
+    // then it waits, laid on that instant's day, and the day lays other tasks in the gap (`dayview`).
+    let until: Vec<Option<i64>> = (0..n)
+        .map(|i| {
+            preds[i]
+                .iter()
+                .filter(|(_, gap)| gap.to_the_minute())
+                .filter_map(|&(p, gap)| match (tasks[p].status, tasks[p].completed) {
+                    (Status::Completed, Some(done)) => gap.end_after(done, &plan_zone),
+                    _ => crate::turns::end_after_turn(tasks[i], tasks[p], gap, &plan_zone),
+                })
+                .filter(|end| *end > moment)
+                .max()
+        })
+        .collect();
+    for (from, end) in not_before.iter_mut().zip(&until) {
+        if let Some(day) = end.and_then(|end| jiff::Timestamp::from_second(end).ok()).map(|end| end.to_zoned(plan_zone.clone()).date())
+            && from.is_none_or(|d| day > d)
+        {
+            *from = Some(day);
+        }
+    }
 
     // A plain order first, to compute latest starts backwards.
     let topological = kahn(n, &order_edges, &open, |i| (tasks[i].created, tasks[i].title.clone(), i));
@@ -1667,6 +1705,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 column: column(i),
                 waits_for: waits_for[i].iter().map(|&p| tasks[p].uid.clone()).collect(),
                 not_before: not_before[i],
+                not_before_at: until[i],
+                wait_minutes: preds[i].iter().filter(|(p, gap)| gap.to_the_minute() && waits_for[i].contains(p)).map(|&(p, gap)| (tasks[p].uid.clone(), gap.minutes)).collect(),
                 unblocks: unblocks[i],
                 latest_start: latest[i],
                 start: start[i],
@@ -1981,6 +2021,38 @@ mod tests {
         let mut with_started = tasks.clone();
         with_started.push(started);
         assert_eq!(plan_of(&with_started, &[]).next.as_deref(), Some("started"));
+    }
+
+    /// A wait counted to the minute (TODO 15ad): half an hour after a step
+    /// done at 09:00, the next waits until 09:30, laid today, never offered
+    /// before; free from 09:30. Twenty-six hours: the next day, at 11:00. A
+    /// whole day keeps its day, any hour of it.
+    #[test]
+    fn a_wait_under_a_day_ends_at_its_hour() {
+        let zone = crate::zone::current();
+        let at = |hm: &str| today().to_datetime(hm.parse::<jiff::civil::Time>().unwrap()).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let mut fold = task("fold", 3);
+        fold.status = Status::Completed;
+        fold.completed = Some(at("09:00"));
+        let after = |uid: &str, minutes: i64| {
+            let mut t = task(uid, 5);
+            t.relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "fold".into(), gap: minutes, months: 0 });
+            t
+        };
+        let tasks = vec![fold, after("shape", 30), after("bake", 26 * 60), after("whole", 1440)];
+        let at_time = |hm: &str| plan(&tasks, today(), &Settings { now: Some(at(hm)), ..Settings::flat([480; 7]) }, &BTreeMap::new(), &BTreeSet::new());
+        let early = at_time("09:10");
+        let shape = &early.items["shape"];
+        assert_eq!((shape.column, shape.not_before, shape.not_before_at), (Column::Waiting, Some(today()), Some(at("09:30"))));
+        assert!(early.days.get(&today()).is_some_and(|d| d.iter().any(|(u, _)| u == "shape")), "laid today: {:?}", early.days);
+        assert!(!early.ready.iter().any(|u| u == "shape"), "never offered before its hour");
+        let bake = &early.items["bake"];
+        assert_eq!((bake.not_before, bake.not_before_at), (today().tomorrow().ok(), Some(at("09:00") + 26 * 3600)));
+        let whole = &early.items["whole"];
+        assert_eq!((whole.not_before, whole.not_before_at), (today().tomorrow().ok(), None), "a whole day: its day, any hour");
+        let later = at_time("09:31");
+        assert_eq!((later.items["shape"].column, later.items["shape"].not_before, later.items["shape"].not_before_at), (Column::Ready, None, None));
+        assert!(later.ready.iter().any(|u| u == "shape"));
     }
 
     #[test]

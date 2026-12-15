@@ -145,6 +145,14 @@ impl Gap {
         self.months == 0 && self.minutes == 0
     }
 
+    /// Whether the wait is counted to the minute (TODO 15ad): minutes that
+    /// make no whole day ("1 h 30", "26 h"), so that what waits is free at
+    /// that hour. A wait of whole days or months is counted in days: free
+    /// from the first hour of its last day, as before (`after`).
+    pub fn to_the_minute(self) -> bool {
+        self.months == 0 && self.minutes > 0 && self.minutes % 1440 != 0
+    }
+
     /// The day the wait after `done` ends: its months on the calendar, else
     /// its whole days (less than a day, none). A span too long for any date
     /// (a file from elsewhere) moves nothing.
