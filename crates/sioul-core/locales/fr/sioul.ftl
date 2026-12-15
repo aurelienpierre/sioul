@@ -4761,6 +4761,7 @@ task-assigned-to = Assigné à
 task-assigned-add = quelqu’un
 task-assigned-remove = Retirer { $name } de cette tâche
 task-filter-assignee = Assigné à
+task-filter-assignee-me = Assigné à moi
 task-filter-assignee-any = Tout le monde
 # Dit une fois au-dessus des vues complètes des tâches tant que des tâches confiées à d’autres seulement en sont laissées hors (docs/tasks.md, « Assigned to ») : $people vaut 1 quand une personne est nommée ($name), 2 pour plusieurs.
 task-others-left = { $people ->

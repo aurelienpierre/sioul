@@ -437,20 +437,29 @@ Item {
                     currentIndex: Math.max(0, choices.findIndex(c => c.toLowerCase() === page.categoryFilter.toLowerCase()))
                     onActivated: index => page.sioul.filterTasks(page.kindFilter, choices[index])
                 }
-                // Whom they are assigned to (docs/tasks.md, "Assigned to"): one person, or anyone.
-                // The kept person shows even when no open task offers them, never "anyone"
-                // while they still filter (as the kind and category boxes do).
+                // Whom they are assigned to (docs/tasks.md, "Assigned to"): « Assigned to me » (the
+                // default: yours, and those naming nobody in a list of yours), « Everyone » (every
+                // task, chosen, never by itself), or one person. The kept person shows even when no
+                // open task offers them (as the kind and category boxes do).
                 PlainComboBox {
                     readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
-                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-any") }].concat(offered).concat(page.assigneeFilter !== "" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter }] : [])
+                    readonly property var choices: [{ id: "", name: page.sioul.text("task-filter-assignee-me") }, { id: "*", name: page.sioul.text("task-filter-assignee-any") }].concat(offered).concat(page.assigneeFilter !== "" && page.assigneeFilter !== "*" && !offered.some(c => c.id === page.assigneeFilter) ? [{ id: page.assigneeFilter, name: page.assigneeFilter }] : [])
 
                     objectName: "taskAssigneeFilter"
-                    visible: choices.length > 1 && !page.filtersFolded && !page.searching
+                    visible: (offered.length > 0 || page.assigneeFilter !== "" || (page.shown && page.shown.not_yours > 0)) && !page.filtersFolded && !page.searching
                     width: page.narrow ? page.halfFlow : 190
                     model: choices.map(c => page.theme.plain(c.name))
                     currentIndex: Math.max(0, choices.findIndex(c => c.id === page.assigneeFilter))
                     Accessible.name: page.sioul.text("task-filter-assignee")
                     onActivated: index => page.sioul.filterTasksByAssignee(choices[index].id)
+                }
+                // « Everyone » chosen: said while the filters are folded, so that others' tasks
+                // shown are never a surprise.
+                Label {
+                    objectName: "taskEveryoneShown"
+                    visible: page.assigneeFilter === "*" && page.filtersFolded && !page.searching
+                    text: page.sioul.text("task-filter-assignee-any")
+                    color: page.theme.muted
                 }
                 // A kind, a category or a person filters: said, and cleared in one press, on a
                 // phone too, where the boxes fold behind Filters (a kept category hid every task

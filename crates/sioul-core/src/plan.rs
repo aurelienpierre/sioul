@@ -973,8 +973,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Nor a task assigned to others alone (`tasks::mark_given`): theirs, open, it is never laid nor
     // proposed, yet what waits for it still waits, and a bigger task of yours waits for its steps of theirs.
     let kept = |t: &Task| t.status.is_open() && !t.elsewhere && !settings.out_of_plan.contains(&t.list_id);
-    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.for_others).collect();
-    let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.for_others).collect();
+    // Nor one that is not yours (`Task::not_yours`): assigned to others alone, or to nobody in a list
+    // someone else shares with you.
+    let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours).collect();
+    let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.not_yours).collect();
     let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
     let plan_zone = crate::zone::current();
     let moment = moment_of(today, &plan_zone);
@@ -2043,7 +2045,7 @@ mod tests {
     /// their bigger task is planned as any.
     #[test]
     fn a_task_assigned_to_others_alone_is_never_planned() {
-        let theirs = |t: Task| Task { for_others: true, ..t };
+        let theirs = |t: Task| Task { for_others: true, not_yours: true, ..t };
         let step = |mut t: Task, of: &str| {
             t.relations.push(Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 });
             t

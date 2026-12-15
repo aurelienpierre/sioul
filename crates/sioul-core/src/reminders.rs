@@ -676,7 +676,7 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
         }
     }
     // Yours alone: a task assigned to others alone asks nothing of you (docs/tasks.md, "Assigned to").
-    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.for_others;
+    let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
     for task in tasks.iter().filter(open) {
         // A date asked, a few working days before.
         if settings.asked_days > 0
@@ -1257,7 +1257,7 @@ mod tests {
         let tr = Translator::new("en");
         let config = config();
         let now = at("2026-10-05T08:00");
-        let theirs = crate::tasks::Task { for_others: true, ..task("theirs", "2026-10-08") };
+        let theirs = crate::tasks::Task { for_others: true, not_yours: true, ..task("theirs", "2026-10-08") };
         let tasks = vec![theirs, task("mine", "2026-10-08")];
         let all = all(&config, &tr, &now, &[], &tasks, None, &[], &[], None, |_| false);
         let asked: Vec<&str> = all.iter().filter(|r| r.kind == Kind::Asked).map(|r| r.key.as_str()).collect();

@@ -500,7 +500,7 @@ pub fn busy_tasks(tasks: &[crate::tasks::Task]) -> BTreeMap<String, String> {
     let parent = parents(tasks);
     tasks
         .iter()
-        .filter(|t| t.status.is_open() && !t.elsewhere && !t.for_others)
+        .filter(|t| t.status.is_open() && !t.elsewhere && !t.not_yours)
         .filter_map(|t| holder_in(&by_uid, &parent, &t.uid).map(|holder| (t.uid.clone(), if t.due.is_empty() { holder.due.clone() } else { t.due.clone() })))
         .collect()
 }
@@ -1504,7 +1504,7 @@ mod tests {
         let done = crate::tasks::Task { status: crate::tasks::Status::Completed, start: "2026-11-20T16:00".into(), ..task("done") };
         let elsewhere = crate::tasks::Task { elsewhere: true, start: "2026-11-20T17:00".into(), ..task("elsewhere") };
         // Assigned to others alone: their time, never yours (14 December 2026).
-        let given = crate::tasks::Task { for_others: true, start: "2026-11-20T18:00".into(), due: "2026-11-26".into(), ..task("given") };
+        let given = crate::tasks::Task { for_others: true, not_yours: true, start: "2026-11-20T18:00".into(), due: "2026-11-26".into(), ..task("given") };
         let tasks = vec![blocked, timed, defaulted, dated, fluid, not_busy, done, elsewhere, given];
         let block = Occurrence { task: "blocked".into(), ..event("me/planned-tasks", "b1", 50_000, 53_600, "Blocked") };
         let not_busy_block = Occurrence { task: "not-busy".into(), ..event("me/planned-tasks", "b2", 60_000, 63_600, "Not busy") };

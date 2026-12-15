@@ -6566,3 +6566,23 @@ mod fields_filed;
 mod fields_mail;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
 mod life;
+
+/// list_tasks' `assigned` (decided on 15 December 2026): the person's own by
+/// default, every task for "anyone", a person's for their address; the
+/// schema offers it.
+#[test]
+fn list_tasks_says_whose_tasks() {
+    use sioul_core::tasks::{Assignee, Task};
+    let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+    let mine = Task { uid: "mine".into(), ..Task::default() };
+    let theirs = Task { uid: "theirs".into(), for_others: true, not_yours: true, assigned_to: vec![alex], ..Task::default() };
+    let shown = |assigned: &str| {
+        let filter = super::read::assigned_filter(assigned);
+        [&mine, &theirs].iter().filter(|t| filter.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(shown("me"), ["mine"]);
+    assert_eq!(shown("anyone"), ["mine", "theirs"]);
+    assert_eq!(shown("mailto:Alex@example.org"), ["theirs"]);
+    let list = super::tools::find("list_tasks").expect("list_tasks");
+    assert!((list.schema)()["properties"]["assigned"].is_object(), "the argument offered");
+}

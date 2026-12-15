@@ -63,6 +63,10 @@ impl Fold<'_> {
     }
 }
 
+/// The person filter's « Everyone » (`Filter::assignee`): every task, whoever it
+/// is assigned to, chosen by the person, never the default.
+pub const ANYONE: &str = "*";
+
 /// What the task pages show: tasks of one kind, of one category; empty, all of them.
 /// The plan stays whole: a call that waits for a message still waits for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,8 +75,10 @@ pub struct Filter {
     pub kind: String,
     #[serde(default)]
     pub category: String,
-    /// Whom the tasks shown are assigned to ("" for anyone): a mail address,
-    /// or a card's address for someone without one (`assignee_id`).
+    /// Whom the tasks shown are assigned to: "" for the person (« Assigned to
+    /// me », the default: theirs, and those that name nobody in a list of
+    /// theirs, `Task::not_yours`), `ANYONE` for everyone, else someone's mail
+    /// address, or a card's address for someone without one (`assignee_id`).
     #[serde(default)]
     pub assignee: String,
     /// One project ("" for all); kept apart, as the page's own choice.
@@ -117,13 +123,14 @@ impl Filter {
     pub fn wants(&self, task: &Task) -> bool {
         (self.kind.is_empty() || task.kind == self.kind)
             && (self.category.is_empty() || task.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category)))
-            && (self.assignee.is_empty() || assigned_to(task, &self.assignee))
+            && (self.assignee.is_empty() || self.assignee == ANYONE || assigned_to(task, &self.assignee))
             && (self.project.is_empty() || task.projects.iter().any(|c| c == &self.project))
             && !self.lists_off.contains(&task.list_id)
             && (self.fresh.contains_key(&task.uid) || self.quiet.as_ref().is_none_or(|quiet| quiet.keeps(task)))
             && match self.others {
-                // Named by the person filter: shown as it asks (it matched above).
-                Others::Left => !task.for_others || !self.assignee.is_empty(),
+                // « Assigned to me » (the person filter left as it is): yours alone; everyone, or
+                // someone named by the filter: shown as it asks (it matched above).
+                Others::Left => !task.not_yours || !self.assignee.is_empty(),
                 Others::Only => task.for_others,
                 Others::Too => true,
             }
@@ -211,7 +218,7 @@ pub fn assignees_of(tasks: &[Task]) -> Vec<(String, String)> {
 fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     let mut ordered: Vec<&Task> = cx.plan.order.iter().filter_map(|u| cx.task(u)).filter(|t| seen.insert(t.uid.as_str())).collect();
-    let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.for_others && t.status.is_open()).collect();
+    let mut theirs: Vec<&Task> = cx.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).collect();
     theirs.sort_by(|a, b| (a.created, &a.title).cmp(&(b.created, &b.title)));
     ordered.extend(theirs.into_iter().filter(|t| seen.insert(t.uid.as_str())));
     ordered
@@ -1635,13 +1642,14 @@ mod tests {
         let alex = Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
         let sam = Assignee { name: "Sam".into(), address: "sam@example.org".into(), contact: String::new() };
         let me = Assignee { name: "Camille".into(), address: "camille@example.org".into(), contact: String::new() };
-        let theirs = |t: Task, who: &Assignee| Task { for_others: true, assigned_to: vec![who.clone()], ..t };
+        let theirs = |t: Task, who: &Assignee| Task { for_others: true, not_yours: true, assigned_to: vec![who.clone()], ..t };
         let mut my_step = task("my-step", "Read the draft");
         my_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
         my_step.assigned_to = vec![me.clone()];
         let mut their_step = task("their-step", "Print the flyers");
         their_step.relations.push(Relation { kind: "PARENT".into(), uid: "their-big".into(), gap: 0, months: 0 });
         their_step.for_others = true;
+        their_step.not_yours = true;
         let tasks = vec![
             theirs(task("offer", "Publish the offer"), &alex),
             theirs(task("photos", "Sort the photos"), &alex),
@@ -2168,4 +2176,20 @@ mod tests {
             assert_eq!((card(&cx, &once).open_steps, card(&cx, &idle).open_steps), (1, 0), "its open steps, which Give up takes along");
         }
     }
+
+    /// The person filter (decided on 15 December 2026): « Assigned to me » by
+    /// default shows yours alone; « Everyone » every task; a person theirs.
+    #[test]
+    fn the_person_filter_is_yours_by_default_and_everyone_on_choice() {
+        let alex = crate::tasks::Assignee { name: "Alex".into(), address: "alex@example.org".into(), contact: String::new() };
+        let mine = Task { uid: "mine".into(), ..Task::default() };
+        let theirs = Task { uid: "theirs".into(), for_others: true, not_yours: true, assigned_to: vec![alex.clone()], ..Task::default() };
+        let nobodys = Task { uid: "nobodys".into(), not_yours: true, ..Task::default() };
+        let shown = |f: &Filter| [&mine, &theirs, &nobodys].iter().filter(|t| f.wants(t)).map(|t| t.uid.clone()).collect::<Vec<_>>();
+        assert_eq!(shown(&Filter::default()), ["mine"]);
+        assert_eq!(shown(&Filter { assignee: ANYONE.into(), ..Filter::default() }), ["mine", "theirs", "nobodys"]);
+        assert_eq!(shown(&Filter { assignee: "alex@example.org".into(), ..Filter::default() }), ["theirs"]);
+        assert!(!Filter { assignee: ANYONE.into(), ..Filter::default() }.is_empty(), "everyone is a filter set");
+    }
+
 }

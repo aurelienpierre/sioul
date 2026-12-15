@@ -4734,7 +4734,8 @@ task-assigned-to = Assigned to
 task-assigned-add = someone
 task-assigned-remove = Take { $name } off this task
 task-filter-assignee = Assigned to
-task-filter-assignee-any = Anyone
+task-filter-assignee-me = Assigned to me
+task-filter-assignee-any = Everyone
 # Said once above the full task views while tasks assigned to others alone are left out of them (docs/tasks.md, "Assigned to"): $people is 1 when one person is named ($name), 2 for several.
 task-others-left = { $people ->
         [one] { $n ->
