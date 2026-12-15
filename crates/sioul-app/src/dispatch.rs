@@ -24,8 +24,9 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-fn changed(path: &Path) -> Option<SystemTime> {
-    crate::files::metadata(path).and_then(|m| m.modified()).ok()
+/// When a file last changed, with its length (see `appnotes::changed`).
+fn changed(path: &Path) -> Option<(SystemTime, u64)> {
+    crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
 /// The devices that count, as this device knows them now
@@ -33,7 +34,7 @@ fn changed(path: &Path) -> Option<SystemTime> {
 /// this device's place in the sharing or what it kept of the others change,
 /// and each hour at least, since a device silent for a week stops counting.
 pub(crate) fn known() -> Known {
-    type Key = ([std::path::PathBuf; 3], i64, [Option<SystemTime>; 3]);
+    type Key = ([std::path::PathBuf; 3], i64, [Option<(SystemTime, u64)>; 3]);
     static KEPT: Mutex<Option<(Key, Known)>> = Mutex::new(None);
     let state = sioul_core::config::state_dir();
     let now = jiff::Timestamp::now().as_second();

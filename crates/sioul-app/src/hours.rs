@@ -20,9 +20,11 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-/// When a file last changed; none when it is not there.
-fn changed(path: &Path) -> Option<SystemTime> {
-    crate::files::metadata(path).and_then(|m| m.modified()).ok()
+/// When a file last changed, with its length; none when it is not there.
+/// The length too, since a file's time may not move between two writes
+/// close together (Windows' and the store's coarse clocks).
+fn changed(path: &Path) -> Option<(SystemTime, u64)> {
+    crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
 /// Today's events as the time they hold (their margins counted), read again
@@ -49,7 +51,7 @@ fn held(now: &Zoned) -> Vec<(i64, i64)> {
 /// Health's meals, naps and nights around now, each day's changes applied
 /// and the meals pushed past events, as the Health page has them.
 pub(crate) fn blocks(now: &Zoned) -> Blocks {
-    type Key = (i64, Option<SystemTime>, Option<SystemTime>);
+    type Key = (i64, Option<(SystemTime, u64)>, Option<(SystemTime, u64)>);
     static KEPT: Mutex<Option<(Key, Blocks)>> = Mutex::new(None);
     let (health, days) = (sioul_core::health::Health::default_path(), sioul_core::needs::Days::default_path());
     let key = (now.timestamp().as_second() / 60, changed(&health), changed(&days));
@@ -105,7 +107,7 @@ pub(crate) fn mode_now() -> Mode {
 /// every process of this device reads the same, so that Time for you holds
 /// everywhere. Read again when the file changes.
 pub(crate) fn slots() -> Slots {
-    static KEPT: Mutex<Option<(Option<SystemTime>, Slots)>> = Mutex::new(None);
+    static KEPT: Mutex<Option<(Option<(SystemTime, u64)>, Slots)>> = Mutex::new(None);
     let path = Slots::default_path();
     let stamp = changed(&path);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());

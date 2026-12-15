@@ -78,16 +78,18 @@ pub(crate) fn access_here() -> Option<bool> {
     java("access", "{}").as_bool()
 }
 
-/// When a file last changed; none when it is not there.
-fn changed(path: &Path) -> Option<SystemTime> {
-    crate::files::metadata(path).and_then(|m| m.modified()).ok()
+/// When a file last changed, with its length; none when it is not there.
+/// The length too, since a file's time may not move between two writes
+/// close together (Windows' and the store's coarse clocks).
+fn changed(path: &Path) -> Option<(SystemTime, u64)> {
+    crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
 /// The clock as it stands, kept a minute in the listener's process: read
 /// again sooner when the pause or free time, Health, the hours or the
 /// settings change. Asked at every notification.
 fn live(config: &Config, now: &Zoned) -> Live {
-    type Key = (i64, [Option<SystemTime>; 4]);
+    type Key = (i64, [Option<(SystemTime, u64)>; 4]);
     static KEPT: Mutex<Option<(Key, Live)>> = Mutex::new(None);
     let files = [
         sioul_core::quiet::Overrides::default_path(),
@@ -1757,6 +1759,31 @@ mod tests {
         crate::everywhere::files_cleared();
     }
 
+    /// The clock kept a minute (`live`) is read again when the pause ends,
+    /// though the file's time did not move: two writes close together keep
+    /// the same time on Windows and in the store (milliseconds), so the
+    /// length counts too (first Windows runs of these tests, 49291450997 and
+    /// 49362302495: the pause ended was read as still going on).
+    #[test]
+    fn the_kept_clock_sees_the_pause_end_within_the_same_file_time() {
+        sioul_core::config::stand_ins_only();
+        let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::everywhere::files_cleared();
+        let now = sioul_core::zone::now().with().hour(10).minute(0).second(0).subsec_nanosecond(0).build().unwrap();
+        let stamp = now.timestamp().as_second();
+        let path = sioul_core::quiet::Overrides::default_path();
+        let mut overrides = sioul_core::quiet::Overrides { paused_since: Some(stamp - 600), ..Default::default() };
+        overrides.save(&path).unwrap();
+        assert!(live(&load_config(), &now).clock.mode(&now).paused(), "in the pause");
+        let before = std::fs::metadata(&path).unwrap().modified().unwrap();
+        overrides.paused_ended = Some(stamp - 60);
+        overrides.save(&path).unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(before).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), before, "the same time, as a coarse clock gives it");
+        assert!(!live(&load_config(), &now).clock.mode(&now).paused(), "the pause over");
+        crate::everywhere::files_cleared();
+    }
+
     /// The quiet window (option 1 of docs/research/android-holding.md): what
     /// Java brings back itself, without a sound, and when, on a fixed clock
     /// (Tuesday 6 October 2026, the gathered times 09:00, 13:00 and 18:00). At
@@ -1911,9 +1938,6 @@ mod tests {
     /// Android version); back at its time, the pause over, it comes and Java
     /// is told it waited; an automaton's back at its time never is. The
     /// notice's words: the count and the apps' names, each once.
-    /// Not on Windows for now: the pause ended there is read as still going on
-    /// (held again until 16:00, run 49291450997); to be found, not hidden.
-    #[cfg(not(windows))]
     #[test]
     fn a_person_s_message_held_comes_back_quiet_and_is_told() {
         sioul_core::config::stand_ins_only();
