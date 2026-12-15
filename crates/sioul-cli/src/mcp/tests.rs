@@ -6540,9 +6540,13 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     assert!(theirs["isError"] == false && shared["isError"] == false, "{theirs} {shared}");
     let uid = |added: &Value| added["structuredContent"]["uid"].as_str().unwrap().to_string();
     let (theirs, shared) = (uid(&theirs), uid(&shared));
-    // The person's own by default (15 December 2026): theirs only when asked for anyone.
-    let own = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    // The person's own by default (15 December 2026): theirs only when asked for anyone, or looked up by its words.
+    let own = call(&mut server, "list_tasks", json!({}));
     assert!(!own["structuredContent"].to_string().contains(theirs.as_str()) && own["structuredContent"].to_string().contains(shared.as_str()), "{own}");
+    let mine = call(&mut server, "list_tasks", json!({ "query": "winter", "assigned": "me" }));
+    assert!(!mine["structuredContent"].to_string().contains(theirs.as_str()) && mine["structuredContent"].to_string().contains(shared.as_str()), "{mine}");
+    let looked_up = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    assert!(looked_up["structuredContent"].to_string().contains(theirs.as_str()), "a query looks up every task: {looked_up}");
     let listed = call(&mut server, "list_tasks", json!({ "query": "winter", "assigned": "anyone" }));
     let row = |uid: &str| listed["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap()).find(|r| r["uid"] == uid).cloned().unwrap_or_else(|| panic!("{uid} not listed: {listed}"));
     assert_eq!((row(&theirs)["for_others"].clone(), row(&shared)["for_others"].clone()), (json!(true), json!(false)));
@@ -6558,6 +6562,34 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     for uid in [theirs, shared] {
         let _ = call(&mut server, "delete_task", json!({ "task": uid }));
     }
+}
+
+/// A task assigned to others alone is found by its UID or the words of its
+/// title by every tool given a task (CI of light-cards, 15 December 2026:
+/// the person filter « Assigned to me » narrowed list_tasks' query, and a
+/// task assigned to someone else was "No task matches"): get_task,
+/// update_task, complete_task and list_tasks' query; only a list without a
+/// query keeps to the person's own.
+#[test]
+fn a_task_assigned_to_others_is_found_by_its_words() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let added = call(&mut server, "add_task", json!({ "title": "Prune the quince hedge", "assigned_to": ["robin.quince@example.net"] }));
+    assert_eq!(added["isError"], false, "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let got = call(&mut server, "get_task", json!({ "task": "Prune the quince" }));
+    assert_eq!((got["isError"].clone(), got["structuredContent"]["uid"].as_str()), (json!(false), Some(uid.as_str())), "{got}");
+    let changed = call(&mut server, "update_task", json!({ "task": "quince hedge", "tags": ["garden"] }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "quince" }));
+    assert!(listed["structuredContent"].to_string().contains(uid.as_str()), "{listed}");
+    let own = call(&mut server, "list_tasks", json!({}));
+    assert!(!own["structuredContent"].to_string().contains(uid.as_str()), "a list keeps to the person's own: {own}");
+    let done = call(&mut server, "complete_task", json!({ "task": "Prune the quince hedge" }));
+    assert_eq!(done["isError"], false, "{done}");
+    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["status"], "completed");
+    let _ = call(&mut server, "delete_task", json!({ "task": uid }));
 }
 
 // Every field of a task and an event, read and written through MCP: the guard of the standing rule of 12 December 2026.
