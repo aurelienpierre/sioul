@@ -49,7 +49,9 @@ Item {
         property bool longWords: false
         function textArgs(key, args) { return mock.longWords ? key + ": " + args : key }
         function agendaView() { return "{}" }
-        function setAgendaView(view) { return "" }
+        // Show's last word, as the page gave it.
+        property var viewSaved: null
+        function setAgendaView(view) { mock.viewSaved = JSON.parse(view); return "" }
         function showDays(from, count, upcoming) { mock.asked.push(count) }
         function refreshHealth() { mock.healthAsked++ }
         function relayToday() { mock.relaid++ }
@@ -202,6 +204,20 @@ Item {
             mock.overlaps = "[]"
             mock.asideGiven = ""
             shell.railShown = true
+        }
+
+        // Show's « Tasks with a date » (the person's word of 15 December 2026): off unless said;
+        // ticked, the view's choice is saved with it on, the other parts as they were.
+        function test_show_offers_tasks_with_a_date_off_unless_said() {
+            const page = makePage()
+            mock.viewSaved = null
+            const menu = page.openShow()
+            const item = root.find(menu.contentItem, "agendaShowDatedTasks")
+            verify(item !== null && !item.checked, "off unless said")
+            item.toggle()
+            item.triggered()
+            verify(mock.viewSaved !== null && mock.viewSaved.dated_tasks === true, JSON.stringify(mock.viewSaved))
+            page.closeShow()
         }
 
         // New event: none on the page beside the places' New; where they fold into ☰

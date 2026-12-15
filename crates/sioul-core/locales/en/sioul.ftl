@@ -9720,6 +9720,7 @@ legs-kept-back = { $n ->
    *[other] { $Count } legs kept from agents are not written here: Sioul sets them right at its next pass.
 }
 agenda-show-legs = Each ride or walk as an event of its own
+agenda-show-dated-tasks = Tasks with a date
 reminder-legs-unconfirmed = (timetable not checked)
 task-step-after = After the appointment
 step-after-said = “{ $title }” now comes after its appointment.

@@ -458,6 +458,12 @@ pub(crate) struct View {
     /// rather than a quiet line in the appointment's lead (part E; D25). Off
     /// unless you say; an older Show without it reads as off.
     legs: bool,
+    /// The person's own tasks with a date asked listed in What comes and the
+    /// Month, at their date (the person's word of 15 December 2026: optional,
+    /// a choice of the view). Off unless you say; never another's task, a
+    /// step of the plan, a time block nor a task done (`timeline::of_a_task`,
+    /// `timeline::a_task_s_date`); an older Show without it reads as off.
+    dated_tasks: bool,
     /// The agenda filter: agendas turned on or off against the hours, until
     /// work's hours change (`agendas::Override`); none, as the hours say.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -492,7 +498,7 @@ struct HiddenCalendar {
 
 impl Default for View {
     fn default() -> View {
-        View { steps: true, needs: true, doses: true, legs: false, filter: None, calendars: Vec::new(), calendars_hidden: Vec::new(), step_areas: None }
+        View { steps: true, needs: true, doses: true, legs: false, dated_tasks: false, filter: None, calendars: Vec::new(), calendars_hidden: Vec::new(), step_areas: None }
     }
 }
 
@@ -500,7 +506,7 @@ fn view_path() -> std::path::PathBuf {
     sioul_core::config::state_dir().join("agenda-view.toml")
 }
 
-/// What Show says, as JSON (`{steps, needs, doses, legs}`); the default when
+/// What Show says, as JSON (`{steps, needs, doses, legs, dated_tasks}`); the default when
 /// nothing was said or the file does not read. The filter, and the agendas
 /// kept hidden, are the agenda's own JSON (`filter`).
 pub(crate) fn view() -> String {
@@ -1253,7 +1259,10 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         // What comes and the Month are for events, never tasks, whoever they are assigned to
         // (the person's word of 15 December 2026): a task's date asked, its time block, a step and a task
         // done stay in Tasks and in the Day and the Week; what prepares an event is said under it.
-        items.retain(|item| !timeline::of_a_task(item));
+        // Show's « Tasks with a date » brings the person's own dates asked back, and nothing else
+        // (`dated::of_tasks` gives none of another's, nor of a task closed).
+        let dated_tasks = read_view().dated_tasks;
+        items.retain(|item| !timeline::of_a_task(item) || (dated_tasks && timeline::a_task_s_date(item)));
     }
     if drawn {
         if let Some(plan) = &plan {
@@ -2144,6 +2153,43 @@ pub(crate) mod tests {
         }
     }
 
+    /// Show's « Tasks with a date » (the person's word of 15 December 2026):
+    /// off, What comes and the Month list no task; on, the person's own open
+    /// task with a date asked is listed at its date in both, a task done never
+    /// (another's never either: `dated::of_tasks`, tested in sioul-core).
+    #[test]
+    fn what_comes_lists_dated_tasks_when_show_says_so() {
+        let _view = view_held();
+        sioul_core::config::stand_ins_only();
+        let _ = std::fs::remove_file(view_path());
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Comes dated", None, &["VEVENT", "VTODO"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let base = jiff::civil::date(2093, 5, 4);
+        let todo = |uid: &str, title: &str, more: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:{title}\r\nDUE;VALUE=DATE:20930506\r\n{more}END:VTODO\r\nEND:VCALENDAR\r\n");
+        std::fs::write(calendar.dir.join("renew-pass.ics"), todo("renew-pass", "Renew the pass", "")).unwrap();
+        std::fs::write(calendar.dir.join("old-form.ics"), todo("old-form", "Fill the old form", "STATUS:COMPLETED\r\nCOMPLETED:20260102T000000Z\r\n")).unwrap();
+        let shown = |days: i64, comes: bool| {
+            let shared = Arc::new(Shared::default());
+            if let Ok(mut state) = shared.pim.lock() {
+                state.from = base;
+                state.days = days;
+                state.upcoming = false;
+                state.comes = comes;
+            }
+            made(&shared).0
+        };
+        for (what, text) in [("What comes", shown(COMES_FIRST_DAYS, true)), ("the Month", shown(42, false))] {
+            assert!(!text.contains("Renew the pass"), "{what}, off: no task");
+        }
+        assert_eq!(set_view(r#"{"dated_tasks": true}"#), "");
+        assert!(read_view().dated_tasks);
+        for (what, text) in [("What comes", shown(COMES_FIRST_DAYS, true)), ("the Month", shown(42, false))] {
+            assert!(text.contains("Renew the pass"), "{what}, on: the person's task with a date asked");
+            assert!(!text.contains("Fill the old form"), "{what}, on: never a task done");
+        }
+        let _ = std::fs::remove_file(view_path());
+    }
+
     /// What comes, all of it (8 November 2026): never cut at two weeks; its days are
     /// those that hold something; past them, `next` names the first day of the next
     /// event for the list to load on to as it is scrolled, and "Nothing planned ahead"
@@ -2397,7 +2443,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_file(&path);
         assert_eq!(read_view(), View::default());
         let all: serde_json::Value = serde_json::from_str(&view()).unwrap();
-        assert_eq!(all, serde_json::json!({ "steps": true, "needs": true, "doses": true, "legs": false }));
+        assert_eq!(all, serde_json::json!({ "steps": true, "needs": true, "doses": true, "legs": false, "dated_tasks": false }));
         assert_eq!(set_view(r#"{"steps": true, "needs": false, "doses": true, "calendars": [{"id": "local/club", "name": "Club"}]}"#), "");
         assert_eq!(read_view(), View { needs: false, ..View::default() }, "calendars are the filter's: an older page's left aside");
         let written = std::fs::metadata(&path).unwrap().modified().unwrap();
