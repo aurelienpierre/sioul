@@ -555,6 +555,27 @@ pub const TOOLS: &[Tool] = &[
         schema: || object(json!({ "contact": { "type": "string", "description": "Its address, sioul:contact/<UID> (search_contacts gives them), or its UID." } }), &["contact"]),
         run: super::contacts::get_contact,
     },
+    Tool {
+        name: "look_up_hours",
+        title: "Look a public service's hours up",
+        description: "A public service's opening hours in France, looked up in the State's directory (Service-Public.gouv.fr / DILA) now, as the person's press of Look up would, whatever Sioul's automatic switch says: for a contact card (an organisation's, never a person's), or for a type of service (kind: mairie, caf, cpam, france_travail, prefecture, sous_pref, sip, sie, france_services, ccas, msa, urssaf, carsat, maison_handicapees; or words naming one) and a town (with its postcode when several communes bear its name; with neither, the person's own commune). Only the type of service and the commune's code leave the device, or the reference of a record the card holds; OpenStreetMap only with map: true, for a card. Gives each office found with its hours (OpenStreetMap's syntax), its source, the day the directory last changed it, its reference, its page and its site. Nothing is written: update_contact writes hours with their source, checked, updated and reference. A card kept from agents is refused.",
+        writes: false,
+        idempotent: true,
+        open_world: true,
+        schema: || {
+            object(
+                json!({
+                    "contact": { "type": "string", "description": "A card's address, sioul:contact/<UID>: its organisation, address and the reference its hours hold say what to ask." },
+                    "kind": { "type": "string", "description": "Without a card: the directory's type of service, or words naming one (“la CAF”)." },
+                    "town": { "type": "string", "description": "Without a card: the commune, as it is named (“Saint-Malo”)." },
+                    "postcode": { "type": "string", "description": "Without a card: its postal code, when several communes bear the name, or alone." },
+                    "map": { "type": "boolean", "description": "Also ask OpenStreetMap for the card, under its turn (one request a second, never by batch)." }
+                }),
+                &[],
+            )
+        },
+        run: super::contacts::look_up_hours,
+    },
     // Money.
     Tool {
         name: "budgets",

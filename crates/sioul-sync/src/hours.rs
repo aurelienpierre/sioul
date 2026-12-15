@@ -129,6 +129,12 @@ pub(crate) fn ask_due_at(records: &str, serving: &str, path: &Path, today: jiff:
     })
 }
 
+/// One question asked of the State's directory now (an agent's `look_up_hours`,
+/// as a press would): a type of service and a commune's code, or references.
+pub fn ask(question: &Question) -> Result<Vec<Found>, SyncError> {
+    question_at(hourslookup::DIRECTORY_ENDPOINT, publicservices::SERVING_ENDPOINT, question)
+}
+
 /// One question: who serves the commune, then their records; or records by their references.
 pub(crate) fn question_at(records: &str, serving: &str, question: &Question) -> Result<Vec<Found>, SyncError> {
     let references = match question {
