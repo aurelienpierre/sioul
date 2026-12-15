@@ -1229,19 +1229,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let plan = work::plan_shown().filter(|p| p.made_on == today);
     let mut health_read = None;
     if mode == Mode::Comes {
-        if let Some(plan) = &plan {
-            // The calm tab follows the hours: today's steps of a task they hide now are not
-            // listed (today is laid with every task, for the Day and the Week), a coming
-            // day's are named "Work" (`timeline::comes`).
-            let hidden_today = |item: &timeline::Item| item.kind == timeline::Kind::Step && matches!(&item.source, timeline::Source::Plan { date, .. } if *date == today) && hidden_now(plan, &item.owner);
-            items.extend(laid_items(plan, &occurrences, state.from, state.days, &now).into_iter().filter(|item| !hidden_today(item)).map(|mut item| {
-                if errand(&item.owner) {
-                    item.privacy = timeline::Privacy::Health;
-                    item.address.clear();
-                }
-                item
-            }));
-        }
+        // What comes is for events (her word of 15 December 2026): the plan's steps are the
+        // Tasks page's and the Day's, never listed here (`timeline::of_a_task`).
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
         let days = plan.as_ref().filter(|p| p.current()).map_or_else(|| sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), |p| p.settings().needs_days.clone());
         let shifts_today = plan.as_ref().filter(|p| p.current()).map(|p| p.settings().shifts.clone());
@@ -1261,6 +1250,10 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         items.extend(crate::dated::items(&tasks, &occurrences, health, state.from, state.days, &now, &errand));
         let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && t.status.is_open());
         items = timeline::merge(items, stamp, &open);
+        // What comes and the Month are for events, never tasks, whoever they are assigned to
+        // (her word of 15 December 2026): a task's date asked, its time block, a step and a task
+        // done stay in Tasks and in the Day and the Week; what prepares an event is said under it.
+        items.retain(|item| !timeline::of_a_task(item));
     }
     if drawn {
         if let Some(plan) = &plan {
@@ -1319,7 +1312,8 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     }
     // What comes' next day past its days: its next event the filter shows, or its next date asked.
     let next = if mode == Mode::Comes {
-        let event = occurrences.iter().chain(&beyond).filter(|o| o.start >= days_end && !filtered.contains(&timeline::collection_of(&o.key))).map(|o| o.start).min();
+        // A task's time block is no event of What comes: never its next day either.
+        let event = occurrences.iter().chain(&beyond).filter(|o| o.start >= days_end && o.task.is_empty() && !filtered.contains(&timeline::collection_of(&o.key))).map(|o| o.start).min();
         let event = event.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| t.to_zoned(zone.clone()).date());
         [event, dated_next].into_iter().flatten().min().map(|d| d.to_string()).unwrap_or_default()
     } else {
@@ -2117,6 +2111,39 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
+    /// What comes and the Month are for events (her word of 15 December 2026): an
+    /// appointment is there; a task's date asked is not, whoever the task is
+    /// assigned to (one of the person's, one given to someone else); a task with
+    /// a date asked stays in Tasks.
+    #[test]
+    fn what_comes_lists_events_never_tasks() {
+        let _view = view_read();
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "Comes events", None, &["VEVENT", "VTODO"]).unwrap();
+        let _gone = Gone(calendar.dir.clone());
+        let base = jiff::civil::date(2092, 4, 7);
+        let zone = sioul_core::zone::current();
+        let utc = |hour: i8| base.at(hour, 0, 0, 0).to_zoned(zone.clone()).unwrap().with_time_zone(TimeZone::UTC).strftime("%Y%m%dT%H%M%SZ").to_string();
+        std::fs::write(calendar.dir.join("printer-visit.ics"), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:printer-visit\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Visit the printer\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(10), utc(11))).unwrap();
+        let todo = |uid: &str, title: &str, more: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:{title}\r\nDUE;VALUE=DATE:20920409\r\n{more}END:VTODO\r\nEND:VCALENDAR\r\n");
+        std::fs::write(calendar.dir.join("brochure.ics"), todo("brochure", "Send the brochure", "")).unwrap();
+        std::fs::write(calendar.dir.join("flyer.ics"), todo("flyer", "Fix the flyer", "ATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:someone.else@example.net\r\n")).unwrap();
+        let shown = |days: i64, comes: bool| {
+            let shared = Arc::new(Shared::default());
+            if let Ok(mut state) = shared.pim.lock() {
+                state.from = base;
+                state.days = days;
+                state.upcoming = false;
+                state.comes = comes;
+            }
+            made(&shared).0
+        };
+        for (what, text) in [("What comes", shown(COMES_FIRST_DAYS, true)), ("the Month", shown(42, false))] {
+            assert!(text.contains("Visit the printer"), "{what}: the appointment");
+            assert!(!text.contains("Send the brochure") && !text.contains("Fix the flyer"), "{what}: no task's date asked");
+        }
+    }
+
     /// What comes, all of it (8 November 2026): never cut at two weeks; its days are
     /// those that hold something; past them, `next` names the first day of the next
     /// event for the list to load on to as it is scrolled, and "Nothing planned ahead"
@@ -2859,8 +2886,8 @@ pub(crate) mod tests {
     }
     /// A full view hides nothing (the settings rework, 18 November 2026): the
     /// Day draws today's step of a task the hours hide now, as itself, never
-    /// named "Work"; What comes, the calm tab, still leaves it out, its block
-    /// listed as before. Both list the agenda filter (by hand in the Day,
+    /// named "Work"; What comes, the calm tab, leaves it out, and its block too
+    /// (her word of 15 December 2026: What comes is for events). Both list the agenda filter (by hand in the Day,
     /// `FilterNow::shown_as` full; by the hours in What comes, which no hours
     /// set admit whole: `agendas::hidden_by_hand`'s own tests tell them apart).
     #[test]
@@ -2895,6 +2922,7 @@ pub(crate) mod tests {
         let comes = ask(COMES_FIRST_DAYS, true);
         let today = comes["days"].as_array().unwrap().iter().find(|d| d["today"] == true).cloned().unwrap();
         assert!(steps_of(&today["comes"], "rows").is_empty(), "What comes: not today's step {}", today["comes"]);
+        assert!(today["comes"]["rows"].as_array().into_iter().flatten().all(|r| r["item"]["owner"] != "hidden-today"), "What comes: nor its time block {}", today["comes"]);
         assert!(!today["comes"]["plan"].as_str().unwrap_or("").contains(&tr().text("head-work", None)), "nor named Work: {}", today["comes"]["plan"]);
         assert_eq!(listed(&comes), Some((Some(true), Some(true))), "What comes' filter, no hours set: {}", comes["filter"]);
         work::forget_plan();

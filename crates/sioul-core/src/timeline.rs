@@ -582,6 +582,17 @@ fn step_can(task: Option<&crate::tasks::Task>) -> Can {
     Can { edit: Form::Task, drag: if read_only { Move::None } else { Move::Pin }, ends: false, delete: false, tick: !read_only, why: String::new(), tells: false }
 }
 
+/// Whether an item is a task's (her word of 15 December 2026: What comes is
+/// meant for events, never tasks, whoever they are assigned to): a step the
+/// plan lays, a task's time block, a task done, a task's date asked. What
+/// comes and the Month leave them out; the Day and the Week draw them, and a
+/// task with a date asked stays in Tasks. An appointment, a meeting, a ride
+/// to it, a birthday, a day off, a meal, a dose and the other dates asked
+/// (a letter's, a contract's notice, a paper, a payment, an invoice) are not.
+pub fn of_a_task(item: &Item) -> bool {
+    matches!(item.kind, Kind::Step | Kind::Block | Kind::Done) || matches!(item.source, Source::Task { .. } | Source::Plan { .. } | Source::Dated { kind: crate::dated::Kind::Task, .. })
+}
+
 /// A task once a day (the unified agenda, §3.4): a time block that holds
 /// its task's step, or its task done, gives way to it; a block over whose
 /// task is still open is not shown (it pins nothing: its task is laid again
@@ -1670,6 +1681,23 @@ mod tests {
             owner: owner.into(),
             holds_time: true,
         }
+    }
+
+    /// What comes and the Month are for events (her word of 15 December 2026):
+    /// a task's date asked (an own task's, one assigned to others alone), its
+    /// time block, a step and a task done are a task's; an event, a meal, a
+    /// letter's date and a contract's notice are not.
+    #[test]
+    fn what_comes_leaves_tasks_out() {
+        let tr = Translator::new("en");
+        let date = day("2026-10-05");
+        let dated = |kind: crate::dated::Kind, key: &str| crate::dated::item(&crate::dated::Dated { kind, key: key.into(), address: format!("sioul:x/{key}"), title: key.into(), date, at: None }, date, &tr);
+        let mut event = block_item("dentist", "2026-10-05T10:00", "2026-10-05T10:30");
+        (event.kind, event.address, event.owner) = (Kind::Event, String::new(), String::new());
+        let tasks = [dated(crate::dated::Kind::Task, "mine"), dated(crate::dated::Kind::Task, "theirs"), block_item("form", "2026-10-05T11:00", "2026-10-05T11:30"), thing("step", Kind::Step, "2026-10-05T12:00", "2026-10-05T12:30"), thing("done", Kind::Done, "2026-10-05T13:00", "2026-10-05T13:30")];
+        assert!(tasks.iter().all(of_a_task), "{:?}", tasks.iter().filter(|i| !of_a_task(i)).map(|i| &i.id).collect::<Vec<_>>());
+        let events = [event, thing("lunch", Kind::Meal, "2026-10-05T12:30", "2026-10-05T13:00"), dated(crate::dated::Kind::Letter, "caf"), dated(crate::dated::Kind::Notice, "box")];
+        assert!(!events.iter().any(of_a_task));
     }
 
     /// A task once a day (§3.4): the block its step is laid in gives way to
