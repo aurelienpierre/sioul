@@ -5404,9 +5404,8 @@ fn compute(shared: &Shared) -> Views {
     crate::notices::apply_mail(&mut porch, &notices, &read_here);
     // After a pause, the Porch rests until the next admin hours, unless opened (docs/pauses.md).
     crate::pauses::porch_rests(&mut porch, opened, &now);
-    if mode.quiet {
-        porch.status = serde_json::from_str::<serde_json::Value>(&mode_json()).ok().and_then(|v| v["line"].as_str().map(str::to_string)).unwrap_or_default();
-    }
+    // The Porch's head keeps its own words (when it opens, while closed): what now is for is
+    // the bar's door, never said again here (the redesign of « now », choice 21).
     // Closed, the Porch shows only codes: "Done for now" has nothing to close. It closes what this
     // device is for: an address that is another device's, shown here through a door ("Show all
     // mail now"), stays open on the device it is for (docs/areas.md, "Opened elsewhere"; review of

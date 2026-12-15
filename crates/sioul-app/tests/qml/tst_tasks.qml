@@ -193,17 +193,21 @@ Item {
         }
 
         // During a meal, Now's quiet panel offers "Work now" (item 7); pressed, asked once.
-        function test_work_now_is_offered_on_now_during_a_meal() {
+        // Now's title says the time and its end (« Le repas, jusqu'à 13:00 »), never the moment's line
+        // again, and no second « Je travaille »: it is in the bar's card (the redesign of « now », choice 22).
+        function test_now_s_title_says_the_time_and_its_end() {
             const was = shell.moment
-            shell.moment = { quiet: true, sleep: false, reason: "meal", line: "Meal until 13:00.", work_now_until: "13:00" }
-            mock.worked = 0
+            shell.moment = { quiet: true, sleep: false, reason: "meal", until: "13:00", line: "Meal until 13:00.", work_now_until: "13:00" }
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
-            tryVerify(() => all(page, i => i.objectName === "tasksWorkNow" && i.visible).length === 1, 2000, "Work now on Now")
-            mouseClick(all(page, i => i.objectName === "tasksWorkNow" && i.visible)[0])
-            compare(mock.worked, 1)
-            shell.moment = Object.assign({}, shell.moment, { work_now_until: "" })
-            verify(all(page, i => i.objectName === "tasksWorkNow" && i.visible).length === 0, "not offered when it does not apply")
+            tryVerify(() => all(page, i => i.objectName === "tasksNowTitle" && i.visible).length === 1, 2000, "Now's title")
+            const title = all(page, i => i.objectName === "tasksNowTitle" && i.visible)[0]
+            compare(title.text, "now-title-until", "the title with its end (the stand-in's words are their keys)")
+            verify(all(page, i => i.visible && i.text === "Meal until 13:00.").length === 0, "the line not said again")
+            verify(all(page, i => i.objectName === "tasksWorkNow").length === 0, "no second « Je travaille »")
+            // Free time has no end to watch.
+            shell.moment = { quiet: true, sleep: false, reason: "free-time", until: "22:00", line: "Free time." }
+            compare(title.text, "free-title")
             shell.moment = was
         }
 
@@ -239,8 +243,6 @@ Item {
             waitForRendering(page)
             tryVerify(() => all(page, i => i.objectName === "tasksForYouOpen" && i.visible).length === 1, 2000, "its words, a link")
             verify(all(page, i => i.visible && i.text === "capacity-gain-slot").length > 0, "titled Time for you")
-            const work = all(page, i => i.objectName === "tasksWorkNow" && i.visible)[0]
-            compare(work.text, "mode-work-now-for-you")
             const open = all(page, i => i.objectName === "tasksForYouOpen" && i.visible)[0]
             compare(open.text, "Music")
             mouseClick(open)

@@ -228,6 +228,16 @@ Popup {
                     wrapMode: Text.Wrap
                     color: card.theme.text
                 }
+                // Free time says once who reaches you and when work comes back (GP5, GP16).
+                Label {
+                    objectName: "now-free-line"
+                    visible: card.moment.reason === "free-time" && (card.moment.line || "") !== ""
+                    Layout.fillWidth: true
+                    text: card.moment.line || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: card.theme.muted
+                }
                 Label {
                     objectName: "now-next"
                     visible: (card.now.next || "") !== "" && card.now.kind !== "hold"
