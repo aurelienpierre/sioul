@@ -1716,6 +1716,11 @@ pub struct Pulled {
     pub freed: u64,
     /// The listing of `blobs/` failed this step (the step went on).
     pub listing_failed: bool,
+    /// Sioul keeping the folder itself (`sealed_step`): the sealed files
+    /// waited for and due that this step did not bring, for the log, so that
+    /// a backlog coming down tells itself from the same files fetched again
+    /// (15 December 2026).
+    pub still: usize,
     /// What went wrong, as `State::said` says it; none when it went through.
     pub problem: Option<String>,
 }
@@ -3180,14 +3185,21 @@ fn blobs_looked(state: &mut State, folder: &Path, listing: &Listing, keep: Optio
 }
 
 /// The sealed files this device waits for (`wanted_in_copy`), fetched by
-/// their names into its copy (`sealed_step`): the smallest first, 64 MiB
+/// their names into its copy (`sealed_step`): the longest waited for first,
+/// and among those that began to wait together the smallest first, 64 MiB
 /// at most a step (the first whatever its size), as long as the step's
 /// time lasts; on a metered or slow connection (`frugal`), one of
-/// `SMALL_WANTED` or more at most every ten minutes. Each kept only once it
-/// opens whole to its content (`blobs::check`), put in its place under the
-/// step's lock some at a time (`place_fetched`). One not there, cut, or that
+/// `SMALL_WANTED` or more at most every ten minutes. `FETCHED_AT_ONCE` go
+/// side by side. Each kept only once it opens whole to its content
+/// (`blobs::check`), put in its place under the step's lock some at a time
+/// (`place_fetched`): fetched once, then kept, its name being its content's
+/// (a file of that name never changes there). One not there, cut, or that
 /// does not open, asked again after its backoff: within five minutes in its
-/// first hour (a sync app still sending it), then less and less often.
+/// first hour (a sync app still sending it), then less and less often, an
+/// hour apart at most (`backoff`). Until 15 December 2026 the smallest came
+/// first whatever their age, one at a time: a phone that met thousands of
+/// notes at once brought some thirty a step, and a larger one waited behind
+/// every smaller one that came after it, past a day (« share-missing »).
 /// `who`: this device's id, and the account.
 #[allow(clippy::too_many_arguments)]
 fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, account): (&str, &str), (key, frugal): (&[u8; 32], bool), now: i64, url: &dyn Fn(&str) -> String, pulled: &mut Pulled) -> Result<(), SyncError> {
@@ -3196,19 +3208,13 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
     if due.is_empty() {
         return Ok(());
     }
-    due.sort_by(|a, b| (a.1.size, a.1.since, &a.0).cmp(&(b.1.size, b.1.since, &b.0)));
-    let (mut tried, mut budget, mut first, mut large_at) = (BTreeMap::new(), MIRROR_WANTED_BYTES, true, wanted.large_at);
-    let (mut stopped, mut ready) = (None, Vec::new());
-    let place = |ready: &mut Vec<(String, PathBuf, u64)>, pulled: &mut Pulled| {
-        for ((_, temporary, size), placed) in ready.iter().zip(place_fetched(memory, folder, account, ready)) {
-            if placed {
-                pulled.fetched += 1;
-                pulled.bytes += size;
-            }
-            let _ = crate::files::remove_file(temporary);
-        }
-        ready.clear();
-    };
+    let due_count = due.len();
+    due.sort_by(|a, b| (a.1.since, a.1.size, &a.0).cmp(&(b.1.since, b.1.size, &b.0)));
+    // Those this step asks for, in order, before any is asked: the step's
+    // bytes counted by their sizes as their records say them (a sealed file
+    // is compressed: no larger, mostly), the large ones paced.
+    let (mut budget, mut first, mut large_at) = (MIRROR_WANTED_BYTES, true, wanted.large_at);
+    let mut planned: Vec<(String, crate::blobs::Want, String)> = Vec::new();
     for (name, want) in due {
         if !first && want.size > budget {
             break;
@@ -3222,43 +3228,78 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
             large_at = now;
         }
         first = false;
-        let failed = |soon: bool| {
-            let tries = want.tries + 1;
-            let soon = soon && now - want.since < 3600;
-            (tries, now + if soon { backoff(tries).min(WANTED_AGAIN) } else { backoff(tries) })
-        };
-        let relative = format!("blobs/{name}");
-        match server.download_aside(&url(&relative), &folder.join(&relative), BLOB_LIMIT) {
-            Ok(Some((size, temporary))) => match crate::blobs::check(&temporary, key, &want.hash) {
-                Ok(()) => {
-                    budget = budget.saturating_sub(size);
-                    tried.insert(name, (0, 0));
-                    ready.push((relative, temporary, size));
+        budget = budget.saturating_sub(want.size);
+        let address = url(&format!("blobs/{name}"));
+        planned.push((name, want, address));
+    }
+    let (mut tried, mut stopped, mut ready) = (BTreeMap::new(), None, Vec::new());
+    let place = |ready: &mut Vec<(String, PathBuf, u64)>, pulled: &mut Pulled| {
+        for ((_, temporary, size), placed) in ready.iter().zip(place_fetched(memory, folder, account, ready)) {
+            if placed {
+                pulled.fetched += 1;
+                pulled.bytes += size;
+            }
+            let _ = crate::files::remove_file(temporary);
+        }
+        ready.clear();
+    };
+    // Each asked on one of a few threads, what came handled here as it comes.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let (sender, results) = std::sync::mpsc::channel::<(usize, Came)>();
+    std::thread::scope(|scope| {
+        for _ in 0..FETCHED_AT_ONCE.min(planned.len()) {
+            let (sender, next, stop, planned) = (sender.clone(), &next, &stop, &planned);
+            scope.spawn(move || {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some((name, want, address)) = planned.get(at) else { break };
+                    let came = fetch_one(server, folder, key, name, want, address);
+                    if matches!(came, Came::Failed(_)) {
+                        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    if sender.send((at, came)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(sender);
+        for (at, came) in results.iter() {
+            let (name, want, _) = &planned[at];
+            let failed = |soon: bool| {
+                let tries = want.tries + 1;
+                let soon = soon && now - want.since < 3600;
+                (tries, now + if soon { backoff(tries).min(WANTED_AGAIN) } else { backoff(tries) })
+            };
+            match came {
+                Came::Whole(size, temporary) => {
+                    tried.insert(name.clone(), (0, 0));
+                    ready.push((format!("blobs/{name}"), temporary, size));
                     if ready.len() >= PLACED_AT_ONCE {
                         place(&mut ready, pulled);
                     }
                 }
                 // Not whole, or another content: never kept, asked again after a while.
-                Err(fault) => {
-                    let _ = crate::files::remove_file(&temporary);
+                Came::Held(broken) => {
                     pulled.held += 1;
-                    tried.insert(name, failed(!matches!(fault, crate::blobs::Fault::Broken)));
+                    tried.insert(name.clone(), failed(!broken));
                 }
-            },
-            // Not there yet (its writer has not sent it), or too large.
-            Ok(None) => {
-                tried.insert(name, failed(true));
-            }
-            // The step's time is out: the rest at the next one.
-            Err(SyncError::Network(why)) if why == "out of time" => break,
-            Err(e) => {
-                tried.insert(name, failed(true));
-                stopped = Some(e);
-                break;
+                // Not there yet (its writer has not sent it), or too large.
+                Came::Absent => {
+                    tried.insert(name.clone(), failed(true));
+                }
+                // The step's time is out: the rest at the next one.
+                Came::Failed(SyncError::Network(why)) if why == "out of time" => {}
+                Came::Failed(e) => {
+                    tried.insert(name.clone(), failed(true));
+                    stopped.get_or_insert(e);
+                }
             }
         }
-    }
+    });
     place(&mut ready, pulled);
+    pulled.still = due_count.saturating_sub(pulled.fetched);
     let _ = crate::blobs::Wanted::change(memory, |wanted| {
         for (name, (tries, again)) in tried {
             for want in [wanted.blobs.get_mut(&name), wanted.media.get_mut(&name)].into_iter().flatten() {
@@ -3268,6 +3309,41 @@ fn fetch_wanted_into_copy(server: &Server, memory: &Path, folder: &Path, (own, a
         wanted.large_at = wanted.large_at.max(large_at);
     });
     stopped.map_or(Ok(()), Err)
+}
+
+/// How many sealed files are asked of the server side by side
+/// (`fetch_wanted_into_copy`). Each is a request of its own, about a second
+/// to a Nextcloud over a phone's line whatever its size: one at a time, a
+/// step's thirty seconds brought some thirty notes of a kilobyte (a phone's
+/// log, 15 December 2026). Nextcloud's own clients ask several at once too;
+/// the bytes are the same, the radio awake for a quarter of the time.
+const FETCHED_AT_ONCE: usize = 4;
+
+/// What came of asking for one sealed file (`fetch_one`).
+enum Came {
+    /// Whole and opening to its content: its size, and the hidden name it waits under beside its place.
+    Whole(u64, PathBuf),
+    /// Come, but not whole or another content: removed; whether damaged (`blobs::Fault::Broken`).
+    Held(bool),
+    /// Not there, or too large.
+    Absent,
+    /// The request failed: the step's time out, the network, the server.
+    Failed(SyncError),
+}
+
+/// One sealed file asked for by its address, checked against its content's hash.
+fn fetch_one(server: &Server, folder: &Path, key: &[u8; 32], name: &str, want: &crate::blobs::Want, address: &str) -> Came {
+    match server.download_aside(address, &folder.join("blobs").join(name), BLOB_LIMIT) {
+        Ok(Some((size, temporary))) => match crate::blobs::check(&temporary, key, &want.hash) {
+            Ok(()) => Came::Whole(size, temporary),
+            Err(fault) => {
+                let _ = crate::files::remove_file(&temporary);
+                Came::Held(matches!(fault, crate::blobs::Fault::Broken))
+            }
+        },
+        Ok(None) => Came::Absent,
+        Err(e) => Came::Failed(e),
+    }
 }
 
 /// How many sealed files that came are put in place under one hold of the
@@ -10069,6 +10145,54 @@ mod tests {
         w.fake.fault(|r| (r.method == "PROPFIND" && r.path.ends_with("/blobs")).then_some(Fault::Status(500)));
         let again = send_with(&w.phone.memory, &w.phone_folder, &w.phone.id, &w.fake.login(), &whole, DUE + 20, true, TEST);
         assert!(again.listing_failed && there.exists(), "asked of the server itself, sent again: {again:?}");
+    }
+
+    /// 15 December 2026 (a phone's log said some thirty sealed notes fetched
+    /// at each step, and « share-missing » after a day): a sealed file waited
+    /// for is fetched once and kept, never asked again by the steps after it;
+    /// the one waited for longest comes first whatever its size, never behind
+    /// smaller ones that began to wait after it; each step says how many
+    /// still wait.
+    #[test]
+    fn a_sealed_file_comes_once_and_the_longest_waited_for_first() {
+        let p = Pair::new("mirror-once");
+        let server = p.fake.files.join("Documents").join("Sioul");
+        let elsewhere = p.base.join("elsewhere");
+        // Sealed there by another device, waited for here since `since`, its record saying `size`.
+        let sealed = |text: String, since: i64, size: Option<u64>| {
+            let source = p.base.join("source.md");
+            std::fs::write(&source, &text).unwrap();
+            let (hash, plain) = crate::blobs::hash_file(&source).unwrap();
+            crate::blobs::put(&elsewhere, &KEY, &source, &hash).unwrap();
+            let name = crate::blobs::name(&KEY, &hash);
+            put_bytes(&server, &format!("blobs/{name}"), &std::fs::read(elsewhere.join("blobs").join(&name)).unwrap());
+            crate::blobs::Wanted::change(&p.phone.memory, |w| {
+                w.blobs.insert(name.clone(), crate::blobs::Want { hash, size: size.unwrap_or(plain), since, ..Default::default() });
+            })
+            .unwrap();
+            name
+        };
+        // The oldest, said as large as a step's bytes; a dozen small ones that began to wait after it.
+        let old = sealed("an older note\n".repeat(40), DUE, Some(MIRROR_WANTED_BYTES));
+        let new: Vec<String> = (0..12).map(|n| sealed(format!("note {n}\n"), DUE + 100, None)).collect();
+        let gets = |p: &Pair, name: &str| p.fake.seen().iter().filter(|l| l.starts_with("GET ") && l.contains(name)).count();
+        let blobs = p.phone_folder.join("blobs");
+        p.fake.forget_seen();
+        let first = p.sealed(false, DUE + 200);
+        assert!(first.problem.is_none() && first.fetched == 1 && first.still == 12, "the oldest first, the step's bytes all its own: {first:?}");
+        assert!(blobs.join(&old).exists() && new.iter().all(|n| !blobs.join(n).exists()));
+        let second = p.sealed(false, DUE + 210);
+        assert!(second.problem.is_none() && second.fetched == 12 && second.still == 0, "the dozen, side by side: {second:?}");
+        assert!(new.iter().all(|n| blobs.join(n).exists()));
+        assert!(std::iter::once(&old).chain(&new).all(|n| gets(&p, n.as_str()) == 1), "each asked once: {:?}", p.fake.seen());
+        // Kept: the steps after ask nothing more, the wants still said (no exchange took them out yet).
+        p.fake.forget_seen();
+        for now in [DUE + 220, DUE + 400, DUE + 4_000] {
+            let again = p.sealed(false, now);
+            assert!(again.fetched == 0 && again.still == 0, "{again:?}");
+        }
+        assert!(p.fake.seen().iter().all(|l| !(l.starts_with("GET ") && l.contains("/blobs/"))), "never fetched again: {:?}", p.fake.seen());
+        assert_eq!(crate::blobs::Wanted::load(&p.phone.memory).blobs.len(), 13);
     }
 
     /// On a metered or slow connection, the mirror's sealed files of a
