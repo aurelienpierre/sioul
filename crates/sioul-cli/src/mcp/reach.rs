@@ -115,6 +115,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("draft_message", Gate::Type(&["mail"])),
     ("update_message", Gate::Type(&["mail"])),
     ("delete_message", Gate::Type(&["mail"])),
+    ("unsubscribe", Gate::Protection(Protection::Unsubscribe)),
     ("update_draft", Gate::Type(&["mail"])),
     ("delete_draft", Gate::Type(&["mail"])),
     ("link", Gate::Any),

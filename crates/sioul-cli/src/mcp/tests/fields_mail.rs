@@ -67,7 +67,9 @@ fn setup() -> (PathBuf, Vec<Folder>) {
         "{pass}\nFrom: Bank <no-reply@fields.example>\nTo: jane@fields.example\nSubject: Your security code\nX-Note: Your code 482913\nDate: {date}\nMessage-ID: <code-mail-1@fields.example>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=\"mixed\"\n\n--mixed\nContent-Type: multipart/alternative; boundary=\"alt\"\n\n--alt\nContent-Type: text/plain; charset=UTF-8\n\nYour security code is: 482913.\nIt is valid for 10 minutes.\n--alt\nContent-Type: text/html; charset=UTF-8\n\n<p>Your security code:</p><p><b>482913</b></p><a href=\"https://bank.fields.example/login?c=482913\">Sign in</a>\n--alt--\n--mixed\nContent-Type: text/plain; name=\"code.txt\"\nContent-Disposition: attachment; filename=\"code.txt\"\n\nCode: 482913\n--mixed--\n"
     );
     let plain = |id: &str, subject: &str| format!("{pass}\nFrom: Lena <lena@fields.example>\nTo: jane@fields.example\nSubject: {subject}\nDate: {date}\nMessage-ID: <{id}>\n\nA few words.\n");
-    for (at, uid, flags, raw) in [(0, 1, "", every), (0, 2, "S", code), (2, 3, "S", plain("binned-1@fields.example", "Old leaflet")), (0, 4, "S", plain("deleted-1@fields.example", "Leaflet to delete"))] {
+    // A list's letter, with its one click (RFC 8058): what an agent may ask to leave, once allowed.
+    let listed = format!("{pass}\nFrom: Choir news <news@fields.example>\nTo: jane@fields.example\nSubject: This week at the choir\nDate: {date}\nMessage-ID: <list-1@fields.example>\nList-Id: Choir news <choir.fields.example>\nList-Unsubscribe: <https://fields.example/u/1>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nRehearsal on Thursday.\n");
+    for (at, uid, flags, raw) in [(0, 1, "", every), (0, 2, "S", code), (2, 3, "S", plain("binned-1@fields.example", "Old leaflet")), (0, 4, "S", plain("deleted-1@fields.example", "Leaflet to delete")), (0, 5, "S", listed)] {
         std::fs::write(maildir.join(&folders[at].local).join("cur").join(name_of(uid, flags)), raw.replace('\n', "\r\n")).unwrap();
     }
     (config, folders)
@@ -339,4 +341,35 @@ fn every_field_of_a_draft_is_read_and_written_through_mcp() {
     for file in [path, boxed_path, attach, outside] {
         let _ = std::fs::remove_file(file);
     }
+}
+
+/// Rule 4 of 15 December 2026: leaving a list is a special permission. Closed
+/// (the default), the tool is neither listed nor answered and nothing is
+/// asked; opened, a list's letter is asked of the window to leave its list
+/// (the window asks the switch again and does it as its Unsubscribe button,
+/// with Undo); a message that names no list is refused.
+#[test]
+fn leaving_a_list_is_a_special_permission() {
+    let _home = home_lock();
+    let (config, _) = setup();
+    let listed = |server: &mut Server| super::ask(server, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "unsubscribe");
+    let mut closed = Server::new(&config, "en");
+    assert!(!listed(&mut closed), "closed by default");
+    let before = asks().len();
+    let refused = super::ask(&mut closed, "tools/call", json!({ "name": "unsubscribe", "arguments": { "message": "mid:list-1@fields.example" } }));
+    assert!(refused["error"]["message"].as_str().is_some_and(|m| m.contains("Unsubscribe from lists")), "{refused}");
+    assert_eq!(asks().len(), before, "nothing asked");
+    let open = home().root.join("config/sioul/fields-mail-unsubscribe.toml");
+    write_config_with(&open, &std::fs::read_to_string(&config).unwrap(), "mcp.unsubscribe", "true");
+    let mut server = Server::new(&open, "en");
+    assert!(listed(&mut server));
+    let asked = call(&mut server, "unsubscribe", json!({ "message": "mid:list-1@fields.example" }));
+    assert_eq!(asked["isError"], false, "{asked}");
+    assert!(text(&asked).contains("Choir news") && asked["structuredContent"]["done_by"] == "window", "{asked}");
+    let last = asks().into_iter().last().expect("asked of the window");
+    assert!(matches!(&last.ask, Ask::Unsubscribe { uri, .. } if uri == "mid:list-1@fields.example"), "{last:?}");
+    assert!(last.line.contains("Choir news"), "{}", last.line);
+    let none = call(&mut server, "unsubscribe", json!({ "message": "mid:every-field-1@fields.example" }));
+    assert_eq!(none["isError"], true, "no list: {none}");
+    let _ = std::fs::remove_file(open);
 }

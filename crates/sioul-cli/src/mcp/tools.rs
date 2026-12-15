@@ -1695,6 +1695,16 @@ pub const TOOLS: &[Tool] = &[
         run: super::messages::delete_message,
     },
     Tool {
+        name: "unsubscribe",
+        title: "Leave a mailing list",
+        description: "Takes the person off the mailing list one message came from, only when the person asked for it and gave agents the special permission \"Unsubscribe from lists\" (Settings ▸ AI agents; listed only then): asked of Sioul's window, which does it as its own Unsubscribe button does, the one click the list offers (RFC 8058) or a message to the list, said with Undo for ten seconds first; while the window is closed, at its next start. A list that takes it only on its web page is said to the person, never opened by an agent. Nothing else changes.",
+        writes: true,
+        idempotent: true,
+        open_world: true,
+        schema: || object(json!({ "message": { "type": "string", "description": "A message of the list: its address (mid:<Message-ID>, or sioul:mail/<account>/<digest>), its key, or its Message-ID; a copy on this computer." } }), &["message"]),
+        run: super::messages::unsubscribe,
+    },
+    Tool {
         name: "update_draft",
         title: "Change a draft",
         description: "Changes what `fields` gives of one draft of Sioul's Drafts, as get_draft gives them, merged over it: the account it goes from, to, cc, bcc (each one address), subject, body (Markdown), attachments (files of the notes folder or of Sioul's own), dropped, sign, encrypt (an answer to encrypted mail stays encrypted), links. It is NEVER sent: the person reads it in Sioul's window and sends it themselves. Said in Sioul's window with Undo; a message of this computer's outbox is never changed. A field given as it reads changes nothing; one read only is refused, saying why. Nothing else changes.",

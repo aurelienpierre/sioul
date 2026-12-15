@@ -5094,6 +5094,15 @@ struct World {
     senders: porch::Senders,
 }
 
+/// One message judged as the Reader judges it, with the settings and who is
+/// who: what an agent's ask to leave its list is weighed with
+/// (`mail::agent_unsubscribe`); none when it is no message of an account here.
+pub(crate) fn judged_for_unsubscribe(file: &Path) -> Option<(Config, porch::Senders, Triaged)> {
+    let world = World::load();
+    let (_, triaged) = world.judge(&file.to_string_lossy())?;
+    Some((world.config, world.senders, triaged))
+}
+
 impl World {
     fn load() -> World {
         let config = load_config();

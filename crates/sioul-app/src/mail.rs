@@ -1246,6 +1246,9 @@ pub(crate) fn forged_folder(qt: &QtThread, shared: &Arc<Shared>, id: String, nam
 /// good only when the ask says the person opened that door to agents.
 pub(crate) fn agent_asked(qt: &QtThread, shared: &Arc<Shared>, asked: sioul_core::agentmail::Asked) {
     let line = asked.line.clone();
+    if let sioul_core::agentmail::Ask::Unsubscribe { file, uri, .. } = &asked.ask {
+        return agent_unsubscribe(qt, shared, file, uri);
+    }
     let (works, topic) = match agent_works(&load_config(), &asked.ask) {
         Ok(planned) => planned,
         Err(problem) => return tell(qt, shared, problem),
@@ -1274,6 +1277,8 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
     use sioul_core::agentmail::Ask;
     let (account, file, uri, acts, gone_for_good) = match ask {
         Ask::Discard { draft } => return Ok((vec![Work::Discard { draft: draft.clone() }], None)),
+        // Taken by `agent_unsubscribe`, never here.
+        Ask::Unsubscribe { .. } => return Ok((Vec::new(), None)),
         Ask::Message { account, file, uri, acts, gone_for_good } => (account, file, uri, acts, *gone_for_good),
     };
     let gone = || tr().text("mail-message-gone", None);
@@ -1307,6 +1312,36 @@ fn agent_works(config: &Config, ask: &sioul_core::agentmail::Ask) -> Result<(Vec
     moves.truncate(1);
     marks.extend(moves);
     Ok((marks, topic))
+}
+
+/// An agent's ask to take the person off a mailing list
+/// (`agentmail::Ask::Unsubscribe`): only while the person's special
+/// permission "Unsubscribe from lists" is open (asked again here, whatever
+/// the agents' server said: rule 4 of 15 December 2026), then exactly as the
+/// Reader's "Unsubscribe" does it (`unsubscribe`): the message judged as the
+/// Reader judges it, one click (RFC 8058) or a message to the list waiting
+/// ten seconds with Undo, said in the window. A list that takes it only on
+/// its web page is said to the person, never opened for an agent.
+fn agent_unsubscribe(qt: &QtThread, shared: &Arc<Shared>, file: &Path, uri: &str) {
+    let config = load_config();
+    if !sioul_core::agents::Access::of(&config).opens(sioul_core::agents::Protection::Unsubscribe) {
+        return tell(qt, shared, tr().text("agent-unsubscribe-closed", None));
+    }
+    let located = maildir::locate(file).or_else(|| match sioul_core::mailfind::find(&sioul_core::mailindex::MailIndex::roots_of(&config), &sioul_core::mailfind::MailRef::of(uri)) {
+        sioul_core::mailfind::Found::Here(here) => Some(here.path),
+        _ => None,
+    });
+    let Some((config, senders, triaged)) = located.as_deref().and_then(crate::backend::judged_for_unsubscribe) else {
+        return tell(qt, shared, tr().text("mail-message-gone", None));
+    };
+    let Some((offer, _)) = unsubscribe_offer(&config, &senders, &triaged) else {
+        return tell(qt, shared, tr().text("agent-unsubscribe-none", None));
+    };
+    if matches!(offer.way, Ok(unsubscribe::Way::Page { .. })) {
+        return tell(qt, shared, say("agent-unsubscribe-page", &[("list", offer.list.name.clone())]));
+    }
+    // The Reader's own path: what cannot be done said, a request already waiting not asked twice.
+    let _ = unsubscribe(qt, shared, &config, &senders, Some(triaged));
 }
 
 /// What saying Spam of `files` also leaves (docs/client.md, "Unsubscribing"),

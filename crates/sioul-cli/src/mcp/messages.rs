@@ -441,6 +441,31 @@ pub fn delete_message(s: &Session, args: &Args) -> Result<Answer, String> {
     ask_window(s, &path, &t, &place, vec![Act::of("trash", "")], true)
 }
 
+/// Takes the person off the mailing list a message came from (`unsubscribe`;
+/// the owner's rule 4 of 15 December 2026: a special permission the person
+/// gives, `agents::Protection::Unsubscribe`, closed until then): asked of
+/// Sioul's window (`agentmail::Ask::Unsubscribe`), which asks the switch
+/// again and does it as its Unsubscribe button does, said with Undo first.
+/// The message is one agents may write (mail read and written, its projects
+/// open), and names a way out (`List-Unsubscribe`).
+pub fn unsubscribe(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::agents::{Access, Protection};
+    if !Access::of(&s.config).opens(Protection::Unsubscribe) {
+        return Err(super::reach::closed(Protection::Unsubscribe));
+    }
+    let (path, t, _, place) = found(s, &args.needed("message")?)?;
+    if t.card.headers.first("List-Unsubscribe").is_none_or(|way| way.trim().is_empty()) {
+        return Err("This message names no way to leave a list (no List-Unsubscribe): nothing was asked. The person can block its sender in Sioul's window.".into());
+    }
+    let list = sioul_core::unsubscribe::list_of(&t.card);
+    let name = one_line(&mask::text_as(&list.name, mask::of(s)));
+    let line = s.say("agent-unsubscribe-asked", &[("list", name.clone())]);
+    let ask = Ask::Unsubscribe { account: place.account.id.clone(), file: path.to_path_buf(), uri: place.uri.clone() };
+    agentmail::note(&Asked { at: sioul_core::zone::now().timestamp().as_millisecond(), line: line.clone(), ask })?;
+    let text = format!("Asked of Sioul's window: leave the list “{name}”. It does it as its own Unsubscribe button does, said with Undo for ten seconds first; a list that takes it only on its web page is said to the person. Nothing else changes.");
+    Ok(Answer { text, data: json!({ "uri": place.uri, "list": name, "said": line, "done_by": "window" }) })
+}
+
 /// The `fields` argument of update_message: every field it writes, described.
 pub(super) fn fields_schema() -> Value {
     let mut schema = fields::schema("message");
