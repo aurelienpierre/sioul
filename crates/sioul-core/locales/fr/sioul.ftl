@@ -2648,7 +2648,7 @@ set-account-fetch-help = 0 suit les autres adresses. Une adresse publique peut �
 set-account-shield = Protégée contre le harcèlement
 set-account-shield-help = Pour une adresse publique qui peut amener des insultes : ses courriels sont lus d’abord ; les courriels hostiles sont mis de côté sans montrer leur texte, le reste est résumé par sujet.
 set-account-forged-move = Ranger les usurpations dans leur dossier dès leur arrivée
-set-account-forged-move-help = Désactivé, une usurpation reste là où elle arrive : marquée, avec son bandeau, dans la file Usurpations du Porche, et elle ne bouge que quand vous dites que c’en est une. Activé, elle va dans son dossier dès son arrivée, sur chaque appareil qui relève cette adresse et partage la partie « Filtre à indésirables », une fois que cet appareil a lu ce que vous avez dit sur les autres ; dans la fenêtre, chaque déplacement est dit avec Annuler, et ceux que le téléphone fait en arrière-plan attendent dans la file Usurpations du Porche. Les courriels qui échouent seulement à la vérification de leur domaine, les listes de diffusion et les réponses à vos propres courriels ne bougent jamais d’eux-mêmes.
+set-account-forged-move-help = Désactivé, une usurpation reste là où elle arrive : marquée, avec son bandeau, dans la file Usurpations du Porche, et elle ne bouge que quand vous dites que c’en est une. Activé, elle va dans son dossier dès son arrivée, sur chaque appareil qui relève cette adresse, tant que tous vos appareils partagent la partie « Filtre à indésirables » et une fois que cet appareil a lu ce que vous avez dit sur les autres ; dans la fenêtre, chaque déplacement est dit avec Annuler, et ceux que le téléphone fait en arrière-plan attendent dans la file Usurpations du Porche. Les courriels qui échouent seulement à la vérification de leur domaine, les listes de diffusion et les réponses à vos propres courriels ne bougent jamais d’eux-mêmes.
 set-account-mark-phishing = Signaler à vos autres applications ce que vous dites usurpé
 set-account-mark-phishing-help = Quand vous dites qu’un courriel est une usurpation, il est aussi marqué comme hameçonnage sur le serveur ($Phishing), pour que vos autres applications de courriel le voient. Jamais pour ce que Sioul a trouvé de lui-même.
 set-account-shield-ai = Laisser l’IA le lire d’abord
@@ -5411,7 +5411,7 @@ paper-renew-other = Il finit bientôt.
 ui-papers = Papiers
 ui-letters = Courrier
 new-paper = Un papier
-new-letter = Une lettre papier (scan)…
+new-letter = Une lettre papier…
 papers-help = Les papiers demandés encore et encore, chacun avec son fichier et sa durée. Leurs fichiers sont gardés dans le dossier des papiers (⚙), des fichiers simples que tout programme ouvre. Un rappel vient quand l’un est à renouveler.
 papers-add = Ajouter un papier
 papers-none = Aucun papier pour l’instant. Ajoutez-en un depuis un fichier (un scan, une photo), ou gardez une pièce jointe d’un courriel avec « Garder dans les papiers ».
@@ -6371,7 +6371,6 @@ letters-place = Les scans de votre courrier papier, en PDF ou en images, vont da
 letters-place-unset = Les scans de votre courrier papier vont dans un dossier de votre choix : Sioul lit chacun d’eux et le montre ici.
 letters-reader-missing = Aucun programme de cet ordinateur ne lit encore les scans. Pour les lire : { $hint }
 letters-open-folder = Ouvrir le dossier
-letters-add-scan = Ajouter un scan…
 letters-choose-folder = Choisir le dossier…
 letters-add-scan-title = Le scan d’une lettre papier
 letters-add-scan-filter = PDF et images
@@ -9606,6 +9605,8 @@ agent-mail-act-gone = supprimé définitivement
 agent-mail-act-junk = signalé indésirable
 agent-mail-act-not-junk = signalé non indésirable, de retour dans la boîte de réception
 agent-mail-act-not-spam = signalé non indésirable
+agent-mail-act-forged = dit usurpé, rangé dans le dossier des usurpations
+agent-mail-act-genuine = dit légitime
 agent-mail-act-move = déplacé vers { $folder }
 agent-mail-act-topic = classé dans le thème { $topic }
 agent-mail-act-no-topic = son thème retiré
@@ -14305,7 +14306,13 @@ refused-not-here = Cette issue ne s’applique pas à cet élément.
 refused-late = Il a atteint son serveur entre-temps : il reste tel qu’il est maintenant.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-write = Écrire une lettre
+letters-add-letter = Ajouter une lettre…
+letters-add-which = Ajouter une lettre
+letters-add-received = Une lettre reçue
+letters-add-received-about = Ajoutez son scan ou sa photo ; Sioul la lit.
+letters-add-received-phone = Un téléphone ne lit pas les scans : ajoutez-la sur un ordinateur.
+letters-add-write = Une lettre à écrire
+letters-add-write-about = Une nouvelle lettre, mise en page pour son enveloppe.
 letters-reply = Répondre par lettre
 letters-edit = Ouvrir la lettre
 letter-editor-title = Lettre à { $to }
@@ -14356,6 +14363,41 @@ letter-editor-default = Comme sur la page Lettres
 letter-editor-size = Taille du texte, en points
 letter-editor-body = Texte
 letter-editor-body-hint = Le texte de la lettre. *Italique*, **gras**, listes avec « - ».
+letter-editor-attachments = Fichiers joints
+letter-editor-attachments-none = Aucun fichier joint pour l’instant. Les pages PDF et les images s’impriment après la lettre, dans cet ordre.
+letter-editor-attach = Joindre un fichier…
+letter-editor-attach-title = Joindre à la lettre
+letter-editor-attach-filter = PDF et images
+letter-editor-attachment-pages = Pages…
+letter-editor-attachment-turn = Tourner
+letter-editor-attachment-turn-about = Tourne l’image d’un quart vers la droite.
+letter-editor-attachment-remove = Retirer
+letter-editor-attachment-remove-about = Retire ce fichier de la lettre ; l’original reste où il est.
+letter-attach-pages-count = { $n ->
+        [one] Une page
+       *[other] { $n } pages
+    }
+letter-attach-all-pages = Toutes les pages
+letter-attach-some-pages = Seulement ces pages
+letter-attach-pages-hint = Par exemple 3-4, ou 1, 3
+letter-attach-size = { $count ->
+        [one] La page { $pages } est
+       *[other] Les pages { $pages } sont
+    } au format { $size } ; cette lettre est au format { $paper }.
+letter-attach-resize = Les mettre au format { $paper }
+letter-attach-change-paper = Passer toute la lettre au format { $paper }
+letter-attach-keep = Les garder telles quelles
+letter-attach-annotations = Ce PDF contient des champs remplis ou des notes : ils ne s’imprimeront pas. Aplatissez-le d’abord (imprimez-le en PDF).
+letter-attach-pictures = { $n ->
+        [one] Une image
+       *[other] { $n } images
+    }
+letter-attach-one-per-page = Une par page
+letter-attach-fewest = Sur le moins de pages possible, pour économiser le papier
+letter-attach-upright = Les images couchées sont redressées quand cet ordinateur sait le voir ; Tourner le change.
+letter-attach-unread = { $name } n’est ni un PDF ni une image que Sioul imprime : il est laissé de côté.
+letter-attach-confirm = Joindre
+letter-attach-apply = Appliquer
 letter-editor-sent-day = Jour de l’envoi
 letter-editor-sent-how = Comment elle est partie
 letter-editor-sent-tracking = Numéro de suivi, s’il y en a un
@@ -14410,6 +14452,36 @@ letter-part-punch-mark = repère de perforation
 letter-unprinted-table = tableaux
 letter-unprinted-picture = images
 letter-unprinted-footnote = notes de bas de page
+letter-remark-attachment-missing = Le fichier joint { $file } n’est plus à côté de la lettre : joignez-le de nouveau.
+letter-remark-attachment-unread = Le fichier joint { $file } ne s’ouvre ni comme un PDF ni comme une image : il est laissé de côté.
+letter-remark-attachment-size = Dans { $file }, { $count ->
+        [one] la page { $pages } est
+       *[other] les pages { $pages } sont
+    } au format { $size }, pas { $paper } : { $count ->
+        [one] elle garde sa
+       *[other] elles gardent leur
+    } propre taille.
+letter-remark-attachment-pages-beyond = { $file } a { $last } pages : les pages choisies au-delà sont laissées de côté.
+letter-remark-attachment-annotations = { $file } contient des champs remplis ou des notes qui ne s’imprimeront pas : aplatissez-le d’abord (imprimez-le en PDF).
+letter-remark-attachment-tiff = { $file } est une image TIFF, que Sioul n’imprime pas : enregistrez-la en PDF ou en PNG.
+letter-paper-a4 = A4
+letter-paper-letter = Letter US
+letter-paper-legal = Legal US
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] une page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } sur { $pages }
+letter-attached-resized = mises au format { $paper }
+letter-attached-picture-page = Image, une par page
+letter-attached-picture-packed = Image, sur le moins de pages possible
+letter-attached-turn-90 = tournée d’un quart vers la droite
+letter-attached-turn-180 = tournée tête en bas
+letter-attached-turn-270 = tournée d’un quart vers la gauche
+letter-attached-missing = N’est plus à côté de la lettre
+letter-attached-unread = Ne s’ouvre ni comme un PDF ni comme une image
 ## Les usurpations (forged.rs, porch.rs, view.rs, sioul forged ; docs/porch.md, « Forged mail »)
 lane-forged = Usurpations
 lane-about-forged = Pas de qui ils disent venir : leur domaine dit ne pas les avoir envoyés, ou ils prennent le nom d’une marque, d’un service public, de votre hébergeur de courriel ou de votre propre domaine depuis ailleurs. Rien n’est supprimé, et rien d’ici n’est jamais annoncé.
@@ -14457,17 +14529,24 @@ forged-banner-disowned-title = La vérification de { $domain } a échoué pour c
 forged-banner-disowned = Son domaine dit ne pas l’avoir envoyé. Les listes de diffusion, les transferts et certains services d’envoi le provoquent aussi, il peut donc être authentique : il reste là où il est.
 forged-banner-aside = Sioul l’a mis de côté ; rien n’a été supprimé.
 forged-banner-in-folder = Ce courriel est dans votre dossier des usurpations.
-forged-banner-in-folder-text = S’il est authentique, il retourne dans la boîte de réception.
-forged-genuine = C’est authentique
+forged-banner-in-folder-text = S’il est légitime, choisissez « Légitime » sur sa fiche : il retourne dans la boîte de réception.
 forged-block = Bloquer { $who }
-forged-mark = C’est une usurpation
-forged-move = Le ranger avec les usurpations
-forged-folder-choose = Choisir où vont les usurpations…
-forged-folder-ask = Choisir un dossier pour les usurpations de cette adresse, à l’écart des indésirables, vous permet d’y ranger un courriel quand vous dites que c’en est une. Rien n’y va de soi-même : c’est un réglage à part, sur la fiche de cette adresse. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
 forged-folder-use = Prendre ce dossier
 forged-folder-create = Créer ce dossier
-forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous dites que c’en est une.
-forged-folder-first = Choisissez d’abord où vont les usurpations : ouvrez un courriel usurpé et appuyez sur « Choisir où vont les usurpations… ».
+forged-folder-made = « { $folder } » est le dossier des usurpations de { $account } : un courriel y va quand vous choisissez « Usurpé » sur sa fiche.
+forged-folder-first = Choisissez d’abord où vont les usurpations : choisissez « Usurpé » sur la fiche du courriel, qui le demande.
+standing-legitimate = Légitime
+standing-usurped = Usurpé
+standing-spam = Indésirable
+standing-tip = Légitime, usurpé ou indésirable : choisissez ce qu’est ce courriel.
+standing-by-you = Votre parole.
+standing-by-folder = Là où il se trouve.
+standing-by-sioul = Le verdict de Sioul, qui compte tant que vous n’en choisissez pas un autre.
+standing-note-usurped = Choisir « Usurpé » le range dans votre dossier des usurpations.
+standing-note-usurped-folder = Choisir « Usurpé » demande d’abord où cette adresse range ses usurpations.
+standing-note-spam = Choisir « Indésirable » le range dans les indésirables.
+standing-folder-ask = Où ranger les usurpations de cette adresse, à l’écart des indésirables ? Sioul y range ce courriel dès que le dossier est choisi. Mettez d’abord Sioul à jour sur vos autres appareils : un Sioul plus ancien apprend les courriels de ce dossier comme des courriels voulus. Prenez un de vos dossiers, ou créez-en un sous le nom que vous tapez.
+standing-said-usurped = Dit usurpé, sur tous vos appareils.
 forged-link = Ce courriel est usurpé, et ce lien mène à { $host }. Appuyez de nouveau pour l’ouvrir quand même.
 undo-forged = Déplacé dans « { $folder } ».
 undo-genuine = De retour dans la boîte de réception.
@@ -14476,6 +14555,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } usurpations rangées dans « { $folder } ».
 }
 forged-undo-not-here = Certains courriels déplacés ne sont pas encore sur cet appareil : synchronisez, puis réessayez.
+forged-words-unread = Les usurpations qui viennent d’arriver restent là où elles sont, marquées : ce que vous avez dit sur vos autres appareils n’a pas pu être lu. Elles ne se rangent plus que quand vous dites que c’en est une.
 mailbox-forged = usurpé
 forged-genuine-done = De retour dans la boîte de réception. Les courriels de { $domain } passent désormais pour { $brand }, sur chaque appareil.
 forged-genuine-back = « { $subject } » est de retour dans la boîte de réception.

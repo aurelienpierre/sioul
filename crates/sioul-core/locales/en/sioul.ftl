@@ -2617,7 +2617,7 @@ set-account-fetch-help = 0 follows the other addresses. A public address can be 
 set-account-shield = Protected against harassment
 set-account-shield-help = For a public address that may bring insults: its mail is read first; hostile messages are set aside without showing their text, the rest is summarised by topic.
 set-account-forged-move = Move forged mail into its folder as it arrives
-set-account-forged-move-help = Off, forged mail stays where it arrives: marked, with its banner, in the Porch's Forged lane, and it moves only when you say it is forged. On, it moves into its folder as soon as it arrives, on every device that fetches this address and shares the part “Spam filter”, once that device has read what you said on the others; in the window, each move is said with Undo, and the phone's background moves wait in the Porch's Forged lane. Mail that only fails its domain's check, mailing lists and replies to your own messages never move by themselves.
+set-account-forged-move-help = Off, forged mail stays where it arrives: marked, with its banner, in the Porch's Forged lane, and it moves only when you say it is forged. On, it moves into its folder as soon as it arrives, on every device that fetches this address, while all your devices share the part “Spam filter” and once that device has read what you said on the others; in the window, each move is said with Undo, and the phone's background moves wait in the Porch's Forged lane. Mail that only fails its domain's check, mailing lists and replies to your own messages never move by themselves.
 set-account-mark-phishing = Mark what you say is forged for your other mail apps
 set-account-mark-phishing-help = When you say a message is forged, it is also marked as phishing on the server ($Phishing), so that your other mail apps can see it. Never for what Sioul found by itself.
 set-account-shield-ai = Let the AI read it first
@@ -5383,7 +5383,7 @@ paper-renew-other = It ends soon.
 ui-papers = Papers
 ui-letters = Letters
 new-paper = A paper
-new-letter = A paper letter (scan)…
+new-letter = A paper letter…
 papers-help = The papers asked again and again, each with its file and how long it holds. Their files are kept in the papers' folder (⚙), plain files any program opens. A reminder comes when one should be renewed.
 papers-add = Add a paper
 papers-none = No paper yet. Add one from a file (a scan, a photo), or keep an attachment of a mail with “Keep in papers”.
@@ -6340,7 +6340,6 @@ letters-place = Scans of your paper post, as PDF or pictures, go in { $folder }:
 letters-place-unset = Scans of your paper post go in a folder you choose: Sioul reads each one and shows it here.
 letters-reader-missing = No program on this computer reads scans yet. To read them: { $hint }
 letters-open-folder = Open the folder
-letters-add-scan = Add a scan…
 letters-choose-folder = Choose the folder…
 letters-add-scan-title = A scan of a paper letter
 letters-add-scan-filter = PDF and pictures
@@ -9542,6 +9541,8 @@ agent-mail-act-gone = deleted for good
 agent-mail-act-junk = said spam
 agent-mail-act-not-junk = said not spam, back in the inbox
 agent-mail-act-not-spam = said not spam
+agent-mail-act-forged = said usurped, into the folder for usurped mail
+agent-mail-act-genuine = said legitimate
 agent-mail-act-move = moved to { $folder }
 agent-mail-act-topic = given the topic { $topic }
 agent-mail-act-no-topic = its topic taken off
@@ -13850,7 +13851,13 @@ refused-not-here = This way out does not apply to this item.
 refused-late = It reached its server meanwhile, so it stays as it is now.
 
 ## Written letters (letter/): one remark per line, none blocking.
-letters-write = Write a letter
+letters-add-letter = Add a letter…
+letters-add-which = Add a letter
+letters-add-received = A letter I received
+letters-add-received-about = Add its scan or its photo; Sioul reads it.
+letters-add-received-phone = A phone does not read scans: add it on a computer.
+letters-add-write = A letter to write
+letters-add-write-about = A new letter, laid out for its envelope.
 letters-reply = Reply by letter
 letters-edit = Open the letter
 letter-editor-title = Letter to { $to }
@@ -13901,6 +13908,41 @@ letter-editor-default = As on the Letters page
 letter-editor-size = Size of the text, in points
 letter-editor-body = Text
 letter-editor-body-hint = The letter's text. *Italics*, **bold**, lists with "- ".
+letter-editor-attachments = Attachments
+letter-editor-attachments-none = No attachment yet. PDF pages and pictures print after the letter, in this order.
+letter-editor-attach = Attach a file…
+letter-editor-attach-title = Attach to the letter
+letter-editor-attach-filter = PDF and pictures
+letter-editor-attachment-pages = Pages…
+letter-editor-attachment-turn = Turn
+letter-editor-attachment-turn-about = Turns the picture a quarter clockwise.
+letter-editor-attachment-remove = Remove
+letter-editor-attachment-remove-about = Takes the attachment off the letter; the file it came from stays where it is.
+letter-attach-pages-count = { $n ->
+        [one] One page
+       *[other] { $n } pages
+    }
+letter-attach-all-pages = All pages
+letter-attach-some-pages = Only these pages
+letter-attach-pages-hint = For example 3-4, or 1, 3
+letter-attach-size = { $count ->
+        [one] Page { $pages } is
+       *[other] Pages { $pages } are
+    } { $size }; this letter is { $paper }.
+letter-attach-resize = Resize them to { $paper }
+letter-attach-change-paper = Make the whole letter { $paper }
+letter-attach-keep = Keep them as they are
+letter-attach-annotations = This PDF has filled fields or notes: they will not print. Flatten it first (print it to a PDF).
+letter-attach-pictures = { $n ->
+        [one] One picture
+       *[other] { $n } pictures
+    }
+letter-attach-one-per-page = One per page
+letter-attach-fewest = On the fewest pages, to spare paper
+letter-attach-upright = Pictures lying sideways are turned upright when this computer can tell; Turn changes it.
+letter-attach-unread = { $name } is not a PDF or a picture Sioul prints: it is left out.
+letter-attach-confirm = Attach
+letter-attach-apply = Apply
 letter-editor-sent-day = Day it went
 letter-editor-sent-how = How it went
 letter-editor-sent-tracking = Tracking number, if any
@@ -13951,6 +13993,36 @@ letter-part-punch-mark = punch mark
 letter-unprinted-table = Tables
 letter-unprinted-picture = Pictures
 letter-unprinted-footnote = Footnotes
+letter-remark-attachment-missing = The attachment { $file } is not beside the letter any more: attach it again.
+letter-remark-attachment-unread = The attachment { $file } does not open as a PDF or a picture: it is left out.
+letter-remark-attachment-size = In { $file }, { $count ->
+        [one] page { $pages } is
+       *[other] pages { $pages } are
+    } { $size }, not { $paper }: { $count ->
+        [one] it keeps its
+       *[other] they keep their
+    } own size.
+letter-remark-attachment-pages-beyond = { $file } has { $last } pages: the pages chosen beyond them are left out.
+letter-remark-attachment-annotations = { $file } has filled fields or notes that will not print: flatten it first (print it to a PDF).
+letter-remark-attachment-tiff = { $file } is a TIFF picture, which Sioul does not print: save it as a PDF or a PNG.
+letter-paper-a4 = A4
+letter-paper-letter = US Letter
+letter-paper-legal = US Legal
+letter-paper-a5 = A5
+letter-paper-a3 = A3
+letter-attached-pdf-all = PDF, { $pages ->
+        [one] one page
+       *[other] { $pages } pages
+    }
+letter-attached-pdf-some = PDF, pages { $kept } of { $pages }
+letter-attached-resized = resized to { $paper }
+letter-attached-picture-page = Picture, one per page
+letter-attached-picture-packed = Picture, on the fewest pages
+letter-attached-turn-90 = turned a quarter right
+letter-attached-turn-180 = turned upside down
+letter-attached-turn-270 = turned a quarter left
+letter-attached-missing = Not beside the letter any more
+letter-attached-unread = Does not open as a PDF or a picture
 ## Forged mail (forged.rs, porch.rs, view.rs, sioul forged; docs/porch.md, "Forged mail")
 lane-forged = Forged
 lane-about-forged = Not from who it claims to be: its domain says it did not send it, or it uses the name of a brand, a public service, your mail host or your own domain from elsewhere. Nothing is deleted, and nothing here is ever told.
@@ -13998,17 +14070,24 @@ forged-banner-disowned-title = The check of { $domain } failed for this message.
 forged-banner-disowned = Its domain says it did not send it. Mailing lists, forwards and some sending services cause this too, so it may still be genuine: it stays where it is.
 forged-banner-aside = Sioul set it aside; nothing was deleted.
 forged-banner-in-folder = This message is in your folder for forged mail.
-forged-banner-in-folder-text = If it is genuine, it goes back to the inbox.
-forged-genuine = It is genuine
+forged-banner-in-folder-text = If it is legitimate, choose “Legitimate” on its card: it goes back to the inbox.
 forged-block = Block { $who }
-forged-mark = It is forged
-forged-move = Move it with forged mail
-forged-folder-choose = Choose where forged mail goes…
-forged-folder-ask = Choosing a folder for this address's forged mail, apart from Junk, lets you move a message there when you say it is forged. It moves nothing by itself: that is a switch of its own on this address's card. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
 forged-folder-use = Use this folder
 forged-folder-create = Make this folder
-forged-folder-made = “{ $folder }” is the folder for forged mail of { $account }: a message goes there when you say it is forged.
-forged-folder-first = Choose where forged mail goes first: open a forged message and press “Choose where forged mail goes…”.
+forged-folder-made = “{ $folder }” is the folder for usurped mail of { $account }: a message goes there when you choose “Usurped” on its card.
+forged-folder-first = Choose where usurped mail goes first: choose “Usurped” on the message's card, and it asks.
+standing-legitimate = Legitimate
+standing-usurped = Usurped
+standing-spam = Spam
+standing-tip = Legitimate, usurped or spam: choose what this message is.
+standing-by-you = Your word.
+standing-by-folder = Where it lies.
+standing-by-sioul = Sioul's verdict, which counts until you choose another.
+standing-note-usurped = Choosing Usurped moves it into your folder for usurped mail.
+standing-note-usurped-folder = Choosing Usurped first asks where this address keeps usurped mail.
+standing-note-spam = Choosing Spam moves it into the junk folder.
+standing-folder-ask = Where should this address's usurped mail go, apart from Junk? Sioul moves this message there once the folder is chosen. Update Sioul on your other devices first: an older Sioul learns that folder's mail as mail you want. Use one of your folders, or make one under the name you type.
+standing-said-usurped = Said usurped, on all your devices.
 forged-link = This message is forged, and this link goes to { $host }. Press it again to open it anyway.
 undo-forged = Moved into “{ $folder }”.
 undo-genuine = Back in the inbox.
@@ -14017,6 +14096,7 @@ forged-moved-by-itself = { $n ->
    *[other] { $n } forged messages moved into “{ $folder }”.
 }
 forged-undo-not-here = Some moved messages are not on this device yet: sync, then try again.
+forged-words-unread = Forged mail that just came stays where it arrived, marked: what you said on your other devices could not be read now. It moves only when you say it is forged.
 mailbox-forged = forged
 forged-genuine-done = Back in the inbox. Mail from { $domain } now passes for { $brand }, on every device.
 forged-genuine-back = “{ $subject }” is back in the inbox.
