@@ -2184,7 +2184,9 @@ impl Puller<'_> {
     /// The folder unchanged since it was last looked through whole, within
     /// the hour (`ROOT_AGAIN`): its own ETag there as then. Never for a
     /// server that gives no ETag (listed at each look), nor while this
-    /// device's copy is lost.
+    /// device's copy is lost (`lost`: none of its own records here, which is
+    /// also so for a device that has written none yet: it lists at each
+    /// look until its first records, as before).
     fn quiet(&self, etag: &str) -> bool {
         !self.lost && !etag.is_empty() && self.state.folders.get("").is_some_and(|l| l.etag == etag && self.now >= l.at && self.now - l.at < ROOT_AGAIN)
     }
@@ -10383,6 +10385,13 @@ mod tests {
         // (each such change is a change of the folder, which the next look
         // lists). Then it stays so.
         let writes = |p: &Pair| p.fake.seen().into_iter().filter(|l| !l.starts_with("GET ") && !l.starts_with("PROPFIND ")).collect::<Vec<String>>();
+        // The phone's own records first (a dose marked): a copy holding none
+        // of them is taken for a lost one (`Puller::lost`) and looked through
+        // whole at every look, to bring them back; the pair's phone had
+        // written none (15 December 2026: never quiet, in seven looks).
+        p.phone.write("health-state.toml", "[taken]\n\"dose@0\" = 1\n");
+        p.turn(false, DUE - 60);
+        assert!(own_latest(&p.phone_folder, &p.phone.id).is_some(), "the phone's own records in its copy");
         let mut now = DUE;
         let mut looked = p.step(false, now, true);
         for _ in 0..6 {
@@ -10393,7 +10402,9 @@ mod tests {
             now += 60;
             looked = p.step(false, now, true);
         }
-        assert!(looked.problem.is_none() && looked.unchanged && looked.listed == 0, "within a few looks, one finds nothing changed: {looked:?}; what the phone wrote there: {:?}", writes(&p));
+        assert!(looked.problem.is_none(), "{looked:?}");
+        assert!(looked.unchanged, "within a few looks, one finds nothing changed: {looked:?}; what the phone wrote there: {:?}", writes(&p));
+        assert_eq!(looked.listed, 0, "{looked:?}");
         p.fake.listings.lock().unwrap().clear();
         now += 60;
         let quiet = p.step(false, now, true);
