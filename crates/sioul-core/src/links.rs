@@ -550,6 +550,13 @@ fn closeness(how: &str) -> usize {
     ORDER.iter().position(|h| *h == how).unwrap_or(ORDER.len())
 }
 
+/// A tie added to `out`, unless it goes from a thing to itself (`World::edges`).
+fn push_edge(out: &mut Vec<Edge>, from: String, to: String, how: &str) {
+    if from != to {
+        out.push(Edge { from, to, how: how.to_string() });
+    }
+}
+
 /// Everything Sioul knows, to follow links both ways.
 pub struct World<'a> {
     pub tasks: &'a [Task],
@@ -642,111 +649,141 @@ impl World<'_> {
     /// Every tie, from every place that holds them.
     pub fn edges(&self) -> Vec<Edge> {
         let mut out: Vec<Edge> = Vec::new();
-        let mut push = |from: String, to: String, how: &str| {
-            if from != to {
-                out.push(Edge { from, to, how: how.to_string() });
-            }
-        };
         // A card named by its UID, `CONTACT;ALTREP="urn:uuid:…"` (an extension's door's, another program's).
         let cards = crate::contacts::ByUid::of(self.contacts);
-        let card = |uri: &str| cards.find(uri).map(|at| contact_uri(&self.contacts[at].uid));
         for task in self.tasks {
-            let me = task_uri(&task.uid);
-            for link in &task.links {
-                let how = match link.rel.as_str() {
-                    "describedby" => "note",
-                    "via" => "source",
-                    crate::pairs::APPOINTMENT => "appointment",
-                    _ => "link",
-                };
-                push(me.clone(), self.canonical(&link.uri), how);
-            }
-            for relation in &task.relations {
-                let other = task_uri(&relation.uid);
-                match relation.kind.as_str() {
-                    "DEPENDS-ON" => push(me.clone(), other, "waits"),
-                    "FINISHTOSTART" | "NEXT" => push(other, me.clone(), "waits"),
-                    "PARENT" => push(me.clone(), other, "step"),
-                    "CHILD" => push(other, me.clone(), "step"),
-                    _ => push(me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link"),
-                }
-            }
-            // Its card in either form, `urn:uuid:` as tasks are written since 26 November 2026 or
-            // Sioul's own address as older ones hold it; a card not here as an older task names it.
-            for contact in task.contacts.iter().filter(|c| !c.uri.is_empty()) {
-                push(me.clone(), card(&contact.uri).or_else(|| crate::contacts::card_address(&[], &contact.uri)).unwrap_or_else(|| self.canonical(&contact.uri)), "contact");
-            }
-            for project in &task.projects {
-                push(me.clone(), project_uri(project), "project");
-            }
+            self.task_edges(task, &cards, &mut out);
         }
         for event in self.events {
-            let me = event_uri(&event.uid);
-            for link in &event.links {
-                // The task that prepares it: the same tie as the task's own, from its end; a
-                // line the task was untied from, or one naming a task tied elsewhere, ties nothing
-                // (`pairs::line_ties`, as `pairs::preparation_of` reads it).
-                if link.rel == crate::pairs::PREPARATION {
-                    let task = self.tasks.iter().find(|t| task_uri(&t.uid) == self.canonical(&link.uri));
-                    if task.is_none_or(|t| crate::pairs::line_ties(t, &event.uid)) {
-                        push(self.canonical(&link.uri), me.clone(), "appointment");
-                    }
-                    continue;
-                }
-                let how = if link.rel == "describedby" { "note" } else if link.rel == "via" { "source" } else { "link" };
-                push(me.clone(), self.canonical(&link.uri), how);
-            }
-            for relation in &event.related {
-                push(me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link");
-            }
-            for project in &event.projects {
-                push(me.clone(), project_uri(project), "project");
-            }
-            for person in &event.people {
-                if let Some(contact) = crate::contacts::by_address(self.contacts, person) {
-                    push(me.clone(), contact_uri(&contact.uid), "contact");
-                }
-            }
-            // Whom it is with (CONTACT): a card it names by its UID, or by Sioul's address; another address, none.
-            for uri in &event.contacts {
-                if let Some(other) = card(uri).or_else(|| Some(self.canonical(uri)).filter(|c| kind_of(c) == Kind::Contact)) {
-                    push(me.clone(), other, "contact");
-                }
-            }
+            self.event_edges(event, &cards, &mut out);
         }
         if let Some(vault) = self.vault {
             for note in &vault.notes {
-                let me = note.uri();
-                for link in &note.links {
-                    let target = self.canonical(&link.target);
-                    if matches!(kind_of(&target), Kind::Web | Kind::File | Kind::Other) {
-                        continue;
-                    }
-                    let how = if kind_of(&target) == Kind::Project { "project" } else { "mention" };
-                    push(me.clone(), target, how);
-                }
+                self.note_edges(note, &mut out);
             }
         }
         for draft in self.drafts {
-            let me = draft_uri(&draft.id);
-            for link in &draft.links {
-                push(me.clone(), self.canonical(link), "link");
-            }
-            if let Some(answered) = draft.in_reply_to.as_deref().filter(|id| !id.is_empty()) {
-                push(me.clone(), mail_uri(answered), "answers");
-            }
+            self.draft_edges(draft, &mut out);
         }
-        for line in self.budget {
-            for link in &line.links {
-                push(line.uri.clone(), self.canonical(link), "source");
-            }
-        }
-        for edge in &self.local.links {
-            push(self.canonical(&edge.from), self.canonical(&edge.to), &edge.how);
-        }
+        self.line_edges(&mut out);
         let mut seen = BTreeSet::new();
         out.retain(|e| seen.insert((e.from.clone(), e.to.clone(), e.how.clone())));
         out
+    }
+
+    /// The ties a task holds (`edges`, one item's part: the tie index keeps
+    /// each item's apart, `ties::Parts`). `cards`: the contacts by UID.
+    pub fn task_edges(&self, task: &Task, cards: &crate::contacts::ByUid, out: &mut Vec<Edge>) {
+        let card = |uri: &str| cards.find(uri).map(|at| contact_uri(&self.contacts[at].uid));
+        let me = task_uri(&task.uid);
+        for link in &task.links {
+            let how = match link.rel.as_str() {
+                "describedby" => "note",
+                "via" => "source",
+                crate::pairs::APPOINTMENT => "appointment",
+                _ => "link",
+            };
+            push_edge(out, me.clone(), self.canonical(&link.uri), how);
+        }
+        for relation in &task.relations {
+            let other = task_uri(&relation.uid);
+            match relation.kind.as_str() {
+                "DEPENDS-ON" => push_edge(out, me.clone(), other, "waits"),
+                "FINISHTOSTART" | "NEXT" => push_edge(out, other, me.clone(), "waits"),
+                "PARENT" => push_edge(out, me.clone(), other, "step"),
+                "CHILD" => push_edge(out, other, me.clone(), "step"),
+                _ => push_edge(out, me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link"),
+            }
+        }
+        // Its card in either form, `urn:uuid:` as tasks are written since 26 November 2026 or
+        // Sioul's own address as older ones hold it; a card not here as an older task names it.
+        for contact in task.contacts.iter().filter(|c| !c.uri.is_empty()) {
+            push_edge(out, me.clone(), card(&contact.uri).or_else(|| crate::contacts::card_address(&[], &contact.uri)).unwrap_or_else(|| self.canonical(&contact.uri)), "contact");
+        }
+        for project in &task.projects {
+            push_edge(out, me.clone(), project_uri(project), "project");
+        }
+    }
+
+    /// The ties an event holds (`edges`, one item's part).
+    pub fn event_edges(&self, event: &EventRef, cards: &crate::contacts::ByUid, out: &mut Vec<Edge>) {
+        let card = |uri: &str| cards.find(uri).map(|at| contact_uri(&self.contacts[at].uid));
+        let me = event_uri(&event.uid);
+        for link in &event.links {
+            // The task that prepares it: the same tie as the task's own, from its end; a
+            // line the task was untied from, or one naming a task tied elsewhere, ties nothing
+            // (`pairs::line_ties`, as `pairs::preparation_of` reads it).
+            if link.rel == crate::pairs::PREPARATION {
+                if self.preparation_ties(event, &link.uri) {
+                    push_edge(out, self.canonical(&link.uri), me.clone(), "appointment");
+                }
+                continue;
+            }
+            let how = if link.rel == "describedby" { "note" } else if link.rel == "via" { "source" } else { "link" };
+            push_edge(out, me.clone(), self.canonical(&link.uri), how);
+        }
+        for relation in &event.related {
+            push_edge(out, me.clone(), self.canonical(&format!("uid:{}", relation.uid)), "link");
+        }
+        for project in &event.projects {
+            push_edge(out, me.clone(), project_uri(project), "project");
+        }
+        for person in &event.people {
+            if let Some(contact) = crate::contacts::by_address(self.contacts, person) {
+                push_edge(out, me.clone(), contact_uri(&contact.uid), "contact");
+            }
+        }
+        // Whom it is with (CONTACT): a card it names by its UID, or by Sioul's address; another address, none.
+        for uri in &event.contacts {
+            if let Some(other) = card(uri).or_else(|| Some(self.canonical(uri)).filter(|c| kind_of(c) == Kind::Contact)) {
+                push_edge(out, me.clone(), other, "contact");
+            }
+        }
+    }
+
+    /// Whether an event's line naming the task that prepares it (`uri`) ties
+    /// them: no task here by that address, or one whose own line names this
+    /// event (`pairs::line_ties`). The only place an item's ties read
+    /// another item's text: the kept index compares it (`ties::Context`).
+    pub fn preparation_ties(&self, event: &EventRef, uri: &str) -> bool {
+        let task = self.tasks.iter().find(|t| task_uri(&t.uid) == self.canonical(uri));
+        task.is_none_or(|t| crate::pairs::line_ties(t, &event.uid))
+    }
+
+    /// The ties a note holds in its text and front matter (`edges`, one item's part).
+    pub fn note_edges(&self, note: &notes::Note, out: &mut Vec<Edge>) {
+        let me = note.uri();
+        for link in &note.links {
+            let target = self.canonical(&link.target);
+            if matches!(kind_of(&target), Kind::Web | Kind::File | Kind::Other) {
+                continue;
+            }
+            let how = if kind_of(&target) == Kind::Project { "project" } else { "mention" };
+            push_edge(out, me.clone(), target, how);
+        }
+    }
+
+    /// The ties a draft holds (`edges`, one item's part).
+    pub fn draft_edges(&self, draft: &Draft, out: &mut Vec<Edge>) {
+        let me = draft_uri(&draft.id);
+        for link in &draft.links {
+            push_edge(out, me.clone(), self.canonical(link), "link");
+        }
+        if let Some(answered) = draft.in_reply_to.as_deref().filter(|id| !id.is_empty()) {
+            push_edge(out, me.clone(), mail_uri(answered), "answers");
+        }
+    }
+
+    /// The ties of the budget's lines and of `links.toml` (`edges`' last part).
+    pub fn line_edges(&self, out: &mut Vec<Edge>) {
+        for line in self.budget {
+            for link in &line.links {
+                push_edge(out, line.uri.clone(), self.canonical(link), "source");
+            }
+        }
+        for edge in &self.local.links {
+            push_edge(out, self.canonical(&edge.from), self.canonical(&edge.to), &edge.how);
+        }
     }
 
     /// What is tied to `uri`, both ways, each once: tasks first, then events,
