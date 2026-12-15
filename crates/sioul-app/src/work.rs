@@ -5098,6 +5098,25 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// Busy, the pauses to move, the spam filter's training and health ask
+    /// whether a timer runs (`timelog::running`): the task in hand alone
+    /// (TODO 15p). A task in the background never makes the person busy,
+    /// never holds a pause, never stops a training: none of them reads it.
+    #[test]
+    fn only_the_task_in_hand_counts_for_busy_pauses_spam_and_health() {
+        let readers = [
+            ("busy.rs", include_str!("../../sioul-core/src/busy.rs")),
+            ("pauses.rs", include_str!("pauses.rs")),
+            ("spam.rs", include_str!("spam.rs")),
+            ("health.rs", include_str!("health.rs")),
+            ("sioul-cli spam/by_itself.rs", include_str!("../../sioul-cli/src/spam/by_itself.rs")),
+        ];
+        for (name, source) in readers {
+            assert!(source.contains("timelog::running()"), "{name} asks whether a timer runs");
+            assert!(!source.contains("background::"), "{name} reads the tasks in the background");
+        }
+    }
+
     /// When to come back: minutes from now, else a time of day (tomorrow when past), else when you want.
     #[test]
     fn the_time_to_come_back() {

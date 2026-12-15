@@ -1135,7 +1135,8 @@ impl<'a> Engine<'a> {
                 if more {
                     said = said.action(tr.text("background-more", None), notice::Act::Verb(format!("{}{uid}", crate::background::VERB_MORE)));
                 }
-                said.of_rule(rule.id.clone(), None)
+                // Open last: a phone's notice keeps it alone (its verbs are the window's).
+                said.action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
             }
             Subject::Item(item) => {
                 let mut args = crate::i18n::args();

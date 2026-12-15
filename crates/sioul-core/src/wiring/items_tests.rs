@@ -368,14 +368,14 @@ fn a_task_in_the_background_asks_for_you_once() {
     let notice = &told.notices[0];
     assert_eq!((notice.title.as_str(), notice.body.as_str()), ("Send the tax forms", "Send the tax forms: 15 min have passed."));
     let presses: Vec<&Press> = notice.actions.iter().map(|a| &a.act).collect();
-    assert_eq!(presses, [&Press::Verb(format!("{VERB_BACK}t-forms")), &Press::Verb(format!("{VERB_MORE}t-forms"))]);
+    assert_eq!(presses, [&Press::Verb(format!("{VERB_BACK}t-forms")), &Press::Verb(format!("{VERB_MORE}t-forms")), &Press::Open { address: "sioul:task/t-forms".into(), hint: String::new() }]);
     assert!(pass("2026-11-23T12:04", true, &background, &mut memory).notices.is_empty(), "said once, never again");
     // An agent's words, at 12:05: said once, plain and on one line, with Go back to it alone.
     background.held.get_mut("t-forms").unwrap().asks = "Sioul needs you: 2 decisions to take".into();
     background.held.get_mut("t-forms").unwrap().asked_by = "agent".into();
     background.held.get_mut("t-forms").unwrap().asked_at = Some(at("2026-11-23T12:05"));
     let asked = pass("2026-11-23T12:06", true, &background, &mut memory);
-    assert_eq!(asked.notices.iter().map(|n| (n.body.as_str(), n.actions.len())).collect::<Vec<_>>(), [("Sioul needs you: 2 decisions to take", 1)]);
+    assert_eq!(asked.notices.iter().map(|n| (n.body.as_str(), n.actions.len())).collect::<Vec<_>>(), [("Sioul needs you: 2 decisions to take", 2)], "Go back to it, and Open");
     // Back in hand at 12:10: an event of its own; nothing asks any more.
     let since = background.held.remove("t-forms").unwrap().since;
     background.stretches.insert("s1".into(), Stretch { task: "t-forms".into(), start: since, minutes: 25, ended: "hand".into(), corrected: false });
