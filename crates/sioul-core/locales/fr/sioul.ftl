@@ -12112,6 +12112,7 @@ rules-level-now = Comme le permet Ce qui vous joint
 rules-level-quiet = Jamais dit : gardé dans ce que cette règle a fait
 rules-once-tie = Le lien lui-même : la même paire sur chaque appareil, faite une fois.
 rules-refused-external-gone = Cette facture n’est plus gardée sur cet appareil.
+rules-refused-no-clients = Les fichiers des clients ne sont pas encore ouverts sur cet appareil.
 rules-once-topic = Un mot sur le courriel, écrit une fois ; jamais par-dessus le vôtre.
 rules-once-paper = Chaque fichier gardé une fois, d’après la règle, le courriel et le contenu du fichier ; un fichier déjà gardé reçoit le lien.
 rules-once-server = Marqué sur le serveur avant d’être fait, comme le font les filtres.
@@ -12827,6 +12828,7 @@ rule-do-movement-plan-plain = { $same ->
 rule-do-supply-take-out = retirer de vos stocks ce qu’elle a utilisé
 rule-do-movement-same = dire que c’est le même que celui prévu dans le budget { $budget }
 rule-do-external-invoice-tie-to-client = la relier au client que prouve la fiche de son client sur le service
+rule-do-external-invoice-fill-client-billing = remplir l’adresse et les identifiants de son client avec ce que dit le service, là où ils sont vides
 rule-do-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
 rule-do-external-invoice-tie-to-event = la relier au rendez-vous de son client aux jours qu’elle facture
 rule-do-movement-place = le placer dans le budget { $budget }
@@ -12926,6 +12928,7 @@ rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en rache
 rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.
 rule-preset-external-invoice-project = Quand une facture d’un autre service arrive ou change, elle est reliée au projet de son client quand le client a exactement un projet ouvert.
 rule-preset-external-invoice-event = Quand une facture d’un autre service arrive ou change, elle est reliée au rendez-vous de son client aux jours qu’elle facture, quand il y en a exactement un.
+rule-preset-external-invoice-billing = Quand une facture d’un autre service arrive ou change, l’adresse et les identifiants de son client sont remplis avec ce que dit le service, seulement là où ils sont vides et n’ont jamais été remplis : ce que vous effacez ou changez reste.
 rule-preset-repeating-task-next-turn = Quand une tâche qui se répète est faite, elle revient à son prochain tour.
 rule-preset-bigger-task-closes = Quand la dernière étape d’une tâche plus grande est faite, la tâche plus grande l’est aussi.
 rule-preset-wait-over-told = Quand une tâche est faite, ce qui l’attend démarre son délai, et vous êtes prévenu quand l’attente est finie.
@@ -14071,6 +14074,7 @@ rules-action-movement-same = dire que c’est le même qu’un mouvement prévu 
 rules-action-external-invoice-tie-to-client = la relier à son client, par la fiche de son client sur le service
 rules-action-external-invoice-tie-to-project = la relier au seul projet ouvert de son client
 rules-action-external-invoice-tie-to-event = la relier au rendez-vous de son client à ses jours
+rules-action-external-invoice-fill-client-billing = remplir l’adresse et les identifiants vides de son client depuis son service
 rule-act-external-client = { $wrote ->
         [no] Une facture d’un autre service était déjà avec son client.
        *[yes] Une facture d’un autre service reliée à son client.
@@ -14082,6 +14086,10 @@ rule-act-external-project = { $wrote ->
 rule-act-external-event = { $wrote ->
         [no] Une facture d’un autre service était déjà avec son rendez-vous.
        *[yes] Une facture d’un autre service reliée au rendez-vous de son client.
+    }
+rule-act-billing-filled = { $wrote ->
+        [no] Une facture d’un autre service : l’adresse et les identifiants de son client n’avaient plus rien à remplir.
+       *[yes] Une facture d’un autre service : l’adresse et les identifiants de son client remplis depuis le service.
     }
 rules-action-movement-place = le placer dans un budget
 rules-action-supply-came-in = dire ce que la tâche de réassort a apporté

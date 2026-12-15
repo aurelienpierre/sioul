@@ -179,9 +179,92 @@ fn the_external_invoice_s_rules_are_phase_twelve() {
     assert!(decl.fields.iter().all(|f| f.phase == 12), "its fields");
     assert!(decl.actions.iter().all(|a| a.phase == 12), "its actions");
     let presets = declare::presets();
-    for id in PRESETS {
+    for id in PRESETS.iter().copied().chain(["external-invoice-billing"]) {
         let preset = presets.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}"));
         assert_eq!(preset.rule.needed(), 12, "{id}");
         assert!(preset.offered, "{id}");
     }
+}
+
+/// An engine of the desk with the billing preset alone on (or every preset
+/// off), the clients' files in `door`.
+fn billing_engine(dir: &Path, world: World, door: std::sync::Arc<dyn crate::clients::door::Door>, on: bool) -> Engine<'static> {
+    let mut config = crate::config::Config::default();
+    for id in crate::wiring::declare::BY_ENGINE.iter().filter(|id| !on || **id != "external-invoice-billing") {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    }
+    let mut engine = Engine::of(&config, "desk", &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+    let acts = dir.join("acts");
+    engine.acts = crate::wiring::acts::Acts::read(&acts);
+    engine.place = Place { device: "desk".into(), acts, ties: dir.join("links.toml"), topics: dir.join("topics") };
+    engine.presets_since = 0;
+    engine.scratch = dir.join("scratch");
+    engine.external = Some((dir.join("invoices"), world));
+    engine.clients = Some(door);
+    engine
+}
+
+/// Filling a client's billing details from the service is a preset of the
+/// rules (the review of 15 December 2026, S3), on by default: when an
+/// invoice arrives, the client its customer's card proves gets the
+/// service's address and identifiers where its own are empty, once; Undo
+/// empties them, and neither a change at the service nor a later pass puts
+/// them back; the preset off fills nothing; a client said "not this one" is
+/// never filled.
+#[test]
+fn the_billing_preset_fills_a_proven_client_once_and_never_over_the_person() {
+    use crate::clients::record as kept;
+    let dir = scratch("billing");
+    let invoice = invoice(&dir, "Marie Exemple");
+    let door = std::sync::Arc::new(crate::clients::door::Memory::new());
+    let client = kept::make_from_card(door.as_ref(), "card-marie", kept::Billing::default()).unwrap();
+    let reply = crate::extensions::reply::refresh_reply(
+        &serde_json::json!({ "contacts": [{ "id": "customers", "name": "Customers", "clients": true, "people": [
+            { "id": "cust-7", "name": "Marie Exemple", "addresses": [{ "lines": ["1 rue de l'Exemple"], "postcode": "75001", "city": "Paris", "country": "FR" }], "ids": [{ "kind": "siren", "value": "123456789" }] }
+        ] }] })
+        .to_string(),
+    )
+    .unwrap();
+    let person = &reply.contacts[0].people[0];
+    crate::clients::extension::keep_service(door.as_ref(), &client.id, person).unwrap();
+    let world = || World { clients: vec![Client { id: client.id.clone(), name: "Marie Exemple".into(), cards: vec!["card-marie".into()], mark: String::new() }], cards: [(invoice.customer.clone(), "card-marie".to_string())].into(), ..World::default() };
+    let items = vec![of_external(&invoice)];
+    let tr = Translator::new("en");
+    // On by default, as Sioul ships it, run by the engine.
+    let preset = crate::wiring::declare::presets().into_iter().find(|p| p.id == "external-invoice-billing").expect("declared");
+    assert!(preset.offered && preset.runs == "engine" && crate::wiring::declare::BY_ENGINE.contains(&"external-invoice-billing"));
+    // The preset off: nothing filled.
+    let mut off = Memory::load(&dir.join("memory-off.json"));
+    let _ = billing_engine(&dir, world(), door.clone(), false).on_items(&items, &[KIND].into(), &mut off, &tr);
+    assert!(kept::read(door.as_ref(), &client.id).unwrap().unwrap().billing.address.is_empty(), "off: nothing filled");
+    // On: filled once.
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let mut done = Vec::new();
+    for _ in 0..2 {
+        done.extend(billing_engine(&dir, world(), door.clone(), true).on_items(&items, &[KIND].into(), &mut memory, &tr).done);
+    }
+    let filled = kept::read(door.as_ref(), &client.id).unwrap().unwrap();
+    assert_eq!((filled.billing.address.city.as_str(), filled.billing.ids.len()), ("Paris", 1), "{:?}", filled.billing);
+    let wrote: Vec<Act> = done.iter().map(|d| d.act.clone()).filter(|a| a.act == "billing-filled" && a.wrote).collect();
+    assert_eq!(wrote.len(), 1, "once: {done:?}");
+    assert_eq!(wrote[0].result, format!("sioul:client/{}", client.id));
+    assert_eq!(wrote[0].was, "address,ids");
+    // Undo: emptied, and never filled again, neither by a change at the service nor by another pass.
+    assert!(back_billing_in(door.as_ref(), &wrote[0]).unwrap());
+    let undone = kept::read(door.as_ref(), &client.id).unwrap().unwrap();
+    assert!(undone.billing.address.is_empty() && undone.billing.ids.is_empty(), "{:?}", undone.billing);
+    let changed = Record { updated: "2026-11-21T09:00:00Z".into(), ..invoice.clone() };
+    let _ = billing_engine(&dir, world(), door.clone(), true).on_items(&[of_external(&changed)], &[KIND].into(), &mut memory, &tr);
+    assert!(kept::read(door.as_ref(), &client.id).unwrap().unwrap().billing.address.is_empty(), "never put back");
+    // Undo again: the client is no longer as the fill left it, nothing is taken.
+    assert!(!back_billing_in(door.as_ref(), &wrote[0]).unwrap());
+    // "Not this one" said of the client the card proves: never filled.
+    let other = kept::make_from_card(door.as_ref(), "card-other", kept::Billing::default()).unwrap();
+    crate::clients::extension::keep_service(door.as_ref(), &other.id, person).unwrap();
+    let mut refused = World { clients: vec![Client { id: other.id.clone(), name: "Other".into(), cards: vec!["card-other".into()], mark: String::new() }], cards: [(invoice.customer.clone(), "card-other".to_string())].into(), ..World::default() };
+    refused.refused.insert((invoice.address(), ties::client_address(&other.id)));
+    let again = Record { updated: "2026-11-22T09:00:00Z".into(), ..invoice.clone() };
+    let _ = billing_engine(&dir, refused, door.clone(), true).on_items(&[of_external(&again)], &[KIND].into(), &mut memory, &tr);
+    assert!(kept::read(door.as_ref(), &other.id).unwrap().unwrap().billing.address.is_empty(), "not this one: never filled");
+    let _ = std::fs::remove_dir_all(&dir);
 }

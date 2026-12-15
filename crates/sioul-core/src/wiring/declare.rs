@@ -150,6 +150,9 @@ pub enum Writes {
     Card,
     /// A contract you noted: made from a recurring payment, never ended nor its notice sent.
     Contract,
+    /// A client's billing details, only where empty and never filled before:
+    /// never over what you set, never what you cleared.
+    Client,
     /// A bookmark of your store: a category, a folder; never removed, never captured.
     Bookmark,
     /// A message sent, but an automatic reply (`Reply`): no rule may.
@@ -170,7 +173,7 @@ pub fn forbidden(writes: Writes) -> Option<&'static str> {
         Writes::Pay => Some("rules-refused-pays"),
         Writes::Setting => Some("rules-refused-setting"),
         Writes::Health => Some("rules-refused-health"),
-        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Bookmark => None,
+        Writes::Tie | Writes::Task | Writes::Topic | Writes::Notice | Writes::MailMark | Writes::MailFolder | Writes::Trash | Writes::Reply | Writes::Event | Writes::Movement | Writes::Paper | Writes::Supply | Writes::Call | Writes::Letter | Writes::Mode | Writes::Note | Writes::Card | Writes::Contract | Writes::Client | Writes::Bookmark => None,
     }
 }
 
@@ -1194,6 +1197,21 @@ const EXTERNAL_INVOICE: TypeDecl = TypeDecl {
             back: Some(super::external::back_tie),
             records: &["external-event"],
         },
+        // Its client's billing details filled from what the service says of its customer,
+        // where empty and never filled before (`clients::extension::fill_from_service`).
+        ActionDecl {
+            id: "fill-client-billing",
+            group: "make",
+            params: &[],
+            writes: Writes::Client,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-external-gone", "rules-refused-no-clients", "rules-refused-write"],
+            phase: 12,
+            run: Some(super::external::run_fill_billing),
+            back: Some(super::external::back_billing),
+            records: &["billing-filled"],
+        },
     ],
 };
 
@@ -2141,6 +2159,7 @@ const PRESETS: &[PresetDecl] = &[
     preset("external-invoice-client", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-client"), 12),
     preset("external-invoice-project", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-project"), 12),
     preset("external-invoice-event", "F.9", ("external-invoice", "is-updated"), ("external-invoice", "tie-to-event"), 12),
+    preset("external-invoice-billing", "F.10", ("external-invoice", "is-updated"), ("external-invoice", "fill-client-billing"), 12),
 ];
 
 /// Presets the engine could run but whose own module runs them already:
@@ -2227,6 +2246,7 @@ pub const BY_ENGINE: &[&str] = &[
     "external-invoice-client",
     "external-invoice-project",
     "external-invoice-event",
+    "external-invoice-billing",
 ];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):

@@ -11653,6 +11653,7 @@ rules-level-now = As What reaches you allows
 rules-level-quiet = Never told: kept in what this rule did
 rules-once-tie = The tie itself: the same pair on every device, made once.
 rules-refused-external-gone = This invoice is no longer kept on this device.
+rules-refused-no-clients = The clients' files are not open on this device yet.
 rules-once-topic = Your word on the message, written once; never over a word of yours.
 rules-once-paper = Each file kept once, by the rule, the message and the file's content; a file kept already gets the tie.
 rules-once-server = Marked on the server before it is done, as mail filters do.
@@ -12368,6 +12369,7 @@ rule-do-movement-plan-plain = { $same ->
 rule-do-supply-take-out = take what it used out of your supplies
 rule-do-movement-same = say it is the same as the one planned in the budget { $budget }
 rule-do-external-invoice-tie-to-client = tie it to the client its customer's card proves
+rule-do-external-invoice-fill-client-billing = fill in its client's address and identifiers from what the service says, where they are empty
 rule-do-external-invoice-tie-to-project = tie it to its client's one open project
 rule-do-external-invoice-tie-to-event = tie it to its client's appointment on the days it bills
 rule-do-movement-place = place it in the budget { $budget }
@@ -12467,6 +12469,7 @@ rule-preset-resupply-task = When a supply runs low, a task to buy more is made, 
 rule-preset-external-invoice-client = When an invoice from another service arrives or changes, it is tied to the client its customer's card proves, never by a name alone.
 rule-preset-external-invoice-project = When an invoice from another service arrives or changes, it is tied to its client's project when the client has exactly one open project.
 rule-preset-external-invoice-event = When an invoice from another service arrives or changes, it is tied to its client's appointment on the days it bills, when there is exactly one.
+rule-preset-external-invoice-billing = When an invoice from another service arrives or changes, its client's address and identifiers are filled in from what the service says, only where they are empty and were never filled in before: what you clear or change stays.
 rule-preset-repeating-task-next-turn = When a repeating task is done, it comes back at its next turn.
 rule-preset-bigger-task-closes = When the last step of a bigger task is done, the bigger task is done too.
 rule-preset-wait-over-told = When a task is done, what waits for it starts its clock, and you are told when the wait is over.
@@ -13616,6 +13619,7 @@ rules-action-movement-same = say it is the same as one planned in a budget
 rules-action-external-invoice-tie-to-client = tie it to its client, by its customer's card
 rules-action-external-invoice-tie-to-project = tie it to its client's one open project
 rules-action-external-invoice-tie-to-event = tie it to its client's appointment on its days
+rules-action-external-invoice-fill-client-billing = fill in its client's empty address and identifiers from its service
 rule-act-external-client = { $wrote ->
         [no] An invoice from another service was with its client already.
        *[yes] An invoice from another service tied to its client.
@@ -13627,6 +13631,10 @@ rule-act-external-project = { $wrote ->
 rule-act-external-event = { $wrote ->
         [no] An invoice from another service was with its appointment already.
        *[yes] An invoice from another service tied to its client's appointment.
+    }
+rule-act-billing-filled = { $wrote ->
+        [no] An invoice from another service: its client's address and identifiers had nothing left to fill in.
+       *[yes] An invoice from another service: its client's address and identifiers filled in from the service.
     }
 rules-action-movement-place = place it in a budget
 rules-action-supply-came-in = say what the task to resupply brought
