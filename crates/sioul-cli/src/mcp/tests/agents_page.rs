@@ -291,3 +291,20 @@ fn an_agent_s_new_project_takes_the_profile_s_default() {
     assert_eq!(ai_of(&id), Some(true), "open on a profile from before, as a new project in the window");
     std::fs::write(&file, kept).unwrap();
 }
+
+/// Rule 1 with the protections: a record's `fields` (step 8's shared
+/// records: a note here) follow the masks the person opened, as its text
+/// does: the IBAN of the home's note masked by default, given whole once
+/// the numbers are open.
+#[test]
+fn a_record_s_fields_follow_the_masks_the_person_opened() {
+    let body = |server: &mut Server| {
+        let note = call(server, "read_note", json!({ "note": "sioul:note/notes/letters.md" }));
+        assert_eq!(note["isError"], false, "{note}");
+        note["structuredContent"]["fields"]["body"].as_str().unwrap_or_else(|| panic!("{note}")).to_string()
+    };
+    let usual = body(&mut server());
+    assert!(usual.contains("[IBAN …0189]") && !usual.contains("3000 6000"), "{usual}");
+    let opened = body(&mut Server::new(&with("numbers-fields", &[("mcp.show_numbers", "true")]), "en"));
+    assert!(opened.contains("FR76 3000 6000 0112 3456 7890 189") && !opened.contains("[IBAN"), "{opened}");
+}

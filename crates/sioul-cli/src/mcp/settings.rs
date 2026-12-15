@@ -928,7 +928,7 @@ pub(super) fn device_record(s: &Session, id: &str, row: Option<&sioul_sync::devi
         ("reads_calls_lines", json!(row.is_some_and(|r| !r.no_lines))),
         ("dnd", dnd),
     ];
-    super::shared::record("device", serde_json::to_value(&said).unwrap_or(Value::Null), facts)
+    super::shared::record("device", serde_json::to_value(&said).unwrap_or(Value::Null), facts, super::mask::of(s))
 }
 
 /// What a device's `fields` write, each checked before anything is: in the

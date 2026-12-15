@@ -1440,7 +1440,7 @@ pub fn read_note(s: &Session, args: &Args) -> Result<Answer, String> {
     lines.extend(open.iter().map(|c| format!("○ {} (l. {})", one_line(c["text"].as_str().unwrap_or_default()), c["line"])));
     lines.extend(access::left_out(closed));
     // Its whole record (step 8 of the plan of 12 December 2026): update_note takes it back.
-    let fields = super::shared::note_record(vault, note);
+    let fields = super::shared::note_record(vault, note, mask::of(s));
     let data = json!({ "uri": note.uri(), "path": note.path, "title": note.title, "kind": note.kind, "tags": note.tags, "text": text, "related": related, "open_checkboxes": open, "kept_from_agents": closed, "fields": fields });
     Ok(Answer { text: lines.join("\n"), data })
 }
@@ -1622,15 +1622,15 @@ fn preview_title(item: &sioul_core::wiring::items::Item) -> Option<String> {
 }
 
 /// One object of a preview, as an agent may read it (`preview_title`).
-fn preview_entry(item: &sioul_core::wiring::items::Item, said: &str, act: Option<(&str, &str)>) -> Value {
+fn preview_entry(item: &sioul_core::wiring::items::Item, said: &str, act: Option<(&str, &str)>, masked: mask::Mask) -> Value {
     let mut entry = json!({ "type": item.kind });
     match preview_title(item) {
-        Some(title) => entry["title"] = json!(mask::text(&title)),
+        Some(title) => entry["title"] = json!(mask::text_as(&title, masked)),
         None if item.kind == "site" => entry["address"] = json!(item.address),
         None => entry["title"] = json!("(sender not read)"),
     }
     match act {
-        Some((line, _)) if preview_title(item).is_some() => entry["does"] = json!(mask::text(line)),
+        Some((line, _)) if preview_title(item).is_some() => entry["does"] = json!(mask::text_as(line, masked)),
         Some((_, name)) => entry["does"] = json!(name),
         None => entry["why"] = json!(said),
     }
@@ -1733,9 +1733,9 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
         let address = sioul_core::wiring::objects::base_of(&action.object);
         let Some(item) = items.iter().find(|item| item.address == address) else { continue };
         changed_addresses.insert(address.to_string());
-        changed.push(preview_entry(item, "", Some((&action.line, &action.act.act))));
+        changed.push(preview_entry(item, "", Some((&action.line, &action.act.act)), mask::of(s)));
     }
-    let left_alone: Vec<Value> = items.iter().filter(|item| !changed_addresses.contains(&item.address)).map(|item| preview_entry(item, "No action would be taken.", None)).collect();
+    let left_alone: Vec<Value> = items.iter().filter(|item| !changed_addresses.contains(&item.address)).map(|item| preview_entry(item, "No action would be taken.", None, mask::of(s))).collect();
     let changed_total = changed.len();
     let left_total = left_alone.len();
     let changed: Vec<Value> = changed.into_iter().take(50).collect();

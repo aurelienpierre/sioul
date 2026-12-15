@@ -147,13 +147,13 @@ pub const TOOLS: [Tool; 6] = [
 ];
 
 /// A bookmark's whole record (`read_bookmark`'s and `bookmarks`' `fields`, update_bookmark).
-fn bookmark_record(mark: &Bookmark) -> serde_json::Map<String, Value> {
-    super::shared::record("bookmark", serde_json::to_value(mark).unwrap_or(Value::Null), vec![("uri", json!(mark.uri()))])
+fn bookmark_record(mark: &Bookmark, masked: mask::Mask) -> serde_json::Map<String, Value> {
+    super::shared::record("bookmark", serde_json::to_value(mark).unwrap_or(Value::Null), vec![("uri", json!(mark.uri()))], masked)
 }
 
 /// A capture's whole record (`read_bookmark`'s captures' `fields`, update_capture).
-fn capture_record(record: &capture::Record) -> serde_json::Map<String, Value> {
-    super::shared::record("capture", serde_json::to_value(record).unwrap_or(Value::Null), Vec::new())
+fn capture_record(record: &capture::Record, masked: mask::Mask) -> serde_json::Map<String, Value> {
+    super::shared::record("capture", serde_json::to_value(record).unwrap_or(Value::Null), Vec::new(), masked)
 }
 
 /// A text field of a bookmark asked in `fields`.
@@ -236,7 +236,7 @@ pub fn add(s: &Session, args: &Args) -> Result<Answer, String> {
     let mark = bookmarks::add(door.as_ref(), new).map_err(|e| refusal(s, &e))?;
     let line = s.say("agent-bookmark-made", &[("title", one_line(&mask::text(&mark.title)))]);
     super::items::say_in_window(line.clone(), vec![store_change(door.as_ref(), &bookmarks::file_of(&mark.id), None)]);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo.  <{}>", mark.uri()), data: json!({ "uri": mark.uri(), "changed": true, "fields": bookmark_record(&mark) }) })
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo.  <{}>", mark.uri()), data: json!({ "uri": mark.uri(), "changed": true, "fields": bookmark_record(&mark, mask::of(s)) }) })
 }
 
 pub fn update(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -245,7 +245,7 @@ pub fn update(s: &Session, args: &Args) -> Result<Answer, String> {
     let id = bookmarks::id_of(&wanted).ok_or_else(|| s.tr.text("bookmarks-agents-not-found", None))?;
     let given = super::fields::given(args)?.ok_or_else(|| "“fields” is needed: what changes of the bookmark, as `fields` of read_bookmark gives them.".to_string())?;
     let mark = bookmarks::get(door.as_ref(), &id).map_err(|e| refusal(s, &e))?;
-    let record = bookmark_record(&mark);
+    let record = bookmark_record(&mark, mask::of(s));
     let changes = super::fields::changed("bookmark", &record, &given)?;
     if changes.is_empty() {
         return Ok(Answer { text: super::settings::told(None), data: json!({ "uri": mark.uri(), "changed": false, "fields": record }) });
@@ -256,7 +256,7 @@ pub fn update(s: &Session, args: &Args) -> Result<Answer, String> {
     let changed = bookmarks::change(door.as_ref(), &id, edit).map_err(|e| refusal(s, &e))?;
     let line = s.say("agent-bookmark-changed", &[("title", one_line(&mask::text(&changed.title)))]);
     super::items::say_in_window(line.clone(), vec![store_change(door.as_ref(), &path, before)]);
-    Ok(Answer { text: super::settings::told(Some(line)), data: json!({ "uri": changed.uri(), "changed": true, "fields": bookmark_record(&changed) }) })
+    Ok(Answer { text: super::settings::told(Some(line)), data: json!({ "uri": changed.uri(), "changed": true, "fields": bookmark_record(&changed, mask::of(s)) }) })
 }
 
 pub fn update_capture(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -270,7 +270,7 @@ pub fn update_capture(s: &Session, args: &Args) -> Result<Answer, String> {
     if !found.record.open_to_agents() {
         return Err(s.tr.text("bookmarks-agents-signed-in", None));
     }
-    let record = capture_record(&found.record);
+    let record = capture_record(&found.record, mask::of(s));
     let changes = super::fields::changed("capture", &record, &given)?;
     let keep = match changes.get("keep") {
         None => return Ok(Answer { text: super::settings::told(None), data: json!({ "uri": mark.uri(), "capture": found.record.id, "changed": false, "fields": record }) }),
@@ -282,7 +282,7 @@ pub fn update_capture(s: &Session, args: &Args) -> Result<Answer, String> {
     let (kept, written) = capture::mark_keep(door.as_ref(), &id, &found.record.id, keep).map_err(|e| refusal(s, &e))?;
     let line = s.say(if keep { "agent-capture-kept" } else { "agent-capture-let-go" }, &[("title", one_line(&mask::text(&mark.title))), ("day", kept.folder_name())]);
     super::items::say_in_window(line.clone(), vec![store_change(door.as_ref(), &written, before)]);
-    Ok(Answer { text: super::settings::told(Some(line)), data: json!({ "uri": mark.uri(), "capture": kept.id, "changed": true, "fields": capture_record(&kept) }) })
+    Ok(Answer { text: super::settings::told(Some(line)), data: json!({ "uri": mark.uri(), "capture": kept.id, "changed": true, "fields": capture_record(&kept, mask::of(s)) }) })
 }
 
 /// The store's refusal, in the person's words, with the step to take.
@@ -372,7 +372,7 @@ pub fn list(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(format!("{} · {place}{folder}{categories}{captured}  <{}>", one_line(&mask::text_as(&mark.title, mask::of(s))), mark.uri()));
         let mut row = mark_data(mark, mask::of(s));
         row["last_capture"] = last.map(|c| capture_data(&c.record)).unwrap_or(Value::Null);
-        row["fields"] = Value::Object(bookmark_record(mark));
+        row["fields"] = Value::Object(bookmark_record(mark, mask::of(s)));
         rows.push(row);
     }
     if lines.is_empty() {
@@ -501,12 +501,12 @@ fn about(s: &Session, door: &dyn Door, mark: &Bookmark, captures: &[capture::Fou
     }
     let mut data = mark_data(mark, mask::of(s));
     data["note"] = json!(mask::text_as(&mark.note, mask::of(s)));
-    data["fields"] = Value::Object(bookmark_record(mark));
+    data["fields"] = Value::Object(bookmark_record(mark, mask::of(s)));
     data["captures"] = Value::Array(
         open.iter()
             .map(|c| {
                 let mut capture = capture_data(&c.record);
-                capture["fields"] = Value::Object(capture_record(&c.record));
+                capture["fields"] = Value::Object(capture_record(&c.record, mask::of(s)));
                 capture
             })
             .collect(),

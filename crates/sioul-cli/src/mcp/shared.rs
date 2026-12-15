@@ -32,9 +32,10 @@ use std::path::{Path, PathBuf};
 /// A record as agents read it (`fields`): `value`, its struct as serde
 /// writes it, with `facts` beside; every field its table gives agents, one
 /// serde leaves out when empty given empty; internal fields and keys the
-/// table does not know taken out; masked as every answer is, so that a
-/// record given back changes nothing.
-pub(super) fn record(kind: &str, value: Value, facts: Vec<(&str, Value)>) -> Map<String, Value> {
+/// table does not know taken out; masked as every answer is (`masked`: what
+/// Settings ▸ AI agents keeps masked now, `mask::of`), so that a record
+/// given back changes nothing.
+pub(super) fn record(kind: &str, value: Value, facts: Vec<(&str, Value)>, masked: super::mask::Mask) -> Map<String, Value> {
     let mut map = match value {
         Value::Object(map) => map,
         _ => Map::new(),
@@ -49,7 +50,7 @@ pub(super) fn record(kind: &str, value: Value, facts: Vec<(&str, Value)>) -> Map
             map.insert(field.name.clone(), empty_of(&field.shape));
         }
     }
-    match super::mask::json(Value::Object(map)) {
+    match super::mask::json_as(Value::Object(map), masked) {
         Value::Object(map) => map,
         _ => Map::new(),
     }
@@ -158,12 +159,12 @@ pub const TOOLS: [Tool; 8] = [
 /// A note's whole record (`read_note`'s `fields`, update_note): the note as
 /// the index reads it, its address, and its body after its front matter,
 /// masked as any text given to agents; "" for a picture, a PDF or a sound.
-pub(super) fn note_record(vault: &Vault, note: &Note) -> Map<String, Value> {
+pub(super) fn note_record(vault: &Vault, note: &Note, masked: super::mask::Mask) -> Map<String, Value> {
     let body = match note.kind {
-        NoteKind::Text => vault.file(&note.path).and_then(|file| crate::files::read_to_string(file).ok()).map(|text| super::mask::text(notes::body_of(&text))).unwrap_or_default(),
+        NoteKind::Text => vault.file(&note.path).and_then(|file| crate::files::read_to_string(file).ok()).map(|text| super::mask::text_as(notes::body_of(&text), masked)).unwrap_or_default(),
         _ => String::new(),
     };
-    record("note", serde_json::to_value(note).unwrap_or(Value::Null), vec![("uri", json!(note.uri())), ("body", json!(body))])
+    record("note", serde_json::to_value(note).unwrap_or(Value::Null), vec![("uri", json!(note.uri())), ("body", json!(body))], masked)
 }
 
 /// A note's front matter as `fields` asks it: each key, and its values (none: the key taken out).
@@ -258,7 +259,7 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
     if !consent.allows_note(&note.path) {
         return Err(access::kept("This note"));
     }
-    let record = note_record(vault, &note);
+    let record = note_record(vault, &note, super::mask::of(s));
     let changes = super::fields::changed("note", &record, &given)?;
     if changes.is_empty() {
         return Ok(Answer { text: told(None), data: json!({ "note": note.uri(), "changed": false, "fields": record }) });
@@ -345,15 +346,15 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
         super::items::say_in_window(line.clone(), files);
     }
     let after = Loaded::read(&s.config);
-    let record = after.vault.as_ref().and_then(|v| v.note(&new_path).map(|n| Value::Object(note_record(v, n)))).unwrap_or(Value::Null);
+    let record = after.vault.as_ref().and_then(|v| v.note(&new_path).map(|n| Value::Object(note_record(v, n, super::mask::of(s))))).unwrap_or(Value::Null);
     Ok(Answer { text: told(line.clone()), data: json!({ "note": notes::uri_of(&new_path), "changed": line.is_some(), "fields": record }) })
 }
 
 // ---------------------------------------------------------------- sites
 
 /// A site's whole record (`sites`' `fields`): what the Sites page shows and sets of it.
-fn site_record(site: &sioul_core::sites::Site) -> Map<String, Value> {
-    record("site", serde_json::to_value(site).unwrap_or(Value::Null), vec![("uri", json!(links::site_uri(&site.id)))])
+fn site_record(site: &sioul_core::sites::Site, masked: super::mask::Mask) -> Map<String, Value> {
+    record("site", serde_json::to_value(site).unwrap_or(Value::Null), vec![("uri", json!(links::site_uri(&site.id)))], masked)
 }
 
 /// The person's sites an agent may see, and how many are kept: a site tied to someone of the household kept from agents is theirs.
@@ -371,7 +372,7 @@ pub fn sites(s: &Session, _args: &Args) -> Result<Answer, String> {
     for site in &open {
         let categories = if site.categories.is_empty() { String::new() } else { format!(" · {}", site.categories.join(", ")) };
         lines.push(format!("{} · {} · {} · for {}{categories}  <{}>", one_line(&site.name), sioul_core::sites::host_of(&site.url), site.kind, site.area.id(), links::site_uri(&site.id)));
-        out.push(json!({ "uri": links::site_uri(&site.id), "fields": site_record(site) }));
+        out.push(json!({ "uri": links::site_uri(&site.id), "fields": site_record(site, super::mask::of(s)) }));
     }
     if lines.is_empty() {
         lines.push("No site here yet: the person adds them in the Sites page.".to_string());
@@ -449,7 +450,7 @@ pub fn update_site(s: &Session, args: &Args) -> Result<Answer, String> {
     let Some(site) = open.iter().find(|site| site.id == id) else {
         return Err(if kept > 0 { access::kept("This site, if it is one,") } else { format!("No site “{}”: `sites` gives them, each by its address.", one_line(&id)) });
     };
-    let record = site_record(site);
+    let record = site_record(site, super::mask::of(s));
     let changes = super::fields::changed("site", &record, &given)?;
     if changes.is_empty() {
         return Ok(Answer { text: told(None), data: json!({ "site": links::site_uri(&id), "changed": false, "fields": record }) });

@@ -157,7 +157,7 @@ pub fn phone_messages(s: &Session, args: &Args) -> Result<Answer, String> {
         out.push(json!({
             "at": instant_ms(l.at), "app": app, "kind": l.kind, "from": who, "conversation": l.title, "group": l.group, "text": if l.code || l.withheld { None } else { Some(shown_text(l)) },
             "picture": l.picture, "code_came": l.code, "withheld": l.withheld, "phone": l.device,
-            "fields": phone_record(l, shown_text(l), &states),
+            "fields": phone_record(l, shown_text(l), &states, mask::of(s)),
         }));
     }
     // Their words, each on one line, inside a frame made for this answer: whatever they say, they cannot end it.
@@ -262,7 +262,7 @@ pub fn calls(s: &Session, args: &Args) -> Result<Answer, String> {
             "answered": o.answered, "seconds": o.seconds, "what": what, "kind": o.kind,
             "screened": screened.is_some(), "rang": screened.map(|h| h.rang), "row": screened.map(|h| h.who.clone()), "time": screened.map(|h| h.column.clone()), "verified": screened.map(|h| h.verified.clone()),
             "phone": o.phone,
-            "fields": call_record(o, &who, &states),
+            "fields": call_record(o, &who, &states, mask::of(s)),
         }));
     }
     if out.is_empty() {
@@ -475,7 +475,7 @@ pub fn texts(s: &Session, args: &Args) -> Result<Answer, String> {
                 .iter()
                 .map(|m| {
                     let mut message = serde_json::to_value(m).unwrap_or(Value::Null);
-                    let record = shelf.texts.iter().find(|t| text_key(t) == m.id).map(|t| Value::Object(text_record(t, &shelf, &states)));
+                    let record = shelf.texts.iter().find(|t| text_key(t) == m.id).map(|t| Value::Object(text_record(t, &shelf, &states, mask::of(s))));
                     message["fields"] = record.unwrap_or(Value::Null);
                     message
                 })
@@ -651,30 +651,30 @@ fn call_pairs(open: &[calls::Object]) -> BTreeMap<String, String> {
 /// A call's whole record, as agents read it (`calls`' `fields`, update_call):
 /// what its screening noted, its history's line over it, whom it was with,
 /// and the Porch's word on it.
-fn call_record(o: &calls::Object, with: &str, states: &notices::States) -> Map<String, Value> {
+fn call_record(o: &calls::Object, with: &str, states: &notices::States, masked: mask::Mask) -> Map<String, Value> {
     let mut value = serde_json::to_value(o.screened.clone().unwrap_or_default()).unwrap_or(Value::Null);
     if let (Value::Object(record), Ok(Value::Object(object))) = (&mut value, serde_json::to_value(o)) {
         record.extend(object);
     }
     let said = call_notices(o).iter().map(|(notice, _)| states.of(notice, notices::State::default())).filter(|state| state.mark.settled()).max_by_key(|state| state.at);
     let mark = said.map_or(Mark::New, |state| state.mark);
-    super::shared::record("call", value, vec![("screened", json!(o.screened.is_some())), ("with", json!(with)), ("mark", json!(mark.as_str()))])
+    super::shared::record("call", value, vec![("screened", json!(o.screened.is_some())), ("with", json!(with)), ("mark", json!(mark.as_str()))], masked)
 }
 
 /// A phone's message's whole record (`phone_messages`' `fields`,
 /// update_phone_message): what the phone heard, its words as `text`
 /// gives them (masked; none for a code or an app that sends who and when
 /// only), and the Porch's word on it.
-fn phone_record(l: &phonemsgs::Line, text: String, states: &notices::States) -> Map<String, Value> {
+fn phone_record(l: &phonemsgs::Line, text: String, states: &notices::States, masked: mask::Mask) -> Map<String, Value> {
     let shown = phonemsgs::Line { text, ..l.clone() };
     let mark = states.of(&notices::phone_id(&l.device, &l.id), notices::State::default()).mark;
-    super::shared::record("phone-message", serde_json::to_value(&shown).unwrap_or(Value::Null), vec![("phone", json!(l.device)), ("mark", json!(mark.as_str()))])
+    super::shared::record("phone-message", serde_json::to_value(&shown).unwrap_or(Value::Null), vec![("phone", json!(l.device)), ("mark", json!(mark.as_str()))], masked)
 }
 
 /// A text's whole record (`texts`' `fields` of each message, update_text):
 /// the phone's row, its words masked, and what Sioul keeps of it: its
 /// conversation read up to it or archived, the Porch's word on it.
-fn text_record(t: &sioul_core::texts::Text, shelf: &Shelf, states: &notices::States) -> Map<String, Value> {
+fn text_record(t: &sioul_core::texts::Text, shelf: &Shelf, states: &notices::States, masked: mask::Mask) -> Map<String, Value> {
     use sioul_core::texts;
     let conversation = texts::conversation_id(&t.with);
     let read = t.direction != "in" || shelf.marks.read.get(&conversation).is_some_and(|upto| t.at <= *upto);
@@ -690,13 +690,13 @@ fn text_record(t: &sioul_core::texts::Text, shelf: &Shelf, states: &notices::Sta
         ("archived", json!(archived)),
         ("mark", json!(mark.as_str())),
     ];
-    super::shared::record("text", serde_json::to_value(t).unwrap_or(Value::Null), facts)
+    super::shared::record("text", serde_json::to_value(t).unwrap_or(Value::Null), facts, masked)
 }
 
 /// A draft's whole record (`texts`' `drafts`, update_text_draft), its words masked as any text.
 fn draft_record(s: &Session, d: &sioul_core::textdraft::TextDraft) -> Map<String, Value> {
     let shown = sioul_core::textdraft::TextDraft { body: super::items::masked_notes(s, &d.body), ..d.clone() };
-    super::shared::record("text-draft", serde_json::to_value(&shown).unwrap_or(Value::Null), Vec::new())
+    super::shared::record("text-draft", serde_json::to_value(&shown).unwrap_or(Value::Null), Vec::new(), mask::of(s))
 }
 
 /// Why a draft cannot be written, as `texts::refusal` says it, in a sentence.
@@ -730,7 +730,7 @@ pub fn update_text(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(if shelf.kept > 0 { access::kept("This text, if it is one,") } else { format!("No text at “{}”: `texts` gives each text's address, in the `fields` of each message of a conversation.", one_line(&wanted)) });
     };
     let states = words_said(&BTreeMap::new(), &BTreeMap::new());
-    let record = text_record(text, &shelf, &states);
+    let record = text_record(text, &shelf, &states, mask::of(s));
     let changes = super::fields::changed("text", &record, &given)?;
     // Each value read before anything is written.
     let read = match changes.get("read") {
@@ -773,7 +773,7 @@ pub fn update_text(s: &Session, args: &Args) -> Result<Answer, String> {
         super::items::say_in_window(line.clone(), files);
     }
     let after = Shelf::read(s, &seal);
-    let record = after.texts.iter().find(|t| after.address(t) == wanted).map(|t| Value::Object(text_record(t, &after, &words_said(&BTreeMap::new(), &BTreeMap::new())))).unwrap_or(Value::Null);
+    let record = after.texts.iter().find(|t| after.address(t) == wanted).map(|t| Value::Object(text_record(t, &after, &words_said(&BTreeMap::new(), &BTreeMap::new()), mask::of(s)))).unwrap_or(Value::Null);
     Ok(Answer { text: said(line.clone()), data: json!({ "text": wanted, "changed": line.is_some(), "fields": record }) })
 }
 
@@ -838,7 +838,7 @@ pub fn update_call(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     let states = words_said(&call_pairs(&shelf.open), &BTreeMap::new());
     let who = call_with(s, &shelf.loaded, o);
-    let record = call_record(o, &who, &states);
+    let record = call_record(o, &who, &states, mask::of(s));
     let changes = super::fields::changed("call", &record, &given)?;
     let Some(value) = changes.get("mark") else {
         return Ok(Answer { text: said(None), data: json!({ "call": wanted, "changed": false, "fields": record }) });
@@ -853,7 +853,7 @@ pub fn update_call(s: &Session, args: &Args) -> Result<Answer, String> {
         super::items::say_in_window(line.clone(), files);
     }
     let after = CallShelf::read(s, i64::MIN);
-    let record = after.open.iter().find(|o| o.address == wanted).map(|o| Value::Object(call_record(o, &who, &words_said(&call_pairs(&after.open), &BTreeMap::new())))).unwrap_or(Value::Null);
+    let record = after.open.iter().find(|o| o.address == wanted).map(|o| Value::Object(call_record(o, &who, &words_said(&call_pairs(&after.open), &BTreeMap::new()), mask::of(s)))).unwrap_or(Value::Null);
     Ok(Answer { text: said(line.clone()), data: json!({ "call": wanted, "changed": line.is_some(), "fields": record }) })
 }
 
@@ -867,7 +867,7 @@ pub fn update_phone_message(s: &Session, args: &Args) -> Result<Answer, String> 
     let looked = sioul_core::words::Words::of(&s.config);
     let pairs: BTreeMap<String, String> = shelf.open.iter().map(|l| (l.id.clone(), notices::phone_id(&l.device, &l.id))).collect();
     let states = words_said(&BTreeMap::new(), &pairs);
-    let record = phone_record(l, message_words(&looked, l, mask::of(s)), &states);
+    let record = phone_record(l, message_words(&looked, l, mask::of(s)), &states, mask::of(s));
     let changes = super::fields::changed("phone-message", &record, &given)?;
     let Some(value) = changes.get("mark") else {
         return Ok(Answer { text: said(None), data: json!({ "message": wanted, "changed": false, "fields": record }) });
@@ -879,6 +879,6 @@ pub fn update_phone_message(s: &Session, args: &Args) -> Result<Answer, String> 
     if let Some(line) = &line {
         super::items::say_in_window(line.clone(), files);
     }
-    let record = phone_record(l, message_words(&looked, l, mask::of(s)), &words_said(&BTreeMap::new(), &pairs));
+    let record = phone_record(l, message_words(&looked, l, mask::of(s)), &words_said(&BTreeMap::new(), &pairs), mask::of(s));
     Ok(Answer { text: said(line.clone()), data: json!({ "message": wanted, "changed": line.is_some(), "fields": record }) })
 }
