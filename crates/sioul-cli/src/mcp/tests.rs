@@ -6526,8 +6526,8 @@ fn a_task_is_assigned_and_its_tags_change_through_mcp() {
 }
 
 /// Regression (14 December 2026): a task assigned to others alone was
-/// planned into the person's day. Through MCP: `list` lists it, marked
-/// `for_others` and said so on its line; the plan `now` and `today` read
+/// planned into the person's day. Through MCP: `list` lists it when asked for
+/// anyone (`assigned`), marked `for_others` and said so on its line; the plan `now` and `today` read
 /// never takes it; a task naming the person (an account's address) beside
 /// someone else stays theirs, in the plan.
 #[test]
@@ -6540,7 +6540,10 @@ fn a_task_assigned_to_others_alone_is_listed_never_planned_through_mcp() {
     assert!(theirs["isError"] == false && shared["isError"] == false, "{theirs} {shared}");
     let uid = |added: &Value| added["structuredContent"]["uid"].as_str().unwrap().to_string();
     let (theirs, shared) = (uid(&theirs), uid(&shared));
-    let listed = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    // The person's own by default (15 December 2026): theirs only when asked for anyone.
+    let own = call(&mut server, "list_tasks", json!({ "query": "winter" }));
+    assert!(!own["structuredContent"].to_string().contains(theirs.as_str()) && own["structuredContent"].to_string().contains(shared.as_str()), "{own}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "winter", "assigned": "anyone" }));
     let row = |uid: &str| listed["structuredContent"]["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap()).find(|r| r["uid"] == uid).cloned().unwrap_or_else(|| panic!("{uid} not listed: {listed}"));
     assert_eq!((row(&theirs)["for_others"].clone(), row(&shared)["for_others"].clone()), (json!(true), json!(false)));
     assert_eq!(text(&listed).matches("Assigned to others alone: not in the person's plan").count(), 1, "{}", text(&listed));
