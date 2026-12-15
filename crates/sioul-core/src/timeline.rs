@@ -582,7 +582,7 @@ fn step_can(task: Option<&crate::tasks::Task>) -> Can {
     Can { edit: Form::Task, drag: if read_only { Move::None } else { Move::Pin }, ends: false, delete: false, tick: !read_only, why: String::new(), tells: false }
 }
 
-/// Whether an item is a task's (her word of 15 December 2026: What comes is
+/// Whether an item is a task's (the person's word of 15 December 2026: What comes is
 /// meant for events, never tasks, whoever they are assigned to): a step the
 /// plan lays, a task's time block, a task done, a task's date asked. What
 /// comes and the Month leave them out; the Day and the Week draw them, and a
@@ -1683,7 +1683,7 @@ mod tests {
         }
     }
 
-    /// What comes and the Month are for events (her word of 15 December 2026):
+    /// What comes and the Month are for events (the person's word of 15 December 2026):
     /// a task's date asked (an own task's, one assigned to others alone), its
     /// time block, a step and a task done are a task's; an event, a meal, a
     /// letter's date and a contract's notice are not.
