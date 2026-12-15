@@ -388,7 +388,12 @@ fn every_field_of_a_bookmark_and_a_capture_is_read_and_written_through_mcp() {
     drop(served);
 
     // Each change said, put back as the window's Undo does it, through the store's door, the newest first.
-    let journal = std::fs::read_to_string(root.join("state/sioul/mcp/said.jsonl")).unwrap();
+    // The journal of what agents changed is a file of the profile: in a sealed home it lives in the store,
+    // never in clear on the disk (`agentwrites::note` writes through `files`), so it is read there.
+    assert!(!root.join("state/sioul/mcp/said.jsonl").exists(), "the journal is never in clear beside the store");
+    let opened = Store::open(&profile(&root), &RootKey::test(), Options::default()).unwrap();
+    let journal = opened.read_text(&sioul_core::sealed::LogicalPath::new("state/mcp/said.jsonl").unwrap()).unwrap().map(|(text, _)| text).expect("the journal, in the store");
+    drop(opened);
     let said: Vec<sioul_core::agentwrites::Said> = journal.lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
     assert_eq!(said.len(), 3, "{journal}");
     assert!(said.iter().all(|s| s.files.iter().all(|f| bookmarks::store_path(&f.path).is_some())), "named in the store: {journal}");
