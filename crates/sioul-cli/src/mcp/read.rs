@@ -886,7 +886,12 @@ pub fn list_tasks(s: &Session, args: &Args) -> Result<Answer, String> {
 fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     let cx = desk.context(s);
     let mut view = taskview::now(&cx, desk.today.weather, &desk.today.aside);
-    let mut lines: Vec<String> = [&view.weather_note, &view.office_note, &view.tied_note].into_iter().filter(|n| !n.is_empty()).cloned().collect();
+    // What cannot wait today (docs/tasks.md, "Not negotiable"): said only when one such task is open to
+    // agents, so that a task kept from them is not told by its hour.
+    if !cx.plan.firm.iter().any(|(uid, firm)| firm.date == cx.today && desk.allows(uid)) {
+        view.firm_note.clear();
+    }
+    let mut lines: Vec<String> = [&view.weather_note, &view.firm_note, &view.office_note, &view.tied_note].into_iter().filter(|n| !n.is_empty()).cloned().collect();
     // A step kept from agents: said so, nothing of it given, nor why it comes now.
     let kept_now = view.now.as_ref().is_some_and(|card| !desk.allows(&card.uid));
     // Every other card the person keeps from agents, the next one's too: left

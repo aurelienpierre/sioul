@@ -1206,6 +1206,33 @@ Panel {
                 font.pixelSize: 12
                 color: panel.theme.muted
             }
+            // Not negotiable (« Non négociable », docs/tasks.md): kept, with its steps in their
+            // order, on its date asked and before its hour, whatever the day holds. A list that
+            // keeps no such mark (Google Tasks) greys it, as its other fields.
+            Switch {
+                id: firmSwitch
+
+                objectName: "taskNonNegotiable"
+                visible: busySwitch.visible
+                enabled: panel.canEdit && panel.keeps("non_negotiable")
+                opacity: panel.keeps("non_negotiable") ? 1 : 0.45
+                text: panel.sioul.text("task-non-negotiable")
+                checked: panel.detail !== null && panel.detail.edit.non_negotiable === true
+                onToggled: {
+                    panel.change("non_negotiable", firmSwitch.checked)
+                    firmSwitch.checked = Qt.binding(() => panel.detail !== null && panel.detail.edit.non_negotiable === true)
+                }
+            }
+            // What it holds, or what it needs to hold: a date asked.
+            Label {
+                objectName: "taskNonNegotiableHelp"
+                visible: firmSwitch.visible
+                Layout.fillWidth: true
+                text: panel.sioul.text(firmSwitch.checked && panel.detail !== null && !panel.detail.edit.due ? "task-non-negotiable-no-date" : "task-non-negotiable-help")
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: panel.theme.muted
+            }
             Button {
                 visible: panel.card !== null && (panel.card.status === "completed" || panel.card.status === "cancelled")
                 flat: true

@@ -703,6 +703,17 @@ Item {
                                     wrapMode: Text.Wrap
                                     color: page.theme.muted
                                 }
+                                // What cannot wait today comes first (docs/tasks.md, "Not negotiable"), and,
+                                // when it took room, that the plan moved other steps: said once, calmly.
+                                Label {
+                                    objectName: "tasksFirmNote"
+                                    visible: page.shown !== null && !!page.shown.now.firm_note
+                                    Layout.fillWidth: true
+                                    text: page.shown && page.shown.now.firm_note ? page.shown.now.firm_note : ""
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: page.theme.muted
+                                }
                                 // The next date asked within a week: the time it needs, the room there is; not in free time.
                                 Label {
                                     visible: page.shown !== null && page.shown.budget !== "" && page.window.moment.reason !== "free-time"

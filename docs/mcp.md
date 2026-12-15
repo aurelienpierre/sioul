@@ -76,6 +76,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `kind` | read and written | One of the person's kinds. |
 | `office_hours` | read and written | |
 | `office_times` | read and written | |
+| `non_negotiable` | read and written | Kept, with its steps in their order, on its date asked and before its hour, whatever the day holds (tasks.md, "Not negotiable"). |
 | `area` | read and written | |
 | `billable` | read and written | null: as its project says. |
 | `busy` | read and written | |

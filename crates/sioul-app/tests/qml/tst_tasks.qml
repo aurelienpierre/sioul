@@ -205,6 +205,28 @@ Item {
             shell.moment = was
         }
 
+        // Not negotiable (docs/tasks.md): Now says once, under the day's weather, that what cannot
+        // wait comes first, and that the plan moved other steps to make room; nothing said, no line.
+        function test_now_says_what_cannot_wait() {
+            const was = shell.moment
+            shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            // Now's pane is made once out of rest.
+            tryVerify(() => all(page, i => i.objectName === "tasksFirmNote").length === 1, 2000, "Now's pane made")
+            const note = all(page, i => i.objectName === "tasksFirmNote")[0]
+            verify(!note.visible, "no line while nothing is held today")
+            const said = "Before 08:10, what cannot wait comes first. To make room, the plan moved some of today's other steps to later days."
+            const shown = JSON.parse(mock.tasks)
+            shown.now = Object.assign({}, shown.now, { firm_note: said })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => note.visible, 2000, "said on Now")
+            compare(note.text, said)
+            page.tasksText = mock.tasks
+            tryVerify(() => !note.visible, 2000, "gone with it")
+            shell.moment = was
+        }
+
         function test_the_cover_lies_on_now_alone() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

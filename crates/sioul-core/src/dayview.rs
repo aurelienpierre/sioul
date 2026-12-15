@@ -474,6 +474,75 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
         laid.insert(step.task.uid.as_str(), to);
     }
+    // Not negotiable (`Plan::firm`, docs/tasks.md): each queue of that day laid before its edge,
+    // its steps in the plan's order, back to back, the last ending at its hour (for a preparation,
+    // when leaving begins), in any free time of the day, its hours or not, as an appointment's run
+    // is; crossing something kept, or reaching before now, one after the other in the first free
+    // time from now on (a day alone: from its first hour). Never left out, never cut.
+    let mut others = others;
+    // Each queue by its edge (a day alone last), with the span kept for the appointment it prepares.
+    let mut queues: BTreeMap<(bool, i64), (Vec<usize>, Option<(i64, i64)>)> = BTreeMap::new();
+    for (k, step) in others.iter().enumerate() {
+        let Some(firm) = plan.firm.get(&step.task.uid).filter(|f| f.date == date) else { continue };
+        // Up its chain: the appointment of that day it prepares (its queue ends when leaving
+        // begins), and its hour, the nearest date asked, as this day's clock reads it.
+        let (mut holder, mut prepared, mut hour): (Option<&Task>, Option<&Occurrence>, Option<Option<i64>>) = (Some(step.task), None, None);
+        // A step of itself further up (a loop the plan drops): as far as 32 tasks up.
+        let mut up = 32;
+        while let Some(t) = holder.filter(|_| up > 0) {
+            up -= 1;
+            if hour.is_none() && t.due_date().is_some() {
+                hour = Some(t.due_at(&zone));
+            }
+            if prepared.is_none()
+                && let Some(uid) = crate::pairs::appointment_of(t)
+            {
+                prepared = timed.iter().find(|e| e.uid == uid && (t.occurrence.is_empty() || t.occurrence == e.rid)).copied();
+            }
+            holder = t.parent().and_then(|p| tasks.iter().find(|x| x.uid == p));
+        }
+        let (edge, own) = match prepared {
+            Some(event) => (Some(event.start - i64::from(event.margins.before) * 60), crate::plan::event_spans(std::slice::from_ref(event), settings.pause).first().copied()),
+            None => (firm.at.and(hour.flatten()), None),
+        };
+        queues.entry((edge.is_none(), edge.unwrap_or(0))).or_insert((Vec::new(), own)).0.push(k);
+    }
+    let mut held: Vec<usize> = Vec::new();
+    for (&(alone, at), (members, own)) in &queues {
+        let edge = (!alone).then_some(at);
+        let lengths: Vec<i64> = members.iter().map(|&k| i64::from(others[k].minutes) * 60).collect();
+        // Clear of everything kept but the appointment's own span (as its run is, below).
+        let mut kept = busy.clone();
+        if let Some(i) = own.and_then(|own| kept.iter().position(|span| *span == own)) {
+            kept.remove(i);
+        }
+        let from = if alone { start_at.max(opening) } else { start_at };
+        let places = queue_places(&lengths, edge, from, &kept, &busy, day_end);
+        for (&k, &(a, b)) in members.iter().zip(&places) {
+            lay(&mut view, &others[k], a, b, 0, false);
+            laid.insert(others[k].task.uid.as_str(), b);
+            if others[k].level == crate::demands::Level::Heavy {
+                heavy_laid.push((a, b));
+            }
+        }
+        busy.extend(places.iter().copied());
+        if let Some(&(_, end)) = places.last() {
+            busy.push((end, end + pause));
+            // The day's costliest block among them: time for you right after it, as after any step.
+            if gain_on
+                && members.iter().any(|&k| after_step == Some(others[k].task.uid.as_str()))
+                && let Some((from, to)) = first_gap(&anywhere(&busy), end + pause, GAIN_LEAST * 60, gain_length).filter(|gap| gap.0 < end + 2 * 3600)
+            {
+                gains.push((from, to, "gain:after"));
+                busy.push((from, to + pause));
+            }
+        }
+        held.extend(members.iter().copied());
+    }
+    held.sort_unstable_by(|a, b| b.cmp(a));
+    for k in held {
+        others.remove(k);
+    }
     // The day's appointment's run (composed tasks' part F, §7.4; the unified
     // agenda's part 4): the open steps of what prepares an appointment of that
     // day, among those the plan gives it, laid back to back, each at its own
@@ -483,7 +552,6 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // `Task::after`) are laid forward from its end, its coming back included,
     // the same way. A run that would cross something kept, or reach before
     // now, is laid as any step is.
-    let mut others = others;
     for event in &timed {
         if event.start >= next_midnight {
             continue;
@@ -705,6 +773,37 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         view.blocks.push(Block { start: from, end: to, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
     }
     finished(view, opening, closing, midnight, day_end, is_today.then_some(stamp), &zone)
+}
+
+/// Where a queue that is not negotiable goes (`lay_on`): its steps (`lengths`, in seconds), in
+/// their order, back to back, the last ending at `edge` when that span is clear of `kept` and
+/// starts at `from` or later; else one after the other, each in the first free time from `from`
+/// on outside `busy`, its hours or not; with no free time left in the day that holds one, right
+/// after the one before. Never left out.
+fn queue_places(lengths: &[i64], edge: Option<i64>, from: i64, kept: &[(i64, i64)], busy: &[(i64, i64)], day_end: i64) -> Vec<(i64, i64)> {
+    if let Some(edge) = edge {
+        let start = edge - lengths.iter().sum::<i64>();
+        if start >= from && kept.iter().all(|&(a, b)| b <= start || a >= edge) {
+            let mut at = start;
+            return lengths
+                .iter()
+                .map(|&length| {
+                    at += length;
+                    (at - length, at)
+                })
+                .collect();
+        }
+    }
+    let free: Vec<(i64, i64)> = crate::plan::less(&[(from, day_end.max(from), Area::ALL)], busy).into_iter().map(|(a, b, _)| (a, b)).collect();
+    let mut at = from;
+    lengths
+        .iter()
+        .map(|&length| {
+            let start = free.iter().map(|&(a, b)| (a.max(at), b)).find(|&(a, b)| b - a >= length).map_or(at, |(a, _)| a);
+            at = start + length;
+            (start, at)
+        })
+        .collect()
 }
 
 /// A day laid, finished: its blocks in order, side by side where two are at
@@ -1528,5 +1627,80 @@ mod tests {
         }
         assert!(wednesday_bank, "Wednesday's block of a task pinned on Monday too shows there");
     }
-}
 
+    /// Not negotiable (docs/tasks.md, "Not negotiable"): "Before leaving, 8:10"
+    /// and its three steps, laid back to back in their sequence, the last ending
+    /// at 8:10, before the day's hours (9:00) and ahead of a day fuller than its
+    /// room; a call across that run: one after the other from now, still in
+    /// order and before 8:10, never left out. A queue that prepares an
+    /// appointment ends when leaving begins.
+    #[test]
+    fn a_queue_that_is_not_negotiable_is_laid_before_its_hour() {
+        let now = at("2026-10-05T06:30");
+        let hours = [window("monday", "09:00", "17:00", "work")];
+        let t = |text: &str| at(text).timestamp().as_second();
+        let block = |view: &DayView, uid: &str| view.blocks.iter().find(|b| b.kind == "task" && b.key == uid).map(|b| (b.start, b.end));
+        let step = |uid: &str, of: &str, place: i64, minutes: u32| Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0 }], sort_order: Some(place), ..task(uid, minutes, "") };
+        let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0, "") };
+        let full = (0..10).map(|k| task(&format!("work {k}"), 60, ""));
+        let tasks: Vec<Task> = [leave, step("dress", "leave", 1, 20), step("bags", "leave", 2, 15), step("windows", "leave", 3, 15)].into_iter().chain(full).collect();
+        let view = laid_out(&now, &hours, &[], &tasks);
+        let expected = [(t("2026-10-05T07:20"), t("2026-10-05T07:40")), (t("2026-10-05T07:40"), t("2026-10-05T07:55")), (t("2026-10-05T07:55"), t("2026-10-05T08:10"))];
+        assert_eq!(["dress", "bags", "windows"].map(|u| block(&view, u)), expected.map(Some), "{:?}", laid(&view));
+        // A call across the run (7:30–7:45): one after the other from now, in order, before 8:10.
+        let call = Occurrence { summary: "Call".into(), start: t("2026-10-05T07:30"), end: t("2026-10-05T07:45"), key: "call".into(), uid: "call".into(), ..Occurrence::default() };
+        let view = laid_out(&now, &hours, std::slice::from_ref(&call), &tasks);
+        let places = ["dress", "bags", "windows"].map(|u| block(&view, u).expect("never left out"));
+        assert!(places.windows(2).all(|p| p[0].1 <= p[1].0), "in order: {places:?}");
+        assert!(places.iter().all(|&(from, to)| from >= t("2026-10-05T06:30") && to <= t("2026-10-05T08:10") && (to <= call.start || from >= call.end)), "{:?}", laid(&view));
+        // Preparing an appointment at 10:00, leaving 30 minutes before: the queue ends at 9:30.
+        let mut doctor = Occurrence { key: "doc.ics".into(), uid: "doc".into(), summary: "Doctor".into(), start: t("2026-10-05T10:00"), end: t("2026-10-05T10:30"), ..Occurrence::default() };
+        doctor.margins = crate::demands::Margins { before: 30, after: 0 };
+        let mut prep = Task { due: "2026-10-05T10:00".into(), non_negotiable: true, ..task("prep", 0, "") };
+        prep.links = vec![crate::tasks::Link { uri: "sioul:event/doc".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }];
+        let tasks = vec![prep, step("papers", "prep", 1, 20), step("card", "prep", 2, 15)];
+        let view = laid_out(&now, &hours, std::slice::from_ref(&doctor), &tasks);
+        assert_eq!(["papers", "card"].map(|u| block(&view, u)), [Some((t("2026-10-05T08:55"), t("2026-10-05T09:15"))), Some((t("2026-10-05T09:15"), t("2026-10-05T09:30")))], "{:?}", laid(&view));
+    }
+
+    /// A queue that is not negotiable holding the day's costliest step: the slot
+    /// of time for you comes right after it, its pause between, as after any step.
+    #[test]
+    fn time_for_you_follows_a_heavy_queue_that_cannot_wait() {
+        let now = at("2026-10-05T06:30");
+        let hours = vec![window("monday", "09:00", "13:00", "work")];
+        let mut settings = Settings::of_hours(&hours, TaskAreas::usual()).with_events(&now, &[]);
+        settings.capacity.gain_slot = 30;
+        let leave = Task { due: "2026-10-05T08:10".into(), non_negotiable: true, ..task("leave", 0, "") };
+        let heavy = Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0 }], sort_order: Some(1), ..rated("bags", 40, 8, 2) };
+        let tasks = vec![leave, heavy, rated("light", 20, 1, 1)];
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let view = day(&now, &[], &made, &tasks, &settings);
+        let t = |text: &str| at(text).timestamp().as_second();
+        let bags = view.blocks.iter().find(|b| b.kind == "task" && b.key == "bags").map(|b| (b.start, b.end));
+        assert_eq!(bags, Some((t("2026-10-05T07:30"), t("2026-10-05T08:10"))), "{:?}", laid(&view));
+        let after = view.blocks.iter().find(|b| b.kind == "gain" && b.key == "gain:after").map(|b| (b.start, b.end));
+        assert_eq!(after, Some((t("2026-10-05T08:15"), t("2026-10-05T08:45"))), "{:?}", laid(&view));
+    }
+
+    /// The places of a queue: back to back before its edge when clear; else one
+    /// after the other in the first free time; with none left, right after the
+    /// one before, never dropped.
+    #[test]
+    fn a_queue_s_places() {
+        let minutes = |m: i64| m * 60;
+        let lengths = [minutes(20), minutes(15)];
+        assert_eq!(queue_places(&lengths, Some(minutes(100)), 0, &[], &[], minutes(1440)), vec![(minutes(65), minutes(85)), (minutes(85), minutes(100))]);
+        // Something kept across the run: from `from` on, around it.
+        let kept = [(minutes(70), minutes(80))];
+        assert_eq!(queue_places(&lengths, Some(minutes(100)), minutes(10), &kept, &kept, minutes(1440)), vec![(minutes(10), minutes(30)), (minutes(30), minutes(45))]);
+        // Before `from` (now): from now on.
+        assert_eq!(queue_places(&lengths, Some(minutes(30)), minutes(25), &[], &[], minutes(1440)), vec![(minutes(25), minutes(45)), (minutes(45), minutes(60))]);
+        // A day alone: from `from`, in the first free time that holds each.
+        let busy = [(minutes(0), minutes(60)), (minutes(70), minutes(90))];
+        assert_eq!(queue_places(&lengths, None, 0, &busy, &busy, minutes(1440)), vec![(minutes(90), minutes(110)), (minutes(110), minutes(125))]);
+        // No free time left that holds one: right after the one before.
+        let full = [(minutes(0), minutes(1440))];
+        assert_eq!(queue_places(&lengths, None, minutes(600), &full, &full, minutes(1440)), vec![(minutes(600), minutes(620)), (minutes(620), minutes(635))]);
+    }
+}
