@@ -10,7 +10,7 @@
 //! end and its interval by `tasks::replace_lines`, a wait with a delay by
 //! `tasks::set_gap`, as the window writes them), each act is the window's: `tasks::set_status` for
 //! done, started, given up and reopened (the timer kept and ended by
-//! `timelog`, time noted by `timelog::record_in`), today's « Not today » by
+//! `timelog::start_in` and `stop_in`, as the window's Start and Stop; time noted by `timelog::record_in`), today's « Not today » by
 //! `Today` (its file loaded and saved, a new day starting clean). After each
 //! act, what the person would see is made as the window makes it:
 //! `plan::plan`, `taskview::now`, the projects' `projectview::standing`,
@@ -120,8 +120,9 @@ struct Life<'s> {
     zone: TimeZone,
     /// Each task's file, by its name in the scenario.
     texts: BTreeMap<String, String>,
-    /// The time noted (`timelog`), and today's choices (`Today`).
+    /// The time noted (`timelog`), the line left at a pause (`stopped`), and today's choices (`Today`).
     time: PathBuf,
+    stopped: PathBuf,
     today: PathBuf,
     /// The files and today's choices before the last act, for undo.
     before: Option<(BTreeMap<String, String>, Option<String>)>,
@@ -150,7 +151,7 @@ fn try_play(s: &Scenario, folder: &Path) -> Result<Option<String>, String> {
     sioul_core::zone::forget();
     let _ = std::fs::remove_dir_all(folder);
     std::fs::create_dir_all(folder.join("time")).map_err(|e| e.to_string())?;
-    let mut life = Life { s, zone: zone.clone(), texts: BTreeMap::new(), time: folder.join("time"), today: folder.join("today.toml"), before: None };
+    let mut life = Life { s, zone: zone.clone(), texts: BTreeMap::new(), time: folder.join("time"), stopped: folder.join("stopped.toml"), today: folder.join("today.toml"), before: None };
     let start = s.start.to_zoned(zone.clone()).map_err(|e| e.to_string())?;
     life.set_up(&start)?;
     let mut previous = (life.texts.clone(), start.clone());
@@ -205,22 +206,24 @@ impl Life<'_> {
         match act {
             Act::Nothing | Act::Undo => {}
             Act::Done(name) => {
-                // Its timer running: ended, the session marked done, as the focus timer's « Done ».
+                // Its timer running: stopped, the session marked done, as the focus timer's « Done » (`timelog::stop_in`).
                 if timelog::running_in(&self.time).is_some_and(|r| r.task == uid(name)) {
-                    timelog::finish_in(&self.time, stamp, true)?;
+                    timelog::stop_in(&self.time, &self.stopped, stamp, true, "")?;
                 }
                 self.status(name, Status::Completed, now)?;
             }
             Act::Started(name) => {
-                self.status(name, Status::InProcess, now)?;
+                // As the window's Start (`work.rs`): the timer first (`timelog::start_in`, a session running before
+                // ended and kept), then the task started.
                 let planned = self.s.task(name).map_or(0, |t| t.minutes);
-                timelog::keep_running_in(&self.time, Some(&timelog::Running { task: uid(name), start: stamp, planned, ..timelog::Running::default() }))?;
+                timelog::start_in(&self.time, &self.stopped, &timelog::Running { task: uid(name), start: stamp, planned, ..timelog::Running::default() }, stamp)?;
+                self.status(name, Status::InProcess, now)?;
             }
             Act::Stopped(name) => {
                 if !timelog::running_in(&self.time).is_some_and(|r| r.task == uid(name)) {
                     return Err(format!("no timer runs for “{name}”"));
                 }
-                timelog::finish_in(&self.time, stamp, false)?;
+                timelog::stop_in(&self.time, &self.stopped, stamp, false, "")?;
             }
             Act::GivenUp(name) => self.status(name, Status::Cancelled, now)?,
             Act::Reopened(name) => self.status(name, Status::NeedsAction, now)?,
