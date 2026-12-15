@@ -251,12 +251,22 @@ Button {
                                 }
                             }
                         }
+                        // Saves what shows now under a name; the sets saved come back above, one press each.
                         Button {
                             objectName: "agendasKeepSet"
                             visible: !filter.naming
                             flat: true
                             text: filter.sioul.text("agendas-set-save")
                             onClicked: filter.naming = true
+                        }
+                        // What it is for, said before it is pressed, while no set is saved yet.
+                        Label {
+                            objectName: "agendasKeepSetHint"
+                            visible: !filter.naming && (filter.shown.sets || []).length === 0
+                            Layout.fillWidth: true
+                            text: filter.sioul.text("agendas-set-hint")
+                            wrapMode: Text.Wrap
+                            color: filter.theme.muted
                         }
                         ColumnLayout {
                             visible: filter.naming
