@@ -1521,6 +1521,9 @@ SioulWindow {
         // What was typed in an invoice's editor, written before Sioul quits (the review of phase 3, F11).
         if (window.budgetsPage)
             window.budgetsPage.flushInvoices()
+        // What is being typed in the open card (a task's title, its notes, a new task's line),
+        // ordered before the writes are flushed (the review of the light cards, 7).
+        cardHost.leaveTask()
         sioul.flush()
         if (Qt.platform.os !== "android")
             Qt.quit()

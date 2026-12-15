@@ -4895,4 +4895,16 @@ mod tests {
             assert_ne!(tr().text(word, None), word, "{word} has its words");
         }
     }
+
+    /// Regression (review of the light cards, 7): closing the window or quitting flushed the
+    /// writes without asking the open card to save what was being typed (a task's title, its
+    /// notes, a new task's line). The card is left first, then the writes are flushed.
+    #[test]
+    fn quitting_asks_the_open_card_to_save_first() {
+        let main = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml").join("main.qml")).unwrap();
+        let at = main.find("onClosing: close => {").unwrap();
+        let body = &main[at..at + main[at..].find("\n    }\n").unwrap()];
+        let (leave, flush) = (body.find("cardHost.leaveTask()"), body.find("sioul.flush()"));
+        assert!(leave.is_some() && flush.is_some() && leave < flush, "{body}");
+    }
 }
