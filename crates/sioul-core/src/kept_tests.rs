@@ -630,6 +630,9 @@ fn a_restored_start_and_quiet_updates_make_nothing_again() {
     assert!(Arc::ptr_eq(&first.mail, &second.mail), "the mail shared");
     place.same(&second, "a task changed, the notes shared");
     // A copy kept before the notes were in it: read, the notes made and resolved once.
+    // Taken after the task changed: a restored copy trusts what it kept until the
+    // window's look at every stamp, which this reading does not ask.
+    let bytes = again.snapshot().unwrap();
     let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let object = value.as_object_mut().unwrap();
     object.remove("vault");
