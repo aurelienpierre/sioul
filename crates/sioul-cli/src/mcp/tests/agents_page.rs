@@ -121,6 +121,24 @@ fn each_protection_opens_what_it_keeps() {
     assert!(letter.contains("FR76 3000 6000 0112 3456 7890 189") && !letter.contains("[IBAN"), "{letter}");
 }
 
+/// The mail's doors that next-0.5.5 left for the page (`mcp::gates`, merged
+/// 15 December 2026) follow it: by default a deletion for good from the
+/// trash and an attachment that is not text stay closed, and mail is
+/// written; opened on the page, each opens; mail read only, its marks and
+/// drafts are not written.
+#[test]
+fn the_mail_s_doors_follow_the_page() {
+    use super::super::gates;
+    let _home = home_lock();
+    let session = |path: &PathBuf| crate::Session { config: sioul_core::config::Config::load(path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let usual = session(&home().config);
+    assert!(!gates::gone_for_good(&usual) && !gates::unmasked_files(&usual) && gates::writes(&usual, "mail"));
+    let codes_only = session(&with("doors-codes", &[("mcp.show_codes", "true")]));
+    assert!(!gates::unmasked_files(&codes_only), "an attachment waits while the numbers are masked");
+    let opened = session(&with("doors", &[("mcp.purge_trash", "true"), ("mcp.show_codes", "true"), ("mcp.show_numbers", "true"), ("mcp.reach.mail", "\"read\"")]));
+    assert!(gates::gone_for_good(&opened) && gates::unmasked_files(&opened) && !gates::writes(&opened, "mail"));
+}
+
 /// The handshake says the page as it is now, never fixed text: by default
 /// the masks, the texts and the calls kept, nothing deleted for good, the
 /// own health kept; opened, each said opened; a type off or read only named;
