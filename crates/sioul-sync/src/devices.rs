@@ -225,6 +225,16 @@ pub struct Entry {
     /// unknown to it passed over.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub apart: u32,
+    /// Whether its Sioul has the store of tasks in the background
+    /// (`share::BACKGROUND`, `sioul_core::background`, TODO 15p): 1 from a
+    /// build that has it (15 December 2026), 0 from an older one, which has
+    /// no such store and would keep its records unplaced at every exchange.
+    /// The store travels only once every other device that counts says 1
+    /// (`share::background_shared`), as your own time around meetings does.
+    /// An older Sioul reads the entry as before, the field unknown to it
+    /// passed over.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub background: u32,
     /// Whether its Sioul reads the others' notes sealed (`share::NOTES_SEALED`:
     /// how far each read, sealed with the records' key, `share::Seen::sealed`):
     /// 1 from a build that does (27 November 2026), 0 from an older one, which

@@ -336,7 +336,7 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         // Your own time around meetings with others, which the agenda's expander, the plan and the
         // meeting's card read; and the time spent (`timelog`), which the plan reads into each task
         // (the review of live-refresh-2, 14 December 2026: they told no view).
-        share::OWN_TIME | "data/time/" | "data/time/running.toml" => vec![Kind::Calendars],
+        share::OWN_TIME | "data/time/" | "data/time/running.toml" | share::BACKGROUND => vec![Kind::Calendars],
         "data/contacts/local/" => vec![Kind::Contacts],
         // Two cards said not to be the same person: the duplicates the contacts offer.
         share::APART => vec![Kind::Contacts],
@@ -1217,7 +1217,7 @@ mod tests {
         assert_eq!(kinds_of("data/drafts/"), [Kind::Drafts], "drafts from another device reach the mailbox");
         // Regression (the review of live-refresh-2): your own time around meetings and the time
         // spent, which the agenda and the plan read, reach them from another device.
-        for store in [sioul_sync::share::OWN_TIME, "data/time/", "data/time/running.toml"] {
+        for store in [sioul_sync::share::OWN_TIME, "data/time/", "data/time/running.toml", sioul_sync::share::BACKGROUND] {
             assert_eq!(kinds_of(store), [Kind::Calendars], "{store}");
         }
         assert_eq!(kinds_of("config/blocked-senders.txt"), [Kind::Mail], "the senders' lists: the Porch judges again");

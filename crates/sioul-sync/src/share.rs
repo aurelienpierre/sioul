@@ -383,6 +383,37 @@ fn own_time_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
     let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
     !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.own_time >= OWN_TIME_SHARED))
 }
+/// The tasks in the background (`sioul_core::background`, TODO 15p): each
+/// task's entry whole, by its UID, and each stretch whole, by its id, so that
+/// two devices merge them task by task (one put a task in the background,
+/// the other brought another back) and an entry never travels in halves (a
+/// return time without the line left).
+static BACKGROUND_RULES: Rules = Rules { keyed: &[], whole: &["task.*", "stretch.*"], local: &[], next: None };
+
+/// The store of the tasks in the background. Its file is
+/// `data/time/background.toml`, beside `running.toml`, and the folder of
+/// sessions leaves it out; its name stays out of `data/time/`, whose folder
+/// an older Sioul shares under the sessions' rules: such a Sioul knows no
+/// store of this name, so it never writes these records into that folder,
+/// divided otherwise, nor sends them back in pieces.
+pub const BACKGROUND: &str = "data/time-background.toml";
+
+/// What a device's entry says once its Sioul has the store of tasks in the background (`devices::Entry::background`).
+pub const BACKGROUND_SHARED: u32 = 1;
+
+/// Whether the tasks in the background travel: at least one other device
+/// counts (`present`), and every one of them says in its sealed entry that
+/// its Sioul has the store (`devices::Entry::background`), as your own time
+/// around meetings waits (`own_time_shared`). Until then the store is left
+/// out of the exchange, neither sent nor read: an older Sioul neither holds
+/// a record it cannot place nor counts a stretch twice (it never reads one
+/// as a session), and each device keeps its own background to itself. Once
+/// every device says so, the first exchange sends it, once.
+fn background_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
+    let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
+    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.background >= BACKGROUND_SHARED))
+}
+
 /// Sioul's own lines of meetings with others (`sioul_core::meeting_lines`:
 /// who takes a child's event, its kind, a block's task): each entry by its
 /// UID, each line by its time and its name, never a table whole. A kind set on
@@ -1362,7 +1393,10 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         file("time", OWN_TIME, d.join(sioul_core::own_time::FILE), Shape::Toml(&OWN_TIME_RULES)),
         // Sioul's own lines of meetings with others: beside it, and waiting as it does (`meeting_lines_shared`).
         file("time", MEETING_LINES, d.join(sioul_core::meeting_lines::FILE), Shape::Toml(&MEETING_LINES_RULES)),
-        folder("time", "data/time/", d.join("time"), Shape::Toml(&TIME_RULES), &["running.toml"]),
+        // The tasks in the background, beside the task in hand (`background_shared`: once every
+        // other device says it has the store). Its file is left out of the folder of sessions.
+        file("time", BACKGROUND, d.join("time").join(sioul_core::background::FILE), Shape::Toml(&BACKGROUND_RULES)),
+        folder("time", "data/time/", d.join("time"), Shape::Toml(&TIME_RULES), &["running.toml", "background.toml"]),
         // How each day went, with the plan it is the outcome of (today.toml, quiet.toml, the sessions):
         // every device that plans learns the same (docs/reviews.md).
         folder("time", "data/reviews/", d.join("reviews"), Shape::Toml(&REVIEWS_RULES), &[]),
@@ -3716,6 +3750,13 @@ struct Memory {
     /// older Sioul reads a memory with it and writes it back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     meeting_lines_open: bool,
+    /// The tasks in the background (`BACKGROUND`) travelled from here once
+    /// every device said it has the store (`background_shared`): from then on
+    /// it stays in this device's exchanges, as `own_time_open` keeps your own
+    /// time. Missing: not yet. An older Sioul reads a memory with it and
+    /// writes it back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    background_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -7009,6 +7050,10 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
     if apart && !memory.apart_open && apart_shared(sharing, &memory, now_ms) {
         memory.apart_open = true;
     }
+    let background = stores.iter().any(|s| s.name == BACKGROUND);
+    if background && !memory.background_open && background_shared(sharing, &memory, now_ms) {
+        memory.background_open = true;
+    }
     let meeting_lines = stores.iter().any(|s| s.name == MEETING_LINES);
     if meeting_lines && !memory.meeting_lines_open && meeting_lines_shared(sharing, &memory, now_ms) {
         // What opens is in its present form: an older form's file would travel as lists of a
@@ -7027,6 +7072,7 @@ pub fn exchange(sharing: &Sharing, stores: &[Store], now_ms: i64) -> Result<Outc
             || ((s.name == RULES || s.name == RULES_ACTS) && !memory.rules_open)
             || (s.name == CLIENT_FILES_STORE && (!memory.client_files_open || !client_files_here(s)))
             || (s.name == APART && !memory.apart_open)
+            || (s.name == BACKGROUND && !memory.background_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {
         gated = stores.iter().filter(|s| !left_out(s)).cloned().collect();
