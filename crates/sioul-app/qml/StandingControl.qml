@@ -23,7 +23,7 @@ Button {
     // The message's state (`view::StandingView`), null until it is read.
     property var standing: null
     readonly property string now: control.standing !== null && control.standing.now ? control.standing.now : ""
-    readonly property var states: ["legitimate", "usurped", "spam"]
+    readonly property var choices: ["legitimate", "usurped", "spam"]
 
     // A state chosen in the menu: the Reader does its act.
     signal chosen(string state)
@@ -52,7 +52,7 @@ Button {
     icon.height: 16
     icon.color: control.now === "legitimate" ? control.theme.muted : control.theme.warm
     palette.buttonText: control.now === "legitimate" ? control.theme.muted : control.theme.warm
-    text: control.wordOf(control.now)
+    text: control.theme.plain(control.wordOf(control.now))
     ToolTip.visible: control.hovered
     ToolTip.text: control.sioul.text("standing-tip")
     ToolTip.delay: 400
@@ -66,13 +66,13 @@ Button {
         objectName: "standingMenu"
 
         Repeater {
-            model: control.states
+            model: control.choices
 
             delegate: MenuItem {
                 required property string modelData
 
                 objectName: "standing:" + modelData
-                text: control.wordOf(modelData)
+                text: control.theme.plain(control.wordOf(modelData))
                 icon.name: control.iconOf(modelData)
                 checkable: true
                 checked: control.now === modelData
