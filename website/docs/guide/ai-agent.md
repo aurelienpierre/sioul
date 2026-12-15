@@ -136,7 +136,7 @@ An agent can also help you set up Sioul by reading this user guide. In the agent
 **The special permissions** are switches too, each off until you turn it on:
 - **Turn rules on**: an agent may turn on a rule when you ask, one of Sioul's own, one it wrote or one of yours, each said in the window with **Undo**. Off, it writes its rules turned off and you turn them on in the Rules page.
 - **Turn automatic replies on**: with the one above, an agent may turn on a rule that answers mail by itself, to other people.
-- **Unsubscribe from lists**: an agent may ask Sioul's window to take you off a mailing list. Sioul does not do this for agents yet; the switch is there for when it does.
+- **Unsubscribe from lists**: an agent may ask Sioul's window to take you off a mailing list, when you ask. The window does it as its own **Unsubscribe** button does, said with **Undo** for ten seconds first; a list that takes it only on its web page is said to you, never opened by the agent.
 
 **What never changes**, whatever the page says: an agent sends no mail but what you opened as a special permission, and never writes, moves nor deletes a meeting with others, since its server would tell every guest. Sioul tells each agent what the page says when it connects, never a fixed text.
 

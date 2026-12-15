@@ -367,8 +367,8 @@ msgstr "**Allumer des réponses automatiques** : avec la précédente, un agen
 
 #. item
 #: docs/guide/ai-agent.md:139
-msgid "**Unsubscribe from lists**: an agent may ask Sioul's window to take you off a mailing list. Sioul does not do this for agents yet; the switch is there for when it does."
-msgstr "**Se désabonner de listes** : un agent peut demander à la fenêtre de Sioul de vous retirer d’une liste de diffusion. Sioul ne le fait pas encore pour les agents ; l’interrupteur est là pour le jour où il le fera."
+msgid "**Unsubscribe from lists**: an agent may ask Sioul's window to take you off a mailing list, when you ask. The window does it as its own **Unsubscribe** button does, said with **Undo** for ten seconds first; a list that takes it only on its web page is said to you, never opened by the agent."
+msgstr "**Se désabonner de listes** : un agent peut demander à la fenêtre de Sioul de vous retirer d’une liste de diffusion, quand vous le demandez. La fenêtre le fait comme son propre bouton **Se désabonner**, dit avec **Annuler** pendant dix secondes d’abord ; une liste qui ne le prend que sur sa page web vous est dite, jamais ouverte par l’agent."
 
 #. paragraph
 #: docs/guide/ai-agent.md:141

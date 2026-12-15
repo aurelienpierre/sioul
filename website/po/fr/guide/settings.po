@@ -825,8 +825,8 @@ msgstr ""
 
 #. item
 #: docs/guide/settings.md:251
-msgid "**Special permissions**, each off until you turn it on: **Turn rules on** (an agent may turn a rule on when you ask), **Turn automatic replies on** (with the one before, a rule that answers mail by itself), **Unsubscribe from lists** (Sioul does not do this for agents yet)."
-msgstr "**Permissions spéciales**, chacune désactivée jusqu’à ce que vous l’activiez : **Allumer des règles** (un agent peut allumer une règle quand vous le demandez), **Allumer des réponses automatiques** (avec la précédente, une règle qui répond seule aux courriels), **Se désabonner de listes** (Sioul ne le fait pas encore pour les agents)."
+msgid "**Special permissions**, each off until you turn it on: **Turn rules on** (an agent may turn a rule on when you ask), **Turn automatic replies on** (with the one before, a rule that answers mail by itself), **Unsubscribe from lists** (the window does it as its **Unsubscribe** button does, with **Undo**)."
+msgstr "**Permissions spéciales**, chacune désactivée jusqu’à ce que vous l’activiez : **Allumer des règles** (un agent peut allumer une règle quand vous le demandez), **Allumer des réponses automatiques** (avec la précédente, une règle qui répond seule aux courriels), **Se désabonner de listes** (la fenêtre le fait comme son bouton **Se désabonner**, avec **Annuler**)."
 
 #. item
 #: docs/guide/settings.md:252

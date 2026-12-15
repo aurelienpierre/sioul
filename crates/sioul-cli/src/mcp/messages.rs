@@ -14,7 +14,7 @@
 //! own act, through its own path, said with Undo for ten seconds first;
 //! while the window is closed, at its next start. Never an unsubscribe (an
 //! agent's Spam leaves no list: unsubscribing is a special permission of the
-//! person's, `agents::Protection::Unsubscribe`, which no tool does yet); never a message
+//! person's, `agents::Protection::Unsubscribe`, asked by the tool `unsubscribe` alone); never a message
 //! gone for good while that door is closed (`gates::gone_for_good`). Only a
 //! copy kept on this computer is changed: no server is asked to find one.
 //!
