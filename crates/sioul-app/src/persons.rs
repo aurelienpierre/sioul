@@ -1216,10 +1216,20 @@ mod tests {
     struct OwnSetup {
         root: std::path::PathBuf,
         made: std::cell::RefCell<Vec<String>>,
+        // Held until the persons it made are taken out (fields drop after `drop`).
+        _turn: std::sync::MutexGuard<'static, ()>,
     }
+
+    /// The tests of the persons' store take turns: they share one store
+    /// (`Persons::default_path()`), and on Windows one of them found a name it
+    /// had just saved missing while another test changed the store (CI, 15
+    /// December 2026: "a name taken within the household"). One at a time,
+    /// each sees only its own changes.
+    static PERSONS_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     impl OwnSetup {
         fn new(name: &str) -> OwnSetup {
+            let turn = PERSONS_TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             sioul_core::config::stand_ins_only();
             let root = sioul_core::config::data_dir().join(format!("{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
@@ -1227,7 +1237,7 @@ mod tests {
             let config = root.join("config.toml");
             std::fs::write(&config, format!("case_store = {:?}\n", root.join("notes").display().to_string())).unwrap();
             crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config));
-            OwnSetup { root, made: std::cell::RefCell::new(Vec::new()) }
+            OwnSetup { root, made: std::cell::RefCell::new(Vec::new()), _turn: turn }
         }
 
         fn notes(&self) -> std::path::PathBuf {
