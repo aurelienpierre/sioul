@@ -35,7 +35,7 @@ fn renewing(now: i64, active: i64, phone: bool, accounts: &[&str]) -> Renewing {
 
 /// The phone keeps the sorting of the accounts it fetches as soon as its
 /// claim is read; the desk keeps what the phone cannot fetch. The phone's
-/// steps stop: the desk sorts once the phone's claim lapsed (an hour after
+/// steps stop: the desk sorts once the phone's claim lapsed (an hour and a half after
 /// its last renewal), not a minute before. The phone back: it sorts again
 /// at once. Its background steps turned off: the desk sorts at once.
 #[test]
@@ -59,7 +59,7 @@ fn the_phone_sorts_and_a_computer_takes_over_when_it_stops_renewing() {
         assert!(!sorts_here(&claims, "home", DESK, at + 30), "step {step}");
     }
     let last = t + 60 + 8 * 15 * 60;
-    // The phone stops (off, out of battery): its claim holds an hour after its last renewal.
+    // The phone stops (off, out of battery): its claim holds an hour and a half after its last renewal.
     let claims = renew(&dir, &KEY, DESK, &renewing(last + PHONE_ALIVE - 1, last + PHONE_ALIVE - 1, false, &["home", "work"])).unwrap();
     assert!(!sorts_here(&claims, "home", DESK, last + PHONE_ALIVE - 1), "a phone between two stretched steps is not a phone gone");
     let claims = renew(&dir, &KEY, DESK, &renewing(last + PHONE_ALIVE, last + PHONE_ALIVE, false, &["home", "work"])).unwrap();
@@ -72,7 +72,7 @@ fn the_phone_sorts_and_a_computer_takes_over_when_it_stops_renewing() {
     close(&dir, &KEY, PHONE, back + 60).unwrap();
     let claims = renew(&dir, &KEY, DESK, &renewing(back + 61, back + 61, false, &["home", "work"])).unwrap();
     assert!(sorts_here(&claims, "home", DESK, back + 61));
-    // A computer's claim lives half an hour, a phone's an hour.
+    // A computer's claim lives half an hour, a phone's an hour and a half.
     let phone = lease::claims(&dir, &KEY, PART).into_iter().find(|c| c.computer == PHONE).unwrap();
     assert!(phone.closed && phone.accounts.is_empty());
     let desk = lease::claims(&dir, &KEY, PART).into_iter().find(|c| c.computer == DESK).unwrap();
@@ -136,12 +136,13 @@ fn one_phone_keeps_it_and_among_computers_the_one_in_use() {
 }
 
 /// A claim is written only when it says something the others must hear: a
-/// phone's every twenty minutes (it lives an hour: N1 of the review, half
-/// the night's uploads), a computer's every ten; an account dropped or back
-/// at once; its marks with each write, never forcing one; nothing new,
+/// phone's every fourteen minutes, so at every step of the night (it lives
+/// an hour and a half: M2 of the second review, a stretched step and a late
+/// sync no longer outlive it), a computer's every ten; an account dropped or
+/// back at once; its marks with each write, never forcing one; nothing new,
 /// nothing written.
 #[test]
-fn a_claim_is_written_when_the_sorting_changes_and_else_every_twenty_minutes() {
+fn a_claim_is_written_when_the_sorting_changes_and_else_at_each_night_step() {
     let dir = folder("writes");
     let file = dir.join("leases").join(PART).join(format!("{PHONE}.lease"));
     let t = 1_800_000_000;
@@ -160,12 +161,12 @@ fn a_claim_is_written_when_the_sorting_changes_and_else_every_twenty_minutes() {
         }
         writes
     };
-    // Two hours of two-minute steps (a computer in use beside it): every twenty minutes, not every two.
-    assert_eq!(writes(120, 60, t, false), 6);
-    // A night of quarter-hour steps, eight hours: every other step.
-    assert_eq!(writes(STEP, 32, t + 7_200 + PHONE_RENEWED_EVERY, false), 16);
-    // A mark raised at each step: written no more often.
-    assert_eq!(writes(STEP, 32, t + 7_200 + PHONE_RENEWED_EVERY + 32 * STEP, true), 16);
+    // Two hours of two-minute steps (a code awaited): every fourteen minutes, not every two.
+    assert_eq!(writes(120, 60, t, false), 9);
+    // A night of quarter-hour steps, eight hours: at every step.
+    assert_eq!(writes(STEP, 32, t + 7_200 + PHONE_RENEWED_EVERY, false), 32);
+    // A mark raised at each two-minute step: written no more often.
+    assert_eq!(writes(120, 60, t + 7_200 + PHONE_RENEWED_EVERY + 32 * STEP, true), 9);
     assert!(lease::claims(&dir, &KEY, PART)[0].sorted.get("home").is_some(), "the marks go with the writes");
     // "work" can no longer be sorted here: written at once; back: at once.
     let at = t + 100_000;
@@ -341,15 +342,18 @@ struct Acts {
 /// of the sharing folder, a sync app carrying each one's claim `delay`
 /// minutes late. A message comes every seven minutes (UID 1, 2, …). The
 /// phone steps every quarter of an hour and fetches every `every` minutes,
-/// its claim renewed at each step (written every twenty minutes); the desk
-/// reports every five minutes. At minute 300 the phone's round is killed
-/// between its fetch and its sort; from 600 to 720 the phone is off, and
-/// comes back as a new process. Each device decides as Sioul does
+/// its claim renewed at each step (written every fourteen minutes: at each
+/// step); the desk reports every five minutes. At minute 300 the phone's
+/// round is killed between its fetch and its sort; Android stretches the
+/// step due at 450 to 481, 46 minutes after the one before (M2 of the second
+/// review); from 600 to 720 the phone is off, and comes back as a new process. Each device decides as Sioul does
 /// (`decide`), raises its mark after its sort, and says it in its claim.
 fn a_day(delay: i64, every: i64, name: &str) -> (Acts, Vec<i64>, Vec<i64>) {
     let base = folder(name);
     let t0 = 1_800_000_000;
     let (off, back, killed) = (600, 720, 300);
+    // The step Android stretched: due at 450, come at 481.
+    let (stretched, came) = (450, 481);
     let mut sides = [Side { dir: base.join("phone"), history: Vec::new(), mark: None, fetched: 0 }, Side { dir: base.join("desk"), history: Vec::new(), mark: None, fetched: 0 }];
     let ids = [PHONE, DESK];
     let names = ["phone", "desk"];
@@ -400,7 +404,7 @@ fn a_day(delay: i64, every: i64, name: &str) -> (Acts, Vec<i64>, Vec<i64>) {
             d.sorts
         };
         // The phone's step: every fifteen minutes while it runs; its round at its rhythm.
-        if phone_runs && m % 15 == 0 {
+        if phone_runs && ((m % 15 == 0 && m != stretched) || m == came) {
             let round = m - phone_mailed >= every || m == back;
             if round {
                 phone_mailed = m;
@@ -442,22 +446,25 @@ fn a_day(delay: i64, every: i64, name: &str) -> (Acts, Vec<i64>, Vec<i64>) {
     (acts, both, gaps)
 }
 
-/// A day of a phone and a desk, sync apps 1, 10 and 25 minutes late, the
-/// phone fetching every quarter of an hour by day and every hour at night,
-/// a round killed between its fetch and its sort, the phone off two hours:
+/// A day of a phone and a desk, sync apps 1, 10, 25 and 40 minutes late,
+/// the phone fetching every quarter of an hour by day and every hour at
+/// night, a round killed between its fetch and its sort, a step Android
+/// stretched to 46 minutes (M2: with the claim written every other step and
+/// living an hour, the desk sorted beside the phone there), the phone off
+/// two hours:
 /// - every message is sorted, its marked act by one device;
 /// - both devices sort at once only while the phone comes back and its claim
 ///   has not reached the desk yet (the sync's delay and the desk's report);
 /// - a message is tried by two devices (the filters' mark deciding, the spam
 ///   filter judging twice) only in that window, or when the phone sorted it
-///   after its last claim's write before it stopped (its mark said up to
-///   twenty minutes and a step late): never what the phone's said mark
+///   after its last claim's write before it stopped (its mark said up to a
+///   step and a round late): never what the phone's said mark
 ///   covers, the review's S2;
 /// - the desk sorts only around the phone's absence;
 /// - what the killed round fetched is sorted at the phone's next round.
 #[test]
 fn two_devices_never_sort_one_message_twice() {
-    for delay in [1, 10, 25] {
+    for delay in [1, 10, 25, 40] {
         for every in [15, 60] {
             let (acts, both, _) = a_day(delay, every, &format!("day-{delay}-{every}"));
             let hand_over = |m: i64| (720..=720 + delay + 5).contains(&m);

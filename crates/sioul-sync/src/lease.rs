@@ -41,16 +41,19 @@ use std::sync::Mutex;
 /// How long a claim lives after its last renewal: three renewals.
 pub const ALIVE: i64 = 30 * 60;
 /// How long a phone's claim on a part a phone keeps first (the sorting)
-/// lives after its last renewal: its background steps come every quarter
-/// of an hour, Android may stretch them past half an hour (31 to 46
-/// minutes seen, docs/rules.md "Claims on objects"), and a sync app may
-/// bring the claim half an hour late (the review of 5 October 2026, F7).
-pub const PHONE_ALIVE: i64 = 60 * 60;
+/// lives after its last renewal: an hour and a half. Its background steps
+/// come every quarter of an hour, Android stretches them past half an hour
+/// at times (31 to 46 minutes seen, docs/rules.md "Claims on objects"), and a
+/// sync app may bring the claim half an hour late (the review of 5 October
+/// 2026, F7): 46 and 25 minutes make 71, which an hour left only a few
+/// minutes of (the second review of phone-sorts, M2: a computer then sorted
+/// beside the phone, judging its last hour of mail again with its own table).
+pub const PHONE_ALIVE: i64 = 90 * 60;
 /// How often a phone's claim on the sorting is written when it says nothing
-/// new: every twenty minutes, so every other step of the night's quarter
-/// hours, a third of the hour it lives (the review of phone-sorts, N1:
-/// half the night's uploads of the ten minutes a half-hour claim wants).
-pub const PHONE_RENEWED_EVERY: i64 = 20 * 60;
+/// new: fourteen minutes, so at every step of the night's quarter hours
+/// (M2: every other step left the claim half an hour old before a stretched
+/// step), and every third of the day's five-minute steps.
+pub const PHONE_RENEWED_EVERY: i64 = 14 * 60;
 /// How long a computer keeps a part before acting on it.
 pub const SETTLING: i64 = 90;
 /// How often a running window renews its claims when they say nothing new
@@ -372,7 +375,7 @@ fn renewed(folder: &Path, key: &[u8; 32], part: &str, computer: &str, renewal: R
 /// claim as the folder holds it, among `claims` (`renew_with`).
 fn must_write(old: &Claim, new: &Claim, claims: &[Claim], take: bool, rule: Rule, now: i64) -> bool {
     let lapsed = old.closed || old.until <= now;
-    // A phone's claim on the sorting lives an hour: written every twenty minutes, not ten (N1).
+    // A phone's claim on the sorting lives an hour and a half: written at every step of the night (M2), every third by day.
     let every = if rule == Rule::PhoneFirst && new.phone { PHONE_RENEWED_EVERY } else { RENEWED_EVERY };
     let due = now - old.renewed >= every || now < old.renewed;
     let raised = new.series.iter().any(|(sequence, last)| old.series.get(sequence).is_none_or(|was| last > was));

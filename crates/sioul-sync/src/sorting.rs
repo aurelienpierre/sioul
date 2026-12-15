@@ -16,12 +16,14 @@
 //! among the live claims that list it, a phone keeps it (the one claiming
 //! longest without a break), else the computer used most recently
 //! (`lease::Rule::PhoneFirst`). Nobody lists an account: whoever fetches it
-//! sorts it, as before this lease. A phone's claim lives an hour after its
-//! last renewal (`lease::PHONE_ALIVE`: its steps come every quarter of an
-//! hour, Android may stretch them past half an hour), a computer's half an
-//! hour (`lease::ALIVE`): a phone that stops (off, out of battery, its
-//! service stopped by Android) leaves the sorting to a computer within that
-//! hour and the sync's delay; one whose fetch fails lists that account no
+//! sorts it, as before this lease. A phone's claim lives an hour and a half
+//! after its last renewal and is written at every step of the night
+//! (`lease::PHONE_ALIVE`, `PHONE_RENEWED_EVERY`: its steps come every
+//! quarter of an hour, Android may stretch them past half an hour, a sync app
+//! may bring the claim 25 minutes late), a computer's half an hour
+//! (`lease::ALIVE`): a phone that stops (off, out of battery, its service
+//! stopped by Android) leaves the sorting to a computer within that hour and
+//! a half and the sync's delay; one whose fetch fails lists that account no
 //! more at its next step; one whose background steps are turned off says so
 //! at once (`close`).
 //!
@@ -97,7 +99,7 @@ pub struct Renewing {
 }
 
 /// This device's claim on the sorting renewed (`lease::renew_and_read`:
-/// written every ten minutes on a computer and twenty on a phone, or at
+/// written every ten minutes on a computer and fourteen on a phone, or at
 /// once when it says something new: a phone now, an account listed or no
 /// longer), and every device's claim as they read then. Its marks go with
 /// each write, never forcing one.
