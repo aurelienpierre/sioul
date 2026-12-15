@@ -161,7 +161,7 @@ ColumnLayout {
         objectName: "relatedSeeAll"
         visible: related.chainOpener !== null && related.uri !== "" && (!related.moreOnlyWhenCut || related.items.length > related.atMost)
         flat: true
-        text: related.moreWord !== "" ? related.moreWord : related.sioul.text("chain-see-all")
+        text: related.theme.plain(related.moreWord !== "" ? related.moreWord : related.sioul.text("chain-see-all"))
         onClicked: related.chainOpener.openChain(related.uri)
     }
 

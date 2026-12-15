@@ -299,6 +299,12 @@ Item {
         }
     }
 
+    // The budget open's title, as its detail read it: the toolbar's thing.
+    readonly property string openTitle: {
+        const detail = detailLoader.item as BudgetDetail
+        return detail !== null && detail.shown ? detail.shown.card.title : ""
+    }
+
     // The links toolbar, fixed at the bottom of a budget open (the light cards, 15 December
     // 2026): Add, Link to…, Links; a budget is removed from its form (Edit), so Delete is
     // greyed here, with why.
@@ -312,7 +318,7 @@ Item {
         sioul: page.sioul
         theme: page.theme
         window: page.window
-        source: page.openId !== "" ? { uri: "sioul:budget/" + encodeURIComponent(page.openId), kind: "budget", key: page.openId, title: detailLoader.item && detailLoader.item.shown ? detailLoader.item.shown.card.title : "" } : null
+        source: page.openId !== "" ? { uri: "sioul:budget/" + encodeURIComponent(page.openId), kind: "budget", key: page.openId, title: page.openTitle } : null
         deleteWhy: page.sioul.text("budget-delete-where")
     }
 

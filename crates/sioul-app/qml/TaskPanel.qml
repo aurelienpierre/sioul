@@ -1094,13 +1094,13 @@ Panel {
 
                 objectName: "taskTitleRead"
                 readonly property string named: panel.card ? panel.card.title : ""
-                readonly property string escaped: titleRead.named.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
                 visible: !title.visible
                 x: panel.pad
                 y: 7
                 width: parent.width - 2 * panel.pad
-                text: panel.spentShown === "" ? titleRead.named : titleRead.escaped + "&nbsp;&nbsp;<font color=\"" + panel.theme.muted + "\"><small>" + panel.spentShown.replace(/ /g, "&nbsp;") + "</small></font>"
+                // rich on purpose: the time spent after the title's last word, in grey; the title escaped.
+                text: panel.spentShown === "" ? panel.theme.plain(titleRead.named) : panel.theme.escaped(titleRead.named) + "&nbsp;&nbsp;<font color=\"" + panel.theme.muted + "\"><small>" + panel.theme.escaped(panel.spentShown).replace(/ /g, "&nbsp;") + "</small></font>"
                 textFormat: panel.spentShown === "" ? Text.PlainText : Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: panel.scrolled ? 2 : 1000
@@ -2895,7 +2895,7 @@ Panel {
                     delegate: MenuItem {
                         required property int modelData
 
-                        text: panel.minutesText(modelData)
+                        text: panel.theme.plain(panel.minutesText(modelData))
                         checkable: true
                         checked: panel.edit !== null && panel.edit.estimate === modelData
                         onTriggered: panel.change("estimate", modelData)

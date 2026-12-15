@@ -17,6 +17,8 @@
 // state scroll with the body; and the links toolbar (ThingActions.qml: Add,
 // Link to…, Links, Delete) stays fixed at its bottom (`toolSource`).
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -49,7 +51,7 @@ Panel {
     property bool deletable: false
     property string deleteWhy: ""
     // The body scrolled: the title on two lines at most.
-    readonly property bool scrolled: scroll.contentItem.contentY > 2
+    readonly property bool scrolled: (scroll.contentItem as Flickable) !== null && (scroll.contentItem as Flickable).contentY > 2
 
     signal editAsked
     // Delete pressed on the links toolbar: the kind deletes, with Undo.

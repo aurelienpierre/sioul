@@ -125,7 +125,7 @@ Rectangle {
         text: action.word
         display: actions.iconsOnly ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
         Accessible.name: action.word + (action.badge > 0 ? " (" + action.badge + ")" : "")
-        ToolTip.text: action.word
+        ToolTip.text: actions.theme.plain(action.word)
         ToolTip.visible: (action.hovered && !actions.iconsOnly && action.greyed) || action.held
         ToolTip.delay: action.held ? 0 : 600
         onPressAndHold: {
@@ -260,7 +260,7 @@ Rectangle {
             enabled: actions.source !== null
             greyed: !actions.deletable
             Accessible.description: actions.deletable ? "" : actions.why
-            ToolTip.text: actions.deletable ? deleteButton.word : actions.why
+            ToolTip.text: actions.theme.plain(actions.deletable ? deleteButton.word : actions.why)
             onClicked: {
                 if (actions.deletable)
                     actions.deleteAsked()
