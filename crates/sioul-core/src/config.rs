@@ -4566,7 +4566,7 @@ mod tests {
             path
         };
         let account = "[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"jane@example.org\"\nhost = \"imap.example.org\"\n";
-        // An older profile: accounts, nothing said of agents. Written once, her comments kept.
+        // An older profile: accounts, nothing said of agents. Written once, its comments kept.
         let older = file("older.toml", &format!("# mine\nlanguage = \"fr\"\n\n{account}"));
         assert!(migrate_agents_defaults(&older).unwrap());
         let text = std::fs::read_to_string(&older).unwrap();
