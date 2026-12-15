@@ -1,0 +1,27 @@
+# « Not today » on the laundry while the washing is itself not negotiable:
+# the washing stays required, laid and offered.
+scenario: Not today on the laundry, the washing not negotiable: the washing stays required
+bug: 15m
+start: 2026-03-02 08:00
+
+task plants: Water the plants
+    length: 10 min
+
+task wash: Run the washing machine
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 10 min
+    not negotiable
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 08:30 not today hang
+    wash: not negotiable today
+    wash: offered
+    wash: laid today

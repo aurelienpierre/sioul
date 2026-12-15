@@ -7,7 +7,9 @@
 // moved away since, one filed; nothing past the screen's edge (review of
 // 1017fa4, L3); the waiting first, then the filed by year; each one's quiet
 // line said once; a scan a phone cannot link where it is offered as a copy,
-// added only once that is chosen. Run by tools/qml-test.sh.
+// added only once that is chosen; "Add a letter…" asking first which one,
+// by keyboard as by pointer, and a phone saying why a letter received is
+// added on a computer. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -108,8 +110,8 @@ Item {
         function letterUsual(format) {
             return JSON.stringify({ openings: [], closings: [], envelopes: [] })
         }
-        function letterPreview(source) {
-            return JSON.stringify({ pdf: "", pages: 1, remarks: [], error: "" })
+        function letterPreview(id, source) {
+            return JSON.stringify({ pdf: "", pages: 1, remarks: [], attachments: [], paper: "a4", error: "" })
         }
         function letterSave(id, source, folder) {
             mock.saved = mock.saved.concat([{ id: id, source: source, folder: folder }])
@@ -187,7 +189,7 @@ Item {
         }
 
         // "Reply by letter" on a received letter: a new draft to its sender,
-        // its reference as yours; "Write a letter" opens an empty one.
+        // its reference as yours; "Add a letter…", then "A letter to write", opens an empty one.
         function test_a_reply_by_letter_opens_a_draft_to_the_sender() {
             page.reload()
             waitForRendering(page)
@@ -202,8 +204,10 @@ Item {
             tryVerify(() => !loader.item.opened)
             compare(mock.saved.length, 1, "the reply kept as a draft")
             mock.saved = []
-            findChild(page, "lettersWrite").clicked()
-            tryVerify(() => loader.item.opened)
+            findChild(page, "lettersAdd").clicked()
+            tryVerify(() => page.addForm.opened)
+            findChild(page.addForm.contentItem, "lettersAddWrite").clicked()
+            tryVerify(() => loader.item.opened && !page.addForm.opened)
             compare(loader.item.fields.to_name || "", "")
             loader.item.close()
             tryVerify(() => !loader.item.opened)
@@ -229,6 +233,52 @@ Item {
             verify(shown.indexOf("Tax office · A tax notice") > year)
             compare(shown.filter(t => t.startsWith("letters-gone")).length, 1, "the scan moved away, said once")
             compare(shown.filter(t => t.startsWith("letters-linked-here")).length, 0, "gone says it, not linked as well")
+        }
+
+        // "Add a letter…" asks first which one, calmly: a letter received (its
+        // scan) or a letter to write, each a line and what it does, said to a
+        // screen reader too. The first answer holds the focus, Tab moves to
+        // the next, Return chooses, Escape closes. A phone offers to write one
+        // and says why a letter received is added on a computer.
+        function test_add_asks_which_letter_first() {
+            page.reload()
+            waitForRendering(page)
+            const add = findChild(page, "lettersAdd")
+            verify(add.visible)
+            compare(add.text, "letters-add-letter")
+            add.clicked()
+            const dialog = page.addForm
+            tryVerify(() => dialog.opened)
+            compare(dialog.title, "letters-add-which")
+            const received = findChild(dialog.contentItem, "lettersAddReceived")
+            const write = findChild(dialog.contentItem, "lettersAddWrite")
+            verify(received.enabled && write.enabled)
+            tryVerify(() => received.activeFocus, 1000, "the first answer holds the focus")
+            compare([received.Accessible.name, received.Accessible.description], ["letters-add-received", "letters-add-received-about"])
+            compare([write.Accessible.name, write.Accessible.description], ["letters-add-write", "letters-add-write-about"])
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => write.activeFocus, 1000, "Tab moves to the other answer")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !dialog.opened)
+            // Return chooses the answer that holds the focus: the editor opens, the card closes.
+            add.clicked()
+            tryVerify(() => dialog.opened)
+            write.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            const loader = findChild(page, "letterEditorLoader")
+            tryVerify(() => loader.item !== null && loader.item.opened && !dialog.opened)
+            loader.item.close()
+            tryVerify(() => !loader.item.opened)
+            // A phone: a letter received is shown, not offered, with why; to write one holds the focus.
+            page.place = false
+            add.clicked()
+            tryVerify(() => dialog.opened)
+            verify(!received.enabled && received.visible)
+            compare(received.Accessible.description, "letters-add-received-phone")
+            tryVerify(() => write.activeFocus, 1000, "the answer a phone offers holds the focus")
+            findChild(dialog.contentItem, "lettersAddCancel").clicked()
+            tryVerify(() => !dialog.opened)
+            page.place = true
         }
     }
 }

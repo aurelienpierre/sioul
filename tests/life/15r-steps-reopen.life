@@ -1,0 +1,28 @@
+# The kitchen cleaned every day, in two steps. Once the day's turn is done,
+# the next turn starts with its steps to do again. Today they stay done.
+scenario: A task that comes back reopens its steps at its next turn
+bug: 15r
+start: 2026-03-02 08:00
+
+task kitchen: Clean the kitchen
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+
+task counter: Wipe the counter
+    step of: kitchen
+    length: 5 min
+
+task floor: Sweep the floor
+    step of: kitchen
+    length: 10 min
+
+2026-03-02 09:00 done counter
+    counter: done
+09:10 done floor
+    floor: done
+09:15 done kitchen
+    kitchen: starts 2026-03-03
+next day 08:00
+    counter: to do
+    floor: to do

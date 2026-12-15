@@ -580,6 +580,9 @@ sioul-core/src/letters.rs	move_file	1	crate::files::rename(from, to)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&md, &source)
 sioul-core/src/letter/written.rs	write_both	1	crate::files::write(&pdf, &rendered.pdf)
 sioul-core/src/letter/written.rs	back_to_draft	1	crate::files::remove_file(&signature)
+# sioul-core/src/letter/written.rs: a written letter's attachment copied beside its source, and its copy removed when it is taken off (the letters' folder): no item.
+sioul-core/src/letter/written.rs	attach	1	crate::files::write(&path, bytes)
+sioul-core/src/letter/written.rs	detach	1	crate::files::remove_file(&path)
 
 # sioul-core/src/links.rs: the links between things (a file of its own): no item.
 sioul-core/src/links.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)

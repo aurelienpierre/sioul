@@ -1,0 +1,14 @@
+# The bins due on Monday, taken out on Thursday: the next turn stays on
+# Monday, the next one.
+scenario: A weekly turn done late comes back on its own weekday
+start: 2026-03-02 08:00
+
+task bins: Take the bins out
+    repeat: weekly
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 5 min
+
+2026-03-05 19:00 done bins
+    bins: starts 2026-03-09
+    bins: due 2026-03-09

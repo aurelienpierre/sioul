@@ -942,10 +942,15 @@ fn the_tools_listed() {
 /// agent never turns a rule on, never changes the person's own; a rule kept
 /// from agents (a closed project named in its conditions or its "then") is
 /// never listed and answers as one that does not exist; each change is said
-/// in the window with Undo. One test: the rules' file is the home's.
+/// in the window with Undo. One test: the rules' file is the home's. It holds
+/// `home_lock` too, for its previews and its consent read the home's tasks
+/// and projects: a task made or a project closed by another test meanwhile
+/// made them differ or the saved rule vanish (14 December 2026, runs
+/// 49283538900 and 49272876328).
 #[test]
 fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     use sioul_core::wiring::store::{self, Rules};
+    let _home = home_lock();
     let _rules = rules_lock();
     let home = home();
     let mut server = server();
@@ -5979,6 +5984,154 @@ fn an_agent_drafts_renders_and_checks_letters() {
     assert_eq!(call(&mut server, "check_address", json!({ "format": "fr" }))["isError"], true, "nothing to check");
 }
 
+/// A PDF written by hand: one page per size, in points, each with a line drawn.
+pub(crate) fn hand_pdf(pages: &[(f32, f32)]) -> Vec<u8> {
+    let n = pages.len();
+    let mut objects: Vec<String> = vec!["<< /Type /Catalog /Pages 2 0 R >>".into(), format!("<< /Type /Pages /Kids [{}] /Count {n} >>", (0..n).map(|i| format!("{} 0 R", 3 + 2 * i)).collect::<Vec<_>>().join(" "))];
+    for (i, (w, h)) in pages.iter().enumerate() {
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << >> /Contents {} 0 R >>", 4 + 2 * i));
+        objects.push("<< /Length 19 >>\nstream\n10 10 m 100 100 l S\nendstream".into());
+    }
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+    out
+}
+
+/// A small white PNG written by hand: its pixels in one stored deflate block.
+fn tiny_png(w: u32, h: u32) -> Vec<u8> {
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &b in bytes {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        !crc
+    }
+    let chunk = |out: &mut Vec<u8>, kind: &[u8], data: &[u8]| {
+        out.extend((data.len() as u32).to_be_bytes());
+        let mut typed = kind.to_vec();
+        typed.extend(data);
+        out.extend(&typed);
+        out.extend(crc32(&typed).to_be_bytes());
+    };
+    let mut raw = Vec::new();
+    for _ in 0..h {
+        raw.push(0u8);
+        raw.extend(std::iter::repeat_n(255u8, w as usize));
+    }
+    let length = raw.len() as u16;
+    let mut zlib = vec![0x78, 0x01, 0x01];
+    zlib.extend(length.to_le_bytes());
+    zlib.extend((!length).to_le_bytes());
+    zlib.extend(&raw);
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in &raw {
+        a = (a + u32::from(x)) % 65521;
+        b = (b + a) % 65521;
+    }
+    zlib.extend(((b << 16) | a).to_be_bytes());
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut ihdr = w.to_be_bytes().to_vec();
+    ihdr.extend(h.to_be_bytes());
+    ihdr.extend([8, 0, 0, 0, 0]);
+    chunk(&mut out, b"IHDR", &ihdr);
+    chunk(&mut out, b"IDAT", &zlib);
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+/// A draft's attachments through `draft_letter`, `update_letter_draft` and
+/// `render_letter` (docs/mcp.md, "Written letters"): a PDF's chosen page
+/// resized and a picture packed and turned, copied beside the draft and read
+/// back with their sizes and their lines; one kept with its turn changed, the
+/// other taken off with its copy and its enclosure line; a paper attached by
+/// its address; a letter kept from agents, a relative path, an unknown name,
+/// both names at once and a text file refused, nothing changed; Undo of a
+/// draft removes the copies it made.
+#[test]
+fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let store = home.root.join("store");
+    let inbox = drop_box("attachments");
+    std::fs::write(inbox.join("form.pdf"), hand_pdf(&[(595.28, 841.89), (612.0, 792.0)])).unwrap();
+    std::fs::write(inbox.join("card.png"), tiny_png(60, 40)).unwrap();
+    std::fs::write(inbox.join("note.txt"), "plain text").unwrap();
+    let form = inbox.join("form.pdf").display().to_string();
+    let card = inbox.join("card.png").display().to_string();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office des Formulaires", "address": "1 rue A\n69001 Lyon" }], "subject": "Formulaire", "body": "Ci-joint le formulaire.", "date": "2026-12-14", "attachments": [{ "add": form, "pages": "2", "fit": "resize" }, { "add": card, "layout": "packed", "turn": 90 }] }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let data = &drafted["structuredContent"];
+    assert_eq!(data["pages"], 3, "the letter, the form's second page, the picture's page: {drafted}");
+    assert_eq!(data["paper"], "a4");
+    let attached = data["attachments"].as_array().unwrap();
+    assert_eq!((attached[0]["file"].as_str(), attached[0]["kind"].as_str(), attached[0]["fit"].as_str()), (Some("form.pdf"), Some("pdf"), Some("resize")), "{drafted}");
+    assert_eq!(attached[0]["sizes"], json!(["a4", "letter"]));
+    assert_eq!((attached[0]["kept"].clone(), attached[0]["differ"].clone()), (json!([2]), json!([2])));
+    assert_eq!(attached[0]["from"].as_str(), Some(form.as_str()));
+    assert_eq!(attached[0]["said"], "PDF, pages 2 of 2, resized to A4");
+    assert_eq!((attached[1]["kind"].as_str(), attached[1]["layout"].as_str(), attached[1]["turn"].as_u64()), (Some("picture"), Some("packed"), Some(90)), "{drafted}");
+    assert_eq!(attached[1]["pixels"], json!([40, 60]), "turned a quarter: {drafted}");
+    assert!(text(&drafted).contains("Attached: form.pdf (PDF, pages 2 of 2, resized to A4)"), "{}", text(&drafted));
+    let address = data["letter"].as_str().unwrap().to_string();
+    let source = store.join(data["source"].as_str().unwrap());
+    let stem = source.file_stem().unwrap().to_string_lossy().to_string();
+    let beside = |file: &str| source.with_file_name(format!("{stem}.attached.{file}"));
+    assert!(beside("form.pdf").is_file() && beside("card.png").is_file());
+    assert!(inbox.join("form.pdf").is_file(), "copied: the file stays where it was");
+    let written = std::fs::read_to_string(&source).unwrap();
+    assert!(written.contains("enclosures:\n  - form\n  - card\nattachments:\n  - file: form.pdf\n"), "{written}");
+    // Read back by render_letter.
+    let rendered = call(&mut server, "render_letter", json!({ "letter": address }));
+    assert_eq!(rendered["structuredContent"]["attachments"][1]["file"], "card.png", "{rendered}");
+    // The whole list given: the picture kept and turned back, the form taken off with its copy and its line.
+    let changed = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": [{ "file": "card.png", "turn": 0 }] }));
+    assert_ne!(changed["isError"], true, "{changed}");
+    assert_eq!(changed["structuredContent"]["attachments"].as_array().unwrap().len(), 1, "{changed}");
+    assert_eq!((changed["structuredContent"]["attachments"][0]["turn"].as_u64(), changed["structuredContent"]["attachments"][0]["layout"].as_str()), (Some(0), Some("packed")), "options not given kept: {changed}");
+    assert!(!beside("form.pdf").exists() && beside("card.png").is_file());
+    let written = std::fs::read_to_string(&source).unwrap();
+    assert!(!written.contains("  - form\n") && written.contains("  - card\n"), "{written}");
+    // A paper attached by its address.
+    std::fs::write(inbox.join("certificate.pdf"), hand_pdf(&[(595.28, 841.89)])).unwrap();
+    let paper = call(&mut server, "add_paper", json!({ "title": "Certificate", "file": inbox.join("certificate.pdf").display().to_string() }));
+    let paper = paper["structuredContent"]["paper"].as_str().unwrap_or_else(|| panic!("{paper}")).to_string();
+    let with_paper = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": ["card.png", { "add": paper }] }));
+    assert_ne!(with_paper["isError"], true, "{with_paper}");
+    assert_eq!(with_paper["structuredContent"]["attachments"][1]["from"].as_str(), Some(paper.as_str()), "{with_paper}");
+    // Refused, nothing changed.
+    let before = std::fs::read_to_string(&source).unwrap();
+    for wrong in [json!([{ "add": "sioul:letter/zeugma-letter" }]), json!([{ "add": "form.pdf" }]), json!(["nothing.pdf"]), json!([{ "file": "card.png", "add": form }]), json!([{ "add": inbox.join("note.txt").display().to_string() }]), json!([{ "file": "card.png", "turn": 45 }])] {
+        let refused = call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": wrong }));
+        assert_eq!(refused["isError"], true, "{wrong}: {refused}");
+    }
+    assert!(text(&call(&mut server, "update_letter_draft", json!({ "letter": address, "attachments": [{ "add": "sioul:letter/zeugma-letter" }] }))).contains("kept from agents"));
+    assert_eq!(std::fs::read_to_string(&source).unwrap(), before, "nothing written");
+    // Undo of a draft: its copies go with it.
+    let undone = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Bureau des Retours", "address": "2 rue B\n69002 Lyon" }], "attachments": [{ "add": form }] }));
+    let undone_source = store.join(undone["structuredContent"]["source"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    let undone_stem = undone_source.file_stem().unwrap().to_string_lossy().to_string();
+    let copy = undone_source.with_file_name(format!("{undone_stem}.attached.form.pdf"));
+    assert!(copy.is_file());
+    let undone_pdf = store.join(undone["structuredContent"]["pdf"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    assert!(undone_pdf.is_file());
+    assert!(said_about("Bureau des Retours").put_back(), "Undo");
+    assert!(!copy.exists() && !undone_source.exists() && !undone_pdf.exists(), "the copy, the source and the PDF gone");
+}
+
 /// Things outside projects reach agents while `[mcp] outside_projects` is
 /// true, and by default: a budget no project uses, a paper, a letter and a
 /// task in no project are each shown, none counted as kept. A configuration
@@ -6342,3 +6495,5 @@ mod fields_kept;
 mod fields_filed;
 // Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
 mod fields_mail;
+// The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
+mod life;

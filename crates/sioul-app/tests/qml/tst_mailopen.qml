@@ -77,6 +77,18 @@ Item {
         function readMessage(key) {
             Qt.callLater(() => mock.messageRead(key, mock.reading, ""))
         }
+        // What the reader asked of Rust, in order: [key, action] for an act, [account, name, create, key] for a folder.
+        property var acted: []
+        property var folders: []
+        function act(key, action, target) {
+            mock.acted = mock.acted.concat([[key, action]])
+        }
+        function actMany(keys, action) {
+            mock.acted = mock.acted.concat([[keys, action]])
+        }
+        function forgedFolder(account, name, create, key) {
+            mock.folders = mock.folders.concat([[account, name, create, key]])
+        }
         function clearMailSearch() {
         }
         function siteForSender(address) {
@@ -264,7 +276,32 @@ Item {
                 const button = find(shown, p[0])
                 return button !== null && button.visible
             }).map(p => p[1])
+            out.standing = standingMenu(shown).items.map(i => i.objectName)
             return out
+        }
+
+        // The card's control of legitimate, usurped or spam opened: its three entries and its sentence.
+        function standingMenu(shown) {
+            const control = find(shown, "readerStanding")
+            if (control === null || !control.visible)
+                return { items: [], note: "" }
+            control.clicked()
+            let items = []
+            tryVerify(() => (items = all(root.Overlay.overlay, i => /^standing:/.test(i.objectName) && i.visible)).length === 3)
+            const note = all(root.Overlay.overlay, i => i.objectName === "standingNote" && i.visible)[0]
+            const out = { items: items, note: note && note.visible ? note.text : "", menu: items[0].menu }
+            return out
+        }
+
+        function closeMenu(menu) {
+            if (menu.visible)
+                menu.close()
+            tryVerify(() => !menu.visible)
+        }
+
+        // A message's state as Rust says it (`view::StandingView`).
+        function standing(now, by, acts, folder) {
+            return { now: now, by: by, acts: acts, note: "", account: "alice", folder: folder, choices: [["INBOX.Club", "Club"]], suggested: "Usurpations" }
         }
 
         // What ⋮ may hold: what acts on the message itself, the row's own acts folded into it
@@ -380,26 +417,64 @@ Item {
         // message's actions; nothing to settle (Let in, Spam, Not spam), no foot, and
         // no line of words under the message: its text down to the bottom. A message
         // not here keeps its ✕, at the right still.
-        // Forged mail (ForgedBanner.qml): its banner before the text; "It is forged" offered
-        // on another message once its account's folder is chosen; in that folder, "It is genuine".
+        // Forged mail: its banner before the text (who it claims to be, Block), and the card's
+        // control says Usurped. Legitimate is "It is genuine"; Usurped with no folder chosen asks
+        // for one in the card, and once it is set (the message read again with it: the words of 15
+        // December 2026, the box did not update) the card closes, the move under way with Undo.
         function test_forged_mail_in_the_reader() {
-            const banner = { title: "This message is not from Exemple.", text: "Its name says it is Exemple, but it comes from web.example.", claims: "Exemple", block: "@web.example", account: "alice", folder: "", choices: [], suggested: "Forged" }
-            mock.reading = JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:f@web.example", flagged: false, forged: banner })
+            const banner = { title: "This message is not from Exemple.", text: "Its name says it is Exemple, but it comes from web.example.", claims: "Exemple", block: "@web.example" }
+            const found = standing("usurped", "sioul", { legitimate: "genuine", usurped: "forged", spam: "spam" }, "")
+            found.note = "standing-note-usurped-folder"
+            mock.reading = JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:f@web.example", flagged: false, forged: banner, standing: found })
             const shown = createTemporaryObject(readerComponent, root)
+            let closed = 0
+            shown.closeRequested.connect(() => closed++)
             shown.key = "/stand-in/mail/alice/cur/3"
             tryCompare(shown, "opening", false)
             verify(find(shown, "forgedBanner").visible, "the banner shows")
-            verify(!find(shown, "readerForged").offered, "the banner says it: no second button")
-            mock.reading = JSON.stringify({ subject: "Lunch", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:l@example.org", flagged: false, forged_folder: "Usurpations" })
+            verify(find(shown, "forgedBlock").visible, "Block stays in the banner")
+            for (const gone of ["forgedGenuine", "forgedMove", "forgedChoose"])
+                compare(find(shown, gone), null, gone + ": the card's control does it")
+            const control = find(shown, "readerStanding")
+            compare(control.text, "standing-usurped")
+            compare(control.icon.name, "security-low")
+            let opened = standingMenu(shown)
+            verify(opened.note.indexOf("standing-by-sioul") >= 0 && opened.note.indexOf("standing-note-usurped-folder") >= 0, opened.note)
+            mock.acted = []
+            mock.folders = []
+            opened.items[1].triggered()
+            closeMenu(opened.menu)
+            compare(mock.acted, [], "no folder yet: nothing moves")
+            verify(shown.askingFolder && find(shown, "usurpedFolder").visible, "the question, in the card")
+            compare(closed, 0)
+            find(shown, "usurpedUse").clicked()
+            compare(mock.folders, [["alice", "INBOX.Club", false, "/stand-in/mail/alice/cur/3"]])
+            // Rust reads it again with its folder: the question goes, the card closes on the move.
+            found.folder = "INBOX.Club"
+            mock.messageRead("/stand-in/mail/alice/cur/3", JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:f@web.example", flagged: false, forged: banner, standing: found }), "")
+            verify(!shown.askingFolder, "the box knows its folder")
+            compare(closed, 1)
+            // Legitimate: "It is genuine", of this copy.
+            mock.reading = JSON.stringify({ subject: "Votre compte", from_name: "Exemple", from_address: "a@web.example", to: [], others: false, text: "Hi", attachments: [], uri: "mid:g@web.example", flagged: false, forged: banner, standing: found })
             shown.key = "/stand-in/mail/alice/cur/4"
             tryCompare(shown, "opening", false)
-            verify(!find(shown, "forgedBanner").visible, "no banner on other mail")
-            verify(find(shown, "readerForged").offered, "It is forged, once a folder is chosen")
-            compare(find(shown, "readerForged").label, "forged-mark")
-            mock.reading = JSON.stringify({ subject: "Lunch", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:m@example.org", flagged: false })
+            verify(!find(shown, "usurpedFolder").visible, "a new message asks nothing")
+            opened = standingMenu(shown)
+            opened.items[0].triggered()
+            compare(mock.acted, [["/stand-in/mail/alice/cur/4", "genuine"]])
+            closeMenu(opened.menu)
+            // Cancel: nothing chosen.
+            const unfiled = standing("usurped", "sioul", { legitimate: "genuine", usurped: "forged", spam: "spam" }, "")
+            mock.reading = JSON.stringify({ subject: "Lunch", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:l@example.org", flagged: false, standing: unfiled })
             shown.key = "/stand-in/mail/alice/cur/5"
             tryCompare(shown, "opening", false)
-            verify(!find(shown, "readerForged").offered, "no folder chosen: not offered")
+            verify(!find(shown, "forgedBanner").visible, "no banner on other mail")
+            opened = standingMenu(shown)
+            opened.items[1].triggered()
+            closeMenu(opened.menu)
+            verify(find(shown, "usurpedFolder").visible)
+            find(shown, "usurpedCancel").clicked()
+            verify(!find(shown, "usurpedFolder").visible)
         }
 
         // A forged message's link (review of dde0aba0, S8): the first press shows where it goes,
@@ -440,10 +515,13 @@ Item {
             const toolbar = find(shown, "thingActions")
             verify(toolbar.visible, "the links toolbar at its bottom")
             compare(CardCheck.problems(shown, { body: find(shown, "readerBody"), slack: 40 + toolbar.height }), [], "the message down to the toolbar")
-            // Spam to settle: the foot, without Close.
+            // Someone new to let in: the foot, without Close; spam is the card's control.
             shown.item = { spam: "probably", review: true, server: false }
             wait(10)
-            verify(find(shown, "readerFoot").visible, "Spam and Not spam under the message")
+            verify(!find(shown, "readerFoot").visible, "no Spam or Not spam under the message")
+            shown.item = { screener: true, address: "new@example.org", server: false }
+            wait(10)
+            verify(find(shown, "readerFoot").visible, "Let in under the message")
             compare(CardCheck.problems(shown), [])
             shown.item = null
             CardCheck.all(shown, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
@@ -494,7 +572,7 @@ Item {
         // its ⋮, its Add…), by its words then, and the act that does it now.
         readonly property var readerBefore: [
             ["Reply", "act:reply"], ["Reply all", "act:reply-all"], ["Forward", "act:forward"], ["Add…", "act:add"], ["Link to…", "act:link"],
-            ["Archive", "act:archive"], ["Trash", "act:trash"], ["Junk", "act:junk"], ["Unsubscribe", "act:unsubscribe"],
+            ["Archive", "act:archive"], ["Trash", "act:trash"], ["Junk", "standing:spam"], ["Unsubscribe", "act:unsubscribe"],
             ["Mark read", "act:read"], ["Flag", "act:flag"], ["Move to…", "act:move"],
             ["Keep as a contract…", "add:contract"], ["A payment…", "add:movement"], ["Add to contacts", "add:contact"],
             ["Make a task of mail like this…", "act:rule"], ["Make a rule from this…", "act:rule"], ["Add ▸ A rule for mail like this one", "act:rule"],
@@ -505,6 +583,7 @@ Item {
         function readerShown(width, reading) {
             mock.reading = JSON.stringify(Object.assign({ subject: "The plan", from_name: "Ana", from_address: "ana@example.org", to: ["noa@example.org", "lou@example.org"], others: true,
                 text: "Hello", attachments: [], uri: "mid:plan@example.org", flagged: false, role: "inbox", block_address: "ana@example.org", sender_judgeable: true,
+                standing: standing("legitimate", "nobody", { legitimate: "", usurped: "forged", spam: "spam" }, "Usurpations"),
                 unsubscribe: { offered: true, label: "Unsubscribe", tip: "Leaves the list." } }, reading || {}))
             const shown = createTemporaryObject(readerComponent, root, { width: width })
             shown.key = root.messageKey
@@ -541,7 +620,7 @@ Item {
                 if (data.touch)
                     verify(acts.toolbar.indexOf("act:add") >= 0 && acts.row.length < 9, "a phone: Add… on the toolbar, part of the row folded into ⋮: " + JSON.stringify(acts))
                 for (const was of readerBefore)
-                    verify(every.indexOf(was[1]) >= 0, data.tag + ": " + was[0] + " is still there, as " + was[1])
+                    verify(every.concat(acts.standing).indexOf(was[1]) >= 0, data.tag + ": " + was[0] + " is still there, as " + was[1])
                 // None of what Add… makes waits in ⋮ any more.
                 for (const gone of ["act:contract", "act:payment", "act:add-contact", "act:task-like-this"])
                     verify(every.indexOf(gone) < 0, gone)
@@ -574,27 +653,43 @@ Item {
             verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
         }
 
-        // A message your filter flagged, one in the Junk, one in the Porch's review queue: the
-        // foot's Spam and Not spam settle it, and the row's Junk (the same act, mail.rs
-        // `action_of`) is not offered.
-        function test_the_reader_s_spam_is_settled_once() {
-            const flagged = readerShown(900)
-            flagged.item = { spam: "maybe spam", review: false, server: false }
-            let acts = readerActs(flagged)
-            checkOnce(acts, "flagged")
-            compare(acts.foot, ["act:spam", "act:not-spam"])
-            verify(acts.row.indexOf("act:junk") < 0 && acts.more.indexOf("act:junk") < 0, "no Junk beside Spam")
-            const junk = readerShown(900, { role: "junk" })
-            acts = readerActs(junk)
+        // Spam, usurped or legitimate (the words of 15 December 2026): one control on the card, three
+        // exclusive entries, never a Junk, Spam, Not spam or "It is forged" button beside it.
+        // From the Junk, Usurped hauls the message out; Legitimate is Not spam there.
+        function test_the_reader_s_spam_is_one_of_three_states() {
+            const junk = readerShown(900, { role: "junk", standing: standing("spam", "folder", { legitimate: "not-spam", usurped: "forged", spam: "" }, "INBOX.Usurpations") })
+            const acts = readerActs(junk)
             checkOnce(acts, "in the Junk")
-            compare(acts.foot, ["act:spam", "act:not-spam"], "Not spam takes it back to the inbox, as Not junk did")
-            // In the Porch's review queue: the same.
-            const review = readerShown(900)
-            review.item = { spam: "probably", review: true, server: false }
-            acts = readerActs(review)
-            checkOnce(acts, "in the review queue")
-            compare(acts.foot, ["act:spam", "act:not-spam"])
-            verify(acts.row.indexOf("act:junk") < 0 && acts.more.indexOf("act:junk") < 0, "no Junk beside Spam")
+            compare(acts.foot, [], "no Spam or Not spam under the message")
+            for (const gone of ["act:junk", "act:spam", "act:not-spam", "readerForged"])
+                verify(acts.row.concat(acts.more).indexOf(gone) < 0, gone)
+            compare(acts.standing, ["standing:legitimate", "standing:usurped", "standing:spam"])
+            const control = find(junk, "readerStanding")
+            compare(control.text, "standing-spam")
+            compare(control.icon.name, "mail-mark-junk")
+            let opened = standingMenu(junk)
+            compare(opened.items.filter(i => i.checked).map(i => i.objectName), ["standing:spam"], "one state ticked")
+            verify(opened.items[1].icon.name !== opened.items[2].icon.name, "usurped has an icon of its own")
+            compare(opened.items[1].icon.name, "security-low")
+            mock.acted = []
+            let closed = 0
+            junk.closeRequested.connect(() => closed++)
+            opened.items[1].triggered()
+            compare(mock.acted, [[root.messageKey, "forged"]], "out of the Junk into the folder for usurped mail")
+            compare(closed, 1)
+            closeMenu(opened.menu)
+            // Spam again on spam in the Junk: nothing to do.
+            const again = readerShown(900, { role: "junk", standing: standing("spam", "folder", { legitimate: "not-spam", usurped: "forged", spam: "" }, "INBOX.Usurpations") })
+            mock.acted = []
+            opened = standingMenu(again)
+            opened.items[2].triggered()
+            compare(mock.acted, [], "there already")
+            closeMenu(opened.menu)
+            // Legitimate on spam: Not spam, for every copy of a row.
+            opened = standingMenu(again)
+            opened.items[0].triggered()
+            compare(mock.acted, [[root.messageKey, "not-spam"]])
+            closeMenu(opened.menu)
         }
 
         // A note's link to a message, however spelled, opens the message's file.
