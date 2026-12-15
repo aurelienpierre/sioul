@@ -842,7 +842,7 @@ mod tests {
         check("time", serde_json::to_value(crate::timelog::Session { id: "s-1".into(), task: "t-1".into(), project: "p".into(), unbilled: true, invoice: "2030-001".into(), start: 1, minutes: 25, done: true, note: "a word".into(), kind: Some(crate::timelog::Kind::Typed) }).unwrap());
         check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
         check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }] }).unwrap());
-        check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), ..Default::default() }).unwrap());
+        check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), outcome: Some("Planted".into()), waiting_for: Some("The council".into()), look_again: Some("2030-01-15".into()), record: Some("Garden/plan.md".into()) }).unwrap());
         let said = Some("x".to_string());
         let calendar = crate::agendas::Said {
             whose: said.clone(),

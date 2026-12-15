@@ -343,6 +343,11 @@ fn every_field_of_a_project_is_read_and_written_through_mcp() {
         "rate": 30.5,
         "budget": "home",
         "area": "admin+personal",
+        // Where things stand (projects-resume): said by hand, its main note one open to agents.
+        "outcome": "The beds are planted.",
+        "waiting_for": "The council's answer",
+        "look_again": "2027-03-01",
+        "record": "garden/plan.md",
         "files": ["garden/plan.md", "seeds/"],
         "models": [{ "id": "order-seeds", "name": "Order the seeds", "list": "", "prefix": "Seeds:", "business_days": 2, "estimate": 15, "supplies": [] }],
     });

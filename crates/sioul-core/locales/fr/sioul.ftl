@@ -2501,7 +2501,6 @@ agent-tie-changed = Un agent d’IA a changé le lien entre « { $from } » 
 agent-calendar-changed = Un agent d’IA a changé l’agenda « { $name } ».
 agent-calendar-made = Un agent d’IA a créé l’agenda « { $name } », sous le nom que vous avez donné.
 agent-project-made = Un agent d’IA a ajouté le projet « { $project } ».
-agent-project-changed = Un agent d’IA a changé le projet « { $project } ».
 pair-event-not-found = Aucun événement ne correspond à « { $what } ».
 pair-event-ambiguous = Plusieurs événements correspondent à « { $what } » : { $titles }. Donnez son UID.
 pair-event-no-time = « { $event } » n’a pas de date « { $what } » : donnez l’une de ses prochaines dates (2026-11-10) ou heures (2026-11-10T11:00).

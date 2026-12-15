@@ -2470,7 +2470,6 @@ agent-tie-changed = An AI agent changed the tie between “{ $from }” and “{
 agent-calendar-changed = An AI agent changed the agenda “{ $name }”.
 agent-calendar-made = An AI agent made the agenda “{ $name }”, with the name you gave.
 agent-project-made = An AI agent added the project “{ $project }”.
-agent-project-changed = An AI agent changed the project “{ $project }”.
 pair-event-not-found = No event matches “{ $what }”.
 pair-event-ambiguous = Several events match “{ $what }”: { $titles }. Give its UID.
 pair-event-no-time = “{ $event }” has no time “{ $what }”: give one of its coming dates (2026-11-10) or times (2026-11-10T11:00).

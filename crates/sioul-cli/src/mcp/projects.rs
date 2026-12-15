@@ -68,7 +68,7 @@ struct Asked {
 /// words; a rate of none or more; files in the notes folder; each model's
 /// list a task list here, its supplies Sioul's; each route making nothing
 /// or one of its models.
-fn asked(base: &Project, changed: &Map<String, Value>) -> Result<Asked, String> {
+fn asked(base: &Project, changed: &Map<String, Value>, note_open: &dyn Fn(&str) -> bool) -> Result<Asked, String> {
     let form: Map<String, Value> = changed.iter().filter(|(k, _)| !matches!(k.as_str(), "files" | "routes" | "models")).map(|(k, v)| (k.clone(), v.clone())).collect();
     let edit = if form.is_empty() && !base.id.is_empty() {
         None
@@ -92,6 +92,29 @@ fn asked(base: &Project, changed: &Map<String, Value>) -> Result<Asked, String> 
         }
         edit.client = one_line(edit.client.trim());
         edit.budget = one_line(edit.budget.trim());
+        // Where things stand, said by hand (projects-resume): each on one line, "" taking it out.
+        for said in [&mut edit.outcome, &mut edit.waiting_for] {
+            if let Some(text) = said.as_mut() {
+                *text = one_line(text.trim());
+            }
+        }
+        if form.contains_key("look_again")
+            && let Some(day) = edit.look_again.as_deref().map(str::trim).filter(|d| !d.is_empty())
+            && day.parse::<jiff::civil::Date>().is_err()
+        {
+            return Err(format!("“look_again” is a day, as 2026-10-05; not “{}”.", one_line(day)));
+        }
+        // Its main note: one the agent may read now, never a place of its own (rooted, a drive,
+        // a prefix, on every system) nor a way out of the notes folder.
+        if form.contains_key("record")
+            && let Some(record) = edit.record.as_mut()
+        {
+            let path = sioul_core::notes::path_of(record.trim()).unwrap_or_else(|| record.trim().to_string());
+            if !path.is_empty() && (projects::names_its_own_place(&path) || projects::climbs_out(&path) || !note_open(&path)) {
+                return Err(format!("“{}” cannot be its main note: name a note of the notes folder open to agents (search_notes gives their addresses).", one_line(&path)));
+            }
+            *record = path;
+        }
         // Whether it is open to agents is the person's alone: the file's stays.
         edit.ai = None;
         Some(edit)
@@ -160,30 +183,73 @@ fn now_read(s: &Session, id: &str) -> Value {
     loaded.projects.iter().find(|p| p.id == id).map_or(Value::Null, |p| Value::Object(project_record(p)))
 }
 
-/// Changes a project's fields, merged over it, as its page does.
+/// The fields an agent may give `update_project` by name, each alone, as
+/// `fields` would give it (branch projects-resume): "" takes a text out.
+const NAMED: &[&str] = &["title", "outcome", "waiting_for", "look_again", "record", "for_client", "client", "rate", "budget", "area"];
+
+/// The named fields given, as a `fields` patch: `for_client` is the form's
+/// `kind`, `area` its words joined by +, `look_again` a day.
+fn named(args: &Args) -> Result<Map<String, Value>, String> {
+    let mut out = Map::new();
+    for &name in NAMED.iter().filter(|name| args.has(name)) {
+        let value = match name {
+            "look_again" => json!(args.date(name)?.map(|day| day.to_string()).unwrap_or_default()),
+            "for_client" => json!(if args.flag(name)? { "project" } else { "" }),
+            "rate" => json!(args.decimal(name, 0.0, 100_000.0)?.unwrap_or(0.0)),
+            "area" => {
+                let asked = args.list(name)?;
+                if let Some(wrong) = asked.iter().find(|word| !projects::KINDS.contains(&word.as_str())) {
+                    return Err(format!("“area” takes work, admin and personal, any of them; not “{}”.", one_line(wrong)));
+                }
+                json!(projects::KINDS.iter().filter(|kind| asked.iter().any(|word| word == *kind)).copied().collect::<Vec<_>>().join("+"))
+            }
+            _ => json!(args.line(name)?.unwrap_or_default()),
+        };
+        out.insert(if name == "for_client" { "kind".to_string() } else { name.to_string() }, value);
+    }
+    Ok(out)
+}
+
+/// Changes a project's fields, merged over it, as its page does: `fields`
+/// as `get_project` gives them, or each field by name (`NAMED`), not both
+/// for one field. An archived project is read-only but for its status.
 pub fn update_project(s: &Session, args: &Args) -> Result<Answer, String> {
     let root = s.config.records_root().ok_or_else(|| s.tr.text("error-no-store", None))?;
-    let given = super::fields::given(args)?.ok_or("update_project needs “fields”, as get_project gives them.")?;
+    let mut given = super::fields::given(args)?.unwrap_or_default();
+    for (key, value) in named(args)? {
+        if given.contains_key(&key) {
+            return Err(format!("“{key}” is given twice: in “fields” and by name. Give it once."));
+        }
+        given.insert(key, value);
+    }
+    if given.is_empty() {
+        return Err(format!("Nothing to change: give “fields”, as get_project gives them, or at least one of {}.", NAMED.join(", ")));
+    }
     let loaded = Loaded::read(&s.config);
     let project = find(s, &loaded, &args.needed("project")?)?;
+    let consent = access::of(s, &loaded);
     let record = project_record(project);
     let changed = super::fields::changed("project", &record, &given)?;
     if changed.is_empty() {
         return Ok(Answer { text: super::settings::told(None), data: json!({ "project": project.id, "changed": false, "fields": record }) });
     }
-    let asked = asked(project, &changed)?;
+    if project.state() == State::Archived && changed.keys().any(|key| key != "status") {
+        return Err(format!("“{}” is archived, read-only: it is reopened first (its status, or set_project_state), when the person asks.", one_line(&project.title)));
+    }
+    let asked = asked(project, &changed, &|path| consent.allows_note(path))?;
     let file = projects::file_in(&root);
     let before = crate::files::read_to_string(&file).ok();
     written(&file, &project.id, &asked)?;
     let change = FileChange::of(&file, before);
     let title = asked.edit.as_ref().map_or(project.title.clone(), |e| e.title.clone());
-    let line = s.say("agent-project-changed", &[("project", one_line(&title))]);
+    let names: Vec<&str> = changed.keys().map(String::as_str).collect();
+    let line = s.say("agent-project-changed", &[("project", one_line(&title)), ("fields", names.join(", "))]);
     let changed = change.before != change.after;
     if changed {
         super::items::say_in_window(line.clone(), vec![change]);
     }
-    let text = if changed { format!("{line} Sioul's window says so, with Undo.") } else { super::settings::told(None) };
-    Ok(Answer { text, data: json!({ "project": project.id, "changed": changed, "fields": now_read(s, &project.id) }) })
+    let text = if changed { format!("{line} Sioul's window says so, with Undo. list_projects with its id gives where it stands now.") } else { super::settings::told(None) };
+    Ok(Answer { text, data: json!({ "project": project.id, "changed": changed, "asked": names, "fields": now_read(s, &project.id) }) })
 }
 
 /// Adds a project, its fields in `fields`, as the Projects page does; it
@@ -193,7 +259,9 @@ pub fn add_project(s: &Session, args: &Args) -> Result<Answer, String> {
     let given = super::fields::given(args)?.ok_or("add_project needs “fields”: its title at least.")?;
     let blank = Project::default();
     let changed = super::fields::changed("project", &project_record(&blank), &given)?;
-    let asked = asked(&blank, &changed)?;
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let asked = asked(&blank, &changed, &|path| consent.allows_note(path))?;
     let file = projects::file_in(&root);
     let before = crate::files::read_to_string(&file).ok();
     let id = written(&file, "", &asked)?;
