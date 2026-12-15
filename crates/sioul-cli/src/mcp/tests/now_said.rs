@@ -16,7 +16,7 @@ use super::{call, home, home_lock, server, text};
 use crate::mcp::nowsaid::{card, now_written};
 use serde_json::json;
 use sioul_core::needs::{DayEdit, Days, Needs};
-use sioul_core::quiet::{Blocks, Overrides};
+use sioul_core::quiet::{Blocks, Overrides, mode};
 use sioul_core::statements::WorkFor;
 
 fn at(time: &str) -> jiff::Zoned {
@@ -50,7 +50,7 @@ fn an_agent_says_what_now_is_for_as_the_card_does() {
     // The card in the evening: « Je travaille » until the night, for an hour; Free time; nothing to go back to.
     let now = at("20:30");
     let blocks = Blocks::of(&needs(), &none, &[], &now);
-    let mode = sioul_core::quiet::mode(&s.config.week_hours(), &sioul_core::vacations::DaysOff::default(), &Overrides::default(), &blocks, &now);
+    let mode = mode(&s.config.week_hours(), &sioul_core::vacations::DaysOff::default(), &Overrides::default(), &blocks, &now);
     let read = card(&s, &Overrides::default(), &blocks, &mode, &now);
     let lengths: Vec<&str> = read["work"].as_array().unwrap().iter().map(|w| w["length"].as_str().unwrap()).collect();
     assert_eq!(lengths, ["this-time", "60"], "{read}");
@@ -94,7 +94,7 @@ fn an_agent_says_what_now_is_for_as_the_card_does() {
     assert_eq!(std::fs::read(&path).ok(), before, "nothing written");
     let now = at("15:15");
     let blocks = Blocks::of(&needs(), &lunch, &[], &now);
-    let mode = sioul_core::quiet::mode(&s.config.week_hours(), &sioul_core::vacations::DaysOff::default(), &Overrides::load(&path), &blocks, &now);
+    let mode = mode(&s.config.week_hours(), &sioul_core::vacations::DaysOff::default(), &Overrides::load(&path), &blocks, &now);
     let read = card(&s, &Overrides::load(&path), &blocks, &mode, &now);
     assert!(read["work"].as_array().unwrap().is_empty() && read["free_time_after_meal"].as_str().unwrap().contains("T15:40"), "{read}");
 
