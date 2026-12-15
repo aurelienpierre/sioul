@@ -328,6 +328,20 @@ mod tests {
         }
     }
 
+    /// The phone's background switch says that it sorts your mail on the
+    /// server (L3 of the second review of phone-sorts): unticking it is the
+    /// way to keep the phone from sorting, and nothing said so. Each
+    /// catalog read as written, in its own language.
+    #[test]
+    fn the_background_switch_says_the_phone_sorts_the_mail() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../sioul-core/locales");
+        for (language, words) in [("en", "sorts your mail on the server"), ("fr", "trie aussi vos courriels sur le serveur")] {
+            let catalog = std::fs::read_to_string(root.join(language).join("sioul.ftl")).unwrap();
+            let help = catalog.lines().find(|l| l.starts_with("set-dnd-background-help =")).unwrap();
+            assert!(help.contains(words), "{language}: {help}");
+        }
+    }
+
     /// Only a computer and a phone's background service claim (S5): Sioul's
     /// window on a phone reads the claims, whatever its setting says.
     #[test]
