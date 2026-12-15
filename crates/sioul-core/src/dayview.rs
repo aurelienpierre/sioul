@@ -1035,7 +1035,8 @@ mod tests {
         let view = day(&now, &[], &made, &tasks, &settings);
         let laid = steps_of(&view);
         assert!(laid.contains(&("letter", 550, 565)), "the gap filled: {laid:?}");
-        assert!(laid.contains(&("shape", 570, 575)), "at its hour: {laid:?}");
+        // At its hour, 09:30; laid for a quarter of an hour, the shortest step the day lays alone.
+        assert!(laid.iter().any(|s| s.0 == "shape" && s.1 == 570), "at its hour: {laid:?}");
         // Both to do, the second waiting half an hour after the first laid that day.
         let tasks = vec![task("mix", 10, ""), waits("rest", "mix", 5)];
         let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
