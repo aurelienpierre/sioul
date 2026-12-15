@@ -1031,11 +1031,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The store's key read quietly from a keyring that does not answer in
-    /// time (`limited` gives `Late`, its own test below) is "wait"
-    /// (`Locked`), never "none kept": the window then waits for it and never
-    /// offers to start again (`storekey::begin`). Told without a call made
-    /// late here: a late call holds every other keyring call of the process.
     /// A keyring call made on the window's thread is counted there (the
     /// guard of docs/store.md, "Threads"): the window waits for its answer.
     /// The same call on another thread is not.
@@ -1055,6 +1050,11 @@ mod tests {
         assert_eq!(sioul_core::sealed::window_reads().keyring, here, "this thread is not marked");
     }
 
+    /// The store's key read quietly from a keyring that does not answer in
+    /// time (`limited` gives `Late`, its own test below) is "wait"
+    /// (`Locked`), never "none kept": the window then waits for it and never
+    /// offers to start again (`storekey::begin`). Told without a call made
+    /// late here: a late call holds every other keyring call of the process.
     #[test]
     fn a_late_keyring_is_wait_never_absent_for_the_store_s_key() {
         assert_eq!(quiet_or_wait(Err(Late)), Quiet::Locked, "late: wait, never none kept");
